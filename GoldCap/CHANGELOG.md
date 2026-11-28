@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.40.0 (unreleased)
+## 0.40.0 (2026-11-29)
 
 - DEALS can be played from the keyboard. In Key Bindings, under GoldCap, set a key for "DEALS:
   next step": each press does what the buy window's main button says (Check, Buy or Confirm), and
