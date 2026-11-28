@@ -260,6 +260,9 @@ GC.DEFAULTS = {
       -- default: a cap firing while the player is away must not open a purchase dialog nobody
       -- asked for.
       capStopAndOpen = false,
+      -- The mouse wheel over the buy window presses its main button (GC.Sniper.WheelStep). Off by
+      -- default: a wheel turned over the window by habit must not buy anything.
+      wheelStep = false,
       -- buyRun: undeclared here on purpose (a nil-valued table field is never actually stored,
       -- so ApplyDefaults' pairs() walk would just skip it either way). The run code last shown
       -- in the Buy Runs panel, so reopening it returns to where the player left off; written by
@@ -575,6 +578,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     -- fallback, since every file loads before the line above picks a language. The
     -- keybinding label is the one such value that cannot wait to be read lazily.
     if GC.SellUI_RefreshBindingName then GC.SellUI_RefreshBindingName() end
+    if GC.Sniper and GC.Sniper.RefreshBindingName then GC.Sniper.RefreshBindingName() end
     if GC.Data then
       GC.Data.Init(GC.db)
       -- Companion sync (Task A): adopts `GoldCap_AppData` (see the .toc's OptionalDeps)

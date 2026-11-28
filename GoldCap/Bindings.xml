@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  GoldCap's keybindings: the posting queue's, and the Disenchant window's.
+  GoldCap's keybindings: the posting queue's, DEALS' next step, and the Disenchant window's.
 
   Auto-loaded by the client, deliberately NOT listed in GoldCap.toc, which is how a
   Bindings.xml file is meant to be shipped.
@@ -23,6 +23,11 @@
   "not well-formed (invalid token)", the keybinding silently never registers, and the client
   throws a Lua Warning on load. spec/bindings_xml_spec.lua now fails the build for it.
 
+  DEALS' next step works the same way as the posting queue's: it calls GoldCapSniperStep, which
+  UI/SniperFrame.lua puts on the window and which calls GC.Sniper.StepKey. One press is one step:
+  with the buy window up, its main button (Check, Buy or Confirm) when a click could land on it;
+  with none up, the top deal on DEALS opens.
+
   Disenchant next (UI/DisenchantFrame.lua) is a CLICK binding: the client hands the key to the
   secure button GoldCapDisenchantNext as clicks of its left button, so the cast is the button's
   own (its template's OnClick) and no code of ours runs here; its body stays empty. The button
@@ -35,6 +40,11 @@
   <Binding name="GOLDCAP_POST_NEXT" header="GOLDCAP">
     if GoldCapSniperFrame and GoldCapSniperFrame.GoldCapPostNext then
       GoldCapSniperFrame.GoldCapPostNext()
+    end
+  </Binding>
+  <Binding name="GOLDCAP_SNIPER_STEP">
+    if GoldCapSniperFrame and GoldCapSniperFrame.GoldCapSniperStep then
+      GoldCapSniperFrame.GoldCapSniperStep()
     end
   </Binding>
   <Binding name="CLICK GoldCapDisenchantNext:LeftButton">

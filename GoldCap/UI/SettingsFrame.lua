@@ -784,8 +784,9 @@ local function build(sniperFrame)
 
   -- Task S (V2: two rows fewer in Forever, not one -- Post above the cheapest joined
   -- capStopAndOpen, both built below only on retail) -- DISPLAY is anchored off AUTOMATION's own
-  -- BOTTOMRIGHT, so a shorter card here reflows it up with no gap.
-  local automation = card(content, GC.L["AUTOMATION & ALERTS"], isForeverClient() and 6 or 8)
+  -- BOTTOMRIGHT, so a shorter card here reflows it up with no gap. The mouse wheel's row is the
+  -- card's last in both games (WHEEL_ROW below).
+  local automation = card(content, GC.L["AUTOMATION & ALERTS"], isForeverClient() and 7 or 9)
   automation:SetPoint("TOPRIGHT", posting, "BOTTOMRIGHT", 0, -12)
   automation:SetPoint("LEFT", content, "CENTER", 7, 0)
   columns.right[#columns.right + 1] = automation
@@ -1239,6 +1240,14 @@ local function build(sniperFrame)
     toggleRow(automation, 8, GC.L["Stop and open the buy window on your price"], "capStopAndOpen",
       GC.L["When a listing meets a price you set on the site, stop scanning and open its buy window."])
   end
+
+  -- The mouse wheel over the buy window presses its main button (GC.Sniper.WheelStep in
+  -- UI/SniperFrame.lua), off by default. In both games, so it is the card's last row: 7 under
+  -- Forever's six, 9 under retail's eight. Its sentence also names the key that does the same,
+  -- which nothing else in the addon points to.
+  local WHEEL_ROW = isForeverClient() and 7 or 9
+  toggleRow(automation, WHEEL_ROW, GC.L["Mouse wheel on the buy window"], "wheelStep",
+    GC.L["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."])
 
   -- VENDOR's label is short in every language, the whole rule in the hover sentence, and
   -- spec/button_label_width_spec.lua holds it to one line of its row at the largest font scale

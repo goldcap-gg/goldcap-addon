@@ -563,6 +563,10 @@ GC.Locales.deDE = {
   ["Game language"] = "Spielsprache",
   ["Status"] = "Status",
   ["Stop and open the buy window on your price"] = "Bei deinem Preis stoppen und Kauffenster öffnen",
+  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS: nächster Schritt (Prüfen, Kaufen, Bestätigen)",
+  ["Mouse wheel on the buy window"] = "Mausrad im Kauffenster",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Jede Drehung des Mausrads über dem Kauffenster drückt dessen Hauptknopf: Prüfen, Kaufen oder Bestätigen, ein Schritt pro Drehung. Für eine Taste stattdessen belege „DEALS: nächster Schritt“ unter GoldCap in der Tastaturbelegung.",
   ["Stress exit unit"] = "Stress-Ausstiegspreis",
   ["Stress profit"] = "Stress-Gewinn",
   ["THE BOOK"] = "DAS ORDERBUCH",

@@ -11951,6 +11951,12 @@ local function createDialog()
       self:SetPropagateKeyboardInput(true)
     end
   end)
+  -- The mouse wheel over the window presses its main button, when the player has turned that on
+  -- (GC.Sniper.WheelStep). The window takes the wheel only then (openDialog): left off, the wheel
+  -- goes through it to the list underneath as it always has. A key binding on the wheel cannot do
+  -- this job, because the dock under the docked window takes the wheel (UI/AuctionHouseTab.lua)
+  -- and it never reaches the binding over the window.
+  d:SetScript("OnMouseWheel", function() GC.Sniper.WheelStep() end)
 
   return d
 end
@@ -11993,6 +11999,7 @@ local function openDialog(row, deal)
   if dialog then GC.Sniper._LeavePane(dialog.deal) end
   dialog = dialog or createDialog()
   dialog.row = row
+  if dialog.EnableMouseWheel then dialog:EnableMouseWheel(GC.Sniper.WheelStepOn()) end
   -- Final review m3: opened by stop-and-open (drainCapPings), not by the player -- its first arm
   -- waits (applyRequeryResult). Every other open starts without the mark.
   dialog.holdFirstArm = GC.Sniper._capOpening and true or nil
@@ -12128,6 +12135,65 @@ function GC.Sniper._RowOnScreen(row)
   if not (top and bottom and viewTop and viewBottom) then return false end
   local middle = (top + bottom) / 2
   return middle <= viewTop and middle >= viewBottom
+end
+
+-- The buy window's main button, pressed by a key or the mouse wheel: the same call its own OnClick
+-- makes, inside the same hardware event, so Check, Buy and Confirm each still take one press of
+-- their own. A key reaches a button the mouse cannot (a dark one, or one on a window on its way
+-- out), so the button is read first and nothing happens unless a click could land on it. Nothing
+-- is disabled before the call: on WoW: Forever that refuses it (Core/PurchaseCall.lua). Answers
+-- "primary" when it pressed, nil when it did not. A field, not a local: this chunk sits near Lua's
+-- 200-local ceiling.
+function GC.Sniper._PressPrimary()
+  if not (frame and frame:IsVisible() and dialog and dialog:IsVisible()) then return nil end
+  if dialog.slider and dialog.slider:Leaving() then return nil end
+  local btn = dialog.primaryBtn
+  if not (btn and btn:IsVisible() and btn:IsEnabled()) then return nil end
+  onDialogPrimaryClick()
+  return "primary"
+end
+
+-- The DEALS key (Bindings.xml's GOLDCAP_SNIPER_STEP, published on the window as
+-- GoldCapSniperStep). With the buy window up, one press is its main button (_PressPrimary above).
+-- With none up, it opens the top deal the player can see on DEALS, through the row's own click
+-- path and the gate its left click has (a deal, not an Items board header; its button shown and
+-- enabled; the row on screen), and that press does nothing more: the next one is the window's.
+-- Only with the auction house open: a key is pressed without aiming at a row, and a window opened
+-- with nothing to check would only be in the way. Answers "primary", "open" or nil.
+function GC.Sniper.StepKey()
+  if not (frame and frame:IsVisible()) then return nil end
+  if dialog and dialog:IsVisible() then return GC.Sniper._PressPrimary() end
+  if view ~= "deals" or not ahOpen then return nil end
+  for i = 1, #rows do
+    local row = rows[i]
+    local deal = row.deal
+    if deal and not deal.kind and row:IsShown() and row.buy and row.buy:IsShown() and row.buy:IsEnabled()
+        and GC.Sniper._RowOnScreen(row) then
+      onBuyClick(row)
+      return "open"
+    end
+  end
+  return nil
+end
+
+-- The mouse wheel over the buy window, when the player has turned it on in Settings
+-- (settings.sniper.wheelStep, off by default: a wheel turned over the window by habit must not
+-- buy). Each notch the client reports is one press of the main button, as with the key. The
+-- window takes the wheel only while this is on (openDialog asks WheelStepOn at every open).
+function GC.Sniper.WheelStepOn()
+  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
+  return cfg ~= nil and cfg.wheelStep == true
+end
+
+function GC.Sniper.WheelStep()
+  if not GC.Sniper.WheelStepOn() then return nil end
+  return GC.Sniper._PressPrimary()
+end
+
+-- The DEALS key's label in the Key Bindings list, in the player's language: called from Init once
+-- the locale is active, as GC.SellUI_RefreshBindingName is for the posting queue's.
+function GC.Sniper.RefreshBindingName()
+  _G.BINDING_NAME_GOLDCAP_SNIPER_STEP = GC.L["DEALS: next step (Check, Buy, Confirm)"]
 end
 
 -- Live price caps, addon task 6: drains pendingCapPings (see refreshRows()'s own comment).
@@ -13585,6 +13651,12 @@ local function createFrame()
   f.resizeHandle = resizeHandle
 
   table.insert(UISpecialFrames, "GoldCapSniperFrame") -- Escape closes the window
+
+  -- The DEALS key (Bindings.xml's GOLDCAP_SNIPER_STEP) reaches GC.Sniper.StepKey through this
+  -- field, as the posting queue's key reaches GoldCapPostNext: Bindings.xml runs as a chunk of its
+  -- own with no way into this file but a global. Looked up at call time, so a spec that replaces
+  -- GC.Sniper.StepKey reaches the key too.
+  f.GoldCapSniperStep = function() return GC.Sniper.StepKey() end
 
   -- D: builds the Sell tab's container, hidden, filling the region below the title bar. Sell
   -- and Sold own their toolbars (their own Auto/Scan-equivalent row), so their containers start

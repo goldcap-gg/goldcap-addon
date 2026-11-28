@@ -657,6 +657,10 @@ GC.Locales.enUS = {
   ["Game language"] = "Game language",
   ["Status"] = "Status",
   ["Stop and open the buy window on your price"] = "Stop and open the buy window on your price",
+  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS: next step (Check, Buy, Confirm)",
+  ["Mouse wheel on the buy window"] = "Mouse wheel on the buy window",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings.",
   ["Stress exit unit"] = "Stress exit unit",
   ["Stress profit"] = "Stress profit",
   ["THE BOOK"] = "THE BOOK",

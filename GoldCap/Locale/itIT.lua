@@ -562,6 +562,10 @@ GC.Locales.itIT = {
   ["Game language"] = "Lingua del gioco",
   ["Status"] = "Stato",
   ["Stop and open the buy window on your price"] = "Ferma e apri la finestra d'acquisto al tuo prezzo",
+  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS: passo successivo (Verifica, Compra, Conferma)",
+  ["Mouse wheel on the buy window"] = "Rotellina del mouse sulla finestra d'acquisto",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Ogni scatto della rotellina sulla finestra d'acquisto preme il suo pulsante principale: Verifica, Compra o Conferma, un passo per scatto. Per usare un tasto, assegna «DEALS: passo successivo» sotto GoldCap in Assegnazione tasti.",
   ["Stress exit unit"] = "Prezzo d'uscita sotto stress",
   ["Stress profit"] = "Profitto sotto stress",
   ["THE BOOK"] = "IL BOOK",

@@ -557,6 +557,10 @@ GC.Locales.ukUA = {
   ["Game language"] = "Мова гри",
   ["Status"] = "Статус",
   ["Stop and open the buy window on your price"] = "Зупинити й відкрити вікно купівлі за вашою ціною",
+  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS: наступний крок (Перевір, Купити, Підтвердити)",
+  ["Mouse wheel on the buy window"] = "Коліщатко миші у вікні купівлі",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Кожне клацання коліщатка миші над вікном купівлі натискає його головну кнопку: Перевір, Купити або Підтвердити, один крок за клацання. Щоб натискати клавішею, призначте «DEALS: наступний крок» у розділі GoldCap у призначенні клавіш.",
   ["Stress exit unit"] = "Ціна стрес-виходу",
   ["Stress profit"] = "Стрес-прибуток",
   ["THE BOOK"] = "СТАКАН ЗАЯВОК",

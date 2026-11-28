@@ -560,6 +560,10 @@ GC.Locales.ptBR = {
   ["Game language"] = "Idioma do jogo",
   ["Status"] = "Estado",
   ["Stop and open the buy window on your price"] = "Parar e abrir a janela de compra no seu preço",
+  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS: próximo passo (Checar, Comprar, Confirmar)",
+  ["Mouse wheel on the buy window"] = "Roda do mouse na janela de compra",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Cada giro da roda do mouse sobre a janela de compra aperta o botão principal dela: Checar, Comprar ou Confirmar, um passo por giro. Para usar uma tecla, defina “DEALS: próximo passo” em GoldCap, nas Teclas de Atalho.",
   ["Stress exit unit"] = "Preço de saída sob pressão",
   ["Stress profit"] = "Lucro sob pressão",
   ["THE BOOK"] = "O LIVRO DE OFERTAS",

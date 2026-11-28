@@ -530,6 +530,10 @@ GC.Locales.zhCN = {
   ["Game language"] = "游戏语言",
   ["Status"] = "状态",
   ["Stop and open the buy window on your price"] = "达到你的价格时停止并打开购买窗口",
+  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS：下一步（检查、购买、确认）",
+  ["Mouse wheel on the buy window"] = "在购买窗口上使用鼠标滚轮",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "在购买窗口上每滚动一格鼠标滚轮，就按一次它的主按钮：检查、购买或确认，每格一步。想改用按键，请在按键设置的 GoldCap 下设置“DEALS：下一步”。",
   ["Stress exit unit"] = "压力退出单价",
   ["Stress profit"] = "压力利润",
   ["THE BOOK"] = "挂单簿",

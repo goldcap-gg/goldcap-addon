@@ -99,4 +99,19 @@ describe("Bindings.xml", function()
     assert.is_not_nil(lua:find("GoldCapPostNext", 1, true),
       "Bindings.xml calls GoldCapPostNext but UI/Sell/Dock.lua never assigns it")
   end)
+
+  -- The DEALS key: a Lua binding like the posting queue's, calling the field UI/SniperFrame.lua
+  -- puts on the window, which hands the press to GC.Sniper.StepKey.
+  it("binds DEALS' next step to the function the Sniper window publishes", function()
+    local text = source()
+    local body = text:match('<Binding%s+name="GOLDCAP_SNIPER_STEP"%s*>(.-)</Binding>')
+    assert.is_not_nil(body, "Bindings.xml has no GOLDCAP_SNIPER_STEP binding")
+    assert.is_not_nil(body:find("GoldCapSniperFrame.GoldCapSniperStep()", 1, true))
+
+    local file = assert(io.open("GoldCap/UI/SniperFrame.lua", "r"))
+    local lua = file:read("*a")
+    file:close()
+    assert.is_not_nil(lua:find("f.GoldCapSniperStep = function() return GC.Sniper.StepKey() end", 1, true),
+      "Bindings.xml calls GoldCapSniperStep but UI/SniperFrame.lua never assigns it")
+  end)
 end)

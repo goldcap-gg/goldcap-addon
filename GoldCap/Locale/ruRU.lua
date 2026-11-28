@@ -548,6 +548,10 @@ GC.Locales.ruRU = {
   ["Game language"] = "Язык игры",
   ["Status"] = "Статус",
   ["Stop and open the buy window on your price"] = "Остановить и открыть окно покупки по вашей цене",
+  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS: следующий шаг (Проверка, Купить, Подтвердить)",
+  ["Mouse wheel on the buy window"] = "Колесо мыши в окне покупки",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Каждый щелчок колеса мыши над окном покупки нажимает его главную кнопку: Проверка, Купить или Подтвердить, один шаг за щелчок. Чтобы нажимать клавишей, назначьте «DEALS: следующий шаг» в разделе GoldCap в назначении клавиш.",
   ["Stress exit unit"] = "Цена стресс-выхода",
   ["Stress profit"] = "Стресс-прибыль",
   ["THE BOOK"] = "СТАКАН ЗАЯВОК",

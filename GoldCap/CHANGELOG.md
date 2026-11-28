@@ -1,5 +1,14 @@
 # GoldCap
 
+## 0.40.0 (unreleased)
+
+- DEALS can be played from the keyboard. In Key Bindings, under GoldCap, set a key for "DEALS:
+  next step": each press does what the buy window's main button says (Check, Buy or Confirm), and
+  with no buy window open it opens the top deal on the board. It never buys without your press,
+  and a button you could not click right now does nothing.
+- Settings has "Mouse wheel on the buy window": turned on, each turn of the wheel over the buy
+  window presses its main button the same way. It is off until you turn it on.
+
 ## 0.39.1 (2026-11-25)
 
 - WoW: Forever: an Under market row for gear names the version it is priced for, such as
