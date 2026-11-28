@@ -306,24 +306,38 @@ describe("GoldCap's page in the game's Options", function()
     local keys = page().keys
     assert.equal("DEALS: next step", text(keys[1].name))
     assert.equal("Shift-F", text(keys[1].key))
-    assert.equal("SELL: post next", text(keys[2].name))
-    assert.equal("Not bound", text(keys[2].key))
+    assert.equal("SELL: post next", text(keys[5].name))
+    assert.equal("Not bound", text(keys[5].key))
+  end)
+
+  -- A key added to Bindings.xml and left off the page is a key a player reading the page never
+  -- learns of.
+  it("lists every one of GoldCap's key bindings, each once", function()
+    local file = assert(io.open("GoldCap/Bindings.xml", "r"))
+    local xml = file:read("*a")
+    file:close()
+    local declared, listed = {}, {}
+    for name in xml:gmatch('<Binding%s+name="([^"]+)"') do declared[#declared + 1] = name end
+    for _, binding in ipairs(GC.OptionsPage.KEYS) do listed[#listed + 1] = binding.action end
+    table.sort(declared)
+    table.sort(listed)
+    assert.same(declared, listed)
   end)
 
   it("writes the keys again on UPDATE_BINDINGS, and only then", function()
     assert.is_true(events:IsEventRegistered("UPDATE_BINDINGS"))
     fire("UPDATE_BINDINGS") -- before the page exists: nothing to write
     login()
-    assert.equal("Not bound", text(page().keys[2].key))
+    assert.equal("Not bound", text(page().keys[5].key))
     bound.GOLDCAP_POST_NEXT = { "CTRL-P", "MOUSEWHEELDOWN" }
     page():Show()
     page():Hide()
-    assert.equal("Not bound", text(page().keys[2].key))
+    assert.equal("Not bound", text(page().keys[5].key))
     fire("UPDATE_BINDINGS")
-    assert.equal("Ctrl-P, Mouse Wheel Down", text(page().keys[2].key))
+    assert.equal("Ctrl-P, Mouse Wheel Down", text(page().keys[5].key))
     bound.GOLDCAP_POST_NEXT = nil
     fire("UPDATE_BINDINGS")
-    assert.equal("Not bound", text(page().keys[2].key))
+    assert.equal("Not bound", text(page().keys[5].key))
   end)
 
   it("writes a key as the client names it in its binding when there is no GetBindingText", function()

@@ -17,6 +17,8 @@
   in the posting bar and show its tooltip, "SELL: skip item" passes it over as SKIP does, and
   "SELL: post next" posts it. The first press shows the item already in the bar, so you see what
   would be posted before you move.
+- GoldCap has its own page in the game's Options, under AddOns: its version, a button that opens
+  its window and one that opens its settings, and every GoldCap key with the key it is set to.
 - GoldCap's keys have their own GoldCap section in Key Bindings, at the end of the list. They used
   to sit under Other, beside a stray "HEADER_GOLDCAP" line. The posting queue's key is now called
   "SELL: post next".

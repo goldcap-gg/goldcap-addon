@@ -2,8 +2,8 @@ local _, GC = ...
 
 -- GoldCap's page in the game's own Options window, under AddOns: the mark, the name and the
 -- version, one line about what GoldCap is, two buttons that open GoldCap's window and its
--- settings sheet (every setting lives there), and the two GoldCap key bindings with the key each
--- one is on. The page is the same in both games: the Settings API it registers with is the same
+-- settings sheet (every setting lives there), and GoldCap's key bindings with the key each one is
+-- on. The page is the same in both games: the Settings API it registers with is the same
 -- file in both (Blizzard_Settings_Shared/Blizzard_Settings.lua, live 12.1.5 and forever 1.60.1).
 --
 -- Mastercraft's page (its Tabs/Settings.lua, OptionsEntry) is the model, measured where it shipped
@@ -41,12 +41,21 @@ local K = GC.Kit.Tokens.color
 -- the width of a key binding's name and of its key.
 local G = { LOGO = 64, TOP = 48, WRAP = 480, BTN_H = 28, BTN_W = 150, HALF = 6, KEY_W = 230 }
 
--- GoldCap's two key bindings (Bindings.xml), with the names the game's Key Bindings list shows
--- for them (GC.Sniper.RefreshBindingName and GC.SellUI_RefreshBindingName set those).
+-- GoldCap's key bindings (Bindings.xml), every one of them, with the names the game's Key
+-- Bindings list shows for them (GC.Sniper.RefreshBindingName, GC.SellUI_RefreshBindingName and
+-- UI/DisenchantFrame.lua set those). DEALS, then SELL, then the disenchant key, as a player goes.
 local KEYS = {
   { action = "GOLDCAP_SNIPER_STEP", name = function() return GC.L["DEALS: next step"] end },
+  { action = "GOLDCAP_DEALS_NEXT", name = function() return GC.L["DEALS: next deal"] end },
+  { action = "GOLDCAP_DEALS_PREV", name = function() return GC.L["DEALS: previous deal"] end },
+  { action = "GOLDCAP_DEALS_HIDE", name = function() return GC.L["DEALS: hide deal"] end },
   { action = "GOLDCAP_POST_NEXT", name = function() return GC.L["SELL: post next"] end },
+  { action = "GOLDCAP_SELL_NEXT", name = function() return GC.L["SELL: next item"] end },
+  { action = "GOLDCAP_SELL_PREV", name = function() return GC.L["SELL: previous item"] end },
+  { action = "GOLDCAP_SELL_SKIP", name = function() return GC.L["SELL: skip item"] end },
+  { action = "CLICK GoldCapDisenchantNext:LeftButton", name = function() return GC.L["Disenchant next"] end },
 }
+P.KEYS = KEYS
 
 local function paint(fs, c)
   fs:SetTextColor(c[1], c[2], c[3], c[4] or 1)
