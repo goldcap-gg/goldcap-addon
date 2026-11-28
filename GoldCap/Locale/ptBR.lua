@@ -458,7 +458,7 @@ GC.Locales.ptBR = {
   ["Post"] = "Anunciar",
   ["Post above the cheapest"] = "Anunciar acima do mais barato",
   ["Post confirmation expired"] = "A confirmação do anúncio expirou",
-  ["Post the next queued item"] = "Anunciar o próximo item da fila",
+  ["SELL: post next"] = "SELL: anunciar o próximo",
   ["Posted"] = "Anunciado",
   ["Posting failed"] = "Falha ao anunciar",
   ["Posting unavailable"] = "Anúncio indisponível",
@@ -560,7 +560,7 @@ GC.Locales.ptBR = {
   ["Game language"] = "Idioma do jogo",
   ["Status"] = "Estado",
   ["Stop and open the buy window on your price"] = "Parar e abrir a janela de compra no seu preço",
-  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS: próximo passo (Checar, Comprar, Confirmar)",
+  ["DEALS: next step"] = "DEALS: próximo passo",
   ["Mouse wheel on the buy window"] = "Roda do mouse na janela de compra",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Cada giro da roda do mouse sobre a janela de compra aperta o botão principal dela: Checar, Comprar ou Confirmar, um passo por giro. Para usar uma tecla, defina “DEALS: próximo passo” em GoldCap, nas Teclas de Atalho.",

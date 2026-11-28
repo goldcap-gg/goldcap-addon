@@ -175,7 +175,7 @@ describe("Sniper step key", function()
   it("labels the key in the player's language", function()
     GC.L = setmetatable({}, { __index = function(_, k) return "xx " .. k end })
     GC.Sniper.RefreshBindingName()
-    assert.equal("xx DEALS: next step (Check, Buy, Confirm)", _G.BINDING_NAME_GOLDCAP_SNIPER_STEP)
+    assert.equal("xx DEALS: next step", _G.BINDING_NAME_GOLDCAP_SNIPER_STEP)
     _G.BINDING_NAME_GOLDCAP_SNIPER_STEP = nil
   end)
 end)

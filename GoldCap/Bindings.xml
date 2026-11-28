@@ -33,20 +33,27 @@
   own (its template's OnClick) and no code of ours runs here; its body stays empty. The button
   acts on the key's release only (useOnKeyDown false, RegisterForClicks LeftButtonUp), so one
   key press is one disenchant. Its label is BINDING_NAME_CLICK GoldCapDisenchantNext:LeftButton,
-  set in the player's language at PLAYER_LOGIN. It has no header of its own: a header opens a
-  group and the bindings after it stand under it, as Blizzard_Commentator/Bindings.xml writes it.
+  set in the player's language at PLAYER_LOGIN.
+
+  Every binding names its section, category="BINDING_HEADER_GOLDCAP", as Blizzard's own
+  Blizzard_Commentator/Bindings.xml does: the game's Key Bindings list then draws a section titled
+  with that global's text ("GoldCap", UI/Sell/Frame.lua). A binding with no category lands in the
+  list's Other section, and there a header="..." attribute is not a title but a row of its own,
+  drawn with its raw name and two key slots (Blizzard_SettingsDefinitions_Frame/Keybindings.lua,
+  CreateKeybindingInitializers; seen on WoW: Forever 2026-11-28 as "HEADER_GOLDCAP"). So there is
+  no header attribute: inside a section a header is only a blank spacer.
 -->
 <Bindings>
-  <Binding name="GOLDCAP_POST_NEXT" header="GOLDCAP">
+  <Binding name="GOLDCAP_POST_NEXT" category="BINDING_HEADER_GOLDCAP">
     if GoldCapSniperFrame and GoldCapSniperFrame.GoldCapPostNext then
       GoldCapSniperFrame.GoldCapPostNext()
     end
   </Binding>
-  <Binding name="GOLDCAP_SNIPER_STEP">
+  <Binding name="GOLDCAP_SNIPER_STEP" category="BINDING_HEADER_GOLDCAP">
     if GoldCapSniperFrame and GoldCapSniperFrame.GoldCapSniperStep then
       GoldCapSniperFrame.GoldCapSniperStep()
     end
   </Binding>
-  <Binding name="CLICK GoldCapDisenchantNext:LeftButton">
+  <Binding name="CLICK GoldCapDisenchantNext:LeftButton" category="BINDING_HEADER_GOLDCAP">
   </Binding>
 </Bindings>

@@ -557,7 +557,7 @@ GC.Locales.enUS = {
   ["Post"] = "Post",
   ["Post above the cheapest"] = "Post above the cheapest",
   ["Post confirmation expired"] = "Post confirmation expired",
-  ["Post the next queued item"] = "Post the next queued item",
+  ["SELL: post next"] = "SELL: post next",
   ["Posted"] = "Posted",
   ["Posting failed"] = "Posting failed",
   ["Posting unavailable"] = "Posting unavailable",
@@ -657,7 +657,7 @@ GC.Locales.enUS = {
   ["Game language"] = "Game language",
   ["Status"] = "Status",
   ["Stop and open the buy window on your price"] = "Stop and open the buy window on your price",
-  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS: next step (Check, Buy, Confirm)",
+  ["DEALS: next step"] = "DEALS: next step",
   ["Mouse wheel on the buy window"] = "Mouse wheel on the buy window",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings.",

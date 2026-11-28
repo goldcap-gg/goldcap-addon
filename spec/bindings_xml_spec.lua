@@ -46,22 +46,29 @@ describe("Bindings.xml", function()
     end
   end)
 
-  -- A header opens a group in the client's Keybindings list and the bindings after it stand under
-  -- it until the next header, as Blizzard's own files write it (live
-  -- Blizzard_Commentator/Bindings.xml:7-10: COMMENTATORMOVESPEEDINCREASE carries
-  -- header="COMMENTATORCAMERA", the bindings after it none). So the first binding names GOLDCAP's
-  -- header and every binding has a name.
-  it("declares at least one binding, each with a name, the first under GoldCap's header", function()
+  -- The client's Key Bindings list draws a section per category, titled with the text of the
+  -- global the category names (Blizzard_SettingsDefinitions_Frame/Keybindings.lua, as
+  -- Blizzard_Commentator/Bindings.xml uses it). A binding with no category lands in Other, where a
+  -- header="..." is drawn as a row of its own with its raw name and two key slots: WoW: Forever
+  -- showed "HEADER_GOLDCAP" there (2026-11-28). So every binding names GoldCap's section, and none
+  -- carries a header.
+  it("declares at least one binding, each with a name, all in GoldCap's own section", function()
     local text = source()
     local found = 0
     for attrs in text:gmatch("<Binding%s([^>]*)>") do
       assert.is_not_nil(attrs:find('name="'), "a Binding has no name attribute")
+      assert.is_not_nil(attrs:find('category="BINDING_HEADER_GOLDCAP"', 1, true),
+        "a Binding names no category, so the game lists it under Other: " .. attrs)
+      assert.is_nil(attrs:find("header=", 1, true), "a Binding carries a header: " .. attrs)
       found = found + 1
-      if found == 1 then
-        assert.is_not_nil(attrs:find('header="GOLDCAP"', 1, true), "the first Binding opens no GOLDCAP header")
-      end
     end
     assert.is_true(found > 0, "Bindings.xml declares no bindings at all")
+
+    local file = assert(io.open("GoldCap/UI/Sell/Frame.lua", "r"))
+    local lua = file:read("*a")
+    file:close()
+    assert.is_not_nil(lua:find('_G.BINDING_HEADER_GOLDCAP = "GoldCap"', 1, true),
+      "the section's title, BINDING_HEADER_GOLDCAP, is set nowhere")
   end)
 
   -- The Disenchant window's key: a CLICK binding, which hands the key to the secure button itself
@@ -70,7 +77,7 @@ describe("Bindings.xml", function()
   -- global name, or the binding points at nothing.
   it("binds a key to the Disenchant button by a CLICK binding with no code of its own", function()
     local text = source()
-    local body = text:match('<Binding%s+name="CLICK GoldCapDisenchantNext:LeftButton"%s*>(.-)</Binding>')
+    local body = text:match('<Binding%s+name="CLICK GoldCapDisenchantNext:LeftButton"[^>]*>(.-)</Binding>')
     assert.is_not_nil(body, "Bindings.xml has no CLICK GoldCapDisenchantNext:LeftButton binding")
     assert.is_nil(body:find("%S"), "the CLICK binding carries code: the click is the button's own")
 
@@ -104,7 +111,7 @@ describe("Bindings.xml", function()
   -- puts on the window, which hands the press to GC.Sniper.StepKey.
   it("binds DEALS' next step to the function the Sniper window publishes", function()
     local text = source()
-    local body = text:match('<Binding%s+name="GOLDCAP_SNIPER_STEP"%s*>(.-)</Binding>')
+    local body = text:match('<Binding%s+name="GOLDCAP_SNIPER_STEP"[^>]*>(.-)</Binding>')
     assert.is_not_nil(body, "Bindings.xml has no GOLDCAP_SNIPER_STEP binding")
     assert.is_not_nil(body:find("GoldCapSniperFrame.GoldCapSniperStep()", 1, true))
 

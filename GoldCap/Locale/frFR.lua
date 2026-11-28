@@ -459,7 +459,7 @@ GC.Locales.frFR = {
   ["Post"] = "Vendre",
   ["Post above the cheapest"] = "Poster au-dessus du moins cher",
   ["Post confirmation expired"] = "Confirmation de mise en vente expirée",
-  ["Post the next queued item"] = "Mettre en vente l'objet suivant de la file",
+  ["SELL: post next"] = "SELL : publier le suivant",
   ["Posted"] = "Mis en vente",
   ["Posting failed"] = "Échec de la mise en vente",
   ["Posting unavailable"] = "Mise en vente indisponible",
@@ -562,7 +562,7 @@ GC.Locales.frFR = {
   ["Game language"] = "Langue du jeu",
   ["Status"] = "Statut",
   ["Stop and open the buy window on your price"] = "Arrêter et ouvrir la fenêtre d'achat à ton prix",
-  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS : étape suivante (Vérifier, Acheter, Confirmer)",
+  ["DEALS: next step"] = "DEALS : étape suivante",
   ["Mouse wheel on the buy window"] = "Molette de la souris sur la fenêtre d'achat",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Chaque cran de la molette sur la fenêtre d'achat appuie sur son bouton principal : Vérifier, Acheter ou Confirmer, une étape par cran. Pour utiliser une touche à la place, attribue « DEALS : étape suivante » sous GoldCap dans les Raccourcis.",

@@ -460,7 +460,7 @@ GC.Locales.deDE = {
   ["Post"] = "Einstellen",
   ["Post above the cheapest"] = "Über dem Günstigsten anbieten",
   ["Post confirmation expired"] = "Bestätigung zum Einstellen abgelaufen",
-  ["Post the next queued item"] = "Nächsten Gegenstand aus der Warteschlange einstellen",
+  ["SELL: post next"] = "SELL: nächsten einstellen",
   ["Posted"] = "Eingestellt",
   ["Posting failed"] = "Einstellen fehlgeschlagen",
   ["Posting unavailable"] = "Einstellen nicht möglich",
@@ -563,7 +563,7 @@ GC.Locales.deDE = {
   ["Game language"] = "Spielsprache",
   ["Status"] = "Status",
   ["Stop and open the buy window on your price"] = "Bei deinem Preis stoppen und Kauffenster öffnen",
-  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS: nächster Schritt (Prüfen, Kaufen, Bestätigen)",
+  ["DEALS: next step"] = "DEALS: nächster Schritt",
   ["Mouse wheel on the buy window"] = "Mausrad im Kauffenster",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Jede Drehung des Mausrads über dem Kauffenster drückt dessen Hauptknopf: Prüfen, Kaufen oder Bestätigen, ein Schritt pro Drehung. Für eine Taste stattdessen belege „DEALS: nächster Schritt“ unter GoldCap in der Tastaturbelegung.",

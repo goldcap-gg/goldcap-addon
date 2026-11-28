@@ -463,7 +463,7 @@ GC.Locales.esES = {
   ["Post"] = "Publicar",
   ["Post above the cheapest"] = "Publicar por encima del más barato",
   ["Post confirmation expired"] = "La confirmación de publicación ha caducado",
-  ["Post the next queued item"] = "Publicar el siguiente objeto de la cola",
+  ["SELL: post next"] = "SELL: publicar siguiente",
   ["Posted"] = "Publicado",
   ["Posting failed"] = "Fallo al publicar",
   ["Posting unavailable"] = "Publicación no disponible",
@@ -565,7 +565,7 @@ GC.Locales.esES = {
   ["Game language"] = "Idioma del juego",
   ["Status"] = "Estado",
   ["Stop and open the buy window on your price"] = "Detener y abrir la ventana de compra a tu precio",
-  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS: siguiente paso (Revisar, Comprar, Confirmar)",
+  ["DEALS: next step"] = "DEALS: siguiente paso",
   ["Mouse wheel on the buy window"] = "Rueda del ratón en la ventana de compra",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Cada giro de la rueda del ratón sobre la ventana de compra pulsa su botón principal: Revisar, Comprar o Confirmar, un paso por giro. Para usar una tecla, asigna «DEALS: siguiente paso» en GoldCap, en Asignación de teclas.",

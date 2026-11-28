@@ -12193,7 +12193,7 @@ end
 -- The DEALS key's label in the Key Bindings list, in the player's language: called from Init once
 -- the locale is active, as GC.SellUI_RefreshBindingName is for the posting queue's.
 function GC.Sniper.RefreshBindingName()
-  _G.BINDING_NAME_GOLDCAP_SNIPER_STEP = GC.L["DEALS: next step (Check, Buy, Confirm)"]
+  _G.BINDING_NAME_GOLDCAP_SNIPER_STEP = GC.L["DEALS: next step"]
 end
 
 -- Live price caps, addon task 6: drains pendingCapPings (see refreshRows()'s own comment).

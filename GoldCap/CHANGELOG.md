@@ -6,6 +6,9 @@
   next step": each press does what the buy window's main button says (Check, Buy or Confirm), and
   with no buy window open it opens the top deal on the board. It never buys without your press,
   and a button you could not click right now does nothing.
+- GoldCap's keys have their own GoldCap section in Key Bindings, at the end of the list. They used
+  to sit under Other, beside a stray "HEADER_GOLDCAP" line. The posting queue's key is now called
+  "SELL: post next".
 - Settings has "Mouse wheel on the buy window": turned on, each turn of the wheel over the buy
   window presses its main button the same way. It is off until you turn it on.
 

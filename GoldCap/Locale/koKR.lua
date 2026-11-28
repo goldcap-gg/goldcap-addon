@@ -440,7 +440,7 @@ GC.Locales.koKR = {
   ["Post"] = "등록",
   ["Post above the cheapest"] = "최저가보다 높게 등록",
   ["Post confirmation expired"] = "등록 확인이 만료되었습니다",
-  ["Post the next queued item"] = "대기열의 다음 아이템 등록",
+  ["SELL: post next"] = "SELL: 다음 아이템 등록",
   ["Posted"] = "등록됨",
   ["Posting failed"] = "등록에 실패했습니다",
   ["Posting unavailable"] = "등록할 수 없습니다",
@@ -537,7 +537,7 @@ GC.Locales.koKR = {
   ["Game language"] = "게임 언어",
   ["Status"] = "상태",
   ["Stop and open the buy window on your price"] = "내 가격에 도달하면 중지 후 구매 창 열기",
-  ["DEALS: next step (Check, Buy, Confirm)"] = "DEALS: 다음 단계 (확인, 구매, 확인)",
+  ["DEALS: next step"] = "DEALS: 다음 단계",
   ["Mouse wheel on the buy window"] = "구매 창에서 마우스 휠 사용",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "구매 창 위에서 마우스 휠을 한 칸 돌릴 때마다 주 버튼을 누릅니다: 확인, 구매 또는 확인, 한 칸에 한 단계. 키를 쓰려면 단축키 설정의 GoldCap에서 “DEALS: 다음 단계”를 지정하세요.",
