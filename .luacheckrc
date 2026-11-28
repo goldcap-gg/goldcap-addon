@@ -21,6 +21,8 @@ read_globals = {
   "C_MerchantFrame", "MerchantFrame",
   -- BUY 2.0's item box: a shift-click reaches it through a post-hook on InsertLink.
   "ChatFrameUtil",
+  -- The DEALS key's name on the buy window's main button (UI/SniperFrame.lua's _PaintKeyHint).
+  "GetBindingKey", "GetBindingText",
   -- A board row's item answers the client's modified clicks (ctrl tries it on, shift links it)
   -- and shows the magnifier while ctrl is held, as the auction house's own rows do.
   "IsModifiedClick", "HandleModifiedItemClick", "ShowInspectCursor", "ResetCursor",

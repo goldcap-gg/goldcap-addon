@@ -566,6 +566,9 @@ GC.Locales.esES = {
   ["Status"] = "Estado",
   ["Stop and open the buy window on your price"] = "Detener y abrir la ventana de compra a tu precio",
   ["DEALS: next step"] = "DEALS: siguiente paso",
+  ["DEALS: next deal"] = "DEALS: siguiente oferta",
+  ["DEALS: previous deal"] = "DEALS: oferta anterior",
+  ["DEALS: hide deal"] = "DEALS: ocultar oferta",
   ["Mouse wheel on the buy window"] = "Rueda del ratón en la ventana de compra",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Cada giro de la rueda del ratón sobre la ventana de compra pulsa su botón principal: Revisar, Comprar o Confirmar, un paso por giro. Para usar una tecla, asigna «DEALS: siguiente paso» en GoldCap, en Asignación de teclas.",

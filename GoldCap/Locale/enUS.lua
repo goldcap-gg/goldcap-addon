@@ -658,6 +658,9 @@ GC.Locales.enUS = {
   ["Status"] = "Status",
   ["Stop and open the buy window on your price"] = "Stop and open the buy window on your price",
   ["DEALS: next step"] = "DEALS: next step",
+  ["DEALS: next deal"] = "DEALS: next deal",
+  ["DEALS: previous deal"] = "DEALS: previous deal",
+  ["DEALS: hide deal"] = "DEALS: hide deal",
   ["Mouse wheel on the buy window"] = "Mouse wheel on the buy window",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings.",

@@ -2127,6 +2127,8 @@ local function refreshRows()
   -- the same way CollectNewHot's own HOT deals are. Rings only (caps fixes 3e): an open waits
   -- for the ticker, because a render runs inside a closing dialog's own OnHide too.
   if #pendingCapPings > 0 then drainCapPings(false) end
+  -- The keys' pick, drawn again on the row now carrying its item or on the deal in its place.
+  if GC.Sniper._pick then GC.Sniper._PaintPick(false) end
 end
 
 -- WoW: Forever: a fold landed (Core/ForeverScan.lua), or the vendor prices a row was waiting on
@@ -12019,6 +12021,7 @@ local function openDialog(row, deal)
   dialog = dialog or createDialog()
   dialog.row = row
   dialog.primarySince = GetTime()
+  GC.Sniper._PaintKeyHint()
   if dialog.EnableMouseWheel then dialog:EnableMouseWheel(GC.Sniper.WheelStepOn()) end
   -- Final review m3: opened by stop-and-open (drainCapPings), not by the player -- its first arm
   -- waits (applyRequeryResult). Every other open starts without the mark.
@@ -12177,27 +12180,236 @@ function GC.Sniper._PressPrimary()
   return "primary"
 end
 
+-- The DEALS key's name at the right end of the buy window's main button ("F"), so a player who has
+-- set the key sees that it presses this button, and one who has not is never shown a stray letter.
+-- Written at every open (openDialog): a key set or cleared meanwhile shows on the next window. The
+-- client's short form, as the action bars print their keys (GetBindingText's second argument).
+function GC.Sniper._PaintKeyHint()
+  local btn = dialog and dialog.primaryBtn
+  if not (btn and GetBindingKey and GetBindingText) then return end
+  local key = GetBindingKey("GOLDCAP_SNIPER_STEP")
+  local text = key and GetBindingText(key, 1) or ""
+  if text == "" then
+    if btn.keyHint then btn.keyHint:Hide() end
+    return
+  end
+  if not btn.keyHint then
+    btn.keyHint = Theme.Num(btn, 10)
+    btn.keyHint:SetPoint("RIGHT", btn, "RIGHT", -Theme.pad.m, 0)
+    btn.keyHint:SetJustifyH("RIGHT")
+    btn.keyHint:SetWordWrap(false)
+  end
+  btn.keyHint:SetText(text)
+  btn.keyHint:SetTextColor(Theme.color.fgDim[1], Theme.color.fgDim[2], Theme.color.fgDim[3])
+  btn.keyHint:Show()
+end
+
+-- Whether a click on `row` would open its buy window: the gate the row's own left click has (a
+-- deal, not an Items board header or a Rare finds line; its button shown and enabled).
+function GC.Sniper._RowOpens(row)
+  local deal = row and row.deal
+  return deal ~= nil and not deal.kind and row:IsShown() and row.buy ~= nil and row.buy:IsShown()
+    and row.buy:IsEnabled()
+end
+
+-- ---------------------------------------------------------------------------
+-- The DEALS pick: the deal the player has chosen with the keys (DEALS: next deal / previous deal),
+-- framed the way a row under the cursor is (its wash and rail) and showing what the cursor would
+-- show there: the item's own tooltip and the deal card under it. It is not the hover: the hover
+-- pins its row against renders (hoveredRow, refreshRows), and a pick stays for as long as the
+-- player reads down the board, through purchases and hides, so it must not hold any row still.
+-- It is kept as the item and its place among the deals: every render draws it again on the row
+-- now carrying that item, or, once the item has left the board (bought, hidden, gone), on the deal
+-- that moved up into its place, with that deal's tooltip. The cursor coming onto a row hands
+-- control back to the mouse (ClearPick). Fields, not locals: this chunk sits near Lua's 200-local
+-- ceiling.
+GC.Sniper._pick = nil      -- { itemID, slot } or nil
+GC.Sniper._pickRow = nil   -- the row the pick is drawn on
+GC.Sniper._pickTip = nil   -- the itemID whose tooltip the pick last drew (deal tables are rebuilt)
+
+-- The board's deals in order, as rows: shown, carrying a deal, not a header or a label line.
+function GC.Sniper._DealRows()
+  local list = {}
+  for i = 1, #rows do
+    local row = rows[i]
+    if row:IsShown() and row.deal and not row.deal.kind then list[#list + 1] = row end
+  end
+  return list
+end
+
+-- The row the pick stands on, and its place in the list: the row carrying its item, else the deal
+-- now in its place (the last one when the list got shorter); nil without a pick or a deal.
+function GC.Sniper._PickedRow(list)
+  local pick = GC.Sniper._pick
+  if not pick then return nil end
+  list = list or GC.Sniper._DealRows()
+  if #list == 0 then return nil end
+  for i, row in ipairs(list) do
+    if row.deal.itemID == pick.itemID then return row, i end
+  end
+  local i = math.min(pick.slot, #list)
+  return list[i], i
+end
+
+function GC.Sniper._UnpaintPickRow(row)
+  if not row or row == hoveredRow then return end
+  row.highlight:Hide()
+  if not (row.deal and isPinned(row.deal.itemID)) then row.rail:Hide() end
+end
+
+-- Draws the pick where it stands now: the wash and the rail on its row, and the tooltip when the
+-- deal under it is not the one the tooltip last showed (`showTip` draws it regardless). Called
+-- from every render (refreshRows) and from the keys. Hides nothing of the hover's.
+function GC.Sniper._PaintPick(showTip)
+  local row, i = GC.Sniper._PickedRow()
+  if GC.Sniper._pickRow and GC.Sniper._pickRow ~= row then GC.Sniper._UnpaintPickRow(GC.Sniper._pickRow) end
+  GC.Sniper._pickRow = row
+  if not row then
+    if GC.Sniper._pickTip then GameTooltip:Hide() end
+    GC.Sniper._pickTip = nil
+    return
+  end
+  GC.Sniper._pick.itemID, GC.Sniper._pick.slot = row.deal.itemID, i
+  row.highlight:Show()
+  row.rail:Show()
+  -- While the buy window is up its own panel is what the player reads; the tooltip waits for it.
+  if dialog and dialog:IsVisible() then return end
+  if (showTip or GC.Sniper._pickTip ~= row.deal.itemID) and row.drawTooltip then
+    GC.Sniper._pickTip = row.deal.itemID
+    row.drawTooltip(row)
+  end
+end
+
+-- The pick goes: its frame and the tooltip it drew. The cursor coming onto a row (its OnEnter),
+-- the window hiding and another tab do this.
+function GC.Sniper.ClearPick()
+  if not GC.Sniper._pick then return end
+  GC.Sniper._UnpaintPickRow(GC.Sniper._pickRow)
+  if GC.Sniper._pickTip then GameTooltip:Hide() end
+  GC.Sniper._pick, GC.Sniper._pickRow, GC.Sniper._pickTip = nil, nil, nil
+end
+
+-- Scrolls the board just enough to show `row` whole (the rows hang from the scroll child, so its
+-- top edge against the child's gives its place).
+function GC.Sniper._ScrollToRow(row)
+  local scroll = frame and frame.scroll
+  if not (scroll and content and row) then return end
+  local top, rowTop, rowBottom = content:GetTop(), row:GetTop(), row:GetBottom()
+  if not (top and rowTop and rowBottom) then return end
+  local offset, height = top - rowTop, rowTop - rowBottom
+  local current, shown = scroll:GetVerticalScroll(), scroll:GetHeight()
+  local target = current
+  if offset < current then target = offset elseif offset + height > current + shown then target = offset + height - shown end
+  target = math.max(0, math.min(target, scroll:GetVerticalScrollRange()))
+  if target ~= current then scroll:SetVerticalScroll(target) end
+end
+
+-- Whether the buy window holds a purchase the server is answering: the keys leave it alone then,
+-- as a click on another row does (onBuyClick).
+function GC.Sniper._DialogBusy()
+  local stage = dialog and dialog.row and dialog.row.purchaseStage
+  return stage == "buying" or stage == "confirm" or stage == "requote" or stage == "confirming"
+end
+
+-- DEALS: next deal (delta 1) and previous deal (-1). The pick moves one deal down or up the board,
+-- scrolling it into view and showing its tooltip. From no pick it starts where the player is: the
+-- buy window's deal, the row under the cursor, else the top (next) or the bottom (previous). With
+-- the buy window up and no purchase in it, the window closes: the key skips that deal. Answers the
+-- picked row, or nil.
+function GC.Sniper.MovePick(delta)
+  if not (frame and frame:IsVisible()) or view ~= "deals" then return nil end
+  local from
+  if dialog and dialog:IsVisible() then
+    if GC.Sniper._DialogBusy() then return nil end
+    from = dialog.row
+    dialog.close()
+  end
+  local list = GC.Sniper._DealRows()
+  if #list == 0 then return nil end
+  local at = nil
+  local picked, pickedAt = GC.Sniper._PickedRow(list)
+  from = from or picked or hoveredRow
+  for i, row in ipairs(list) do
+    if row == from then at = i end
+  end
+  if not at and picked then at = pickedAt end
+  local i
+  if at then
+    i = math.max(1, math.min(#list, at + delta))
+  else
+    i = delta > 0 and 1 or #list
+  end
+  local row = list[i]
+  GC.Sniper._pick = { itemID = row.deal.itemID, slot = i }
+  GC.Sniper._ScrollToRow(row)
+  GC.Sniper._PaintPick(true)
+  return row
+end
+
+-- DEALS: hide deal. Hides the deal the player is on from the board (the buy window's, else the
+-- pick's, else the one under the cursor), as the buy window's own Hide does; it can be shown again
+-- from the board's HIDDEN list. Never a purchase in flight, and never an item that is hidden
+-- already (that would show it again). The pick stays in its place, so the next deal moves up into
+-- it with its tooltip. Answers the itemID hidden, or nil.
+function GC.Sniper.HideKey()
+  if not (frame and frame:IsVisible()) or view ~= "deals" then return nil end
+  local deal, at
+  if dialog and dialog:IsVisible() then
+    if GC.Sniper._DialogBusy() then return nil end
+    deal = dialog.row and dialog.row.deal or dialog.deal
+  end
+  local list = GC.Sniper._DealRows()
+  if not deal then
+    local row = GC.Sniper._PickedRow(list) or hoveredRow
+    deal = row and row.deal
+  end
+  if not (deal and deal.itemID and not deal.kind) then return nil end
+  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
+  if cfg and cfg.hiddenItems and cfg.hiddenItems[deal.itemID] then return nil end
+  for i, row in ipairs(list) do
+    if row.deal.itemID == deal.itemID then at = i end
+  end
+  if dialog and dialog:IsVisible() then dialog.close() end
+  -- Kept on the place, so the render inside the hide draws the pick on the deal moving up.
+  GC.Sniper._pick = { itemID = deal.itemID, slot = at or (GC.Sniper._pick and GC.Sniper._pick.slot) or 1 }
+  GC.Sniper._ToggleHidden(deal.itemID)
+  return deal.itemID
+end
+
 -- The DEALS key (Bindings.xml's GOLDCAP_SNIPER_STEP, published on the window as
 -- GoldCapSniperStep). With the buy window up, one press is its main button (_PressPrimary above).
--- With none up, it opens the top deal the player can see on DEALS, through the row's own click
--- path and the gate its left click has (a deal, not an Items board header; its button shown and
--- enabled; the row on screen), and that press does nothing more: the next one is the window's.
--- Only with the auction house open: a key is pressed without aiming at a row, and a window opened
--- with nothing to check would only be in the way. Answers "primary", "open" or nil.
+-- With none up, it opens a deal through the row's own click path and its gate (_RowOpens): the
+-- row under the cursor, else the pick (scrolled into view; nothing when it cannot open), else the
+-- top deal the player can see. That press does nothing more: the next one is the window's. Only
+-- with the auction house open: a window opened with nothing to check would only be in the way.
+-- Answers "primary", "open" or nil.
 function GC.Sniper.StepKey()
   if not (frame and frame:IsVisible()) then return nil end
   if dialog and dialog:IsVisible() then return GC.Sniper._PressPrimary() end
   if view ~= "deals" or not ahOpen then return nil end
-  for i = 1, #rows do
-    local row = rows[i]
-    local deal = row.deal
-    if deal and not deal.kind and row:IsShown() and row.buy and row.buy:IsShown() and row.buy:IsEnabled()
-        and GC.Sniper._RowOnScreen(row) then
-      onBuyClick(row)
-      return "open"
+  local target
+  if hoveredRow and GC.Sniper._RowOpens(hoveredRow) and GC.Sniper._RowOnScreen(hoveredRow) then
+    target = hoveredRow
+  elseif GC.Sniper._pick then
+    local row = GC.Sniper._PickedRow()
+    if not (row and GC.Sniper._RowOpens(row)) then return nil end
+    GC.Sniper._ScrollToRow(row)
+    target = row
+  else
+    for i = 1, #rows do
+      if GC.Sniper._RowOpens(rows[i]) and GC.Sniper._RowOnScreen(rows[i]) then
+        target = rows[i]
+        break
+      end
     end
   end
-  return nil
+  if not target then return nil end
+  -- The pick's tooltip gives way to the window's own panel; the next render draws it again on
+  -- whatever deal stands in the pick's place once the window has gone.
+  if GC.Sniper._pickTip then GameTooltip:Hide() end
+  GC.Sniper._pickTip = nil
+  onBuyClick(target)
+  return "open"
 end
 
 -- The mouse wheel over the buy window, when the player has turned it on in Settings
@@ -12218,6 +12430,9 @@ end
 -- the locale is active, as GC.SellUI_RefreshBindingName is for the posting queue's.
 function GC.Sniper.RefreshBindingName()
   _G.BINDING_NAME_GOLDCAP_SNIPER_STEP = GC.L["DEALS: next step"]
+  _G.BINDING_NAME_GOLDCAP_DEALS_NEXT = GC.L["DEALS: next deal"]
+  _G.BINDING_NAME_GOLDCAP_DEALS_PREV = GC.L["DEALS: previous deal"]
+  _G.BINDING_NAME_GOLDCAP_DEALS_HIDE = GC.L["DEALS: hide deal"]
 end
 
 -- Live price caps, addon task 6: drains pendingCapPings (see refreshRows()'s own comment).
@@ -12403,8 +12618,9 @@ local function resetAllPurchases()
   -- bare `hoveredRow = nil` released the pin but left the row's highlight/rail textures
   -- painted -- nothing else ever hides `row.highlight` (setRowDeal only touches `rail`), so a
   -- row left hovered when the AH closes kept a permanent gold wash until hovered and left
-  -- again.
+  -- again. The keys' pick goes with it, for the same reason.
   clearHover()
+  GC.Sniper.ClearPick()
   if dialog then
     dialog.row = nil
     requoteArmToken = requoteArmToken + 1 -- invalidate any countdown still in flight
@@ -12633,10 +12849,14 @@ createRow = function(parent, index)
     if not (GC.DealCardUI and GC.DealCard) then return end
     GC.DealCardUI.Show(self, GC.Sniper._CardModel(self.deal, verdictFor(self.deal), isPinned(self.deal.itemID)), frame)
   end
+  -- The keys' pick (GC.Sniper._PaintPick) draws the same tooltip the cursor does.
+  row.drawTooltip = drawRowTooltip
   row:SetScript("OnEnter", function(self)
     -- A section header or an empty section's line is a label, not a row to point at: no wash,
     -- no hold, no tooltip.
     if self.deal and self.deal.kind and self.deal.kind ~= "rare" then return end
+    -- The cursor on a row takes over from the keys: their pick and its tooltip go.
+    GC.Sniper.ClearPick()
     self.highlight:Show()
     self.rail:Show()
     hoveredRow = self
@@ -12800,6 +13020,7 @@ local function setView(v)
   -- on a row nobody was pointing at, freezing that slot out of every later refreshRows(). The
   -- window's OnHide and the AH-close reset already release it here; this path did not.
   clearHover()
+  GC.Sniper.ClearPick()
   -- One throttled search slot serves the whole addon: a Deals scan running behind the Sell
   -- tab starved the pricing walk's queries silently (see GC.SellWalk.Advance). Auto
   -- pauses for as long as Sell is shown and resumes leaving it -- Sold never queries the AH,
@@ -13681,6 +13902,10 @@ local function createFrame()
   -- own with no way into this file but a global. Looked up at call time, so a spec that replaces
   -- GC.Sniper.StepKey reaches the key too.
   f.GoldCapSniperStep = function() return GC.Sniper.StepKey() end
+  -- The keys that choose the deal (Bindings.xml's GOLDCAP_DEALS_NEXT/_PREV/_HIDE), the same way.
+  f.GoldCapDealsNext = function() return GC.Sniper.MovePick(1) end
+  f.GoldCapDealsPrev = function() return GC.Sniper.MovePick(-1) end
+  f.GoldCapDealsHide = function() return GC.Sniper.HideKey() end
 
   -- D: builds the Sell tab's container, hidden, filling the region below the title bar. Sell
   -- and Sold own their toolbars (their own Auto/Scan-equivalent row), so their containers start
@@ -13773,6 +13998,7 @@ local function createFrame()
     -- excluded from every future refreshRows() until the exact same screen position is
     -- re-hovered.
     clearHover()
+    GC.Sniper.ClearPick()
     -- F2 (whole-branch review): the drawer is now a CHILD of this window frame (createDialog's
     -- own re-host), not a UIParent-anchored sibling -- hiding the window no longer implies
     -- hiding it. Blizzard's engine hides children visually when a parent hides, but does NOT

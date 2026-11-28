@@ -26,7 +26,9 @@
   DEALS' next step works the same way as the posting queue's: it calls GoldCapSniperStep, which
   UI/SniperFrame.lua puts on the window and which calls GC.Sniper.StepKey. One press is one step:
   with the buy window up, its main button (Check, Buy or Confirm) when a click could land on it;
-  with none up, the top deal on DEALS opens.
+  with none up, the deal the player has chosen (or the top one) opens. DEALS' next deal, previous
+  deal and hide deal choose that deal the same way: GoldCapDealsNext, GoldCapDealsPrev and
+  GoldCapDealsHide call GC.Sniper.MovePick and GC.Sniper.HideKey. None of the three buys.
 
   Disenchant next (UI/DisenchantFrame.lua) is a CLICK binding: the client hands the key to the
   secure button GoldCapDisenchantNext as clicks of its left button, so the cast is the button's
@@ -52,6 +54,21 @@
   <Binding name="GOLDCAP_SNIPER_STEP" category="BINDING_HEADER_GOLDCAP">
     if GoldCapSniperFrame and GoldCapSniperFrame.GoldCapSniperStep then
       GoldCapSniperFrame.GoldCapSniperStep()
+    end
+  </Binding>
+  <Binding name="GOLDCAP_DEALS_NEXT" category="BINDING_HEADER_GOLDCAP">
+    if GoldCapSniperFrame and GoldCapSniperFrame.GoldCapDealsNext then
+      GoldCapSniperFrame.GoldCapDealsNext()
+    end
+  </Binding>
+  <Binding name="GOLDCAP_DEALS_PREV" category="BINDING_HEADER_GOLDCAP">
+    if GoldCapSniperFrame and GoldCapSniperFrame.GoldCapDealsPrev then
+      GoldCapSniperFrame.GoldCapDealsPrev()
+    end
+  </Binding>
+  <Binding name="GOLDCAP_DEALS_HIDE" category="BINDING_HEADER_GOLDCAP">
+    if GoldCapSniperFrame and GoldCapSniperFrame.GoldCapDealsHide then
+      GoldCapSniperFrame.GoldCapDealsHide()
     end
   </Binding>
   <Binding name="CLICK GoldCapDisenchantNext:LeftButton" category="BINDING_HEADER_GOLDCAP">

@@ -538,6 +538,9 @@ GC.Locales.koKR = {
   ["Status"] = "상태",
   ["Stop and open the buy window on your price"] = "내 가격에 도달하면 중지 후 구매 창 열기",
   ["DEALS: next step"] = "DEALS: 다음 단계",
+  ["DEALS: next deal"] = "DEALS: 다음 거래",
+  ["DEALS: previous deal"] = "DEALS: 이전 거래",
+  ["DEALS: hide deal"] = "DEALS: 거래 숨기기",
   ["Mouse wheel on the buy window"] = "구매 창에서 마우스 휠 사용",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "구매 창 위에서 마우스 휠을 한 칸 돌릴 때마다 주 버튼을 누릅니다: 확인, 구매 또는 확인, 한 칸에 한 단계. 키를 쓰려면 단축키 설정의 GoldCap에서 “DEALS: 다음 단계”를 지정하세요.",

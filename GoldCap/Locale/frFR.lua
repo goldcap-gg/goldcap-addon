@@ -563,6 +563,9 @@ GC.Locales.frFR = {
   ["Status"] = "Statut",
   ["Stop and open the buy window on your price"] = "Arrêter et ouvrir la fenêtre d'achat à ton prix",
   ["DEALS: next step"] = "DEALS : étape suivante",
+  ["DEALS: next deal"] = "DEALS : affaire suivante",
+  ["DEALS: previous deal"] = "DEALS : précédente",
+  ["DEALS: hide deal"] = "DEALS : masquer",
   ["Mouse wheel on the buy window"] = "Molette de la souris sur la fenêtre d'achat",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Chaque cran de la molette sur la fenêtre d'achat appuie sur son bouton principal : Vérifier, Acheter ou Confirmer, une étape par cran. Pour utiliser une touche à la place, attribue « DEALS : étape suivante » sous GoldCap dans les Raccourcis.",

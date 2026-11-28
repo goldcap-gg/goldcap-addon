@@ -564,6 +564,9 @@ GC.Locales.deDE = {
   ["Status"] = "Status",
   ["Stop and open the buy window on your price"] = "Bei deinem Preis stoppen und Kauffenster öffnen",
   ["DEALS: next step"] = "DEALS: nächster Schritt",
+  ["DEALS: next deal"] = "DEALS: nächstes Angebot",
+  ["DEALS: previous deal"] = "DEALS: voriges Angebot",
+  ["DEALS: hide deal"] = "DEALS: Angebot ausblenden",
   ["Mouse wheel on the buy window"] = "Mausrad im Kauffenster",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Jede Drehung des Mausrads über dem Kauffenster drückt dessen Hauptknopf: Prüfen, Kaufen oder Bestätigen, ein Schritt pro Drehung. Für eine Taste stattdessen belege „DEALS: nächster Schritt“ unter GoldCap in der Tastaturbelegung.",

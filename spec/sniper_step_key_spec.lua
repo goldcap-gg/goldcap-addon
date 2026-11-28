@@ -15,10 +15,12 @@ describe("Sniper step key", function()
     error("missing upvalue " .. wanted)
   end
 
-  local GC, pressed, opened
+  local GC, pressed, opened, tips, scrolledTo
+  local savedTooltip = _G.GameTooltip
 
   local function load()
-    pressed, opened = 0, {}
+    pressed, opened, tips, scrolledTo = 0, {}, {}, nil
+    _G.GameTooltip = { Hide = function() tips[#tips + 1] = "hide" end }
     _G.GetTime = function() return 100 end
     _G.C_Timer = { After = function() end, NewTicker = function() return { Cancel = function() end } end }
     _G.C_AuctionHouse = {
@@ -54,10 +56,15 @@ describe("Sniper step key", function()
 
   -- The window, shown, with the board's ScrollFrame over UI coordinates 100 to 500 (bottom-up).
   local function window(shown)
-    local f = { shown = shown ~= false, scroll = { GetTop = function() return 500 end,
-      GetBottom = function() return 100 end } }
+    local f = { shown = shown ~= false, scroll = { offset = 0,
+      GetTop = function() return 500 end, GetBottom = function() return 100 end,
+      GetHeight = function() return 400 end, GetVerticalScrollRange = function() return 1000 end } }
+    function f.scroll:GetVerticalScroll() return self.offset end
+    function f.scroll:SetVerticalScroll(v) self.offset = v; scrolledTo = v end
     function f:IsVisible() return self.shown end
     set(GC.Sniper.StepKey, "frame", f)
+    -- The scroll child's top edge: the rows hang from it (row tops below are on the same axis).
+    set(GC.Sniper._ScrollToRow, "content", { GetTop = function() return 500 end })
     return f
   end
 
@@ -67,9 +74,10 @@ describe("Sniper step key", function()
     local btn = { shown = opts.buttonShown ~= false, enabled = opts.enabled ~= false }
     function btn:IsVisible() return self.shown end
     function btn:IsEnabled() return self.enabled end
-    local d = { shown = opts.shown ~= false, primaryBtn = btn,
+    local d = { shown = opts.shown ~= false, primaryBtn = btn, row = opts.row, deal = opts.row and opts.row.deal,
       slider = { Leaving = function() return opts.leaving == true end } }
     function d:IsVisible() return self.shown end
+    function d.close() d.shown = false end
     set(GC.Sniper.StepKey, "dialog", d)
     return d
   end
@@ -81,7 +89,14 @@ describe("Sniper step key", function()
     local buy = { shown = opts.buyShown ~= false, enabled = opts.enabled ~= false }
     function buy:IsShown() return self.shown end
     function buy:IsEnabled() return self.enabled end
-    local r = { deal = deal, buy = buy, top = top }
+    local function texture()
+      local t = { shown = false }
+      function t:Show() self.shown = true end
+      function t:Hide() self.shown = false end
+      return t
+    end
+    local r = { deal = deal, buy = buy, top = top, highlight = texture(), rail = texture() }
+    function r.drawTooltip(self) tips[#tips + 1] = self.deal.itemID end
     function r:IsShown() return true end
     function r:IsVisible() return true end
     function r:GetTop() return self.top end
@@ -95,10 +110,12 @@ describe("Sniper step key", function()
     set(GC.Sniper.StepKey, "ahOpen", ahOpen ~= false)
   end
 
+  local function hover(r) set(GC.Sniper.StepKey, "hoveredRow", r) end
+
   before_each(load)
 
   after_each(function()
-    _G.GetTime, _G.C_Timer, _G.C_AuctionHouse = nil, nil, nil
+    _G.GetTime, _G.C_Timer, _G.C_AuctionHouse, _G.GameTooltip = nil, nil, nil, savedTooltip
   end)
 
   it("presses the buy window's main button once per press, and opens nothing", function()
@@ -186,10 +203,151 @@ describe("Sniper step key", function()
     assert.equal(1, pressed)
   end)
 
+  -- The keys that choose the deal (2026-11-29, owner: go through the deals with the keys, see what
+  -- each item is, hide what does not fit, buy what does).
+  describe("the pick", function()
+    local a, b, c
+    before_each(function()
+      window()
+      set(GC.Sniper.StepKey, "dialog", nil)
+      hover(nil)
+      a, b, c = row({ itemID = 1 }, 480), row({ itemID = 2 }, 440), row({ itemID = 3 }, 400)
+      board({ row({ itemID = 9, kind = "header" }, 520), a, b, c })
+    end)
+
+    it("moves down and up the deals, skipping headers, framed and with the item's tooltip", function()
+      assert.equal(a, GC.Sniper.MovePick(1))
+      assert.is_true(a.highlight.shown and a.rail.shown)
+      assert.equal(1, tips[#tips])
+      assert.equal(b, GC.Sniper.MovePick(1))
+      assert.is_false(a.highlight.shown)
+      assert.is_true(b.highlight.shown)
+      assert.equal(2, tips[#tips])
+      assert.equal(c, GC.Sniper.MovePick(1))
+      assert.equal(c, GC.Sniper.MovePick(1)) -- the last deal stays the last
+      assert.equal(b, GC.Sniper.MovePick(-1))
+    end)
+
+    it("starts from the bottom going up, and from the row under the cursor", function()
+      assert.equal(c, GC.Sniper.MovePick(-1))
+      GC.Sniper.ClearPick()
+      hover(a)
+      assert.equal(b, GC.Sniper.MovePick(1))
+    end)
+
+    it("scrolls a deal below the board into view", function()
+      local low = row({ itemID = 4 }, 60) -- under the board's bottom edge (100)
+      board({ a, b, c, low })
+      GC.Sniper._pick = { itemID = 3, slot = 3 }
+      GC.Sniper.MovePick(1)
+      -- 440 down from the child's top and 32 tall, against 400 of board: scrolled by 72.
+      assert.equal(72, scrolledTo)
+    end)
+
+    it("opens the picked deal with the DEALS key, not the top one", function()
+      GC.Sniper.MovePick(1)
+      GC.Sniper.MovePick(1)
+      assert.equal("open", GC.Sniper.StepKey())
+      assert.same({ b }, opened)
+    end)
+
+    it("opens nothing when the picked deal cannot be bought", function()
+      local dark = row({ itemID = 5 }, 360, { enabled = false })
+      board({ a, dark })
+      GC.Sniper._pick = { itemID = 5, slot = 2 }
+      assert.is_nil(GC.Sniper.StepKey())
+      assert.same({}, opened)
+    end)
+
+    it("lets the row under the cursor win over the pick", function()
+      GC.Sniper.MovePick(1)
+      hover(c)
+      GC.Sniper.StepKey()
+      assert.same({ c }, opened)
+    end)
+
+    it("draws the pick on the deal that moves up into its place once its own has left", function()
+      GC.Sniper.MovePick(1)
+      GC.Sniper.MovePick(1) -- on b, the second deal
+      -- b is bought: the render puts c where b was.
+      c.top = 440
+      board({ a, c })
+      GC.Sniper._PaintPick(false)
+      assert.is_true(c.highlight.shown)
+      assert.equal(3, tips[#tips])
+      assert.same({ itemID = 3, slot = 2 }, GC.Sniper._pick)
+    end)
+
+    it("does not draw the same tooltip again on every render", function()
+      GC.Sniper.MovePick(1)
+      local n = #tips
+      GC.Sniper._PaintPick(false)
+      GC.Sniper._PaintPick(false)
+      assert.equal(n, #tips)
+    end)
+
+    it("skips the open deal: the buy window closes and the pick moves on", function()
+      local d = buyWindow({ row = b })
+      assert.equal(c, GC.Sniper.MovePick(1))
+      assert.is_false(d.shown)
+    end)
+
+    it("leaves a buy window with a purchase in it alone", function()
+      b.purchaseStage = "confirm"
+      local d = buyWindow({ row = b })
+      assert.is_nil(GC.Sniper.MovePick(1))
+      assert.is_nil(GC.Sniper.HideKey())
+      assert.is_true(d.shown)
+    end)
+
+    it("hides the picked deal and keeps the pick in its place", function()
+      local hidden = {}
+      GC.Sniper._ToggleHidden = function(itemID) hidden[#hidden + 1] = itemID; return true end
+      GC.Sniper.MovePick(1)
+      GC.Sniper.MovePick(1)
+      assert.equal(2, GC.Sniper.HideKey())
+      assert.same({ 2 }, hidden)
+      assert.same({ itemID = 2, slot = 2 }, GC.Sniper._pick)
+    end)
+
+    it("hides the buy window's deal and closes the window", function()
+      local hidden = {}
+      GC.Sniper._ToggleHidden = function(itemID) hidden[#hidden + 1] = itemID; return true end
+      local d = buyWindow({ row = c })
+      assert.equal(3, GC.Sniper.HideKey())
+      assert.same({ 3 }, hidden)
+      assert.is_false(d.shown)
+    end)
+
+    it("never shows a hidden item again", function()
+      local hidden = {}
+      GC.Sniper._ToggleHidden = function(itemID) hidden[#hidden + 1] = itemID; return true end
+      GC.db.settings.sniper.hiddenItems = { [1] = true }
+      GC.Sniper.MovePick(1)
+      assert.is_nil(GC.Sniper.HideKey())
+      assert.same({}, hidden)
+    end)
+
+    it("goes with its frame and tooltip when cleared, and does nothing on another tab", function()
+      GC.Sniper.MovePick(1)
+      GC.Sniper.ClearPick()
+      assert.is_false(a.highlight.shown)
+      assert.equal("hide", tips[#tips])
+      assert.is_nil(GC.Sniper._pick)
+      board({ a, b, c }, "sell")
+      assert.is_nil(GC.Sniper.MovePick(1))
+      assert.is_nil(GC.Sniper.HideKey())
+    end)
+  end)
+
   it("labels the key in the player's language", function()
     GC.L = setmetatable({}, { __index = function(_, k) return "xx " .. k end })
     GC.Sniper.RefreshBindingName()
     assert.equal("xx DEALS: next step", _G.BINDING_NAME_GOLDCAP_SNIPER_STEP)
-    _G.BINDING_NAME_GOLDCAP_SNIPER_STEP = nil
+    assert.equal("xx DEALS: next deal", _G.BINDING_NAME_GOLDCAP_DEALS_NEXT)
+    assert.equal("xx DEALS: previous deal", _G.BINDING_NAME_GOLDCAP_DEALS_PREV)
+    assert.equal("xx DEALS: hide deal", _G.BINDING_NAME_GOLDCAP_DEALS_HIDE)
+    _G.BINDING_NAME_GOLDCAP_SNIPER_STEP, _G.BINDING_NAME_GOLDCAP_DEALS_NEXT = nil, nil
+    _G.BINDING_NAME_GOLDCAP_DEALS_PREV, _G.BINDING_NAME_GOLDCAP_DEALS_HIDE = nil, nil
   end)
 end)

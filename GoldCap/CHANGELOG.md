@@ -7,6 +7,12 @@
   with no buy window open it opens the top deal on the board. It never buys without your press,
   a button you could not click right now does nothing, and a button that has just appeared or
   changed waits half a second, so you see the price before a press can take it.
+- Choose the deal from the keyboard too: "DEALS: next deal" and "DEALS: previous deal" move a frame
+  down and up the board and show the item's tooltip and its deal card, as pointing at it does, and
+  "DEALS: next step" opens the framed deal. "DEALS: hide deal" hides it from the board (you can show
+  it again from HIDDEN), and the frame moves on to the next deal. With a buy window open and
+  nothing bought yet, next and previous skip that deal. The key you set for "DEALS: next step" is
+  shown on the buy window's button.
 - GoldCap's keys have their own GoldCap section in Key Bindings, at the end of the list. They used
   to sit under Other, beside a stray "HEADER_GOLDCAP" line. The posting queue's key is now called
   "SELL: post next".

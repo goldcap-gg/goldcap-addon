@@ -532,6 +532,9 @@ GC.Locales.zhTW = {
   ["Status"] = "狀態",
   ["Stop and open the buy window on your price"] = "達到你的價格時停止並開啟購買視窗",
   ["DEALS: next step"] = "DEALS：下一步",
+  ["DEALS: next deal"] = "DEALS：下一個",
+  ["DEALS: previous deal"] = "DEALS：上一個",
+  ["DEALS: hide deal"] = "DEALS：隱藏此項",
   ["Mouse wheel on the buy window"] = "在購買視窗上使用滑鼠滾輪",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "在購買視窗上每滾動一格滑鼠滾輪，就按一次它的主按鈕：檢查、購買或確認，每格一步。想改用按鍵，請在按鍵設定的 GoldCap 下設定「DEALS：下一步」。",
