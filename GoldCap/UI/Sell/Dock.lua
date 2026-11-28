@@ -163,11 +163,14 @@ paintQueueButton = function()
     button:Hide()
     UI.PostPanel.Hide()
     Dock.LayoutLedger()
+    Dock.ClearKeyed()
     return
   end
   button:Show()
   -- The dock's item: what a press of POST posts, painted from the same answer the press reads.
   local row, nextRow = Dock.Current()
+  -- The keys' frame follows the dock's item through every render (Dock.PaintKeyed).
+  Dock.PaintKeyed(row)
   -- The spinner turns for as long as a post of ours is on the wire: POST is disabled meanwhile,
   -- and disabled alone reads as dead.
   local sending = S.postingRow ~= nil and (S.postingRow.postStage == "posting" or S.postingRow.postStage == "confirming")
@@ -914,6 +917,10 @@ function Dock.Build(f)
   -- design document's own reasoning). A keybinding handler already runs synchronously inside a
   -- real hardware input event, which is what a protected post actually requires.
   f.GoldCapPostNext = onQueueClick
+  -- The keys that choose what the dock posts (Bindings.xml's GOLDCAP_SELL_NEXT/_PREV/_SKIP).
+  f.GoldCapSellNext = function() return Dock.MoveKey(1) end
+  f.GoldCapSellPrev = function() return Dock.MoveKey(-1) end
+  f.GoldCapSellSkip = function() return Dock.SkipKey() end
 
   -- The totals: MY LOTS's right end, what the session adds up to -- a thing to glance at
   -- on the way out, not a thing to read before starting. See SUMMARY_STAT_LABELS above for what

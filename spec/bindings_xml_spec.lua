@@ -121,4 +121,31 @@ describe("Bindings.xml", function()
     assert.is_not_nil(lua:find("f.GoldCapSniperStep = function() return GC.Sniper.StepKey() end", 1, true),
       "Bindings.xml calls GoldCapSniperStep but UI/SniperFrame.lua never assigns it")
   end)
+
+  -- The keys that choose the deal or the item to post (2026-11-29): each calls the field its
+  -- window publishes, and that field is assigned where the binding says.
+  it("binds the DEALS and SELL choosing keys to the functions their windows publish", function()
+    local text = source()
+    local function read(path)
+      local file = assert(io.open(path, "r"))
+      local lua = file:read("*a")
+      file:close()
+      return lua
+    end
+    local sniper, dock = read("GoldCap/UI/SniperFrame.lua"), read("GoldCap/UI/Sell/Dock.lua")
+    for _, case in ipairs({
+      { "GOLDCAP_DEALS_NEXT", "GoldCapDealsNext", sniper, "f.GoldCapDealsNext = function() return GC.Sniper.MovePick(1) end" },
+      { "GOLDCAP_DEALS_PREV", "GoldCapDealsPrev", sniper, "f.GoldCapDealsPrev = function() return GC.Sniper.MovePick(-1) end" },
+      { "GOLDCAP_DEALS_HIDE", "GoldCapDealsHide", sniper, "f.GoldCapDealsHide = function() return GC.Sniper.HideKey() end" },
+      { "GOLDCAP_SELL_NEXT", "GoldCapSellNext", dock, "f.GoldCapSellNext = function() return Dock.MoveKey(1) end" },
+      { "GOLDCAP_SELL_PREV", "GoldCapSellPrev", dock, "f.GoldCapSellPrev = function() return Dock.MoveKey(-1) end" },
+      { "GOLDCAP_SELL_SKIP", "GoldCapSellSkip", dock, "f.GoldCapSellSkip = function() return Dock.SkipKey() end" },
+    }) do
+      local name, field, lua, assignment = case[1], case[2], case[3], case[4]
+      local body = text:match('<Binding%s+name="' .. name .. '"[^>]*>(.-)</Binding>')
+      assert.is_not_nil(body, "Bindings.xml has no " .. name .. " binding")
+      assert.is_not_nil(body:find("GoldCapSniperFrame." .. field .. "()", 1, true), name)
+      assert.is_not_nil(lua:find(assignment, 1, true), field .. " is never assigned")
+    end
+  end)
 end)

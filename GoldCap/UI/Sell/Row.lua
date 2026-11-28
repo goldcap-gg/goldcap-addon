@@ -283,6 +283,8 @@ local function createRow(parent)
   row.mark:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   row.mark:Hide()
   row:SetScript("OnEnter", function(self)
+    -- The cursor on a row takes over from the keys (UI/Sell/Dock.lua's Dock.ClearKeyed).
+    if UI.Dock and UI.Dock.ClearKeyed then UI.Dock.ClearKeyed() end
     self.goldcapVariant = nil
     -- The list's rows are what a hover picks between; a wash over the panel's twelve-slot
     -- head, or over a heading inside it, points at nothing.

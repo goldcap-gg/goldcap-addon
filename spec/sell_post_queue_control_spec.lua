@@ -25,6 +25,9 @@ describe("Sell tab, the posting queue control", function()
     function v:Show() self.shown = true end function v:Hide() self.shown = false end
     function v:IsShown() return self.shown end
     function v:Enable() self.enabled = true end function v:Disable() self.enabled = false end
+    function v:IsEnabled() return self.enabled ~= false end
+    -- Not laid out in a fake: the client answers nil until a frame has been placed on screen.
+    function v:GetTop() return nil end function v:GetBottom() return nil end
     -- An EditBox's focus, as the dock's boxes read it.
     function v:ClearFocus() self.focused = false end function v:HasFocus() return self.focused == true end
     function v:SetJustifyH() end function v:SetWordWrap() end function v:SetTextColor(...) self.color = { ... } end
@@ -459,6 +462,89 @@ describe("Sell tab, the posting queue control", function()
       assert.equal("CONFIRM", container.queueButton.label)
       container.queueButton.scripts.OnClick(container.queueButton)
       assert.equal(1, #confirms)
+    end)
+  end)
+
+  -- The keys that choose what the dock posts (2026-11-29, owner: "next sell, previous sell", as the
+  -- DEALS keys go through the deals).
+  describe("the SELL keys", function()
+    local tips
+    local function rowOf(itemID)
+      for _, row in ipairs(GC.SellUI.rows) do
+        if row:IsShown() and row.kind == "position" and not row.inPanel and row.position.itemID == itemID then return row end
+      end
+    end
+    before_each(function()
+      tips = {}
+      -- The client's tooltip as the keys read it: whose it is and whether it is up.
+      _G.GameTooltip = { GetOwner = function(self) return self.owner end,
+        IsShown = function(self) return self.owner ~= nil end, Hide = function(self) self.owner = nil end }
+      GC.SellUI.ROW.itemTooltip = function(row)
+        tips[#tips + 1] = row.position.itemID
+        _G.GameTooltip.owner = row
+      end
+      GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
+      GC.QuoteCache.Set(quotes(), 99001, 700, 1000)
+      ready()
+    end)
+    after_each(function()
+      GC.SellUI.Dock.ClearKeyed()
+      _G.GameTooltip = nil
+    end)
+
+    it("frames the dock's item on the first press, then moves the dock down and up the list", function()
+      assert.equal("Eternium Ore", container.queueLabel.text)
+      assert.equal("commodity:23427", root.GoldCapSellNext())
+      assert.equal("Eternium Ore", container.queueLabel.text) -- moved nothing
+      assert.is_true(rowOf(23427).highlight.shown)
+      assert.same({ 23427 }, tips)
+      assert.equal("commodity:99001", root.GoldCapSellNext())
+      assert.equal("Widget", container.queueLabel.text)
+      assert.is_true(rowOf(99001).highlight.shown)
+      assert.is_false(rowOf(23427).highlight.shown)
+      assert.same({ 23427, 99001 }, tips)
+      assert.equal("commodity:99001", root.GoldCapSellNext()) -- the last item stays the last
+      assert.equal("commodity:23427", root.GoldCapSellPrev())
+      assert.equal("Eternium Ore", container.queueLabel.text)
+    end)
+
+    it("posts the item the keys chose, through the post key", function()
+      root.GoldCapSellNext()
+      root.GoldCapSellNext()
+      root.GoldCapPostNext()
+      assert.equal("commodity:99001", GC.SellState.postingPin.positionKey)
+    end)
+
+    it("does not move the dock off a post on the wire", function()
+      root.GoldCapSellNext()
+      root.GoldCapPostNext()
+      GC.SellState.postingRow.postStage = "posting"
+      assert.is_nil(root.GoldCapSellNext())
+      assert.equal("Eternium Ore", container.queueLabel.text)
+    end)
+
+    it("skips the dock's item and frames the one the dock moves on to", function()
+      root.GoldCapSellNext()
+      assert.is_true(root.GoldCapSellSkip())
+      assert.equal("Widget", container.queueLabel.text)
+      assert.is_true(rowOf(99001).highlight.shown)
+      assert.equal(99001, tips[#tips])
+      container.skipButton:Disable()
+      assert.is_nil(root.GoldCapSellSkip())
+    end)
+
+    it("does nothing while the Sell tab is not on screen, and the cursor takes the frame back", function()
+      container:Hide()
+      assert.is_nil(root.GoldCapSellNext())
+      assert.is_nil(root.GoldCapSellSkip())
+      container:Show()
+      root.GoldCapSellNext()
+      local ore = rowOf(23427)
+      ore.scripts.OnEnter(ore)
+      assert.is_false(GC.SellUI.Dock.keyed)
+      local n = #tips
+      render()
+      assert.equal(n, #tips) -- a render draws no tooltip for keys that are not in charge
     end)
   end)
 

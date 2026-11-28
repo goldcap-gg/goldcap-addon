@@ -23,6 +23,10 @@
   "not well-formed (invalid token)", the keybinding silently never registers, and the client
   throws a Lua Warning on load. spec/bindings_xml_spec.lua now fails the build for it.
 
+  SELL's next item, previous item and skip item call GoldCapSellNext, GoldCapSellPrev and
+  GoldCapSellSkip (UI/Sell/Dock.lua's Dock.MoveKey and Dock.SkipKey): they choose what the dock
+  posts, and none of them posts.
+
   DEALS' next step works the same way as the posting queue's: it calls GoldCapSniperStep, which
   UI/SniperFrame.lua puts on the window and which calls GC.Sniper.StepKey. One press is one step:
   with the buy window up, its main button (Check, Buy or Confirm) when a click could land on it;
@@ -49,6 +53,21 @@
   <Binding name="GOLDCAP_POST_NEXT" category="BINDING_HEADER_GOLDCAP">
     if GoldCapSniperFrame and GoldCapSniperFrame.GoldCapPostNext then
       GoldCapSniperFrame.GoldCapPostNext()
+    end
+  </Binding>
+  <Binding name="GOLDCAP_SELL_NEXT" category="BINDING_HEADER_GOLDCAP">
+    if GoldCapSniperFrame and GoldCapSniperFrame.GoldCapSellNext then
+      GoldCapSniperFrame.GoldCapSellNext()
+    end
+  </Binding>
+  <Binding name="GOLDCAP_SELL_PREV" category="BINDING_HEADER_GOLDCAP">
+    if GoldCapSniperFrame and GoldCapSniperFrame.GoldCapSellPrev then
+      GoldCapSniperFrame.GoldCapSellPrev()
+    end
+  </Binding>
+  <Binding name="GOLDCAP_SELL_SKIP" category="BINDING_HEADER_GOLDCAP">
+    if GoldCapSniperFrame and GoldCapSniperFrame.GoldCapSellSkip then
+      GoldCapSniperFrame.GoldCapSellSkip()
     end
   </Binding>
   <Binding name="GOLDCAP_SNIPER_STEP" category="BINDING_HEADER_GOLDCAP">

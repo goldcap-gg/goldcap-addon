@@ -279,6 +279,23 @@ local function placeNews(c, item)
   end
 end
 
+-- SKIP: the dock's item is passed over for this visit. Its button's click, and the SELL: skip item
+-- key (UI/Sell/Dock.lua's Dock.SkipKey), which presses it only while the button is up and lit.
+function PostPanel.Skip()
+  local key = PostPanel.key
+  if not key then return end
+  -- Its post on the wire decides where the dock goes (Paint disables SKIP meanwhile; a click
+  -- before that paint lands here).
+  local out = S.postingRow
+  if out and out.position and out.position.positionKey == key
+      and (out.postStage == "posting" or out.postStage == "confirming") then return end
+  Post.WalkAway() -- an armed post is a question; moving on answers it "no"
+  -- The dock goes on to the next item, and the item's panel, if open, goes with it: its row
+  -- does not stay lit under a dock that has moved on (owner, 2026-10-10 and 2026-10-11).
+  GC.Sell.PassDockItem(key)
+  UI.List.RenderRows()
+end
+
 -- The posting row, right to left from POST (built by UI/Sell/Dock.lua): SKIP, what the post
 -- fetches, the price and how many; the item itself left of them (fitItem).
 function PostPanel.Build()
@@ -290,20 +307,7 @@ function PostPanel.Build()
   skip:SetLabel(GC.L["SKIP"])
   local function fitSkip() skip:FitLabels({ GC.L["SKIP"] }, DOCK.SKIP_W) end
   if skip.FitLabels and Theme.OnRescale then fitSkip(); Theme.OnRescale(fitSkip) end
-  skip:SetScript("OnClick", function()
-    local key = PostPanel.key
-    if not key then return end
-    -- Its post on the wire decides where the dock goes (Paint disables SKIP meanwhile; a click
-    -- before that paint lands here).
-    local out = S.postingRow
-    if out and out.position and out.position.positionKey == key
-        and (out.postStage == "posting" or out.postStage == "confirming") then return end
-    Post.WalkAway() -- an armed post is a question; moving on answers it "no"
-    -- The dock goes on to the next item, and the item's panel, if open, goes with it: its row
-    -- does not stay lit under a dock that has moved on (owner, 2026-10-10 and 2026-10-11).
-    GC.Sell.PassDockItem(key)
-    UI.List.RenderRows()
-  end)
+  skip:SetScript("OnClick", function() PostPanel.Skip() end)
   c.skipButton = skip
 
   -- What this post fetches: the row's YOU GET, for what the dock is about to send, and beside it

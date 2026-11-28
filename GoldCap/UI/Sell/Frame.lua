@@ -26,6 +26,9 @@ _G.BINDING_HEADER_GOLDCAP = "GoldCap"
 -- before ApplyLocale picks a language, so the binding would read English forever.
 function GC.SellUI_RefreshBindingName()
   _G.BINDING_NAME_GOLDCAP_POST_NEXT = GC.L["SELL: post next"]
+  _G.BINDING_NAME_GOLDCAP_SELL_NEXT = GC.L["SELL: next item"]
+  _G.BINDING_NAME_GOLDCAP_SELL_PREV = GC.L["SELL: previous item"]
+  _G.BINDING_NAME_GOLDCAP_SELL_SKIP = GC.L["SELL: skip item"]
 end
 
 GC.SellUI = {
@@ -442,7 +445,10 @@ function GC.Sell.Show()
     end
   end
 end
-function GC.Sell.Hide() if UI.container then UI.container:Hide() end end
+function GC.Sell.Hide()
+  if UI.Dock and UI.Dock.ClearKeyed then UI.Dock.ClearKeyed() end
+  if UI.container then UI.container:Hide() end
+end
 
 function GC.Sell.Attach(f, geometry)
   UI.rowWidth, UI.rowHeight, UI.window = geometry.rowWidth, geometry.rowHeight, f

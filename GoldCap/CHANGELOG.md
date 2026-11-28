@@ -13,6 +13,10 @@
   it again from HIDDEN), and the frame moves on to the next deal. With a buy window open and
   nothing bought yet, next and previous skip that deal. The key you set for "DEALS: next step" is
   shown on the buy window's button.
+- SELL has the same keys: "SELL: next item" and "SELL: previous item" put the item below or above
+  in the posting bar and show its tooltip, "SELL: skip item" passes it over as SKIP does, and
+  "SELL: post next" posts it. The first press shows the item already in the bar, so you see what
+  would be posted before you move.
 - GoldCap's keys have their own GoldCap section in Key Bindings, at the end of the list. They used
   to sit under Other, beside a stray "HEADER_GOLDCAP" line. The posting queue's key is now called
   "SELL: post next".

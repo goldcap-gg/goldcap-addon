@@ -169,6 +169,7 @@ UI/Sell/CostDialog.lua
 UI/Sell/Toolbar.lua
 UI/Sell/Dock.lua
 UI/Sell/PostPanel.lua
+UI/Sell/Keys.lua
 UI/SoldFrame.lua
 UI/SoldReceipt.lua
 UI/BuyCapEditor.lua
