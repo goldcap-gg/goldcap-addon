@@ -96,4 +96,7 @@ read_globals = {
   -- character's guild, and the attachments of a mail being sent.
   "GetGuildInfo", "GetNumGuildBankTabs", "GetGuildBankTabInfo", "QueryGuildBankTab", "GetGuildBankItemInfo",
   "GetGuildBankItemLink", "GetSendMailItem", "ATTACHMENTS_MAX_SEND",
+  -- GoldCap's page in the game's Options window (UI/OptionsPage.lua): the Settings API it registers
+  -- with, and the keys its two key bindings are on.
+  "Settings", "GetBindingKey", "GetBindingText",
 }

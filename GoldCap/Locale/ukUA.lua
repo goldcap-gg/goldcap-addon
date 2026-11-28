@@ -2359,4 +2359,16 @@ GC.Locales.ukUA = {
     "Ця версія (%d) не продавалася цього тижня",
   ["Listed across the region, every version"] =
     "Виставлено по регіону, усі версії",
+  ["Version %s"] =
+    "Версія %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "Угоди на аукціоні, продажі та ваше золото в одному вікні.",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "Налаштування GoldCap містяться в його власному вікні, і кнопки нижче відкривають його. Команда /gc sniper теж відкриває та закриває це вікно.",
+  ["Open GoldCap"] =
+    "Відкрити GoldCap",
+  ["Not bound"] =
+    "Не призначена",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "Змінити їх можна в призначенні клавіш гри, у розділі GoldCap.",
 }

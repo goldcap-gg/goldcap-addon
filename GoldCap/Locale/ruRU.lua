@@ -2356,4 +2356,16 @@ GC.Locales.ruRU = {
     "Эта версия (%d) не продавалась на этой неделе",
   ["Listed across the region, every version"] =
     "Выставлено по региону, все версии",
+  ["Version %s"] =
+    "Версия %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "Сделки на аукционе, продажи и ваше золото в одном окне.",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "Настройки GoldCap находятся в его собственном окне, и кнопки ниже открывают его. Команда /gc sniper тоже открывает и закрывает это окно.",
+  ["Open GoldCap"] =
+    "Открыть GoldCap",
+  ["Not bound"] =
+    "Не назначена",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "Изменить их можно в назначении клавиш игры, в разделе GoldCap.",
 }

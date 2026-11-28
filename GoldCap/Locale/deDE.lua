@@ -2295,4 +2295,16 @@ GC.Locales.deDE = {
     "Diese Version (%d) wurde diese Woche nicht verkauft",
   ["Listed across the region, every version"] =
     "In der Region angeboten, alle Versionen",
+  ["Version %s"] =
+    "Version %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "Deals im Auktionshaus, Verkaufen und dein Gold in einem Fenster.",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "Die Einstellungen sind in GoldCaps eigenem Fenster, und die Knöpfe unten öffnen es. /gc sniper öffnet und schließt es auch.",
+  ["Open GoldCap"] =
+    "GoldCap öffnen",
+  ["Not bound"] =
+    "Nicht belegt",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "Ändern kannst du sie in der Tastaturbelegung des Spiels, im Abschnitt GoldCap.",
 }

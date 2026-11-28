@@ -2175,4 +2175,16 @@ GC.Locales.zhCN = {
     "此版本（%d）本周无成交",
   ["Listed across the region, every version"] =
     "全区域在售，所有版本",
+  ["Version %s"] =
+    "版本 %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "拍卖行优惠、出售和你的金币，尽在一个窗口。",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "它的设置在它自己的窗口里，下方的按钮可以打开这个窗口。输入 /gc sniper 也能打开或关闭它。",
+  ["Open GoldCap"] =
+    "打开 GoldCap",
+  ["Not bound"] =
+    "未绑定",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "可在游戏的按键设置中，GoldCap 分类下更改。",
 }

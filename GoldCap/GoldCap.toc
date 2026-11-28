@@ -152,6 +152,7 @@ UI/QuestRewardMark.lua
 UI/MerchantNote.lua
 UI/ImportDialog.lua
 UI/WelcomeFrame.lua
+UI/OptionsPage.lua
 UI/VendorListDialog.lua
 UI/SniperInspector.lua
 UI/DealSound.lua

@@ -2276,4 +2276,16 @@ GC.Locales.enUS = {
     "This version (%d) did not sell this week",
   ["Listed across the region, every version"] =
     "Listed across the region, every version",
+  ["Version %s"] =
+    "Version %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "Auction house deals, selling and your gold in one window.",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too.",
+  ["Open GoldCap"] =
+    "Open GoldCap",
+  ["Not bound"] =
+    "Not bound",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "Change them in the game's Key Bindings, in the GoldCap section.",
 }

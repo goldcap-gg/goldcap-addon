@@ -2214,4 +2214,16 @@ GC.Locales.koKR = {
     "이 버전(%d)은 이번 주 판매되지 않음",
   ["Listed across the region, every version"] =
     "지역 전체 등록가, 모든 버전",
+  ["Version %s"] =
+    "버전 %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "경매장 특가와 판매, 내 골드를 한 창에서 다룹니다.",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "설정은 GoldCap 창 안에 있으며, 아래 버튼으로 그 창을 엽니다. /gc sniper로도 창을 열고 닫을 수 있습니다.",
+  ["Open GoldCap"] =
+    "GoldCap 열기",
+  ["Not bound"] =
+    "지정 안 됨",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "게임의 단축키 설정에 있는 GoldCap 항목에서 바꿀 수 있습니다.",
 }

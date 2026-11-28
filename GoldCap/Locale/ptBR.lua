@@ -2285,4 +2285,16 @@ GC.Locales.ptBR = {
     "Esta versão (%d) não vendeu esta semana",
   ["Listed across the region, every version"] =
     "À venda na região, todas as versões",
+  ["Version %s"] =
+    "Versão %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "Ofertas da Casa de Leilões, vendas e o seu ouro em uma só janela.",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "As configurações ficam na janela do próprio GoldCap, e os botões abaixo a abrem. /gc sniper também a abre e fecha.",
+  ["Open GoldCap"] =
+    "Abrir o GoldCap",
+  ["Not bound"] =
+    "Sem tecla",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "Mude-as nas Teclas de Atalho do jogo, na seção GoldCap.",
 }
