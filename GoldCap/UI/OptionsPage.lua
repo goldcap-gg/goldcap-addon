@@ -53,7 +53,10 @@ local KEYS = {
   { action = "GOLDCAP_SELL_NEXT", name = function() return GC.L["SELL: next item"] end },
   { action = "GOLDCAP_SELL_PREV", name = function() return GC.L["SELL: previous item"] end },
   { action = "GOLDCAP_SELL_SKIP", name = function() return GC.L["SELL: skip item"] end },
-  { action = "CLICK GoldCapDisenchantNext:LeftButton", name = function() return GC.L["Disenchant next"] end },
+  -- UI/DisenchantFrame.lua loads on retail only (GoldCap.toc), so on WoW: Forever the key does
+  -- nothing and the page leaves it off.
+  { action = "CLICK GoldCapDisenchantNext:LeftButton", name = function() return GC.L["Disenchant next"] end,
+    available = function() return GC.DisenchantFrame ~= nil end },
 }
 P.KEYS = KEYS
 
@@ -161,28 +164,31 @@ local function build(p)
   -- The keys: each binding's name right-aligned under the left button, its key left-aligned under
   -- the right one, a row under the other. The keys themselves are written by P.RefreshKeys.
   p.keys = {}
-  for i, binding in ipairs(KEYS) do
-    local row = { name = label(p, 12, B.text2, binding.name(), G.KEY_W, "RIGHT"),
-      key = label(p, 12, B.goldText, nil, G.KEY_W, "LEFT") }
-    if i == 1 then
-      row.name:SetPoint("TOPRIGHT", p.open, "BOTTOMRIGHT", 0, -20)
-    else
-      row.name:SetPoint("TOPRIGHT", p.keys[i - 1].name, "BOTTOMRIGHT", 0, -6)
+  for _, binding in ipairs(KEYS) do
+    if not binding.available or binding.available() then
+      local i = #p.keys + 1
+      local row = { action = binding.action, name = label(p, 12, B.text2, binding.name(), G.KEY_W, "RIGHT"),
+        key = label(p, 12, B.goldText, nil, G.KEY_W, "LEFT") }
+      if i == 1 then
+        row.name:SetPoint("TOPRIGHT", p.open, "BOTTOMRIGHT", 0, -20)
+      else
+        row.name:SetPoint("TOPRIGHT", p.keys[i - 1].name, "BOTTOMRIGHT", 0, -6)
+      end
+      row.key:SetPoint("TOPLEFT", row.name, "TOPRIGHT", 2 * G.HALF, 0)
+      p.keys[i] = row
     end
-    row.key:SetPoint("TOPLEFT", row.name, "TOPRIGHT", 2 * G.HALF, 0)
-    p.keys[i] = row
   end
   -- Centred again: the names end HALF short of the middle.
   p.keysHint = label(p, 11, B.text3, GC.L["Change them in the game's Key Bindings, in the GoldCap section."], G.WRAP)
-  p.keysHint:SetPoint("TOP", p.keys[#KEYS].name, "BOTTOMRIGHT", G.HALF, -10)
+  p.keysHint:SetPoint("TOP", p.keys[#p.keys].name, "BOTTOMRIGHT", G.HALF, -10)
 end
 
 --- Writes the key each binding is on now. Nothing before the page is built.
 function P.RefreshKeys()
   local p = P.panel
   if not (p and p.keys) then return end
-  for i, binding in ipairs(KEYS) do
-    p.keys[i].key:SetText(keyText(binding.action))
+  for _, row in ipairs(p.keys) do
+    row.key:SetText(keyText(row.action))
   end
 end
 

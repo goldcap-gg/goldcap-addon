@@ -19,15 +19,38 @@ local ROW = UI.ROW
 Dock.keyed = false     -- whether the keys are in charge of the frame
 Dock.keyedRow = nil    -- the row the frame is drawn on
 Dock.keyedTip = nil    -- the positionKey whose tooltip the frame last drew
+Dock.keyedCursor = nil -- where the cursor was at the last key press (GC.Util.CursorMark)
+
+-- Whether the keys still have the list: in charge, and the cursor where it was at the last key
+-- press. A row's OnEnter and OnLeave then come from the list sliding under a cursor at rest
+-- (Dock.ScrollTo), and the row leaves the frame and its tooltip alone (UI/Sell/Row.lua).
+function Dock.HoldsCursor()
+  return Dock.keyed and GC.Util.CursorStill(Dock.keyedCursor)
+end
+
+-- The keys taking the list from the cursor: the row under it lets go of its wash, as if the cursor
+-- had left it.
+local function takeFromCursor()
+  if Dock.keyed then return end
+  for _, row in ipairs(UI.rows or {}) do
+    if row.highlight and row.IsMouseOver and row:IsMouseOver() then row.highlight:Hide() end
+  end
+end
 
 local function mouseOn(row)
   return row and row.IsMouseOver and row:IsMouseOver()
 end
 
 -- Draws the frame on `row` (the dock's item, from every render through paintQueueButton), and its
--- tooltip when the item changed or the tooltip has gone (a render hides and shows rows).
+-- tooltip when the item changed, or when the item moved to another row and the tooltip still
+-- stands on the old one. A tooltip another frame owns (a dock button's, a bag item's) is left to
+-- it. A render while the tab or the window is not on screen lets the keys go instead.
 function Dock.PaintKeyed(row)
   if not Dock.keyed then return end
+  if not GC.SellWalk.Shown() then
+    Dock.ClearKeyed()
+    return
+  end
   local previous = Dock.keyedRow
   if previous and previous ~= row and not mouseOn(previous) then previous.highlight:Hide() end
   if not (row and row.position) then
@@ -38,8 +61,8 @@ function Dock.PaintKeyed(row)
   row.highlight:Show()
   local key = row.position.positionKey
   local tip = GameTooltip
-  local owned = tip and tip.GetOwner and tip:GetOwner() == row and tip:IsShown()
-  if key ~= Dock.keyedTip or not owned then
+  local stale = previous and previous ~= row and tip and tip.GetOwner and tip:IsShown() and tip:GetOwner() == previous
+  if key ~= Dock.keyedTip or stale then
     Dock.keyedTip = key
     ROW.itemTooltip(row)
   end
@@ -51,8 +74,11 @@ function Dock.ClearKeyed()
   if row and not mouseOn(row) then row.highlight:Hide() end
   local tip = GameTooltip
   if row and tip and tip.GetOwner and tip:GetOwner() == row then tip:Hide() end
-  Dock.keyed, Dock.keyedRow, Dock.keyedTip = false, nil, nil
+  Dock.keyed, Dock.keyedRow, Dock.keyedTip, Dock.keyedCursor = false, nil, nil, nil
 end
+
+-- The window hiding (UI/SniperFrame.lua's OnHide): the frame and its tooltip go with it.
+function GC.Sell.ReleaseKeys() Dock.ClearKeyed() end
 
 -- The items the dock can hold, in the list's order: a position the player has some of in the bags,
 -- on the list itself (not a line inside an open panel), shown.
@@ -110,7 +136,8 @@ function Dock.MoveKey(delta)
   elseif at then i = math.max(1, math.min(#list, at + delta))
   else i = delta > 0 and 1 or #list end
   local key = list[i].position.positionKey
-  Dock.keyed = true
+  takeFromCursor()
+  Dock.keyed, Dock.keyedCursor = true, GC.Util.CursorMark()
   if key ~= currentKey then
     Post.WalkAway()
     S.dockKey = key
@@ -133,7 +160,8 @@ function Dock.SkipKey()
   if not GC.SellWalk.Shown() then return nil end
   local skip = UI.container and UI.container.skipButton
   if not (skip and skip:IsShown() and skip:IsEnabled()) then return nil end
-  Dock.keyed = true
+  takeFromCursor()
+  Dock.keyed, Dock.keyedCursor = true, GC.Util.CursorMark()
   UI.PostPanel.Skip()
   return true
 end

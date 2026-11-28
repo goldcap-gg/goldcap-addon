@@ -44,11 +44,14 @@ describe("Sniper step key", function()
       Print = function() end,
       db = { settings = { sniper = { sound = false, wheelStep = false } } },
     }
+    helper.loadModule("Core/Util.lua", GC)
     helper.loadModule("Core/BookPass.lua", GC)
     helper.loadModule("Core/DrillQueue.lua", GC)
     helper.loadModule("Core/KeyPoll.lua", GC)
     helper.loadModule("Core/Caps.lua", GC)
     helper.loadModule("UI/SniperFrame.lua", GC)
+    -- The board's render is the real window's; these rows are drawn by hand.
+    set(GC.Sniper.MovePick, "refreshRows", function() end)
     -- The two things a step may reach: the buy window's own click handler, and the row's.
     set(GC.Sniper._PressPrimary, "onDialogPrimaryClick", function() pressed = pressed + 1 end)
     set(GC.Sniper.StepKey, "onBuyClick", function(row) opened[#opened + 1] = row end)
@@ -116,6 +119,7 @@ describe("Sniper step key", function()
 
   after_each(function()
     _G.GetTime, _G.C_Timer, _G.C_AuctionHouse, _G.GameTooltip = nil, nil, nil, savedTooltip
+    _G.GetCursorPosition = nil
   end)
 
   it("presses the buy window's main button once per press, and opens nothing", function()
@@ -259,11 +263,35 @@ describe("Sniper step key", function()
       assert.same({}, opened)
     end)
 
-    it("lets the row under the cursor win over the pick", function()
+    -- The cursor rests on a row and the keys move on from it: F opens the framed deal, whose
+    -- tooltip is up, not the row the cursor happens to be resting on.
+    it("opens the picked deal, not the row the cursor rests on", function()
+      hover(a)
+      assert.equal(b, GC.Sniper.MovePick(1))
+      assert.is_false(a.highlight.shown) -- the keys took the board from the cursor
+      GC.Sniper.StepKey()
+      assert.same({ b }, opened)
+    end)
+
+    it("opens the row under the cursor once the cursor has taken the board back", function()
       GC.Sniper.MovePick(1)
+      GC.Sniper.ClearPick() -- what a row's OnEnter does
       hover(c)
       GC.Sniper.StepKey()
       assert.same({ c }, opened)
+    end)
+
+    -- The board scrolled by the keys slides rows under a cursor at rest, and the client tells
+    -- those rows the cursor entered and left them.
+    it("keeps the pick while the cursor has not moved since the last key press", function()
+      local x, y = 300, 200
+      _G.GetCursorPosition = function() return x, y end
+      GC.Sniper.MovePick(1)
+      assert.is_true(GC.Sniper._PickHoldsCursor())
+      x = 301
+      assert.is_false(GC.Sniper._PickHoldsCursor())
+      _G.GetCursorPosition = nil
+      assert.is_false(GC.Sniper._PickHoldsCursor())
     end)
 
     it("draws the pick on the deal that moves up into its place once its own has left", function()

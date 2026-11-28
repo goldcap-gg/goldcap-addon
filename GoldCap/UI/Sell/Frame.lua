@@ -446,7 +446,7 @@ function GC.Sell.Show()
   end
 end
 function GC.Sell.Hide()
-  if UI.Dock and UI.Dock.ClearKeyed then UI.Dock.ClearKeyed() end
+  UI.Dock.ClearKeyed()
   if UI.container then UI.container:Hide() end
 end
 

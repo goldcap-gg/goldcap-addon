@@ -546,6 +546,41 @@ describe("Sell tab, the posting queue control", function()
       render()
       assert.equal(n, #tips) -- a render draws no tooltip for keys that are not in charge
     end)
+
+    it("keeps the frame and its tooltip while the list slides under a cursor at rest", function()
+      local x = 300
+      _G.GetCursorPosition = function() return x, 200 end
+      root.GoldCapSellNext()
+      root.GoldCapSellNext() -- on Widget
+      local ore, widget = rowOf(23427), rowOf(99001)
+      widget.scripts.OnLeave(widget)
+      ore.scripts.OnEnter(ore)
+      assert.is_true(GC.SellUI.Dock.keyed)
+      assert.is_true(widget.highlight.shown)
+      assert.equal(widget, _G.GameTooltip.owner)
+      x = 310 -- the player moves the mouse: the next row entered is theirs
+      ore.scripts.OnEnter(ore)
+      assert.is_false(GC.SellUI.Dock.keyed)
+      _G.GetCursorPosition = nil
+    end)
+
+    -- A post's late answer repaints the dock off the tab (UI/Sell/Dock.lua's off-tab branches).
+    it("lets the keys go when a repaint finds the window or the tab closed", function()
+      root.GoldCapSellNext()
+      container:Hide()
+      GC.SellView.paintQueue()
+      assert.is_false(GC.SellUI.Dock.keyed)
+      assert.is_nil(_G.GameTooltip.owner)
+    end)
+
+    it("leaves a tooltip another frame owns alone on a render", function()
+      root.GoldCapSellNext()
+      local n = #tips
+      _G.GameTooltip.owner = container.queueButton -- the player points at POST
+      render()
+      assert.equal(n, #tips)
+      assert.equal(container.queueButton, _G.GameTooltip.owner)
+    end)
   end)
 
   it("posts nothing from the key while the Sell tab is not on screen", function()

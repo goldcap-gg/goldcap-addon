@@ -310,6 +310,24 @@ describe("GoldCap's page in the game's Options", function()
     assert.equal("Not bound", text(keys[5].key))
   end)
 
+  -- UI/DisenchantFrame.lua loads on retail only: on WoW: Forever the key does nothing.
+  it("shows the disenchant key only where its window loads", function()
+    login()
+    local keys = page().keys
+    assert.equal(8, #keys)
+    assert.equal("GOLDCAP_SELL_SKIP", keys[#keys].action)
+  end)
+
+  it("shows the disenchant key on retail, last, under its own name", function()
+    GC.DisenchantFrame = {}
+    login()
+    local keys = page().keys
+    assert.equal(9, #keys)
+    assert.equal("CLICK GoldCapDisenchantNext:LeftButton", keys[9].action)
+    assert.equal("Disenchant next", text(keys[9].name))
+    assert.equal("Not bound", text(keys[9].key))
+  end)
+
   -- A key added to Bindings.xml and left off the page is a key a player reading the page never
   -- learns of.
   it("lists every one of GoldCap's key bindings, each once", function()

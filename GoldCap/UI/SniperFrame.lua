@@ -12287,6 +12287,14 @@ function GC.Sniper.ClearPick()
   GC.Sniper._UnpaintPickRow(GC.Sniper._pickRow)
   if GC.Sniper._pickTip then GameTooltip:Hide() end
   GC.Sniper._pick, GC.Sniper._pickRow, GC.Sniper._pickTip = nil, nil, nil
+  GC.Sniper._pickCursor = nil
+end
+
+-- Whether the keys still have the board: a pick, and the cursor where it was at the last key press
+-- (GC.Util.CursorStill). A row's OnEnter and OnLeave then come from the board sliding under a
+-- cursor at rest (_ScrollToRow), and the rows leave the pick and its tooltip alone.
+function GC.Sniper._PickHoldsCursor()
+  return GC.Sniper._pick ~= nil and GC.Util.CursorStill(GC.Sniper._pickCursor)
 end
 
 -- Scrolls the board just enough to show `row` whole (the rows hang from the scroll child, so its
@@ -12324,11 +12332,18 @@ function GC.Sniper.MovePick(delta)
     from = dialog.row
     dialog.close()
   end
+  -- The keys take the board from the cursor: the row under it lets go of its wash, its hold and
+  -- its tooltip, as if the cursor had left it, and the next move starts from it.
+  local hovered = hoveredRow
+  if hovered then
+    clearHover()
+    refreshRows()
+  end
   local list = GC.Sniper._DealRows()
   if #list == 0 then return nil end
   local at = nil
   local picked, pickedAt = GC.Sniper._PickedRow(list)
-  from = from or picked or hoveredRow
+  from = from or picked or hovered
   for i, row in ipairs(list) do
     if row == from then at = i end
   end
@@ -12341,6 +12356,7 @@ function GC.Sniper.MovePick(delta)
   end
   local row = list[i]
   GC.Sniper._pick = { itemID = row.deal.itemID, slot = i }
+  GC.Sniper._pickCursor = GC.Util.CursorMark()
   GC.Sniper._ScrollToRow(row)
   GC.Sniper._PaintPick(true)
   return row
@@ -12372,6 +12388,7 @@ function GC.Sniper.HideKey()
   if dialog and dialog:IsVisible() then dialog.close() end
   -- Kept on the place, so the render inside the hide draws the pick on the deal moving up.
   GC.Sniper._pick = { itemID = deal.itemID, slot = at or (GC.Sniper._pick and GC.Sniper._pick.slot) or 1 }
+  GC.Sniper._pickCursor = GC.Util.CursorMark()
   GC.Sniper._ToggleHidden(deal.itemID)
   return deal.itemID
 end
@@ -12379,8 +12396,9 @@ end
 -- The DEALS key (Bindings.xml's GOLDCAP_SNIPER_STEP, published on the window as
 -- GoldCapSniperStep). With the buy window up, one press is its main button (_PressPrimary above).
 -- With none up, it opens a deal through the row's own click path and its gate (_RowOpens): the
--- row under the cursor, else the pick (scrolled into view; nothing when it cannot open), else the
--- top deal the player can see. That press does nothing more: the next one is the window's. Only
+-- pick (scrolled into view; nothing when it cannot open), else the row under the cursor, else the
+-- top deal the player can see. The pick comes first because it is always the newer choice: the
+-- cursor entering a row clears it (createRow's OnEnter), and the keys start it from that row. That press does nothing more: the next one is the window's. Only
 -- with the auction house open: a window opened with nothing to check would only be in the way.
 -- Answers "primary", "open" or nil.
 function GC.Sniper.StepKey()
@@ -12388,13 +12406,13 @@ function GC.Sniper.StepKey()
   if dialog and dialog:IsVisible() then return GC.Sniper._PressPrimary() end
   if view ~= "deals" or not ahOpen then return nil end
   local target
-  if hoveredRow and GC.Sniper._RowOpens(hoveredRow) and GC.Sniper._RowOnScreen(hoveredRow) then
-    target = hoveredRow
-  elseif GC.Sniper._pick then
+  if GC.Sniper._pick then
     local row = GC.Sniper._PickedRow()
     if not (row and GC.Sniper._RowOpens(row)) then return nil end
     GC.Sniper._ScrollToRow(row)
     target = row
+  elseif hoveredRow and GC.Sniper._RowOpens(hoveredRow) and GC.Sniper._RowOnScreen(hoveredRow) then
+    target = hoveredRow
   else
     for i = 1, #rows do
       if GC.Sniper._RowOpens(rows[i]) and GC.Sniper._RowOnScreen(rows[i]) then
@@ -12855,6 +12873,8 @@ createRow = function(parent, index)
     -- A section header or an empty section's line is a label, not a row to point at: no wash,
     -- no hold, no tooltip.
     if self.deal and self.deal.kind and self.deal.kind ~= "rare" then return end
+    -- The board sliding under a cursor at rest is the keys' doing, not the player pointing.
+    if GC.Sniper._PickHoldsCursor() then return end
     -- The cursor on a row takes over from the keys: their pick and its tooltip go.
     GC.Sniper.ClearPick()
     self.highlight:Show()
@@ -12871,6 +12891,10 @@ createRow = function(parent, index)
   end)
   row:SetScript("OnLeave", function(self)
     GC.Sniper._EndInspect(self)
+    self.leftPressed = nil
+    -- Under a cursor at rest the keys have the board (OnEnter above): the pick's wash and tooltip
+    -- stay, whichever row the board slid out from under the cursor.
+    if GC.Sniper._PickHoldsCursor() then return end
     if hoveredRow == self then
       clearHover()
       refreshRows()
@@ -13999,6 +14023,7 @@ local function createFrame()
     -- re-hovered.
     clearHover()
     GC.Sniper.ClearPick()
+    if GC.Sell.ReleaseKeys then GC.Sell.ReleaseKeys() end -- SELL's frame and tooltip go too
     -- F2 (whole-branch review): the drawer is now a CHILD of this window frame (createDialog's
     -- own re-host), not a UIParent-anchored sibling -- hiding the window no longer implies
     -- hiding it. Blizzard's engine hides children visually when a parent hides, but does NOT

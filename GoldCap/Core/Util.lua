@@ -59,6 +59,25 @@ end
 --- what an unknown answer means (Core/MailStock.lua's IsOpenNow, UI/MailAltsFrame.lua, the Deals
 --- board's mail pause in UI/SniperFrame.lua). Here, not in Core/MailStock.lua, because the Deals
 --- board runs in WoW: Forever too, which does not load that file.
+-- Where the cursor is now, for GC.Util.CursorStill to compare against later. The keys that move a
+-- frame down a list (UI/SniperFrame.lua's MovePick, UI/Sell/Keys.lua's Dock.MoveKey) mark it: the
+-- client sends a row OnEnter and OnLeave when the list slides under a cursor that has not moved,
+-- and that is the keys scrolling, not the player pointing. nil where the client has no cursor.
+function GC.Util.CursorMark()
+  local at = _G.GetCursorPosition
+  if not at then return nil end
+  local x, y = at()
+  return { x, y }
+end
+
+-- Whether the cursor is still where `mark` (GC.Util.CursorMark) found it.
+function GC.Util.CursorStill(mark)
+  local at = _G.GetCursorPosition
+  if not (mark and at) then return false end
+  local x, y = at()
+  return x == mark[1] and y == mark[2]
+end
+
 function GC.Util.MailboxOpen()
   local manager, kinds = _G.C_PlayerInteractionManager, _G.Enum and _G.Enum.PlayerInteractionType
   if not (type(manager) == "table" and type(kinds) == "table" and kinds.MailInfo ~= nil) then return nil end
