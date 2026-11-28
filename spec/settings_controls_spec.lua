@@ -443,6 +443,7 @@ describe("Settings controls", function()
         assert.is_true(labels["Buy cap (% of usual price)"])
         assert.is_true(labels["Sound on SAFE deal"])
         assert.is_true(labels["Auto-scan on next AH visit"])
+        assert.is_true(labels["Mouse wheel on the buy window"])
       end)
 
     -- Followed groups (plan 2026-10-22, task 12): the cancel threshold is retail only, and the
@@ -957,7 +958,7 @@ describe("Settings controls", function()
       ["POSTING"] = { "Duration", "Buy cap (% of usual price)", "Min. undercut to cancel (%)" },
       ["AUTOMATION & ALERTS"] = { "Sound on SAFE deal", "Deal sound", "Even with sound effects off",
         "Auto-scan on next AH visit", "Post above the cheapest",
-        "Stop and open the buy window on your price" },
+        "Stop and open the buy window on your price", "Mouse wheel on the buy window" },
       ["DISPLAY"] = { "Font scale", "Window position & size", "Language", "Skin" },
     }
 
@@ -1002,13 +1003,15 @@ describe("Settings controls", function()
       -- 256 is a card at the 640 minimum. "Stop and open the buy window on your price" needs two
       -- lines in the 188 a toggle leaves, and so does "Open GoldCap with the auction house" (34);
       -- the line under that one takes three across the card (48); the rest of AUTOMATION & ALERTS,
-      -- the deal sound's picker and its master-volume switch with them, one line each.
+      -- the deal sound's picker and its master-volume switch with them, one line each, the mouse
+      -- wheel's row last.
       local automation = cardByTitle(panel, "AUTOMATION & ALERTS")
       layOut(automation, 256)
       local stop = labelIn(automation, "Stop and open the buy window on your price")
       assert.equal(256 - 12 - 36 - 8 - 12, stop.width)
       assert.equal(-(24 + 5 * 26 + 34 + 48), top(stop))
-      assert.equal(24 + 5 * 26 + 34 + 48 + 34 + 6, automation.height)
+      assert.equal(-(24 + 5 * 26 + 34 + 48 + 34), top(labelIn(automation, "Mouse wheel on the buy window")))
+      assert.equal(24 + 5 * 26 + 34 + 48 + 34 + 26 + 6, automation.height)
 
       -- DISPLAY: "Font scale" in the 58 the slider leaves and "Window position & size" in the 104
       -- the reset button leaves take two lines; the button and the language row move down.
@@ -1048,7 +1051,7 @@ describe("Settings controls", function()
       automation.width = 256
       for _, fn in ipairs(hooks) do fn(1.3) end
       assert.equal(188, labelIn(automation, "Stop and open the buy window on your price").width)
-      assert.equal(24 + 5 * 26 + 34 + 48 + 34 + 6, automation.height)
+      assert.equal(24 + 5 * 26 + 34 + 48 + 34 + 26 + 6, automation.height)
     end)
   end)
 
@@ -1062,6 +1065,15 @@ describe("Settings controls", function()
     toggle.checkButton.scripts.OnClick(toggle.checkButton)
     assert.is_false(GC.db.settings.sniper.autoOpen)
     assert.is_true(cardTitles(card)["Off: open it from the GoldCap tab at the bottom of the auction house, or type /gc sniper."])
+  end)
+
+  it("writes the Mouse wheel on the buy window toggle to settings.sniper.wheelStep", function()
+    GC.db.settings.sniper.wheelStep = false
+    GC.SettingsUI.Toggle()
+    local card = cardByTitle(_G.GoldCapSniperFrame, "AUTOMATION & ALERTS")
+    local toggle = toggleOf(card, "Mouse wheel on the buy window")
+    toggle.checkButton.scripts.OnClick(toggle.checkButton)
+    assert.is_true(GC.db.settings.sniper.wheelStep)
   end)
 
   it("writes the Better at vendor toggle to settings.sniper", function()

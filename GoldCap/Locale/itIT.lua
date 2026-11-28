@@ -460,7 +460,10 @@ GC.Locales.itIT = {
   ["Post"] = "Vendi",
   ["Post above the cheapest"] = "Pubblica sopra il più economico",
   ["Post confirmation expired"] = "La conferma della vendita è scaduta",
-  ["Post the next queued item"] = "Metti in vendita il prossimo oggetto in coda",
+  ["SELL: post next"] = "SELL: metti il prossimo",
+  ["SELL: next item"] = "SELL: oggetto successivo",
+  ["SELL: previous item"] = "SELL: oggetto precedente",
+  ["SELL: skip item"] = "SELL: salta oggetto",
   ["Posted"] = "Messo in vendita",
   ["Posting failed"] = "Messa in vendita fallita",
   ["Posting unavailable"] = "Messa in vendita non disponibile",
@@ -562,6 +565,13 @@ GC.Locales.itIT = {
   ["Game language"] = "Lingua del gioco",
   ["Status"] = "Stato",
   ["Stop and open the buy window on your price"] = "Ferma e apri la finestra d'acquisto al tuo prezzo",
+  ["DEALS: next step"] = "DEALS: passo successivo",
+  ["DEALS: next deal"] = "DEALS: offerta successiva",
+  ["DEALS: previous deal"] = "DEALS: offerta precedente",
+  ["DEALS: hide deal"] = "DEALS: nascondi offerta",
+  ["Mouse wheel on the buy window"] = "Rotellina del mouse sulla finestra d'acquisto",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Ogni scatto della rotellina sulla finestra d'acquisto preme il suo pulsante principale: Verifica, Compra o Conferma, un passo per scatto. Per usare un tasto, assegna «DEALS: passo successivo» sotto GoldCap in Assegnazione tasti.",
   ["Stress exit unit"] = "Prezzo d'uscita sotto stress",
   ["Stress profit"] = "Profitto sotto stress",
   ["THE BOOK"] = "IL BOOK",
@@ -2278,4 +2288,16 @@ GC.Locales.itIT = {
     "Questa versione (%d) non è stata venduta questa settimana",
   ["Listed across the region, every version"] =
     "In vendita nella regione, tutte le versioni",
+  ["Version %s"] =
+    "Versione %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "Gli affari della casa d'aste, le vendite e il tuo oro in un'unica finestra.",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "Le sue impostazioni sono nella sua finestra, e i pulsanti qui sotto la aprono. Anche /gc sniper la apre e la chiude.",
+  ["Open GoldCap"] =
+    "Apri GoldCap",
+  ["Not bound"] =
+    "Non assegnato",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "Puoi cambiarli in Assegnazione tasti del gioco, nella sezione GoldCap.",
 }

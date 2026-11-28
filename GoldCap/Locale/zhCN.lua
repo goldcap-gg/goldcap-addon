@@ -437,7 +437,10 @@ GC.Locales.zhCN = {
   ["Post"] = "上架",
   ["Post above the cheapest"] = "高于最低价上架",
   ["Post confirmation expired"] = "上架确认已过期",
-  ["Post the next queued item"] = "上架队列中的下一个物品",
+  ["SELL: post next"] = "SELL：上架下一个",
+  ["SELL: next item"] = "SELL：下一个物品",
+  ["SELL: previous item"] = "SELL：上一个物品",
+  ["SELL: skip item"] = "SELL：跳过此物品",
   ["Posted"] = "已上架",
   ["Posting failed"] = "上架失败",
   ["Posting unavailable"] = "当前无法上架",
@@ -530,6 +533,13 @@ GC.Locales.zhCN = {
   ["Game language"] = "游戏语言",
   ["Status"] = "状态",
   ["Stop and open the buy window on your price"] = "达到你的价格时停止并打开购买窗口",
+  ["DEALS: next step"] = "DEALS：下一步",
+  ["DEALS: next deal"] = "DEALS：下一个",
+  ["DEALS: previous deal"] = "DEALS：上一个",
+  ["DEALS: hide deal"] = "DEALS：隐藏此项",
+  ["Mouse wheel on the buy window"] = "在购买窗口上使用鼠标滚轮",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "在购买窗口上每滚动一格鼠标滚轮，就按一次它的主按钮：检查、购买或确认，每格一步。想改用按键，请在按键设置的 GoldCap 下设置“DEALS：下一步”。",
   ["Stress exit unit"] = "压力退出单价",
   ["Stress profit"] = "压力利润",
   ["THE BOOK"] = "挂单簿",
@@ -2165,4 +2175,16 @@ GC.Locales.zhCN = {
     "此版本（%d）本周无成交",
   ["Listed across the region, every version"] =
     "全区域在售，所有版本",
+  ["Version %s"] =
+    "版本 %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "拍卖行优惠、出售和你的金币，尽在一个窗口。",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "它的设置在它自己的窗口里，下方的按钮可以打开这个窗口。输入 /gc sniper 也能打开或关闭它。",
+  ["Open GoldCap"] =
+    "打开 GoldCap",
+  ["Not bound"] =
+    "未绑定",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "可在游戏的按键设置中，GoldCap 分类下更改。",
 }

@@ -465,7 +465,10 @@ GC.Locales.esMX = {
   ["Post"] = "Publicar",
   ["Post above the cheapest"] = "Publicar arriba del más barato",
   ["Post confirmation expired"] = "La confirmación de publicación ha caducado",
-  ["Post the next queued item"] = "Publicar el siguiente objeto de la cola",
+  ["SELL: post next"] = "SELL: publicar siguiente",
+  ["SELL: next item"] = "SELL: siguiente objeto",
+  ["SELL: previous item"] = "SELL: objeto anterior",
+  ["SELL: skip item"] = "SELL: omitir objeto",
   ["Posted"] = "Publicado",
   ["Posting failed"] = "Fallo al publicar",
   ["Posting unavailable"] = "Publicación no disponible",
@@ -567,6 +570,13 @@ GC.Locales.esMX = {
   ["Game language"] = "Idioma del juego",
   ["Status"] = "Estado",
   ["Stop and open the buy window on your price"] = "Detener y abrir la ventana de compra a tu precio",
+  ["DEALS: next step"] = "DEALS: siguiente paso",
+  ["DEALS: next deal"] = "DEALS: siguiente oferta",
+  ["DEALS: previous deal"] = "DEALS: oferta anterior",
+  ["DEALS: hide deal"] = "DEALS: ocultar oferta",
+  ["Mouse wheel on the buy window"] = "Rueda del mouse en la ventana de compra",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Cada giro de la rueda del mouse sobre la ventana de compra presiona su botón principal: Revisar, Comprar o Confirmar, un paso por giro. Para usar una tecla, asigna «DEALS: siguiente paso» en GoldCap, en Asignación de teclas.",
   ["Stress exit unit"] = "Precio de salida bajo presión",
   ["Stress profit"] = "Beneficio bajo presión",
   ["THE BOOK"] = "EL LIBRO DE ÓRDENES",
@@ -2286,4 +2296,16 @@ GC.Locales.esMX = {
     "Esta versión (%d) no se vendió esta semana",
   ["Listed across the region, every version"] =
     "En venta en la región, todas las versiones",
+  ["Version %s"] =
+    "Versión %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "Ofertas de la Casa de Subastas, ventas y tu oro en una sola ventana.",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "Sus ajustes están en su propia ventana, y los botones de abajo la abren. /gc sniper también la abre y la cierra.",
+  ["Open GoldCap"] =
+    "Abrir GoldCap",
+  ["Not bound"] =
+    "Sin asignar",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "Puedes cambiarlas en la Asignación de teclas del juego, en la sección GoldCap.",
 }

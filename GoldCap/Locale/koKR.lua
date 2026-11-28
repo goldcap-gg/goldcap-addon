@@ -440,7 +440,10 @@ GC.Locales.koKR = {
   ["Post"] = "등록",
   ["Post above the cheapest"] = "최저가보다 높게 등록",
   ["Post confirmation expired"] = "등록 확인이 만료되었습니다",
-  ["Post the next queued item"] = "대기열의 다음 아이템 등록",
+  ["SELL: post next"] = "SELL: 다음 아이템 등록",
+  ["SELL: next item"] = "SELL: 다음 아이템",
+  ["SELL: previous item"] = "SELL: 이전 아이템",
+  ["SELL: skip item"] = "SELL: 아이템 건너뛰기",
   ["Posted"] = "등록됨",
   ["Posting failed"] = "등록에 실패했습니다",
   ["Posting unavailable"] = "등록할 수 없습니다",
@@ -537,6 +540,13 @@ GC.Locales.koKR = {
   ["Game language"] = "게임 언어",
   ["Status"] = "상태",
   ["Stop and open the buy window on your price"] = "내 가격에 도달하면 중지 후 구매 창 열기",
+  ["DEALS: next step"] = "DEALS: 다음 단계",
+  ["DEALS: next deal"] = "DEALS: 다음 거래",
+  ["DEALS: previous deal"] = "DEALS: 이전 거래",
+  ["DEALS: hide deal"] = "DEALS: 거래 숨기기",
+  ["Mouse wheel on the buy window"] = "구매 창에서 마우스 휠 사용",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "구매 창 위에서 마우스 휠을 한 칸 돌릴 때마다 주 버튼을 누릅니다: 확인, 구매 또는 확인, 한 칸에 한 단계. 키를 쓰려면 단축키 설정의 GoldCap에서 “DEALS: 다음 단계”를 지정하세요.",
   ["Stress exit unit"] = "스트레스 청산 단가",
   ["Stress profit"] = "스트레스 수익",
   ["THE BOOK"] = "호가창",
@@ -2204,4 +2214,16 @@ GC.Locales.koKR = {
     "이 버전(%d)은 이번 주 판매되지 않음",
   ["Listed across the region, every version"] =
     "지역 전체 등록가, 모든 버전",
+  ["Version %s"] =
+    "버전 %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "경매장 특가와 판매, 내 골드를 한 창에서 다룹니다.",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "설정은 GoldCap 창 안에 있으며, 아래 버튼으로 그 창을 엽니다. /gc sniper로도 창을 열고 닫을 수 있습니다.",
+  ["Open GoldCap"] =
+    "GoldCap 열기",
+  ["Not bound"] =
+    "지정 안 됨",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "게임의 단축키 설정에 있는 GoldCap 항목에서 바꿀 수 있습니다.",
 }

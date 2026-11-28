@@ -283,6 +283,10 @@ local function createRow(parent)
   row.mark:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   row.mark:Hide()
   row:SetScript("OnEnter", function(self)
+    -- The list sliding under a cursor at rest is the keys' doing, not the player pointing
+    -- (UI/Sell/Keys.lua's Dock.HoldsCursor); otherwise the cursor takes over from the keys.
+    if UI.Dock.HoldsCursor() then return end
+    UI.Dock.ClearKeyed()
     self.goldcapVariant = nil
     -- The list's rows are what a hover picks between; a wash over the panel's twelve-slot
     -- head, or over a heading inside it, points at nothing.
@@ -293,6 +297,7 @@ local function createRow(parent)
   -- a re-render) never gets its OnLeave.
   row:SetScript("OnHide", function(self) self.goldcapVariant = nil; self.highlight:Hide() end)
   row:SetScript("OnLeave", function(self)
+    if UI.Dock.HoldsCursor() then return end -- the keys' frame and tooltip stay (OnEnter above)
     self.highlight:Hide()
     self.goldcapVariant = nil
     -- GameTooltip_Hide closes Blizzard's battle-pet card too, which a caged pet's bag slot or

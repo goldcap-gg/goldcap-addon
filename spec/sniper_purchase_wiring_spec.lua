@@ -268,8 +268,10 @@ describe("Sniper purchase wiring", function()
       -- passes it to GC.PurchaseCall.Click (Core/PurchaseCall.lua), which is named nowhere else.
       local SITES = {
         sniper = {
+          -- The third is GC.Sniper._PressPrimary: the DEALS key (Bindings.xml) and the mouse wheel
+          -- over the buy window, each inside the player's own press, gated on the button.
           onDialogPrimaryClick = { "local function onDialogPrimaryClick()",
-            'primaryBtn:SetScript("OnClick", onDialogPrimaryClick)' },
+            'primaryBtn:SetScript("OnClick", onDialogPrimaryClick)', "onDialogPrimaryClick()" },
           planDialogPrimaryClick = { "local function planDialogPrimaryClick()",
             "GC.PurchaseCall.Click(planDialogPrimaryClick)" },
         },
@@ -325,7 +327,7 @@ describe("Sniper purchase wiring", function()
       -- A scan that found nothing would pass the line above in silence.
       local sniper = blankComments(read("GoldCap/UI/SniperFrame.lua"))
       local buy = blankComments(read("GoldCap/UI/BuyFrame.lua"))
-      assert.equal(2, #namedAt(sniper, "onDialogPrimaryClick"))
+      assert.equal(3, #namedAt(sniper, "onDialogPrimaryClick"))
       assert.equal(2, #namedAt(sniper, "planDialogPrimaryClick"))
       assert.equal(1, #clickCalls(sniper))
       assert.equal(3, #namedAt(buy, "planBuyClick"))

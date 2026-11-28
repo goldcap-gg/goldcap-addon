@@ -446,7 +446,10 @@ GC.Locales.ruRU = {
   ["Post"] = "Выставить",
   ["Post above the cheapest"] = "Выставлять выше самого дешёвого",
   ["Post confirmation expired"] = "Подтверждение выставления просрочено",
-  ["Post the next queued item"] = "Выставить следующий предмет из очереди",
+  ["SELL: post next"] = "SELL: выставить следующий",
+  ["SELL: next item"] = "SELL: следующий предмет",
+  ["SELL: previous item"] = "SELL: предыдущий предмет",
+  ["SELL: skip item"] = "SELL: пропустить предмет",
   ["Posted"] = "Выставлено",
   ["Posting failed"] = "Выставление не удалось",
   ["Posting unavailable"] = "Выставление недоступно",
@@ -548,6 +551,13 @@ GC.Locales.ruRU = {
   ["Game language"] = "Язык игры",
   ["Status"] = "Статус",
   ["Stop and open the buy window on your price"] = "Остановить и открыть окно покупки по вашей цене",
+  ["DEALS: next step"] = "DEALS: следующий шаг",
+  ["DEALS: next deal"] = "DEALS: следующая сделка",
+  ["DEALS: previous deal"] = "DEALS: предыдущая сделка",
+  ["DEALS: hide deal"] = "DEALS: скрыть сделку",
+  ["Mouse wheel on the buy window"] = "Колесо мыши в окне покупки",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Каждый щелчок колеса мыши над окном покупки нажимает его главную кнопку: Проверка, Купить или Подтвердить, один шаг за щелчок. Чтобы нажимать клавишей, назначьте «DEALS: следующий шаг» в разделе GoldCap в назначении клавиш.",
   ["Stress exit unit"] = "Цена стресс-выхода",
   ["Stress profit"] = "Стресс-прибыль",
   ["THE BOOK"] = "СТАКАН ЗАЯВОК",
@@ -2346,4 +2356,16 @@ GC.Locales.ruRU = {
     "Эта версия (%d) не продавалась на этой неделе",
   ["Listed across the region, every version"] =
     "Выставлено по региону, все версии",
+  ["Version %s"] =
+    "Версия %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "Сделки на аукционе, продажи и ваше золото в одном окне.",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "Настройки GoldCap находятся в его собственном окне, и кнопки ниже открывают его. Команда /gc sniper тоже открывает и закрывает это окно.",
+  ["Open GoldCap"] =
+    "Открыть GoldCap",
+  ["Not bound"] =
+    "Не назначена",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "Изменить их можно в назначении клавиш игры, в разделе GoldCap.",
 }

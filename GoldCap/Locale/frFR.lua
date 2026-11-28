@@ -459,7 +459,10 @@ GC.Locales.frFR = {
   ["Post"] = "Vendre",
   ["Post above the cheapest"] = "Poster au-dessus du moins cher",
   ["Post confirmation expired"] = "Confirmation de mise en vente expirée",
-  ["Post the next queued item"] = "Mettre en vente l'objet suivant de la file",
+  ["SELL: post next"] = "SELL : publier le suivant",
+  ["SELL: next item"] = "SELL : objet suivant",
+  ["SELL: previous item"] = "SELL : objet précédent",
+  ["SELL: skip item"] = "SELL : passer l'objet",
   ["Posted"] = "Mis en vente",
   ["Posting failed"] = "Échec de la mise en vente",
   ["Posting unavailable"] = "Mise en vente indisponible",
@@ -562,6 +565,13 @@ GC.Locales.frFR = {
   ["Game language"] = "Langue du jeu",
   ["Status"] = "Statut",
   ["Stop and open the buy window on your price"] = "Arrêter et ouvrir la fenêtre d'achat à ton prix",
+  ["DEALS: next step"] = "DEALS : étape suivante",
+  ["DEALS: next deal"] = "DEALS : affaire suivante",
+  ["DEALS: previous deal"] = "DEALS : précédente",
+  ["DEALS: hide deal"] = "DEALS : masquer",
+  ["Mouse wheel on the buy window"] = "Molette de la souris sur la fenêtre d'achat",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Chaque cran de la molette sur la fenêtre d'achat appuie sur son bouton principal : Vérifier, Acheter ou Confirmer, une étape par cran. Pour utiliser une touche à la place, attribue « DEALS : étape suivante » sous GoldCap dans les Raccourcis.",
   ["Stress exit unit"] = "Prix de sortie sous stress",
   ["Stress profit"] = "Bénéfice sous stress",
   ["THE BOOK"] = "LE CARNET D'ORDRES",
@@ -2286,4 +2296,16 @@ GC.Locales.frFR = {
     "Cette version (%d) ne s'est pas vendue cette semaine",
   ["Listed across the region, every version"] =
     "En vente dans la région, toutes versions",
+  ["Version %s"] =
+    "Version %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "Les bonnes affaires de l'hôtel des ventes, la vente et ton or dans une seule fenêtre.",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "Ses réglages sont dans sa propre fenêtre, et les boutons ci-dessous l'ouvrent. /gc sniper l'ouvre et la ferme aussi.",
+  ["Open GoldCap"] =
+    "Ouvrir GoldCap",
+  ["Not bound"] =
+    "Non attribué",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "Modifie-les dans les Raccourcis du jeu, dans la section GoldCap.",
 }

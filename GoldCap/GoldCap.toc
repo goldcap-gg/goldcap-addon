@@ -152,6 +152,7 @@ UI/QuestRewardMark.lua
 UI/MerchantNote.lua
 UI/ImportDialog.lua
 UI/WelcomeFrame.lua
+UI/OptionsPage.lua
 UI/VendorListDialog.lua
 UI/SniperInspector.lua
 UI/DealSound.lua
@@ -169,6 +170,7 @@ UI/Sell/CostDialog.lua
 UI/Sell/Toolbar.lua
 UI/Sell/Dock.lua
 UI/Sell/PostPanel.lua
+UI/Sell/Keys.lua
 UI/SoldFrame.lua
 UI/SoldReceipt.lua
 UI/BuyCapEditor.lua

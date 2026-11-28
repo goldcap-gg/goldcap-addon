@@ -21,6 +21,9 @@ read_globals = {
   "C_MerchantFrame", "MerchantFrame",
   -- BUY 2.0's item box: a shift-click reaches it through a post-hook on InsertLink.
   "ChatFrameUtil",
+  -- The keys GoldCap's bindings are on: the DEALS key's name on the buy window's main button
+  -- (UI/SniperFrame.lua's _PaintKeyHint), and every key on GoldCap's Options page (UI/OptionsPage.lua).
+  "GetBindingKey", "GetBindingText",
   -- A board row's item answers the client's modified clicks (ctrl tries it on, shift links it)
   -- and shows the magnifier while ctrl is held, as the auction house's own rows do.
   "IsModifiedClick", "HandleModifiedItemClick", "ShowInspectCursor", "ResetCursor",
@@ -94,4 +97,7 @@ read_globals = {
   -- character's guild, and the attachments of a mail being sent.
   "GetGuildInfo", "GetNumGuildBankTabs", "GetGuildBankTabInfo", "QueryGuildBankTab", "GetGuildBankItemInfo",
   "GetGuildBankItemLink", "GetSendMailItem", "ATTACHMENTS_MAX_SEND",
+  -- GoldCap's page in the game's Options window (UI/OptionsPage.lua): the Settings API it registers
+  -- with. GetBindingKey and GetBindingText, for the keys it shows, are declared above.
+  "Settings",
 }

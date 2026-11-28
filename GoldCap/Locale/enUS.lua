@@ -557,7 +557,10 @@ GC.Locales.enUS = {
   ["Post"] = "Post",
   ["Post above the cheapest"] = "Post above the cheapest",
   ["Post confirmation expired"] = "Post confirmation expired",
-  ["Post the next queued item"] = "Post the next queued item",
+  ["SELL: post next"] = "SELL: post next",
+  ["SELL: next item"] = "SELL: next item",
+  ["SELL: previous item"] = "SELL: previous item",
+  ["SELL: skip item"] = "SELL: skip item",
   ["Posted"] = "Posted",
   ["Posting failed"] = "Posting failed",
   ["Posting unavailable"] = "Posting unavailable",
@@ -657,6 +660,13 @@ GC.Locales.enUS = {
   ["Game language"] = "Game language",
   ["Status"] = "Status",
   ["Stop and open the buy window on your price"] = "Stop and open the buy window on your price",
+  ["DEALS: next step"] = "DEALS: next step",
+  ["DEALS: next deal"] = "DEALS: next deal",
+  ["DEALS: previous deal"] = "DEALS: previous deal",
+  ["DEALS: hide deal"] = "DEALS: hide deal",
+  ["Mouse wheel on the buy window"] = "Mouse wheel on the buy window",
+  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings.",
   ["Stress exit unit"] = "Stress exit unit",
   ["Stress profit"] = "Stress profit",
   ["THE BOOK"] = "THE BOOK",
@@ -2266,4 +2276,16 @@ GC.Locales.enUS = {
     "This version (%d) did not sell this week",
   ["Listed across the region, every version"] =
     "Listed across the region, every version",
+  ["Version %s"] =
+    "Version %s",
+  ["Auction house deals, selling and your gold in one window."] =
+    "Auction house deals, selling and your gold in one window.",
+  ["Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too."] =
+    "Its settings are in its own window, and the buttons below open it. /gc sniper opens and closes it too.",
+  ["Open GoldCap"] =
+    "Open GoldCap",
+  ["Not bound"] =
+    "Not bound",
+  ["Change them in the game's Key Bindings, in the GoldCap section."] =
+    "Change them in the game's Key Bindings, in the GoldCap section.",
 }

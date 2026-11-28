@@ -17,13 +17,18 @@ GC.Sell = GC.Sell or {}
 -- cosmetic: the Key Bindings UI falls back to the raw action name if these are missing, so the
 -- feature works without them, but a human label is worth the two lines. `_G.` explicit, not a
 -- bare assignment, so this is a plain field write on the standard `_G` table rather than a new
--- global luacheck would need to be told about.
+-- global luacheck would need to be told about. BINDING_HEADER_GOLDCAP is also the title of the
+-- Key Bindings section every GoldCap binding names (Bindings.xml's category attribute), set at
+-- load so it is there when the client builds the list on GoldCap's ADDON_LOADED.
 _G.BINDING_HEADER_GOLDCAP = "GoldCap"
 -- Assigned through GC.SellUI_RefreshBindingName, called from Init once the locale is
 -- active. Resolving GC.L here would capture the English fallback: this file loads long
 -- before ApplyLocale picks a language, so the binding would read English forever.
 function GC.SellUI_RefreshBindingName()
-  _G.BINDING_NAME_GOLDCAP_POST_NEXT = GC.L["Post the next queued item"]
+  _G.BINDING_NAME_GOLDCAP_POST_NEXT = GC.L["SELL: post next"]
+  _G.BINDING_NAME_GOLDCAP_SELL_NEXT = GC.L["SELL: next item"]
+  _G.BINDING_NAME_GOLDCAP_SELL_PREV = GC.L["SELL: previous item"]
+  _G.BINDING_NAME_GOLDCAP_SELL_SKIP = GC.L["SELL: skip item"]
 end
 
 GC.SellUI = {
@@ -440,7 +445,10 @@ function GC.Sell.Show()
     end
   end
 end
-function GC.Sell.Hide() if UI.container then UI.container:Hide() end end
+function GC.Sell.Hide()
+  UI.Dock.ClearKeyed()
+  if UI.container then UI.container:Hide() end
+end
 
 function GC.Sell.Attach(f, geometry)
   UI.rowWidth, UI.rowHeight, UI.window = geometry.rowWidth, geometry.rowHeight, f

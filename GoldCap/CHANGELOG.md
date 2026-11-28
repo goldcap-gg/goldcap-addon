@@ -1,5 +1,30 @@
 # GoldCap
 
+## 0.40.0 (2026-11-29)
+
+- DEALS can be played from the keyboard. In Key Bindings, under GoldCap, set a key for "DEALS:
+  next step": each press does what the buy window's main button says (Check, Buy or Confirm), and
+  with no buy window open it opens the top deal on the board. It never buys without your press,
+  a button you could not click right now does nothing, and a button that has just appeared or
+  changed waits half a second, so you see the price before a press can take it.
+- Choose the deal from the keyboard too: "DEALS: next deal" and "DEALS: previous deal" move a frame
+  down and up the board and show the item's tooltip and its deal card, as pointing at it does, and
+  "DEALS: next step" opens the framed deal. "DEALS: hide deal" hides it from the board (you can show
+  it again from HIDDEN), and the frame moves on to the next deal. With a buy window open and
+  nothing bought yet, next and previous skip that deal. The key you set for "DEALS: next step" is
+  shown on the buy window's button.
+- SELL has the same keys: "SELL: next item" and "SELL: previous item" put the item below or above
+  in the posting bar and show its tooltip, "SELL: skip item" passes it over as SKIP does, and
+  "SELL: post next" posts it. The first press shows the item already in the bar, so you see what
+  would be posted before you move.
+- GoldCap has its own page in the game's Options, under AddOns: its version, a button that opens
+  its window and one that opens its settings, and every GoldCap key with the key it is set to.
+- GoldCap's keys have their own GoldCap section in Key Bindings, at the end of the list. They used
+  to sit under Other, beside a stray "HEADER_GOLDCAP" line. The posting queue's key is now called
+  "SELL: post next".
+- Settings has "Mouse wheel on the buy window": turned on, each turn of the wheel over the buy
+  window presses its main button the same way. It is off until you turn it on.
+
 ## 0.39.1 (2026-11-25)
 
 - WoW: Forever: an Under market row for gear names the version it is priced for, such as
