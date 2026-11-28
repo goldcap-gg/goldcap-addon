@@ -233,6 +233,13 @@ LIM.WATCH_SET_SIZE = 10
 -- buyable several times a minute, and every one of those is worth SHOWING, but not worth a
 -- separate bell each time. See stampVerdict's own comment for why this is per item, not global.
 LIM.RING_FLOOR_SECONDS = 30
+-- How long the buy window's main button must have shown what it says before the DEALS key or the
+-- mouse wheel may press it (GC.Sniper._PressPrimary). A mouse click is aimed at a button the player
+-- is looking at; a key or a wheel is not. On WoW: Forever a wheel bound to the key sent a notch
+-- every 15 to 40 ms, and one turn opened the top deal and bid on it 22 ms later (owner's in-game
+-- round, 2026-11-28), before anyone could read the price. Half a second is enough to see the
+-- window, and a deliberate press is slower than that anyway.
+LIM.STEP_SETTLE_SECONDS = 0.5
 -- Caps fixes 3e: how long a "your price" ring waits for its row to come on screen (the player
 -- on another board or tab, the window closed) before it is dropped. A ring is news; ten minutes
 -- on, the row -- still on the board if the cap still holds -- is what says it, and a later
@@ -5530,6 +5537,14 @@ end
 -- is true by the time this runs, so the write goes through same as before.
 local function setPrimaryLabel(text, r, g, b)
   dialog.primaryBtn:SetLabel(text)
+  -- A new word on the button (Check, Buy, Confirm, Refresh...) is a new thing to press: the key and
+  -- the wheel wait LIM.STEP_SETTLE_SECONDS from here. The requote's countdown, "Confirm (9)", is the
+  -- same word, so its seconds do not restart the wait.
+  local word = tostring(text):gsub(" %(%d+%)$", "")
+  if word ~= dialog.primaryWord then
+    dialog.primaryWord = word
+    dialog.primarySince = GetTime()
+  end
   if not dialog.primaryBtn:IsEnabled() then return end
   if r then dialog.primaryBtn.text:SetTextColor(r, g, b) else dialog.primaryBtn:RepaintLabel() end
 end
@@ -11864,6 +11879,10 @@ local function createDialog()
   primaryBtn:SetLabel(GC.L["Buy"])
   primaryBtn:SetScript("OnClick", onDialogPrimaryClick)
   d.primaryBtn = primaryBtn
+  -- A button that comes back from dark is a new thing to press too (GC.Sniper._PressPrimary).
+  if primaryBtn.HookScript then
+    primaryBtn:HookScript("OnEnable", function() d.primarySince = GetTime() end)
+  end
 
   -- The panel's ladder, tiles and footer (UI/SniperInspector.lua). WATCH pins the item, HIDE
   -- hides it from the board and closes the panel, the stepper commits like a typed quantity.
@@ -11999,6 +12018,7 @@ local function openDialog(row, deal)
   if dialog then GC.Sniper._LeavePane(dialog.deal) end
   dialog = dialog or createDialog()
   dialog.row = row
+  dialog.primarySince = GetTime()
   if dialog.EnableMouseWheel then dialog:EnableMouseWheel(GC.Sniper.WheelStepOn()) end
   -- Final review m3: opened by stop-and-open (drainCapPings), not by the player -- its first arm
   -- waits (applyRequeryResult). Every other open starts without the mark.
@@ -12140,7 +12160,8 @@ end
 -- The buy window's main button, pressed by a key or the mouse wheel: the same call its own OnClick
 -- makes, inside the same hardware event, so Check, Buy and Confirm each still take one press of
 -- their own. A key reaches a button the mouse cannot (a dark one, or one on a window on its way
--- out), so the button is read first and nothing happens unless a click could land on it. Nothing
+-- out), so the button is read first and nothing happens unless a click could land on it, and
+-- only once it has shown what it says for half a second (LIM.STEP_SETTLE_SECONDS). Nothing
 -- is disabled before the call: on WoW: Forever that refuses it (Core/PurchaseCall.lua). Answers
 -- "primary" when it pressed, nil when it did not. A field, not a local: this chunk sits near Lua's
 -- 200-local ceiling.
@@ -12149,6 +12170,9 @@ function GC.Sniper._PressPrimary()
   if dialog.slider and dialog.slider:Leaving() then return nil end
   local btn = dialog.primaryBtn
   if not (btn and btn:IsVisible() and btn:IsEnabled()) then return nil end
+  -- Only a button that has shown what it says for LIM.STEP_SETTLE_SECONDS: since the window
+  -- opened, since its word changed (setPrimaryLabel) and since it came back from dark (OnEnable).
+  if GetTime() - (dialog.primarySince or 0) < LIM.STEP_SETTLE_SECONDS then return nil end
   onDialogPrimaryClick()
   return "primary"
 end

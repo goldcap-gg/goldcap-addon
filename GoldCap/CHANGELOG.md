@@ -5,7 +5,8 @@
 - DEALS can be played from the keyboard. In Key Bindings, under GoldCap, set a key for "DEALS:
   next step": each press does what the buy window's main button says (Check, Buy or Confirm), and
   with no buy window open it opens the top deal on the board. It never buys without your press,
-  and a button you could not click right now does nothing.
+  a button you could not click right now does nothing, and a button that has just appeared or
+  changed waits half a second, so you see the price before a press can take it.
 - GoldCap's keys have their own GoldCap section in Key Bindings, at the end of the list. They used
   to sit under Other, beside a stray "HEADER_GOLDCAP" line. The posting queue's key is now called
   "SELL: post next".

@@ -159,6 +159,20 @@ describe("Sniper step key", function()
     assert.same({}, opened)
   end)
 
+  -- WoW: Forever, 2026-11-28: a wheel bound to the key opened the top deal and bid on it 22 ms later.
+  it("waits until the button has shown what it says for half a second", function()
+    window()
+    local d = buyWindow()
+    board({ row({ itemID = 1 }, 480) })
+    d.primarySince = 99.7 -- GetTime() is 100
+    assert.is_nil(GC.Sniper.StepKey())
+    assert.equal(0, pressed)
+    assert.same({}, opened)
+    d.primarySince = 99.5
+    assert.equal("primary", GC.Sniper.StepKey())
+    assert.equal(1, pressed)
+  end)
+
   it("lets the mouse wheel press the main button only when the player turned it on", function()
     window()
     buyWindow()
