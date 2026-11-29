@@ -549,14 +549,15 @@ describe("Forever gear loop wiring", function()
         assert.is_nil(floor())
       end)
 
-      it("count for the round under way and the one before, not two rounds back", function()
+      it("still count after rounds given up, until their class is read whole again", function()
         answer({ row(30001, 60, 14300, 1600000, 1) }, false, true)
         state.scanBusy = true; advance(6)   -- the loop stands down: the round is given up
         state.scanBusy = false; advance(2.25)
-        assert.equal(1600000, floor())
         state.scanBusy = true; advance(6)
         state.scanBusy = false; advance(2.25)
         assert.equal(3, S._gear.round)
+        assert.equal(1600000, floor())
+        answer({}, true, true)              -- weapons read whole without it
         assert.is_nil(floor())
       end)
 

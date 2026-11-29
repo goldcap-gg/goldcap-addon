@@ -32,9 +32,9 @@ local LIM = {
   GAP_SECONDS = 0.5,    -- between two classes: the turn a waiting keys batch goes in
   BETWEEN_SECONDS = 20, -- a round held between its classes this long starts over
   RING_SECONDS = 10,    -- the bell for a lot its Check would buy, at most this often
-  -- A key a gear flip's Check weighs (flipKeys, below) is this old at most: two rounds under load,
-  -- the Checks and drills taking two turns in three (about 55 s), and not what the loop read before
-  -- it stood down.
+  -- A key a gear flip's Check weighs (flipKeys, below) is this old at most: a round under load, the
+  -- Checks and drills taking up to two turns in three, so about three times the idle 18.4 s that
+  -- Core/ForeverGearLoop.lua measured (an estimate), and not what the loop read before it stood down.
   KEY_SECONDS = 60,
 }
 
@@ -106,9 +106,9 @@ end
 -- reads every key with its cheapest lot: for each item G lists, the loop keeps them here, with the
 -- round that read them (G.round, counted at each round's start), the class and when (GetTime):
 --   flipKeys[itemID]["level:suffix"] = { itemLevel, itemSuffix, floor, round, class, at }
--- A key counts while it is of the round under way or the one before, as a row stands until a whole
--- round no longer sees it, and LIM.KEY_SECONDS old at most. A class read whole drops the keys of it
--- the read no longer listed; the auction house closing drops them all.
+-- A key counts until a whole read of its class no longer lists it, as a row stands until a whole
+-- round no longer sees it, and LIM.KEY_SECONDS old at most. A round given up (a purchase, the
+-- player's own search) lets nothing go; the auction house closing drops them all.
 local flipKeys = {}
 local function noteFlipKeys(rows)
   local D = GC.Data
@@ -149,8 +149,7 @@ function S._GearOtherKeyFloor(itemID, key)
   local level, suffix, now, low = key.itemLevel or 0, key.itemSuffix or 0, GetTime(), nil
   for _, seen in pairs(keys) do
     local same = seen.itemSuffix == suffix and (level == 0 or seen.itemLevel == level)
-    if not same and seen.round >= G.round - 1 and now - seen.at <= LIM.KEY_SECONDS
-        and (not low or seen.floor < low) then
+    if not same and now - seen.at <= LIM.KEY_SECONDS and (not low or seen.floor < low) then
       low = seen.floor
     end
   end
