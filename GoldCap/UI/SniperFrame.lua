@@ -7182,7 +7182,7 @@ end
 
 function GC.Sniper._ForeverNote(kind, ceiling, ref, profit)
   local text = kind == "gearflip"
-    and GC.L["Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."]
+    and GC.L["Buy at or under %s: goldcap.gg's strategy Blue and purple gear buys this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."]
     or kind == "market"
     and GC.L["Buy at or under %s: the AH value, what the cheapest tenth of the units listed ask, is %s. Resale speed is unknown, so this is riskier than a vendor deal. This buy makes about %s after the 5%% cut and the deposit."]
     or GC.L["Buy at or under %s: a vendor pays %s each. This buy makes %s."]

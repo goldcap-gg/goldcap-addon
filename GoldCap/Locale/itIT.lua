@@ -2303,8 +2303,8 @@ GC.Locales.itIT = {
   ["under its usual price, SELL posts it at %s. Click Buy to purchase"] =
     "sotto il suo prezzo abituale, SELL lo mette all'asta a %s. Clicca Compra per acquistare",
   ["buy at %s or less, usual price %s"] = "compra a %s o meno, prezzo abituale %s",
-  ["Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
-    "Compra a %s o meno: le rivendite di equipaggiamento di goldcap.gg comprano questo pezzo sotto il suo prezzo abituale di %s, uno alla volta, e SELL lo mette all'asta per 24 ore. Questo acquisto rende circa %s dopo la commissione del 5%% e la cauzione.",
+  ["Buy at or under %s: goldcap.gg's strategy Blue and purple gear buys this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "Compra a %s o meno: la strategia «Equipaggiamento blu e viola» di goldcap.gg compra questo pezzo sotto il suo prezzo abituale di %s, uno alla volta, e SELL lo mette all'asta per 24 ore. Questo acquisto rende circa %s dopo la commissione del 5%% e la cauzione.",
   ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
     "messo all'asta a %s su SELL per 24 ore, meno 5%% e cauzione",
   ["held %d of %d days"] = "tenuto %d giorni su %d",

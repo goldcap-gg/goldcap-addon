@@ -2190,8 +2190,8 @@ GC.Locales.zhTW = {
     "可在遊戲的按鍵設定中，GoldCap 分類下變更。",
   ["under its usual price, SELL posts it at %s. Click Buy to purchase"] = "低於常規價格，SELL 將以 %s 上架。按購買",
   ["buy at %s or less, usual price %s"] = "%s 或更低時買入，常規價格 %s",
-  ["Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
-    "以 %s 或更低買入：goldcap.gg 的裝備倒賣以低於常規價格 %s 買入這件裝備，一次一件，SELL 會將其上架 24 小時。扣除 5%% 手續費和押金後，這筆購買約賺 %s。",
+  ["Buy at or under %s: goldcap.gg's strategy Blue and purple gear buys this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "以 %s 或更低買入：goldcap.gg 的策略「藍色和紫色裝備」以低於常規價格 %s 買入這件裝備，一次一件，SELL 會將其上架 24 小時。扣除 5%% 手續費和押金後，這筆購買約賺 %s。",
   ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
     "在 SELL 以 %s 上架 24 小時，扣除 5%% 手續費和押金",
   ["held %d of %d days"] = "已持有 %d/%d 天",

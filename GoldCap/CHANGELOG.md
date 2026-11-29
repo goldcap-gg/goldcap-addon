@@ -2,10 +2,10 @@
 
 ## 0.41.0 (unreleased)
 
-- WoW: Forever: ITEMS shows the blue and purple gear that goldcap.gg's gear flips strategy buys on
-  your auction house. A piece at 70% of its usual price or less joins the Under market rows, one at
-  a time on each character: the next piece of the same item waits until the first one sells, even
-  while it is in the mail or posted.
+- WoW: Forever: ITEMS shows the pieces goldcap.gg's strategy Blue and purple gear buys on your
+  auction house: blue and purple weapons and armor at 70% of their usual price or less join the
+  Under market rows, one at a time on each character. The next piece of the same item waits until
+  the first one sells, even while it is in the mail or posted.
 - WoW: Forever: SELL posts a piece bought from those rows at 95% of its usual price for 24 hours,
   and at the same price again if it comes back unsold. Its row says how many days you have held it,
   and after 5 days that it is time to sell it at market: SELL then prices it just under the cheapest

@@ -386,8 +386,9 @@ describe("WoW: Forever", function()
     assert.equal("buy at 70c or less, usual price 100c", left)
     assert.equal("~+15c", right)
     local note = S._ForeverNote("gearflip", 70, 100, 15)
-    assert.equal("Buy at or under 70c: goldcap.gg's gear flips buy this piece under its usual price of 100c, one at "
-      .. "a time, and SELL posts it for 24 hours. This buy makes about 15c after the 5% cut and the deposit.", note)
+    assert.equal("Buy at or under 70c: goldcap.gg's strategy Blue and purple gear buys this piece under its usual "
+      .. "price of 100c, one at a time, and SELL posts it for 24 hours. This buy makes about 15c after the 5% cut "
+      .. "and the deposit.", note)
     assert.equal("under its usual price, SELL posts it at 95c. Click Buy to purchase",
       S._ForeverArmText({ forever = "gearflip", exitUnit = 95 }))
     for _, text in ipairs({ left, note, S._ForeverArmText({ forever = "gearflip", exitUnit = 95 }) }) do

@@ -2229,8 +2229,8 @@ GC.Locales.koKR = {
   ["under its usual price, SELL posts it at %s. Click Buy to purchase"] =
     "평소 가격보다 낮음, SELL에서 %s에 등록. Buy를 눌러 구매하세요",
   ["buy at %s or less, usual price %s"] = "%s 이하에 구매, 평소 가격 %s",
-  ["Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
-    "%s 이하로 구매: goldcap.gg의 장비 되팔기는 이 아이템을 평소 가격 %s보다 싸게 한 번에 하나씩 사고, SELL에서 24시간 동안 등록합니다. 이 구매로 5%% 수수료와 등록비를 빼고 약 %s의 이익이 납니다.",
+  ["Buy at or under %s: goldcap.gg's strategy Blue and purple gear buys this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "%s 이하로 구매: goldcap.gg의 전략 “파란색과 보라색 장비”는 이 아이템을 평소 가격 %s보다 싸게 한 번에 하나씩 사고, SELL에서 24시간 동안 등록합니다. 이 구매로 5%% 수수료와 등록비를 빼고 약 %s의 이익이 납니다.",
   ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
     "SELL에서 %s에 24시간 등록, 5%% 수수료와 등록비 제외",
   ["held %d of %d days"] = "보유 %d/%d일",
