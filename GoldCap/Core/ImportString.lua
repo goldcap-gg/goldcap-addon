@@ -476,6 +476,11 @@ end
 --                       did not; the sales taken from each; their median (empty for -); for - the
 --                       region's sales one by one, <o|f|r><copper> joined by "."; and for - another
 --                       region that sold it N times or more, <region>:<sales>:<median>
+--   G:<buyPct>=<postPct>=<holdDays>,<id>=<usual>=<buy>=<post>,...  the blue and purple gear the
+--                       site's gear flips strategy buys on this market today, only where its
+--                       measured run passed there: the strategy's buy and post percents of the
+--                       usual price and its days held, then per item its usual price, the most a
+--                       lot may cost and what a piece is posted at, all whole copper
 GC.ImportString.FOREVER_MAX_LEN = 2000000
 
 local function unescapeField(s)
@@ -605,6 +610,28 @@ function GC.ImportString.ParseForever(str)
           if id then
             result.blackwater.items[tonumber(id)] = { bw = tonumber(bw), bwQty = tonumber(bwQty),
               home = tonumber(home), homeQty = tonumber(homeQty) }
+          end
+        end
+      end
+    elseif kind == "G" then
+      -- The blue and purple gear goldcap.gg's gear flips strategy buys on this market today (ClickUp
+      -- 1an60dzzfbw), only where its measured run passed there. The first token is the rule: the
+      -- buy and post percents of the usual price (1 to 100) and the days a piece is held; a bad one
+      -- drops the section. Then per item its usual price, the most a lot may cost and what a piece
+      -- is posted at, whole copper; a bad token drops itself.
+      local first = true
+      for token in body:gmatch("[^,]+") do
+        if first then
+          first = false
+          local buyPct, postPct, holdDays = token:match("^(%d+)=(%d+)=(%d+)$")
+          buyPct, postPct, holdDays = tonumber(buyPct), tonumber(postPct), tonumber(holdDays)
+          if not (buyPct and buyPct >= 1 and buyPct <= 100 and postPct >= 1 and postPct <= 100) then break end
+          result.gear = { buyPct = buyPct, postPct = postPct, holdDays = holdDays, items = {} }
+        else
+          local id, usual, buy, post = token:match("^(%d+)=(%d+)=(%d+)=(%d+)$")
+          usual, buy, post = tonumber(usual), tonumber(buy), tonumber(post)
+          if id and usual > 0 and buy > 0 and post > 0 then
+            result.gear.items[tonumber(id)] = { usual = usual, buy = buy, post = post }
           end
         end
       end
