@@ -760,12 +760,15 @@ function GC.Ledger.ScanInbox(api, context, now, opening)
       end
       -- A new sale ends the item's run of unsold rounds: a followed flip group's next post
       -- starts at the usual price again. Both games (both modules are guarded). On WoW: Forever
-      -- it also ends this character's run of returns (Core/ForeverDeposits.lua).
-      if isNew and stored.kind == "sale" and GC.SoldView and (GC.SellRounds or GC.ForeverDeposits) then
+      -- it also ends this character's run of returns (Core/ForeverDeposits.lua), and the record
+      -- of a gear flip piece bought before it (Core/ForeverGearFlips.lua).
+      if isNew and stored.kind == "sale" and GC.SoldView
+          and (GC.SellRounds or GC.ForeverDeposits or GC.ForeverGearFlips) then
         local soldID = soldItemID(stored, reconciled, context, listed)
         if soldID then
           if GC.SellRounds then GC.SellRounds.Sold(soldID, stored.at) end
           if GC.ForeverDeposits then GC.ForeverDeposits.Sold(soldID, stored.at, context) end
+          if GC.ForeverGearFlips then GC.ForeverGearFlips.Sold(soldID, stored.at, context) end
         end
       end
       if isNew then

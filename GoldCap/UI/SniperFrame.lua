@@ -6410,6 +6410,9 @@ local function recordPurchaseFacts(deal, purchase)
   end
   -- Delivered by mail: BUY and the craft queue count it as held from now on (retail only).
   if GC.MailStock then GC.MailStock.Bought(context and context.char, deal.itemID, purchase.quantity) end
+  -- WoW: Forever's gear flips (Core/ForeverGearFlips.lua): held from now on too, and a piece bought
+  -- from a gear flip row is recorded with that day's post and its hold, on this character.
+  if GC.ForeverGearFlips then GC.ForeverGearFlips.Bought(context, deal.boardDeal or deal, purchase.quantity, now) end
   updateSellTabLabel()
   consumePurchasedDeal(deal, purchase.quantity)
 end
@@ -6419,6 +6422,7 @@ end
 -- as recordPurchaseFacts does for a priced one. Nothing without a quantity. A field, not a local:
 -- this chunk sits near Lua's 200-local ceiling.
 function GC.Sniper._MailedUnpriced(itemID, quantity)
+  if GC.ForeverGearFlips then GC.ForeverGearFlips.Bought(nil, { itemID = itemID }, quantity) end
   if not GC.MailStock then return end
   local context = GC.Ledger.Context()
   GC.MailStock.Bought(context and context.char, itemID, quantity)

@@ -1092,6 +1092,42 @@ describe("Clean click ordering, driven end to end", function()
       assertForeverRecord(GC, 1, 60, 40)
     end)
 
+    -- WoW: Forever's gear flips (Core/ForeverGearFlips.lua): the panel says the piece is under market and
+    -- what SELL posts it at, and its buy is recorded with that day's post and its hold, on the
+    -- character who bought it, so the next piece of the item waits for its sale.
+    it("says a gear flip in its own words, and records its buy with the day's post and its hold", function()
+      local GC = loadSniper()
+      helper.loadModule("Core/Flips.lua", GC)
+      helper.loadModule("Core/ForeverItemMarket.lua", GC)
+      foreverCeiling(GC, 42, 1400000, 2000000, "gearflip")
+      GC.ForeverScan = { Root = function() return saved end }
+      helper.loadModule("Core/ForeverGearFlips.lua", GC)
+      _G.UnitName = function() return "Aya" end
+      GC.Game = { RealmName = function() return "Firemaw" end }
+      finally(function() _G.UnitName = nil end)
+      local decision = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 1400000, kind = "gearflip",
+        lots = { { auctionID = 9, buyout = 1300000, quantity = 1, itemLevel = 60 } }, minimumProfit = 20,
+        flip = { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false } })
+      local deal = foreverDeal(42, false)
+      deal.forever, deal.ceiling, deal.refUnit, deal.postUnit, deal.holdDays = "gearflip", 1400000, 2000000, 1900000, 5
+      local row = { deal = deal, purchaseStage = "requerying" }
+      local d = panelDialog(row, deal)
+      setUpvalue(GC.Sniper.OnCommodityPriceUpdated, "dialog", d)
+      local finishRequery = getUpvalue(GC.Sniper.OnCommoditySearchResults, "finishRequery")
+      getUpvalue(finishRequery, "applyRequeryResult")(row, 42, { isCommodity = false, decision = decision })
+      assert.equal("Under market", d.verdictLabel.text)
+      assert.equal("+" .. GC.Util.FormatMoney(1805000 - 1300000 - 1197), d.verdictAmount.text)
+      assert.equal(("posted at %s on SELL for 24 hours, after the 5%% cut and the deposit")
+        :format(GC.Util.FormatMoney(1900000)), d.verdictAmountNote.text)
+      assertNoRetailWords(d)
+      assert.is_nil(d.verdictAmountNote.text:find("vendor", 1, true))
+      assert.is_true(d.enabled)
+      clickHandler(GC)() -- PlaceBid
+      GC.Sniper.OnPurchaseCompleted(9)
+      assert.same({ at = 100000, post = 1900000, holdDays = 5 }, GC.ForeverGearFlips.Live("Aya-Firemaw", 42, 100000))
+      assert.is_true(GC.ForeverGearFlips.Held("Aya-Firemaw", 42, 100000))
+    end)
+
     -- At the PlaceBid path itself: from the rows the item search answered, through the real
     -- driver.itemLots and the real Check (evaluateLiveItemDeal) and arm, to the click. An item
     -- search row groups identical one-item auctions and PlaceBid pays its buyoutAmount for one
