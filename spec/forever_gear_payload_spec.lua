@@ -38,6 +38,15 @@ describe("GCF1 G", function()
     assert.same({ buyPct = 70, postPct = 95, holdDays = 5, items = {} }, parse(";G:70=95=5").gear)
   end)
 
+  it("reads G at the end, after V and P, where the Companion appends it", function()
+    local p = parse(";V:30001=0=4=3=1500000=1400000;P:2589=40;G:70=95=5,30001=2000000=1400000=1900000")
+    assert.same({ units = 4, sales = 3, median = 1500000, p25 = 1400000 }, p.versions[30001]["0"])
+    assert.equal(40, p.sellChance[2589])
+    assert.same({ buyPct = 70, postPct = 95, holdDays = 5, items = {
+      [30001] = { usual = 2000000, buy = 1400000, post = 1900000 },
+    } }, p.gear)
+  end)
+
   it("leaves the sections around it as they were", function()
     local p = parse(";H:48;S:2589=300=41=75=71;G:70=95=5,30001=2000000=1400000=1900000;P:2589=40")
     assert.equal(48, p.salesHours)

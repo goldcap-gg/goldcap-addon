@@ -189,6 +189,18 @@ describe("ForeverGearFlips", function()
     end)
   end)
 
+  describe("without G", function()
+    it("is silent: no sighting, no flip for SELL, and the record is kept", function()
+      assert.is_true(F.Record(CHAR, 30001, 1900000, 5, NOW - DAY))
+      rule, gear = nil, {}
+      assert.is_nil(F.Rule(30001))
+      assert.is_nil(F.Sighting(30001, 1300000, NOW))
+      assert.is_nil(F.ForPosition({ itemID = 30001, positionKey = "item:30001:60:0:0" }, NOW))
+      assert.same({ at = NOW - DAY, post = 1900000, holdDays = 5 }, F.Live(CHAR, 30001, NOW))
+      assert.same({ at = NOW - DAY, post = 1900000, holdDays = 5 }, root.foreverGearFlips.chars[CHAR][30001])
+    end)
+  end)
+
   describe("the record", function()
     it("is made by the first write, never by a read", function()
       assert.is_nil(F.Live(CHAR, 30001, NOW))

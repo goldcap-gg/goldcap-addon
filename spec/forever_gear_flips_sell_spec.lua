@@ -325,4 +325,44 @@ describe("SELL's gear flips (WoW: Forever)", function()
       assert.is_nil(one().gearFlip)
     end)
   end)
+
+  -- G reaches the addon only in the Companion's payload. A payload without it leaves the feature
+  -- silent: a recorded piece is SELL's as any other's, and its record stays for one that has G.
+  describe("without G", function()
+    before_each(function()
+      gear = {}
+      GC.Data.ForeverGearRule = function() return nil end
+      record(1)
+    end)
+
+    it("prices a recorded piece as SELL would, with no days held", function()
+      local with, without = both({ bought = 1 })
+      local p, q = with[1], without[1]
+      assert.is_nil(p.gearFlip)
+      assert.is_nil(p.flipDurationIndex)
+      assert.same({ q.postRecommendation.unit, q.postRecommendation.mode },
+        { p.postRecommendation.unit, p.postRecommendation.mode })
+      assert.not_equal("gearflip", p.postRecommendation.mode)
+    end)
+
+    it("leaves its lots to MY LOTS and the CANCEL queue as before", function()
+      local with, without = both({ listed = POST, levels = withOurs(POST, { { unitPrice = 1500000, quantity = 1 } }) })
+      assert.is_nil(with[1].gearFlip)
+      assert.equal(without[1].recommendation.action, with[1].recommendation.action)
+      assert.equal(#GC.CancelQueue.Build(without), #GC.CancelQueue.Build(with))
+    end)
+
+    it("keeps the record, and prices the piece by it again once G is back", function()
+      one()
+      assert.same({ at = NOW - DAY, post = POST, holdDays = 5 }, GC.ForeverGearFlips.Live(CHAR, 30001, NOW))
+      GC.Data.ForeverGearRule = function() return { buyPct = 70, postPct = 95, holdDays = 5 } end
+      local p = one()
+      assert.same({ 1, false, POST }, { p.gearFlip.days, p.gearFlip.pastHold, p.postRecommendation.unit })
+    end)
+
+    it("still prices it by its record under a G that lists no item today", function()
+      GC.Data.ForeverGearRule = function() return { buyPct = 70, postPct = 95, holdDays = 5 } end
+      assert.equal(POST, one().postRecommendation.unit)
+    end)
+  end)
 end)
