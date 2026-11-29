@@ -567,6 +567,33 @@ describe("lost deposits on WoW: Forever, wired", function()
       assert.equal(5000, posts[503].goneAt)
     end)
 
+    -- The client may hand the owned list over in parts (HasFullOwnedAuctionResults false): a part
+    -- says nothing of the lots it leaves out.
+    it("reads nothing into a part of the owned list, and the whole list after it marks and settles", function()
+      local context = GC.Ledger.Context()
+      for _, id in ipairs({ 501, 502 }) do
+        GC.ForeverDeposits.RecordPost(id, { itemID = 190316, quantity = 20, duration = 2, isCommodity = true }, context, 4000)
+      end
+      _G.C_AuctionHouse.HasFullOwnedAuctionResults = function() return rig.full end
+      rig.owned, rig.full = { ownedLot(501, 20), ownedLot(502, 20), ownedLot(555, 20) }, true
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      -- A cancel from Blizzard's own window, of a lot GoldCap did not post.
+      rig.onEvent(nil, "AUCTION_CANCELED", 555)
+      local posts = _G.GoldCapDB.foreverDeposits.posts
+      -- The first part holds 502 alone.
+      rig.owned, rig.full = { ownedLot(502, 20) }, false
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      assert.is_nil(posts[501].goneAt)
+      assert.same({}, cancelled())
+      -- The whole list: 501 still up, 502 and 555 no longer.
+      rig.owned, rig.full = { ownedLot(501, 20) }, true
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      assert.is_nil(posts[501].goneAt)
+      assert.equal(5000, posts[502].goneAt)
+      local rows = cancelled()
+      assert.same({ 1, "deposit\1" .. 555 }, { #rows, rows[1] and rows[1].key })
+    end)
+
     it("writes nothing for a lot nobody knows", function()
       rig.onEvent(nil, "AUCTION_CANCELED", 777)
       rig.onEvent(nil, "AUCTION_CANCELED")

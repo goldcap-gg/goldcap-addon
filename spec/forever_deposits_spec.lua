@@ -311,6 +311,19 @@ describe("ForeverDeposits", function()
       assert.is_nil(posts()[501].goneAt)
     end)
 
+    -- A read the client handed over in part marked lots it left out (owner's save, 2026-11-29):
+    -- the next whole read that lists one takes the mark back, and its mail joins it again.
+    it("takes back a gone mark a read that lists the lot disproves", function()
+      D.RecordPost(501, pin({ deposit = 40 }), CTX, T)
+      D.RecordPost(502, pin(), CTX, T)
+      posts()[501].goneAt, posts()[502].goneAt = T + 30, T + 30
+      D.OnOwnedRoster({ { auctionID = 501, status = 0 } }, CTX, T + 60, {})
+      assert.is_nil(posts()[501].goneAt)
+      assert.equal(T + 30, posts()[502].goneAt)
+      local rows = D.OnReturns({ lot(7, T + 7200) }, CTX, T + 7200)
+      assert.same({ "deposit\1" .. 501, 40 }, { rows[1].key, rows[1].deposit })
+    end)
+
     it("still listed, it stays a record to join", function()
       D.RecordPost(501, pin(), CTX, T)
       D.OnOwnedRoster({ { auctionID = 501, status = 0 } }, CTX, T + 60, {})

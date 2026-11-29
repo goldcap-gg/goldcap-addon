@@ -12,6 +12,7 @@
   and after 5 days that it is time to sell it at market: SELL then prices it just under the cheapest
   lot up, never above its 95% price. It never goes under 5% of its usual price, nor so low that a
   vendor would pay you more.
+- WoW: Forever: fixed lots that came back unsold sometimes counting no lost deposit.
 
 ## 0.40.0 (2026-11-29)
 
