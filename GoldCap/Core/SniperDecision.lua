@@ -256,6 +256,7 @@ local REASON_TEXT = {
   book_missing = "No live listings came back for this item.",
   no_comparable_lot = "Nothing listed matches the item level the reference price was measured on.",
   price_rose = "The cheapest listing is no longer far enough under the reference price.",
+  cheaper_lots_up = "Another lot of this piece is up for less than its sale price.",
   book_exhausted = "Not enough units on the Auction House to fill that quantity.",
   competing_ask_missing = "Nothing left to sell against after this buy, so there is no exit price.",
   deposit_missing = "The Auction House would not quote a deposit, so the cost is unknown.",
@@ -286,7 +287,7 @@ local REASON_ORDER = {
   listings_too_low = 20, velocity_missing = 21, velocity_too_low = 22,
   sell_through_too_low = 23, liquidity_confidence_low = 24, market_falling = 25,
   book_missing = 30, book_exhausted = 31, competing_ask_missing = 32, deposit_missing = 33,
-  no_comparable_lot = 34, price_rose = 35,
+  no_comparable_lot = 34, price_rose = 35, cheaper_lots_up = 36,
   capital_limit = 40, demand_limit = 41, wall_absorbed = 42,
   stress_exit_missing = 50, stress_profit_below_buffer = 51, profit_below_minimum = 52,
   invalid_input = 60, requote_broke_safety = 70,
@@ -1260,8 +1261,10 @@ end
 -- cheapest lot of any version at or under the buy line (`ceilingUnit`) and at or over the floor, 5%
 -- of the usual price. `flip`, from GC.ForeverDeals.CeilingFor: { floorUnit, postUnit, refUnit (the
 -- usual price), depositUnit (one 24-hour post's), held }. No lot in the window is price_rose, a
--- piece the character holds already is demand_limit, and a post at `postUnit` that makes less than
--- the minimum after the 5% cut, the lot and the deposit is profit_below_minimum.
+-- piece the character holds already is demand_limit, any other lot of the search under `postUnit`
+-- is cheaper_lots_up, and a post at `postUnit` that makes less than the minimum after the 5% cut,
+-- the lot and the deposit is profit_below_minimum. `input.ownLots`: the player's own lots the same
+-- search answered, which are never bought and count as other lots.
 function GC.SniperDecision._GearFlipLot(input)
   local F, flip = GC.ForeverGearFlips, input.flip
   if not F or type(flip) ~= "table" or not isInteger(input.ceilingUnit) or input.ceilingUnit <= 0
@@ -1280,6 +1283,16 @@ function GC.SniperDecision._GearFlipLot(input)
   local picked = GC.Caps.DecideRealm({ c = input.ceilingUnit, l = 0 }, window)
   if not picked then return refusal("price_rose") end
   if flip.held then return refusal("demand_limit") end
+  -- A piece SELL posts at `postUnit` does not sell while another lot of it is up for less: any lot
+  -- but the one bought, of any version, under the floor or the buy line too, and the player's own.
+  for _, list in ipairs({ input.lots, type(input.ownLots) == "table" and input.ownLots or {} }) do
+    for _, lot in ipairs(list) do
+      if positiveEntry(lot, "auctionID", "buyout") and lot.auctionID ~= picked.candidate.auctionID
+          and math.floor(lot.buyout / (lot.quantity or 1)) < flip.postUnit then
+        return refusal("cheaper_lots_up")
+      end
+    end
+  end
   local profit = F.Profit(flip.postUnit, picked.unit, flip.depositUnit)
   if profit < input.minimumProfit then return refusal("profit_below_minimum") end
   return {

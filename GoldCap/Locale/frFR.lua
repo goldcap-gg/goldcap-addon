@@ -591,6 +591,8 @@ GC.Locales.frFR = {
   ["The cancel did not go through: the lot is still listed"] = "L'annulation n'a pas abouti : le lot est toujours en vente",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "La vente la moins chère n'est plus assez en dessous du prix de référence.",
+  ["Another lot of this piece is up for less than its sale price."] =
+    "Une autre vente de cette pièce est en ligne sous son prix de vente.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "Le prix le plus bas demandé actuellement par QUELQU'UN D'AUTRE, d'après une requête en direct à l'hôtel des ventes. Vos propres ventes sont exclues, donc le chiffre ne se poursuit jamais lui-même vers le bas.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =

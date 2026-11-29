@@ -136,15 +136,18 @@ describe("Forever gear flips", function()
   end)
 
   describe("its Check", function()
-    local function lot(auctionID, buyout, ver)
-      return { auctionID = auctionID, buyout = buyout, quantity = 1, ver = ver }
+    local function lot(auctionID, buyout, ver, suffix)
+      return { auctionID = auctionID, buyout = buyout, quantity = 1, ver = ver, itemLevel = 60,
+        itemSuffix = suffix or 14299 }
     end
 
-    -- The input UI/SniperFrame.lua's _DecideCeilingLot builds from CeilingFor.
-    local function decide(lots)
+    -- The input UI/SniperFrame.lua's _DecideCeilingLot builds from CeilingFor, with the player's own
+    -- lots of the same search.
+    local function decide(lots, own)
       local ceiling = D.CeilingFor(30001)
       return GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = ceiling.ceilingUnit, kind = ceiling.kind,
-        exitUnit = ceiling.exitUnit, lots = lots, minimumProfit = ceiling.minimumProfit, flip = ceiling.flip })
+        exitUnit = ceiling.exitUnit, lots = lots, ownLots = own or {}, minimumProfit = ceiling.minimumProfit,
+        flip = ceiling.flip })
     end
 
     before_each(function()
@@ -168,9 +171,9 @@ describe("Forever gear flips", function()
       assert.equal(DEPOSIT, D.CeilingFor(30001).flip.depositUnit)
     end)
 
-    it("buys the cheapest lot in the window, one piece, of whatever version", function()
-      local d = decide({ lot(1, 1390000, "12729"), lot(2, 50000, "12730"), lot(3, 1200000, "12731"),
-        lot(4, 1500000, "12729") })
+    it("buys the lot in the window, one piece, of whatever version, with every other lot at or over the post", function()
+      local d = decide({ lot(1, 2000000, "12729"), lot(3, 1200000, "12731"), lot(4, POST, "12729") },
+        { lot(9, POST) })
       assert.same({ "WATCH", false, 3, 1, 1200000 }, { d.status, d.buyable, d.candidate.auctionID, d.quantity, d.entryTotal })
       assert.same({ "gearflip", 1400000, POST, 2000000 }, { d.forever, d.ceiling, d.exitUnit, d.refUnit })
       assert.equal(1805000 - 1200000 - DEPOSIT, d.stressProfit)
@@ -185,17 +188,37 @@ describe("Forever gear flips", function()
       { name = "a piece held", reason = "demand_limit", lots = { lot(1, 1300000) }, held = true },
       { name = "a post under the minimum profit", reason = "profit_below_minimum", lots = { lot(1, 1300000) },
         minimum = 600000 },
+      -- A piece SELL posts at its post price would not sell with another lot of it cheaper.
+      { name = "a second lot between the buy line and the post", reason = "cheaper_lots_up",
+        lots = { lot(1, 1300000), lot(2, POST - 100) } },
+      { name = "a second lot under the buy line", reason = "cheaper_lots_up",
+        lots = { lot(1, 1300000), lot(2, 1350000) } },
+      { name = "a lot of another suffix under the post", reason = "cheaper_lots_up",
+        lots = { lot(1, 1300000), lot(2, 1800000, "12730", 14300) } },
+      { name = "a lot under the floor", reason = "cheaper_lots_up", lots = { lot(1, 1300000), lot(2, 100) } },
+      { name = "the player's own lot under the post", reason = "cheaper_lots_up", lots = { lot(1, 1300000) },
+        own = { lot(9, 1700000) } },
     }
     for _, case in ipairs(refusals) do
       it("refuses " .. case.name .. " as " .. case.reason, function()
         if case.held then carried[30001] = 1 end
         if case.minimum then GC.db.settings.sniper.foreverMinimumProfitCopper = case.minimum end
-        local d = decide(case.lots)
+        local d = decide(case.lots, case.own)
         assert.equal("AVOID", d.status)
         assert.same({ case.reason }, d.reasons)
         assert.is_nil(d.candidate)
       end)
     end
+
+    it("passes a lone lot under the buy line with everything else at or over the post, the player's own too", function()
+      local d = decide({ lot(1, 1300000), lot(2, POST), lot(3, 2500000, "12730", 14300) }, { lot(9, POST) })
+      assert.same({ "WATCH", 1, {} }, { d.status, d.candidate.auctionID, d.reasons })
+    end)
+
+    it("names the reason in words", function()
+      assert.equal("Another lot of this piece is up for less than its sale price.",
+        GC.SniperDecision.ReasonText("cheaper_lots_up"))
+    end)
 
     it("fails closed without its window", function()
       local d = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 1400000, kind = "gearflip", lots = {},

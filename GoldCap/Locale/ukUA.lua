@@ -586,6 +586,8 @@ GC.Locales.ukUA = {
   ["The cancel did not go through: the lot is still listed"] = "Скасування не пройшло: лот досі виставлений",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "Найдешевший лот уже не настільки нижчий за еталонну ціну.",
+  ["Another lot of this piece is up for less than its sale price."] =
+    "Інший лот цієї речі виставлено дешевше за її ціну продажу.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "Найдешевша ціна, яку зараз просить ХТОСЬ ІНШИЙ, за живим запитом до аукціону. Ваші власні лоти виключено, тому число ніколи не женеться саме за собою вниз.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =

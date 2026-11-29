@@ -556,6 +556,8 @@ GC.Locales.zhCN = {
   ["The cancel did not go through: the lot is still listed"] = "取消未成功：该批仍在上架中",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "最便宜的挂单已不再明显低于参考价格。",
+  ["Another lot of this piece is up for less than its sale price."] =
+    "这件装备有另一个挂单低于它的售价。",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "这是实时查询拍卖行后，别人当前挂出的最低价。你自己的挂单已排除，因此这个数字不会自己追着自己往下走。",
   ["The data for this item is malformed, so GoldCap refuses to guess."] = "该物品的数据有误，GoldCap 拒绝靠猜。",

@@ -554,7 +554,7 @@ describe("Clean click ordering, driven end to end", function()
       error("missing upvalue " .. wanted)
     end
 
-    local books, money, cancels, confirms, saved, realItemLots
+    local books, money, cancels, confirms, saved, realItemLots, realOwnItemLots
 
     local function loadSniper()
       books, money, cancels, confirms = {}, 10000000000, 0, 0
@@ -627,6 +627,7 @@ describe("Clean click ordering, driven end to end", function()
       helper.loadModule("UI/SniperFrame.lua", GC)
       -- The real driver's lot reader, kept for the specs that walk a search's own rows.
       realItemLots = getUpvalue(GC.Sniper.OnCommodityPriceUpdated, "driver").itemLots
+      realOwnItemLots = getUpvalue(GC.Sniper.OnCommodityPriceUpdated, "driver").ownItemLots
       setUpvalue(GC.Sniper.OnCommodityPriceUpdated, "driver", {
         isReady = function() return true end,
         lastSearchKey = {},
@@ -636,6 +637,7 @@ describe("Clean click ordering, driven end to end", function()
         commodityResult = function(itemID) return books[itemID] and { avail = 1 } or nil end,
         itemResult = function() return {} end,
         itemLots = function() return {} end,
+        ownItemLots = function() return {} end,
         onStatus = function() end,
       })
       return GC
@@ -1171,6 +1173,7 @@ describe("Clean click ordering, driven end to end", function()
       _G.C_AuctionHouse.GetNumItemSearchResults = function() return #rows end
       _G.C_AuctionHouse.GetItemSearchResultInfo = function(_, i) return rows[i] end
       getUpvalue(GC.Sniper.OnCommodityPriceUpdated, "driver").itemLots = realItemLots
+      getUpvalue(GC.Sniper.OnCommodityPriceUpdated, "driver").ownItemLots = realOwnItemLots
       local live = getUpvalue(GC.Sniper.OnItemSearchResults, "evaluateLiveItemDeal")(42)
       return live, bids
     end

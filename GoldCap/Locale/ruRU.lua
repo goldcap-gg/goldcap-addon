@@ -576,6 +576,8 @@ GC.Locales.ruRU = {
   ["The cancel did not go through: the lot is still listed"] = "Отмена не прошла: лот всё ещё выставлен",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "Самый дешёвый лот уже недостаточно ниже эталонной цены.",
+  ["Another lot of this piece is up for less than its sale price."] =
+    "Другой лот этой вещи выставлен дешевле её цены продажи.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "Самая дешёвая цена, которую сейчас просит КТО-ТО ДРУГОЙ, по живому запросу к аукциону. Ваши собственные лоты исключены, поэтому число никогда не гонится само за собой вниз.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =

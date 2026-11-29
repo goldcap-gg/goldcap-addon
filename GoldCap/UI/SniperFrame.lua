@@ -3088,7 +3088,9 @@ function GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal)
   })
 end
 
-function GC.Sniper._DecideCeilingLot(itemID, lots)
+-- `ownLots`: the player's own lots of the same search (driver.ownItemLots), which only a gear flip's
+-- Check reads.
+function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots)
   local ceiling = GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(itemID)
   if not ceiling then return nil end
   local input = { ceilingUnit = ceiling.ceilingUnit, kind = ceiling.kind,
@@ -3102,6 +3104,7 @@ function GC.Sniper._DecideCeilingLot(itemID, lots)
   end
   -- A gear flip's window, post and whether a piece is held (Core/ForeverGearFlips.lua).
   input.flip = ceiling.flip
+  if ceiling.flip then input.ownLots = type(ownLots) == "table" and ownLots or {} end
   return GC.SniperDecision.EvaluateCeilingLot(input)
 end
 
@@ -3490,6 +3493,23 @@ driver = {
           -- link has not loaded.
           ver = GC.ForeverGear and GC.ForeverGear.BonusKey(info.itemLink) or nil,
         }
+      end
+    end
+    return lots
+  end,
+
+  -- The player's own lots in the same answer (`containsOwnerItem`), which itemLots leaves out:
+  -- { auctionID, buyout, quantity }. A gear flip's Check counts them (GC.SniperDecision._GearFlipLot).
+  ownItemLots = function(itemID)
+    local key = driver.lastSearchKey[itemID] or C_AuctionHouse.MakeItemKey(itemID)
+    local n = C_AuctionHouse.GetNumItemSearchResults(key)
+    if not n or n <= 0 then return {} end
+    if n > LIM.MAX_BOOK_LEVELS then n = LIM.MAX_BOOK_LEVELS end
+    local lots = {}
+    for i = 1, n do
+      local info = C_AuctionHouse.GetItemSearchResultInfo(key, i)
+      if info and info.auctionID and info.buyoutAmount and info.buyoutAmount > 0 and info.containsOwnerItem then
+        lots[#lots + 1] = { auctionID = info.auctionID, buyout = info.buyoutAmount, quantity = 1 }
       end
     end
     return lots
@@ -9678,7 +9698,7 @@ local function evaluateLiveItemDeal(itemID)
   -- The lots are walked only for an item with a ceiling: on retail, never.
   if GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(itemID) then
     local lots = driver.itemLots(itemID)
-    local ceilingLot = GC.Sniper._DecideCeilingLot(itemID, lots)
+    local ceilingLot = GC.Sniper._DecideCeilingLot(itemID, lots, driver.ownItemLots(itemID))
     if ceilingLot then
       GC.Sniper._GearOutcome(itemID, ceilingLot, #lots)
       return { isCommodity = false, decision = ceilingLot }

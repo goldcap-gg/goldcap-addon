@@ -557,6 +557,8 @@ GC.Locales.zhTW = {
   ["The cancel did not go through: the lot is still listed"] = "取消未成功：這批仍在上架中",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "最便宜的掛單已不再明顯低於參考價格。",
+  ["Another lot of this piece is up for less than its sale price."] =
+    "這件裝備有另一個掛單低於它的售價。",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "這是即時查詢拍賣場後，別人目前開出的最低價。你自己的上架已排除，所以這個數字不會自己追著自己往下掉。",
   ["The data for this item is malformed, so GoldCap refuses to guess."] = "該物品的資料有誤，GoldCap 拒絕靠猜。",
