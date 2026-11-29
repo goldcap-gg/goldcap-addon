@@ -32,9 +32,10 @@ local LIM = {
   GAP_SECONDS = 0.5,    -- between two classes: the turn a waiting keys batch goes in
   BETWEEN_SECONDS = 20, -- a round held between its classes this long starts over
   RING_SECONDS = 10,    -- the bell for a lot its Check would buy, at most this often
-  -- A key a gear flip's Check weighs (flipKeys, below) is this old at most: a round under load, the
-  -- Checks and drills taking up to two turns in three, so about three times the idle 18.4 s that
-  -- Core/ForeverGearLoop.lua measured (an estimate), and not what the loop read before it stood down.
+  -- A gear flip's Check passes only while the whole read of its item's class it weighs began this
+  -- long ago at most (flipKeys, below): a round under load, the Checks and drills taking up to two
+  -- turns in three, so about three times the idle 18.4 s that Core/ForeverGearLoop.lua measured (an
+  -- estimate), and not what the loop read before it stood down.
   KEY_SECONDS = 60,
 }
 
@@ -104,16 +105,18 @@ end
 -- Check searches the one key its row was seen under, and WoW: Forever files a random-suffix piece
 -- under one key per suffix, so a cheaper lot of another suffix never reaches that search. The browse
 -- reads every key with its cheapest lot: for each item G lists, the loop keeps them here, with the
--- round that read them (G.round, counted at each round's start), the class and when (GetTime):
---   flipKeys[itemID]["level:suffix"] = { itemLevel, itemSuffix, floor, round, class, at }
+-- round that read them (G.round, counted at each round's start) and the class:
+--   flipKeys[itemID]["level:suffix"] = { itemLevel, itemSuffix, floor, round, class }
 -- A key counts until a whole read of its class no longer lists it, as a row stands until a whole
--- round no longer sees it, and LIM.KEY_SECONDS old at most. A round given up (a purchase, the
--- player's own search) lets nothing go; the auction house closing drops them all.
-local flipKeys = {}
+-- round no longer sees it. A round given up (a purchase, the player's own search) lets nothing go.
+-- And the Check passes only while the item's class (flipClass) was read whole lately, the last
+-- whole read of it begun (readFrom) no more than LIM.KEY_SECONDS ago: S._GearMarketFresh. Otherwise
+-- it waits (market_unread, the row kept), and the next whole read of the class asks again
+-- (waiting). The auction house closing drops them all.
+local flipKeys, flipClass, readFrom, waiting = {}, {}, {}, {}
 local function noteFlipKeys(rows)
   local D = GC.Data
   if not (D and D.ForeverGear and type(rows) == "table") then return end
-  local now = GetTime()
   for i = 1, #rows do
     local row = rows[i]
     local key = type(row) == "table" and row.itemKey or nil
@@ -127,7 +130,8 @@ local function noteFlipKeys(rows)
         flipKeys[itemID] = keys
       end
       keys[level .. ":" .. suffix] = { itemLevel = level, itemSuffix = suffix, floor = unit, round = G.round,
-        class = G.classAt, at = now }
+        class = G.classAt }
+      flipClass[itemID] = G.classAt
     end
   end
 end
@@ -142,18 +146,22 @@ local function dropUnlisted(class)
 end
 
 -- The cheapest lot of the item's keys but `key`, the one the Check searched: its level too when it
--- names one. nil when the loop read none lately.
+-- names one. nil when the loop keeps none.
 function S._GearOtherKeyFloor(itemID, key)
   local keys = flipKeys[itemID]
   if not (keys and type(key) == "table") then return nil end
-  local level, suffix, now, low = key.itemLevel or 0, key.itemSuffix or 0, GetTime(), nil
+  local level, suffix, low = key.itemLevel or 0, key.itemSuffix or 0, nil
   for _, seen in pairs(keys) do
     local same = seen.itemSuffix == suffix and (level == 0 or seen.itemLevel == level)
-    if not same and now - seen.at <= LIM.KEY_SECONDS and (not low or seen.floor < low) then
-      low = seen.floor
-    end
+    if not same and (not low or seen.floor < low) then low = seen.floor end
   end
   return low
+end
+
+-- Whether the loop read the item's class whole lately, its read begun LIM.KEY_SECONDS ago at most.
+function S._GearMarketFresh(itemID)
+  local from = flipClass[itemID] and readFrom[flipClass[itemID]]
+  return from ~= nil and GetTime() - from <= LIM.KEY_SECONDS
 end
 
 local rounds = Loop.New({
@@ -310,6 +318,15 @@ local function classDone()
   -- Checks, the fold's rows' too, search the cheapest key with no browse by name of their own.
   for itemID, variants in pairs(rounds:Tracked()) do nameFrom(itemID, variants) end
   dropUnlisted(G.classAt)
+  readFrom[G.classAt] = G.classFrom
+  -- A gear flip of the class whose Check waited for this read is asked again on the next turn.
+  for itemID in pairs(waiting) do
+    if flipClass[itemID] == G.classAt then
+      waiting[itemID] = nil
+      local row = GC.ForeverDeals.LiveRow(itemID)
+      if row then rounds:Requeue(itemID, row.unitPrice, GetTime()) end
+    end
+  end
   G.classAt = G.classAt + 1
   if G.classAt > #Loop.C.CLASSES then
     G.classAt = 1
@@ -525,6 +542,7 @@ function G.Tick()
       G.classAt = 1
     end
     G.active, G.sent, G.outAt, G.stopping = G.passes[G.classAt], false, nil, false
+    G.classFrom = now
     G.active:Start("classes")
   end
   -- A class's first query is asked for at once; a page, which nearly always has a readiness event
@@ -583,6 +601,7 @@ function S._GearOutcome(itemID, decision, lotCount)
   else
     outcome = "refused:" .. tostring(decision.reasons and decision.reasons[1])
   end
+  if decision.waiting then waiting[itemID] = true else waiting[itemID] = nil end
   Loop.NoteOutcome(GC.db, itemID, outcome)
 end
 
@@ -614,7 +633,7 @@ function G.Close()
   G.Abort("closed")
   G.on = false
   rounds:Clear()
-  flipKeys = {}
+  flipKeys, flipClass, readFrom, waiting = {}, {}, {}, {}
   for i = 1, #G.passes do G.passes[i]:Reset() end
   if G.ticker then
     G.ticker:Cancel()

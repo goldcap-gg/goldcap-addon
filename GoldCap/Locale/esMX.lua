@@ -598,6 +598,8 @@ GC.Locales.esMX = {
     "El anuncio más barato ya no está lo bastante por debajo del precio de referencia.",
   ["Another lot of this piece is up for less than its sale price."] =
     "Hay otro anuncio de esta pieza por menos de su precio de venta.",
+  ["Waiting for a fresh look at this piece's market."] =
+    "Esperando una mirada reciente al mercado de esta pieza.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "El precio más barato que pide AHORA OTRA persona, según una consulta en vivo a la casa de subastas. Tus propias publicaciones quedan excluidas, así que el número nunca se persigue a sí mismo hacia abajo.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =

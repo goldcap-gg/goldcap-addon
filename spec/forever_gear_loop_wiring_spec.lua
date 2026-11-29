@@ -540,13 +540,32 @@ describe("Forever gear loop wiring", function()
         assert.is_nil(S._GearOtherKeyFloor(2140, { itemID = 2140, itemLevel = 11, itemSuffix = 14300 }))
       end)
 
-      it("count a minute at most, though the round before still stands", function()
-        answer({ row(30001, 60, 14300, 1600000, 1) }, false, true)
-        advance(30)                         -- the next page is asked for and never answered
+      -- The Check passes only on a whole read of the item's class begun a minute ago at most
+      -- (GC.Sniper._GearMarketFresh): before one, or once it is older, it waits.
+      it("are fresh once their class is read whole, for a minute from that read's start", function()
+        answer({ row(30001, 60, 14300, 1600000, 1) }, false, true) -- weapons, half read
+        assert.is_false(S._GearMarketFresh(30001))
+        turn()
+        answer({}, true)                                           -- weapons read whole
+        assert.is_true(S._GearMarketFresh(30001))
         assert.equal(1600000, floor())
-        advance(31)
-        assert.equal(1, S._gear.round)      -- the round that read it, given up only now
-        assert.is_nil(floor())
+        advance(59.5)                       -- the weapons query went out at the clock's 102.25
+        assert.is_true(S._GearMarketFresh(30001))
+        advance(1)
+        assert.is_false(S._GearMarketFresh(30001))
+        assert.is_false(S._GearMarketFresh(2140))                 -- an item G does not list
+      end)
+
+      it("ask a Check that waited for them again once their class is read whole", function()
+        answer({ row(30001, 60, 14299, 1300000, 1) }, false, true) -- the gear flip, its class half read
+        assert.is_true(turn())                                     -- its Check
+        assert.equal(1, #checked)
+        S._GearOutcome(30001, { reasons = { "market_unread" }, waiting = true }, 1)
+        turn()                                                     -- the next page
+        answer({}, true)                                           -- weapons read whole
+        assert.is_true(turn())
+        assert.equal(2, #checked)
+        assert.equal(30001, checked[2].itemID)
       end)
 
       it("still count after rounds given up, until their class is read whole again", function()

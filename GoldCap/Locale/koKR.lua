@@ -566,6 +566,8 @@ GC.Locales.koKR = {
     "가장 싼 매물이 더 이상 기준 가격보다 충분히 낮지 않습니다.",
   ["Another lot of this piece is up for less than its sale price."] =
     "이 아이템의 다른 매물이 판매 가격보다 싸게 올라와 있습니다.",
+  ["Waiting for a fresh look at this piece's market."] =
+    "이 아이템의 시세를 새로 확인하는 중입니다.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "실시간 경매장 조회에서 다른 사람이 부르는 가장 싼 가격입니다. 본인 등록분은 제외되므로 이 숫자가 스스로를 따라 내려가지 않습니다.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =

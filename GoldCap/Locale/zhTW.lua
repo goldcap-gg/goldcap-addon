@@ -559,6 +559,8 @@ GC.Locales.zhTW = {
     "最便宜的掛單已不再明顯低於參考價格。",
   ["Another lot of this piece is up for less than its sale price."] =
     "這件裝備有另一個掛單低於它的售價。",
+  ["Waiting for a fresh look at this piece's market."] =
+    "正在等待重新查看這件裝備的行情。",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "這是即時查詢拍賣場後，別人目前開出的最低價。你自己的上架已排除，所以這個數字不會自己追著自己往下掉。",
   ["The data for this item is malformed, so GoldCap refuses to guess."] = "該物品的資料有誤，GoldCap 拒絕靠猜。",

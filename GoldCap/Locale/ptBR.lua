@@ -591,6 +591,8 @@ GC.Locales.ptBR = {
     "O anúncio mais barato já não está bem abaixo do preço de referência.",
   ["Another lot of this piece is up for less than its sale price."] =
     "Há outro anúncio desta peça abaixo do preço de venda dela.",
+  ["Waiting for a fresh look at this piece's market."] =
+    "Aguardando uma nova olhada no mercado desta peça.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "É o menor preço que OUTRA pessoa está pedindo agora, por uma consulta ao vivo à casa de leilões. Os seus próprios anúncios ficam de fora, então o número nunca persegue a si mesmo para baixo.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =

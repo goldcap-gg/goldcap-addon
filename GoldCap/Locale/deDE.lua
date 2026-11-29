@@ -594,6 +594,8 @@ GC.Locales.deDE = {
     "Das günstigste Angebot liegt nicht mehr weit genug unter dem Referenzpreis.",
   ["Another lot of this piece is up for less than its sale price."] =
     "Ein anderes Angebot dieses Teils steht unter seinem Verkaufspreis.",
+  ["Waiting for a fresh look at this piece's market."] =
+    "Warte auf einen frischen Blick auf den Markt dieses Teils.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "Der günstigste Preis, den gerade JEMAND ANDERES verlangt, aus einer Live-Abfrage des Auktionshauses. Deine eigenen Angebote sind ausgenommen, damit die Zahl sich nicht selbst nach unten jagt.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =

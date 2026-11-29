@@ -689,6 +689,8 @@ GC.Locales.enUS = {
     "The cheapest listing is no longer far enough under the reference price.",
   ["Another lot of this piece is up for less than its sale price."] =
     "Another lot of this piece is up for less than its sale price.",
+  ["Waiting for a fresh look at this piece's market."] =
+    "Waiting for a fresh look at this piece's market.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =

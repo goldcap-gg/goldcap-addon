@@ -176,6 +176,15 @@ function L.New(driver)
     queue[#queue + 1] = { itemID = itemID, unit = unit, at = now }
   end
 
+  --- A lot already on the board waits for another Check (a gear flip's that waited for a read of
+  --- its class): queued as Push queues, and counted as no new find.
+  function obj:Requeue(itemID, unit, now)
+    for i = #queue, 1, -1 do
+      if queue[i].itemID == itemID then table.remove(queue, i) end
+    end
+    queue[#queue + 1] = { itemID = itemID, unit = unit, at = now }
+  end
+
   --- The waiting hits, oldest first, without those past HIT_WAIT_SECONDS.
   function obj:Waiting(now)
     for i = #queue, 1, -1 do

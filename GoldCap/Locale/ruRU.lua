@@ -578,6 +578,8 @@ GC.Locales.ruRU = {
     "Самый дешёвый лот уже недостаточно ниже эталонной цены.",
   ["Another lot of this piece is up for less than its sale price."] =
     "Другой лот этой вещи выставлен дешевле её цены продажи.",
+  ["Waiting for a fresh look at this piece's market."] =
+    "Ждём свежего взгляда на рынок этой вещи.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "Самая дешёвая цена, которую сейчас просит КТО-ТО ДРУГОЙ, по живому запросу к аукциону. Ваши собственные лоты исключены, поэтому число никогда не гонится само за собой вниз.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =

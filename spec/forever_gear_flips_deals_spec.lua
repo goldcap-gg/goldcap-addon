@@ -143,12 +143,13 @@ describe("Forever gear flips", function()
 
     -- The input UI/SniperFrame.lua's _DecideCeilingLot builds from CeilingFor, with the player's own
     -- lots of the same search.
-    -- `otherKey`: the cheapest lot of the item's other keys the gear loop read lately.
-    local function decide(lots, own, otherKey)
+    -- `otherKey`: the cheapest lot of the item's other keys the gear loop read lately; `stale`: the
+    -- loop has not read the item's class whole lately.
+    local function decide(lots, own, otherKey, stale)
       local ceiling = D.CeilingFor(30001)
       return GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = ceiling.ceilingUnit, kind = ceiling.kind,
         exitUnit = ceiling.exitUnit, lots = lots, ownLots = own or {}, otherKeyUnit = otherKey,
-        minimumProfit = ceiling.minimumProfit, flip = ceiling.flip })
+        marketFresh = not stale, minimumProfit = ceiling.minimumProfit, flip = ceiling.flip })
     end
 
     before_each(function()
@@ -204,15 +205,19 @@ describe("Forever gear flips", function()
       -- WoW: Forever files a random-suffix piece under one key per suffix, and the search reads one.
       { name = "another key of the item the browse read under the post", reason = "cheaper_lots_up",
         lots = { lot(1, 1300000) }, otherKey = POST - 1 },
+      -- The other keys unknown: a refusal that waits for the gear loop's next read of the class.
+      { name = "a lone lot while the item's class has not been read whole lately", reason = "market_unread",
+        lots = { lot(1, 1300000) }, stale = true, waiting = true },
     }
     for _, case in ipairs(refusals) do
       it("refuses " .. case.name .. " as " .. case.reason, function()
         if case.held then carried[30001] = 1 end
         if case.minimum then GC.db.settings.sniper.foreverMinimumProfitCopper = case.minimum end
-        local d = decide(case.lots, case.own, case.otherKey)
+        local d = decide(case.lots, case.own, case.otherKey, case.stale)
         assert.equal("AVOID", d.status)
         assert.same({ case.reason }, d.reasons)
         assert.is_nil(d.candidate)
+        assert.equal(case.waiting, d.waiting)
       end)
     end
 
@@ -233,6 +238,12 @@ describe("Forever gear flips", function()
     it("names the reason in words", function()
       assert.equal("Another lot of this piece is up for less than its sale price.",
         GC.SniperDecision.ReasonText("cheaper_lots_up"))
+      assert.equal("Waiting for a fresh look at this piece's market.", GC.SniperDecision.ReasonText("market_unread"))
+    end)
+
+    it("refuses the item's own lots under the post before it waits for the other keys", function()
+      local d = decide({ lot(1, 1300000), lot(2, 1350000) }, {}, nil, true)
+      assert.same({ { "cheaper_lots_up" }, nil }, { d.reasons, d.waiting })
     end)
 
     it("fails closed without its window", function()

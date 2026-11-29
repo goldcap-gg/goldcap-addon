@@ -592,6 +592,8 @@ GC.Locales.itIT = {
     "L'inserzione più economica non è più abbastanza sotto il prezzo di riferimento.",
   ["Another lot of this piece is up for less than its sale price."] =
     "C'è un'altra inserzione di questo pezzo sotto il suo prezzo di vendita.",
+  ["Waiting for a fresh look at this piece's market."] =
+    "In attesa di un nuovo sguardo al mercato di questo pezzo.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "È il prezzo più basso che sta chiedendo QUALCUN ALTRO adesso, da una query dal vivo alla casa d'aste. Le tue vendite sono escluse, così il numero non insegue mai se stesso verso il basso.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =

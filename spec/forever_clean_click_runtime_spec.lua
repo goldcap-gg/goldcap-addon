@@ -769,6 +769,9 @@ describe("Clean click ordering, driven end to end", function()
       end
       GC.ForeverDeals.Drop = function(id) GC._dropped = id end
       GC.ForeverDeals.Bought = function(id, qty) GC._bought = { id, qty } end
+      -- A gear flip's Check passes only on a fresh read of its class by WoW: Forever's gear loop,
+      -- which this rig does not load: fresh, unless a spec says otherwise.
+      if kind == "gearflip" then GC.Sniper._GearMarketFresh = function() return true end end
     end
 
     local function foreverDeal(itemID, isCommodity)
@@ -1110,6 +1113,7 @@ describe("Clean click ordering, driven end to end", function()
       finally(function() _G.UnitName = nil end)
       local decision = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 1400000, kind = "gearflip",
         lots = { { auctionID = 9, buyout = 1300000, quantity = 1, itemLevel = 60 } }, minimumProfit = 20,
+        marketFresh = true,
         flip = { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false } })
       local deal = foreverDeal(42, false)
       deal.forever, deal.ceiling, deal.refUnit, deal.postUnit, deal.holdDays = "gearflip", 1400000, 2000000, 1900000, 5
@@ -1146,6 +1150,7 @@ describe("Clean click ordering, driven end to end", function()
       finally(function() _G.UnitName = nil end)
       local decision = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 1400000, kind = "gearflip",
         lots = { { auctionID = 9, buyout = 1300000, quantity = 1, itemLevel = 60 } }, minimumProfit = 20,
+        marketFresh = true,
         flip = { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false } })
       local deal = foreverDeal(42, false)
       deal.forever, deal.ceiling, deal.refUnit, deal.postUnit, deal.holdDays = "gearflip", 1400000, 2000000, 1900000, 5
@@ -1243,9 +1248,39 @@ describe("Clean click ordering, driven end to end", function()
       live = checkRows(GC, rows)
       assert.same({}, live.decision.reasons)
       assert.is_true(GC.Sniper._PrewarmStands(42, live))
-      other = nil                           -- aged out
+      other = nil                           -- let go
       assert.is_false(GC.Sniper._PrewarmStands(42, live))
       assert.is_true(GC.Sniper._PrewarmStands(42, { decision = { forever = "vendor" } }))
+    end)
+
+    -- Without a fresh read of the item's class (GC.Sniper._GearMarketFresh) the other keys are
+    -- unknown: the Check waits, and the row stays on the board for the Check after that read.
+    it("a gear flip's Check waits for a fresh read of its class, and its row stays on the board", function()
+      local GC = loadSniper()
+      GC.ForeverGearFlips = { Profit = function(post, unit, deposit) return math.floor(post * 95 / 100) - unit - deposit end }
+      foreverCeiling(GC, 42, 1400000, 1900000, "gearflip",
+        { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false })
+      local fresh, other = false, nil
+      GC.Sniper._GearMarketFresh = function() return fresh end
+      GC.Sniper._GearOtherKeyFloor = function() return other end
+      local rows = { { auctionID = 5, buyoutAmount = 1300000, quantity = 1 } }
+      local live = checkRows(GC, rows)
+      assert.same({ { "market_unread" }, true }, { live.decision.reasons, live.decision.waiting })
+      local deal = { itemID = 42, unitPrice = 1300000, forever = "gearflip", stale = true }
+      local finish = getUpvalue(GC.Sniper.OnCommoditySearchResults, "finishRequery")
+      local stamp = getUpvalue(getUpvalue(finish, "applyRequeryResult"), "stampVerdict")
+      stamp(deal, live)
+      assert.is_false(GC.Sniper._RefusedByCheck(deal))
+      assert.is_true(GC.Sniper._PrewarmStands(42, live))
+      fresh = true                          -- the class read whole since: the click Checks again
+      assert.is_false(GC.Sniper._PrewarmStands(42, live))
+      live = checkRows(GC, rows)
+      assert.same({ 5, {} }, { live.decision.candidate and live.decision.candidate.auctionID, live.decision.reasons })
+      other = 1700000                       -- and a cheaper other key refuses as before, for good
+      live = checkRows(GC, rows)
+      assert.same({ { "cheaper_lots_up" }, nil }, { live.decision.reasons, live.decision.waiting })
+      stamp(deal, live)
+      assert.is_true(GC.Sniper._RefusedByCheck(deal))
     end)
 
     it("PlaceBid never fires for a Forever row whose one item costs more than the vendor price", function()

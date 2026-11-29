@@ -257,6 +257,7 @@ local REASON_TEXT = {
   no_comparable_lot = "Nothing listed matches the item level the reference price was measured on.",
   price_rose = "The cheapest listing is no longer far enough under the reference price.",
   cheaper_lots_up = "Another lot of this piece is up for less than its sale price.",
+  market_unread = "Waiting for a fresh look at this piece's market.",
   book_exhausted = "Not enough units on the Auction House to fill that quantity.",
   competing_ask_missing = "Nothing left to sell against after this buy, so there is no exit price.",
   deposit_missing = "The Auction House would not quote a deposit, so the cost is unknown.",
@@ -287,7 +288,7 @@ local REASON_ORDER = {
   listings_too_low = 20, velocity_missing = 21, velocity_too_low = 22,
   sell_through_too_low = 23, liquidity_confidence_low = 24, market_falling = 25,
   book_missing = 30, book_exhausted = 31, competing_ask_missing = 32, deposit_missing = 33,
-  no_comparable_lot = 34, price_rose = 35, cheaper_lots_up = 36,
+  no_comparable_lot = 34, price_rose = 35, cheaper_lots_up = 36, market_unread = 37,
   capital_limit = 40, demand_limit = 41, wall_absorbed = 42,
   stress_exit_missing = 50, stress_profit_below_buffer = 51, profit_below_minimum = 52,
   invalid_input = 60, requote_broke_safety = 70,
@@ -1268,6 +1269,9 @@ end
 -- cheapest lot of the item's other keys the gear loop's browse read lately
 -- (GC.Sniper._GearOtherKeyFloor), nil when it read none: the search reads one key, and WoW: Forever
 -- files a random-suffix piece under one key per suffix. Under `postUnit` it is cheaper_lots_up too.
+-- `input.marketFresh`: whether the gear loop read the item's class whole lately
+-- (GC.Sniper._GearMarketFresh). Without it the other keys are unknown: market_unread, a refusal
+-- that waits (`waiting`), and the row stays on the board for the Check after the next read.
 function GC.SniperDecision._GearFlipLot(input)
   local F, flip = GC.ForeverGearFlips, input.flip
   if not F or type(flip) ~= "table" or not isInteger(input.ceilingUnit) or input.ceilingUnit <= 0
@@ -1297,6 +1301,7 @@ function GC.SniperDecision._GearFlipLot(input)
       end
     end
   end
+  if input.marketFresh ~= true then return refusal("market_unread", { waiting = true }) end
   if isInteger(input.otherKeyUnit) and input.otherKeyUnit < flip.postUnit then return refusal("cheaper_lots_up") end
   local profit = F.Profit(flip.postUnit, picked.unit, flip.depositUnit)
   if profit < input.minimumProfit then return refusal("profit_below_minimum") end
