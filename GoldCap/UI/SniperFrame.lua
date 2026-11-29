@@ -6422,7 +6422,6 @@ end
 -- as recordPurchaseFacts does for a priced one. Nothing without a quantity. A field, not a local:
 -- this chunk sits near Lua's 200-local ceiling.
 function GC.Sniper._MailedUnpriced(itemID, quantity)
-  if GC.ForeverGearFlips then GC.ForeverGearFlips.Bought(nil, { itemID = itemID }, quantity) end
   if not GC.MailStock then return end
   local context = GC.Ledger.Context()
   GC.MailStock.Bought(context and context.char, itemID, quantity)
@@ -6558,6 +6557,12 @@ resolvePurchase = function(row, success, note, purchase, purchaseDeal)
         -- buyout, or a realm verdict with no reference to anchor a cost basis to -- and nothing
         -- trustworthy is left to record it from. What it must still do is stop the board
         -- advertising a listing that is now gone. One lot of the row: a realm lot's own copy.
+        -- WoW: Forever's gear flips (Core/ForeverGearFlips.lua): the piece is held from now on all
+        -- the same, and recorded from the row it came from, whose post and hold the copy carries --
+        -- the rescan's "sniped (listing changed on rescan)" included, a buy taken as made.
+        if GC.ForeverGearFlips then
+          GC.ForeverGearFlips.Bought(GC.Ledger.Context(), deal.boardDeal or deal, deal.qty or 1, time())
+        end
         consumePurchasedDeal(deal, deal.boardDeal and deal.qty or nil)
       end
     end
