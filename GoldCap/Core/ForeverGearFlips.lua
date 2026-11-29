@@ -1,0 +1,310 @@
+local _, GC = ...
+
+-- WoW: Forever only: GoldCap_Camelot.toc loads this file and GoldCap.toc does not, so nothing here
+-- runs on retail, and every shared caller asks `if GC.ForeverGearFlips` first. goldcap.gg's gear
+-- flips strategy (GCF1's G, GC.Data.ForeverGear and ForeverGearRule) buys a blue or purple piece
+-- whose lot is at or under its buy line and at or over 5% of its usual price, whatever the suffix,
+-- one piece of an item at a time; posts it at the post price of the day it bought it, for 24 hours,
+-- again at the same price each time it comes back; and once the piece has been held `holdDays`
+-- days, sells it at market, at a loss if need be. This file is that rule as the addon plays it:
+--   * the screen of the gear loop's browse (UI/SniperGearLoop_Camelot.lua's marketFor, Sighting);
+--   * what the Items board's row and its Check make (Profit, on a 24-hour post's deposit);
+--   * the record of the piece a character bought from such a row, and whether a piece is held;
+--   * SELL's price, duration and days held for the piece (ForPosition, Core/SellPositions.lua).
+--
+-- Saved in GoldCapDB.foreverGearFlips, reached through GC.ForeverScan.Root() and created on the
+-- first write (no DEFAULTS entry, no Init), so a retail save never gains the key:
+--   { v = 1, chars = { ["Name-Realm"] = { [itemID] = { at, post, holdDays } } } }
+-- `at` is when the buy went through, `post` the day's post price on the silver grid, `holdDays` the
+-- day's hold. A record lives for its hold and KEEP_EXTRA_DAYS more, is pruned at the next write, and
+-- ends at the ledger's first sale of the item by that character after `at` (Sold, from
+-- Core/Ledger.lua's inbox scan). At most MAX_PER_CHAR are kept a character, the oldest going first.
+-- A save with a newer `v` is a shape this build does not know: nothing reads it and nothing writes
+-- to it.
+--
+-- Held is this character's alone, and counts too much rather than too little: a live record, or
+-- any unit of the item in the bags or the bank, up on the auction house (the SELL tab's owned list
+-- once it has been read this session, else the auctions place of GoldCapDB.holdings), in the mail
+-- place of GoldCapDB.holdings, or bought this session from any row. Another character's pieces are
+-- not counted.
+GC.ForeverGearFlips = GC.ForeverGearFlips or {}
+local M = GC.ForeverGearFlips
+
+M.VERSION = 1
+M.DAY = 86400
+-- The least a lot may cost, a share of the usual price: the site's engine buys nothing under it.
+M.FLOOR_PCT = 5
+-- A gear flip posts for 24 hours: index 3 of Forever's 2, 8 and 24 hours.
+M.DURATION_INDEX = 3
+-- One 24-hour post's deposit, in 8-hour deposits (GC.ForeverItemMarket.Deposit, 20% of the vendor
+-- price). Measured on a Forever save: 284 eight-hour posts put up about 20% of the vendor price and
+-- the one 24-hour post 60% (1194c on a vendor price of 1991c).
+M.DEPOSIT_SCALE = 3
+-- A record outlives its hold by this many days, for a piece still on its way back or still up.
+M.KEEP_EXTRA_DAYS = 2
+M.MAX_PER_CHAR = 200
+
+local function finite(v)
+  return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+local function whole(v)
+  return finite(v) and v == math.floor(v) and v > 0
+end
+
+local function days(v)
+  return finite(v) and v == math.floor(v) and v >= 0
+end
+
+-- "Name-Realm" with both parts (Core/HoldingsRecord.lua's rule): a bare "Name" is no character.
+local function isKey(char)
+  return type(char) == "string" and char:match("^[^%-]+%-.+$") ~= nil
+end
+
+-- What the client is asked, through fields a spec replaces.
+
+-- The character at the keyboard, kept once the client names its realm: a session is one character.
+local charSeen
+function M.Char()
+  if charSeen then return charSeen end
+  local ctx = GC.Ledger and GC.Ledger.Context and GC.Ledger.Context() or nil
+  local char = type(ctx) == "table" and ctx.char or nil
+  if isKey(char) then charSeen = char end
+  return char
+end
+
+-- Units of the item in this character's bags and bank (Services/CraftClient.lua's count, which
+-- asks C_Item.GetItemCount with the bank; Forever has no mail stock of its own there).
+function M.CountOf(itemID)
+  local CC = GC.CraftClient
+  return CC and CC.CountOf and CC.CountOf(itemID) or 0
+end
+
+-- What a vendor pays for one, from the kept answers only (GC.ForeverValue): the deposit's base.
+function M.VendorUnit(itemID)
+  local value = GC.ForeverValue
+  return value and value.VendorUnit and value.VendorUnit(itemID, false) or nil
+end
+
+--- The least a lot of an item whose usual price is `usual` may cost: 5% of it, rounded up.
+function M.Floor(usual)
+  return math.ceil(usual * M.FLOOR_PCT / 100)
+end
+
+--- A post price on an item auction's grid, whole silver, rounded up (GC.Flips.SilverUp).
+function M.PostGrid(post)
+  return GC.Flips.SilverUp(post, false)
+end
+
+--- One 24-hour post's deposit for an item a vendor pays `vendor` for: 0 without a vendor price.
+function M.Deposit(vendor)
+  return M.DEPOSIT_SCALE * GC.ForeverItemMarket.Deposit(vendor)
+end
+
+--- What a piece bought at `unit` makes posted at `post` (on the grid): after the 5% cut, less the
+--- lot and one 24-hour deposit.
+function M.Profit(post, unit, deposit)
+  return math.floor(post * 95 / 100) - unit - (deposit or 0)
+end
+
+--- An item's rule today: { usual, buy, floor, post (on the grid), holdDays }, or nil when G does not
+--- list it.
+function M.Rule(itemID)
+  local D = GC.Data
+  local item = D and D.ForeverGear and D.ForeverGear(itemID) or nil
+  local rule = item and D.ForeverGearRule and D.ForeverGearRule() or nil
+  if not rule then return nil end
+  return { usual = item.usual, buy = item.buy, floor = M.Floor(item.usual), post = M.PostGrid(item.post),
+    holdDays = rule.holdDays }
+end
+
+-- The whole save while this file may use its key: nil on retail (no root) and over a newer save.
+local function rootOf()
+  local root = GC.ForeverScan and GC.ForeverScan.Root and GC.ForeverScan.Root()
+  if type(root) ~= "table" then return nil end
+  local s = root.foreverGearFlips
+  if type(s) == "table" and type(s.v) == "number" and s.v > M.VERSION then return nil end
+  return root
+end
+
+-- The save, when there is one to use: created with `create`, else nil while there is none.
+local function store(create)
+  local root = rootOf()
+  if not root then return nil end
+  local s = root.foreverGearFlips
+  if type(s) ~= "table" or s.v ~= M.VERSION then
+    if not create then return nil end
+    s = { v = M.VERSION, chars = {} }
+    root.foreverGearFlips = s
+  end
+  if type(s.chars) ~= "table" then s.chars = {} end
+  return s
+end
+
+local function live(rec, now)
+  return type(rec) == "table" and finite(rec.at) and days(rec.holdDays)
+    and now - rec.at < (rec.holdDays + M.KEEP_EXTRA_DAYS) * M.DAY
+end
+
+-- Records past their hold and the extra days go, a character with none left goes, and a character
+-- keeps its newest MAX_PER_CHAR.
+local function prune(s, now)
+  for char, items in pairs(s.chars) do
+    local kept = {}
+    if type(items) == "table" then
+      for itemID, rec in pairs(items) do
+        if live(rec, now) then kept[#kept + 1] = { itemID = itemID, at = rec.at } else items[itemID] = nil end
+      end
+    end
+    if #kept == 0 then
+      s.chars[char] = nil
+    elseif #kept > M.MAX_PER_CHAR then
+      table.sort(kept, function(a, b) return a.at < b.at end)
+      for i = 1, #kept - M.MAX_PER_CHAR do items[kept[i].itemID] = nil end
+    end
+  end
+end
+
+--- `char` bought a piece of `itemID` at `now`, to post at `post` (on the silver grid) and hold
+--- `holdDays` days. True when it is written.
+function M.Record(char, itemID, post, holdDays, now)
+  if not isKey(char) or not whole(itemID) or not whole(post) or post % 100 ~= 0 or not days(holdDays)
+      or not finite(now) then
+    return false
+  end
+  local s = store(true)
+  if not s then return false end
+  local items = s.chars[char]
+  if type(items) ~= "table" then
+    items = {}
+    s.chars[char] = items
+  end
+  items[itemID] = { at = now, post = post, holdDays = holdDays }
+  prune(s, now)
+  return true
+end
+
+--- `char`'s live record of `itemID` at `now`: { at, post, holdDays }, or nil.
+function M.Live(char, itemID, now)
+  if not isKey(char) or not finite(now) then return nil end
+  local s = store(false)
+  local items = s and s.chars[char]
+  local rec = type(items) == "table" and items[itemID] or nil
+  if not live(rec, now) then return nil end
+  return { at = rec.at, post = rec.post, holdDays = rec.holdDays }
+end
+
+-- This session's buys, by item: { n, at }. A session is one character.
+local session = {}
+
+--- A buy went through (UI/SniperFrame.lua's recordPurchaseFacts): `qty` units of `deal.itemID` at
+--- `now`, on the character `context` names. Counted as held this session whatever row it came from;
+--- a gear flip row's (`deal.forever` "gearflip") is recorded with its post and its hold.
+function M.Bought(context, deal, qty, now)
+  if type(deal) ~= "table" or not whole(deal.itemID) or not whole(qty) then return end
+  now = finite(now) and now or time()
+  local b = session[deal.itemID] or { n = 0 }
+  b.n, b.at = b.n + qty, now
+  session[deal.itemID] = b
+  if deal.forever == "gearflip" and type(context) == "table" then
+    M.Record(context.char, deal.itemID, deal.postUnit, deal.holdDays, now)
+  end
+end
+
+--- The ledger read a sale of `itemID` at `at` in the mailbox of the character `context` names
+--- (Core/Ledger.lua): a piece bought before it is gone.
+function M.Sold(itemID, at, context)
+  if not whole(itemID) or not finite(at) then return end
+  local b = session[itemID]
+  if b and at >= b.at then session[itemID] = nil end
+  local char = type(context) == "table" and context.char or nil
+  if not isKey(char) then return end
+  local s = store(false)
+  local items = s and s.chars[char]
+  local rec = type(items) == "table" and items[itemID] or nil
+  if type(rec) == "table" and finite(rec.at) and at >= rec.at then
+    items[itemID] = nil
+    if next(items) == nil then s.chars[char] = nil end
+  end
+end
+
+-- `char`'s units of `itemID` in a place of GoldCapDB.holdings (Core/HoldingsRecord.lua): 0 for a
+-- place never read, and for a store a newer GoldCap wrote.
+local function placeCount(char, place, itemID)
+  local root = GC.ForeverScan and GC.ForeverScan.Root and GC.ForeverScan.Root()
+  local s = type(root) == "table" and root.holdings or nil
+  if type(s) ~= "table" or (tonumber(s.v) or 0) > 1 or type(s.chars) ~= "table" then return 0 end
+  local c = isKey(char) and s.chars[char] or nil
+  local reading = type(c) == "table" and c[place] or nil
+  local n = type(reading) == "table" and type(reading.items) == "table" and reading.items[itemID] or nil
+  return whole(n) and n or 0
+end
+
+--- The units of `itemID` this character holds: the bags and the bank, the lots up on the auction
+--- house, the mail and this session's buys.
+function M.Physical(char, itemID)
+  local n = M.CountOf(itemID) or 0
+  local state = GC.SellState
+  if type(state) == "table" and state.ownedRead and GC.Holdings then
+    n = n + (GC.Holdings.Listed(state.ownedLots)[itemID] or 0)
+  else
+    n = n + placeCount(char, "auctions", itemID)
+  end
+  n = n + placeCount(char, "mail", itemID)
+  local b = session[itemID]
+  return n + (b and b.n or 0)
+end
+
+--- Whether `char` holds a piece of `itemID` at `now`: a live record, or any unit (Physical).
+function M.Held(char, itemID, now)
+  if M.Live(char, itemID, now) then return true end
+  return M.Physical(char, itemID) > 0
+end
+
+--- Held, for the character at the keyboard, now.
+function M.HeldNow(itemID)
+  return M.Held(M.Char(), itemID, time())
+end
+
+--- The gear loop's screen of a key of `itemID` whose cheapest lot is `unit`: nil when G does not
+--- list the item, or the lot is outside its window (the item is judged as before); false when G lists
+--- it and a piece is held (the screen ends there); else the sighting, { kind = "gearflip", usual,
+--- buy, floor, post, deposit, holdDays }, any suffix and no version read.
+function M.Sighting(itemID, unit, now)
+  local rule = M.Rule(itemID)
+  if not rule then return nil end
+  if M.Held(M.Char(), itemID, now or time()) then return false end
+  if not (whole(unit) and unit >= rule.floor and unit <= rule.buy) then return nil end
+  return { kind = "gearflip", usual = rule.usual, buy = rule.buy, floor = rule.floor, post = rule.post,
+    deposit = M.Deposit(M.VendorUnit(itemID)), holdDays = rule.holdDays }
+end
+
+-- The oldest buy of a position's stock still open, from its acquisition batches.
+local function oldestOpen(batches)
+  local oldest
+  for _, batch in ipairs(type(batches) == "table" and batches or {}) do
+    if type(batch) == "table" and (tonumber(batch.remainingQty) or 0) > 0 and finite(batch.acquiredAt)
+        and (not oldest or batch.acquiredAt < oldest) then
+      oldest = batch.acquiredAt
+    end
+  end
+  return oldest
+end
+
+--- SELL's gear flip for a position (Core/SellPositions.lua's decoratePosition, handed it by
+--- Services/Sell/Compose.lua): nil unless G lists the item today or this character has a live record
+--- of it. { post, holdDays, at, days, pastHold, durationIndex }: `post` on the silver grid, the
+--- record's (its buy day's) else today's; `at` the record's buy, else the oldest open buy SELL knows,
+--- else nil, and then no days are said and the piece never steps aside for the market.
+function M.ForPosition(position, now)
+  if type(position) ~= "table" or not whole(position.itemID) or not finite(now) then return nil end
+  if type(position.positionKey) == "string" and position.positionKey:find("^commodity:") then return nil end
+  local rec = M.Live(M.Char(), position.itemID, now)
+  local rule = not rec and M.Rule(position.itemID) or nil
+  if not (rec or rule) then return nil end
+  local from = rec or rule
+  local at = rec and rec.at or oldestOpen(position.batches)
+  local held = at and math.max(0, now - at) or nil
+  return { post = from.post, holdDays = from.holdDays, at = at, days = held and math.floor(held / M.DAY) or nil,
+    pastHold = held ~= nil and held >= from.holdDays * M.DAY, durationIndex = M.DURATION_INDEX }
+end
