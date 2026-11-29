@@ -1153,11 +1153,14 @@ function GC.ForeverDeals.CeilingFor(itemID)
   local out = { ceilingUnit = row.ceiling, kind = row.forever, exitUnit = row.refUnit,
     depositUnit = row.depositUnit, minimumProfit = GC.ForeverDeals.MinimumProfit(settings),
     maxUnits = maxUnits }
-  -- A gear flip (Core/ForeverGearFlips.lua): the window's floor, the post and its 24-hour deposit,
-  -- the usual price, and whether a piece is held, read now, so a buy a moment ago counts.
+  -- A gear flip (Core/ForeverGearFlips.lua): the window's floor, the post, the usual price, and
+  -- read now its 24-hour deposit (the vendor price as it is known now, else the row's, which a known
+  -- one made) and whether a piece is held, so a buy a moment ago counts.
   if row.forever == "gearflip" and GC.ForeverGearFlips then
+    local F = GC.ForeverGearFlips
+    local vendor = F.VendorUnit(itemID)
     out.flip = { floorUnit = row.floorUnit, postUnit = row.postUnit, refUnit = row.refUnit,
-      depositUnit = row.depositUnit, held = GC.ForeverGearFlips.HeldNow(itemID) }
+      depositUnit = vendor and F.Deposit(vendor) or row.depositUnit, held = F.HeldNow(itemID) }
   end
   -- An item under what it sells for (ClickUp 1an60dzy9nt): the median the Check sells against,
   -- the version it was priced for (gear), and its sales a day, which the room is worked out from.
@@ -1260,17 +1263,20 @@ end
 -- A gear flip sighting (Core/ForeverGearFlips.lua's Sighting, with the key it was seen under) at
 -- `unit` as a live row's sighting, or nil when its figures are not whole or the lot is outside the
 -- window.
+-- The deposit is one of the figures checked and part of the signature: never 0 (a vendor price
+-- nobody knows makes no sighting, Core/ForeverGearFlips.lua), and a vendor price learnt since makes a
+-- new row.
 local function gearFlipAnswer(unit, qty, info)
   local function count(n) return type(n) == "number" and n > 0 and n == math.floor(n) end
   if not (count(unit) and count(qty) and type(info) == "table" and count(info.usual) and count(info.buy)
-      and count(info.floor) and count(info.post) and type(info.deposit) == "number" and info.deposit >= 0
+      and count(info.floor) and count(info.post) and count(info.deposit)
       and unit >= info.floor and unit <= info.buy) then
     return nil
   end
   local key = type(info.key) == "table" and info.key or {}
   return { kind = "gearflip", unit = unit, qty = qty, usual = info.usual, buy = info.buy, floor = info.floor,
     post = info.post, deposit = info.deposit, holdDays = info.holdDays, keyLevel = key.itemLevel,
-    keySuffix = key.itemSuffix, sig = "g" .. info.post .. ":" .. info.buy }
+    keySuffix = key.itemSuffix, sig = "g" .. info.post .. ":" .. info.buy .. ":" .. info.deposit }
 end
 
 -- A key the gear loop saw in the window of goldcap.gg's gear flips (Core/ForeverGearFlips.lua):

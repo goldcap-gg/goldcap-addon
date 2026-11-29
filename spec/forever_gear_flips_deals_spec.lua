@@ -75,6 +75,7 @@ describe("Forever gear flips", function()
         { name = "with nothing up", unit = 1300000, qty = 0 },
         { name = "from a sighting with no post price", unit = 1300000, info = { post = 0 } },
         { name = "when the post makes nothing after the deposit", unit = 1300000, info = { deposit = 600000 } },
+        { name = "from a sighting with no deposit (a vendor price nobody knows)", unit = 1300000, info = { deposit = 0 } },
       }
       for _, case in ipairs(cases) do
         it(case.name, function()
@@ -109,6 +110,16 @@ describe("Forever gear flips", function()
       carried[30001] = 1
       saved = { at = 4100, items = {} }
       assert.is_nil(rowOf(30001))
+    end)
+
+    -- The deposit is part of what the round saw: a vendor price learnt since makes a new row.
+    it("is made again when its deposit changes, and kept as it was while nothing does", function()
+      assert.equal("new", D.LiveGearFlip(30001, 1300000, 1, info(), clock))
+      assert.equal("same", D.LiveGearFlip(30001, 1300000, 1, info(), clock))
+      assert.equal("new", D.LiveBest(30001, { { kind = "gearflip", unit = 1300000, qty = 1, info = info({ deposit = 1500 }) } },
+        clock))
+      assert.equal(1500, rowOf(30001).depositUnit)
+      assert.equal(1805000 - 1300000 - 1500, rowOf(30001).profit)
     end)
 
     it("competes with a vendor sighting of the same item by what each makes", function()
@@ -150,6 +161,13 @@ describe("Forever gear flips", function()
       assert.is_true(D.CeilingFor(30001).flip.held)
     end)
 
+    it("reads the vendor price as it runs, and keeps the row's while nobody knows it", function()
+      vendor[30001] = 2500
+      assert.equal(1500, D.CeilingFor(30001).flip.depositUnit)
+      vendor[30001] = nil
+      assert.equal(DEPOSIT, D.CeilingFor(30001).flip.depositUnit)
+    end)
+
     it("buys the cheapest lot in the window, one piece, of whatever version", function()
       local d = decide({ lot(1, 1390000, "12729"), lot(2, 50000, "12730"), lot(3, 1200000, "12731"),
         lot(4, 1500000, "12729") })
@@ -183,6 +201,15 @@ describe("Forever gear flips", function()
       local d = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 1400000, kind = "gearflip", lots = {},
         minimumProfit = 20 })
       assert.same({ "invalid_input" }, d.reasons)
+    end)
+
+    it("fails closed without a deposit", function()
+      for _, deposit in ipairs({ 0, false }) do
+        local flip = { floorUnit = 100000, postUnit = POST, refUnit = 2000000, depositUnit = deposit or nil, held = false }
+        local d = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 1400000, kind = "gearflip",
+          lots = { lot(1, 1300000) }, minimumProfit = 20, flip = flip })
+        assert.same({ "invalid_input" }, d.reasons)
+      end
     end)
   end)
 

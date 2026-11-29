@@ -1266,7 +1266,7 @@ function GC.SniperDecision._GearFlipLot(input)
   local F, flip = GC.ForeverGearFlips, input.flip
   if not F or type(flip) ~= "table" or not isInteger(input.ceilingUnit) or input.ceilingUnit <= 0
       or not isInteger(flip.floorUnit) or not isInteger(flip.postUnit) or flip.postUnit <= 0
-      or not isInteger(flip.refUnit) or not isInteger(flip.depositUnit or 0)
+      or not isInteger(flip.refUnit) or not isInteger(flip.depositUnit) or flip.depositUnit <= 0
       or type(input.lots) ~= "table" or not isInteger(input.minimumProfit) then
     return refusal("invalid_input")
   end

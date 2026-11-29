@@ -8,7 +8,8 @@ local _, GC = ...
 -- again at the same price each time it comes back; and once the piece has been held `holdDays`
 -- days, sells it at market, at a loss if need be. This file is that rule as the addon plays it:
 --   * the screen of the gear loop's browse (UI/SniperGearLoop_Camelot.lua's marketFor, Sighting);
---   * what the Items board's row and its Check make (Profit, on a 24-hour post's deposit);
+--   * what the Items board's row and its Check make (Profit, on a 24-hour post's deposit, never on
+--     a vendor price nobody knows);
 --   * the record of the piece a character bought from such a row, and whether a piece is held;
 --   * SELL's price, duration and days held for a recorded piece (ForPosition, Core/SellPositions.lua):
 --     a piece with no record is SELL's as any other.
@@ -24,10 +25,11 @@ local _, GC = ...
 -- to it.
 --
 -- Held is this character's alone, and counts too much rather than too little: a live record, or
--- any unit of the item in the bags or the bank, up on the auction house (the SELL tab's owned list
--- once it has been read this session, else the auctions place of GoldCapDB.holdings), in the mail
--- place of GoldCapDB.holdings, or bought this session from any row. Another character's pieces are
--- not counted.
+-- any unit of the item in the bags or the bank (the bank place of GoldCapDB.holdings too while the
+-- bank has not been opened this session, as the client counts a bank only from its opening), up on
+-- the auction house (the SELL tab's owned list once it has been read this session, else the
+-- auctions place), in the mail place, or bought this session from any row. Another character's
+-- pieces are not counted, nor the warband bank.
 GC.ForeverGearFlips = GC.ForeverGearFlips or {}
 local M = GC.ForeverGearFlips
 
@@ -81,10 +83,12 @@ function M.CountOf(itemID)
   return CC and CC.CountOf and CC.CountOf(itemID) or 0
 end
 
--- What a vendor pays for one, from the kept answers only (GC.ForeverValue): the deposit's base.
+-- What a vendor pays for one, the deposit's base: the kept answer (GC.ForeverValue), else the
+-- client's own (C_Item.GetItemInfo's sell price, kept once it answers; for an item it does not hold
+-- yet it answers nothing and loads it). nil while neither knows.
 function M.VendorUnit(itemID)
   local value = GC.ForeverValue
-  return value and value.VendorUnit and value.VendorUnit(itemID, false) or nil
+  return value and value.VendorUnit and value.VendorUnit(itemID) or nil
 end
 
 --- The least a lot of an item whose usual price is `usual` may cost: 5% of it, rounded up.
@@ -245,6 +249,10 @@ end
 --- house, the mail and this session's buys.
 function M.Physical(char, itemID)
   local n = M.CountOf(itemID) or 0
+  -- The client counts the bank only once it has been opened this session (Core/HoldingsRecord.lua's
+  -- bankOpened); till then its last reading stands in.
+  local HR = GC.HoldingsRecord
+  if not (type(HR) == "table" and HR.bankOpened) then n = n + placeCount(char, "bank", itemID) end
   local state = GC.SellState
   if type(state) == "table" and state.ownedRead and GC.Holdings then
     n = n + (GC.Holdings.Listed(state.ownedLots)[itemID] or 0)
@@ -268,16 +276,19 @@ function M.HeldNow(itemID)
 end
 
 --- The gear loop's screen of a key of `itemID` whose cheapest lot is `unit`: nil when G does not
---- list the item, or the lot is outside its window (the item is judged as before); false when G lists
---- it and a piece is held (the screen ends there); else the sighting, { kind = "gearflip", usual,
---- buy, floor, post, deposit, holdDays }, any suffix and no version read.
+--- list the item, the lot is outside its window, or nobody knows what a vendor pays for it (the item
+--- is judged as before); false when G lists it and a piece is held (the screen ends there); else the
+--- sighting, { kind = "gearflip", usual, buy, floor, post, deposit, holdDays }, any suffix and no
+--- version read.
 function M.Sighting(itemID, unit, now)
   local rule = M.Rule(itemID)
   if not rule then return nil end
   if M.Held(M.Char(), itemID, now or time()) then return false end
   if not (whole(unit) and unit >= rule.floor and unit <= rule.buy) then return nil end
+  local vendor = M.VendorUnit(itemID)
+  if not whole(vendor) then return nil end
   return { kind = "gearflip", usual = rule.usual, buy = rule.buy, floor = rule.floor, post = rule.post,
-    deposit = M.Deposit(M.VendorUnit(itemID)), holdDays = rule.holdDays }
+    deposit = M.Deposit(vendor), holdDays = rule.holdDays }
 end
 
 --- SELL's gear flip for a position (Core/SellPositions.lua's decoratePosition, handed it by

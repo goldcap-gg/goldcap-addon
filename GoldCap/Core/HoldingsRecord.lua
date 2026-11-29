@@ -322,9 +322,13 @@ function HR.OnBags(now)
   readBank(now)
 end
 
---- BANKFRAME_OPENED: the bank's containers answer from now until BANKFRAME_CLOSED.
+--- BANKFRAME_OPENED: the bank's containers answer from now until BANKFRAME_CLOSED. `bankOpened`
+--- stays true for the rest of the session: from the bank's opening the client counts it itself
+--- (C_Item.GetItemCount with the bank), and before it, it counts nothing there (UI/BuyFrame.lua's
+--- bankOf), so a reader of what is held reads the bank place until then.
 function HR.OnBankOpened(now)
   bankOpen = true
+  HR.bankOpened = true
   readBank(now)
 end
 

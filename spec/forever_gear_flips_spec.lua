@@ -123,6 +123,46 @@ describe("ForeverGearFlips", function()
       assert.is_false(F.Sighting(30001, 1400000, NOW))
       assert.is_false(F.Sighting(30001, 5, NOW))
     end)
+
+    -- A deposit of 0 for a vendor price nobody knows would overstate what the piece makes.
+    it("makes no sighting of an item whose vendor price nobody knows", function()
+      F.VendorUnit = function() return nil end
+      assert.is_nil(F.Sighting(30001, 1400000, NOW))
+    end)
+
+    describe("reads the vendor price", function()
+      local sellPrice
+      before_each(function()
+        sellPrice = 2500
+        GC.db = {}
+        helper.loadModule("Core/ForeverValue.lua", GC)
+        _G.C_Item = { GetItemInfo = function(itemID)
+          if itemID ~= 30001 or not sellPrice then return nil end
+          return "Gleaming Blade", "link", 4, 60, 55, "Weapon", "Sword", 1, "INVTYPE_WEAPON", 135274, sellPrice
+        end }
+        -- The module's own reader, not the stub above.
+        helper.loadModule("Core/ForeverGearFlips.lua", GC)
+        F.Char = function() return CHAR end
+        F.CountOf = function(itemID) return carried[itemID] or 0 end
+      end)
+      after_each(function() _G.C_Item = nil end)
+
+      it("the client answers when none is kept, and keeps it", function()
+        assert.equal(1500, F.Sighting(30001, 1400000, NOW).deposit)
+        sellPrice = nil
+        assert.equal(1500, F.Sighting(30001, 1400000, NOW).deposit)
+      end)
+
+      it("as kept, before the client's", function()
+        GC.db.foreverItemInfo = { [30001] = 1991 * 8 + 4 }
+        assert.equal(1197, F.Sighting(30001, 1400000, NOW).deposit)
+      end)
+
+      it("and makes no sighting while neither knows it", function()
+        sellPrice = nil
+        assert.is_nil(F.Sighting(30001, 1400000, NOW))
+      end)
+    end)
   end)
 
   describe("the record", function()
@@ -255,6 +295,12 @@ describe("ForeverGearFlips", function()
         GC.SellState = { ownedRead = true, ownedLots = {} }
       end },
       { name = "the mail place of the save", held = true, set = function() holdings(CHAR, "mail", 1) end },
+      { name = "the bank place of the save, while the bank has not been opened this session", held = true,
+        set = function() holdings(CHAR, "bank", 1) end },
+      { name = "the bank place of the save, once the bank was opened this session", held = false, set = function()
+        holdings(CHAR, "bank", 1)
+        GC.HoldingsRecord = { bankOpened = true }
+      end },
       { name = "this session's buy", held = true, set = function() F.Bought(CTX, { itemID = 30001 }, 1, NOW) end },
       { name = "another character's mail and lots", held = false, set = function()
         holdings("Other-Firemaw", "mail", 1)
