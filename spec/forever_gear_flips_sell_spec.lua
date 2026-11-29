@@ -92,13 +92,22 @@ describe("SELL's gear flips (WoW: Forever)", function()
       assert.same({ 1750000, "chosen" }, { p.postRecommendation.unit, p.postRecommendation.mode })
     end)
 
-    it("is posted by the queue however often it came back and whatever its deposit", function()
+    it("is posted by the queue however often it came back, whatever its deposit and a group's floor", function()
       local p = build()
       p.returnRounds = 3
-      local entries, skipped = GC.PostQueue.Build({ p }, { returnHold = 3, minimumProfit = 2000000,
-        depositFor = function() return 1500000 end })
+      local opts = { returnHold = 3, minimumProfit = 2000000, depositFor = function() return 1500000 end }
+      local entries, skipped = GC.PostQueue.Build({ p }, opts)
       assert.equal(0, #skipped)
       assert.equal(1900000, entries[1].unitPrice)
+      p.rule = { name = "Gear", play = "flip", floorUnit = 1800000 }
+      entries, skipped = GC.PostQueue.Build({ p }, opts)
+      assert.equal(0, #skipped)
+      assert.equal(1900000, entries[1].unitPrice)
+      -- Without the gear flip, the same position is held.
+      p.gearFlip = nil
+      entries, skipped = GC.PostQueue.Build({ p }, opts)
+      assert.equal(0, #entries)
+      assert.equal("below_rule_floor", skipped[1].reason)
     end)
   end)
 

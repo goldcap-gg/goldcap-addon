@@ -140,11 +140,18 @@ local function evaluate(position, opts)
   if not positive(unit) then
     return "no_fresh_price"
   end
+  -- WoW: Forever's gear flips (Core/ForeverGearFlips.lua, Core/SellPositions.lua's gearFlip) price
+  -- themselves: posted at the strategy's price each day, then at market once held their hold,
+  -- whatever that loses. The holds below that weigh a price against the market or the deposit pass
+  -- them by.
+  local flip = position.gearFlip ~= nil
   -- A followed group's floor over the live market ("a floor above the market holds POST" in
   -- spec/sell_group_rules_spec.lua): posting at the floor would sit above every ask, and posting
-  -- under it breaks the group's rule. Held back; a price the player typed still goes.
+  -- under it breaks the group's rule. Held back; a price the player typed still goes, and so does
+  -- a gear flip's.
   local ruleFloor = type(position.rule) == "table" and position.rule.floorUnit or nil
-  if positive(ruleFloor) and position.freshMarketUnit < ruleFloor and recommendation.mode ~= "chosen" then
+  if positive(ruleFloor) and position.freshMarketUnit < ruleFloor and recommendation.mode ~= "chosen"
+      and not flip then
     return "below_rule_floor"
   end
   if recommendation.belowCost == true then
@@ -158,9 +165,7 @@ local function evaluate(position, opts)
   end
   -- WoW: Forever only (opts.returnHold, GC.ForeverPace.RETURN_HOLD): the item came back unsold
   -- that many rounds in a row, so another post is held. A followed group's rule decides its own,
-  -- and so does a gear flip (Core/ForeverGearFlips.lua): posted again each day at its price, then
-  -- at market once it has been held its hold, whatever it loses.
-  local flip = position.gearFlip ~= nil
+  -- and so does a gear flip.
   if positive(opts and opts.returnHold) and not position.rule and not flip
       and (position.returnRounds or 0) >= opts.returnHold then
     return "keeps_returning"
