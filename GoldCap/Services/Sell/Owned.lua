@@ -106,9 +106,8 @@ GC.Sell.CANCEL_SENT_WAIT = 15
 -- 214319252 posted at 11:57, "cancelled" at 12:00 with nobody cancelling it, and still listed with
 -- 45 left hours later; Lodestone 220205570 the same). Believed on the spot, it hid the lot from
 -- MY LOTS until /reload, put its sales under SOLD OUT and booked its deposit as lost. So such a
--- claim waits for the next read that answers a query (asked for here) and holds the whole list: a
--- lot that read still lists was not cancelled, one it no longer lists was, and only then is the
--- cancel booked (SettleCancel).
+-- claim waits for the next read that answers a query (asked for here): a lot that read still lists
+-- was not cancelled, one it no longer lists was, and only then is the cancel booked (SettleCancel).
 GC.Sell.claimedCancels = {}
 
 -- What a cancel the server answered costs, once it is certain: the deposit's ledger row on WoW:
@@ -215,17 +214,8 @@ function GC.Sell.OnOwnedAuctions(answered)
   -- The rows as the client gave them, for the holdings record below: `auctions` loses the lots
   -- whose cancel is on its way, which are still the player's until they come back.
   local roster = auctions
-  -- `whole`: an answered read the client says holds the whole list. It may hand the list over in
-  -- parts (HasFullOwnedAuctionResults false; Blizzard's own list shows the results as still
-  -- coming), and a part says nothing of the lots it leaves out: a lot missing from it is neither
-  -- sold, nor gone, nor cancelled. In the owner's save (WoW: Forever, 2026-11-29) 241 of 271
-  -- recorded posts were marked gone, 207 of them seen listed afterwards, and one was marked by a
-  -- read in the same second as a whole read that listed it. Only an explicit false holds a read
-  -- back, as for a client without the call.
-  local full = C_AuctionHouse and C_AuctionHouse.HasFullOwnedAuctionResults
-  local whole = answered and not (type(full) == "function" and full() == false)
-  -- A cancel nobody here sent is settled by the first whole read after it (claimedCancels).
-  if whole and next(GC.Sell.claimedCancels) then
+  -- A cancel nobody here sent is settled by the first answered read after it (claimedCancels).
+  if answered and next(GC.Sell.claimedCancels) then
     local listed = {}
     for _, auction in ipairs(auctions) do
       if auction.status ~= GC.SellPositions.AUCTION_SOLD then listed[auction.auctionID] = true end
@@ -236,10 +226,18 @@ function GC.Sell.OnOwnedAuctions(answered)
     end
   end
   -- WoW: Forever (Core/ForeverDeposits.lua, which only GoldCap_Camelot.toc loads): a recorded lot a
-  -- whole read shows sold, or no longer holds before its end, joins no lot that comes back. The
-  -- whole roster, before the cancels on their way are left out below, and with them named.
-  if whole and GC.ForeverDeposits then
-    GC.ForeverDeposits.OnOwnedRoster(auctions, context(), time(), GC.Sell.cancelledLots)
+  -- read of the whole list shows sold, or no longer holds before its end, joins no lot that comes
+  -- back. The whole roster, before the cancels on their way are left out below, and with them named.
+  -- The client may hand the list over in parts (HasFullOwnedAuctionResults false; Blizzard's own
+  -- list shows the results as still coming), and a part says nothing of the lots it leaves out. In
+  -- the owner's save (2026-11-29) 241 of 271 recorded posts were marked gone, 207 of them seen
+  -- listed afterwards, and one was marked by a read in the same second as a whole read that listed
+  -- it. Only an explicit false holds a read back, as for a client without the call.
+  if answered and GC.ForeverDeposits then
+    local full = C_AuctionHouse.HasFullOwnedAuctionResults
+    if not (type(full) == "function" and full() == false) then
+      GC.ForeverDeposits.OnOwnedRoster(auctions, context(), time(), GC.Sell.cancelledLots)
+    end
   end
   do
     local live, returned = {}, false
@@ -269,10 +267,12 @@ function GC.Sell.OnOwnedAuctions(answered)
   if GC.Data and GC.Data.RecordOwnedLots and scope then
     GC.Data.RecordOwnedLots(GC.db, S.ownedLots, scope, time())
   end
-  -- What this character has up, for goldcap.gg's holdings (Core/HoldingsRecord.lua): from a whole
-  -- read only, so a cached or partial read never replaces a good reading with an empty one.
-  if whole and GC.HoldingsRecord and GC.CraftQueue and scope then
+  -- What this character has up, for goldcap.gg's holdings (Core/HoldingsRecord.lua): from an
+  -- answered, whole read only, so a cached read never replaces a good reading with an empty one.
+  if answered and GC.HoldingsRecord and GC.CraftQueue and scope then
     pcall(function()
+      local whole = C_AuctionHouse.HasFullOwnedAuctionResults
+      if type(whole) == "function" and whole() == false then return end
       GC.HoldingsRecord.Record(scope.char, scope.region, "auctions", GC.CraftQueue.SumListed(roster), true, time())
     end)
   end
