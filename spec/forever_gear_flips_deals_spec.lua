@@ -198,6 +198,8 @@ describe("Forever gear flips", function()
       { name = "a lot under the floor", reason = "cheaper_lots_up", lots = { lot(1, 1300000), lot(2, 100) } },
       { name = "the player's own lot under the post", reason = "cheaper_lots_up", lots = { lot(1, 1300000) },
         own = { lot(9, 1700000) } },
+      { name = "a row of the lot it would buy that stands for two auctions", reason = "cheaper_lots_up",
+        lots = { (function() local l = lot(1, 1300000); l.listed = 2; return l end)() } },
     }
     for _, case in ipairs(refusals) do
       it("refuses " .. case.name .. " as " .. case.reason, function()
@@ -211,7 +213,9 @@ describe("Forever gear flips", function()
     end
 
     it("passes a lone lot under the buy line with everything else at or over the post, the player's own too", function()
-      local d = decide({ lot(1, 1300000), lot(2, POST), lot(3, 2500000, "12730", 14300) }, { lot(9, POST) })
+      local alone = lot(1, 1300000)
+      alone.listed = 1
+      local d = decide({ alone, lot(2, POST), lot(3, 2500000, "12730", 14300) }, { lot(9, POST) })
       assert.same({ "WATCH", 1, {} }, { d.status, d.candidate.auctionID, d.reasons })
     end)
 

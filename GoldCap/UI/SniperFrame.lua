@@ -3488,6 +3488,9 @@ driver = {
           itemSuffix = info.itemKey and info.itemKey.itemSuffix or 0,
           battlePetSpeciesID = info.itemKey and info.itemKey.battlePetSpeciesID or 0,
           quantity = 1,
+          -- A row stands for this many identical auctions (its own quantity), of which a buy takes
+          -- one: the rest are other lots at the same price (GC.SniperDecision._GearFlipLot).
+          listed = info.quantity,
           -- The lot's version (its link's bonus IDs, GC.ForeverGear.BonusKey), which a WoW: Forever
           -- "Under market" row of a piece of gear is priced for (ClickUp 1an60dzy9nt). nil while the
           -- link has not loaded.

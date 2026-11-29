@@ -1285,10 +1285,11 @@ function GC.SniperDecision._GearFlipLot(input)
   if flip.held then return refusal("demand_limit") end
   -- A piece SELL posts at `postUnit` does not sell while another lot of it is up for less: any lot
   -- but the one bought, of any version, under the floor or the buy line too, and the player's own.
+  -- The bought one's row may stand for several identical auctions (`listed`): the others count.
   for _, list in ipairs({ input.lots, type(input.ownLots) == "table" and input.ownLots or {} }) do
     for _, lot in ipairs(list) do
-      if positiveEntry(lot, "auctionID", "buyout") and lot.auctionID ~= picked.candidate.auctionID
-          and math.floor(lot.buyout / (lot.quantity or 1)) < flip.postUnit then
+      if positiveEntry(lot, "auctionID", "buyout") and math.floor(lot.buyout / (lot.quantity or 1)) < flip.postUnit
+          and (lot.auctionID ~= picked.candidate.auctionID or (isInteger(lot.listed) and lot.listed > 1)) then
         return refusal("cheaper_lots_up")
       end
     end

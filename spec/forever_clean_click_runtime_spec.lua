@@ -752,7 +752,7 @@ describe("Clean click ordering, driven end to end", function()
     local FOREVER_BOOK = { { unitPrice = 8, quantity = 5 }, { unitPrice = 9, quantity = 10 },
       { unitPrice = 12, quantity = 40 }, { unitPrice = 13, quantity = 100 } }
 
-    local function foreverCeiling(GC, itemID, ceilingUnit, exitUnit, kind)
+    local function foreverCeiling(GC, itemID, ceilingUnit, exitUnit, kind, flip)
       helper.loadModule("Core/ForeverDeals.lua", GC)
       -- Both logged: a Forever decision re-run inside a Buy click, ahead of its protected call,
       -- must fail assertCleanCall rather than pass unseen.
@@ -764,7 +764,8 @@ describe("Clean click ordering, driven end to end", function()
       GC.ForeverDeals.CeilingFor = function(id)
         record("ForeverDeals.CeilingFor")
         if id ~= itemID then return nil end
-        return { ceilingUnit = ceilingUnit, kind = kind or "vendor", exitUnit = exitUnit, minimumProfit = 20 }
+        return { ceilingUnit = ceilingUnit, kind = kind or "vendor", exitUnit = exitUnit, minimumProfit = 20,
+          flip = flip }
       end
       GC.ForeverDeals.Drop = function(id) GC._dropped = id end
       GC.ForeverDeals.Bought = function(id, qty) GC._bought = { id, qty } end
@@ -1200,6 +1201,24 @@ describe("Clean click ordering, driven end to end", function()
       assert.is_true(armAndClick(GC, foreverDeal(42, false), live))
       assertCleanCall("PlaceBid")
       assert.same({ { 5, 19 } }, bids)
+    end)
+
+    -- A gear flip's Check (GC.SniperDecision._GearFlipLot) reads the whole answer: the player's own
+    -- rows, which driver.itemLots leaves out, through driver.ownItemLots, and the other auctions a
+    -- row it would buy from stands for.
+    it("a gear flip's Check refuses on the player's own lot under its post, and on a row of two", function()
+      local GC = loadSniper()
+      GC.ForeverGearFlips = { Profit = function(post, unit, deposit) return math.floor(post * 95 / 100) - unit - deposit end }
+      foreverCeiling(GC, 42, 1400000, 1900000, "gearflip",
+        { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false })
+      local live = checkRows(GC, { { auctionID = 5, buyoutAmount = 1300000, quantity = 1 },
+        { auctionID = 6, buyoutAmount = 2000000, quantity = 1 } })
+      assert.same({ 5, {} }, { live.decision.candidate and live.decision.candidate.auctionID, live.decision.reasons })
+      live = checkRows(GC, { { auctionID = 5, buyoutAmount = 1300000, quantity = 1 },
+        { auctionID = 6, buyoutAmount = 1700000, quantity = 1, containsOwnerItem = true } })
+      assert.same({ "cheaper_lots_up" }, live.decision.reasons)
+      live = checkRows(GC, { { auctionID = 5, buyoutAmount = 1300000, quantity = 2 } })
+      assert.same({ "cheaper_lots_up" }, live.decision.reasons)
     end)
 
     it("PlaceBid never fires for a Forever row whose one item costs more than the vendor price", function()
