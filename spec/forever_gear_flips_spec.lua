@@ -286,9 +286,14 @@ describe("ForeverGearFlips", function()
       return p
     end
 
-    it("post a piece G lists at today's post, from its oldest open buy", function()
-      local p = position({ batches = { { acquiredAt = NOW - 2 * DAY, remainingQty = 1 },
-        { acquiredAt = NOW - 4 * DAY, remainingQty = 0 }, { acquiredAt = NOW - DAY, remainingQty = 1 } } })
+    it("are nil for a piece no gear flip row bought, whatever G lists and whenever it was bought", function()
+      local p = position({ batches = { { acquiredAt = NOW - 10 * DAY, remainingQty = 1 } } })
+      assert.is_nil(F.ForPosition(p, NOW))
+    end)
+
+    it("post a recorded piece at its post for 24 hours, from its buy", function()
+      F.Record(CHAR, 30001, 1900000, 5, NOW - 2 * DAY)
+      local p = position({ batches = { { acquiredAt = NOW - 9 * DAY, remainingQty = 1 } } })
       assert.same({ post = 1900000, holdDays = 5, at = NOW - 2 * DAY, days = 2, pastHold = false, durationIndex = 3 },
         F.ForPosition(p, NOW))
     end)
@@ -324,15 +329,10 @@ describe("ForeverGearFlips", function()
       end)
     end
 
-    it("say no days for a piece no buy of which is known, and never step it aside", function()
-      local flip = F.ForPosition(position(), NOW)
-      assert.is_nil(flip.at)
-      assert.is_nil(flip.days)
-      assert.is_false(flip.pastHold)
-    end)
-
-    it("are nil for an item G leaves out and nothing recorded, and for a commodity", function()
-      assert.is_nil(F.ForPosition(position({ itemID = 42 }), NOW))
+    it("are nil once the record has ended, and for a commodity", function()
+      F.Record(CHAR, 30001, 1900000, 5, NOW - 7 * DAY)
+      assert.is_nil(F.ForPosition(position(), NOW))
+      F.Record(CHAR, 30001, 1900000, 5, NOW)
       assert.is_nil(F.ForPosition(position({ positionKey = "commodity:30001" }), NOW))
     end)
   end)

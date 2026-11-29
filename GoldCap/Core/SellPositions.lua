@@ -679,27 +679,31 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
   end
 
   -- WoW: Forever's gear flips (`gearFlipFor`, Core/ForeverGearFlips.lua's ForPosition, which only
-  -- GoldCap_Camelot.toc loads): a piece goldcap.gg's gear flips buy, or one this character bought from
-  -- such a row, opens at the strategy's post price on the silver grid, as a followed group's rule
-  -- price does. The seller's default price, the step down and the 90%-of-median fallback above give
-  -- way to it, and a price the seller typed still wins (below). Mode "gearflip", which BuildPostPlan
-  -- lists at as it stands: no floor raise, no queue raise, and the posting queue holds it back for
-  -- no loss (GC.PostQueue). It goes up for 24 hours (`flipDurationIndex`, GC.Sell.PostDurationFor).
-  -- Once the piece has been held its hold, the strategy's price steps aside: it goes at the cheapest
-  -- other lot less one step of the grid (the UNDERCUT fill), at SELL's own price when no other lot is
-  -- up, at a loss if need be.
+  -- GoldCap_Camelot.toc loads): a piece this character bought from a gear flip row, and so has a
+  -- record of, is priced by the strategy, as a followed group's rule prices its items. Its price,
+  -- `flip.unit`, is the record's post on the silver grid; once the piece has been held its hold, the
+  -- cheapest other lot less one step of the grid (the UNDERCUT fill) when that is lower, at a loss
+  -- if need be, and still the post with no other lot up. The bags open at it in mode "gearflip",
+  -- which BuildPostPlan lists at as it stands (no floor raise, no queue raise): the seller's default
+  -- price, the step down and the 90%-of-median fallback above give way to it, a price the seller
+  -- typed still wins (below), and the posting queue holds it back for no loss (GC.PostQueue). It goes
+  -- up for 24 hours (`flipDurationIndex`, GC.Sell.PostDurationFor), and its lots up are weighed
+  -- against the same price (below). A piece with no record has no `flip` and is priced as any other.
   local flip = gearFlipFor and gearFlipFor(position, now) or nil
   position.gearFlip = flip
   position.flipDurationIndex = flip and flip.durationIndex or nil
-  if flip and positive(position.bagQty) then
-    local rec = type(position.postRecommendation) == "table" and position.postRecommendation or {}
-    local unit = flip.post
+  if flip then
+    flip.unit = flip.post
     if flip.pastHold then
       local under = GC.SellPositions.FillUnit("under", GC.SellPositions.CheapestCompetingUnit(levels), nil, commodity)
-      unit = under and GC.Flips.SilverUp(under, commodity) or positive(rec.unit) and rec.unit or flip.post
+      under = under and GC.Flips.SilverUp(under, commodity) or nil
+      if under and under < flip.unit then flip.unit = under end
     end
-    rec.unit, rec.mode, rec.belowCost, rec.defaultId = unit, "gearflip", false, nil
-    position.postRecommendation = rec
+    if positive(position.bagQty) then
+      local rec = type(position.postRecommendation) == "table" and position.postRecommendation or {}
+      rec.unit, rec.mode, rec.belowCost, rec.defaultId = flip.unit, "gearflip", false, nil
+      position.postRecommendation = rec
+    end
   end
 
   -- A price the seller typed replaces the recommendation EVERYWHERE it is read, not only at
@@ -744,7 +748,30 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
   -- the addon had put it. Lots with up to two hours of sales queued under them sold inside a day
   -- more often than lots at the cheapest ask (Core/Flips.lua's OVERCUT_ABSORB_HOURS).
   local forfeitOf = type(cancelForfeit) == "function" and cancelForfeit or function() return 0 end
-  if type(advice) == "table" and advice.action == "repost" and fresh then
+  if flip and position.listedQty > 0 then
+    -- A gear flip's lots are weighed against its own price (`flip.unit`, above), not the market's
+    -- advice: a lot at it or under it stands where POST would put it again, so it holds and its
+    -- cancel is not worth it; a lot over it is worth its cancel when the drop to that price, times
+    -- its units, is more than the cancel loses. Within the hold that price is the post, so nothing
+    -- SELL put up is pulled; past it, the step under the cheapest other lot, so CANCEL pulls a lot
+    -- over that. Never a raise, and no alarm for a lot far under its value: the strategy prices it.
+    local worthAny = false
+    for _, ownedLot in ipairs(position.ownedLots) do
+      ownedLot.urgentWorth, ownedLot.raisePct = false, nil
+      if ownedLot.unitPrice > flip.unit then
+        local gain = valueFor(ownedLot.quantity, ownedLot.unitPrice - flip.unit)
+        local forfeit = forfeitOf(ownedLot)
+        ownedLot.cancelForfeit = exact(forfeit) and forfeit or nil
+        ownedLot.cancelWorth = gain ~= nil and ownedLot.cancelForfeit ~= nil and gain > ownedLot.cancelForfeit
+        worthAny = worthAny or ownedLot.cancelWorth
+      else
+        ownedLot.cancelWorth = false
+      end
+    end
+    local rec = { unit = flip.unit, mode = "gearflip" }
+    position.recommendation = worthAny and { action = "repost", rec = rec } or { action = "hold", rec = rec }
+    position.facts.underpriced, position.underpricedUnit = false, nil
+  elseif type(advice) == "table" and advice.action == "repost" and fresh then
     local relist = type(advice.rec) == "table" and positive(advice.rec.unit) and advice.rec.unit
       or GC.Flips.SilverDown(fresh, commodity)
     -- ...or the price POST would relist those units at, when that is higher (review of 2026-11-09,
@@ -782,7 +809,7 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
   -- urgent weighing uses the price the weighing above does, `weighedUnit`; a raise follows the
   -- market alone (`fresh`, on the grid the relist sits at): a typed or default post price is the
   -- player's own ask, no reason to cancel.
-  if type(cancelForfeit) == "function" and fresh then
+  if type(cancelForfeit) == "function" and fresh and not flip then
     local top = GC.Flips.SilverDown(weighedUnit, commodity)
     local raiseTop = GC.Flips.SilverDown(fresh, commodity)
     for _, ownedLot in ipairs(position.ownedLots) do

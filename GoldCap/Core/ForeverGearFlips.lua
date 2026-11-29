@@ -10,7 +10,8 @@ local _, GC = ...
 --   * the screen of the gear loop's browse (UI/SniperGearLoop_Camelot.lua's marketFor, Sighting);
 --   * what the Items board's row and its Check make (Profit, on a 24-hour post's deposit);
 --   * the record of the piece a character bought from such a row, and whether a piece is held;
---   * SELL's price, duration and days held for the piece (ForPosition, Core/SellPositions.lua).
+--   * SELL's price, duration and days held for a recorded piece (ForPosition, Core/SellPositions.lua):
+--     a piece with no record is SELL's as any other.
 --
 -- Saved in GoldCapDB.foreverGearFlips, reached through GC.ForeverScan.Root() and created on the
 -- first write (no DEFAULTS entry, no Init), so a retail save never gains the key:
@@ -279,32 +280,16 @@ function M.Sighting(itemID, unit, now)
     deposit = M.Deposit(M.VendorUnit(itemID)), holdDays = rule.holdDays }
 end
 
--- The oldest buy of a position's stock still open, from its acquisition batches.
-local function oldestOpen(batches)
-  local oldest
-  for _, batch in ipairs(type(batches) == "table" and batches or {}) do
-    if type(batch) == "table" and (tonumber(batch.remainingQty) or 0) > 0 and finite(batch.acquiredAt)
-        and (not oldest or batch.acquiredAt < oldest) then
-      oldest = batch.acquiredAt
-    end
-  end
-  return oldest
-end
-
 --- SELL's gear flip for a position (Core/SellPositions.lua's decoratePosition, handed it by
---- Services/Sell/Compose.lua): nil unless G lists the item today or this character has a live record
---- of it. { post, holdDays, at, days, pastHold, durationIndex }: `post` on the silver grid, the
---- record's (its buy day's) else today's; `at` the record's buy, else the oldest open buy SELL knows,
---- else nil, and then no days are said and the piece never steps aside for the market.
+--- Services/Sell/Compose.lua): nil unless this character has a live record of the item, bought from
+--- a gear flip row. { post, holdDays, at, days, pastHold, durationIndex }, all the record's: its
+--- buy day's post on the silver grid, its hold, its buy and the whole days since.
 function M.ForPosition(position, now)
   if type(position) ~= "table" or not whole(position.itemID) or not finite(now) then return nil end
   if type(position.positionKey) == "string" and position.positionKey:find("^commodity:") then return nil end
   local rec = M.Live(M.Char(), position.itemID, now)
-  local rule = not rec and M.Rule(position.itemID) or nil
-  if not (rec or rule) then return nil end
-  local from = rec or rule
-  local at = rec and rec.at or oldestOpen(position.batches)
-  local held = at and math.max(0, now - at) or nil
-  return { post = from.post, holdDays = from.holdDays, at = at, days = held and math.floor(held / M.DAY) or nil,
-    pastHold = held ~= nil and held >= from.holdDays * M.DAY, durationIndex = M.DURATION_INDEX }
+  if not rec then return nil end
+  local held = math.max(0, now - rec.at)
+  return { post = rec.post, holdDays = rec.holdDays, at = rec.at, days = math.floor(held / M.DAY),
+    pastHold = held >= rec.holdDays * M.DAY, durationIndex = M.DURATION_INDEX }
 end
