@@ -9,8 +9,9 @@ local _, GC = ...
 -- armor are browsed whole, round after round. A key listed under what a vendor pays becomes a row
 -- of the Items board at once (GC.ForeverDeals.Live) and is given a live Check on the next turn,
 -- by the key the round saw it under. So does a key far under what its own version sells for on the
--- house (GC.ForeverDeals.LiveMarket, ClickUp 1an60dzy9nt). It buys nothing: a purchase is the
--- player's click in the buy window, as for every other row.
+-- house (GC.ForeverDeals.LiveMarket, ClickUp 1an60dzy9nt), and a key of a piece goldcap.gg's gear
+-- flips buy, in their window (GC.ForeverDeals.LiveGearFlip, Core/ForeverGearFlips.lua). It buys
+-- nothing: a purchase is the player's click in the buy window, as for every other row.
 --
 -- One browse list serves everybody, so the loop keeps to the arbiter's rules:
 --   * it sends only in a turn GC.Sniper.OnThrottleReady hands it, one message a turn, in the
@@ -54,6 +55,19 @@ local refs = {}
 G.unread = 0
 local function marketFor(itemID, key, unit)
   local IM, D = GC.ForeverItemMarket, GC.Data
+  -- goldcap.gg's gear flips (GCF1's G, Core/ForeverGearFlips.lua) first, by their own window, before
+  -- anything is read of versions: whatever the key's suffix, and whether or not the payload tells
+  -- versions apart. While a piece of the item is held the screen ends here: no second piece, and no
+  -- "Under market" row of it either.
+  local F = GC.ForeverGearFlips
+  if F then
+    local flip = F.Sighting(itemID, unit, time())
+    if flip == false then return nil end
+    if flip then
+      flip.key = { itemLevel = key.itemLevel or 0, itemSuffix = key.itemSuffix or 0 }
+      return flip
+    end
+  end
   if not (IM and D and D.ForeverVersionsKnown and D.ForeverVersionsKnown()) then return nil end
   local rule = IM.C.GEAR
   local version
@@ -93,10 +107,13 @@ local rounds = Loop.New({
 G.rounds = rounds
 
 -- An item's keys, left where a browse by its name leaves them (GC.Sniper._named). An "Under market"
--- row is priced for one version, so its Check searches that version's key alone.
+-- row is priced for one version, so its Check searches that version's key alone; a gear flip's row
+-- searches the key the round saw its lot under, which a cheaper key of the item under the floor
+-- would otherwise take from it.
 local function nameFrom(itemID, variants)
   local row = GC.ForeverDeals.LiveRow(itemID)
-  if row and row.forever == "market" and row.keySuffix ~= nil and type(variants) == "table" then
+  if row and (row.forever == "market" or row.forever == "gearflip") and row.keySuffix ~= nil
+      and type(variants) == "table" then
     local only = {}
     for i = 1, #variants do
       local v = variants[i]
@@ -144,12 +161,20 @@ local function askAbout(list)
   end
 end
 
--- A key far under what its version sells for goes to the board as an "Under market" row.
+-- A key far under what its version sells for goes to the board as an "Under market" row, and a key
+-- in the gear flips' window as a gear flip row.
 local function takeMarket(m, settled)
-  if GC.ForeverDeals.LiveMarket(m.itemID, m.unit, m.qty, m.market, time(), settled) ~= "new" then return false end
+  local flip = m.market.kind == "gearflip"
+  local live = flip and GC.ForeverDeals.LiveGearFlip or GC.ForeverDeals.LiveMarket
+  if live(m.itemID, m.unit, m.qty, m.market, time(), settled) ~= "new" then return false end
   rounds:Push(m.itemID, m.unit, GetTime())
-  trace(("gear: %s at %d, median %d (version %s)"):format(Loop.KeyText(m.key), m.unit, m.market.ref.ref,
-    tostring(m.market.version)))
+  if flip then
+    trace(("gear: %s at %d, gear flip up to %d, usual %d"):format(Loop.KeyText(m.key), m.unit, m.market.buy,
+      m.market.usual))
+  else
+    trace(("gear: %s at %d, median %d (version %s)"):format(Loop.KeyText(m.key), m.unit, m.market.ref.ref,
+      tostring(m.market.version)))
+  end
   return true
 end
 
@@ -182,8 +207,8 @@ local function endRound()
   G.lastRound = figures.seconds -- DEALS' AUTO readout
   refs = {}
   -- Every key of each item is read now: its row settles on the sighting that makes most -- the
-  -- cheapest key under the vendor price, or a key far under its version's median -- and a row of
-  -- an item the round saw neither way is of a lot that is gone.
+  -- cheapest key under the vendor price, a key far under its version's median, or a key in the gear
+  -- flips' window -- and a row of an item the round saw none of these ways is of a lot that is gone.
   local fresh, seen = false, {}
   for itemID in pairs(figures.under) do seen[itemID] = true end
   for itemID in pairs(figures.market or {}) do seen[itemID] = true end
@@ -196,7 +221,8 @@ local function endRound()
     if best then sightings[1] = { unit = best.floor, qty = best.qty, vendor = best.vendor } end
     local market = figures.market and figures.market[itemID] or {}
     for i = 1, #market do
-      sightings[#sightings + 1] = { kind = "market", unit = market[i].floor, qty = market[i].qty, info = market[i].market }
+      sightings[#sightings + 1] = { kind = market[i].market.kind or "market", unit = market[i].floor,
+        qty = market[i].qty, info = market[i].market }
     end
     if GC.ForeverDeals.LiveBest(itemID, sightings, time()) == "new" then
       local row = GC.ForeverDeals.LiveRow(itemID)

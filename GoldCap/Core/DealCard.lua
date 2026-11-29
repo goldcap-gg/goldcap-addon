@@ -319,7 +319,7 @@ end
 -- The caps word of each CheckVerdict tone, for the label over the hero.
 -- @localised-keys
 DC.TONE_CAPS = {
-  refuse = "WON'T BUY", clear = "SAFE", vendor = "SAFE", market = "SAFE", adjust = "BUY LESS",
+  refuse = "WON'T BUY", clear = "SAFE", vendor = "SAFE", market = "SAFE", gearflip = "SAFE", adjust = "BUY LESS",
   unverified = "YOUR CALL", cap = "YOUR PRICE", gold = "NEEDS GOLD",
 }
 

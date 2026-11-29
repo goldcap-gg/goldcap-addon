@@ -1506,7 +1506,7 @@ local function setRowDeal(row, deal)
     -- A row of an item in a group the player follows says so (GC.Sniper._GroupNote has the rest);
     -- its kind is in the tooltip.
     chip = deal.capFollowed and GC.L["GROUP"] or GC.Sniper._ForeverLabel(deal.forever)
-    verdictColor = deal.forever == "market" and Theme.color.gold or Theme.color.green
+    verdictColor = (deal.forever == "market" or deal.forever == "gearflip") and Theme.color.gold or Theme.color.green
   end
   row.tierChip:SetLabel(chip, verdictColor)
 
@@ -3100,6 +3100,8 @@ function GC.Sniper._DecideCeilingLot(itemID, lots)
     input.refUnit, input.depositUnit, input.version = ceiling.refUnit, ceiling.depositUnit, ceiling.version
     input.room, input.perDay = GC.ForeverDeals.Room(itemID, ceiling.perDay), ceiling.perDay
   end
+  -- A gear flip's window, post and whether a piece is held (Core/ForeverGearFlips.lua).
+  input.flip = ceiling.flip
   return GC.SniperDecision.EvaluateCeilingLot(input)
 end
 
@@ -3113,6 +3115,11 @@ end
 
 -- What the buy window says once a Forever row's Check armed Buy.
 function GC.Sniper._ForeverArmText(decision, deal)
+  -- A gear flip (Core/ForeverGearFlips.lua): SELL posts it at the strategy's price.
+  if decision and decision.forever == "gearflip" then
+    return (GC.L["under its usual price, SELL posts it at %s. Click Buy to purchase"]):format(
+      GC.Util.FormatMoney(decision.exitUnit or 0))
+  end
   if decision and decision.forever == "market" then
     -- A row measured against what the house sold knows how fast it goes (ClickUp 869fpab6a).
     local perDay = deal and GC.Sniper._PerDayText(deal.soldPerDay)
@@ -5887,7 +5894,7 @@ local function drawVerdict(deal, decision, market)
   local accent = Theme.color.green
   if tone == "refuse" then accent = Theme.color.red
   elseif tone == "adjust" or tone == "unverified" or tone == "cap" or tone == "gold"
-      or tone == "market" then
+      or tone == "market" or tone == "gearflip" then
     accent = Theme.color.gold
   end
 
@@ -5926,8 +5933,8 @@ local function drawVerdict(deal, decision, market)
     local up = hero.copper >= 0
     figure = (up and "+" or "") .. displayDecisionAmount(hero.copper)
     figureColor = hero.refused and Theme.color.fgDim or up and Theme.color.green or Theme.color.red
-    local key = hero.forever ~= "market" and "vendor" or hero.refSource == "sold" and "market_sold"
-      or hero.refSource == "crowd" and "market_crowd" or "market"
+    local key = hero.forever == "gearflip" and "gearflip" or hero.forever ~= "market" and "vendor"
+      or hero.refSource == "sold" and "market_sold" or hero.refSource == "crowd" and "market_crowd" or "market"
     -- A row measured against a followed group's usual price has no AH value to name either.
     caption = (hero.refused or hero.liveExit or hero.refSource == "group") and ""
       or (GC.L[CV.HERO_CAPTION[key]]):format(displayDecisionAmount(hero.ref),
@@ -7142,9 +7149,10 @@ function GC.Sniper._CapArmText(decision)
 end
 
 -- WoW: Forever rows (Core/ForeverDeals.lua): the kind, and the whole sentence for the tooltip. `kind` is "vendor" (under what a vendor pays: exact profit) or "market"
--- (far under the scan's AH value: a resale nobody has measured the speed of).
+-- (far under the scan's AH value: a resale nobody has measured the speed of), or "gearflip" (a piece
+-- goldcap.gg's gear flips buy under its usual price, Core/ForeverGearFlips.lua), under market too.
 function GC.Sniper._ForeverLabel(kind)
-  return kind == "market" and GC.L["Under market"] or GC.L["Below vendor"]
+  return (kind == "market" or kind == "gearflip") and GC.L["Under market"] or GC.L["Below vendor"]
 end
 
 -- The row tooltip's one Forever line: what to buy at and against what, left, and what the buy
@@ -7153,18 +7161,20 @@ end
 -- still carries the sentence. A market deal's profit is an estimate, so it reads "~+".
 function GC.Sniper._ForeverTipLine(deal)
   if not (deal and deal.forever and deal.ceiling and deal.refUnit) then return nil end
-  local text = deal.forever == "market"
-    and GC.L["buy at %s or less, AH value %s"] or GC.L["buy at %s or less, vendor pays %s"]
+  local text = deal.forever == "gearflip" and GC.L["buy at %s or less, usual price %s"]
+    or deal.forever == "market" and GC.L["buy at %s or less, AH value %s"] or GC.L["buy at %s or less, vendor pays %s"]
   local left = text:format(GC.Util.FormatMoney(deal.ceiling), GC.Util.FormatMoney(deal.refUnit))
   local right
   if type(deal.estProfit) == "number" and deal.estProfit > 0 then
-    right = (deal.forever == "market" and "~+" or "+") .. GC.Util.FormatMoney(deal.estProfit)
+    right = (deal.forever ~= "vendor" and "~+" or "+") .. GC.Util.FormatMoney(deal.estProfit)
   end
   return left, right
 end
 
 function GC.Sniper._ForeverNote(kind, ceiling, ref, profit)
-  local text = kind == "market"
+  local text = kind == "gearflip"
+    and GC.L["Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."]
+    or kind == "market"
     and GC.L["Buy at or under %s: the AH value, what the cheapest tenth of the units listed ask, is %s. Resale speed is unknown, so this is riskier than a vendor deal. This buy makes about %s after the 5%% cut and the deposit."]
     or GC.L["Buy at or under %s: a vendor pays %s each. This buy makes %s."]
   return text:format(GC.Util.FormatMoney(ceiling), GC.Util.FormatMoney(ref), GC.Util.FormatMoney(profit or 0))

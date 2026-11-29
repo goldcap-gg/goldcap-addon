@@ -81,6 +81,9 @@ local C = {
   -- A market row's resale is a bet, so less than a vendor row's half -- but 5% left a new
   -- character's wallet buying nothing at all ("needs 2g" on a 10s lot; owner, 2026-11-06).
   MARKET_CAPITAL_SHARE = 0.25,
+  -- A gear flip (Core/ForeverGearFlips.lua) buys one piece whose resale goldcap.gg's strategy
+  -- measured, and a blue or purple piece costs more than a quarter of most wallets: the whole one.
+  GEARFLIP_CAPITAL_SHARE = 1.0,
   -- A live row (below) whose Check found the lot gone is not put back at that price for this long.
   LIVE_REFUSED_SECONDS = 120,
 }
@@ -670,7 +673,29 @@ end
 -- Kind "market" (ClickUp 1an60dzy9nt, GC.ForeverDeals.LiveMarket): the lot far under what its
 -- version sells for, an "Under market" lead priced as the fold's item rows are (itemUnderMarket),
 -- resold at 90% of the version's median with no lot after it known yet: its Check reads them.
+--
+-- Kind "gearflip" (GC.ForeverDeals.LiveGearFlip, Core/ForeverGearFlips.lua): a piece goldcap.gg's
+-- gear flips buy, at or under the buy line and at or over 5% of the usual price, any version. Its
+-- own lead, by none of a market row's rules (sales a week, the 10g reference, the 40% share, the
+-- 90% exit): what it makes is the strategy's post after the 5% cut, less the lot and one 24-hour
+-- deposit. No row while a piece is held, asked again at every build.
 function GC.ForeverDeals._LiveRow(itemID, l, admit)
+  if l.kind == "gearflip" then
+    local F = GC.ForeverGearFlips
+    if not F then return nil end
+    local read = GC.ForeverValue and GC.ForeverValue.CachedQuality
+    if not GC.DealMath.QualityAdmits({ itemID = itemID }, read and read(itemID) or nil, admit) then return nil end
+    if F.HeldNow(itemID) then return nil end
+    local profit = F.Profit(l.post, l.unit, l.deposit)
+    if profit <= 0 or not GC.DealMath.BoardAdmits({ itemID = itemID, estProfit = profit }, admit) then return nil end
+    local row = lead(itemID, { ladder = { { l.unit, 1 } }, qty = l.qty }, "gearflip", l.buy, l.usual, 1, l.unit, profit)
+    row.floorUnit, row.postUnit, row.exitUnit, row.depositUnit = l.floor, l.post, l.post, l.deposit
+    row.holdDays, row.maxUnits = l.holdDays, 1
+    -- The key its Check searches: the one the round saw the lot under (UI/SniperGearLoop_Camelot.lua's nameFrom).
+    row.keyLevel, row.keySuffix = l.keyLevel, l.keySuffix
+    row.isCommodity, row.board, row.live = false, "items", true
+    return row
+  end
   if l.kind == "market" then
     local IM = GC.ForeverItemMarket
     if not IM then return nil end
@@ -1128,6 +1153,12 @@ function GC.ForeverDeals.CeilingFor(itemID)
   local out = { ceilingUnit = row.ceiling, kind = row.forever, exitUnit = row.refUnit,
     depositUnit = row.depositUnit, minimumProfit = GC.ForeverDeals.MinimumProfit(settings),
     maxUnits = maxUnits }
+  -- A gear flip (Core/ForeverGearFlips.lua): the window's floor, the post and its 24-hour deposit,
+  -- the usual price, and whether a piece is held, read now, so a buy a moment ago counts.
+  if row.forever == "gearflip" and GC.ForeverGearFlips then
+    out.flip = { floorUnit = row.floorUnit, postUnit = row.postUnit, refUnit = row.refUnit,
+      depositUnit = row.depositUnit, held = GC.ForeverGearFlips.HeldNow(itemID) }
+  end
   -- An item under what it sells for (ClickUp 1an60dzy9nt): the median the Check sells against,
   -- the version it was priced for (gear), and its sales a day, which the room is worked out from.
   if row.item then
@@ -1226,8 +1257,34 @@ function GC.ForeverDeals.LiveMarket(itemID, unit, qty, info, now, settled)
     sig = "m" .. info.ref.ref .. ":" .. tostring(info.version) }, now, settled)
 end
 
+-- A gear flip sighting (Core/ForeverGearFlips.lua's Sighting, with the key it was seen under) at
+-- `unit` as a live row's sighting, or nil when its figures are not whole or the lot is outside the
+-- window.
+local function gearFlipAnswer(unit, qty, info)
+  local function count(n) return type(n) == "number" and n > 0 and n == math.floor(n) end
+  if not (count(unit) and count(qty) and type(info) == "table" and count(info.usual) and count(info.buy)
+      and count(info.floor) and count(info.post) and type(info.deposit) == "number" and info.deposit >= 0
+      and unit >= info.floor and unit <= info.buy) then
+    return nil
+  end
+  local key = type(info.key) == "table" and info.key or {}
+  return { kind = "gearflip", unit = unit, qty = qty, usual = info.usual, buy = info.buy, floor = info.floor,
+    post = info.post, deposit = info.deposit, holdDays = info.holdDays, keyLevel = key.itemLevel,
+    keySuffix = key.itemSuffix, sig = "g" .. info.post .. ":" .. info.buy }
+end
+
+-- A key the gear loop saw in the window of goldcap.gg's gear flips (Core/ForeverGearFlips.lua):
+-- `info` is Sighting's answer with the key, { itemLevel, itemSuffix }. Answers as Live does.
+function GC.ForeverDeals.LiveGearFlip(itemID, unit, qty, info, now, settled)
+  if not currentFold() then return nil end
+  local answer = gearFlipAnswer(unit, qty, info)
+  if not answer then return nil end
+  return liveTake(itemID, answer, now, settled)
+end
+
 -- A round read every key: of the item's sightings -- { unit, qty, vendor } under a vendor price,
--- { kind = "market", unit, qty, info } under its version's median (LiveMarket's `info`) -- the
+-- { kind = "market", unit, qty, info } under its version's median (LiveMarket's `info`),
+-- { kind = "gearflip", unit, qty, info } in the window of the gear flips (LiveGearFlip's) -- the
 -- one whose row makes the most is the item's row, whatever showed before. Answers as Live does.
 function GC.ForeverDeals.LiveBest(itemID, sightings, now)
   local best, bestProfit
@@ -1240,6 +1297,8 @@ function GC.ForeverDeals.LiveBest(itemID, sightings, now)
       answer = type(s.info) == "table" and type(s.info.ref) == "table" and { kind = "market", unit = s.unit, qty = s.qty,
         ref = s.info.ref, version = s.info.version, vendor = s.info.vendor, keyLevel = key.itemLevel,
         keySuffix = key.itemSuffix, sig = "m" .. tostring(s.info.ref.ref) .. ":" .. tostring(s.info.version) } or nil
+    elseif s.kind == "gearflip" then
+      answer = gearFlipAnswer(s.unit, s.qty, s.info)
     elseif type(s.vendor) == "number" and type(s.unit) == "number" and s.unit < s.vendor then
       answer = { unit = s.unit, qty = s.qty, vendor = s.vendor, sig = "v" .. s.vendor }
     end
@@ -1285,11 +1344,12 @@ end
 -- or the player's own share where that is the larger. Only the default itself used to qualify,
 -- so a player who RAISED the share to 10% got 10%, less than the default gives (review,
 -- 2026-11-06). A player who lowered it keeps their own value. Max units per buy (maxQuantity) is
--- untouched for both kinds.
+-- untouched for both kinds. A "gearflip" row, the same way, may spend the whole wallet.
 function GC.ForeverDeals.BuyLimits(config, walletCopper, kind)
   local limits = GC.SniperDecision.BuyLimits(config, walletCopper)
   if not limits then return nil end
-  local wide = kind == "vendor" and C.VENDOR_CAPITAL_SHARE or kind == "market" and C.MARKET_CAPITAL_SHARE or nil
+  local wide = kind == "vendor" and C.VENDOR_CAPITAL_SHARE or kind == "market" and C.MARKET_CAPITAL_SHARE
+    or kind == "gearflip" and C.GEARFLIP_CAPITAL_SHARE or nil
   if wide and limits.share >= C.RETAIL_DEFAULT_CAPITAL_SHARE and wide > limits.share then
     return { maxQuantity = limits.maxQuantity, budget = math.floor(walletCopper * wide), share = wide }
   end

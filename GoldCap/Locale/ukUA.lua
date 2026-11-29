@@ -2371,4 +2371,11 @@ GC.Locales.ukUA = {
     "Не призначена",
   ["Change them in the game's Key Bindings, in the GoldCap section."] =
     "Змінити їх можна в призначенні клавіш гри, у розділі GoldCap.",
+  ["under its usual price, SELL posts it at %s. Click Buy to purchase"] =
+    "нижче за звичайну ціну, SELL виставить за %s. Натисніть «Купити»",
+  ["buy at %s or less, usual price %s"] = "купувати до %s, звичайна ціна %s",
+  ["Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "Купити за %s або менше: перепродаж спорядження goldcap.gg купує цю річ нижче за її звичайну ціну %s, по одній за раз, а SELL виставляє її на 24 години. Ця покупка приносить приблизно %s після комісії 5%% і застави.",
+  ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
+    "виставляється в SELL за %s на 24 години, мінус 5%% комісії та застава",
 }

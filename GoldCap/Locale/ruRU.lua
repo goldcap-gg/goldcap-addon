@@ -2368,4 +2368,11 @@ GC.Locales.ruRU = {
     "Не назначена",
   ["Change them in the game's Key Bindings, in the GoldCap section."] =
     "Изменить их можно в назначении клавиш игры, в разделе GoldCap.",
+  ["under its usual price, SELL posts it at %s. Click Buy to purchase"] =
+    "ниже обычной цены, SELL выставит за %s. Нажмите «Купить»",
+  ["buy at %s or less, usual price %s"] = "покупать до %s, обычная цена %s",
+  ["Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "Купить за %s или меньше: перепродажа снаряжения goldcap.gg покупает эту вещь ниже её обычной цены %s, по одной за раз, а SELL выставляет её на 24 часа. Эта покупка приносит примерно %s после комиссии 5%% и залога.",
+  ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
+    "выставляется в SELL за %s на 24 часа, за вычетом 5%% комиссии и залога",
 }

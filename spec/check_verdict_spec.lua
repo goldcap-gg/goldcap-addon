@@ -612,8 +612,27 @@ describe("CheckVerdict", function()
       assert.equal("unverified", GC.CheckVerdict.Build(vendorLot(), scanMarket, {}).tone)
     end)
 
+    -- A piece goldcap.gg's gear flips buy (Core/ForeverGearFlips.lua): resold at the strategy's post,
+    -- under its usual price by design, so the caption stands; never a vendor's sure profit.
+    it("says a gear flip in its own words: posted on SELL for 24 hours, after the cut and the deposit", function()
+      local lot = vendorLot()
+      lot.forever, lot.ceiling, lot.exitUnit, lot.refUnit, lot.reference = "gearflip", 1400000, 1900000, 2000000, 2000000
+      lot.entryTotal, lot.entryUnitDisplay, lot.unit, lot.stressProfit = 1300000, 1300000, 1300000, 503803
+      local v = GC.CheckVerdict.Build(lot, scanMarket, { forever = "gearflip" })
+      assert.equal("gearflip", v.tone)
+      assert.is_true(v.actionable)
+      assert.same({ kind = "forever", forever = "gearflip", copper = 503803, ref = 1900000 }, v.hero)
+      assert.equal("Under market", GC.CheckVerdict.TONE_WORD.gearflip)
+      assert.equal(GC.CheckVerdict.TONE_SENTENCE.market, GC.CheckVerdict.TONE_SENTENCE.gearflip)
+      local caption = GC.CheckVerdict.HERO_CAPTION.gearflip
+      assert.is_truthy(caption:find("24 hours", 1, true))
+      assert.is_nil(caption:find("vendor", 1, true))
+      assert.equal(1300000, factById(v, "youPay").copper)
+      assert.equal(1803803, factById(v, "youGet").copper)
+    end)
+
     it("has its words in every table the panel reads", function()
-      for _, kind in ipairs({ "vendor", "market" }) do
+      for _, kind in ipairs({ "vendor", "market", "gearflip" }) do
         assert.is_string(GC.CheckVerdict.TONE_WORD[kind])
         assert.is_string(GC.CheckVerdict.TONE_SENTENCE[kind])
         assert.is_string(GC.CheckVerdict.HERO_CAPTION[kind])

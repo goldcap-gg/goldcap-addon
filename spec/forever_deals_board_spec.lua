@@ -370,6 +370,31 @@ describe("WoW: Forever", function()
     assert.equal("Under market", row.tierChip.label)
   end)
 
+  -- A piece goldcap.gg's gear flips buy (Core/ForeverGearFlips.lua): under market, never a vendor's
+  -- sure profit, and measured against its usual price, which SELL posts it under.
+  it("names a gear flip under market everywhere, and never in a vendor's words", function()
+    local api = loadSniper()
+    local S = api.GC.Sniper
+    local setRowDeal = upvalue(api.refreshRows, "setRowDeal")
+    local verdicts = upvalue(upvalue(setRowDeal, "verdictFor"), "verdicts")
+    local row = fakeRow()
+    verdicts[30001] = { unitPrice = 8, at = 100, buyable = false, unverified = true, status = "WATCH" }
+    setRowDeal(row, foreverRow(30001, "items", "gearflip"))
+    assert.equal("Under market", row.tierChip.label)
+    assert.equal("Under market", S._ForeverLabel("gearflip"))
+    local left, right = S._ForeverTipLine({ forever = "gearflip", ceiling = 70, refUnit = 100, estProfit = 15 })
+    assert.equal("buy at 70c or less, usual price 100c", left)
+    assert.equal("~+15c", right)
+    local note = S._ForeverNote("gearflip", 70, 100, 15)
+    assert.equal("Buy at or under 70c: goldcap.gg's gear flips buy this piece under its usual price of 100c, one at "
+      .. "a time, and SELL posts it for 24 hours. This buy makes about 15c after the 5% cut and the deposit.", note)
+    assert.equal("under its usual price, SELL posts it at 95c. Click Buy to purchase",
+      S._ForeverArmText({ forever = "gearflip", exitUnit = 95 }))
+    for _, text in ipairs({ left, note, S._ForeverArmText({ forever = "gearflip", exitUnit = 95 }) }) do
+      assert.is_nil(text:find("vendor", 1, true), text)
+    end
+  end)
+
   it("still says SAFE on a retail row", function()
     local api = loadSniper()
     local setRowDeal = upvalue(api.refreshRows, "setRowDeal")

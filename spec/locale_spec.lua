@@ -229,6 +229,25 @@ describe("locale layer", function()
     end
   end)
 
+  -- goldcap.gg's gear flips on WoW: Forever (Core/ForeverGearFlips.lua): every key they added.
+  it("carries the gear flips keys in all twelve languages", function()
+    local keys = {
+      "under its usual price, SELL posts it at %s. Click Buy to purchase",
+      "buy at %s or less, usual price %s",
+      "Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit.",
+      "posted at %s on SELL for 24 hours, after the 5%% cut and the deposit",
+    }
+    for _, code in ipairs(helper.localeCodes()) do
+      local loc = helper.loadModule("Locale/Core.lua")
+      helper.loadModule("Locale/" .. code .. ".lua", loc)
+      for _, key in ipairs(keys) do
+        local text = loc.Locales[code][key]
+        assert.is_string(text, code .. " lacks: " .. key)
+        assert.is_nil(text:find("\226\128[\147\148\166]"), code .. " has a long dash or an ellipsis: " .. text)
+      end
+    end
+  end)
+
   -- Plan 3e (Road to 40, AH Upgrade Finder, loot recorder): every key it added, in every file.
   it("carries the plan 3e keys in all twelve languages", function()
     local keys = {

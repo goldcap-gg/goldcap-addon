@@ -2307,4 +2307,11 @@ GC.Locales.deDE = {
     "Nicht belegt",
   ["Change them in the game's Key Bindings, in the GoldCap section."] =
     "Ändern kannst du sie in der Tastaturbelegung des Spiels, im Abschnitt GoldCap.",
+  ["under its usual price, SELL posts it at %s. Click Buy to purchase"] =
+    "unter dem üblichen Preis, SELL stellt ihn für %s ein. Kaufen klicken zum Kaufen",
+  ["buy at %s or less, usual price %s"] = "kaufen bis %s, üblicher Preis %s",
+  ["Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "Kaufe für %s oder weniger: Die Ausrüstungs-Flips von goldcap.gg kaufen dieses Teil unter seinem üblichen Preis von %s, eins nach dem anderen, und SELL stellt es für 24 Stunden ein. Dieser Kauf bringt etwa %s nach 5%% Provision und Gebühr.",
+  ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
+    "in SELL für %s eingestellt, 24 Stunden, abzgl. 5%% Provision und Gebühr",
 }

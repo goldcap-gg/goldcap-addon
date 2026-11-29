@@ -1177,9 +1177,11 @@ end
 -- lot IS the purchase -- its auctionID and exact buyout -- and the shape is the one
 -- onDialogPrimaryClick buys a lot on: WATCH plus a candidate. Kind "vendor": the vendor's price
 -- for the lot is exact. Kind "market" (ClickUp 1an60dzy9nt): an item far under what it, or its
--- version, sold for on the house -- marketLot below.
+-- version, sold for on the house -- marketLot below. Kind "gearflip": a piece goldcap.gg's gear
+-- flips buy (Core/ForeverGearFlips.lua), gearFlipLot below.
 function GC.SniperDecision.EvaluateCeilingLot(input)
   if type(input) == "table" and input.kind == "market" then return GC.SniperDecision._MarketLot(input) end
+  if type(input) == "table" and input.kind == "gearflip" then return GC.SniperDecision._GearFlipLot(input) end
   if type(input) ~= "table" or input.kind ~= "vendor"
       or not isInteger(input.ceilingUnit) or input.ceilingUnit <= 0
       or not isInteger(input.exitUnit) or input.exitUnit <= 0
@@ -1251,6 +1253,41 @@ function GC.SniperDecision._MarketLot(input)
     entryUnitDisplay = picked.entryUnitDisplay, unit = picked.unit, ceiling = input.ceilingUnit,
     forever = "market", exitUnit = plan.exit, refUnit = input.refUnit, stressProfit = plan.firstProfit,
     estProfit = plan.firstProfit, reference = input.refUnit, perDay = input.perDay,
+  }
+end
+
+-- Kind "gearflip" of EvaluateCeilingLot (Core/ForeverGearFlips.lua, GCF1's G): one piece, the
+-- cheapest lot of any version at or under the buy line (`ceilingUnit`) and at or over the floor, 5%
+-- of the usual price. `flip`, from GC.ForeverDeals.CeilingFor: { floorUnit, postUnit, refUnit (the
+-- usual price), depositUnit (one 24-hour post's), held }. No lot in the window is price_rose, a
+-- piece the character holds already is demand_limit, and a post at `postUnit` that makes less than
+-- the minimum after the 5% cut, the lot and the deposit is profit_below_minimum.
+function GC.SniperDecision._GearFlipLot(input)
+  local F, flip = GC.ForeverGearFlips, input.flip
+  if not F or type(flip) ~= "table" or not isInteger(input.ceilingUnit) or input.ceilingUnit <= 0
+      or not isInteger(flip.floorUnit) or not isInteger(flip.postUnit) or flip.postUnit <= 0
+      or not isInteger(flip.refUnit) or not isInteger(flip.depositUnit or 0)
+      or type(input.lots) ~= "table" or not isInteger(input.minimumProfit) then
+    return refusal("invalid_input")
+  end
+  local window = {}
+  for _, lot in ipairs(input.lots) do
+    if positiveEntry(lot, "auctionID", "buyout")
+        and math.floor(lot.buyout / (lot.quantity or 1)) >= flip.floorUnit then
+      window[#window + 1] = lot
+    end
+  end
+  local picked = GC.Caps.DecideRealm({ c = input.ceilingUnit, l = 0 }, window)
+  if not picked then return refusal("price_rose") end
+  if flip.held then return refusal("demand_limit") end
+  local profit = F.Profit(flip.postUnit, picked.unit, flip.depositUnit)
+  if profit < input.minimumProfit then return refusal("profit_below_minimum") end
+  return {
+    version = GC.SniperDecision.VERSION, status = "WATCH", buyable = false, reasons = {},
+    candidate = picked.candidate, quantity = picked.quantity, entryTotal = picked.entryTotal,
+    entryUnitDisplay = picked.entryUnitDisplay, unit = picked.unit, ceiling = input.ceilingUnit,
+    forever = "gearflip", exitUnit = flip.postUnit, refUnit = flip.refUnit, stressProfit = profit,
+    estProfit = profit, reference = flip.refUnit,
   }
 end
 

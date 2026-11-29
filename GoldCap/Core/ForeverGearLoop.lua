@@ -209,7 +209,9 @@ end
 --- The save's journal of the loop (GoldCapDB.foreverGearLoop, made by the first round, only on
 --- Forever): the last rounds and the last lots found, for reading how the loop does in the game.
 ---   { v = 1, rounds = { "at seconds rows pages under unknown market unread" },
----     hits = { "at key unit vVendor|mMedian checkedAfter [=outcome ...]" } }
+---     hits = { "at key unit vVendor|mMedian|gUsual checkedAfter [=outcome ...]" } }
+--- A gear flip's find (Core/ForeverGearFlips.lua) is "g" and its usual price; its rounds count it
+--- under `market`.
 --- `unread`: keys cheap enough for their dearest version whose own version the client did not say
 --- (no sample link yet), so a round with no market find can be told from one that could not look.
 --- A round line before 0.33.0 has neither; a find's outcomes (NoteOutcome) follow it.
@@ -237,11 +239,13 @@ function L.NoteRound(root, at, figures)
     .. (" %d %d"):format(figures.marketCount or 0, figures.unread or 0), L.C.KEEP_ROUNDS)
 end
 
--- `ref`: what a vendor pays, or for kind "market" the version's median sale.
+-- `ref`: what a vendor pays, for kind "market" the version's median sale, for kind "gearflip" the
+-- usual price.
+local HIT_KIND = { market = "m", gearflip = "g" }
 function L.NoteHit(root, at, keyText, unit, ref, checkedAfter, kind)
   local j = L.Journal(root, true)
   if not j then return end
-  keep(j.hits, ("%d %s %d %s%d %s"):format(at, keyText, unit, kind == "market" and "m" or "v", ref,
+  keep(j.hits, ("%d %s %d %s%d %s"):format(at, keyText, unit, HIT_KIND[kind] or "v", ref,
     checkedAfter and ("%.1f"):format(checkedAfter) or "-"), L.C.KEEP_HITS)
 end
 

@@ -2297,4 +2297,11 @@ GC.Locales.ptBR = {
     "Sem tecla",
   ["Change them in the game's Key Bindings, in the GoldCap section."] =
     "Mude-as nas Teclas de Atalho do jogo, na seção GoldCap.",
+  ["under its usual price, SELL posts it at %s. Click Buy to purchase"] =
+    "abaixo do preço habitual, o SELL anuncia por %s. Clique em Comprar para comprar",
+  ["buy at %s or less, usual price %s"] = "compre por %s ou menos, preço habitual %s",
+  ["Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "Compre a %s ou menos: as revendas de equipamento do goldcap.gg compram esta peça abaixo do preço habitual de %s, uma de cada vez, e o SELL a anuncia por 24 horas. Esta compra rende cerca de %s após a taxa de 5%% e o depósito.",
+  ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
+    "anunciado por %s no SELL por 24 horas, menos 5%% e depósito",
 }

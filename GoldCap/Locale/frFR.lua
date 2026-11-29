@@ -2308,4 +2308,11 @@ GC.Locales.frFR = {
     "Non attribué",
   ["Change them in the game's Key Bindings, in the GoldCap section."] =
     "Modifie-les dans les Raccourcis du jeu, dans la section GoldCap.",
+  ["under its usual price, SELL posts it at %s. Click Buy to purchase"] =
+    "sous son prix habituel, SELL le met en vente à %s. Clique sur Acheter pour acheter",
+  ["buy at %s or less, usual price %s"] = "acheter à %s ou moins, prix habituel %s",
+  ["Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "Achetez à %s ou moins : les reventes d'équipement de goldcap.gg achètent cette pièce sous son prix habituel de %s, une à la fois, et SELL la met en vente pour 24 heures. Cet achat rapporte environ %s après la commission de 5%% et la caution.",
+  ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
+    "mis en vente à %s sur SELL pour 24 heures, moins 5%% et caution",
 }

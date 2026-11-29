@@ -2187,4 +2187,10 @@ GC.Locales.zhCN = {
     "未绑定",
   ["Change them in the game's Key Bindings, in the GoldCap section."] =
     "可在游戏的按键设置中，GoldCap 分类下更改。",
+  ["under its usual price, SELL posts it at %s. Click Buy to purchase"] = "低于常规价格，SELL 将以 %s 上架。点击购买",
+  ["buy at %s or less, usual price %s"] = "%s 或更低时买入，常规价格 %s",
+  ["Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "以 %s 或更低买入：goldcap.gg 的装备倒卖以低于常规价格 %s 买入这件装备，一次一件，SELL 会将其上架 24 小时。扣除 5%% 手续费和押金后，这笔购买约赚 %s。",
+  ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
+    "在 SELL 以 %s 上架 24 小时，扣除 5%% 手续费和押金",
 }

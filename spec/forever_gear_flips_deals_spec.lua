@@ -1,0 +1,206 @@
+local helper = require("spec.spec_helper")
+
+-- WoW: Forever's gear flips on the Items board (Core/ForeverDeals.lua's "gearflip" rows, from
+-- Core/ForeverGearFlips.lua's sightings) and their live Check (GC.SniperDecision.EvaluateCeilingLot,
+-- kind "gearflip"). The figures are the site's test: a usual price of 200g, a buy line of 140g, a
+-- post price of 190g, held 5 days; a vendor price of 19s91c, so one 24-hour deposit of 11s97c.
+describe("Forever gear flips", function()
+  local GC, D, F, saved, clock, gear, carried, vendor
+  local CHAR = "Aya-Firemaw"
+  local POST, DEPOSIT = 1900000, 1197
+
+  -- What Core/ForeverGearFlips.lua's Sighting answers for item 30001, with the key it was seen under.
+  local function info(fields)
+    local i = { kind = "gearflip", usual = 2000000, buy = 1400000, floor = 100000, post = POST, deposit = DEPOSIT,
+      holdDays = 5, key = { itemLevel = 60, itemSuffix = 14299 } }
+    for k, v in pairs(fields or {}) do i[k] = v end
+    return i
+  end
+
+  local function rowOf(itemID)
+    for _, r in ipairs(D.Rows(clock)) do
+      if r.itemID == itemID then return r end
+    end
+    return nil
+  end
+
+  before_each(function()
+    clock = 5000
+    _G.time = function() return clock end
+    GC = helper.loadModule("Core/Util.lua")
+    for _, m in ipairs({ "Core/Book.lua", "Core/Caps.lua", "Core/Trigger.lua", "Core/SniperDecision.lua",
+      "Core/DealMath.lua", "Core/FullScan.lua", "Core/ForeverFold.lua", "Core/Flips.lua",
+      "Core/ForeverItemMarket.lua", "Core/ForeverDeals.lua", "Core/Holdings.lua" }) do
+      helper.loadModule(m, GC)
+    end
+    D = GC.ForeverDeals
+    saved = { at = 4000, items = {} }
+    vendor = { [30001] = 1991, [30002] = 500000 }
+    gear = { [30001] = { usual = 2000000, buy = 1400000, post = POST } }
+    carried = {}
+    GC.ForeverScan = { Enabled = function() return true end, Fold = function() return saved end,
+      Root = function() return {} end }
+    GC.ForeverValue = { VendorUnit = function(id) return vendor[id] end, CommodityDepositUnit = function() return nil end }
+    GC.Data = { ForeverGear = function(id) return gear[id] end,
+      ForeverGearRule = function() return { buyPct = 70, postPct = 95, holdDays = 5 } end }
+    GC.db = { settings = { sniper = {} }, commodityByItem = {} }
+    helper.loadModule("Core/ForeverGearFlips.lua", GC)
+    F = GC.ForeverGearFlips
+    F.Char = function() return CHAR end
+    F.CountOf = function(id) return carried[id] or 0 end
+  end)
+
+  describe("a row", function()
+    it("is a lead of its own on the Items board: one piece, priced on the post, that still needs its Check", function()
+      assert.equal("new", D.LiveGearFlip(30001, 1300000, 2, info(), clock))
+      local r = rowOf(30001)
+      assert.same({ "gearflip", "items", true, false, "Check", false, true },
+        { r.forever, r.board, r.live, r.isCommodity, r.action, r.buyable, r.stale })
+      assert.same({ 1300000, 1, 2, 1, 1400000, 2000000 }, { r.unitPrice, r.qty, r.avail, r.maxUnits, r.ceiling, r.refUnit })
+      assert.same({ 100000, POST, POST, DEPOSIT, 5 }, { r.floorUnit, r.postUnit, r.exitUnit, r.depositUnit, r.holdDays })
+      assert.equal(1805000 - 1300000 - DEPOSIT, r.profit)
+      assert.same({ 60, 14299 }, { r.keyLevel, r.keySuffix })
+    end)
+
+    it("takes any suffix and needs no version: the screen has read none", function()
+      assert.equal("new", D.LiveGearFlip(30001, 1400000, 1, info({ key = { itemLevel = 60, itemSuffix = 0 } }), clock))
+      assert.is_nil(rowOf(30001).version)
+    end)
+
+    describe("is not made", function()
+      local cases = {
+        { name = "over the buy line", unit = 1400001 },
+        { name = "under the floor", unit = 99999 },
+        { name = "from a price that is not whole", unit = 1300000.5 },
+        { name = "with nothing up", unit = 1300000, qty = 0 },
+        { name = "from a sighting with no post price", unit = 1300000, info = { post = 0 } },
+        { name = "when the post makes nothing after the deposit", unit = 1300000, info = { deposit = 600000 } },
+      }
+      for _, case in ipairs(cases) do
+        it(case.name, function()
+          assert.is_nil(D.LiveGearFlip(30001, case.unit, case.qty or 1, info(case.info), clock))
+          assert.is_nil(rowOf(30001))
+        end)
+      end
+
+      it("under the player's own minimum profit", function()
+        GC.db.settings.sniper.foreverMinimumProfitCopper = 600000
+        assert.is_nil(D.LiveGearFlip(30001, 1300000, 1, info(), clock))
+      end)
+
+      it("while a piece is held", function()
+        carried[30001] = 1
+        assert.is_nil(D.LiveGearFlip(30001, 1300000, 1, info(), clock))
+      end)
+
+      it("without a scan to stand on", function()
+        GC.ForeverScan.Fold = function() return nil end
+        assert.is_nil(D.LiveGearFlip(30001, 1300000, 1, info(), clock))
+      end)
+
+      it("without the gear flips module (retail)", function()
+        GC.ForeverGearFlips = nil
+        assert.is_nil(D.LiveGearFlip(30001, 1300000, 1, info(), clock))
+      end)
+    end)
+
+    it("leaves the board at the next build once a piece is held", function()
+      D.LiveGearFlip(30001, 1300000, 1, info(), clock)
+      carried[30001] = 1
+      saved = { at = 4100, items = {} }
+      assert.is_nil(rowOf(30001))
+    end)
+
+    it("competes with a vendor sighting of the same item by what each makes", function()
+      local sightings = {
+        { unit = 1300000, qty = 1, vendor = 1350000 },
+        { kind = "gearflip", unit = 1300000, qty = 1, info = info() },
+      }
+      assert.equal("new", D.LiveBest(30001, sightings, clock))
+      assert.equal("gearflip", rowOf(30001).forever)
+      sightings[1].vendor = 1900000
+      assert.equal("new", D.LiveBest(30001, sightings, clock))
+      assert.equal("vendor", rowOf(30001).forever)
+    end)
+  end)
+
+  describe("its Check", function()
+    local function lot(auctionID, buyout, ver)
+      return { auctionID = auctionID, buyout = buyout, quantity = 1, ver = ver }
+    end
+
+    -- The input UI/SniperFrame.lua's _DecideCeilingLot builds from CeilingFor.
+    local function decide(lots)
+      local ceiling = D.CeilingFor(30001)
+      return GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = ceiling.ceilingUnit, kind = ceiling.kind,
+        exitUnit = ceiling.exitUnit, lots = lots, minimumProfit = ceiling.minimumProfit, flip = ceiling.flip })
+    end
+
+    before_each(function()
+      D.LiveGearFlip(30001, 1300000, 1, info(), clock)
+    end)
+
+    it("is handed the window, the post, its deposit and whether a piece is held, read when it runs", function()
+      local ceiling = D.CeilingFor(30001)
+      assert.equal("gearflip", ceiling.kind)
+      assert.equal(1400000, ceiling.ceilingUnit)
+      assert.same({ floorUnit = 100000, postUnit = POST, refUnit = 2000000, depositUnit = DEPOSIT, held = false },
+        ceiling.flip)
+      F.Bought({ char = CHAR, region = "eu" }, { itemID = 30001 }, 1, clock)
+      assert.is_true(D.CeilingFor(30001).flip.held)
+    end)
+
+    it("buys the cheapest lot in the window, one piece, of whatever version", function()
+      local d = decide({ lot(1, 1390000, "12729"), lot(2, 50000, "12730"), lot(3, 1200000, "12731"),
+        lot(4, 1500000, "12729") })
+      assert.same({ "WATCH", false, 3, 1, 1200000 }, { d.status, d.buyable, d.candidate.auctionID, d.quantity, d.entryTotal })
+      assert.same({ "gearflip", 1400000, POST, 2000000 }, { d.forever, d.ceiling, d.exitUnit, d.refUnit })
+      assert.equal(1805000 - 1200000 - DEPOSIT, d.stressProfit)
+      assert.equal(d.stressProfit, d.estProfit)
+      assert.same({}, d.reasons)
+    end)
+
+    local refusals = {
+      { name = "every lot over the buy line", reason = "price_rose", lots = { lot(1, 1400001) } },
+      { name = "every lot under the floor", reason = "price_rose", lots = { lot(1, 99999) } },
+      { name = "no lot at all", reason = "price_rose", lots = {} },
+      { name = "a piece held", reason = "demand_limit", lots = { lot(1, 1300000) }, held = true },
+      { name = "a post under the minimum profit", reason = "profit_below_minimum", lots = { lot(1, 1300000) },
+        minimum = 600000 },
+    }
+    for _, case in ipairs(refusals) do
+      it("refuses " .. case.name .. " as " .. case.reason, function()
+        if case.held then carried[30001] = 1 end
+        if case.minimum then GC.db.settings.sniper.foreverMinimumProfitCopper = case.minimum end
+        local d = decide(case.lots)
+        assert.equal("AVOID", d.status)
+        assert.same({ case.reason }, d.reasons)
+        assert.is_nil(d.candidate)
+      end)
+    end
+
+    it("fails closed without its window", function()
+      local d = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 1400000, kind = "gearflip", lots = {},
+        minimumProfit = 20 })
+      assert.same({ "invalid_input" }, d.reasons)
+    end)
+  end)
+
+  describe("the wallet", function()
+    local cases = {
+      { name = "spends the whole wallet at the shipped share", share = 0.05, kind = "gearflip", budget = 1000000 },
+      { name = "spends the whole wallet for a player who raised the share", share = 0.10, kind = "gearflip",
+        budget = 1000000 },
+      { name = "keeps the share of a player who lowered it", share = 0.02, kind = "gearflip", budget = 20000 },
+      { name = "leaves a vendor row at half", share = 0.05, kind = "vendor", budget = 500000 },
+      { name = "leaves a market row at a quarter", share = 0.05, kind = "market", budget = 250000 },
+    }
+    for _, case in ipairs(cases) do
+      it(case.name, function()
+        local limits = D.BuyLimits({ maxCapitalShare = case.share, maxDailyDemandShare = 0.02, maxQuantity = 200,
+          minimumProfitCopper = 50000, minimumRoi = 0.10 }, 1000000, case.kind)
+        assert.equal(case.budget, limits.budget)
+      end)
+    end
+  end)
+end)

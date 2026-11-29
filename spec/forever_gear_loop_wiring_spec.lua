@@ -447,6 +447,81 @@ describe("Forever gear loop wiring", function()
     end)
   end)
 
+  -- goldcap.gg's gear flips (GCF1's G, Core/ForeverGearFlips.lua): the screen asks G first, by its
+  -- own window (5% of the usual price up to the buy line), any suffix and no version read.
+  describe("a key of a piece the gear flips buy", function()
+    local held
+    before_each(function()
+      helper.loadModule("Core/Flips.lua", GC)
+      helper.loadModule("Core/ForeverItemMarket.lua", GC)
+      helper.loadModule("Core/Holdings.lua", GC)
+      state.versionReads = 0
+      held = {}
+      GC.Buy = { _VersionOfKey = function()
+        state.versionReads = state.versionReads + 1
+        return "12729"
+      end }
+      GC.Data = {
+        ForeverGear = function(id)
+          return id == 30001 and { usual = 2000000, buy = 1400000, post = 1900000 } or nil
+        end,
+        ForeverGearRule = function() return { buyPct = 70, postPct = 95, holdDays = 5 } end,
+        -- Versions told apart, and the item's dearest version cheap enough for the "Under market"
+        -- rule to look at a 50s lot: what a gear flip is screened ahead of.
+        ForeverVersionsKnown = function() return true end,
+        ForeverVersionTop = function(id) return id == 30001 and 20000 or nil end,
+        ForeverVersionSales = function()
+          return { units = 14, sales = 14, median = 20000, p25 = 19000, perDay = 2, hours = 168 }
+        end,
+        ForeverSales = function() return nil end,
+      }
+      GC.ForeverScan.Root = function() return {} end
+      helper.loadModule("Core/ForeverGearFlips.lua", GC)
+      GC.ForeverGearFlips.Char = function() return "Aya-Firemaw" end
+      GC.ForeverGearFlips.CountOf = function(id) return held[id] or 0 end
+      vendor[30001] = 1991
+      advance(2.25)
+    end)
+
+    it("is a gear flip row in the window, any suffix, with no version read, and its Check searches that key", function()
+      answer({ row(30001, 60, 14299, 1300000, 1) }, false, true)
+      assert.equal(0, state.versionReads)
+      answer({ row(30001, 60, 14300, 7000, 1) })
+      local r = GC.ForeverDeals.LiveRow(30001)
+      assert.same({ "gearflip", 1300000, 1400000, 2000000, 14299 }, { r.forever, r.unitPrice, r.ceiling, r.refUnit, r.keySuffix })
+      -- The 70s key under the floor is cheaper, and the "Under market" rule's (its version read once):
+      -- the Check still searches the key the gear flip was seen under.
+      assert.equal(1, state.versionReads)
+      local key = GC.KeyPoll.VariantKeyFor(S._named[30001].entry, 0)
+      assert.equal(14299, key.itemSuffix)
+      assert.is_true(turn())
+      assert.matches("^50000 30001/60/14299 1300000 g2000000 ", GC.db.foreverGearLoop.hits[1])
+    end)
+
+    it("leaves a key outside the window to the item's other rules", function()
+      answer({ row(30001, 60, 14300, 7000, 1) }, false, true)
+      local r = GC.ForeverDeals.LiveRow(30001)
+      assert.equal("market", r.forever)
+    end)
+
+    it("offers nothing of an item while a piece is held, under market or in the window", function()
+      held[30001] = 1
+      answer({ row(30001, 60, 14299, 1300000, 1), row(30001, 60, 14300, 7000, 1) }, false, true)
+      assert.is_nil(GC.ForeverDeals.LiveRow(30001))
+      assert.equal(0, state.versionReads)
+    end)
+
+    it("settles a round on the gear flip when it makes the most", function()
+      answer({ row(30001, 60, 14299, 1300000, 1) }, false, true)
+      turn(); turn()                                             -- the Check, then the next page
+      answer({ row(30001, 60, 14300, 7000, 1) }, true)           -- weapons read whole
+      advance(0.75)
+      answer({}, true, true)                                     -- armor: the round ends
+      assert.equal("gearflip", GC.ForeverDeals.LiveRow(30001).forever)
+      assert.matches(" 1 0$", GC.db.foreverGearLoop.rounds[1])   -- counted with the finds under market
+    end)
+  end)
+
   it("closing the auction house ends the round and forgets what waited", function()
     advance(2.25)
     answer({ row(3021, 20, 0, 2200, 1) }, false, true)
