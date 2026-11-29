@@ -9,7 +9,8 @@
 - WoW: Forever: SELL posts a piece bought from those rows at 95% of its usual price for 24 hours,
   and at the same price again if it comes back unsold. Its row says how many days you have held it,
   and after 5 days that it is time to sell it at market: SELL then prices it just under the cheapest
-  lot up, never above its 95% price.
+  lot up, never above its 95% price. It never goes under 5% of its usual price, nor so low that a
+  vendor would pay you more.
 
 ## 0.40.0 (2026-11-29)
 

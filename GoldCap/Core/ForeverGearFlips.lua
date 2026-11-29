@@ -6,7 +6,8 @@ local _, GC = ...
 -- whose lot is at or under its buy line and at or over 5% of its usual price, whatever the suffix,
 -- one piece of an item at a time; posts it at the post price of the day it bought it, for 24 hours,
 -- again at the same price each time it comes back; and once the piece has been held `holdDays`
--- days, sells it at market, at a loss if need be. This file is that rule as the addon plays it:
+-- days, sells it at market, at a loss if need be, but never under 5% of its usual price nor for less
+-- than a vendor pays for it. This file is that rule as the addon plays it:
 --   * the screen of the gear loop's browse (UI/SniperGearLoop_Camelot.lua's marketFor, Sighting);
 --   * what the Items board's row and its Check make (Profit, on a 24-hour post's deposit, never on
 --     a vendor price nobody knows);
@@ -118,6 +119,18 @@ end
 --- lot and one 24-hour deposit.
 function M.Profit(post, unit, deposit)
   return math.floor(post * 95 / 100) - unit - (deposit or 0)
+end
+
+--- The least SELL asks for a piece posted at `post` once it has been held its hold: 5% of its usual
+--- price, read back from the post (95% of it, as the record keeps no usual price), and, when what a
+--- vendor pays for one (`vendor`) is known, the least price whose sale beats the vendor after the 5%
+--- cut and one 24-hour deposit, if that is more; on the silver grid, rounded up.
+function M.SellBound(post, vendor)
+  local bound = M.PostGrid(math.ceil(post * M.FLOOR_PCT / 95))
+  if whole(vendor) then
+    bound = math.max(bound, M.PostGrid(math.ceil((vendor + M.Deposit(vendor)) * 100 / 95)))
+  end
+  return bound
 end
 
 --- An item's rule today: { usual, buy, floor, post (on the grid), holdDays }, or nil when G does not
@@ -302,14 +315,17 @@ end
 
 --- SELL's gear flip for a position (Core/SellPositions.lua's decoratePosition, handed it by
 --- Services/Sell/Compose.lua): nil unless this character has a kept record of the item, bought from
---- a gear flip row. { post, holdDays, at, days, pastHold, durationIndex }, all the record's: its
---- buy day's post on the silver grid, its hold, its buy and the whole days since.
+--- a gear flip row. { post, holdDays, at, days, pastHold, bound, durationIndex }, all the record's:
+--- its buy day's post on the silver grid, its hold, its buy and the whole days since; past the hold,
+--- `bound`, the least SELL then asks (SellBound, on the vendor price known now).
 function M.ForPosition(position, now)
   if type(position) ~= "table" or not whole(position.itemID) or not finite(now) then return nil end
   if type(position.positionKey) == "string" and position.positionKey:find("^commodity:") then return nil end
   local rec = M.Live(M.Char(), position.itemID, now)
   if not rec then return nil end
   local held = math.max(0, now - rec.at)
+  local pastHold = held >= rec.holdDays * M.DAY
   return { post = rec.post, holdDays = rec.holdDays, at = rec.at, days = math.floor(held / M.DAY),
-    pastHold = held >= rec.holdDays * M.DAY, durationIndex = M.DURATION_INDEX }
+    pastHold = pastHold, bound = pastHold and M.SellBound(rec.post, M.VendorUnit(position.itemID)) or nil,
+    durationIndex = M.DURATION_INDEX }
 end

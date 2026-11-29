@@ -70,6 +70,24 @@ describe("ForeverGearFlips", function()
       end)
     end
 
+    -- The least SELL asks for a piece held its hold: 5% of the usual price, read back from the post
+    -- (95% of it), and with a vendor price the least a sale beats the vendor by after the 5% cut and
+    -- one 24-hour deposit; the larger, on the silver grid, rounded up.
+    local bounds = {
+      { post = 1900000, bound = 100000 },
+      { post = 1900000, vendor = 0, bound = 100000 },
+      { post = 1900000, vendor = 1991, bound = 100000 }, -- (1991 + 1197) / 95% = 3356, under the 5%
+      { post = 1900000, vendor = 200000, bound = 336900 }, -- (200000 + 120000) / 95% = 336843, up
+      { post = 1852500, bound = 97500 },
+      { post = 1900100, bound = 100100 }, -- 100005.3, up
+    }
+    for _, case in ipairs(bounds) do
+      it(("bounds a post of %d with a vendor price of %s at %d"):format(case.post, tostring(case.vendor), case.bound),
+        function()
+          assert.equal(case.bound, F.SellBound(case.post, case.vendor))
+        end)
+    end
+
     -- One 24-hour post: three times the 8-hour deposit (20% of the vendor price, rounded up).
     local deposits = { { vendor = 1991, deposit = 1197 }, { vendor = 2500, deposit = 1500 }, { vendor = nil, deposit = 0 } }
     for _, case in ipairs(deposits) do
@@ -403,6 +421,15 @@ describe("ForeverGearFlips", function()
         assert.equal(case.past, flip.pastHold)
       end)
     end
+
+    it("bound a piece past its hold by 5% of its usual price, or by what beats the vendor", function()
+      F.Record(CHAR, 30001, 1900000, 5, NOW - 5 * DAY)
+      assert.equal(100000, F.ForPosition(position(), NOW).bound)
+      F.VendorUnit = function() return 200000 end
+      assert.equal(336900, F.ForPosition(position(), NOW).bound)
+      F.VendorUnit = function() return nil end
+      assert.equal(100000, F.ForPosition(position(), NOW).bound)
+    end)
 
     it("price a piece still unsold past its hold and two days at market, while the record is kept", function()
       F.Record(CHAR, 30001, 1900000, 5, NOW - 8 * DAY)

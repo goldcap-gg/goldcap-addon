@@ -683,7 +683,9 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
   -- record of, is priced by the strategy, as a followed group's rule prices its items. Its price,
   -- `flip.unit`, is the record's post on the silver grid; once the piece has been held its hold, the
   -- cheapest other lot less one step of the grid (the UNDERCUT fill) when that is lower, at a loss
-  -- if need be, and still the post with no other lot up. The bags open at it in mode "gearflip",
+  -- if need be, but never under the flip's `bound` (5% of the usual price, or the least that beats a
+  -- vendor), so a lot of a silver or a cheap piece of another version on the key does not take it
+  -- down with it; and still the post with no other lot up. The bags open at it in mode "gearflip",
   -- which BuildPostPlan lists at as it stands (no floor raise, no queue raise): the seller's default
   -- price, the step down and the 90%-of-median fallback above give way to it, a price the seller
   -- typed still wins (below), and the posting queue holds it back for no loss (GC.PostQueue). It goes
@@ -694,10 +696,12 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
   position.flipDurationIndex = flip and flip.durationIndex or nil
   if flip then
     flip.unit = flip.post
-    if flip.pastHold then
-      local under = GC.SellPositions.FillUnit("under", GC.SellPositions.CheapestCompetingUnit(levels), nil, commodity)
-      under = under and GC.Flips.SilverUp(under, commodity) or nil
-      if under and under < flip.unit then flip.unit = under end
+    local competing = flip.pastHold and positive(flip.bound) and GC.SellPositions.CheapestCompetingUnit(levels) or nil
+    if competing then
+      -- No step under a lot at one step or less: the bound.
+      local under = GC.SellPositions.FillUnit("under", competing, nil, commodity)
+      under = under and GC.Flips.SilverUp(under, commodity) or 0
+      flip.unit = math.max(flip.bound, math.min(flip.post, under))
     end
     if positive(position.bagQty) then
       local rec = type(position.postRecommendation) == "table" and position.postRecommendation or {}
@@ -753,8 +757,9 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
     -- advice: a lot at it or under it stands where POST would put it again, so it holds and its
     -- cancel is not worth it; a lot over it is worth its cancel when the drop to that price, times
     -- its units, is more than the cancel loses. Within the hold that price is the post, so nothing
-    -- SELL put up is pulled; past it, the step under the cheapest other lot, so CANCEL pulls a lot
-    -- over that. Never a raise, and no alarm for a lot far under its value: the strategy prices it.
+    -- SELL put up is pulled; past it, the step under the cheapest other lot or the flip's bound, so
+    -- CANCEL pulls a lot over that. Never a raise, and no alarm for a lot far under its value: the
+    -- strategy prices it.
     local worthAny = false
     for _, ownedLot in ipairs(position.ownedLots) do
       ownedLot.urgentWorth, ownedLot.raisePct = false, nil

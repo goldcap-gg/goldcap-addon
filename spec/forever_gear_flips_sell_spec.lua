@@ -4,7 +4,9 @@ local helper = require("spec.spec_helper")
 -- Core/ForeverGearFlips.lua's ForPosition). A piece this character bought from a gear flip row, and
 -- so has a record of, opens at its buy day's post price for 24 hours, whatever the seller's default
 -- price or GoldCap's own would say; once it has been held its hold it goes a step under the cheapest
--- other lot, never over its post, at a loss if need be. A price the seller typed still wins. MY LOTS
+-- other lot, never over its post, at a loss if need be, but never under its bound: 5% of its usual
+-- price, or with a vendor price known the least a sale beats the vendor by. A price the seller typed
+-- still wins. MY LOTS
 -- and the CANCEL queue weigh its lots against that same price, so nothing pulls a lot POST would put
 -- back where it stood. A piece with no record is SELL's exactly as before. The figures are the site's
 -- test: a usual price of 200g and a post price of 190g, held 5 days, bought at 130g. Prices are
@@ -202,6 +204,52 @@ describe("SELL's gear flips (WoW: Forever)", function()
       assert.equal(1499900, plan(p).unitPrice)
       local entries, skipped = GC.PostQueue.Build({ p }, {})
       assert.same({ 1, 0 }, { #entries, #skipped })
+    end)
+
+    -- Never under its bound (ForPosition's): 5% of its usual price, 100000 here, read back from its
+    -- post; with a vendor price known, the least that beats selling it to the vendor after the cut
+    -- and one 24-hour deposit, when that is more. A lot of a silver, or a cheap piece of another
+    -- version on the same key, does not take it down with it.
+    for _, bait in ipairs({ 100, 200, 50000 }) do
+      it(("goes at its bound under a lot at %d, not a step under that lot"):format(bait), function()
+        local p = one({ levels = { { unitPrice = bait, quantity = 1 }, { unitPrice = 2100000, quantity = 2 } } })
+        assert.same({ 100000, "gearflip", false }, { p.postRecommendation.unit, p.postRecommendation.mode,
+          p.postRecommendation.belowCost })
+        assert.equal(100000, plan(p).unitPrice)
+        local opts = { returnHold = 3, minimumProfit = 2000000, depositFor = function() return 1500000 end }
+        local entries, skipped = GC.PostQueue.Build({ p }, opts)
+        assert.same({ 1, 0 }, { #entries, #skipped })
+        assert.equal(100000, entries[1].unitPrice)
+      end)
+    end
+
+    it("goes a step under a lot between its bound and its post", function()
+      assert.equal(149900, one({ levels = { { unitPrice = 150000, quantity = 1 } } }).postRecommendation.unit)
+      assert.equal(100000, one({ levels = { { unitPrice = 100100, quantity = 1 } } }).postRecommendation.unit)
+    end)
+
+    it("goes no lower than a sale that beats the vendor, when the vendor price is known", function()
+      local bait = { { unitPrice = 100, quantity = 1 } }
+      assert.equal(100000, one({ levels = bait }).postRecommendation.unit)
+      -- (200000 + a 24-hour deposit of 120000) / 95%, on the grid, up.
+      GC.ForeverValue = { VendorUnit = function() return 200000 end }
+      assert.equal(336900, one({ levels = bait }).postRecommendation.unit)
+      assert.equal(399900, one({ levels = { { unitPrice = 400000, quantity = 1 } } }).postRecommendation.unit)
+      -- A vendor price under the 5% bound changes nothing.
+      GC.ForeverValue = { VendorUnit = function() return 1991 end }
+      assert.equal(100000, one({ levels = bait }).postRecommendation.unit)
+    end)
+
+    it("is pulled by CANCEL from over a lot of a silver, to go at its bound, and held there", function()
+      local bait = { { unitPrice = 100, quantity = 1 } }
+      local positions = build({ listed = POST, levels = withOurs(POST, bait) })
+      assert.same({ "repost", 100000 }, { positions[1].recommendation.action, positions[1].recommendation.rec.unit })
+      local entries = GC.CancelQueue.Build(positions)
+      assert.same({ 1, 555 }, { #entries, entries[1] and entries[1].auctionID })
+      positions = build({ listed = 100000, levels = withOurs(100000, bait) })
+      assert.same({ "hold", 100000 }, { positions[1].recommendation.action, positions[1].recommendation.rec.unit })
+      assert.is_false(positions[1].ownedLots[1].cancelWorth)
+      assert.equal(0, #GC.CancelQueue.Build(positions))
     end)
 
     -- Past the days the record holds the item against a second buy, it still prices the piece.
