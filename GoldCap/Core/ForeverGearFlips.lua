@@ -18,13 +18,17 @@ local _, GC = ...
 -- first write (no DEFAULTS entry, no Init), so a retail save never gains the key:
 --   { v = 1, chars = { ["Name-Realm"] = { [itemID] = { at, post, holdDays } } } }
 -- `at` is when the buy went through, `post` the day's post price on the silver grid, `holdDays` the
--- day's hold. A record lives for its hold and KEEP_EXTRA_DAYS more, is pruned at the next write, and
+-- day's hold. A record is kept KEEP_DAYS after its buy, is pruned past that at the next write, and
 -- ends at the ledger's first sale of the item by that character after `at` (Sold, from
 -- Core/Ledger.lua's inbox scan). At most MAX_PER_CHAR are kept a character, the oldest going first.
+-- SELL prices the piece by it all its life (at market once past the hold); it holds the item
+-- against a second buy only for its hold and KEEP_EXTRA_DAYS more.
 -- A save with a newer `v` is a shape this build does not know: nothing reads it and nothing writes
 -- to it.
 --
--- Held is this character's alone, and counts too much rather than too little: a live record, or
+-- Held is this character's alone, and counts too much rather than too little: a record within its
+-- hold and KEEP_EXTRA_DAYS more (past that a piece that left some other way, sold to a vendor,
+-- traded or destroyed, frees the item), or
 -- any unit of the item in the bags or the bank (the bank place of GoldCapDB.holdings too while the
 -- bank has not been opened this session, as the client counts a bank only from its opening), up on
 -- the auction house (the SELL tab's owned list once it has been read this session, else the
@@ -43,8 +47,12 @@ M.DURATION_INDEX = 3
 -- price). Measured on a Forever save: 284 eight-hour posts put up about 20% of the vendor price and
 -- the one 24-hour post 60% (1194c on a vendor price of 1991c).
 M.DEPOSIT_SCALE = 3
--- A record outlives its hold by this many days, for a piece still on its way back or still up.
+-- A record holds the item against a second buy for its hold and this many days more, for a piece
+-- still on its way back or still up; past that only a piece really there holds it.
 M.KEEP_EXTRA_DAYS = 2
+-- A record is kept this many days after its buy, the life of the mail the piece came in: SELL prices
+-- a piece still unsold by it, at market, until then.
+M.KEEP_DAYS = 30
 M.MAX_PER_CHAR = 200
 
 local function finite(v)
@@ -147,12 +155,11 @@ local function store(create)
 end
 
 local function live(rec, now)
-  return type(rec) == "table" and finite(rec.at) and days(rec.holdDays)
-    and now - rec.at < (rec.holdDays + M.KEEP_EXTRA_DAYS) * M.DAY
+  return type(rec) == "table" and finite(rec.at) and days(rec.holdDays) and now - rec.at < M.KEEP_DAYS * M.DAY
 end
 
--- Records past their hold and the extra days go, a character with none left goes, and a character
--- keeps its newest MAX_PER_CHAR.
+-- Records older than KEEP_DAYS go, a character with none left goes, and a character keeps its
+-- newest MAX_PER_CHAR.
 local function prune(s, now)
   for char, items in pairs(s.chars) do
     local kept = {}
@@ -189,7 +196,7 @@ function M.Record(char, itemID, post, holdDays, now)
   return true
 end
 
---- `char`'s live record of `itemID` at `now`: { at, post, holdDays }, or nil.
+--- `char`'s record of `itemID` at `now`, while it is kept (KEEP_DAYS): { at, post, holdDays }, or nil.
 function M.Live(char, itemID, now)
   if not isKey(char) or not finite(now) then return nil end
   local s = store(false)
@@ -264,9 +271,11 @@ function M.Physical(char, itemID)
   return n + (b and b.n or 0)
 end
 
---- Whether `char` holds a piece of `itemID` at `now`: a live record, or any unit (Physical).
+--- Whether `char` holds a piece of `itemID` at `now`: a record within its hold and KEEP_EXTRA_DAYS
+--- more, or any unit (Physical).
 function M.Held(char, itemID, now)
-  if M.Live(char, itemID, now) then return true end
+  local rec = M.Live(char, itemID, now)
+  if rec and now - rec.at < (rec.holdDays + M.KEEP_EXTRA_DAYS) * M.DAY then return true end
   return M.Physical(char, itemID) > 0
 end
 
@@ -292,7 +301,7 @@ function M.Sighting(itemID, unit, now)
 end
 
 --- SELL's gear flip for a position (Core/SellPositions.lua's decoratePosition, handed it by
---- Services/Sell/Compose.lua): nil unless this character has a live record of the item, bought from
+--- Services/Sell/Compose.lua): nil unless this character has a kept record of the item, bought from
 --- a gear flip row. { post, holdDays, at, days, pastHold, durationIndex }, all the record's: its
 --- buy day's post on the silver grid, its hold, its buy and the whole days since.
 function M.ForPosition(position, now)

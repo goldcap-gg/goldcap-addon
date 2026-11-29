@@ -42,6 +42,7 @@ describe("ForeverGearFlips", function()
     assert.equal(3, F.DURATION_INDEX)
     assert.equal(3, F.DEPOSIT_SCALE)
     assert.equal(2, F.KEEP_EXTRA_DAYS)
+    assert.equal(30, F.KEEP_DAYS)
     assert.equal(200, F.MAX_PER_CHAR)
   end)
 
@@ -124,6 +125,11 @@ describe("ForeverGearFlips", function()
       assert.is_false(F.Sighting(30001, 5, NOW))
     end)
 
+    it("takes a lot again once a record is past its hold and two days and no piece is there", function()
+      F.Record(CHAR, 30001, 1900000, 5, NOW - 8 * DAY)
+      assert.equal("gearflip", F.Sighting(30001, 1400000, NOW).kind)
+    end)
+
     -- A deposit of 0 for a vendor price nobody knows would overstate what the piece makes.
     it("makes no sighting of an item whose vendor price nobody knows", function()
       F.VendorUnit = function() return nil end
@@ -192,23 +198,42 @@ describe("ForeverGearFlips", function()
       end)
     end
 
-    it("is live for the hold and two days more", function()
+    -- Kept a month after its buy, the life of the mail the piece came in: SELL prices the piece by it
+    -- all that time. It holds the item against a second buy only for its hold and two days more.
+    it("is kept 30 days after its buy", function()
       F.Record(CHAR, 30001, 1900000, 5, NOW)
-      assert.same({ at = NOW, post = 1900000, holdDays = 5 }, F.Live(CHAR, 30001, NOW + 7 * DAY - 1))
-      assert.is_nil(F.Live(CHAR, 30001, NOW + 7 * DAY))
+      assert.same({ at = NOW, post = 1900000, holdDays = 5 }, F.Live(CHAR, 30001, NOW + 30 * DAY - 1))
+      assert.is_nil(F.Live(CHAR, 30001, NOW + 30 * DAY))
       assert.is_nil(F.Live("Other-Firemaw", 30001, NOW))
     end)
 
-    it("prunes what is older than its hold and two days at the next write", function()
+    it("holds the item for its hold and two days more, and past that only a piece there does", function()
+      F.Record(CHAR, 30001, 1900000, 5, NOW)
+      assert.is_true(F.Held(CHAR, 30001, NOW + 7 * DAY - 1))
+      assert.is_false(F.Held(CHAR, 30001, NOW + 8 * DAY))
+      carried[30001] = 1
+      assert.is_true(F.Held(CHAR, 30001, NOW + 8 * DAY))
+    end)
+
+    it("prunes what is older than 30 days at the next write", function()
       F.Record(CHAR, 30001, 1900000, 5, NOW)
       F.Record("Other-Firemaw", 30002, 1000000, 1, NOW)
       F.Record(CHAR, 30003, 1000000, 5, NOW + 3 * DAY)
       local chars = root.foreverGearFlips.chars
       assert.is_not_nil(chars[CHAR][30001])
-      assert.is_nil(chars["Other-Firemaw"]) -- 1 day + 2 is over, and the character goes with it
-      F.Record(CHAR, 30004, 1000000, 5, NOW + 7 * DAY)
+      assert.is_not_nil(chars["Other-Firemaw"][30002])
+      F.Record(CHAR, 30004, 1000000, 5, NOW + 31 * DAY)
       assert.is_nil(chars[CHAR][30001])
+      assert.is_nil(chars["Other-Firemaw"]) -- and the character goes with its last record
       assert.is_not_nil(chars[CHAR][30003])
+    end)
+
+    it("is not read once 30 days old, written or not", function()
+      root.foreverGearFlips = { v = 1, chars = { [CHAR] = { [30001] = { at = NOW - 31 * DAY, post = 1900000,
+        holdDays = 5 } } } }
+      assert.is_nil(F.Live(CHAR, 30001, NOW))
+      assert.is_false(F.Held(CHAR, 30001, NOW))
+      assert.is_nil(F.ForPosition({ itemID = 30001, positionKey = "item:30001:60:0:0" }, NOW))
     end)
 
     it("keeps at most 200 per character, the oldest going first", function()
@@ -282,7 +307,11 @@ describe("ForeverGearFlips", function()
     local sources = {
       { name = "a live record", held = true, set = function() F.Record(CHAR, 30001, 1900000, 5, NOW) end },
       { name = "a record past its hold and two days", held = false,
-        set = function() F.Record(CHAR, 30001, 1900000, 5, NOW - 7 * DAY) end },
+        set = function() F.Record(CHAR, 30001, 1900000, 5, NOW - 8 * DAY) end },
+      { name = "a record past its hold and two days, with the piece in the bags", held = true, set = function()
+        F.Record(CHAR, 30001, 1900000, 5, NOW - 8 * DAY)
+        carried[30001] = 1
+      end },
       { name = "the bags or the bank", held = true, set = function() carried[30001] = 1 end },
       { name = "a lot up on the auction house, read this session", held = true, set = function()
         GC.SellState = { ownedRead = true, ownedLots = { { itemID = 30001, quantity = 1 } } }
@@ -375,8 +404,14 @@ describe("ForeverGearFlips", function()
       end)
     end
 
+    it("price a piece still unsold past its hold and two days at market, while the record is kept", function()
+      F.Record(CHAR, 30001, 1900000, 5, NOW - 8 * DAY)
+      local flip = F.ForPosition(position(), NOW)
+      assert.same({ 1900000, 8, true }, { flip.post, flip.days, flip.pastHold })
+    end)
+
     it("are nil once the record has ended, and for a commodity", function()
-      F.Record(CHAR, 30001, 1900000, 5, NOW - 7 * DAY)
+      F.Record(CHAR, 30001, 1900000, 5, NOW - 30 * DAY)
       assert.is_nil(F.ForPosition(position(), NOW))
       F.Record(CHAR, 30001, 1900000, 5, NOW)
       assert.is_nil(F.ForPosition(position({ positionKey = "commodity:30001" }), NOW))
