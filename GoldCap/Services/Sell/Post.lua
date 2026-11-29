@@ -332,13 +332,13 @@ function Post.PreparePost(row)
   local chosenKey = overrideKey(position)
   local chosenQty = chosenKey and S.quantityOverrides[chosenKey] or nil
   -- The duration, decided before the plan and pinned once with it (below): GC.Sell.PostDurationFor's
-  -- order (State.lua) -- the duration the player picked for this post, a followed group's rule
-  -- (Core/GroupRules.lua's index, 1 to 3), WoW: Forever's slow sellers, then the setting -- copied
-  -- here as plain field reads, the only kind that belongs ahead of the protected call
-  -- (spec/forever_post_duration_spec.lua pins that the two agree).
+  -- order (State.lua) -- the duration the player picked for this post, WoW: Forever's gear flips, a
+  -- followed group's rule (Core/GroupRules.lua's index, 1 to 3), WoW: Forever's slow sellers, then
+  -- the setting -- copied here as plain field reads, the only kind that belongs ahead of the
+  -- protected call (spec/forever_post_duration_spec.lua pins that the two agree).
   local pickedDuration = chosenKey and S.durationOverrides[chosenKey] or nil
-  local duration = validIndex(pickedDuration) or validIndex(position.ruleDurationIndex)
-    or validIndex(position.slowDurationIndex) or postDuration()
+  local duration = validIndex(pickedDuration) or validIndex(position.flipDurationIndex)
+    or validIndex(position.ruleDurationIndex) or validIndex(position.slowDurationIndex) or postDuration()
   -- An empty book is priced by the seller alone: the number in the box, typed or recommended.
   local unit = quote.unit
   if quote.empty then

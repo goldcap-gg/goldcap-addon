@@ -151,6 +151,10 @@ function Compose.Positions(skipPaint)
     -- kept on the position for the sale pace below and for the post recommendation's overcut; for a
     -- suffixed piece, what its own version sold (foreverSalesFor).
     salesFor = GC.Sell.OnForever() and GC.Data and GC.Data.ForeverSales and foreverSalesFor or nil,
+    -- WoW: Forever only (Core/ForeverGearFlips.lua, which only GoldCap_Camelot.toc loads): a piece
+    -- goldcap.gg's gear flips buy opens at the strategy's post price for 24 h, and goes at market
+    -- once it has been held its hold.
+    gearFlipFor = GC.ForeverGearFlips and GC.ForeverGearFlips.ForPosition or nil,
     -- Followed groups: each item's selling rule and its unsold rounds (Core/GroupRules.lua,
     -- Core/SellRounds.lua), as functions so Core/SellPositions.lua stays pure. Both games load
     -- both; without SellRounds every position reads zero rounds.

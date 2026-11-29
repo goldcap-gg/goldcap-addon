@@ -2295,4 +2295,6 @@ GC.Locales.enUS = {
     "Buy at or under %s: goldcap.gg's gear flips buy this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit.",
   ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
     "posted at %s on SELL for 24 hours, after the 5%% cut and the deposit",
+  ["held %d of %d days"] = "held %d of %d days",
+  ["held %d days: sell it at market"] = "held %d days: sell it at market",
 }

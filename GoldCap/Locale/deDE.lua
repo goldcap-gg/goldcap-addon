@@ -2314,4 +2314,6 @@ GC.Locales.deDE = {
     "Kaufe für %s oder weniger: Die Ausrüstungs-Flips von goldcap.gg kaufen dieses Teil unter seinem üblichen Preis von %s, eins nach dem anderen, und SELL stellt es für 24 Stunden ein. Dieser Kauf bringt etwa %s nach 5%% Provision und Gebühr.",
   ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
     "in SELL für %s eingestellt, 24 Stunden, abzgl. 5%% Provision und Gebühr",
+  ["held %d of %d days"] = "%d von %d Tagen gehalten",
+  ["held %d days: sell it at market"] = "%d Tage gehalten: zum Marktpreis verkaufen",
 }

@@ -2194,4 +2194,6 @@ GC.Locales.zhTW = {
     "以 %s 或更低買入：goldcap.gg 的裝備倒賣以低於常規價格 %s 買入這件裝備，一次一件，SELL 會將其上架 24 小時。扣除 5%% 手續費和押金後，這筆購買約賺 %s。",
   ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
     "在 SELL 以 %s 上架 24 小時，扣除 5%% 手續費和押金",
+  ["held %d of %d days"] = "已持有 %d/%d 天",
+  ["held %d days: sell it at market"] = "已持有 %d 天：按市價賣出",
 }

@@ -2233,4 +2233,6 @@ GC.Locales.koKR = {
     "%s 이하로 구매: goldcap.gg의 장비 되팔기는 이 아이템을 평소 가격 %s보다 싸게 한 번에 하나씩 사고, SELL에서 24시간 동안 등록합니다. 이 구매로 5%% 수수료와 등록비를 빼고 약 %s의 이익이 납니다.",
   ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
     "SELL에서 %s에 24시간 등록, 5%% 수수료와 등록비 제외",
+  ["held %d of %d days"] = "보유 %d/%d일",
+  ["held %d days: sell it at market"] = "%d일 보유: 시세에 판매하세요",
 }

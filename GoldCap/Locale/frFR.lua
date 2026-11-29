@@ -2315,4 +2315,6 @@ GC.Locales.frFR = {
     "Achetez à %s ou moins : les reventes d'équipement de goldcap.gg achètent cette pièce sous son prix habituel de %s, une à la fois, et SELL la met en vente pour 24 heures. Cet achat rapporte environ %s après la commission de 5%% et la caution.",
   ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
     "mis en vente à %s sur SELL pour 24 heures, moins 5%% et caution",
+  ["held %d of %d days"] = "gardé %d jours sur %d",
+  ["held %d days: sell it at market"] = "gardé %d jours : vends-le au prix du marché",
 }

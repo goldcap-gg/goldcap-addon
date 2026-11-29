@@ -2304,4 +2304,6 @@ GC.Locales.ptBR = {
     "Compre a %s ou menos: as revendas de equipamento do goldcap.gg compram esta peça abaixo do preço habitual de %s, uma de cada vez, e o SELL a anuncia por 24 horas. Esta compra rende cerca de %s após a taxa de 5%% e o depósito.",
   ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
     "anunciado por %s no SELL por 24 horas, menos 5%% e depósito",
+  ["held %d of %d days"] = "guardado há %d de %d dias",
+  ["held %d days: sell it at market"] = "guardado há %d dias: venda a preço de mercado",
 }

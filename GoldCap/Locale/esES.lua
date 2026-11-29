@@ -2313,4 +2313,6 @@ GC.Locales.esES = {
     "Compra a %s o menos: las reventas de equipo de goldcap.gg compran esta pieza por debajo de su precio habitual de %s, de una en una, y SELL la publica durante 24 horas. Esta compra genera unos %s tras el 5%% de comisión y el depósito.",
   ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
     "publicado a %s en SELL durante 24 horas, menos 5%% y depósito",
+  ["held %d of %d days"] = "guardado %d de %d días",
+  ["held %d days: sell it at market"] = "guardado %d días: véndelo a precio de mercado",
 }

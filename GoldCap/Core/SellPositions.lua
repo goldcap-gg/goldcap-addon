@@ -339,7 +339,7 @@ function GC.SellPositions.IsCommodity(position)
 end
 
 local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAge, chosenUnits, scanProjects, rules,
-    defaultPrice, cancelForfeit, oneLevelPerItem, salesFor, relistDeposit)
+    defaultPrice, cancelForfeit, oneLevelPerItem, salesFor, relistDeposit, gearFlipFor)
   table.sort(position.ownedLots, stableLotOrder)
   -- The lot's kind, for every price below that lands on the auction house's grid.
   local commodity = GC.SellPositions.IsCommodity(position)
@@ -676,6 +676,30 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
       stepRec.unit, stepRec.mode, stepRec.ruleRounds = target, "rule", rounds
       stepRec.belowCost = (stepRec.breakeven ~= nil and target < stepRec.breakeven) or false
     end
+  end
+
+  -- WoW: Forever's gear flips (`gearFlipFor`, Core/ForeverGearFlips.lua's ForPosition, which only
+  -- GoldCap_Camelot.toc loads): a piece goldcap.gg's gear flips buy, or one this character bought from
+  -- such a row, opens at the strategy's post price on the silver grid, as a followed group's rule
+  -- price does. The seller's default price, the step down and the 90%-of-median fallback above give
+  -- way to it, and a price the seller typed still wins (below). Mode "gearflip", which BuildPostPlan
+  -- lists at as it stands: no floor raise, no queue raise, and the posting queue holds it back for
+  -- no loss (GC.PostQueue). It goes up for 24 hours (`flipDurationIndex`, GC.Sell.PostDurationFor).
+  -- Once the piece has been held its hold, the strategy's price steps aside: it goes at the cheapest
+  -- other lot less one step of the grid (the UNDERCUT fill), at SELL's own price when no other lot is
+  -- up, at a loss if need be.
+  local flip = gearFlipFor and gearFlipFor(position, now) or nil
+  position.gearFlip = flip
+  position.flipDurationIndex = flip and flip.durationIndex or nil
+  if flip and positive(position.bagQty) then
+    local rec = type(position.postRecommendation) == "table" and position.postRecommendation or {}
+    local unit = flip.post
+    if flip.pastHold then
+      local under = GC.SellPositions.FillUnit("under", GC.SellPositions.CheapestCompetingUnit(levels), nil, commodity)
+      unit = under and GC.Flips.SilverUp(under, commodity) or positive(rec.unit) and rec.unit or flip.post
+    end
+    rec.unit, rec.mode, rec.belowCost, rec.defaultId = unit, "gearflip", false, nil
+    position.postRecommendation = rec
   end
 
   -- A price the seller typed replaces the recommendation EVERYWHERE it is read, not only at
@@ -1163,7 +1187,8 @@ function GC.SellPositions.Build(args)
       decoratePosition(position, args.quotes or {}, args.statsByItemID or {}, args.now,
         args.quoteMaxAge, args.chosenUnits, args.scanProjects, args.rules, args.defaultPrice, args.cancelForfeit,
         args.oneLevelPerItem == true, type(args.salesFor) == "function" and args.salesFor or nil,
-        type(args.relistDeposit) == "function" and args.relistDeposit or nil)
+        type(args.relistDeposit) == "function" and args.relistDeposit or nil,
+        type(args.gearFlipFor) == "function" and args.gearFlipFor or nil)
       result[#result + 1] = position
     end
   end
@@ -1315,13 +1340,14 @@ function GC.SellPositions.BuildPostPlan(position, bagState, freshQuote, opts)
   local ruleRec = position.postRecommendation
   if chosen then
     unit = chosen
-  elseif type(ruleRec) == "table" and (ruleRec.mode == "rule" or ruleRec.mode == "default")
-      and positive(ruleRec.unit) then
+  elseif type(ruleRec) == "table" and (ruleRec.mode == "rule" or ruleRec.mode == "default"
+      or ruleRec.mode == "gearflip") and positive(ruleRec.unit) then
     -- A followed group's step down ("the post plan lists at the rule price under the cheapest
     -- ask"): the price decoratePosition stepped to, already at or over the composed floor. No
     -- raise above it: the step is the rule's own decision to go under the market. The seller's
     -- default price the same way: decoratePosition filled it and held it to the floor, and the
-    -- seller chose it in Settings.
+    -- seller chose it in Settings. A gear flip's too (WoW: Forever): the strategy's post, or past
+    -- its hold the market's, under GoldCap's floor if need be.
     unit = ruleRec.unit
   else
     -- The displayed recommendation and the price Post actually used were two

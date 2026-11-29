@@ -3,7 +3,8 @@ local _, GC = ...
 -- WoW: Forever only: GoldCap_Camelot.toc loads this file and GoldCap.toc does not. What SELL shows
 -- of the sale pace (Core/ForeverPace.lua): the duration buttons and the pace lines in the dock's
 -- post panel, a "24 h" mark on a slow seller's stock line, and the pace and the returns on its
--- row's tooltip. UI/Sell/PostPanel.lua, Row.lua and Tooltips.lua each look for the hook below
+-- row's tooltip. And on a gear flip's stock line (Core/ForeverGearFlips.lua), the days it has been
+-- held, and past its hold that it goes at market. UI/Sell/PostPanel.lua, Row.lua and Tooltips.lua each look for the hook below
 -- and skip it when it is nil, which is every hook on retail.
 --
 -- Nothing here posts. A duration button only changes what the next post will be and builds the
@@ -184,10 +185,22 @@ function Forever.Height(c)
   return h + 2
 end
 
--- The "24 h" a slow seller's stock line ends with, after its tag.
+-- How long a gear flip has been held (Core/SellPositions.lua's position.gearFlip), when SELL knows
+-- when it was bought: within its hold, of how many days; past it, that it goes at market, in gold.
+local function heldMark(position)
+  local flip = type(position) == "table" and position.gearFlip or nil
+  if type(flip) ~= "table" or type(flip.days) ~= "number" then return "" end
+  if flip.pastHold then
+    return "  " .. GC.Sell._InlineColor(Theme.color.gold, (GC.L["held %d days: sell it at market"]):format(flip.days))
+  end
+  return "  " .. GC.Sell._InlineColor(Theme.color.fgDim, (GC.L["held %d of %d days"]):format(flip.days, flip.holdDays))
+end
+
+-- The "24 h" a slow seller's stock line ends with, after its tag, and a gear flip's days held.
 function UI.ROW.foreverMark(position)
-  if select(2, GC.Sell.PostDurationFor(position)) ~= "slow" then return "" end
-  return "  " .. GC.Sell._InlineColor(Theme.color.fgDim, (GC.L["%d h"]):format(24))
+  local held = heldMark(position)
+  if select(2, GC.Sell.PostDurationFor(position)) ~= "slow" then return held end
+  return "  " .. GC.Sell._InlineColor(Theme.color.fgDim, (GC.L["%d h"]):format(24)) .. held
 end
 
 -- The pace and the returns, after the rule lines of the row's tooltip.

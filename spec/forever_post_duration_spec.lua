@@ -29,10 +29,14 @@ describe("one duration per post", function()
     assert.is_nil(GC.GroupRules.HoursOf(nil))
   end)
 
-  -- picked = S.durationOverrides for the position, rule = position.ruleDurationIndex, slow =
-  -- position.slowDurationIndex, setting = settings.sniper.postDuration.
+  -- picked = S.durationOverrides for the position, flip = position.flipDurationIndex (a gear flip,
+  -- Core/ForeverGearFlips.lua), rule = position.ruleDurationIndex, slow = position.slowDurationIndex,
+  -- setting = settings.sniper.postDuration.
   local CASES = {
     { picked = 1, rule = 3, slow = 3, setting = 2, want = 1, why = "picked" },
+    { picked = 2, flip = 3, setting = 1, want = 2, why = "picked" },
+    { flip = 3, rule = 1, slow = 3, setting = 1, want = 3, why = "gearflip" },
+    { flip = 3, setting = 2, want = 3, why = "gearflip" },
     { rule = 3, slow = 3, setting = 1, want = 3, why = "rule" },
     { slow = 3, setting = 2, want = 3, why = "slow" },
     { setting = 1, want = 1, why = "setting" },
@@ -43,10 +47,11 @@ describe("one duration per post", function()
     return { itemID = 42, positionKey = "commodity:42", scopeKey = "eu\1A-R\1commodity:42",
       character = "A-R", region = "eu", trackedQty = 1, listedQty = 0,
       ownedLots = { { auctionID = 7, quantity = 1, unitPrice = 200 } },
-      ruleDurationIndex = case and case.rule, slowDurationIndex = case and case.slow }
+      ruleDurationIndex = case and case.rule, slowDurationIndex = case and case.slow,
+      flipDurationIndex = case and case.flip }
   end
 
-  it("PostDurationFor follows picked, rule, slow, setting", function()
+  it("PostDurationFor follows picked, a gear flip's, rule, slow, setting", function()
     for i, case in ipairs(CASES) do
       local GC = { Sell = {}, db = { settings = { sniper = { postDuration = case.setting } } } }
       helper.loadSell(GC)

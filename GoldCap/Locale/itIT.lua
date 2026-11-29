@@ -2307,4 +2307,6 @@ GC.Locales.itIT = {
     "Compra a %s o meno: le rivendite di equipaggiamento di goldcap.gg comprano questo pezzo sotto il suo prezzo abituale di %s, uno alla volta, e SELL lo mette all'asta per 24 ore. Questo acquisto rende circa %s dopo la commissione del 5%% e la cauzione.",
   ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
     "messo all'asta a %s su SELL per 24 ore, meno 5%% e cauzione",
+  ["held %d of %d days"] = "tenuto %d giorni su %d",
+  ["held %d days: sell it at market"] = "tenuto %d giorni: vendilo a prezzo di mercato",
 }

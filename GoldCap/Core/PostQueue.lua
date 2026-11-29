@@ -157,8 +157,11 @@ local function evaluate(position, opts)
     return "below_vendor"
   end
   -- WoW: Forever only (opts.returnHold, GC.ForeverPace.RETURN_HOLD): the item came back unsold
-  -- that many rounds in a row, so another post is held. A followed group's rule decides its own.
-  if positive(opts and opts.returnHold) and not position.rule
+  -- that many rounds in a row, so another post is held. A followed group's rule decides its own,
+  -- and so does a gear flip (Core/ForeverGearFlips.lua): posted again each day at its price, then
+  -- at market once it has been held its hold, whatever it loses.
+  local flip = position.gearFlip ~= nil
+  if positive(opts and opts.returnHold) and not position.rule and not flip
       and (position.returnRounds or 0) >= opts.returnHold then
     return "keeps_returning"
   end
@@ -188,7 +191,7 @@ local function evaluate(position, opts)
   -- product. Seven Stringy Wolf Meat posted at 35c put up a 99c deposit, 40% of the sale
   -- (owner's save, 2026-11-06): on cheap stock the deposit is no rounding error.
   local deposit = opts and opts.depositFor and opts.depositFor(position, postable) or nil
-  if exact(deposit) then
+  if exact(deposit) and not flip then
     local vendorTotal = positive(vendorUnit) and mulExact(vendorUnit, postable) or 0
     -- Twice the gain against twice the deposits lost before the lot sells (unsoldPerSaleX2).
     if vendorTotal and (value - math.ceil(value / 20) - vendorTotal) * 2

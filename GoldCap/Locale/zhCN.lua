@@ -2193,4 +2193,6 @@ GC.Locales.zhCN = {
     "以 %s 或更低买入：goldcap.gg 的装备倒卖以低于常规价格 %s 买入这件装备，一次一件，SELL 会将其上架 24 小时。扣除 5%% 手续费和押金后，这笔购买约赚 %s。",
   ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
     "在 SELL 以 %s 上架 24 小时，扣除 5%% 手续费和押金",
+  ["held %d of %d days"] = "已持有 %d/%d 天",
+  ["held %d days: sell it at market"] = "已持有 %d 天：按市价卖出",
 }
