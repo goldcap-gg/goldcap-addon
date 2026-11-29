@@ -1264,7 +1264,10 @@ end
 -- piece the character holds already is demand_limit, any other lot of the search under `postUnit`
 -- is cheaper_lots_up, and a post at `postUnit` that makes less than the minimum after the 5% cut,
 -- the lot and the deposit is profit_below_minimum. `input.ownLots`: the player's own lots the same
--- search answered, which are never bought and count as other lots.
+-- search answered, which are never bought and count as other lots. `input.otherKeyUnit`: the
+-- cheapest lot of the item's other keys the gear loop's browse read lately
+-- (GC.Sniper._GearOtherKeyFloor), nil when it read none: the search reads one key, and WoW: Forever
+-- files a random-suffix piece under one key per suffix. Under `postUnit` it is cheaper_lots_up too.
 function GC.SniperDecision._GearFlipLot(input)
   local F, flip = GC.ForeverGearFlips, input.flip
   if not F or type(flip) ~= "table" or not isInteger(input.ceilingUnit) or input.ceilingUnit <= 0
@@ -1294,6 +1297,7 @@ function GC.SniperDecision._GearFlipLot(input)
       end
     end
   end
+  if isInteger(input.otherKeyUnit) and input.otherKeyUnit < flip.postUnit then return refusal("cheaper_lots_up") end
   local profit = F.Profit(flip.postUnit, picked.unit, flip.depositUnit)
   if profit < input.minimumProfit then return refusal("profit_below_minimum") end
   return {

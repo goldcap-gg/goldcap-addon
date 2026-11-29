@@ -3088,9 +3088,10 @@ function GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal)
   })
 end
 
--- `ownLots`: the player's own lots of the same search (driver.ownItemLots), which only a gear flip's
--- Check reads.
-function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots)
+-- `ownLots`: the player's own lots of the same search (driver.ownItemLots), and `otherKeyUnit`: the
+-- cheapest lot of the item's other keys the gear loop read lately (GC.Sniper._GearOtherKeyFloor),
+-- which only a gear flip's Check reads.
+function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots, otherKeyUnit)
   local ceiling = GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(itemID)
   if not ceiling then return nil end
   local input = { ceilingUnit = ceiling.ceilingUnit, kind = ceiling.kind,
@@ -3104,7 +3105,7 @@ function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots)
   end
   -- A gear flip's window, post and whether a piece is held (Core/ForeverGearFlips.lua).
   input.flip = ceiling.flip
-  if ceiling.flip then input.ownLots = type(ownLots) == "table" and ownLots or {} end
+  if ceiling.flip then input.ownLots, input.otherKeyUnit = type(ownLots) == "table" and ownLots or {}, otherKeyUnit end
   return GC.SniperDecision.EvaluateCeilingLot(input)
 end
 
@@ -8221,6 +8222,16 @@ end
 -- Never touches row.purchaseStage/activeItemID/the dialog -- that is still the entire point of
 -- this being a separate path from finishRequery. stampVerdict below it re-renders the list,
 -- which is a read of the same purchase state, never a write to it.
+-- Whether a background answer still stands for the click (openDialog). A gear flip's weighed the
+-- lots the gear loop had read of the item's other keys (evaluateLiveItemDeal's `otherKey`): once the
+-- loop has read another since, or the one it weighed has aged out, the click sends a Check of its own.
+function GC.Sniper._PrewarmStands(itemID, data)
+  if not (type(data) == "table" and type(data.decision) == "table" and data.decision.forever == "gearflip") then
+    return true
+  end
+  return GC.Sniper._GearOtherKeyFloor(itemID, data.searched) == data.otherKey
+end
+
 local function resolvePrewarm(itemID, data)
   local attempt = prewarmAttempt
   if not attempt or attempt.itemID ~= itemID then return end
@@ -9154,6 +9165,9 @@ function GC.Sniper._GearBrowse() return false end
 -- Whether a lot the Check would buy may ring now: WoW: Forever's gear loop keeps its own gap
 -- between bells (UI/SniperGearLoop_Camelot.lua). Always, without it.
 function GC.Sniper._GearRingDue() return true end
+-- The cheapest lot of an item's keys but `key` that WoW: Forever's gear loop read lately, for a gear
+-- flip's Check (UI/SniperGearLoop_Camelot.lua). None, without it.
+function GC.Sniper._GearOtherKeyFloor() return nil end
 
 -- Whether Auto is on with the Deals board on screen and nothing holding it but the Items board
 -- itself (GC.Sniper._SetBoard pauses Auto's own pass there). Asked by that gear loop.
@@ -9699,12 +9713,17 @@ local function evaluateLiveItemDeal(itemID)
   -- WoW: Forever: a row from the player's own scan buys one auction at or under its ceiling,
   -- named by its auctionID -- the live per-auction walk's own answer (GC.Sniper._DecideCeilingLot).
   -- The lots are walked only for an item with a ceiling: on retail, never.
+  -- A gear flip's also weighs the item's other keys, which this search does not read: the answer
+  -- keeps what it weighed (`otherKey`) and under which key (`searched`), for the click it stands for
+  -- (prewarmStands).
   if GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(itemID) then
     local lots = driver.itemLots(itemID)
-    local ceilingLot = GC.Sniper._DecideCeilingLot(itemID, lots, driver.ownItemLots(itemID))
+    local searched = driver.lastSearchKey[itemID]
+    local otherKey = GC.Sniper._GearOtherKeyFloor(itemID, searched)
+    local ceilingLot = GC.Sniper._DecideCeilingLot(itemID, lots, driver.ownItemLots(itemID), otherKey)
     if ceilingLot then
       GC.Sniper._GearOutcome(itemID, ceilingLot, #lots)
-      return { isCommodity = false, decision = ceilingLot }
+      return { isCommodity = false, decision = ceilingLot, otherKey = otherKey, searched = searched }
     end
   end
   -- Sniper phase 2: a realm item the import carries a region reference for gets the realm
@@ -12090,7 +12109,8 @@ local function openDialog(row, deal)
 
   local prewarm = deal.prewarm
   deal.prewarm = nil -- consumed either way below: a hit is used once, a miss/expiry is discarded so it can't be read again next open
-  if deal.stale and prewarm and (GetTime() - prewarm.at) <= LIM.PREWARM_TTL_SECONDS then
+  if deal.stale and prewarm and (GetTime() - prewarm.at) <= LIM.PREWARM_TTL_SECONDS
+      and GC.Sniper._PrewarmStands(deal.itemID, prewarm.data) then
     -- Task 8: feed the cached result into the exact same tail finishRequery uses to arm the
     -- button -- the dialog opens already armed, no "checking live price..." beat, no second
     -- SendSearchQuery. applyRequeryResult sets purchaseStage/activeItemID itself (via armReady

@@ -1221,6 +1221,33 @@ describe("Clean click ordering, driven end to end", function()
       assert.same({ "cheaper_lots_up" }, live.decision.reasons)
     end)
 
+    -- Its search reads one key, and WoW: Forever files a random-suffix piece under one key per suffix:
+    -- the gear loop's browse answers for the others (GC.Sniper._GearOtherKeyFloor). A background
+    -- answer stands for the click only while what it weighed of them holds (GC.Sniper._PrewarmStands).
+    it("a gear flip's Check weighs the item's other keys the gear loop read, and its answer stands while they hold", function()
+      local GC = loadSniper()
+      GC.ForeverGearFlips = { Profit = function(post, unit, deposit) return math.floor(post * 95 / 100) - unit - deposit end }
+      foreverCeiling(GC, 42, 1400000, 1900000, "gearflip",
+        { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false })
+      local other
+      GC.Sniper._GearOtherKeyFloor = function(itemID) return itemID == 42 and other or nil end
+      local rows = { { auctionID = 5, buyoutAmount = 1300000, quantity = 1 } }
+      local live = checkRows(GC, rows)
+      assert.same({ 5, {} }, { live.decision.candidate and live.decision.candidate.auctionID, live.decision.reasons })
+      assert.is_true(GC.Sniper._PrewarmStands(42, live))
+      other = 1700000                       -- read since: the click Checks again, and that Check refuses
+      assert.is_false(GC.Sniper._PrewarmStands(42, live))
+      live = checkRows(GC, rows)
+      assert.same({ "cheaper_lots_up" }, live.decision.reasons)
+      other = 1900000
+      live = checkRows(GC, rows)
+      assert.same({}, live.decision.reasons)
+      assert.is_true(GC.Sniper._PrewarmStands(42, live))
+      other = nil                           -- aged out
+      assert.is_false(GC.Sniper._PrewarmStands(42, live))
+      assert.is_true(GC.Sniper._PrewarmStands(42, { decision = { forever = "vendor" } }))
+    end)
+
     it("PlaceBid never fires for a Forever row whose one item costs more than the vendor price", function()
       local GC = loadSniper()
       foreverCeiling(GC, 42, 99, 100)

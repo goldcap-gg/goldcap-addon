@@ -520,6 +520,64 @@ describe("Forever gear loop wiring", function()
       assert.equal("gearflip", GC.ForeverDeals.LiveRow(30001).forever)
       assert.matches(" 1 0$", GC.db.foreverGearLoop.rounds[1])   -- counted with the finds under market
     end)
+
+    -- The Check searches one key, and WoW: Forever files a random-suffix piece under one key per
+    -- suffix: the other keys' cheapest lots are the browse's, kept for it (GC.Sniper._GearOtherKeyFloor).
+    describe("its other keys", function()
+      local own = { itemID = 30001, itemLevel = 60, itemSuffix = 14299, battlePetSpeciesID = 0 }
+      local function floor() return S._GearOtherKeyFloor(30001, own) end
+
+      it("are kept from the first page on, one read before the gear flip's own too, the cheapest answered", function()
+        answer({ row(30001, 60, 14300, 1600000, 1), row(2140, 11, 0, 400, 1) }, false, true)
+        answer({ row(30001, 60, 14299, 1300000, 1), row(30001, 60, 14301, 1700000, 1) })
+        assert.equal("gearflip", GC.ForeverDeals.LiveRow(30001).forever)
+        assert.equal(1600000, floor())
+        -- The key searched is left out, whichever it is; a level of 0 names none.
+        assert.equal(1300000, S._GearOtherKeyFloor(30001, { itemID = 30001, itemLevel = 60, itemSuffix = 14300 }))
+        assert.equal(1600000, S._GearOtherKeyFloor(30001, { itemID = 30001, itemLevel = 0, itemSuffix = 14299 }))
+        assert.is_nil(S._GearOtherKeyFloor(30001, nil))
+        -- Only an item G lists is kept.
+        assert.is_nil(S._GearOtherKeyFloor(2140, { itemID = 2140, itemLevel = 11, itemSuffix = 14300 }))
+      end)
+
+      it("count a minute at most, though the round before still stands", function()
+        answer({ row(30001, 60, 14300, 1600000, 1) }, false, true)
+        advance(30)                         -- the next page is asked for and never answered
+        assert.equal(1600000, floor())
+        advance(31)
+        assert.equal(1, S._gear.round)      -- the round that read it, given up only now
+        assert.is_nil(floor())
+      end)
+
+      it("count for the round under way and the one before, not two rounds back", function()
+        answer({ row(30001, 60, 14300, 1600000, 1) }, false, true)
+        state.scanBusy = true; advance(6)   -- the loop stands down: the round is given up
+        state.scanBusy = false; advance(2.25)
+        assert.equal(1600000, floor())
+        state.scanBusy = true; advance(6)
+        state.scanBusy = false; advance(2.25)
+        assert.equal(3, S._gear.round)
+        assert.is_nil(floor())
+      end)
+
+      it("leave once their class is read whole without them, and when the auction house closes", function()
+        answer({ row(30001, 60, 14300, 1600000, 1) }, true, true) -- weapons read whole
+        advance(0.75)
+        answer({}, true, true)                                     -- armor: the round ends
+        assert.equal(1600000, floor())
+        advance(0.75)
+        answer({ row(30001, 60, 14302, 1800000, 1) }, true, true) -- the next round's weapons
+        assert.equal(1800000, floor())
+        state.onEvent(nil, "AUCTION_HOUSE_CLOSED")
+        assert.is_nil(floor())
+      end)
+
+      it("are kept for nothing without G", function()
+        GC.Data.ForeverGear = function() return nil end
+        answer({ row(30001, 60, 14300, 1600000, 1) }, false, true)
+        assert.is_nil(floor())
+      end)
+    end)
   end)
 
   it("closing the auction house ends the round and forgets what waited", function()

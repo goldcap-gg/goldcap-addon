@@ -143,11 +143,12 @@ describe("Forever gear flips", function()
 
     -- The input UI/SniperFrame.lua's _DecideCeilingLot builds from CeilingFor, with the player's own
     -- lots of the same search.
-    local function decide(lots, own)
+    -- `otherKey`: the cheapest lot of the item's other keys the gear loop read lately.
+    local function decide(lots, own, otherKey)
       local ceiling = D.CeilingFor(30001)
       return GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = ceiling.ceilingUnit, kind = ceiling.kind,
-        exitUnit = ceiling.exitUnit, lots = lots, ownLots = own or {}, minimumProfit = ceiling.minimumProfit,
-        flip = ceiling.flip })
+        exitUnit = ceiling.exitUnit, lots = lots, ownLots = own or {}, otherKeyUnit = otherKey,
+        minimumProfit = ceiling.minimumProfit, flip = ceiling.flip })
     end
 
     before_each(function()
@@ -200,12 +201,15 @@ describe("Forever gear flips", function()
         own = { lot(9, 1700000) } },
       { name = "a row of the lot it would buy that stands for two auctions", reason = "cheaper_lots_up",
         lots = { (function() local l = lot(1, 1300000); l.listed = 2; return l end)() } },
+      -- WoW: Forever files a random-suffix piece under one key per suffix, and the search reads one.
+      { name = "another key of the item the browse read under the post", reason = "cheaper_lots_up",
+        lots = { lot(1, 1300000) }, otherKey = POST - 1 },
     }
     for _, case in ipairs(refusals) do
       it("refuses " .. case.name .. " as " .. case.reason, function()
         if case.held then carried[30001] = 1 end
         if case.minimum then GC.db.settings.sniper.foreverMinimumProfitCopper = case.minimum end
-        local d = decide(case.lots, case.own)
+        local d = decide(case.lots, case.own, case.otherKey)
         assert.equal("AVOID", d.status)
         assert.same({ case.reason }, d.reasons)
         assert.is_nil(d.candidate)
@@ -217,6 +221,13 @@ describe("Forever gear flips", function()
       alone.listed = 1
       local d = decide({ alone, lot(2, POST), lot(3, 2500000, "12730", 14300) }, { lot(9, POST) })
       assert.same({ "WATCH", 1, {} }, { d.status, d.candidate.auctionID, d.reasons })
+    end)
+
+    it("passes with the item's other keys at or over the post, and with none read", function()
+      for _, otherKey in ipairs({ POST, 2500000, false }) do
+        local d = decide({ lot(1, 1300000) }, {}, otherKey or nil)
+        assert.same({ "WATCH", 1, {} }, { d.status, d.candidate.auctionID, d.reasons })
+      end
     end)
 
     it("names the reason in words", function()
