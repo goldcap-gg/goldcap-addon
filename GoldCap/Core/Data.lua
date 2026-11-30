@@ -738,6 +738,25 @@ function GC.Data.ForeverVersionTop(itemID)
   return top
 end
 
+-- WoW: Forever: the rule of goldcap.gg's gear flips strategy on this market (GCF1's G, ClickUp
+-- 1an60dzzfbw): { buyPct, postPct, holdDays }, or nil when the payload carries no G (an older site,
+-- or a market where the strategy's measured run did not pass).
+function GC.Data.ForeverGearRule()
+  local p = adoptedPayload()
+  local g = p and p.gear
+  if not g then return nil end
+  return { buyPct = g.buyPct, postPct = g.postPct, holdDays = g.holdDays }
+end
+
+-- One piece of gear the strategy buys today: { usual, buy, post }, whole copper (the usual price,
+-- the most a lot may cost, what a piece is posted at). nil for an item G leaves out.
+function GC.Data.ForeverGear(itemID)
+  local p = adoptedPayload()
+  local item = p and p.gear and p.gear.items[itemID]
+  if not item then return nil end
+  return { usual = item.usual, buy = item.buy, post = item.post }
+end
+
 -- WoW: Forever: how often one listing of an item sells in this character's auction house (GCF1's
 -- P), a whole percent 0..100, or nil when the site has no figure for it.
 function GC.Data.ForeverSellChance(itemID)

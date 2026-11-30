@@ -251,6 +251,7 @@ describe("DealCard", function()
       { "clear", "buy", "SAFE · CHECKED LIVE 19m AGO" },
       { "vendor", "buy", "SAFE · CHECKED LIVE 19m AGO" },
       { "market", "buy", "SAFE · CHECKED LIVE 19m AGO" },
+      { "gearflip", "buy", "SAFE · CHECKED LIVE 19m AGO" },
       { "adjust", "buy", "BUY LESS · CHECKED LIVE 19m AGO" },
       { "unverified", "buy", "YOUR CALL · CHECKED LIVE 19m AGO" },
       { "cap", "buy", "YOUR PRICE · CHECKED LIVE 19m AGO" },

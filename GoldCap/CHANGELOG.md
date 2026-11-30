@@ -1,5 +1,25 @@
 # GoldCap
 
+## 0.41.0 (2026-11-30)
+
+- WoW: Forever: ITEMS shows the pieces goldcap.gg's strategy Blue and purple gear buys on your
+  auction house, with today's list from the GoldCap Companion: blue and purple weapons and armor at
+  70% of their usual price or less join the Under market rows, one at a time on each character.
+  Its Check passes only when no other lot of that piece is cheaper than its sale price. A piece
+  with random suffixes, such as "of the Bear", also waits for AUTO's last look at the auction house
+  to be at most a few minutes old, since each suffix is listed apart. The next piece of the same
+  item waits until the first one sells, even while it is in the mail or posted.
+- WoW: Forever: SELL posts a piece bought from those rows at 95% of its usual price for 24 hours,
+  and at the same price again if it comes back unsold. Its row says how many days you have held it,
+  and after 5 days that it is time to sell it at market: SELL then prices it just under the cheapest
+  lot up, never above its 95% price. It never goes under 5% of its usual price, nor so low that a
+  vendor would pay you more.
+- WoW: Forever: the item tooltip says whether to sell now. Under "Sell it on the AH" it says "Sell
+  now" when the cheapest lot is not below what the item sold for lately, and how many percent below
+  it is when it is 10% or more under. It speaks only of items that sell 5 or more a day, never of
+  weapons and armor, and only from a fresh look at the auction house.
+- WoW: Forever: fixed lots that came back unsold sometimes counting no lost deposit.
+
 ## 0.40.0 (2026-11-29)
 
 - DEALS can be played from the keyboard. In Key Bindings, under GoldCap, set a key for "DEALS:

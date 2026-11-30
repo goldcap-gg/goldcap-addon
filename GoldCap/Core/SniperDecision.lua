@@ -256,6 +256,8 @@ local REASON_TEXT = {
   book_missing = "No live listings came back for this item.",
   no_comparable_lot = "Nothing listed matches the item level the reference price was measured on.",
   price_rose = "The cheapest listing is no longer far enough under the reference price.",
+  cheaper_lots_up = "Another lot of this piece is up for less than its sale price.",
+  market_unread = "Waiting for a fresh look at this piece's market.",
   book_exhausted = "Not enough units on the Auction House to fill that quantity.",
   competing_ask_missing = "Nothing left to sell against after this buy, so there is no exit price.",
   deposit_missing = "The Auction House would not quote a deposit, so the cost is unknown.",
@@ -286,7 +288,7 @@ local REASON_ORDER = {
   listings_too_low = 20, velocity_missing = 21, velocity_too_low = 22,
   sell_through_too_low = 23, liquidity_confidence_low = 24, market_falling = 25,
   book_missing = 30, book_exhausted = 31, competing_ask_missing = 32, deposit_missing = 33,
-  no_comparable_lot = 34, price_rose = 35,
+  no_comparable_lot = 34, price_rose = 35, cheaper_lots_up = 36, market_unread = 37,
   capital_limit = 40, demand_limit = 41, wall_absorbed = 42,
   stress_exit_missing = 50, stress_profit_below_buffer = 51, profit_below_minimum = 52,
   invalid_input = 60, requote_broke_safety = 70,
@@ -1177,9 +1179,11 @@ end
 -- lot IS the purchase -- its auctionID and exact buyout -- and the shape is the one
 -- onDialogPrimaryClick buys a lot on: WATCH plus a candidate. Kind "vendor": the vendor's price
 -- for the lot is exact. Kind "market" (ClickUp 1an60dzy9nt): an item far under what it, or its
--- version, sold for on the house -- marketLot below.
+-- version, sold for on the house -- marketLot below. Kind "gearflip": a piece goldcap.gg's gear
+-- flips buy (Core/ForeverGearFlips.lua), gearFlipLot below.
 function GC.SniperDecision.EvaluateCeilingLot(input)
   if type(input) == "table" and input.kind == "market" then return GC.SniperDecision._MarketLot(input) end
+  if type(input) == "table" and input.kind == "gearflip" then return GC.SniperDecision._GearFlipLot(input) end
   if type(input) ~= "table" or input.kind ~= "vendor"
       or not isInteger(input.ceilingUnit) or input.ceilingUnit <= 0
       or not isInteger(input.exitUnit) or input.exitUnit <= 0
@@ -1251,6 +1255,67 @@ function GC.SniperDecision._MarketLot(input)
     entryUnitDisplay = picked.entryUnitDisplay, unit = picked.unit, ceiling = input.ceilingUnit,
     forever = "market", exitUnit = plan.exit, refUnit = input.refUnit, stressProfit = plan.firstProfit,
     estProfit = plan.firstProfit, reference = input.refUnit, perDay = input.perDay,
+  }
+end
+
+-- Kind "gearflip" of EvaluateCeilingLot (Core/ForeverGearFlips.lua, GCF1's G): one piece, the
+-- cheapest lot of any version at or under the buy line (`ceilingUnit`) and at or over the floor, 5%
+-- of the usual price. `flip`, from GC.ForeverDeals.CeilingFor: { floorUnit, postUnit, refUnit (the
+-- usual price), depositUnit (one 24-hour post's), held }. No lot in the window is price_rose, a
+-- piece the character holds already is demand_limit, any other lot of the search under `postUnit`
+-- is cheaper_lots_up, and a post at `postUnit` that makes less than the minimum after the 5% cut,
+-- the lot and the deposit is profit_below_minimum. `input.ownLots`: the player's own lots the same
+-- search answered, which are never bought and count as other lots. `input.otherKeyUnit`: the
+-- cheapest lot of the item's other keys the gear loop's browse read lately
+-- (GC.Sniper._GearOtherKeyFloor), nil when it read none: the search reads one key, and WoW: Forever
+-- files a random-suffix piece under one key per suffix. Under `postUnit` it is cheaper_lots_up too.
+-- `input.marketFresh`: whether the gear loop read the item's class whole lately
+-- (GC.Sniper._GearMarketFresh). Without it the other keys are unknown: market_unread, a refusal
+-- that waits (`waiting`), and the row stays on the board for the Check after the next read.
+-- `input.oneKey`: the search read every lot of the piece, so it needs no such read: a piece with no
+-- random suffix, searched under a key with none and with no other key the loop ever read. WoW:
+-- Forever's bare key answers no lots at all for a piece with suffixes, so lots under a key with no
+-- suffix are the piece's whole market (30.11.2026: a wand with no suffix waited for the read while
+-- its own buy window held the loop).
+function GC.SniperDecision._GearFlipLot(input)
+  local F, flip = GC.ForeverGearFlips, input.flip
+  if not F or type(flip) ~= "table" or not isInteger(input.ceilingUnit) or input.ceilingUnit <= 0
+      or not isInteger(flip.floorUnit) or not isInteger(flip.postUnit) or flip.postUnit <= 0
+      or not isInteger(flip.refUnit) or not isInteger(flip.depositUnit) or flip.depositUnit <= 0
+      or type(input.lots) ~= "table" or not isInteger(input.minimumProfit) then
+    return refusal("invalid_input")
+  end
+  local window = {}
+  for _, lot in ipairs(input.lots) do
+    if positiveEntry(lot, "auctionID", "buyout")
+        and math.floor(lot.buyout / (lot.quantity or 1)) >= flip.floorUnit then
+      window[#window + 1] = lot
+    end
+  end
+  local picked = GC.Caps.DecideRealm({ c = input.ceilingUnit, l = 0 }, window)
+  if not picked then return refusal("price_rose") end
+  if flip.held then return refusal("demand_limit") end
+  -- A piece SELL posts at `postUnit` does not sell while another lot of it is up for less: any lot
+  -- but the one bought, of any version, under the floor or the buy line too, and the player's own.
+  -- The bought one's row may stand for several identical auctions (`listed`): the others count.
+  for _, list in ipairs({ input.lots, type(input.ownLots) == "table" and input.ownLots or {} }) do
+    for _, lot in ipairs(list) do
+      if positiveEntry(lot, "auctionID", "buyout") and math.floor(lot.buyout / (lot.quantity or 1)) < flip.postUnit
+          and (lot.auctionID ~= picked.candidate.auctionID or (isInteger(lot.listed) and lot.listed > 1)) then
+        return refusal("cheaper_lots_up")
+      end
+    end
+  end
+  if input.marketFresh ~= true and input.oneKey ~= true then return refusal("market_unread", { waiting = true }) end
+  if isInteger(input.otherKeyUnit) and input.otherKeyUnit < flip.postUnit then return refusal("cheaper_lots_up") end
+  local profit = F.Profit(flip.postUnit, picked.unit, flip.depositUnit)
+  if profit < input.minimumProfit then return refusal("profit_below_minimum") end
+  return {
+    version = GC.SniperDecision.VERSION, status = "WATCH", buyable = false, reasons = {},
+    candidate = picked.candidate, quantity = picked.quantity, entryTotal = picked.entryTotal,
+    entryUnitDisplay = picked.entryUnitDisplay, unit = picked.unit, ceiling = input.ceilingUnit,
+    forever = "gearflip", exitUnit = flip.postUnit, refUnit = flip.refUnit, stressProfit = profit,
+    estProfit = profit, reference = flip.refUnit,
   }
 end
 

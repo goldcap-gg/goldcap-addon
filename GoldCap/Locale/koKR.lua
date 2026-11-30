@@ -502,6 +502,10 @@ GC.Locales.koKR = {
   ["Sell it on the AH"] = "경매장에 판매하세요",
   ["Sell it on the AH (deposit not counted)"] = "경매장에 판매하세요 (등록비 미포함)",
   ["Sell it to a vendor"] = "상인에게 파세요",
+  -- Tooltip (WoW: Forever), under "Sell it on the AH": the cheapest lot is not under what the item
+  -- sold for lately, or it is this many percent under it (a fact, not a forecast).
+  ["Sell now: the price is not below recent sales"] = "지금 파세요: 가격이 최근 판매가보다 낮지 않습니다",
+  ["The price is %d%% below recent sales"] = "가격이 최근 판매가보다 %d%% 낮습니다",
   -- Tooltip (WoW: Forever): whether a piece is an upgrade for the character looking. The first %s
   -- is what changes ("+3 Agility, -1 Stamina"), the second the worn piece's name.
   ["Upgrade: %s over your %s"] = "업그레이드: %s (착용 중인 %s 대비)",
@@ -564,6 +568,10 @@ GC.Locales.koKR = {
   ["The cancel did not go through: the lot is still listed"] = "취소가 처리되지 않았습니다. 물량이 아직 등록되어 있습니다",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "가장 싼 매물이 더 이상 기준 가격보다 충분히 낮지 않습니다.",
+  ["Another lot of this piece is up for less than its sale price."] =
+    "이 아이템의 다른 매물이 판매 가격보다 싸게 올라와 있습니다.",
+  ["Waiting for a fresh look at this piece's market."] =
+    "이 아이템의 시세를 새로 확인하는 중입니다.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "실시간 경매장 조회에서 다른 사람이 부르는 가장 싼 가격입니다. 본인 등록분은 제외되므로 이 숫자가 스스로를 따라 내려가지 않습니다.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =
@@ -2226,4 +2234,13 @@ GC.Locales.koKR = {
     "지정 안 됨",
   ["Change them in the game's Key Bindings, in the GoldCap section."] =
     "게임의 단축키 설정에 있는 GoldCap 항목에서 바꿀 수 있습니다.",
+  ["under its usual price, SELL posts it at %s. Click Buy to purchase"] =
+    "평소 가격보다 낮음, SELL에서 %s에 등록. Buy를 눌러 구매하세요",
+  ["buy at %s or less, usual price %s"] = "%s 이하에 구매, 평소 가격 %s",
+  ["Buy at or under %s: goldcap.gg's strategy Blue and purple gear buys this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "%s 이하로 구매: goldcap.gg의 전략 “파란색과 보라색 장비”는 이 아이템을 평소 가격 %s보다 싸게 한 번에 하나씩 사고, SELL에서 24시간 동안 등록합니다. 이 구매로 5%% 수수료와 등록비를 빼고 약 %s의 이익이 납니다.",
+  ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
+    "SELL에서 %s에 24시간 등록, 5%% 수수료와 등록비 제외",
+  ["held %d of %d days"] = "보유 %d/%d일",
+  ["held %d days: sell it at market"] = "%d일 보유: 시세에 판매하세요",
 }

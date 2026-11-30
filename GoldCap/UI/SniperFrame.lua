@@ -1008,9 +1008,10 @@ end
 -- A row the live Check refused, which the board hides until HIDDEN shows it (renderList). A pin, a
 -- cap, a Check the player is reading, a lot found under its region reference and a deal only the
 -- wallet refused are never among them: see renderList for why each.
+-- A gear flip waiting for the gear loop's next read of its class (`waiting`) is not refused either.
 local function refusedByCheck(deal, verdict)
   return verdict ~= nil and not verdict.buyable and not verdict.manual and not verdict.unverified
-    and not verdict.cap and not verdict.needsGold and not isPinned(deal.itemID)
+    and not verdict.cap and not verdict.needsGold and not verdict.waiting and not isPinned(deal.itemID)
 end
 GC.Sniper._RefusedByCheck = function(deal) return refusedByCheck(deal, verdictFor(deal)) end
 
@@ -1506,7 +1507,7 @@ local function setRowDeal(row, deal)
     -- A row of an item in a group the player follows says so (GC.Sniper._GroupNote has the rest);
     -- its kind is in the tooltip.
     chip = deal.capFollowed and GC.L["GROUP"] or GC.Sniper._ForeverLabel(deal.forever)
-    verdictColor = deal.forever == "market" and Theme.color.gold or Theme.color.green
+    verdictColor = (deal.forever == "market" or deal.forever == "gearflip") and Theme.color.gold or Theme.color.green
   end
   row.tierChip:SetLabel(chip, verdictColor)
 
@@ -3088,7 +3089,12 @@ function GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal)
   })
 end
 
-function GC.Sniper._DecideCeilingLot(itemID, lots)
+-- `ownLots`: the player's own lots of the same search (driver.ownItemLots), `otherKeyUnit`: the
+-- cheapest lot of the item's other keys the gear loop read lately (GC.Sniper._GearOtherKeyFloor),
+-- and `marketFresh`: whether it read the item's class whole lately (GC.Sniper._GearMarketFresh),
+-- and `oneKey`: whether the search read every lot of the piece (SniperDecision._GearFlipLot), which
+-- only a gear flip's Check reads.
+function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots, otherKeyUnit, marketFresh, oneKey)
   local ceiling = GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(itemID)
   if not ceiling then return nil end
   local input = { ceilingUnit = ceiling.ceilingUnit, kind = ceiling.kind,
@@ -3099,6 +3105,12 @@ function GC.Sniper._DecideCeilingLot(itemID, lots)
   if ceiling.item then
     input.refUnit, input.depositUnit, input.version = ceiling.refUnit, ceiling.depositUnit, ceiling.version
     input.room, input.perDay = GC.ForeverDeals.Room(itemID, ceiling.perDay), ceiling.perDay
+  end
+  -- A gear flip's window, post and whether a piece is held (Core/ForeverGearFlips.lua).
+  input.flip = ceiling.flip
+  if ceiling.flip then
+    input.ownLots, input.otherKeyUnit = type(ownLots) == "table" and ownLots or {}, otherKeyUnit
+    input.marketFresh, input.oneKey = marketFresh == true, oneKey == true
   end
   return GC.SniperDecision.EvaluateCeilingLot(input)
 end
@@ -3113,6 +3125,11 @@ end
 
 -- What the buy window says once a Forever row's Check armed Buy.
 function GC.Sniper._ForeverArmText(decision, deal)
+  -- A gear flip (Core/ForeverGearFlips.lua): SELL posts it at the strategy's price.
+  if decision and decision.forever == "gearflip" then
+    return (GC.L["under its usual price, SELL posts it at %s. Click Buy to purchase"]):format(
+      GC.Util.FormatMoney(decision.exitUnit or 0))
+  end
   if decision and decision.forever == "market" then
     -- A row measured against what the house sold knows how fast it goes (ClickUp 869fpab6a).
     local perDay = deal and GC.Sniper._PerDayText(deal.soldPerDay)
@@ -3478,11 +3495,31 @@ driver = {
           itemSuffix = info.itemKey and info.itemKey.itemSuffix or 0,
           battlePetSpeciesID = info.itemKey and info.itemKey.battlePetSpeciesID or 0,
           quantity = 1,
+          -- A row stands for this many identical auctions (its own quantity), of which a buy takes
+          -- one: the rest are other lots at the same price (GC.SniperDecision._GearFlipLot).
+          listed = info.quantity,
           -- The lot's version (its link's bonus IDs, GC.ForeverGear.BonusKey), which a WoW: Forever
           -- "Under market" row of a piece of gear is priced for (ClickUp 1an60dzy9nt). nil while the
           -- link has not loaded.
           ver = GC.ForeverGear and GC.ForeverGear.BonusKey(info.itemLink) or nil,
         }
+      end
+    end
+    return lots
+  end,
+
+  -- The player's own lots in the same answer (`containsOwnerItem`), which itemLots leaves out:
+  -- { auctionID, buyout, quantity }. A gear flip's Check counts them (GC.SniperDecision._GearFlipLot).
+  ownItemLots = function(itemID)
+    local key = driver.lastSearchKey[itemID] or C_AuctionHouse.MakeItemKey(itemID)
+    local n = C_AuctionHouse.GetNumItemSearchResults(key)
+    if not n or n <= 0 then return {} end
+    if n > LIM.MAX_BOOK_LEVELS then n = LIM.MAX_BOOK_LEVELS end
+    local lots = {}
+    for i = 1, n do
+      local info = C_AuctionHouse.GetItemSearchResultInfo(key, i)
+      if info and info.auctionID and info.buyoutAmount and info.buyoutAmount > 0 and info.containsOwnerItem then
+        lots[#lots + 1] = { auctionID = info.auctionID, buyout = info.buyoutAmount, quantity = 1 }
       end
     end
     return lots
@@ -5887,7 +5924,7 @@ local function drawVerdict(deal, decision, market)
   local accent = Theme.color.green
   if tone == "refuse" then accent = Theme.color.red
   elseif tone == "adjust" or tone == "unverified" or tone == "cap" or tone == "gold"
-      or tone == "market" then
+      or tone == "market" or tone == "gearflip" then
     accent = Theme.color.gold
   end
 
@@ -5926,8 +5963,8 @@ local function drawVerdict(deal, decision, market)
     local up = hero.copper >= 0
     figure = (up and "+" or "") .. displayDecisionAmount(hero.copper)
     figureColor = hero.refused and Theme.color.fgDim or up and Theme.color.green or Theme.color.red
-    local key = hero.forever ~= "market" and "vendor" or hero.refSource == "sold" and "market_sold"
-      or hero.refSource == "crowd" and "market_crowd" or "market"
+    local key = hero.forever == "gearflip" and "gearflip" or hero.forever ~= "market" and "vendor"
+      or hero.refSource == "sold" and "market_sold" or hero.refSource == "crowd" and "market_crowd" or "market"
     -- A row measured against a followed group's usual price has no AH value to name either.
     caption = (hero.refused or hero.liveExit or hero.refSource == "group") and ""
       or (GC.L[CV.HERO_CAPTION[key]]):format(displayDecisionAmount(hero.ref),
@@ -6403,6 +6440,9 @@ local function recordPurchaseFacts(deal, purchase)
   end
   -- Delivered by mail: BUY and the craft queue count it as held from now on (retail only).
   if GC.MailStock then GC.MailStock.Bought(context and context.char, deal.itemID, purchase.quantity) end
+  -- WoW: Forever's gear flips (Core/ForeverGearFlips.lua): held from now on too, and a piece bought
+  -- from a gear flip row is recorded with that day's post and its hold, on this character.
+  if GC.ForeverGearFlips then GC.ForeverGearFlips.Bought(context, deal.boardDeal or deal, purchase.quantity, now) end
   updateSellTabLabel()
   consumePurchasedDeal(deal, purchase.quantity)
 end
@@ -6547,6 +6587,12 @@ resolvePurchase = function(row, success, note, purchase, purchaseDeal)
         -- buyout, or a realm verdict with no reference to anchor a cost basis to -- and nothing
         -- trustworthy is left to record it from. What it must still do is stop the board
         -- advertising a listing that is now gone. One lot of the row: a realm lot's own copy.
+        -- WoW: Forever's gear flips (Core/ForeverGearFlips.lua): the piece is held from now on all
+        -- the same, and recorded from the row it came from, whose post and hold the copy carries --
+        -- the rescan's "sniped (listing changed on rescan)" included, a buy taken as made.
+        if GC.ForeverGearFlips then
+          GC.ForeverGearFlips.Bought(GC.Ledger.Context(), deal.boardDeal or deal, deal.qty or 1, time())
+        end
         consumePurchasedDeal(deal, deal.boardDeal and deal.qty or nil)
       end
     end
@@ -7142,9 +7188,10 @@ function GC.Sniper._CapArmText(decision)
 end
 
 -- WoW: Forever rows (Core/ForeverDeals.lua): the kind, and the whole sentence for the tooltip. `kind` is "vendor" (under what a vendor pays: exact profit) or "market"
--- (far under the scan's AH value: a resale nobody has measured the speed of).
+-- (far under the scan's AH value: a resale nobody has measured the speed of), or "gearflip" (a piece
+-- goldcap.gg's gear flips buy under its usual price, Core/ForeverGearFlips.lua), under market too.
 function GC.Sniper._ForeverLabel(kind)
-  return kind == "market" and GC.L["Under market"] or GC.L["Below vendor"]
+  return (kind == "market" or kind == "gearflip") and GC.L["Under market"] or GC.L["Below vendor"]
 end
 
 -- The row tooltip's one Forever line: what to buy at and against what, left, and what the buy
@@ -7153,18 +7200,20 @@ end
 -- still carries the sentence. A market deal's profit is an estimate, so it reads "~+".
 function GC.Sniper._ForeverTipLine(deal)
   if not (deal and deal.forever and deal.ceiling and deal.refUnit) then return nil end
-  local text = deal.forever == "market"
-    and GC.L["buy at %s or less, AH value %s"] or GC.L["buy at %s or less, vendor pays %s"]
+  local text = deal.forever == "gearflip" and GC.L["buy at %s or less, usual price %s"]
+    or deal.forever == "market" and GC.L["buy at %s or less, AH value %s"] or GC.L["buy at %s or less, vendor pays %s"]
   local left = text:format(GC.Util.FormatMoney(deal.ceiling), GC.Util.FormatMoney(deal.refUnit))
   local right
   if type(deal.estProfit) == "number" and deal.estProfit > 0 then
-    right = (deal.forever == "market" and "~+" or "+") .. GC.Util.FormatMoney(deal.estProfit)
+    right = (deal.forever ~= "vendor" and "~+" or "+") .. GC.Util.FormatMoney(deal.estProfit)
   end
   return left, right
 end
 
 function GC.Sniper._ForeverNote(kind, ceiling, ref, profit)
-  local text = kind == "market"
+  local text = kind == "gearflip"
+    and GC.L["Buy at or under %s: goldcap.gg's strategy Blue and purple gear buys this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."]
+    or kind == "market"
     and GC.L["Buy at or under %s: the AH value, what the cheapest tenth of the units listed ask, is %s. Resale speed is unknown, so this is riskier than a vendor deal. This buy makes about %s after the 5%% cut and the deposit."]
     or GC.L["Buy at or under %s: a vendor pays %s each. This buy makes %s."]
   return text:format(GC.Util.FormatMoney(ceiling), GC.Util.FormatMoney(ref), GC.Util.FormatMoney(profit or 0))
@@ -8085,6 +8134,9 @@ stampVerdict = function(deal, data, manual)
     -- What the buy needs, when the wallet limit alone refused it (SniperDecision.Evaluate):
     -- renderList keeps the row, GC.BoardRows labels it "needs <gold>".
     needsGold = decision and decision.needsGold or nil,
+    -- A gear flip waiting for the gear loop's next read of its class (SniperDecision's
+    -- market_unread): renderList keeps the row for the Check after that read.
+    waiting = decision and decision.waiting or nil,
     -- WoW: Forever's kind and an item's sales a day: a lot whose resale they measure is a buy on
     -- the board (GC.BoardRows.Bucket's BUY).
     forever = decision and decision.forever or nil, perDay = decision and decision.perDay or nil,
@@ -8105,7 +8157,7 @@ stampVerdict = function(deal, data, manual)
   -- function's own contract) and announcing a removal that did not happen is its own lie; the
   -- row leaves when the player leaves its pane, which is their own doing. refreshRows above has
   -- already recomputed refusedCount, so the number quoted is the one the toggle is about to show.
-  if not manual and not buyable and not unverified and not (decision and decision.needsGold)
+  if not manual and not buyable and not unverified and not (decision and (decision.needsGold or decision.waiting))
       and not isPinned(deal.itemID) and refusedCount > 0
       -- Not over a full scan: Auto's checks go on under it, and this note, said again with every
       -- one of them, held the line the scan's own words belong on.
@@ -8179,6 +8231,18 @@ end
 -- Never touches row.purchaseStage/activeItemID/the dialog -- that is still the entire point of
 -- this being a separate path from finishRequery. stampVerdict below it re-renders the list,
 -- which is a read of the same purchase state, never a write to it.
+-- Whether a background answer still stands for the click (openDialog). A gear flip's weighed the
+-- lots the gear loop had read of the item's other keys, and whether it had read them lately
+-- (evaluateLiveItemDeal's `otherKey`, `fresh`): once either has changed, the click sends a Check of
+-- its own. A refusal that waits for that read is a gear flip's too. A piece whose search read its
+-- whole market (`oneKey`) never weighed that freshness, so it does not count for it.
+function GC.Sniper._PrewarmStands(itemID, data)
+  local decision = type(data) == "table" and data.decision
+  if not (type(decision) == "table" and (decision.forever == "gearflip" or decision.waiting)) then return true end
+  return GC.Sniper._GearOtherKeyFloor(itemID, data.searched) == data.otherKey
+    and (data.oneKey == true or GC.Sniper._GearMarketFresh(itemID) == data.fresh)
+end
+
 local function resolvePrewarm(itemID, data)
   local attempt = prewarmAttempt
   if not attempt or attempt.itemID ~= itemID then return end
@@ -9112,6 +9176,11 @@ function GC.Sniper._GearBrowse() return false end
 -- Whether a lot the Check would buy may ring now: WoW: Forever's gear loop keeps its own gap
 -- between bells (UI/SniperGearLoop_Camelot.lua). Always, without it.
 function GC.Sniper._GearRingDue() return true end
+-- The cheapest lot of an item's keys but `key` that WoW: Forever's gear loop read lately, for a gear
+-- flip's Check (UI/SniperGearLoop_Camelot.lua). None, without it.
+function GC.Sniper._GearOtherKeyFloor() return nil end
+-- Whether that loop read the item's class whole lately. Never, without it.
+function GC.Sniper._GearMarketFresh() return false end
 
 -- Whether Auto is on with the Deals board on screen and nothing holding it but the Items board
 -- itself (GC.Sniper._SetBoard pauses Auto's own pass there). Asked by that gear loop.
@@ -9657,12 +9726,21 @@ local function evaluateLiveItemDeal(itemID)
   -- WoW: Forever: a row from the player's own scan buys one auction at or under its ceiling,
   -- named by its auctionID -- the live per-auction walk's own answer (GC.Sniper._DecideCeilingLot).
   -- The lots are walked only for an item with a ceiling: on retail, never.
+  -- A gear flip's also weighs the item's other keys, which this search does not read, and whether
+  -- the gear loop read them lately: the answer keeps what it weighed (`otherKey`, `fresh`) and under
+  -- which key (`searched`), for the click it stands for (GC.Sniper._PrewarmStands).
   if GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(itemID) then
     local lots = driver.itemLots(itemID)
-    local ceilingLot = GC.Sniper._DecideCeilingLot(itemID, lots)
+    local searched = driver.lastSearchKey[itemID]
+    local otherKey, fresh = GC.Sniper._GearOtherKeyFloor(itemID, searched), GC.Sniper._GearMarketFresh(itemID)
+    -- The search read the piece's whole market: its key names no suffix and the loop read no other
+    -- key of it (SniperDecision._GearFlipLot's `oneKey`). The key it went out with, else the bare one.
+    local oneKey = ((type(searched) == "table" and searched.itemSuffix) or 0) == 0 and otherKey == nil
+    local ceilingLot = GC.Sniper._DecideCeilingLot(itemID, lots, driver.ownItemLots(itemID), otherKey, fresh, oneKey)
     if ceilingLot then
       GC.Sniper._GearOutcome(itemID, ceilingLot, #lots)
-      return { isCommodity = false, decision = ceilingLot }
+      return { isCommodity = false, decision = ceilingLot, otherKey = otherKey, fresh = fresh, oneKey = oneKey,
+        searched = searched }
     end
   end
   -- Sniper phase 2: a realm item the import carries a region reference for gets the realm
@@ -12048,7 +12126,8 @@ local function openDialog(row, deal)
 
   local prewarm = deal.prewarm
   deal.prewarm = nil -- consumed either way below: a hit is used once, a miss/expiry is discarded so it can't be read again next open
-  if deal.stale and prewarm and (GetTime() - prewarm.at) <= LIM.PREWARM_TTL_SECONDS then
+  if deal.stale and prewarm and (GetTime() - prewarm.at) <= LIM.PREWARM_TTL_SECONDS
+      and GC.Sniper._PrewarmStands(deal.itemID, prewarm.data) then
     -- Task 8: feed the cached result into the exact same tail finishRequery uses to arm the
     -- button -- the dialog opens already armed, no "checking live price..." beat, no second
     -- SendSearchQuery. applyRequeryResult sets purchaseStage/activeItemID itself (via armReady

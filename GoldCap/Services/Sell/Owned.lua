@@ -225,11 +225,19 @@ function GC.Sell.OnOwnedAuctions(answered)
       if not listed[auctionID] then GC.Sell.SettleCancel(auctionID) end
     end
   end
-  -- WoW: Forever (Core/ForeverDeposits.lua, which only GoldCap_Camelot.toc loads): a recorded lot an
-  -- answered read shows sold, or no longer holds before its end, joins no lot that comes back. The
-  -- whole roster, before the cancels on their way are left out below, and with them named.
+  -- WoW: Forever (Core/ForeverDeposits.lua, which only GoldCap_Camelot.toc loads): a recorded lot a
+  -- read of the whole list shows sold, or no longer holds before its end, joins no lot that comes
+  -- back. The whole roster, before the cancels on their way are left out below, and with them named.
+  -- The client may hand the list over in parts (HasFullOwnedAuctionResults false; Blizzard's own
+  -- list shows the results as still coming), and a part says nothing of the lots it leaves out. In
+  -- the owner's save (2026-11-29) 241 of 271 recorded posts were marked gone, 207 of them seen
+  -- listed afterwards, and one was marked by a read in the same second as a whole read that listed
+  -- it. Only an explicit false holds a read back, as for a client without the call.
   if answered and GC.ForeverDeposits then
-    GC.ForeverDeposits.OnOwnedRoster(auctions, context(), time(), GC.Sell.cancelledLots)
+    local full = C_AuctionHouse.HasFullOwnedAuctionResults
+    if not (type(full) == "function" and full() == false) then
+      GC.ForeverDeposits.OnOwnedRoster(auctions, context(), time(), GC.Sell.cancelledLots)
+    end
   end
   do
     local live, returned = {}, false

@@ -620,6 +620,10 @@ GC.Locales.enUS = {
   ["Sell it on the AH"] = "Sell it on the AH",
   ["Sell it on the AH (deposit not counted)"] = "Sell it on the AH (deposit not counted)",
   ["Sell it to a vendor"] = "Sell it to a vendor",
+  -- Tooltip (WoW: Forever), under "Sell it on the AH": the cheapest lot is not under what the item
+  -- sold for lately, or it is this many percent under it (a fact, not a forecast).
+  ["Sell now: the price is not below recent sales"] = "Sell now: the price is not below recent sales",
+  ["The price is %d%% below recent sales"] = "The price is %d%% below recent sales",
   -- Tooltip (WoW: Forever): whether a piece is an upgrade for the character looking. The first %s
   -- is what changes ("+3 Agility, -1 Stamina"), the second the worn piece's name.
   ["Upgrade: %s over your %s"] = "Upgrade: %s over your %s",
@@ -687,6 +691,10 @@ GC.Locales.enUS = {
     "The button waits a moment before it can be pressed, so this is never an accidental double-click.",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "The cheapest listing is no longer far enough under the reference price.",
+  ["Another lot of this piece is up for less than its sale price."] =
+    "Another lot of this piece is up for less than its sale price.",
+  ["Waiting for a fresh look at this piece's market."] =
+    "Waiting for a fresh look at this piece's market.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =
@@ -2288,4 +2296,13 @@ GC.Locales.enUS = {
     "Not bound",
   ["Change them in the game's Key Bindings, in the GoldCap section."] =
     "Change them in the game's Key Bindings, in the GoldCap section.",
+  ["under its usual price, SELL posts it at %s. Click Buy to purchase"] =
+    "under its usual price, SELL posts it at %s. Click Buy to purchase",
+  ["buy at %s or less, usual price %s"] = "buy at %s or less, usual price %s",
+  ["Buy at or under %s: goldcap.gg's strategy Blue and purple gear buys this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "Buy at or under %s: goldcap.gg's strategy Blue and purple gear buys this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit.",
+  ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
+    "posted at %s on SELL for 24 hours, after the 5%% cut and the deposit",
+  ["held %d of %d days"] = "held %d of %d days",
+  ["held %d days: sell it at market"] = "held %d days: sell it at market",
 }

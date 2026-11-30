@@ -447,6 +447,159 @@ describe("Forever gear loop wiring", function()
     end)
   end)
 
+  -- goldcap.gg's gear flips (GCF1's G, Core/ForeverGearFlips.lua): the screen asks G first, by its
+  -- own window (5% of the usual price up to the buy line), any suffix and no version read.
+  describe("a key of a piece the gear flips buy", function()
+    local held
+    before_each(function()
+      helper.loadModule("Core/Flips.lua", GC)
+      helper.loadModule("Core/ForeverItemMarket.lua", GC)
+      helper.loadModule("Core/Holdings.lua", GC)
+      state.versionReads = 0
+      held = {}
+      GC.Buy = { _VersionOfKey = function()
+        state.versionReads = state.versionReads + 1
+        return "12729"
+      end }
+      GC.Data = {
+        ForeverGear = function(id)
+          return id == 30001 and { usual = 2000000, buy = 1400000, post = 1900000 } or nil
+        end,
+        ForeverGearRule = function() return { buyPct = 70, postPct = 95, holdDays = 5 } end,
+        -- Versions told apart, and the item's dearest version cheap enough for the "Under market"
+        -- rule to look at a 50s lot: what a gear flip is screened ahead of.
+        ForeverVersionsKnown = function() return true end,
+        ForeverVersionTop = function(id) return id == 30001 and 20000 or nil end,
+        ForeverVersionSales = function()
+          return { units = 14, sales = 14, median = 20000, p25 = 19000, perDay = 2, hours = 168 }
+        end,
+        ForeverSales = function() return nil end,
+      }
+      GC.ForeverScan.Root = function() return {} end
+      helper.loadModule("Core/ForeverGearFlips.lua", GC)
+      GC.ForeverGearFlips.Char = function() return "Aya-Firemaw" end
+      GC.ForeverGearFlips.CountOf = function(id) return held[id] or 0 end
+      vendor[30001] = 1991
+      advance(2.25)
+    end)
+
+    it("is a gear flip row in the window, any suffix, with no version read, and its Check searches that key", function()
+      answer({ row(30001, 60, 14299, 1300000, 1) }, false, true)
+      assert.equal(0, state.versionReads)
+      answer({ row(30001, 60, 14300, 7000, 1) })
+      local r = GC.ForeverDeals.LiveRow(30001)
+      assert.same({ "gearflip", 1300000, 1400000, 2000000, 14299 }, { r.forever, r.unitPrice, r.ceiling, r.refUnit, r.keySuffix })
+      -- The 70s key under the floor is cheaper, and the "Under market" rule's (its version read once):
+      -- the Check still searches the key the gear flip was seen under.
+      assert.equal(1, state.versionReads)
+      local key = GC.KeyPoll.VariantKeyFor(S._named[30001].entry, 0)
+      assert.equal(14299, key.itemSuffix)
+      assert.is_true(turn())
+      assert.matches("^50000 30001/60/14299 1300000 g2000000 ", GC.db.foreverGearLoop.hits[1])
+    end)
+
+    it("leaves a key outside the window to the item's other rules", function()
+      answer({ row(30001, 60, 14300, 7000, 1) }, false, true)
+      local r = GC.ForeverDeals.LiveRow(30001)
+      assert.equal("market", r.forever)
+    end)
+
+    it("offers nothing of an item while a piece is held, under market or in the window", function()
+      held[30001] = 1
+      answer({ row(30001, 60, 14299, 1300000, 1), row(30001, 60, 14300, 7000, 1) }, false, true)
+      assert.is_nil(GC.ForeverDeals.LiveRow(30001))
+      assert.equal(0, state.versionReads)
+    end)
+
+    it("settles a round on the gear flip when it makes the most", function()
+      answer({ row(30001, 60, 14299, 1300000, 1) }, false, true)
+      turn(); turn()                                             -- the Check, then the next page
+      answer({ row(30001, 60, 14300, 7000, 1) }, true)           -- weapons read whole
+      advance(0.75)
+      answer({}, true, true)                                     -- armor: the round ends
+      assert.equal("gearflip", GC.ForeverDeals.LiveRow(30001).forever)
+      assert.matches(" 1 0$", GC.db.foreverGearLoop.rounds[1])   -- counted with the finds under market
+    end)
+
+    -- The Check searches one key, and WoW: Forever files a random-suffix piece under one key per
+    -- suffix: the other keys' cheapest lots are the browse's, kept for it (GC.Sniper._GearOtherKeyFloor).
+    describe("its other keys", function()
+      local own = { itemID = 30001, itemLevel = 60, itemSuffix = 14299, battlePetSpeciesID = 0 }
+      local function floor() return S._GearOtherKeyFloor(30001, own) end
+
+      it("are kept from the first page on, one read before the gear flip's own too, the cheapest answered", function()
+        answer({ row(30001, 60, 14300, 1600000, 1), row(2140, 11, 0, 400, 1) }, false, true)
+        answer({ row(30001, 60, 14299, 1300000, 1), row(30001, 60, 14301, 1700000, 1) })
+        assert.equal("gearflip", GC.ForeverDeals.LiveRow(30001).forever)
+        assert.equal(1600000, floor())
+        -- The key searched is left out, whichever it is; a level of 0 names none.
+        assert.equal(1300000, S._GearOtherKeyFloor(30001, { itemID = 30001, itemLevel = 60, itemSuffix = 14300 }))
+        assert.equal(1600000, S._GearOtherKeyFloor(30001, { itemID = 30001, itemLevel = 0, itemSuffix = 14299 }))
+        assert.is_nil(S._GearOtherKeyFloor(30001, nil))
+        -- Only an item G lists is kept.
+        assert.is_nil(S._GearOtherKeyFloor(2140, { itemID = 2140, itemLevel = 11, itemSuffix = 14300 }))
+      end)
+
+      -- The Check of a piece with suffixes passes only on a whole read of the item's class begun
+      -- 160 s ago at most (GC.Sniper._GearMarketFresh): before one, or once it is older, it waits.
+      it("are fresh once their class is read whole, for 160 s from that read's start", function()
+        answer({ row(30001, 60, 14300, 1600000, 1) }, false, true) -- weapons, half read
+        assert.is_false(S._GearMarketFresh(30001))
+        turn()
+        answer({}, true)                                           -- weapons read whole
+        assert.is_true(S._GearMarketFresh(30001))
+        assert.equal(1600000, floor())
+        advance(159.5)                      -- the weapons query went out at the clock's 102.25
+        assert.is_true(S._GearMarketFresh(30001))
+        advance(1)
+        assert.is_false(S._GearMarketFresh(30001))
+        assert.is_false(S._GearMarketFresh(2140))                 -- an item G does not list
+      end)
+
+      it("ask a Check that waited for them again once their class is read whole", function()
+        answer({ row(30001, 60, 14299, 1300000, 1) }, false, true) -- the gear flip, its class half read
+        assert.is_true(turn())                                     -- its Check
+        assert.equal(1, #checked)
+        S._GearOutcome(30001, { reasons = { "market_unread" }, waiting = true }, 1)
+        turn()                                                     -- the next page
+        answer({}, true)                                           -- weapons read whole
+        assert.is_true(turn())
+        assert.equal(2, #checked)
+        assert.equal(30001, checked[2].itemID)
+      end)
+
+      it("still count after rounds given up, until their class is read whole again", function()
+        answer({ row(30001, 60, 14300, 1600000, 1) }, false, true)
+        state.scanBusy = true; advance(6)   -- the loop stands down: the round is given up
+        state.scanBusy = false; advance(2.25)
+        state.scanBusy = true; advance(6)
+        state.scanBusy = false; advance(2.25)
+        assert.equal(3, S._gear.round)
+        assert.equal(1600000, floor())
+        answer({}, true, true)              -- weapons read whole without it
+        assert.is_nil(floor())
+      end)
+
+      it("leave once their class is read whole without them, and when the auction house closes", function()
+        answer({ row(30001, 60, 14300, 1600000, 1) }, true, true) -- weapons read whole
+        advance(0.75)
+        answer({}, true, true)                                     -- armor: the round ends
+        assert.equal(1600000, floor())
+        advance(0.75)
+        answer({ row(30001, 60, 14302, 1800000, 1) }, true, true) -- the next round's weapons
+        assert.equal(1800000, floor())
+        state.onEvent(nil, "AUCTION_HOUSE_CLOSED")
+        assert.is_nil(floor())
+      end)
+
+      it("are kept for nothing without G", function()
+        GC.Data.ForeverGear = function() return nil end
+        answer({ row(30001, 60, 14300, 1600000, 1) }, false, true)
+        assert.is_nil(floor())
+      end)
+    end)
+  end)
+
   it("closing the auction house ends the round and forgets what waited", function()
     advance(2.25)
     answer({ row(3021, 20, 0, 2200, 1) }, false, true)

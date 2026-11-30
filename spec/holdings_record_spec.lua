@@ -277,6 +277,18 @@ describe("the holdings record", function()
       assert.same({ at = NOW + 30, full = true, items = { [2589] = 20 } }, place("Bob-Argent Dawn", "bank"))
     end)
 
+    -- From BANKFRAME_OPENED on, the client counts the bank itself (C_Item.GetItemCount with the
+    -- bank), so a reader of the saved place knows it may stop (Core/ForeverGearFlips.lua's Held).
+    it("says the bank has been opened this session, from its opening to the end of the session", function()
+      assert.is_falsy(HR.bankOpened)
+      HR.OnBags(NOW)
+      assert.is_falsy(HR.bankOpened)
+      HR.OnBankOpened(NOW)
+      assert.is_true(HR.bankOpened)
+      HR.OnBankClosed()
+      assert.is_true(HR.bankOpened)
+    end)
+
     it("a purchased tab that reports no slots makes the reading not full", function()
       BAGS[6] = { slots = 98, [1] = stack(2589, 20) }
       HR.OnBankOpened(NOW)

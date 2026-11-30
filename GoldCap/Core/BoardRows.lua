@@ -36,13 +36,14 @@ local BUCKET_RANK = { CAP = 0, SAFE = 1, BUY = 1, GOLD = 2, GROUP = 2.5, WATCH =
 --
 -- BUY is a lot the Check found worth buying (`unverified`: WATCH with a candidate, the shape the
 -- buy window arms Buy on) whose resale IS measured: a WoW: Forever "vendor" lot, which the vendor
--- pays exactly, or a Forever "market" lot priced against its version's sales with a known pace
--- (`perDay`). It reads and ranks like SAFE. A retail realm lot carries neither and stays WATCH.
+-- pays exactly, a Forever "market" lot priced against its version's sales with a known pace
+-- (`perDay`), or a Forever "gearflip" lot, which goldcap.gg's gear flips strategy measured. It reads
+-- and ranks like SAFE. A retail realm lot carries none of these and stays WATCH.
 function GC.BoardRows.Bucket(verdict, pending)
   if verdict and verdict.cap then return verdict.followed and "GROUP" or "CAP" end
   if verdict and verdict.buyable then return "SAFE" end
   if verdict and verdict.needsGold then return "GOLD" end
-  if verdict and verdict.unverified and (verdict.forever == "vendor"
+  if verdict and verdict.unverified and (verdict.forever == "vendor" or verdict.forever == "gearflip"
       or (verdict.forever == "market" and type(verdict.perDay) == "number" and verdict.perDay > 0)) then
     return "BUY"
   end

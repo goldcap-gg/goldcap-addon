@@ -360,6 +360,9 @@ function GC.Sell.PostDurationFor(position)
   local picked = validIndex(key and GC.SellState.durationOverrides[key])
   if picked then return picked, "picked" end
   local p = type(position) == "table" and position or {}
+  -- WoW: Forever's gear flips post for 24 h (Core/SellPositions.lua's flipDurationIndex).
+  local flip = validIndex(p.flipDurationIndex)
+  if flip then return flip, "gearflip" end
   local rule = validIndex(p.ruleDurationIndex)
   if rule then return rule, "rule" end
   local slow = validIndex(p.slowDurationIndex)
