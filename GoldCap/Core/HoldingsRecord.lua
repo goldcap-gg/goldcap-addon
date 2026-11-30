@@ -49,8 +49,9 @@ local function isCount(n)
   return type(n) == "number" and n == math.floor(n) and n >= 1 and n <= C.MAX_COUNT
 end
 
--- "Name-Realm" with both parts: rows were once written as "Name-" while the client named no realm
--- (Core/Game.lua), and a bare "Name" is no character the site can tell apart.
+-- A character key with both parts (Core/Game.lua CharacterKey): "Name-Realm", on WoW: Forever
+-- "Name Surname-<server>" ("Name-<server>" while the surname is unknown). Rows were once written as
+-- "Name-" while the client named no realm, and a bare "Name" is no character the site can tell apart.
 local function isKey(key)
   return type(key) == "string" and key:match("^[^%-]+%-.+$") ~= nil
 end
@@ -546,8 +547,29 @@ end
 -- a mail only once the one before was answered (Core/MailPress.lua).
 local pendingSend
 
+-- WoW: Forever: the key of recipient `to` (no hyphen). A character of the account (GoldCapDB.charKeyByGuid)
+-- is found by its full name, or by a first name only one of them has, on whichever server its GUID
+-- names: two characters of one realm can have different server numbers. Any other full name is on
+-- the sender's server `server`, as a name with no realm is on retail; any other first name is nil.
+local function foreverRecipient(to, server)
+  local full, wanted, found = to:find(" ", 1, true) ~= nil, to:lower(), nil
+  local byGuid = GC.db and type(GC.db.charKeyByGuid) == "table" and GC.db.charKeyByGuid or {}
+  for _, key in pairs(byGuid) do
+    local name = type(key) == "string" and key:match("^(.-)%-%d+$") or nil
+    local said = name and (full and name or name:match("^[^ ]+")) or nil
+    if said and said:lower() == wanted then
+      if found and found ~= key then return nil end
+      found = key
+    end
+  end
+  if found then return found end
+  if full and server ~= "" then return to .. "-" .. server end
+  return nil
+end
+
 --- A mail is on its way to `to` with `items` ({ [itemID] = count }) from the character at the
---- keyboard. A recipient with no realm is on the sender's (GC.Game.RealmName, through the key).
+--- keyboard. A recipient with no realm is on the sender's (GC.Game.RealmName, through the key); on
+--- WoW: Forever on the sender's server (foreverRecipient).
 --- False, and nothing waits, for a mail with no item, no recipient, or a sender without a realm.
 function HR.PendingSend(to, items, now)
   pendingSend = nil
@@ -555,7 +577,15 @@ function HR.PendingSend(to, items, now)
   if not ctx or type(to) ~= "string" then return false end
   to = to:match("^%s*(.-)%s*$")
   if to == "" then return false end
-  if not to:find("-", 1, true) then to = to .. "-" .. ctx.char:match("^[^%-]+%-(.+)$") end
+  if not to:find("-", 1, true) then
+    local forever = GC.Game and GC.Game.IsForever(GC.Game.Passport and GC.Game.Passport())
+    if forever then
+      to = foreverRecipient(to, ctx.char:match("%-(%d+)$") or "")
+      if not to then return false end
+    else
+      to = to .. "-" .. ctx.char:match("^[^%-]+%-(.+)$")
+    end
+  end
   local copy = cleanItems(items)
   if not isKey(to) or not copy or next(copy) == nil then return false end
   pendingSend = { from = ctx.char, to = to, region = ctx.region, at = now, items = copy }

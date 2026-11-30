@@ -1109,7 +1109,7 @@ describe("Clean click ordering, driven end to end", function()
       GC.ForeverScan = { Root = function() return saved end }
       helper.loadModule("Core/ForeverGearFlips.lua", GC)
       _G.UnitName = function() return "Aya" end
-      GC.Game = { RealmName = function() return "Firemaw" end }
+      GC.Game = { RealmName = function() return "Firemaw" end, CharacterKey = function() return "Aya-Firemaw" end }
       finally(function() _G.UnitName = nil end)
       local decision = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 1400000, kind = "gearflip",
         lots = { { auctionID = 9, buyout = 1300000, quantity = 1, itemLevel = 60 } }, minimumProfit = 20,
@@ -1146,7 +1146,7 @@ describe("Clean click ordering, driven end to end", function()
       GC.ForeverScan = { Root = function() return saved end }
       helper.loadModule("Core/ForeverGearFlips.lua", GC)
       _G.UnitName = function() return "Aya" end
-      GC.Game = { RealmName = function() return "Firemaw" end }
+      GC.Game = { RealmName = function() return "Firemaw" end, CharacterKey = function() return "Aya-Firemaw" end }
       finally(function() _G.UnitName = nil end)
       local decision = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 1400000, kind = "gearflip",
         lots = { { auctionID = 9, buyout = 1300000, quantity = 1, itemLevel = 60 } }, minimumProfit = 20,

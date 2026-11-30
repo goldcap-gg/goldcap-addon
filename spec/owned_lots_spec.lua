@@ -146,6 +146,18 @@ describe("Owned lots store", function()
     assert.equal(1100, db.ownedLots[1].cancelledAt)
   end)
 
+  -- WoW: Forever keys a character "Name Surname-<server>" (Core/Game.lua CharacterKey).
+  it("records lots for a WoW: Forever character keyed by full name and server, never a bare name", function()
+    for _, char in ipairs({ "Jimar Scorpy-6949", "Jimar-6949" }) do
+      db = { ownedLots = {} }
+      assert.is_true(GC.Data.RecordOwnedLots(db, { lot() }, { char = char, region = "eu" }, 1000))
+      assert.equal(char, db.ownedLots[1].char)
+    end
+    db = { ownedLots = {} }
+    assert.is_nil(GC.Data.RecordOwnedLots(db, { lot() }, { char = "Jimar", region = "eu" }, 1000))
+    assert.same({}, db.ownedLots)
+  end)
+
   -- Every region a client can be in, not the two the first cut knew about.
   it("records lots for a kr or tw character", function()
     for _, region in ipairs({ "kr", "tw" }) do

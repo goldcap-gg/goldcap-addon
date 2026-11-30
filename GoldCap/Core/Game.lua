@@ -71,6 +71,9 @@ end
 
 local function named(value) return type(value) == "string" and value ~= "" and value or nil end
 
+-- A tail of digits only is a server number (WoW: Forever's "Name Surname-6949"), never a realm.
+local function realmLike(value) return named(value) and not value:match("^%d+$") and value or nil end
+
 --- The server number in a player GUID ("Player-6949-00C1ADCA" -> "6949"), or nil.
 function GC.Game.ServerId(guid)
   return type(guid) == "string" and guid:match("^Player%-(%d+)%-") or nil
@@ -90,9 +93,9 @@ local function fromHistory(db, name)
         walk(value, depth + 1)
       elseif (key == "char" or key == "character") and type(value) == "string"
           and value:sub(1, #prefix) == prefix and #value > #prefix then
-        local realm = value:sub(#prefix + 1)
-        if found and found ~= realm then found = false end
-        if found == nil then found = realm end
+        local realm = realmLike(value:sub(#prefix + 1))
+        if realm and found and found ~= realm then found = false end
+        if realm and found == nil then found = realm end
       end
     end
   end
@@ -107,8 +110,15 @@ function GC.Game.RealmName(api)
   local server = GC.Game.ServerId(ask(api.UnitGUID, "player"))
   local known = type(db) == "table" and type(db.realmByServer) == "table" and db.realmByServer or nil
   local function remember(realm)
-    if server and type(db) == "table" then
+    realm = realmLike(realm)
+    if realm and server and type(db) == "table" then
       db.realmByServer = db.realmByServer or {}
+      -- A realm the client names anew keeps its first name here: old keys carry it (OldCharacterKeys).
+      local was = realmLike(db.realmByServer[server])
+      if was and was ~= realm then
+        db.realmWasByServer = type(db.realmWasByServer) == "table" and db.realmWasByServer or {}
+        db.realmWasByServer[server] = db.realmWasByServer[server] or was
+      end
       db.realmByServer[server] = realm
     end
     return realm
@@ -119,7 +129,13 @@ function GC.Game.RealmName(api)
   -- The history walk reads the whole save: once a session per server when it finds nothing.
   local missKey = tostring(server)
   if GC.Game._historyMissed[missKey] and not api.fresh then return nil end
-  local recovered = fromHistory(db, ask(api.UnitName, "player"))
+  -- The first name only: WoW: Forever's UnitName may answer "Name Surname" in one value.
+  local first = named(ask(api.UnitName, "player"))
+  local recovered = fromHistory(db, first and first:match("^[^ ]+"))
+  -- A realm the save knows for another server is that server's character, not this one's.
+  for other, realm in pairs(known or {}) do
+    if other ~= server and realm == recovered then recovered = nil end
+  end
   if not recovered then
     GC.Game._historyMissed[missKey] = true
     return nil
@@ -137,37 +153,149 @@ function GC.Game.NormalizedRealmName(api)
   return realm and (realm:gsub("[%s%-]", "")) or nil
 end
 
---- Rewrites what this character wrote without a realm ("Name-") to "Name-Realm", once the realm
--- is known:
---   - a `char` or `character` field of this region (or with none: another region's "Name-" is
---     someone else);
---   - a table keyed "Name-" or "Name-<region>" (craft.chars, buyProgress, foreverDeposits.streaks);
---   - a scope key "<region>\1Name-\1<position>" (GC.Acquisitions.ScopeKey), as a table key
---     (acquisitionActivity) or a `scopeKey` field: Acquisitions refuses every sale while one
---     activity's key and character disagree (validStoredActivity), so the field alone is not enough.
--- A key that already has its "Name-Realm" twin is merged into it: the realmless side wins, as the
--- newer, except that a `firstSeenAt` keeps the earlier stamp and another `...At` the later one.
--- Returns how many it rewrote.
-function GC.Game.RepairRealmless(db, name, realm, region)
-  if type(db) ~= "table" or not named(name) or not named(realm) then return 0 end
-  local bare, full, fixed, seen = name .. "-", name .. "-" .. realm, 0, {}
-  local suffix = named(region) and region or nil
-  local scopedBare, scopedFull = "\1" .. bare .. "\1", "\1" .. full .. "\1"
-  local function rescoped(value)
-    if type(value) ~= "string" then return nil end
-    local at = value:find(scopedBare, 1, true)
-    if not at then return nil end
-    return value:sub(1, at - 1) .. scopedFull .. value:sub(at + #scopedBare)
+-- ---------------------------------------------------------------------------------------------
+-- The character key every ledger row, gold reading, lot and holding carries.
+--   Retail: "Name-Realm", as it always was (the bare name while the realm is unknown).
+--   WoW: Forever: "Name Surname-<server>". Its client names no realm, but full names are unique in
+--   the region and the GUID carries the server number. A key without the surname is handed out but
+--   not remembered (the surname may arrive later); a full one is remembered for the session and in
+--   the save by GUID, and given back while the client no longer answers (PLAYER_LOGOUT).
+-- ---------------------------------------------------------------------------------------------
+
+GC.Game.KEY_MAX_BYTES = 64 -- goldcap.gg cuts `char` there
+-- Blizzard's CHARACTERNAME_SURNAME_SEPARATOR (Blizzard_FrameXMLUtil/Camelot/NameUtil.lua).
+GC.Game.SURNAME_SEPARATOR = " "
+
+local function keyApi()
+  local api = realmApi()
+  api.UnitNameUnmodified = _G.UnitNameUnmodified
+  api.Passport = GC.Game.Passport
+  return api
+end
+
+-- "Name Surname" as Blizzard's NameUtil.GetUnmodifiedUnitFullName builds it, and whether the
+-- surname is in it. The first value may already be the full name.
+local function fullName(first, surname)
+  if not named(first) then return nil end
+  local sep = GC.Game.SURNAME_SEPARATOR
+  if first:find(sep, 1, true) then return first, true end
+  if named(surname) then return first .. sep .. surname, true end
+  return first, false
+end
+
+--- The character key, or nil while the client cannot say. `api` replaces the client for specs.
+function GC.Game.CharacterKey(api)
+  api = api or keyApi()
+  if not GC.Game.IsForever(ask(api.Passport)) then
+    local name = ask(api.UnitName, "player")
+    local realm = GC.Game.RealmName(api)
+    return (name and realm) and (name .. "-" .. realm) or name
   end
-  local function merge(into, from)
-    for k, v in pairs(from) do
-      local old = into[k]
-      if type(k) == "string" and type(v) == "number" and type(old) == "number" and k:match("At$") then
-        into[k] = (k == "firstSeenAt") and math.min(old, v) or math.max(old, v)
-      else
-        into[k] = v
+  local db = api.db and api.db() or nil
+  local guid = ask(api.UnitGUID, "player")
+  local byGuid = type(db) == "table" and type(db.charKeyByGuid) == "table" and db.charKeyByGuid or nil
+  local server = GC.Game.ServerId(guid)
+  -- UnitNameUnmodified first (the name as it is, not as a setting shows it), UnitName when it has
+  -- no answer.
+  local first, surname
+  for _, read in ipairs({ api.UnitNameUnmodified, api.UnitName }) do
+    if type(read) == "function" then
+      local ok, a, b = pcall(read, "player")
+      if ok and named(a) then first, surname = a, b break end
+    end
+  end
+  local name, full = fullName(first, surname)
+  local key = (name and server and #server <= 10 and not name:find("-", 1, true)) and (name .. "-" .. server) or nil
+  if key and #key > GC.Game.KEY_MAX_BYTES then key = nil end
+  if key and full then
+    GC.Game._charKey = key
+    if type(db) == "table" and (not byGuid or byGuid[guid] ~= key) then
+      db.charKeyByGuid = byGuid or {}
+      db.charKeyByGuid[guid] = key
+    end
+    return key
+  end
+  local saved = byGuid and guid and byGuid[guid]
+  if saved then GC.Game._charKey = saved end
+  return saved or GC.Game._charKey or key
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Moving a character's rows to a new key. Where the save holds the key:
+--   - a `char` or `character` field (ledger, gold, lots, acquisitions, returns seen, deposits posts),
+--     and a holdings send's `from` and `to`: this region's, or with no region;
+--   - a table keyed "X", "X<region>" or "X\1<region>" (craft.chars, mailStock.chars, holdings.chars,
+--     buyProgress, hoard.room, foreverDeposits.streaks);
+--   - a string that starts "<region>\1X\1": a scope key (GC.Acquisitions.ScopeKey) as a table key
+--     (acquisitionActivity) or a `scopeKey` field, and a mail occurrence's `identity`, which must
+--     move with its `char` or a mail still in the box is read as a new one.
+-- Never the `key` of a ledger row, nor the keys that point at one (evidence, consumption): the
+-- Companion knows a row it sent by its `key`, and a new one would go up as a second row.
+-- realmSalesReconciled loses the old keys' marks: the sales are offered again under the new key,
+-- and ReconcileSale answers a sale it consumed before with "duplicate".
+-- A key without a hyphen (a bare "Name") is a word other tables may hold, so it moves only in the
+-- tables above that are keyed by character.
+-- ---------------------------------------------------------------------------------------------
+
+GC.Game.CHAR_TABLES = { "craft.chars", "mailStock.chars", "holdings.chars", "buyProgress", "hoard.room",
+  "foreverDeposits.streaks" }
+
+local function charTables(db)
+  local set = {}
+  for _, path in ipairs(GC.Game.CHAR_TABLES) do
+    local t = db
+    for part in path:gmatch("[^.]+") do t = type(t) == "table" and t[part] or nil end
+    if type(t) == "table" then set[t] = true end
+  end
+  return set
+end
+
+-- `into` takes `from`'s fields, except that a `firstSeenAt` keeps the earlier stamp and another
+-- `...At` the later one.
+local function merge(into, from)
+  for k, v in pairs(from) do
+    local old = into[k]
+    if type(k) == "string" and type(v) == "number" and type(old) == "number" and k:match("At$") then
+      into[k] = (k == "firstSeenAt") and math.min(old, v) or math.max(old, v)
+    else
+      into[k] = v
+    end
+  end
+end
+
+--- Moves what was written under the keys in `olds` (oldest first) to `new`, in `region`. A key that
+--- already has its twin under `new` is merged into it, the old side winning (the later old key over
+--- the earlier); with `newWins`, what `new` held before the move wins over every old key instead.
+--- Returns how many it rewrote; nothing is written when there is nothing to move.
+function GC.Game.RenameCharacter(db, olds, new, region, newWins)
+  if type(db) ~= "table" or type(olds) ~= "table" or not named(new) then return 0 end
+  local rank, scoped, fixed, seen = {}, {}, 0, {}
+  local suffix = named(region)
+  for i, old in ipairs(olds) do
+    if named(old) and old ~= new then
+      rank[old] = i
+      if suffix then scoped[suffix .. "\1" .. old .. "\1"] = i end
+    end
+  end
+  local newScope = suffix and (suffix .. "\1" .. new .. "\1")
+  local function rescoped(value)
+    if type(value) ~= "string" or not newScope then return nil end
+    local head = value:match("^[^\1]*\1[^\1]*\1")
+    local i = head and scoped[head]
+    return i and (newScope .. value:sub(#head + 1)), i
+  end
+  local tails = suffix and { "", suffix, "\1" .. suffix } or { "" }
+  local tables = charTables(db)
+  -- Where table key `key` of `t` moves, and the rank of the old key it names.
+  local function movedKey(t, key)
+    if type(key) ~= "string" then return nil end
+    for _, tail in ipairs(tails) do
+      local base = key:sub(1, #key - #tail)
+      if key:sub(#base + 1) == tail and rank[base] and (tables[t] or base:find("-", 1, true)) then
+        return new .. tail, rank[base]
       end
     end
+    return rescoped(key)
   end
   local function walk(t, depth)
     if depth > 6 or seen[t] then return end
@@ -175,21 +303,27 @@ function GC.Game.RepairRealmless(db, name, realm, region)
     local sameRegion = t.region == nil or region == nil or t.region == region
     local moves = {}
     for key, value in pairs(t) do
-      if key == bare then
-        moves[#moves + 1] = { key, full }
-      elseif suffix and key == bare .. suffix then
-        moves[#moves + 1] = { key, full .. suffix }
-      elseif rescoped(key) then
-        moves[#moves + 1] = { key, rescoped(key) }
-      end
+      local to, at = movedKey(t, key)
+      if to then moves[#moves + 1] = { key, to, at } end
       if type(value) == "table" then
         walk(value, depth + 1)
-      elseif sameRegion and (key == "char" or key == "character") and value == bare then
-        t[key] = full
+      elseif sameRegion and rank[value] and (key == "char" or key == "character"
+          or ((key == "from" or key == "to") and value:find("-", 1, true))) then
+        t[key] = new
         fixed = fixed + 1
-      elseif key == "scopeKey" and rescoped(value) then
-        t[key] = rescoped(value)
-        fixed = fixed + 1
+      elseif key == "scopeKey" or key == "identity" then
+        local moved = rescoped(value)
+        if moved then t[key], fixed = moved, fixed + 1 end
+      end
+    end
+    table.sort(moves, function(a, b) return a[3] < b[3] end)
+    -- With newWins, the fields `new` held before the move, laid back over the old keys' afterwards.
+    local held = {}
+    for _, move in ipairs(newWins and moves or {}) do
+      local to = move[2]
+      if held[to] == nil and type(t[to]) == "table" then
+        held[to] = {}
+        for k, v in pairs(t[to]) do held[to][k] = v end
       end
     end
     for _, move in ipairs(moves) do
@@ -202,8 +336,109 @@ function GC.Game.RepairRealmless(db, name, realm, region)
       t[move[1]] = nil
       fixed = fixed + 1
     end
+    for to, fields in pairs(held) do merge(t[to], fields) end
+  end
+  local reconciled = type(db.realmSalesReconciled) == "table" and db.realmSalesReconciled or {}
+  for old in pairs(rank) do
+    if reconciled[old] ~= nil then reconciled[old], fixed = nil, fixed + 1 end
   end
   walk(db, 0)
+  return fixed
+end
+
+--- Rewrites what this character wrote without a realm ("Name-") to "Name-Realm" (RenameCharacter),
+--- once the realm is known. Returns how many it rewrote.
+function GC.Game.RepairRealmless(db, name, realm, region)
+  if not named(name) or not named(realm) then return 0 end
+  return GC.Game.RenameCharacter(db, { name .. "-" }, name .. "-" .. realm, region)
+end
+
+-- The first name of a key: "Jimar" for "Jimar Scorpy-6949", "Jimar-Realm" and "Jimar".
+local function firstName(key) return type(key) == "string" and key:match("^[^ %-]+") or nil end
+
+--- The keys a WoW: Forever character `key` ("Name Surname-<server>", GUID `guid`) was written under
+--- before, oldest first: "Name-<realm>" (`realm`: this server's realm, after the name the realm had
+--- before the client renamed it, db.realmWasByServer), "Name-", "Name", and "Name-<server>" when
+--- `key` has a surname.
+--- The first three were shared by every character of this first name (the client gave the first
+--- name alone, and a realm the save may have learned from another character's rows). They are this
+--- character's only when no other character of the account played longer: another GUID with this
+--- first name in charKeyByGuid, or one in forever.road (Core/ForeverRoad.lua: time played, per GUID)
+--- the save has no name for. A rival whose time is not known, or this character's own, holds them
+--- back too. "Name-" and "Name" are held back as well while a `char` or `character` field in
+--- `region` names this first name on another realm.
+--- Returns the keys, and true when shared keys were held back. Nil for a key that is not a Forever key.
+function GC.Game.OldCharacterKeys(db, key, realm, region, guid)
+  if type(key) ~= "string" then return nil end
+  local name, server = key:match("^([^%-]+)%-(%d+)$")
+  if not name then return nil end
+  local first = firstName(name)
+  local byGuid = type(db) == "table" and type(db.charKeyByGuid) == "table" and db.charKeyByGuid or {}
+  local forever = type(db) == "table" and type(db.forever) == "table" and db.forever or {}
+  local road = type(forever.road) == "table" and forever.road or {}
+  local function played(g)
+    local r = road[g]
+    return type(r) == "table" and type(r.played) == "number" and r.played or nil
+  end
+  local mine, withheld = guid and played(guid), false
+  local function rival(g)
+    local theirs = played(g)
+    if not mine or not theirs or theirs >= mine then withheld = true end
+  end
+  for g, value in pairs(byGuid) do
+    if g ~= guid and firstName(value) == first then rival(g) end
+  end
+  for g in pairs(road) do
+    if g ~= guid and byGuid[g] == nil then rival(g) end
+  end
+  local olds = {}
+  local wasByServer = type(db) == "table" and type(db.realmWasByServer) == "table" and db.realmWasByServer or {}
+  local was = realmLike(wasByServer[server])
+  if not withheld then
+    if was and was ~= realm then olds[#olds + 1] = first .. "-" .. was end
+    if realmLike(realm) then olds[#olds + 1] = first .. "-" .. realm end
+  end
+  local ours = { [key] = true, [first .. "-"] = true, [first] = true, [first .. "-" .. server] = true }
+  for _, old in ipairs(olds) do ours[old] = true end
+  local other = withheld
+  -- A key with a server number is a character charKeyByGuid already speaks for.
+  local function look(value)
+    if type(value) == "string" and not ours[value] and firstName(value) == first
+        and not value:match("%-%d+$") then
+      other = true
+    end
+  end
+  local seen = {}
+  local function walk(t, depth)
+    if other or depth > 6 or seen[t] then return end
+    seen[t] = true
+    local sameRegion = t.region == nil or region == nil or t.region == region
+    for k, value in pairs(t) do
+      if type(value) == "table" then walk(value, depth + 1)
+      elseif sameRegion and (k == "char" or k == "character") then look(value) end
+    end
+  end
+  if type(db) == "table" then walk(db, 0) end
+  if not other then olds[#olds + 1], olds[#olds + 2] = first .. "-", first end
+  if name ~= first then olds[#olds + 1] = first .. "-" .. server end
+  return olds, withheld
+end
+
+--- WoW: Forever: moves this character's earlier keys (OldCharacterKeys) to `key`, once per key
+--- (db.charKeyMoved): while shared keys are held back it is not marked, and the next session asks
+--- again. `realm` is its server's realm, or nil; `guid` its GUID; nothing moves without a `region`.
+--- Returns how many it rewrote.
+function GC.Game.MoveCharacter(db, key, realm, region, guid)
+  if type(db) ~= "table" or not named(region) then return 0 end
+  if type(db.charKeyMoved) == "table" and db.charKeyMoved[key] then return 0 end
+  local olds, withheld = GC.Game.OldCharacterKeys(db, key, realm, region, guid)
+  if not olds then return 0 end
+  -- Rows written under `key` before the move are this session's: they win over the earlier keys'.
+  local fixed = GC.Game.RenameCharacter(db, olds, key, region, true)
+  if not withheld then
+    db.charKeyMoved = type(db.charKeyMoved) == "table" and db.charKeyMoved or {}
+    db.charKeyMoved[key] = true
+  end
   return fixed
 end
 

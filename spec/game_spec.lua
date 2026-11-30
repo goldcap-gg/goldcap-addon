@@ -102,15 +102,16 @@ describe("Realm name", function()
       batches = { { character = "Meolys-", region = "eu" } },
       craft = { chars = { ["Meolys-"] = { new = 1 }, ["Meolys-R"] = { old = 1, new = 0 } } },
       buyProgress = { ["Meolys-"] = { x = 2 } },
-      streaks = { ["Meolys-eu"] = { s = 1 } },
+      -- ForeverDeposits keys its streaks "Name-Realm\1region"; "Name-Realmregion" is the older form.
+      streaks = { ["Meolys-\1eu"] = { s = 1 }, ["Meolys-eu"] = { s = 3 } },
     }
-    assert.equal(5, GC.Game.RepairRealmless(db, "Meolys", "R", "eu"))
+    assert.equal(6, GC.Game.RepairRealmless(db, "Meolys", "R", "eu"))
     assert.equal("Meolys-R", db.ledger[1].char)
     assert.equal("Meolys-", db.ledger[2].char)               -- another region's row is someone else
     assert.equal("Meolys-R", db.batches[1].character)
     assert.same({ ["Meolys-R"] = { old = 1, new = 1 } }, db.craft.chars)   -- the realmless side wins
     assert.same({ ["Meolys-R"] = { x = 2 } }, db.buyProgress)
-    assert.same({ ["Meolys-Reu"] = { s = 1 } }, db.streaks)
+    assert.same({ ["Meolys-R\1eu"] = { s = 1 }, ["Meolys-Reu"] = { s = 3 } }, db.streaks)
   end)
 
   it("reads the server from a player GUID", function()

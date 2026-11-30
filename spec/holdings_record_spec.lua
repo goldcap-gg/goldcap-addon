@@ -578,6 +578,57 @@ describe("the holdings record", function()
       assert.is_nil(GC.db.holdings)
     end)
 
+    -- WoW: Forever keys a character "Name Surname-<server>" (Core/Game.lua CharacterKey).
+    describe("on WoW: Forever", function()
+      before_each(function()
+        GC.Game = { IsForever = function(p) return p == "forever" end, Passport = function() return "forever" end }
+        context.char = "Jimar Scorpy-6949"
+        GC.db.charKeyByGuid = { ["Player-6949-1"] = "Jimar Scorpy-6949", ["Player-6949-2"] = "Ana Vell-6949",
+          ["Player-7000-3"] = "Ana Other-7000", ["Player-6949-4"] = "Tom Reed-6949",
+          ["Player-6949-5"] = "Tom Hale-6949", ["Player-6946-6"] = "Kai Lund-6946" }
+      end)
+
+      local function sentTo(to)
+        if not HR.PendingSend(to, { [2589] = 1 }, NOW) then return false end
+        HR.SendSucceeded(NOW)
+        return sends()[#sends()].to
+      end
+
+      it("a full name goes to that character on the sender's server", function()
+        assert.equal("Kel Morrow-6949", sentTo("Kel Morrow"))
+        assert.equal("Jimar Scorpy-6949", sends()[1].from)
+      end)
+
+      -- Two characters of one realm can have different server numbers (the owner's two, 6949 and 6946).
+      it("a character of the account is found by its full name on its own server", function()
+        assert.equal("Ana Other-7000", sentTo("Ana Other"))
+        assert.equal("Kai Lund-6946", sentTo("kai lund"))
+      end)
+
+      it("a first name goes to the one character of the account with it, on any server", function()
+        assert.equal("Kai Lund-6946", sentTo("Kai"))
+      end)
+
+      it("a first name nobody has, or two characters have, records nothing", function()
+        assert.is_false(sentTo("Kel"))
+        assert.is_false(sentTo("Tom"))
+        assert.is_false(sentTo("Ana"))
+        assert.is_nil(GC.db.holdings)
+      end)
+
+      it("a recipient with its server keeps it", function()
+        assert.equal("Ana Other-7000", sentTo("Ana Other-7000"))
+      end)
+
+      it("the bags of a character keyed by full name and server are recorded", function()
+        assert.is_true(HR.Record("Jimar Scorpy-6949", "eu", "bags", { [2589] = 3 }, true, NOW))
+        assert.is_true(HR.Record("Jimar-6949", "eu", "bank", { [2589] = 1 }, true, NOW))
+        assert.same({ [2589] = 3 }, place("Jimar Scorpy-6949", "bags").items)
+        assert.same({ [2589] = 1 }, place("Jimar-6949", "bank").items)
+        assert.is_false(HR.Record("Jimar", "eu", "bags", { [2589] = 3 }, true, NOW))
+      end)
+    end)
+
     it("a new send replaces the one still waiting", function()
       HR.PendingSend("Alt-Argent Dawn", { [2589] = 20 }, NOW)
       HR.PendingSend("Other-Argent Dawn", { [2592] = 1 }, NOW)

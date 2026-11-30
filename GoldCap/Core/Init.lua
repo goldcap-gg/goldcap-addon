@@ -509,7 +509,31 @@ local function foreignQuote()
   return true
 end
 
+-- WoW: Forever keys the character "Name Surname-<server>" (Core/Game.lua CharacterKey). Its earlier
+-- keys move there (GC.Game.MoveCharacter) before any event can write or read under the key: once
+-- per key, so a surname that arrives later in the session gets its own pass before the next mail
+-- is read. Then its sales are offered back under it, as the realm repair below does on retail.
+-- It runs ahead of every event this frame takes, scan events among them: once the key with the
+-- surname has moved it is one test.
+local FOREVER = GC.Game and GC.Game.IsForever(GC.Game.Passport()) or false
+local movedFull = false
+local function moveCharacter()
+  if movedFull or not FOREVER or not GC.db or not GC.Ledger then return end
+  local key = GC.Game.CharacterKey()
+  if not key or key == GC.Game._moved then return end
+  local region = GC.Ledger.Context().region
+  if not region then return end
+  GC.Game._moved = key
+  movedFull = key:match("^[^%-]+"):find(" ", 1, true) ~= nil
+  local server = key:match("%-(%d+)$")
+  local known = server and type(GC.db.realmByServer) == "table" and GC.db.realmByServer[server] or nil
+  local guid = GC.Util.Ask(_G.UnitGUID, "player")
+  pcall(GC.Game.MoveCharacter, GC.db, key, known or GC.Game.RealmName(), region, guid)
+  pcall(GC.Game.ReconcileRealmlessSales, GC.db, key)
+end
+
 frame:SetScript("OnEvent", function(_, event, ...)
+  moveCharacter()
   if event == "ADDON_LOADED" then
     local name = ...
     if name ~= ADDON_NAME then return end
@@ -1233,8 +1257,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if GC.HoldingsRecord then pcall(GC.HoldingsRecord.OnGuildBankTabs, time()) end
   elseif event == "PLAYER_ENTERING_WORLD" then
     -- Rows written while the client named no realm ("Name-", Core/Game.lua) go back under the
-    -- character's realm as soon as it is known. Once a session; the GUID is there by now.
-    if GC.Game and GC.db and not GC.Game._repaired then
+    -- character's realm as soon as it is known. Once a session; the GUID is there by now. Retail:
+    -- on WoW: Forever the realm is no longer part of the key (moveCharacter, above).
+    if GC.Game and GC.db and not FOREVER and not GC.Game._repaired then
       local realm = GC.Game.RealmName()
       if realm then
         GC.Game._repaired = true
