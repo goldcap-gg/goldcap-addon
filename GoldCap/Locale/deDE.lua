@@ -2324,6 +2324,7 @@ GC.Locales.deDE = {
     "in SELL für %s eingestellt, 24 Stunden, abzgl. 5%% Provision und Gebühr",
   ["held %d of %d days"] = "%d von %d Tagen gehalten",
   ["held %d days: sell it at market"] = "%d Tage gehalten: zum Marktpreis verkaufen",
+  ["%s x%d"] = "%s x%d",
   ["NEW"] = "NEU",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "Klick: die neuesten Zeilen zuerst, danach, wann jede auf die Liste kam. Noch ein Klick: die gewohnte Reihenfolge.",

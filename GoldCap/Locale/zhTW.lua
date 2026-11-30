@@ -2204,6 +2204,7 @@ GC.Locales.zhTW = {
     "在 SELL 以 %s 上架 24 小時，扣除 5%% 手續費和押金",
   ["held %d of %d days"] = "已持有 %d/%d 天",
   ["held %d days: sell it at market"] = "已持有 %d 天：按市價賣出",
+  ["%s x%d"] = "%s x%d",
   ["NEW"] = "新",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "點擊：依進入面板的時間，最新的列排在最前。再點一次：恢復平常的順序。",

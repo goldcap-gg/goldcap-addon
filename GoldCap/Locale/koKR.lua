@@ -2243,6 +2243,7 @@ GC.Locales.koKR = {
     "SELL에서 %s에 24시간 등록, 5%% 수수료와 등록비 제외",
   ["held %d of %d days"] = "보유 %d/%d일",
   ["held %d days: sell it at market"] = "%d일 보유: 시세에 판매하세요",
+  ["%s x%d"] = "%s x%d",
   ["NEW"] = "신규",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "클릭: 목록에 들어온 시점 기준으로 가장 새로운 줄부터 표시합니다. 다시 클릭: 원래 순서.",

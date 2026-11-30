@@ -2325,6 +2325,7 @@ GC.Locales.frFR = {
     "mis en vente à %s sur SELL pour 24 heures, moins 5%% et caution",
   ["held %d of %d days"] = "gardé %d jours sur %d",
   ["held %d days: sell it at market"] = "gardé %d jours : vends-le au prix du marché",
+  ["%s x%d"] = "%s x%d",
   ["NEW"] = "NOUVEAU",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "Clic : les lignes les plus récentes d'abord, selon le moment où chacune est arrivée sur le tableau. Un autre clic : l'ordre habituel.",

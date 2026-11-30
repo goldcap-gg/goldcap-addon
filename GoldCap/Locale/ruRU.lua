@@ -2385,6 +2385,7 @@ GC.Locales.ruRU = {
     "выставляется в SELL за %s на 24 часа, за вычетом 5%% комиссии и залога",
   ["held %d of %d days"] = "держите %d из %d дн.",
   ["held %d days: sell it at market"] = "держите %d дн.: продайте по рынку",
+  ["%s x%d"] = "%s x%d",
   ["NEW"] = "НОВОЕ",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "Клик: сначала самые новые строки, по времени, когда каждая появилась на доске. Ещё клик: обычный порядок.",

@@ -2305,6 +2305,7 @@ GC.Locales.enUS = {
     "posted at %s on SELL for 24 hours, after the 5%% cut and the deposit",
   ["held %d of %d days"] = "held %d of %d days",
   ["held %d days: sell it at market"] = "held %d days: sell it at market",
+  ["%s x%d"] = "%s x%d",
   ["NEW"] = "NEW",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "Click: the newest rows first, by when each came onto the board. Click again: the usual order.",

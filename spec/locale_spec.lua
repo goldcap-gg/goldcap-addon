@@ -669,6 +669,35 @@ describe("locale layer", function()
     end
   end)
 
+  -- 0.42.0: the stack's price on Shift, DEALS' NEW and newest first, HERO's share of the gold.
+  it("carries the 0.42.0 keys in all twelve languages, none cut short and none with a dash", function()
+    local keys = {
+      "%s x%d",
+      "NEW",
+      "Click: the newest rows first, by when each came onto the board. Click again: the usual order.",
+      "NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute.",
+      "%d%% of my gold",
+      "How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it.",
+      "Nothing on the auction house fits %d%% of your gold yet.",
+      "Best for %d%% of my gold",
+      "Best for %d%% of my gold (%d)",
+      "Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left.",
+    }
+    for _, code in ipairs(helper.localeCodes()) do
+      local loc = helper.loadModule("Locale/Core.lua")
+      helper.loadModule("Locale/" .. code .. ".lua", loc)
+      local strings = loc.Locales[code]
+      for _, key in ipairs(keys) do
+        local text = strings[key]
+        assert.is_string(text, code .. " lacks: " .. key)
+        assert.is_true(#text > 0, code .. " is empty: " .. key)
+        assert.is_nil(text:find("\226\128\166", 1, true), code .. " cuts short: " .. key)
+        assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
+        assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)
+      end
+    end
+  end)
+
   -- The HERO tab speaks to a French player as tu, as the Sell tab does: its first strings said vous
   -- ("Vous pourrez le porter", "votre classe") while the doll's said tu.
   it("speaks tu in every French string the HERO tab shows", function()

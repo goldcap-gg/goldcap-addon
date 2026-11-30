@@ -2388,6 +2388,7 @@ GC.Locales.ukUA = {
     "виставляється в SELL за %s на 24 години, мінус 5%% комісії та застава",
   ["held %d of %d days"] = "тримаєте %d з %d дн.",
   ["held %d days: sell it at market"] = "тримаєте %d дн.: продайте за ринковою ціною",
+  ["%s x%d"] = "%s x%d",
   ["NEW"] = "НОВЕ",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "Клік: спершу найновіші рядки, за часом, коли кожен з'явився на дошці. Ще клік: звичайний порядок.",

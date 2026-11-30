@@ -2317,6 +2317,7 @@ GC.Locales.itIT = {
     "messo all'asta a %s su SELL per 24 ore, meno 5%% e cauzione",
   ["held %d of %d days"] = "tenuto %d giorni su %d",
   ["held %d days: sell it at market"] = "tenuto %d giorni: vendilo a prezzo di mercato",
+  ["%s x%d"] = "%s x%d",
   ["NEW"] = "NUOVO",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "Clic: prima le righe più nuove, secondo quando ciascuna è arrivata nella lista. Un altro clic: l'ordine abituale.",

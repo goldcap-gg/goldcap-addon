@@ -2314,6 +2314,7 @@ GC.Locales.ptBR = {
     "anunciado por %s no SELL por 24 horas, menos 5%% e depósito",
   ["held %d of %d days"] = "guardado há %d de %d dias",
   ["held %d days: sell it at market"] = "guardado há %d dias: venda a preço de mercado",
+  ["%s x%d"] = "%s x%d",
   ["NEW"] = "NOVO",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "Clique: as linhas mais novas primeiro, pela hora em que cada uma entrou no painel. Outro clique: a ordem de sempre.",

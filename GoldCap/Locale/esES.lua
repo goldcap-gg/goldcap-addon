@@ -2323,6 +2323,7 @@ GC.Locales.esES = {
     "publicado a %s en SELL durante 24 horas, menos 5%% y depósito",
   ["held %d of %d days"] = "guardado %d de %d días",
   ["held %d days: sell it at market"] = "guardado %d días: véndelo a precio de mercado",
+  ["%s x%d"] = "%s x%d",
   ["NEW"] = "NUEVO",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "Clic: primero las filas más nuevas, según cuándo llegó cada una al tablero. Otro clic: el orden habitual.",
