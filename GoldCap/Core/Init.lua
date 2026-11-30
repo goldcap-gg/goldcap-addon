@@ -1232,9 +1232,22 @@ frame:SetScript("OnEvent", function(_, event, ...)
   elseif event == "GUILDBANK_UPDATE_TABS" then
     if GC.HoldingsRecord then pcall(GC.HoldingsRecord.OnGuildBankTabs, time()) end
   elseif event == "PLAYER_ENTERING_WORLD" then
+    -- WoW: Forever keys the character "Name Surname-<server>" (Core/Game.lua CharacterKey): its
+    -- earlier keys move there, once per key, so a surname that arrives on a later loading screen
+    -- gets its own pass. Then its sales are offered back under it, as below.
+    local forever = GC.Game and GC.Game.IsForever(GC.Game.Passport())
+    local here = forever and GC.db and GC.Ledger and GC.Ledger.Context() or {}
+    if forever and here.char and GC.Game._moved ~= here.char then
+      GC.Game._moved = here.char
+      local server = here.char:match("%-(%d+)$")
+      local known = server and type(GC.db.realmByServer) == "table" and GC.db.realmByServer[server] or nil
+      pcall(GC.Game.MoveCharacter, GC.db, here.char, known or GC.Game.RealmName(), here.region)
+      pcall(GC.Game.ReconcileRealmlessSales, GC.db, here.char)
+    end
     -- Rows written while the client named no realm ("Name-", Core/Game.lua) go back under the
-    -- character's realm as soon as it is known. Once a session; the GUID is there by now.
-    if GC.Game and GC.db and not GC.Game._repaired then
+    -- character's realm as soon as it is known. Once a session; the GUID is there by now. Retail:
+    -- on WoW: Forever the realm is no longer part of the key.
+    if GC.Game and GC.db and not forever and not GC.Game._repaired then
       local realm = GC.Game.RealmName()
       if realm then
         GC.Game._repaired = true

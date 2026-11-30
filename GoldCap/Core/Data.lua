@@ -1375,11 +1375,13 @@ end
 GC.Data.OWNED_LOTS_CAP = 500
 GC.Data.OWNED_LOT_MAX_AGE = 3 * 24 * 60 * 60
 
--- "Name-Realm", both halves non-empty -- guards the per-character scoping the upsert below
--- and MarkOwnedLotCancelled rely on.
+-- A character key, both halves non-empty -- guards the per-character scoping the upsert below
+-- and MarkOwnedLotCancelled rely on. GC.Game.CharacterKey builds it: "Name-Realm" on retail,
+-- "Name Surname-<server>" on WoW: Forever ("Name-<server>" while the surname is unknown). A bare
+-- "Name" is not one.
 --
 -- The realm half may contain hyphens of its own, and it usually does where it matters:
--- GC.Ledger.Context builds this string as UnitName .. "-" .. GetRealmName(), and
+-- on retail the key is UnitName .. "-" .. GetRealmName(), and
 -- GetRealmName keeps the realm's own punctuation ("Azjol-Nerub", "Khaz'goroth"). Requiring
 -- a SINGLE hyphen therefore rejected every character on a hyphenated realm, so their lots
 -- were never recorded and never reached the My auctions page -- silently, since an invalid

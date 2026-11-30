@@ -410,6 +410,9 @@ describe("lost deposits on WoW: Forever, wired", function()
     _G.GetTime = function() return 0 end
     _G.time = function() return 5000 end
     _G.UnitName = function() return "Aiyana" end
+    -- WoW: Forever keys the character by its full name and server (Core/Game.lua CharacterKey).
+    _G.UnitNameUnmodified = forever and function() return "Aiyana", "Dawn" end or nil
+    _G.UnitGUID = function() return "Player-6949-00C1ADCA" end
     _G.GetRealmName = function() return "Dentarg" end
     _G.UnitFactionGroup = function() return "Horde" end
     _G.GetCVar = function(k) if k == "portal" then return "eu" end end
@@ -443,7 +446,7 @@ describe("lost deposits on WoW: Forever, wired", function()
     _G.C_AddOns, _G.GoldCapDB, _G.GoldCap_MarketData = nil, nil, nil
     _G.SLASH_GOLDCAP1, _G.SLASH_GOLDCAP2 = nil, nil
     _G.GetTime, _G.time, _G.UnitName, _G.GetRealmName, _G.GetCVar = nil, os.time, nil, nil, nil
-    _G.UnitFactionGroup = nil
+    _G.UnitFactionGroup, _G.UnitNameUnmodified, _G.UnitGUID = nil, nil, nil
     _G.GetBuildInfo, _G.C_AuctionHouse = nil, nil
     _G.AUCTION_EXPIRED_MAIL_SUBJECT, _G.AUCTION_REMOVED_MAIL_SUBJECT = nil, nil
     _G.GetInboxNumItems, _G.GetInboxHeaderInfo, _G.GetInboxInvoiceInfo, _G.GetInboxItem = nil, nil, nil, nil
@@ -489,7 +492,7 @@ describe("lost deposits on WoW: Forever, wired", function()
       -- The record: 7 a unit for each duration step, twenty at 8 h, twelve of them cancelled.
       assert.same({ { key = "deposit\1" .. 501, kind = "cancelled", source = "auction", itemID = 190316,
         itemName = "Ore", qty = 12, total = 0, deposit = math.floor(7 * 20 * 2 * 12 / 20), cut = 0, pending = false,
-        at = 5000, char = "Aiyana-Dentarg", region = "eu", faction = "Horde" } }, cancelled())
+        at = 5000, char = "Aiyana Dawn-6949", region = "eu", faction = "Horde" } }, cancelled())
       rig.onEvent(nil, "AUCTION_CANCELED", 501)
       assert.equal(1, #cancelled())
     end)
@@ -517,7 +520,7 @@ describe("lost deposits on WoW: Forever, wired", function()
       -- Quoted again at the setting (8 h), and the cancel fee on top.
       assert.same({ { key = "deposit\1" .. 555, kind = "cancelled", source = "auction", itemID = 190316,
         qty = 20, total = 0, deposit = 7 * 20 * 2 + 15, cut = 0, pending = false, at = 5000,
-        char = "Aiyana-Dentarg", region = "eu", faction = "Horde" } }, cancelled())
+        char = "Aiyana Dawn-6949", region = "eu", faction = "Horde" } }, cancelled())
     end)
 
     -- WoW: Forever sends AUCTION_CANCELED for a lot that stays listed (owner's save, 2026-11-22:
@@ -545,7 +548,7 @@ describe("lost deposits on WoW: Forever, wired", function()
       rig.onEvent(nil, "MAIL_SHOW")
       local rows = rowsOf(GC.Ledger.GetEntries(), "expired")
       assert.equal(1, #rows)
-      assert.same({ "Aiyana-Dentarg", "eu", "Horde" }, { rows[1].char, rows[1].region, rows[1].faction })
+      assert.same({ "Aiyana Dawn-6949", "eu", "Horde" }, { rows[1].char, rows[1].region, rows[1].faction })
     end)
 
     it("a read of the owned list marks a recorded lot gone, but not one whose cancel is on its way", function()
@@ -578,14 +581,50 @@ describe("lost deposits on WoW: Forever, wired", function()
       rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
       local lots = _G.GoldCapDB.ownedLots
       lots[#lots + 1] = { auctionID = 555, itemID = 190316, isCommodity = true, quantity = 3, unitPrice = 1,
-        char = "Other-Dentarg", region = "eu", seenAt = 6000 }
+        char = "Other Dawn-6949", region = "eu", seenAt = 6000 }
       lots[#lots + 1] = { auctionID = 555, itemID = 190316, isCommodity = true, quantity = 4, unitPrice = 1,
-        char = "Aiyana-Dentarg", region = "us", seenAt = 6000 }
+        char = "Aiyana Dawn-6949", region = "us", seenAt = 6000 }
       lots[#lots + 1] = { auctionID = 556, itemID = 2589, isCommodity = false, quantity = 1, unitPrice = 100,
-        char = "Aiyana-Dentarg", region = "eu", seenAt = 6000 }
+        char = "Aiyana Dawn-6949", region = "eu", seenAt = 6000 }
       assert.equal(20, GC.Sell.OwnedLot(555).quantity)
       assert.same({ auctionID = 556, itemID = 2589, quantity = 1 }, GC.Sell.OwnedLot(556))
       assert.is_nil(GC.Sell.OwnedLot(557))
+    end)
+  end)
+
+  -- The character's earlier keys move to "Name Surname-<server>" on entering the world (Core/Init.lua,
+  -- Core/Game.lua MoveCharacter), on WoW: Forever only.
+  describe("entering the world", function()
+    local print = _G.print
+
+    after_each(function()
+      unloadClient()
+      _G.C_Timer, _G.print = nil, print
+    end)
+
+    local function enter(toc, forever)
+      local rig = loadClient(toc, forever)
+      _G.C_Timer, _G.print = { After = function() end }, function() end -- the first-run lines
+      local db = _G.GoldCapDB
+      db.ledger[#db.ledger + 1] = { key = "old", kind = "sale", char = "Aiyana", region = "eu", at = 1 }
+      db.ledger[#db.ledger + 1] = { key = "older", kind = "sale", char = "Aiyana-", region = "eu", at = 1 }
+      rig.onEvent(nil, "PLAYER_ENTERING_WORLD")
+      return db
+    end
+
+    it("moves them on WoW: Forever, once", function()
+      local db = enter("GoldCap/GoldCap_Camelot.toc", true)
+      assert.same({ "Aiyana Dawn-6949", "Aiyana Dawn-6949" }, { db.ledger[1].char, db.ledger[2].char })
+      assert.same({ "old", "older" }, { db.ledger[1].key, db.ledger[2].key })
+      assert.same({ ["Aiyana Dawn-6949"] = true }, db.charKeyMoved)
+      assert.is_true(db.realmSalesReconciled["Aiyana Dawn-6949"])
+    end)
+
+    it("leaves retail's rows as the realm repair always has", function()
+      local db = enter("GoldCap/GoldCap.toc", false)
+      assert.same({ "Aiyana", "Aiyana-Dentarg" }, { db.ledger[1].char, db.ledger[2].char })
+      assert.is_nil(db.charKeyMoved)
+      assert.is_nil(db.charKeyByGuid)
     end)
   end)
 

@@ -87,12 +87,11 @@ local function indexOf(key)
   return nil
 end
 
--- The character at the keyboard as "Name-Realm", the key every ledger row and gold reading
--- carries. Nil under busted and before the player exists.
+-- The character at the keyboard (GC.Game.CharacterKey: "Name-Realm", on WoW: Forever
+-- "Name Surname-<server>"), the key every ledger row and gold reading carries. Nil under busted
+-- and before the player exists.
 local function playerChar()
-  local name = UnitName and UnitName("player") or nil
-  local realm = GC.Game and GC.Game.RealmName and GC.Game.RealmName() or nil
-  return (name and realm) and (name .. "-" .. realm) or name
+  return GC.Game and GC.Game.CharacterKey and GC.Game.CharacterKey() or nil
 end
 
 -- The character's faction, only when it is one of the two: a Pandaren who has not chosen yet
