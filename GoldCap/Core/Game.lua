@@ -203,7 +203,9 @@ function GC.Game.CharacterKey(api)
     end
     return key
   end
-  return (byGuid and guid and byGuid[guid]) or GC.Game._charKey or key
+  local saved = byGuid and guid and byGuid[guid]
+  if saved then GC.Game._charKey = saved end
+  return saved or GC.Game._charKey or key
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -369,11 +371,13 @@ function GC.Game.OldCharacterKeys(db, key, realm, region)
 end
 
 --- WoW: Forever: moves this character's earlier keys (OldCharacterKeys) to `key`, once per key
---- (db.charKeyMoved). `realm` is its server's realm, or nil. Returns how many it rewrote.
+--- (db.charKeyMoved). `realm` is its server's realm, or nil; nothing moves without a `region`.
+--- Returns how many it rewrote.
 function GC.Game.MoveCharacter(db, key, realm, region)
-  if type(db) ~= "table" then return 0 end
+  if type(db) ~= "table" or not named(region) then return 0 end
+  if type(db.charKeyMoved) == "table" and db.charKeyMoved[key] then return 0 end
   local olds = GC.Game.OldCharacterKeys(db, key, realm, region)
-  if not olds or (type(db.charKeyMoved) == "table" and db.charKeyMoved[key]) then return 0 end
+  if not olds then return 0 end
   local fixed = GC.Game.RenameCharacter(db, olds, key, region)
   db.charKeyMoved = type(db.charKeyMoved) == "table" and db.charKeyMoved or {}
   db.charKeyMoved[key] = true

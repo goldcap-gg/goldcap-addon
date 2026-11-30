@@ -620,6 +620,29 @@ describe("lost deposits on WoW: Forever, wired", function()
       assert.is_true(db.realmSalesReconciled["Aiyana Dawn-6949"])
     end)
 
+    -- The surname can arrive with no loading screen between: the rows move before the next mail is
+    -- read under the new key, so a lot already seen coming back is not booked twice.
+    it("moves them again when the surname arrives, before the mail is read", function()
+      local rig = loadClient("GoldCap/GoldCap_Camelot.toc", true)
+      _G.C_Timer, _G.print = { After = function() end }, function() end
+      -- A first login whose surname has not loaded yet: nothing of the full key known so far.
+      _G.UnitNameUnmodified = function() return "Aiyana" end
+      _G.GoldCapDB.charKeyByGuid, _G.GoldCapDB.charKeyMoved = nil, nil
+      rig.GC.Game._charKey, rig.GC.Game._moved = nil, nil
+      rig.onEvent(nil, "PLAYER_ENTERING_WORLD")
+      local box = Mailbox.new({ expiredMail(190316, "Ore", { 20 }) })
+      _G.GetInboxNumItems, _G.GetInboxHeaderInfo = box.api.GetInboxNumItems, box.api.GetInboxHeaderInfo
+      _G.GetInboxInvoiceInfo, _G.GetInboxItem = box.api.GetInboxInvoiceInfo, box.api.GetInboxItem
+      rig.onEvent(nil, "MAIL_SHOW")
+      local GC = rig.GC
+      assert.same({ "Aiyana-6949" }, { rowsOf(GC.Ledger.GetEntries(), "expired")[1].char })
+      _G.UnitNameUnmodified = function() return "Aiyana", "Dawn" end
+      rig.onEvent(nil, "MAIL_SHOW")
+      local rows = rowsOf(GC.Ledger.GetEntries(), "expired")
+      assert.equal(1, #rows)
+      assert.equal("Aiyana Dawn-6949", rows[1].char)
+    end)
+
     it("leaves retail's rows as the realm repair always has", function()
       local db = enter("GoldCap/GoldCap.toc", false)
       assert.same({ "Aiyana", "Aiyana-Dentarg" }, { db.ledger[1].char, db.ledger[2].char })
