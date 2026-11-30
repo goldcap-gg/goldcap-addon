@@ -513,14 +513,18 @@ end
 -- keys move there (GC.Game.MoveCharacter) before any event can write or read under the key: once
 -- per key, so a surname that arrives later in the session gets its own pass before the next mail
 -- is read. Then its sales are offered back under it, as the realm repair below does on retail.
+-- It runs ahead of every event this frame takes, scan events among them: once the key with the
+-- surname has moved it is one test.
 local FOREVER = GC.Game and GC.Game.IsForever(GC.Game.Passport()) or false
+local movedFull = false
 local function moveCharacter()
-  if not FOREVER or not GC.db or not GC.Ledger then return end
+  if movedFull or not FOREVER or not GC.db or not GC.Ledger then return end
   local key = GC.Game.CharacterKey()
   if not key or key == GC.Game._moved then return end
   local region = GC.Ledger.Context().region
   if not region then return end
   GC.Game._moved = key
+  movedFull = key:match("^[^%-]+"):find(" ", 1, true) ~= nil
   local server = key:match("%-(%d+)$")
   local known = server and type(GC.db.realmByServer) == "table" and GC.db.realmByServer[server] or nil
   pcall(GC.Game.MoveCharacter, GC.db, key, known or GC.Game.RealmName(), region)

@@ -253,8 +253,9 @@ end
 
 --- Moves what was written under the keys in `olds` (oldest first) to `new`, in `region`. A key that
 --- already has its twin under `new` is merged into it, the old side winning (the later old key over
---- the earlier). Returns how many it rewrote; nothing is written when there is nothing to move.
-function GC.Game.RenameCharacter(db, olds, new, region)
+--- the earlier); with `newWins`, what `new` held before the move wins over every old key instead.
+--- Returns how many it rewrote; nothing is written when there is nothing to move.
+function GC.Game.RenameCharacter(db, olds, new, region, newWins)
   if type(db) ~= "table" or type(olds) ~= "table" or not named(new) then return 0 end
   local rank, scoped, fixed, seen = {}, {}, 0, {}
   local suffix = named(region)
@@ -304,6 +305,15 @@ function GC.Game.RenameCharacter(db, olds, new, region)
       end
     end
     table.sort(moves, function(a, b) return a[3] < b[3] end)
+    -- With newWins, the fields `new` held before the move, laid back over the old keys' afterwards.
+    local held = {}
+    for _, move in ipairs(newWins and moves or {}) do
+      local to = move[2]
+      if held[to] == nil and type(t[to]) == "table" then
+        held[to] = {}
+        for k, v in pairs(t[to]) do held[to][k] = v end
+      end
+    end
     for _, move in ipairs(moves) do
       local from, to = t[move[1]], move[2]
       if type(from) == "table" and type(t[to]) == "table" then
@@ -314,6 +324,7 @@ function GC.Game.RenameCharacter(db, olds, new, region)
       t[move[1]] = nil
       fixed = fixed + 1
     end
+    for to, fields in pairs(held) do merge(t[to], fields) end
   end
   local reconciled = type(db.realmSalesReconciled) == "table" and db.realmSalesReconciled or {}
   for old in pairs(rank) do
@@ -378,7 +389,8 @@ function GC.Game.MoveCharacter(db, key, realm, region)
   if type(db.charKeyMoved) == "table" and db.charKeyMoved[key] then return 0 end
   local olds = GC.Game.OldCharacterKeys(db, key, realm, region)
   if not olds then return 0 end
-  local fixed = GC.Game.RenameCharacter(db, olds, key, region)
+  -- Rows written under `key` before the move are this session's: they win over the earlier keys'.
+  local fixed = GC.Game.RenameCharacter(db, olds, key, region, true)
   db.charKeyMoved = type(db.charKeyMoved) == "table" and db.charKeyMoved or {}
   db.charKeyMoved[key] = true
   return fixed

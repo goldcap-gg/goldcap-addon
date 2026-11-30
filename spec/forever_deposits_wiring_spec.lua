@@ -643,6 +643,18 @@ describe("lost deposits on WoW: Forever, wired", function()
       assert.equal("Aiyana Dawn-6949", rows[1].char)
     end)
 
+    -- Scan events reach the same handler hundreds of times a second.
+    it("reads the name no more once the key with the surname has moved", function()
+      local rig = loadClient("GoldCap/GoldCap_Camelot.toc", true)
+      _G.C_Timer, _G.print = { After = function() end }, function() end
+      rig.onEvent(nil, "PLAYER_ENTERING_WORLD")
+      assert.same({ ["Aiyana Dawn-6949"] = true }, _G.GoldCapDB.charKeyMoved)
+      local reads, unmodified = 0, _G.UnitNameUnmodified
+      _G.UnitNameUnmodified = function(...) reads = reads + 1; return unmodified(...) end
+      for _ = 1, 50 do rig.onEvent(nil, "GET_ITEM_INFO_RECEIVED", 190316, true) end
+      assert.equal(0, reads)
+    end)
+
     it("leaves retail's rows as the realm repair always has", function()
       local db = enter("GoldCap/GoldCap.toc", false)
       assert.same({ "Aiyana", "Aiyana-Dentarg" }, { db.ledger[1].char, db.ledger[2].char })

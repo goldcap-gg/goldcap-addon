@@ -226,6 +226,17 @@ describe("Moving a WoW: Forever character to its new key", function()
     assert.equal(before.acquisitionRealized[1].evidenceKey, db.acquisitionRealized[1].evidenceKey)
   end)
 
+  it("keeps what the new key already holds over the old keys' fields", function()
+    local db = { craft = { chars = { ["Jimar-"] = { bags = "old", bank = "old", firstSeenAt = 100, seenAt = 300 },
+      [NEW] = { bags = "new", firstSeenAt = 200, seenAt = 250 } } } }
+    GC.Game.MoveCharacter(db, NEW, "R", "eu")
+    assert.same({ [NEW] = { bags = "new", bank = "old", firstSeenAt = 100, seenAt = 300 } }, db.craft.chars)
+    -- The retail realm repair keeps its rule: the realmless side wins.
+    db = { craft = { chars = { ["Bob-"] = { bags = "realmless" }, ["Bob-R"] = { bags = "realm" } } } }
+    GC.Game.RepairRealmless(db, "Bob", "R", "eu")
+    assert.same({ ["Bob-R"] = { bags = "realmless" } }, db.craft.chars)
+  end)
+
   it("moves the surnameless key once the surname is known", function()
     local db = { ledger = { { char = "Jimar-6949", region = "eu" } }, craft = { chars = { ["Jimar-6949"] = { a = 1 } } } }
     GC.Game.MoveCharacter(db, NEW, nil, "eu")
