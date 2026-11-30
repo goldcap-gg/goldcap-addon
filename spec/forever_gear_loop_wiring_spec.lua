@@ -540,16 +540,16 @@ describe("Forever gear loop wiring", function()
         assert.is_nil(S._GearOtherKeyFloor(2140, { itemID = 2140, itemLevel = 11, itemSuffix = 14300 }))
       end)
 
-      -- The Check passes only on a whole read of the item's class begun a minute ago at most
-      -- (GC.Sniper._GearMarketFresh): before one, or once it is older, it waits.
-      it("are fresh once their class is read whole, for a minute from that read's start", function()
+      -- The Check of a piece with suffixes passes only on a whole read of the item's class begun
+      -- 160 s ago at most (GC.Sniper._GearMarketFresh): before one, or once it is older, it waits.
+      it("are fresh once their class is read whole, for 160 s from that read's start", function()
         answer({ row(30001, 60, 14300, 1600000, 1) }, false, true) -- weapons, half read
         assert.is_false(S._GearMarketFresh(30001))
         turn()
         answer({}, true)                                           -- weapons read whole
         assert.is_true(S._GearMarketFresh(30001))
         assert.equal(1600000, floor())
-        advance(59.5)                       -- the weapons query went out at the clock's 102.25
+        advance(159.5)                      -- the weapons query went out at the clock's 102.25
         assert.is_true(S._GearMarketFresh(30001))
         advance(1)
         assert.is_false(S._GearMarketFresh(30001))

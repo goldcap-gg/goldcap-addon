@@ -3092,8 +3092,9 @@ end
 -- `ownLots`: the player's own lots of the same search (driver.ownItemLots), `otherKeyUnit`: the
 -- cheapest lot of the item's other keys the gear loop read lately (GC.Sniper._GearOtherKeyFloor),
 -- and `marketFresh`: whether it read the item's class whole lately (GC.Sniper._GearMarketFresh),
--- which only a gear flip's Check reads.
-function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots, otherKeyUnit, marketFresh)
+-- and `oneKey`: whether the search read every lot of the piece (SniperDecision._GearFlipLot), which
+-- only a gear flip's Check reads.
+function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots, otherKeyUnit, marketFresh, oneKey)
   local ceiling = GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(itemID)
   if not ceiling then return nil end
   local input = { ceilingUnit = ceiling.ceilingUnit, kind = ceiling.kind,
@@ -3109,7 +3110,7 @@ function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots, otherKeyUnit, market
   input.flip = ceiling.flip
   if ceiling.flip then
     input.ownLots, input.otherKeyUnit = type(ownLots) == "table" and ownLots or {}, otherKeyUnit
-    input.marketFresh = marketFresh == true
+    input.marketFresh, input.oneKey = marketFresh == true, oneKey == true
   end
   return GC.SniperDecision.EvaluateCeilingLot(input)
 end
@@ -8233,12 +8234,13 @@ end
 -- Whether a background answer still stands for the click (openDialog). A gear flip's weighed the
 -- lots the gear loop had read of the item's other keys, and whether it had read them lately
 -- (evaluateLiveItemDeal's `otherKey`, `fresh`): once either has changed, the click sends a Check of
--- its own. A refusal that waits for that read is a gear flip's too.
+-- its own. A refusal that waits for that read is a gear flip's too. A piece whose search read its
+-- whole market (`oneKey`) never weighed that freshness, so it does not count for it.
 function GC.Sniper._PrewarmStands(itemID, data)
   local decision = type(data) == "table" and data.decision
   if not (type(decision) == "table" and (decision.forever == "gearflip" or decision.waiting)) then return true end
   return GC.Sniper._GearOtherKeyFloor(itemID, data.searched) == data.otherKey
-    and GC.Sniper._GearMarketFresh(itemID) == data.fresh
+    and (data.oneKey == true or GC.Sniper._GearMarketFresh(itemID) == data.fresh)
 end
 
 local function resolvePrewarm(itemID, data)
@@ -9731,10 +9733,14 @@ local function evaluateLiveItemDeal(itemID)
     local lots = driver.itemLots(itemID)
     local searched = driver.lastSearchKey[itemID]
     local otherKey, fresh = GC.Sniper._GearOtherKeyFloor(itemID, searched), GC.Sniper._GearMarketFresh(itemID)
-    local ceilingLot = GC.Sniper._DecideCeilingLot(itemID, lots, driver.ownItemLots(itemID), otherKey, fresh)
+    -- The search read the piece's whole market: its key names no suffix and the loop read no other
+    -- key of it (SniperDecision._GearFlipLot's `oneKey`). The key it went out with, else the bare one.
+    local oneKey = ((type(searched) == "table" and searched.itemSuffix) or 0) == 0 and otherKey == nil
+    local ceilingLot = GC.Sniper._DecideCeilingLot(itemID, lots, driver.ownItemLots(itemID), otherKey, fresh, oneKey)
     if ceilingLot then
       GC.Sniper._GearOutcome(itemID, ceilingLot, #lots)
-      return { isCommodity = false, decision = ceilingLot, otherKey = otherKey, fresh = fresh, searched = searched }
+      return { isCommodity = false, decision = ceilingLot, otherKey = otherKey, fresh = fresh, oneKey = oneKey,
+        searched = searched }
     end
   end
   -- Sniper phase 2: a realm item the import carries a region reference for gets the realm

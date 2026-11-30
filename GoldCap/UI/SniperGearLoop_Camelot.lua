@@ -32,11 +32,12 @@ local LIM = {
   GAP_SECONDS = 0.5,    -- between two classes: the turn a waiting keys batch goes in
   BETWEEN_SECONDS = 20, -- a round held between its classes this long starts over
   RING_SECONDS = 10,    -- the bell for a lot its Check would buy, at most this often
-  -- A gear flip's Check passes only while the whole read of its item's class it weighs began this
-  -- long ago at most (flipKeys, below): a round under load, the Checks and drills taking up to two
-  -- turns in three, so about three times the idle 18.4 s that Core/ForeverGearLoop.lua measured (an
-  -- estimate), and not what the loop read before it stood down.
-  KEY_SECONDS = 60,
+  -- A gear flip's Check of a piece with suffixes passes only while the whole read of its item's class
+  -- it weighs began this long ago at most (flipKeys, below), and not what the loop read before it
+  -- stood down. The next read of a class begins a round after the last: the owner's rounds took
+  -- 70 to 107 s (GoldCapDB.foreverGearLoop.rounds, 26-30.11.2026), so 60 s left a Check a few seconds
+  -- a round and it waited the rest. A round and a half of the longest measured.
+  KEY_SECONDS = 160,
 }
 
 local G = { on = false, classAt = 1, active = nil, sent = false, outAt = nil, stopping = false,

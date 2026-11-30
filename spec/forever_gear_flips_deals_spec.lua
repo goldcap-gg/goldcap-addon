@@ -145,11 +145,12 @@ describe("Forever gear flips", function()
     -- lots of the same search.
     -- `otherKey`: the cheapest lot of the item's other keys the gear loop read lately; `stale`: the
     -- loop has not read the item's class whole lately.
-    local function decide(lots, own, otherKey, stale)
+    -- `oneKey`: the search read the piece's whole market (a piece with no random suffix).
+    local function decide(lots, own, otherKey, stale, oneKey)
       local ceiling = D.CeilingFor(30001)
       return GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = ceiling.ceilingUnit, kind = ceiling.kind,
         exitUnit = ceiling.exitUnit, lots = lots, ownLots = own or {}, otherKeyUnit = otherKey,
-        marketFresh = not stale, minimumProfit = ceiling.minimumProfit, flip = ceiling.flip })
+        marketFresh = not stale, oneKey = oneKey, minimumProfit = ceiling.minimumProfit, flip = ceiling.flip })
     end
 
     before_each(function()
@@ -226,6 +227,14 @@ describe("Forever gear flips", function()
       alone.listed = 1
       local d = decide({ alone, lot(2, POST), lot(3, 2500000, "12730", 14300) }, { lot(9, POST) })
       assert.same({ "WATCH", 1, {} }, { d.status, d.candidate.auctionID, d.reasons })
+    end)
+
+    -- 30.11.2026: a wand with no suffix waited for the class read while its own buy window held the loop.
+    it("passes a piece whose search read its whole market without a fresh read of its class", function()
+      local d = decide({ lot(1, 1300000, nil, 0) }, {}, nil, true, true)
+      assert.same({ "WATCH", 1, {} }, { d.status, d.candidate.auctionID, d.reasons })
+      d = decide({ lot(1, 1300000, nil, 0), lot(2, POST - 1, nil, 0) }, {}, nil, true, true)
+      assert.same({ "cheaper_lots_up" }, d.reasons)
     end)
 
     it("passes with the item's other keys at or over the post, and with none read", function()

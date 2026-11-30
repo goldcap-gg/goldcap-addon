@@ -5,9 +5,10 @@
 - WoW: Forever: ITEMS shows the pieces goldcap.gg's strategy Blue and purple gear buys on your
   auction house, with today's list from the GoldCap Companion: blue and purple weapons and armor at
   70% of their usual price or less join the Under market rows, one at a time on each character.
-  Its Check passes only when no other lot of that piece is cheaper than its sale price, which it
-  knows from AUTO's look at the auction house in the last minute: until then it waits. The next
-  piece of the same item waits until the first one sells, even while it is in the mail or posted.
+  Its Check passes only when no other lot of that piece is cheaper than its sale price. A piece
+  with random suffixes, such as "of the Bear", also waits for AUTO's last look at the auction house
+  to be at most a few minutes old, since each suffix is listed apart. The next piece of the same
+  item waits until the first one sells, even while it is in the mail or posted.
 - WoW: Forever: SELL posts a piece bought from those rows at 95% of its usual price for 24 hours,
   and at the same price again if it comes back unsold. Its row says how many days you have held it,
   and after 5 days that it is time to sell it at market: SELL then prices it just under the cheapest

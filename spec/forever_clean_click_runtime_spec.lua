@@ -1263,6 +1263,9 @@ describe("Clean click ordering, driven end to end", function()
       local fresh, other = false, nil
       GC.Sniper._GearMarketFresh = function() return fresh end
       GC.Sniper._GearOtherKeyFloor = function() return other end
+      -- A piece with suffixes: its Check searched one suffix's key.
+      getUpvalue(GC.Sniper.OnCommodityPriceUpdated, "driver").lastSearchKey[42] =
+        { itemID = 42, itemLevel = 60, itemSuffix = 14299, battlePetSpeciesID = 0 }
       local rows = { { auctionID = 5, buyoutAmount = 1300000, quantity = 1 } }
       local live = checkRows(GC, rows)
       assert.same({ { "market_unread" }, true }, { live.decision.reasons, live.decision.waiting })
@@ -1281,6 +1284,37 @@ describe("Clean click ordering, driven end to end", function()
       assert.same({ { "cheaper_lots_up" }, nil }, { live.decision.reasons, live.decision.waiting })
       stamp(deal, live)
       assert.is_true(GC.Sniper._RefusedByCheck(deal))
+    end)
+
+    -- A piece with no random suffix: its search, under a key that names none, read every lot of it
+    -- (WoW: Forever's bare key answers nothing for a piece with suffixes), so it needs no read of its
+    -- class, and its answer stands for the click however that freshness changes. 30.11.2026: a wand
+    -- waited for the read while its own buy window held the loop.
+    it("a gear flip of a piece with no suffix passes without a fresh read of its class", function()
+      local GC = loadSniper()
+      GC.ForeverGearFlips = { Profit = function(post, unit, deposit) return math.floor(post * 95 / 100) - unit - deposit end }
+      foreverCeiling(GC, 42, 1400000, 1900000, "gearflip",
+        { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false })
+      local fresh, other = false, nil
+      GC.Sniper._GearMarketFresh = function() return fresh end
+      GC.Sniper._GearOtherKeyFloor = function() return other end
+      local driver = getUpvalue(GC.Sniper.OnCommodityPriceUpdated, "driver")
+      local rows = { { auctionID = 5, buyoutAmount = 1300000, quantity = 1,
+        itemKey = { itemID = 42, itemLevel = 39, itemSuffix = 0, battlePetSpeciesID = 0 } } }
+      for _, searched in ipairs({ { itemID = 42, itemLevel = 39, itemSuffix = 0, battlePetSpeciesID = 0 }, false }) do
+        driver.lastSearchKey[42] = searched or nil          -- the variant's key, or the bare one
+        fresh = false
+        local live = checkRows(GC, rows)
+        assert.same({ 5, {}, true }, { live.decision.candidate and live.decision.candidate.auctionID,
+          live.decision.reasons, live.oneKey })
+        fresh = true
+        assert.is_true(GC.Sniper._PrewarmStands(42, live))
+      end
+      -- Another key of it the loop read: the freshness counts again.
+      other = 2000000
+      fresh = false
+      local live = checkRows(GC, rows)
+      assert.same({ { "market_unread" }, true }, { live.decision.reasons, live.decision.waiting })
     end)
 
     it("PlaceBid never fires for a Forever row whose one item costs more than the vendor price", function()

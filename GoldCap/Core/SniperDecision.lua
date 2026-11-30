@@ -1272,6 +1272,11 @@ end
 -- `input.marketFresh`: whether the gear loop read the item's class whole lately
 -- (GC.Sniper._GearMarketFresh). Without it the other keys are unknown: market_unread, a refusal
 -- that waits (`waiting`), and the row stays on the board for the Check after the next read.
+-- `input.oneKey`: the search read every lot of the piece, so it needs no such read: a piece with no
+-- random suffix, searched under a key with none and with no other key the loop ever read. WoW:
+-- Forever's bare key answers no lots at all for a piece with suffixes, so lots under a key with no
+-- suffix are the piece's whole market (30.11.2026: a wand with no suffix waited for the read while
+-- its own buy window held the loop).
 function GC.SniperDecision._GearFlipLot(input)
   local F, flip = GC.ForeverGearFlips, input.flip
   if not F or type(flip) ~= "table" or not isInteger(input.ceilingUnit) or input.ceilingUnit <= 0
@@ -1301,7 +1306,7 @@ function GC.SniperDecision._GearFlipLot(input)
       end
     end
   end
-  if input.marketFresh ~= true then return refusal("market_unread", { waiting = true }) end
+  if input.marketFresh ~= true and input.oneKey ~= true then return refusal("market_unread", { waiting = true }) end
   if isInteger(input.otherKeyUnit) and input.otherKeyUnit < flip.postUnit then return refusal("cheaper_lots_up") end
   local profit = F.Profit(flip.postUnit, picked.unit, flip.depositUnit)
   if profit < input.minimumProfit then return refusal("profit_below_minimum") end
