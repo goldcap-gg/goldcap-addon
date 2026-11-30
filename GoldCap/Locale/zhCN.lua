@@ -2207,8 +2207,8 @@ GC.Locales.zhCN = {
   ["NEW"] = "新",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "点击：按进入面板的时间，最新的行排在最前。再点一次：恢复平常的顺序。",
-  ["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."] =
-    "“新”标记你打开拍卖行之后进入面板的行，在你的屏幕上显示满一分钟后消失。",
+  ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
+    "“新”标记本次打开拍卖行后、在面板最初那批行之后进入面板的行，在你的屏幕上显示满一分钟后消失。",
   ["%d%% of my gold"] = "我的金币的 %d%%",
   ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
     "“我的金币能买的最佳”可以花掉身上金币的多少。星标是 GoldCap 在这个额度内的推荐。",

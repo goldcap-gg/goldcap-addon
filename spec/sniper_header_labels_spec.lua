@@ -238,13 +238,13 @@ describe("Sniper deals column headings", function()
   it("puts NEW before the name of a row that came onto the board after the first look, and no other", function()
     local _, GC = buildFrame()
     local board = GC.Sniper._Board()
-    GC.BoardNew.Note(board, { 101 }, 0, true)
-    GC.BoardNew.Note(board, { 101, 202 }, 1, true)
+    GC.BoardNew.Note(board, { 101 }, 0)
+    GC.BoardNew.Note(board, { 101, 202 }, 1)
     assert.equal("", GC.Sniper._NewMark({ itemID = 101 }))
     local mark = GC.Sniper._NewMark({ itemID = 202 })
     assert.equal("NEW ", (mark:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
     assert.equal("", GC.Sniper._NewMark({ itemID = 202, pinPlaceholder = true }))
-    for t = 2, 61 do GC.BoardNew.Note(board, { 101, 202 }, t, true) end
+    for t = 1, 61 do GC.BoardNew.Look(board, t, true) end
     assert.equal("", GC.Sniper._NewMark({ itemID = 202 }))
   end)
 

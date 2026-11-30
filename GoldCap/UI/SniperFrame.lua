@@ -791,14 +791,11 @@ local function sortedDeals()
   end
   -- The NEW marks and "newest first" (Core/BoardNew.lua) are told every row the board's store
   -- holds, the ones held on screen and the refused ones too: left out here, a row under the cursor
-  -- would leave the board and come back new. `held` collects them; `done` tells the module, with
-  -- whether the player is looking at this board, and hands the list back.
+  -- would leave the board and come back new. `held` collects them; `done` tells the module and
+  -- hands the list back. The time each row is on screen is GC.Sniper._TickNew's.
   local board, held = GC.Sniper._Board(), {}
   local function done()
-    if GC.BoardNew then
-      GC.BoardNew.Note(board, held, type(GetTime) == "function" and GetTime() or 0,
-        frame ~= nil and frame:IsShown() and view == "deals")
-    end
+    if GC.BoardNew then GC.BoardNew.Note(board, held, type(GetTime) == "function" and GetTime() or 0) end
     return list
   end
   -- WoW: Forever: the board is the player's own scan's leads (Core/ForeverDeals.lua), split by
@@ -1733,6 +1730,16 @@ function GC.Sniper._MarkState(itemID)
     Item:CreateFromItemID(itemID):ContinueOnItemLoad(function() GC.Sniper._QueueRowFit() end)
   end
   return state, kind
+end
+
+-- Once a second while the auction house is open (OnAuctionHouseShow's clock of its own): the time
+-- the rows of the board the player is looking at are on screen (Core/BoardNew.lua's Look). True
+-- when a row's NEW mark has just come off, and the board is drawn again: a quiet board, such as the
+-- Items board between two key polls, can go a long while without a render.
+function GC.Sniper._TickNew()
+  if not GC.BoardNew then return false end
+  local looking = frame ~= nil and frame:IsShown() and view == "deals"
+  return GC.BoardNew.Look(GC.Sniper._Board(), type(GetTime) == "function" and GetTime() or 0, looking)
 end
 
 -- What leads the name of a row new to the player (Core/BoardNew.lua): NEW in the board's green.
@@ -13416,7 +13423,7 @@ local function createHeaderRow(f)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(GC.Util.ClientText(GC.L["Item"]), 1, 0.82, 0)
     GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["Click: the newest rows first, by when each came onto the board. Click again: the usual order."])), tip[1], tip[2], tip[3], true)
-    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."])), tip[1], tip[2], tip[3], true)
+    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."])), tip[1], tip[2], tip[3], true)
     GameTooltip:Show()
   end)
   itemHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -14483,6 +14490,12 @@ function GC.Sniper.OnAuctionHouseShow()
       if GC.ForeverDeals.Refresh(time()) then GC.Sniper.OnForeverFold(true) end
     end)
   end
+  -- DEALS' NEW marks: the time each row is on the player's screen, on a clock of its own. The
+  -- render it asks for when a mark comes off writes the rows a Buy click reads, so it stays out of
+  -- the tick above, as the board clock does.
+  GC.Sniper._newTicker = GC.Sniper._newTicker or C_Timer.NewTicker(1, function()
+    if GC.Sniper._TickNew() then refreshRows() end
+  end)
   feedAuto("ahOpened")
   GC.Sniper._ClearStaleMailPause()
   if GC.db.settings.sniper.auto then
@@ -14560,7 +14573,7 @@ function GC.Sniper.OnAuctionHouseClosed()
     autoScanTicker:Cancel()
     autoScanTicker = nil
   end
-  for _, key in ipairs({ "_purchaseTicker", "_boardTicker" }) do
+  for _, key in ipairs({ "_purchaseTicker", "_boardTicker", "_newTicker" }) do
     if GC.Sniper[key] then
       GC.Sniper[key]:Cancel()
       GC.Sniper[key] = nil

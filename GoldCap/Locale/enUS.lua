@@ -2309,8 +2309,8 @@ GC.Locales.enUS = {
   ["NEW"] = "NEW",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "Click: the newest rows first, by when each came onto the board. Click again: the usual order.",
-  ["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."] =
-    "NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute.",
+  ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
+    "NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute.",
   ["%d%% of my gold"] = "%d%% of my gold",
   ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
     "How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it.",

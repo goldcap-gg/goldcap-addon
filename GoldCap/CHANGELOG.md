@@ -5,8 +5,9 @@
 - Hold Shift over a stack in your bags or bank and the tooltip prices the whole stack: each GoldCap
   price line says what all of it is worth, with the count after its name, such as "GoldCap value
   x20". Press or let go of Shift while you point at it and the lines change at once.
-- DEALS marks a row NEW when it comes onto the board after you open the auction house. The mark
-  stays until the row has been on your screen for a minute, however long you spent elsewhere.
+- DEALS marks a row NEW when it joins the board after the board's first rows of your visit to the
+  auction house. The mark stays until the row has been on your screen for a minute, however long
+  you spent elsewhere.
 - Click ITEM at the top of DEALS to put the newest rows first, and again for the usual order. DEALS
   remembers it for your next visit.
 - WoW: Forever: HERO can spend part of your gold. The percent beside "Best for my gold" sets how

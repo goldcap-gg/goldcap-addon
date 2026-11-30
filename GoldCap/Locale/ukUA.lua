@@ -2392,8 +2392,8 @@ GC.Locales.ukUA = {
   ["NEW"] = "НОВЕ",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "Клік: спершу найновіші рядки, за часом, коли кожен з'явився на дошці. Ще клік: звичайний порядок.",
-  ["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."] =
-    "НОВЕ позначає рядок, що з'явився на дошці після того, як ви відкрили аукціон, доки він не пробуде на екрані хвилину.",
+  ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
+    "НОВЕ позначає рядок, що з'явився на дошці після її перших рядків за цей захід на аукціон, доки він не пробуде на екрані хвилину.",
   ["%d%% of my gold"] = "%d%% мого золота",
   ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
     "Скільки золота при собі може витратити «Найкраще на моє золото». Зірка позначає вибір GoldCap на цю суму.",

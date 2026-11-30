@@ -9,13 +9,16 @@ local _, GC = ...
 -- as GC.ForeverDeals.Appeared counts finds. It came onto the board when a Note first held its item,
 -- and leaves when a Note no longer does; one that comes back is new again.
 --
--- NEW: a row that came onto the board after the board's first Note of the auction house visit
--- (Reset), until it has been on the player's screen for SHOWN_SECONDS. What the board holds when
--- it is first looked at (a WoW: Forever board built from the saved scan, what a scan left from
--- before) is not new to anyone. Time on screen, not time: a row that came while the player was on
--- SELL, or had the window closed, is still new when they come back, and one that came while they
--- watched loses the mark after they have had a minute to see it. The board can be left open for
--- hours, and a mark kept until the player looked away would end on every row.
+-- NEW: a row that came onto the board after the board's first rows of the auction house visit
+-- (Reset), until it has been on the player's screen for SHOWN_SECONDS. The first Note that holds
+-- any row sets what is not new: a WoW: Forever board built from the saved scan, what a scan left
+-- from before, or the first scan of the session landing in one go. A board that fills a batch at a
+-- time (the Items board's key poll) marks the batches after its first. Time on screen, not time:
+-- a row that came while the player was on SELL, or had the window closed, is still new when they
+-- come back, and one that came while they watched loses the mark after they have had a minute to
+-- see it. The board can be left open for hours, and a mark kept until the player looked away would
+-- end on every row. The screen time is counted by Look, on a clock of its own: a quiet board can
+-- go a long while between renders.
 --
 -- The order "newest first" (Since) sorts by when each row came onto the board, newest first; rows
 -- that came together keep the board's usual order among them (the caller's tiebreak).
@@ -23,14 +26,14 @@ GC.BoardNew = GC.BoardNew or {}
 
 local C = {
   SHOWN_SECONDS = 60, -- on the player's screen this long, a row is no longer new
-  -- At most this much screen time per Note: a board looked at again after a while away must not
-  -- count the time away as time on screen.
-  STEP_SECONDS = 1,
+  -- At most this much screen time per Look: a board looked at again after a while away must not
+  -- count the time away as time on screen. Look runs once a second; this allows a slow frame.
+  STEP_SECONDS = 2,
 }
 GC.BoardNew.C = C
 
 -- board -> { since = { [itemID] = time }, shown = { [itemID] = seconds }, old = { [itemID] = true },
--- noted = true once a Note has run this visit, lookAt = the last Note's time while looking }
+-- based = true once a Note has held a row this visit, lookAt = the last Look's time while looking }
 local boards = {}
 
 local function boardOf(name)
@@ -42,39 +45,58 @@ local function boardOf(name)
   return b
 end
 
--- A new visit to the auction house: what each board holds at its first Note is not new.
+-- A new visit to the auction house: each board's first rows are not new.
 function GC.BoardNew.Reset()
   boards = {}
 end
 
--- The rows `board` holds now (`itemIDs`, a list), at `now` (seconds, any steady clock), and whether
--- the player is looking at it (the window shown, on DEALS, this board).
-function GC.BoardNew.Note(board, itemIDs, now, looking)
+-- The rows `board` holds now (`itemIDs`, a list), at `now` (seconds, any steady clock).
+function GC.BoardNew.Note(board, itemIDs, now)
   local b = boardOf(board)
   now = tonumber(now) or 0
-  local held = {}
+  local held, first = {}, not b.based
   for _, itemID in ipairs(itemIDs or {}) do
     held[itemID] = true
     if b.since[itemID] == nil then
       b.since[itemID] = now
-      if not b.noted then b.old[itemID] = true end
+      if first then b.old[itemID] = true end
     end
   end
   for itemID in pairs(b.since) do
     if not held[itemID] then b.since[itemID], b.shown[itemID], b.old[itemID] = nil, nil, nil end
   end
-  b.noted = true
+  if next(held) ~= nil then b.based = true end
+end
+
+-- The player's screen at `now`: whether they are looking at `board` (the window shown, on DEALS,
+-- this board). Counts the time since the last Look on each of its rows, and stops counting on
+-- every other board. True when a row's NEW mark has just come off, so the board is drawn again.
+function GC.BoardNew.Look(board, now, looking)
+  now = tonumber(now) or 0
+  for name, other in pairs(boards) do
+    if name ~= board then other.lookAt = nil end
+  end
+  local b = boards[board]
+  if not b then return false end
   if not looking then
     b.lookAt = nil
-    return
+    return false
   end
+  local ended = false
   if b.lookAt then
     local step = math.min(C.STEP_SECONDS, math.max(0, now - b.lookAt))
     if step > 0 then
-      for itemID in pairs(held) do b.shown[itemID] = (b.shown[itemID] or 0) + step end
+      for itemID in pairs(b.since) do
+        local before = b.shown[itemID] or 0
+        b.shown[itemID] = before + step
+        if not b.old[itemID] and before < C.SHOWN_SECONDS and before + step >= C.SHOWN_SECONDS then
+          ended = true
+        end
+      end
     end
   end
   b.lookAt = now
+  return ended
 end
 
 -- Whether the row of `itemID` on `board` is new to the player.

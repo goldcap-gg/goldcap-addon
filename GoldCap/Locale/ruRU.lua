@@ -2389,8 +2389,8 @@ GC.Locales.ruRU = {
   ["NEW"] = "НОВОЕ",
   ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
     "Клик: сначала самые новые строки, по времени, когда каждая появилась на доске. Ещё клик: обычный порядок.",
-  ["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."] =
-    "НОВОЕ отмечает строку, которая появилась на доске после того, как вы открыли аукцион, пока она не пробудет на экране минуту.",
+  ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
+    "НОВОЕ отмечает строку, которая появилась на доске после её первых строк за этот заход на аукцион, пока она не пробудет на экране минуту.",
   ["%d%% of my gold"] = "%d%% моего золота",
   ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
     "Сколько золота при себе может потратить «Лучшее на моё золото». Звезда отмечает выбор GoldCap на эту сумму.",
