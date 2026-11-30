@@ -1,5 +1,18 @@
 # GoldCap
 
+## 0.42.0 (unreleased)
+
+- Hold Shift over a stack in your bags or bank and the tooltip prices the whole stack: each GoldCap
+  price line says what all of it is worth, with the count after its name, such as "GoldCap value
+  x20". Press or let go of Shift while you point at it and the lines change at once.
+- DEALS marks a row NEW when it comes onto the board after you open the auction house. The mark
+  stays until the row has been on your screen for a minute, however long you spent elsewhere.
+- Click ITEM at the top of DEALS to put the newest rows first, and again for the usual order. DEALS
+  remembers it for your next visit.
+- WoW: Forever: HERO can spend part of your gold. The percent beside "Best for my gold" sets how
+  much of the gold you carry its pick may use: 100%, 50%, 20% or 10%. The strongest piece for each
+  slot is still shown, and the star marks GoldCap's pick within that share.
+
 ## 0.41.1 (2026-12-01)
 
 - WoW: Forever characters are now recorded by their full name and their server, so goldcap.gg puts
