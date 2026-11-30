@@ -527,7 +527,8 @@ local function moveCharacter()
   movedFull = key:match("^[^%-]+"):find(" ", 1, true) ~= nil
   local server = key:match("%-(%d+)$")
   local known = server and type(GC.db.realmByServer) == "table" and GC.db.realmByServer[server] or nil
-  pcall(GC.Game.MoveCharacter, GC.db, key, known or GC.Game.RealmName(), region)
+  local guid = GC.Util.Ask(_G.UnitGUID, "player")
+  pcall(GC.Game.MoveCharacter, GC.db, key, known or GC.Game.RealmName(), region, guid)
   pcall(GC.Game.ReconcileRealmlessSales, GC.db, key)
 end
 

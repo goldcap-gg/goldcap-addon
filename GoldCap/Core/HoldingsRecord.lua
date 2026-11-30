@@ -543,20 +543,24 @@ end
 -- a mail only once the one before was answered (Core/MailPress.lua).
 local pendingSend
 
--- WoW: Forever: the key of recipient `to` (no hyphen) on the sender's server `server`. A full name
--- ("Name Surname") is unique in the region; a first name alone is the one character of the account
--- on that server with it (GoldCapDB.charKeyByGuid), or nil when none or two.
+-- WoW: Forever: the key of recipient `to` (no hyphen). A character of the account (GoldCapDB.charKeyByGuid)
+-- is found by its full name, or by a first name only one of them has, on whichever server its GUID
+-- names: two characters of one realm can have different server numbers. Any other full name is on
+-- the sender's server `server`, as a name with no realm is on retail; any other first name is nil.
 local function foreverRecipient(to, server)
-  if to:find(" ", 1, true) then return to .. "-" .. server end
-  local found
+  local full, wanted, found = to:find(" ", 1, true) ~= nil, to:lower(), nil
   local byGuid = GC.db and type(GC.db.charKeyByGuid) == "table" and GC.db.charKeyByGuid or {}
   for _, key in pairs(byGuid) do
-    if type(key) == "string" and key:match("^[^ %-]+") == to and key:match("%-(%d+)$") == server then
+    local name = type(key) == "string" and key:match("^(.-)%-%d+$") or nil
+    local said = name and (full and name or name:match("^[^ ]+")) or nil
+    if said and said:lower() == wanted then
       if found and found ~= key then return nil end
       found = key
     end
   end
-  return found
+  if found then return found end
+  if full and server ~= "" then return to .. "-" .. server end
+  return nil
 end
 
 --- A mail is on its way to `to` with `items` ({ [itemID] = count }) from the character at the

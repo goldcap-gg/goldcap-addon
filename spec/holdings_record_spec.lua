@@ -573,7 +573,7 @@ describe("the holdings record", function()
         context.char = "Jimar Scorpy-6949"
         GC.db.charKeyByGuid = { ["Player-6949-1"] = "Jimar Scorpy-6949", ["Player-6949-2"] = "Ana Vell-6949",
           ["Player-7000-3"] = "Ana Other-7000", ["Player-6949-4"] = "Tom Reed-6949",
-          ["Player-6949-5"] = "Tom Hale-6949" }
+          ["Player-6949-5"] = "Tom Hale-6949", ["Player-6946-6"] = "Kai Lund-6946" }
       end)
 
       local function sentTo(to)
@@ -587,13 +587,20 @@ describe("the holdings record", function()
         assert.equal("Jimar Scorpy-6949", sends()[1].from)
       end)
 
-      it("a first name goes to the one character of the account on this server with it", function()
-        assert.equal("Ana Vell-6949", sentTo("Ana"))
+      -- Two characters of one realm can have different server numbers (the owner's two, 6949 and 6946).
+      it("a character of the account is found by its full name on its own server", function()
+        assert.equal("Ana Other-7000", sentTo("Ana Other"))
+        assert.equal("Kai Lund-6946", sentTo("kai lund"))
       end)
 
-      it("a first name nobody has here, or two characters have, records nothing", function()
+      it("a first name goes to the one character of the account with it, on any server", function()
+        assert.equal("Kai Lund-6946", sentTo("Kai"))
+      end)
+
+      it("a first name nobody has, or two characters have, records nothing", function()
         assert.is_false(sentTo("Kel"))
         assert.is_false(sentTo("Tom"))
+        assert.is_false(sentTo("Ana"))
         assert.is_nil(GC.db.holdings)
       end)
 

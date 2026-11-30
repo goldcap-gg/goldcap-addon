@@ -52,8 +52,9 @@ describe("Character key", function()
     assert.same({ ["Player-6949-00C1ADCA"] = "Jimar Scorpy-6949" }, db.charKeyByGuid)
   end)
 
-  it("takes UnitName when the client has no UnitNameUnmodified", function()
+  it("takes UnitName when the client has no UnitNameUnmodified, or it has no answer", function()
     assert.equal("Jimar Scorpy-6949", key({ UnitNameUnmodified = false }))
+    assert.equal("Jimar Scorpy-6949", key({ UnitNameUnmodified = function() return nil end }))
   end)
 
   it("takes a first value that already holds the full name as it is", function()
@@ -251,8 +252,6 @@ describe("Moving a WoW: Forever character to its new key", function()
     end
     local rows = function() return { { char = "Jimar", region = "eu" }, { char = "Jimar-", region = "eu" },
       { char = "Jimar-R", region = "eu" } } end
-    assert.same({ "Jimar", "Jimar-", NEW }, moved({ ledger = rows(),
-      charKeyByGuid = { ["Player-6949-2"] = "Jimar Other-6949" } }))
     local db = { ledger = rows() }
     db.ledger[4] = { char = "Jimar-Another Realm", region = "eu" }
     assert.same({ "Jimar", "Jimar-", NEW }, moved(db))
@@ -260,6 +259,57 @@ describe("Moving a WoW: Forever character to its new key", function()
     db = { ledger = rows() }
     db.ledger[4] = { char = "Jimar-Another Realm", region = "us" }
     assert.same({ NEW, NEW, NEW }, moved(db))
+  end)
+
+  -- The owner's save (2026-11-30): Meolys Scorpy (6949, 322567 s played) and Meolys Scorpys (6946,
+  -- 110 s), both "Meolys" to the client before it named surnames; 5427 rows under "Meolys-<realm>",
+  -- and the realm of 6946 learned from those rows by the first name alone.
+  describe("with two characters of one first name", function()
+    local MAIN, ALT = "Player-6949-00C1ADCA", "Player-6946-077D6C54"
+    local REALM = "CAMWOW EU5 Realm 7 PvE"
+    local function owners()
+      return { ledger = { { key = "a", char = "Meolys-" .. REALM, region = "eu" }, { key = "b", char = "Meolys", region = "eu" } },
+        foreverDeposits = { streaks = { ["Meolys-\1eu"] = { s = 1 } } },
+        forever = { road = { [MAIN] = { played = 322567 }, [ALT] = { played = 110 } } } }
+    end
+    local function chars(db) return { db.ledger[1].char, db.ledger[2].char, db.ledger[1].key, db.ledger[2].key } end
+    local main, alt = "Meolys Scorpy-6949", "Meolys Scorpys-6946"
+
+    it("gives the shared keys to the one that played longest, whichever logs in first", function()
+      local db = owners()
+      GC.Game.MoveCharacter(db, alt, REALM, "eu", ALT)
+      assert.same({ "Meolys-" .. REALM, "Meolys", "a", "b" }, chars(db))
+      assert.is_nil(db.charKeyMoved)  -- held back: asked again next session
+      db.charKeyByGuid = { [ALT] = alt }
+      assert.is_true(GC.Game.MoveCharacter(db, main, REALM, "eu", MAIN) > 0)
+      assert.same({ main, main, "a", "b" }, chars(db))
+      assert.same({ [main .. "\1eu"] = { s = 1 } }, db.foreverDeposits.streaks)
+      assert.equal(0, GC.Game.MoveCharacter(db, main, REALM, "eu", MAIN))
+      assert.equal(0, GC.Game.MoveCharacter(db, alt, REALM, "eu", ALT))
+      assert.same({ main, main, "a", "b" }, chars(db))
+
+      db = owners()
+      GC.Game.MoveCharacter(db, main, REALM, "eu", MAIN)
+      db.charKeyByGuid = { [MAIN] = main }
+      GC.Game.MoveCharacter(db, alt, REALM, "eu", ALT)
+      assert.same({ main, main, "a", "b" }, chars(db))
+    end)
+
+    it("holds them back while a rival's time, or its own, is not known", function()
+      local db = owners()
+      db.forever.road[ALT] = nil
+      db.charKeyByGuid = { [ALT] = alt }
+      GC.Game.MoveCharacter(db, main, REALM, "eu", MAIN)
+      assert.same({ "Meolys-" .. REALM, "Meolys", "a", "b" }, chars(db))
+      db = owners()
+      GC.Game.MoveCharacter(db, main, REALM, "eu", nil)
+      assert.same({ "Meolys-" .. REALM, "Meolys", "a", "b" }, chars(db))
+      -- Another character of another first name is no rival once its name is known.
+      db = owners()
+      db.charKeyByGuid = { [ALT] = "Ana Vell-6946" }
+      GC.Game.MoveCharacter(db, main, REALM, "eu", MAIN)
+      assert.same({ main, main, "a", "b" }, chars(db))
+    end)
   end)
 
   it("writes nothing when there is nothing to move, and nothing the second time", function()

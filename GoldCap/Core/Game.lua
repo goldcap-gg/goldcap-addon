@@ -189,10 +189,16 @@ function GC.Game.CharacterKey(api)
   local guid = ask(api.UnitGUID, "player")
   local byGuid = type(db) == "table" and type(db.charKeyByGuid) == "table" and db.charKeyByGuid or nil
   local server = GC.Game.ServerId(guid)
-  local readName = type(api.UnitNameUnmodified) == "function" and api.UnitNameUnmodified or api.UnitName
-  local ok, first, surname = false, nil, nil
-  if type(readName) == "function" then ok, first, surname = pcall(readName, "player") end
-  local name, full = fullName(ok and first or nil, ok and surname or nil)
+  -- UnitNameUnmodified first (the name as it is, not as a setting shows it), UnitName when it has
+  -- no answer.
+  local first, surname
+  for _, read in ipairs({ api.UnitNameUnmodified, api.UnitName }) do
+    if type(read) == "function" then
+      local ok, a, b = pcall(read, "player")
+      if ok and named(a) then first, surname = a, b break end
+    end
+  end
+  local name, full = fullName(first, surname)
   local key = (name and server and #server <= 10 and not name:find("-", 1, true)) and (name .. "-" .. server) or nil
   if key and #key > GC.Game.KEY_MAX_BYTES then key = nil end
   if key and full then
@@ -344,26 +350,51 @@ end
 -- The first name of a key: "Jimar" for "Jimar Scorpy-6949", "Jimar-Realm" and "Jimar".
 local function firstName(key) return type(key) == "string" and key:match("^[^ %-]+") or nil end
 
---- The keys a WoW: Forever character `key` ("Name Surname-<server>") was written under before,
---- oldest first: "Name-<realm>" (`realm`: this server's realm), "Name-", "Name", and "Name-<server>"
---- when `key` has a surname. "Name-" and "Name" only while the save knows no other character with
---- this first name in `region`: another GUID's key in charKeyByGuid, or another key in a `char` or
---- `character` field. Nil for a key that is not a Forever key.
-function GC.Game.OldCharacterKeys(db, key, realm, region)
+--- The keys a WoW: Forever character `key` ("Name Surname-<server>", GUID `guid`) was written under
+--- before, oldest first: "Name-<realm>" (`realm`: this server's realm), "Name-", "Name", and
+--- "Name-<server>" when `key` has a surname.
+--- The first three were shared by every character of this first name (the client gave the first
+--- name alone, and a realm the save may have learned from another character's rows). They are this
+--- character's only when no other character of the account played longer: another GUID with this
+--- first name in charKeyByGuid, or one in forever.road (Core/ForeverRoad.lua: time played, per GUID)
+--- the save has no name for. A rival whose time is not known, or this character's own, holds them
+--- back too. "Name-" and "Name" are held back as well while a `char` or `character` field in
+--- `region` names this first name on another realm.
+--- Returns the keys, and true when shared keys were held back. Nil for a key that is not a Forever key.
+function GC.Game.OldCharacterKeys(db, key, realm, region, guid)
   if type(key) ~= "string" then return nil end
   local name, server = key:match("^([^%-]+)%-(%d+)$")
   if not name then return nil end
   local first = firstName(name)
+  local byGuid = type(db) == "table" and type(db.charKeyByGuid) == "table" and db.charKeyByGuid or {}
+  local forever = type(db) == "table" and type(db.forever) == "table" and db.forever or {}
+  local road = type(forever.road) == "table" and forever.road or {}
+  local function played(g)
+    local r = road[g]
+    return type(r) == "table" and type(r.played) == "number" and r.played or nil
+  end
+  local mine, withheld = guid and played(guid), false
+  local function rival(g)
+    local theirs = played(g)
+    if not mine or not theirs or theirs >= mine then withheld = true end
+  end
+  for g, value in pairs(byGuid) do
+    if g ~= guid and firstName(value) == first then rival(g) end
+  end
+  for g in pairs(road) do
+    if g ~= guid and byGuid[g] == nil then rival(g) end
+  end
   local olds = {}
-  if realmLike(realm) then olds[1] = first .. "-" .. realm end
+  if realmLike(realm) and not withheld then olds[1] = first .. "-" .. realm end
   local ours = { [key] = true, [first .. "-"] = true, [first] = true, [first .. "-" .. server] = true }
   if olds[1] then ours[olds[1]] = true end
-  local other = false
+  local other = withheld
+  -- A key with a server number is a character charKeyByGuid already speaks for.
   local function look(value)
-    if type(value) == "string" and not ours[value] and firstName(value) == first then other = true end
-  end
-  if type(db) == "table" and type(db.charKeyByGuid) == "table" then
-    for _, value in pairs(db.charKeyByGuid) do look(value) end
+    if type(value) == "string" and not ours[value] and firstName(value) == first
+        and not value:match("%-%d+$") then
+      other = true
+    end
   end
   local seen = {}
   local function walk(t, depth)
@@ -378,21 +409,24 @@ function GC.Game.OldCharacterKeys(db, key, realm, region)
   if type(db) == "table" then walk(db, 0) end
   if not other then olds[#olds + 1], olds[#olds + 2] = first .. "-", first end
   if name ~= first then olds[#olds + 1] = first .. "-" .. server end
-  return olds
+  return olds, withheld
 end
 
 --- WoW: Forever: moves this character's earlier keys (OldCharacterKeys) to `key`, once per key
---- (db.charKeyMoved). `realm` is its server's realm, or nil; nothing moves without a `region`.
+--- (db.charKeyMoved): while shared keys are held back it is not marked, and the next session asks
+--- again. `realm` is its server's realm, or nil; `guid` its GUID; nothing moves without a `region`.
 --- Returns how many it rewrote.
-function GC.Game.MoveCharacter(db, key, realm, region)
+function GC.Game.MoveCharacter(db, key, realm, region, guid)
   if type(db) ~= "table" or not named(region) then return 0 end
   if type(db.charKeyMoved) == "table" and db.charKeyMoved[key] then return 0 end
-  local olds = GC.Game.OldCharacterKeys(db, key, realm, region)
+  local olds, withheld = GC.Game.OldCharacterKeys(db, key, realm, region, guid)
   if not olds then return 0 end
   -- Rows written under `key` before the move are this session's: they win over the earlier keys'.
   local fixed = GC.Game.RenameCharacter(db, olds, key, region, true)
-  db.charKeyMoved = type(db.charKeyMoved) == "table" and db.charKeyMoved or {}
-  db.charKeyMoved[key] = true
+  if not withheld then
+    db.charKeyMoved = type(db.charKeyMoved) == "table" and db.charKeyMoved or {}
+    db.charKeyMoved[key] = true
+  end
   return fixed
 end
 
