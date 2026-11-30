@@ -502,6 +502,10 @@ GC.Locales.koKR = {
   ["Sell it on the AH"] = "경매장에 판매하세요",
   ["Sell it on the AH (deposit not counted)"] = "경매장에 판매하세요 (등록비 미포함)",
   ["Sell it to a vendor"] = "상인에게 파세요",
+  -- Tooltip (WoW: Forever), under "Sell it on the AH": the cheapest lot is not under what the item
+  -- sold for lately, or it is this many percent under it (a fact, not a forecast).
+  ["Sell now: the price is not below recent sales"] = "지금 파세요: 가격이 최근 판매가보다 낮지 않습니다",
+  ["The price is %d%% below recent sales"] = "가격이 최근 판매가보다 %d%% 낮습니다",
   -- Tooltip (WoW: Forever): whether a piece is an upgrade for the character looking. The first %s
   -- is what changes ("+3 Agility, -1 Stamina"), the second the worn piece's name.
   ["Upgrade: %s over your %s"] = "업그레이드: %s (착용 중인 %s 대비)",

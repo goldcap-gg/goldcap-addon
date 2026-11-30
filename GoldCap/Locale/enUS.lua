@@ -620,6 +620,10 @@ GC.Locales.enUS = {
   ["Sell it on the AH"] = "Sell it on the AH",
   ["Sell it on the AH (deposit not counted)"] = "Sell it on the AH (deposit not counted)",
   ["Sell it to a vendor"] = "Sell it to a vendor",
+  -- Tooltip (WoW: Forever), under "Sell it on the AH": the cheapest lot is not under what the item
+  -- sold for lately, or it is this many percent under it (a fact, not a forecast).
+  ["Sell now: the price is not below recent sales"] = "Sell now: the price is not below recent sales",
+  ["The price is %d%% below recent sales"] = "The price is %d%% below recent sales",
   -- Tooltip (WoW: Forever): whether a piece is an upgrade for the character looking. The first %s
   -- is what changes ("+3 Agility, -1 Stamina"), the second the worn piece's name.
   ["Upgrade: %s over your %s"] = "Upgrade: %s over your %s",

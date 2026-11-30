@@ -530,6 +530,10 @@ GC.Locales.esMX = {
   ["Sell it on the AH"] = "Véndelo en la subasta",
   ["Sell it on the AH (deposit not counted)"] = "Véndelo en la subasta (depósito no incluido)",
   ["Sell it to a vendor"] = "Véndelo a un vendedor",
+  -- Tooltip (WoW: Forever), under "Sell it on the AH": the cheapest lot is not under what the item
+  -- sold for lately, or it is this many percent under it (a fact, not a forecast).
+  ["Sell now: the price is not below recent sales"] = "Véndelo ya: el precio no está por debajo de las ventas recientes",
+  ["The price is %d%% below recent sales"] = "El precio está un %d%% por debajo de las ventas recientes",
   -- Tooltip (WoW: Forever): whether a piece is an upgrade for the character looking. The first %s
   -- is what changes ("+3 Agility, -1 Stamina"), the second the worn piece's name.
   ["Upgrade: %s over your %s"] = "Mejora: %s respecto a tu %s",

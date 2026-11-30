@@ -13,6 +13,10 @@
   and after 5 days that it is time to sell it at market: SELL then prices it just under the cheapest
   lot up, never above its 95% price. It never goes under 5% of its usual price, nor so low that a
   vendor would pay you more.
+- WoW: Forever: the item tooltip says whether to sell now. Under "Sell it on the AH" it says "Sell
+  now" when the cheapest lot is not below what the item sold for lately, and how many percent below
+  it is when it is 10% or more under. It speaks only of items that sell 5 or more a day, never of
+  weapons and armor, and only from a fresh look at the auction house.
 - WoW: Forever: fixed lots that came back unsold sometimes counting no lost deposit.
 
 ## 0.40.0 (2026-11-29)

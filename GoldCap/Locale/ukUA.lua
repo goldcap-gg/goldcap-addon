@@ -520,6 +520,10 @@ GC.Locales.ukUA = {
   ["Sell it on the AH"] = "Продайте на аукціоні",
   ["Sell it on the AH (deposit not counted)"] = "Продайте на аукціоні (застава не врахована)",
   ["Sell it to a vendor"] = "Продайте торговцю",
+  -- Tooltip (WoW: Forever), under "Sell it on the AH": the cheapest lot is not under what the item
+  -- sold for lately, or it is this many percent under it (a fact, not a forecast).
+  ["Sell now: the price is not below recent sales"] = "Продайте зараз: ціна не нижча за недавні продажі",
+  ["The price is %d%% below recent sales"] = "Ціна на %d%% нижча за недавні продажі",
   -- Tooltip (WoW: Forever): whether a piece is an upgrade for the character looking. The first %s
   -- is what changes ("+3 Agility, -1 Stamina"), the second the worn piece's name.
   ["Upgrade: %s over your %s"] = "Покращення: %s, зараз надягнуто: %s",

@@ -644,6 +644,70 @@ describe("Tooltip.BuildLines in WoW: Forever", function()
     assert.same({ UP[1], UP[2] }, { live[2], live[3] })
     assert.is_nil(GC.Tooltip.BuildLines(nil, 1000, { forever = {} }))
   end)
+
+  -- A player's ask (30.11.2026): sell now, or is the price down? Under "Sell it on the AH" only,
+  -- from a cheapest lot and sales as fresh as the hour they were measured on.
+  describe("whether to sell now", function()
+    local NOW = 100000
+    local FRESH = { mv = 1000, min = 1000, ts = NOW - 600, source = "scan", kind = "own_scan" }
+    local function sales(extra)
+      local fv = { vendorUnit = 100, depositUnit = 50, perDay = 30, usual = 1000, usualAt = NOW - 3600 }
+      for k, x in pairs(extra or {}) do fv[k] = x end
+      return fv
+    end
+    local function timingText(v, fv, live)
+      local lines = GC.Tooltip.BuildLines(v, NOW, { forever = fv, live = live })
+      local at, verdictAt
+      for i, l in ipairs(lines) do
+        if l.text == "Sell it on the AH" or l.text == "Sell it on the AH (deposit not counted)" then verdictAt = i end
+        if l.text and l.text:find("recent sales", 1, true) then at = i end
+      end
+      if at then assert.equal(verdictAt + 1, at) end
+      return at and lines[at].text or nil
+    end
+
+    it("says sell now when the cheapest lot is not under recent sales", function()
+      assert.equal("Sell now: the price is not below recent sales", timingText(FRESH, sales()))
+      assert.equal("Sell now: the price is not below recent sales",
+        timingText(FRESH, sales({ depositUnit = false })))
+    end)
+
+    it("says how far under recent sales the cheapest lot is, and forecasts nothing", function()
+      local v = { mv = 1000, min = 640, ts = NOW - 600, source = "scan", kind = "own_scan" }
+      assert.equal("The price is 36% below recent sales", timingText(v, sales()))
+    end)
+
+    it("takes the live look's cheapest lot over the scan's", function()
+      assert.equal("The price is 50% below recent sales",
+        timingText(FRESH, sales(), { floor = 500, qty = 3, age = 60 }))
+    end)
+
+    it("says nothing from a scan over an hour old with no live look, or sales over 6 hours old", function()
+      local old = { mv = 1000, min = 500, ts = NOW - 3601, source = "scan", kind = "own_scan" }
+      assert.is_nil(timingText(old, sales()))
+      assert.is_nil(timingText(FRESH, sales({ usualAt = NOW - 6 * 3600 - 1 })))
+      assert.is_nil(timingText(FRESH, sales({ usualAt = false })))
+    end)
+
+    it("says nothing of gear, of items under 5 sold a day, or between 90 and 95%", function()
+      local gear = { mv = 1000, min = 500, ts = NOW - 600, source = "scan", kind = "own_scan", gear = true }
+      assert.is_nil(timingText(gear, sales()))
+      assert.is_nil(timingText(FRESH, sales({ perDay = 4 })))
+      local close = { mv = 1000, min = 920, ts = NOW - 600, source = "scan", kind = "own_scan" }
+      assert.is_nil(timingText(close, sales()))
+    end)
+
+    it("says nothing under a vendor or deposit verdict", function()
+      local function any(fv)
+        for _, l in ipairs(GC.Tooltip.BuildLines(FRESH, NOW, { forever = fv })) do
+          if l.text and l.text:find("recent sales", 1, true) then return true end
+        end
+        return false
+      end
+      assert.is_false(any(sales({ vendorUnit = 2000, depositUnit = 1 })))
+      assert.is_false(any(sales({ vendorUnit = 900, depositUnit = 60 })))
+    end)
+  end)
 end)
 
 describe("Tooltip on a WoW: Forever item", function()

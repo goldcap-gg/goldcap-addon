@@ -498,6 +498,10 @@ GC.Locales.zhTW = {
   ["Sell it on the AH"] = "在拍賣場出售",
   ["Sell it on the AH (deposit not counted)"] = "在拍賣場出售（未計手續費）",
   ["Sell it to a vendor"] = "賣給商人",
+  -- Tooltip (WoW: Forever), under "Sell it on the AH": the cheapest lot is not under what the item
+  -- sold for lately, or it is this many percent under it (a fact, not a forecast).
+  ["Sell now: the price is not below recent sales"] = "現在就賣：價格不低於近期成交價",
+  ["The price is %d%% below recent sales"] = "價格比近期成交價低 %d%%",
   -- Tooltip (WoW: Forever): whether a piece is an upgrade for the character looking. The first %s
   -- is what changes ("+3 Agility, -1 Stamina"), the second the worn piece's name.
   ["Upgrade: %s over your %s"] = "升級：%s（對比你的%s）",
