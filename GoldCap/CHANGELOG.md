@@ -1,5 +1,13 @@
 # GoldCap
 
+## 0.40.1 (unreleased)
+
+- WoW: Forever characters are now recorded by their full name and their server, so goldcap.gg puts
+  each character, its gold and its sales on the right market even though the game no longer names
+  the realm, and characters the game named no realm for get their bags, bank and auctions recorded
+  again. What GoldCap recorded for a character before moves to its new name the first time it logs
+  in.
+
 ## 0.40.0 (2026-11-29)
 
 - DEALS can be played from the keyboard. In Key Bindings, under GoldCap, set a key for "DEALS:
