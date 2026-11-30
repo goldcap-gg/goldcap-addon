@@ -49,6 +49,31 @@ describe("ForeverValue", function()
     end)
   end)
 
+  describe("SellTiming", function()
+    -- cheapest lot, what it sold for lately, sold a day, gear -> what the tooltip may say
+    local cases = {
+      { "at recent sales", 1000, 1000, 20, false, { kind = "now" } },
+      { "at 95% of recent sales", 950, 1000, 20, false, { kind = "now" } },
+      { "above recent sales", 1500, 1000, 20, false, { kind = "now" } },
+      { "between 90% and 95%: nothing to say", 920, 1000, 20, false, nil },
+      { "10% under", 900, 1000, 20, false, { kind = "under", pct = 10 } },
+      { "35% under, rounded down", 649, 1000, 20, false, { kind = "under", pct = 35 } },
+      { "5 sold a day is enough", 500, 1000, 5, false, { kind = "under", pct = 50 } },
+      { "under 5 sold a day: nothing", 500, 1000, 4.9, false, nil },
+      { "under 5 sold a day, at its price: nothing", 1000, 1000, 1, false, nil },
+      { "no pace known: nothing", 1000, 1000, nil, false, nil },
+      { "gear: nothing", 500, 1000, 50, true, nil },
+      { "no cheapest lot: nothing", nil, 1000, 20, false, nil },
+      { "no recent sales: nothing", 1000, nil, 20, false, nil },
+      { "a zero sales price: nothing", 1000, 0, 20, false, nil },
+    }
+    for _, c in ipairs(cases) do
+      it(c[1], function()
+        assert.same(c[6], GC.ForeverValue.SellTiming(c[2], c[3], c[4], c[5]))
+      end)
+    end
+  end)
+
   it("reads the vendor price from the client, and nil where it has none", function()
     _G.C_Item = { GetItemInfo = function(id)
       if id == 2589 then return "Linen Cloth", nil, 1, 1, 1, "Trade Goods", "Cloth", 20, "", 1, 13 end

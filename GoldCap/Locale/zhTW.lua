@@ -498,6 +498,10 @@ GC.Locales.zhTW = {
   ["Sell it on the AH"] = "在拍賣場出售",
   ["Sell it on the AH (deposit not counted)"] = "在拍賣場出售（未計手續費）",
   ["Sell it to a vendor"] = "賣給商人",
+  -- Tooltip (WoW: Forever), under "Sell it on the AH": the cheapest lot is not under what the item
+  -- sold for lately, or it is this many percent under it (a fact, not a forecast).
+  ["Sell now: the price is not below recent sales"] = "現在就賣：價格不低於近期成交價",
+  ["The price is %d%% below recent sales"] = "價格比近期成交價低 %d%%",
   -- Tooltip (WoW: Forever): whether a piece is an upgrade for the character looking. The first %s
   -- is what changes ("+3 Agility, -1 Stamina"), the second the worn piece's name.
   ["Upgrade: %s over your %s"] = "升級：%s（對比你的%s）",
@@ -557,6 +561,10 @@ GC.Locales.zhTW = {
   ["The cancel did not go through: the lot is still listed"] = "取消未成功：這批仍在上架中",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "最便宜的掛單已不再明顯低於參考價格。",
+  ["Another lot of this piece is up for less than its sale price."] =
+    "這件裝備有另一個掛單低於它的售價。",
+  ["Waiting for a fresh look at this piece's market."] =
+    "正在等待重新查看這件裝備的行情。",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "這是即時查詢拍賣場後，別人目前開出的最低價。你自己的上架已排除，所以這個數字不會自己追著自己往下掉。",
   ["The data for this item is malformed, so GoldCap refuses to guess."] = "該物品的資料有誤，GoldCap 拒絕靠猜。",
@@ -2188,4 +2196,12 @@ GC.Locales.zhTW = {
     "未綁定",
   ["Change them in the game's Key Bindings, in the GoldCap section."] =
     "可在遊戲的按鍵設定中，GoldCap 分類下變更。",
+  ["under its usual price, SELL posts it at %s. Click Buy to purchase"] = "低於常規價格，SELL 將以 %s 上架。按購買",
+  ["buy at %s or less, usual price %s"] = "%s 或更低時買入，常規價格 %s",
+  ["Buy at or under %s: goldcap.gg's strategy Blue and purple gear buys this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "以 %s 或更低買入：goldcap.gg 的策略「藍色和紫色裝備」以低於常規價格 %s 買入這件裝備，一次一件，SELL 會將其上架 24 小時。扣除 5%% 手續費和押金後，這筆購買約賺 %s。",
+  ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
+    "在 SELL 以 %s 上架 24 小時，扣除 5%% 手續費和押金",
+  ["held %d of %d days"] = "已持有 %d/%d 天",
+  ["held %d days: sell it at market"] = "已持有 %d 天：按市價賣出",
 }

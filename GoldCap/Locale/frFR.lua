@@ -525,6 +525,10 @@ GC.Locales.frFR = {
   ["Sell it on the AH"] = "Vends-le à l'HV",
   ["Sell it on the AH (deposit not counted)"] = "Vends-le à l'HV (caution non comptée)",
   ["Sell it to a vendor"] = "Vends-le à un marchand",
+  -- Tooltip (WoW: Forever), under "Sell it on the AH": the cheapest lot is not under what the item
+  -- sold for lately, or it is this many percent under it (a fact, not a forecast).
+  ["Sell now: the price is not below recent sales"] = "Vends-le maintenant : le prix n'est pas sous les ventes récentes",
+  ["The price is %d%% below recent sales"] = "Le prix est %d%% sous les ventes récentes",
   -- Tooltip (WoW: Forever): whether a piece is an upgrade for the character looking. The first %s
   -- is what changes ("+3 Agility, -1 Stamina"), the second the worn piece's name.
   ["Upgrade: %s over your %s"] = "Amélioration : %s par rapport à %s",
@@ -591,6 +595,10 @@ GC.Locales.frFR = {
   ["The cancel did not go through: the lot is still listed"] = "L'annulation n'a pas abouti : le lot est toujours en vente",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "La vente la moins chère n'est plus assez en dessous du prix de référence.",
+  ["Another lot of this piece is up for less than its sale price."] =
+    "Une autre vente de cette pièce est en ligne sous son prix de vente.",
+  ["Waiting for a fresh look at this piece's market."] =
+    "En attente d'un nouveau coup d'œil au marché de cette pièce.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "Le prix le plus bas demandé actuellement par QUELQU'UN D'AUTRE, d'après une requête en direct à l'hôtel des ventes. Vos propres ventes sont exclues, donc le chiffre ne se poursuit jamais lui-même vers le bas.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =
@@ -2308,4 +2316,13 @@ GC.Locales.frFR = {
     "Non attribué",
   ["Change them in the game's Key Bindings, in the GoldCap section."] =
     "Modifie-les dans les Raccourcis du jeu, dans la section GoldCap.",
+  ["under its usual price, SELL posts it at %s. Click Buy to purchase"] =
+    "sous son prix habituel, SELL le met en vente à %s. Clique sur Acheter pour acheter",
+  ["buy at %s or less, usual price %s"] = "acheter à %s ou moins, prix habituel %s",
+  ["Buy at or under %s: goldcap.gg's strategy Blue and purple gear buys this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "Achetez à %s ou moins : la stratégie « Équipement bleu et violet » de goldcap.gg achète cette pièce sous son prix habituel de %s, une à la fois, et SELL la met en vente pour 24 heures. Cet achat rapporte environ %s après la commission de 5%% et la caution.",
+  ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
+    "mis en vente à %s sur SELL pour 24 heures, moins 5%% et caution",
+  ["held %d of %d days"] = "gardé %d jours sur %d",
+  ["held %d days: sell it at market"] = "gardé %d jours : vends-le au prix du marché",
 }

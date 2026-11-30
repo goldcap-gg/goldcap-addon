@@ -520,6 +520,10 @@ GC.Locales.ukUA = {
   ["Sell it on the AH"] = "Продайте на аукціоні",
   ["Sell it on the AH (deposit not counted)"] = "Продайте на аукціоні (застава не врахована)",
   ["Sell it to a vendor"] = "Продайте торговцю",
+  -- Tooltip (WoW: Forever), under "Sell it on the AH": the cheapest lot is not under what the item
+  -- sold for lately, or it is this many percent under it (a fact, not a forecast).
+  ["Sell now: the price is not below recent sales"] = "Продайте зараз: ціна не нижча за недавні продажі",
+  ["The price is %d%% below recent sales"] = "Ціна на %d%% нижча за недавні продажі",
   -- Tooltip (WoW: Forever): whether a piece is an upgrade for the character looking. The first %s
   -- is what changes ("+3 Agility, -1 Stamina"), the second the worn piece's name.
   ["Upgrade: %s over your %s"] = "Покращення: %s, зараз надягнуто: %s",
@@ -586,6 +590,10 @@ GC.Locales.ukUA = {
   ["The cancel did not go through: the lot is still listed"] = "Скасування не пройшло: лот досі виставлений",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "Найдешевший лот уже не настільки нижчий за еталонну ціну.",
+  ["Another lot of this piece is up for less than its sale price."] =
+    "Інший лот цієї речі виставлено дешевше за її ціну продажу.",
+  ["Waiting for a fresh look at this piece's market."] =
+    "Чекаємо на свіжий погляд на ринок цієї речі.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =
     "Найдешевша ціна, яку зараз просить ХТОСЬ ІНШИЙ, за живим запитом до аукціону. Ваші власні лоти виключено, тому число ніколи не женеться саме за собою вниз.",
   ["The data for this item is malformed, so GoldCap refuses to guess."] =
@@ -2371,4 +2379,13 @@ GC.Locales.ukUA = {
     "Не призначена",
   ["Change them in the game's Key Bindings, in the GoldCap section."] =
     "Змінити їх можна в призначенні клавіш гри, у розділі GoldCap.",
+  ["under its usual price, SELL posts it at %s. Click Buy to purchase"] =
+    "нижче за звичайну ціну, SELL виставить за %s. Натисніть «Купити»",
+  ["buy at %s or less, usual price %s"] = "купувати до %s, звичайна ціна %s",
+  ["Buy at or under %s: goldcap.gg's strategy Blue and purple gear buys this piece under its usual price of %s, one at a time, and SELL posts it for 24 hours. This buy makes about %s after the 5%% cut and the deposit."] =
+    "Купити за %s або менше: стратегія goldcap.gg «Сині та фіолетові речі» купує цю річ нижче за її звичайну ціну %s, по одній за раз, а SELL виставляє її на 24 години. Ця покупка приносить приблизно %s після комісії 5%% і застави.",
+  ["posted at %s on SELL for 24 hours, after the 5%% cut and the deposit"] =
+    "виставляється в SELL за %s на 24 години, мінус 5%% комісії та застава",
+  ["held %d of %d days"] = "тримаєте %d з %d дн.",
+  ["held %d days: sell it at market"] = "тримаєте %d дн.: продайте за ринковою ціною",
 }

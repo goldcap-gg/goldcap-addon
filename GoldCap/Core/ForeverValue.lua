@@ -177,6 +177,34 @@ function GC.ForeverValue.Verdict(ahUnit, vendorUnit, depositUnit, gear, perDay)
   return "ah"
 end
 
+-- What the tooltip may say about selling now or waiting (a player's ask, 30.11.2026), from the
+-- cheapest lot up and what the item sold for lately: GC.Data.ForeverSales' median, the lowest of
+-- the site's week, last-day and last-6-hours medians. Measured on 30.11.2026 over the hourly books
+-- of 24 markets, 6 to 28.11:
+--   * with the cheapest lot at 95% of that price or more, a day later it was still there 71 to 82%
+--     of the time, at a median 0.99 to 1.00 of today's: waiting gets nothing, so "now";
+--   * 10% or more under it, no rule brought the price back 7 times in 10 (the best, items selling
+--     20 or more a day, 68%; a dip already 6 hours old, 38%), so the tooltip says how far under
+--     and forecasts nothing;
+--   * under 5 sold a day, a dip came back 15 to 34% of the time: neither line holds, so nothing;
+--   * gear: the sales median pools every version of a piece, so a "dip" is mostly a cheaper
+--     version always on the shelf: nothing.
+-- nil: say nothing; { kind = "now" }; { kind = "under", pct = whole percent under }.
+local TIMING_MIN_PER_DAY = 5
+local TIMING_NOW_SHARE = 0.95
+local TIMING_UNDER_PCT = 10
+
+function GC.ForeverValue.SellTiming(cheapest, usual, perDay, gear)
+  if gear then return nil end
+  if type(cheapest) ~= "number" or cheapest <= 0 or type(usual) ~= "number" or usual <= 0 then return nil end
+  if type(perDay) ~= "number" or perDay < TIMING_MIN_PER_DAY then return nil end
+  if cheapest >= usual * TIMING_NOW_SHARE then return { kind = "now" } end
+  -- Whole copper times 100 first: (1 - 900 / 1000) * 100 is 9.999... in floating point.
+  local under = math.floor((usual - cheapest) * 100 / usual)
+  if under >= TIMING_UNDER_PCT then return { kind = "under", pct = under } end
+  return nil
+end
+
 -- The bags GoldCap counts: Services/Sell/Bags.lua's SELL_BAGS (bag 5 is the reagent bag; a bag the
 -- client does not have reports no slots).
 GC.ForeverValue.BAGS = { 0, 1, 2, 3, 4, 5 }

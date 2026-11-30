@@ -263,6 +263,35 @@ describe("SELL's pace view on WoW: Forever", function()
       assert.is_truthy(shown:find("Came back unsold 2 times since its last sale.", 1, true))
     end)
 
+    -- A gear flip (Core/SellPositions.lua's position.gearFlip, Core/ForeverGearFlips.lua): the days
+    -- it has been held, and past its hold that it goes at market. Nothing when SELL does not know
+    -- when it was bought.
+    it("says how long a gear flip has been held, and past its hold to sell it at market", function()
+      ready(12000)
+      local p = position()
+      p.gearFlip = { post = 1900000, holdDays = 5, at = 0, days = 2, pastHold = false, durationIndex = 3 }
+      GC.SellUI.List.RenderRows()
+      assert.is_truthy(herbRow().itemStock.text:find("held 2 of 5 days", 1, true))
+      assert.is_nil(herbRow().itemStock.text:find("market", 1, true))
+      p.gearFlip.days, p.gearFlip.pastHold = 6, true
+      GC.SellUI.List.RenderRows()
+      assert.is_truthy(herbRow().itemStock.text:find("held 6 days: sell it at market", 1, true))
+      p.gearFlip.days, p.gearFlip.pastHold = nil, false
+      GC.SellUI.List.RenderRows()
+      assert.is_nil(herbRow().itemStock.text:find("held", 1, true))
+    end)
+
+    it("hands each position to the gear flips, and posts what they say for 24 h", function()
+      GC.ForeverGearFlips = { ForPosition = function(p)
+        return p.itemID == 10 and { post = 13000, holdDays = 5, days = 1, pastHold = false, durationIndex = 3 } or nil
+      end }
+      ready(12000)
+      assert.same({ 13000, "gearflip", 3 }, { position().postRecommendation.unit, position().postRecommendation.mode,
+        position().flipDurationIndex })
+      assert.equal("active", container.durationButtons[3].variant)
+      assert.is_truthy(herbRow().itemStock.text:find("held 1 of 5 days", 1, true))
+    end)
+
     it("an ordinary item has no 24 h on its stock line", function()
       ready(12000)
       assert.is_nil(herbRow().itemStock.text:find("24 h", 1, true))

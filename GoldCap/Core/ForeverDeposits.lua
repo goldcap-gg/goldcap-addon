@@ -17,9 +17,10 @@ local _, GC = ...
 -- A post is recorded only for a creation certain to be GoldCap's (GC.Sell.OnAuctionCreated) and
 -- kept KEEP_SECONDS (the longest lot lasts 24 h). `deposit` is the client's quote: a commodity's is
 -- asked at creation, an item's is the one the post panel quoted at paint, copied into the pin; nil
--- when there was none. `goneAt`: an owned-list read showed the lot sold, or gone before its end
--- (OnOwnedRoster), so no mail will bring it back. A save with a newer `v` is a shape this build does
--- not know: nothing reads it and nothing writes to it.
+-- when there was none. `goneAt`: a whole owned-list read showed the lot sold, or gone before its
+-- end (OnOwnedRoster), so no mail will bring it back; a later whole read that lists it takes it
+-- back. A save with a newer `v` is a shape this build does not know: nothing reads it and nothing
+-- writes to it.
 --
 -- The rows (GC.Ledger.Append) carry the lost copper in `deposit`, with `total` 0, `cut` 0 and
 -- `pending` false: kind "expired" from source "mail" (a lot the returns log read back,
@@ -213,12 +214,15 @@ function M.RecordPost(auctionID, pin, context, now)
   return record
 end
 
---- An owned-list read that answered a query (GC.Sell.OnOwnedAuctions): `auctions` as
+--- An owned-list read that answered a query and holds the whole list (GC.Sell.OnOwnedAuctions
+--- holds a part back: it says nothing of the lots it leaves out): `auctions` as
 --- C_AuctionHouse.GetOwnedAuctions gives them, before anything is filtered out, on this character.
 --- A record of a lot posted before the read that is not cancelled or joined is gone when the read
 --- shows it sold, or does not hold it before its end: it will never come back by mail, so it joins
---- no returned lot. `pending` holds the cancels still on their way, by auctionID: one of those the
---- read does not hold is a cancel, and AUCTION_CANCELED writes it.
+--- no returned lot. A record marked gone that the read lists is not gone, and the mark goes: a
+--- part of the list read as the whole of it made such marks before 0.41.0. `pending` holds the
+--- cancels still on their way, by auctionID: one of those the read does not hold is a cancel, and
+--- AUCTION_CANCELED writes it.
 function M.OnOwnedRoster(auctions, context, now, pending)
   if type(auctions) ~= "table" or not named(context) or not finite(now) then return end
   local s = store(false)
@@ -240,10 +244,12 @@ function M.OnOwnedRoster(auctions, context, now, pending)
   pending = type(pending) == "table" and pending or {}
   for auctionID, record in pairs(s.posts) do
     if type(record) == "table" and record.char == context.char and record.region == context.region
-        and not record.cancelledAt and not record.joinedAt and not record.goneAt
-        and finite(record.postedAt) and record.postedAt < now and finite(record.endsAt) then
+        and not record.cancelledAt and not record.joinedAt then
       local seen = listed[auctionID]
-      if seen == "sold" or (seen == nil and now < record.endsAt and pending[auctionID] == nil) then
+      if record.goneAt then
+        if seen == "listed" then record.goneAt = nil end
+      elseif finite(record.postedAt) and record.postedAt < now and finite(record.endsAt)
+          and (seen == "sold" or (seen == nil and now < record.endsAt and pending[auctionID] == nil)) then
         record.goneAt = now
       end
     end

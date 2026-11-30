@@ -73,6 +73,8 @@ GC.CheckVerdict.TONE_WORD = {
   -- this, and a vendor's price is not a judgement call.
   vendor = "Below vendor",
   market = "Under market",
+  -- A piece goldcap.gg's gear flips buy (Core/ForeverGearFlips.lua): under market too.
+  gearflip = "Under market",
   -- A buy the wallet limit alone refused (SniperDecision.Evaluate's `needsGold`): every other
   -- gate passed. Neither a refusal nor a buy -- a deal this character cannot pay for yet.
   gold = "Needs gold",
@@ -99,6 +101,8 @@ GC.CheckVerdict.HERO_CAPTION = {
   market_crowd = "resale at the AH value of players' scans, %s each, after the 5%% cut and deposit; speed unknown",
   -- Measured against what the house sold (ClickUp 869fpab6a): the price and how many go a day.
   market_sold = "resale at what it sold for lately, %s each, after the 5%% cut and deposit; about %s sell a day",
+  -- A gear flip: SELL posts it at the strategy's price, for 24 hours (Core/ForeverGearFlips.lua).
+  gearflip = "posted at %s on SELL for 24 hours, after the 5%% cut and the deposit",
   needs = "Costs %s. With your %d%% per-buy limit you need %s on this character.",
 }
 
@@ -117,6 +121,7 @@ GC.CheckVerdict.TONE_SENTENCE = {
   gold = "Everything else checks out. With more gold on this character, this is a buy.",
   vendor = "Checked against the live auction house a moment ago.",
   market = "Checked against the live auction house a moment ago.",
+  gearflip = "Checked against the live auction house a moment ago.",
 }
 
 -- Said beside the board's own tier chip, and only when the two disagree.
@@ -318,11 +323,12 @@ function GC.CheckVerdict.Build(decision, market, context)
   local informational = type(decision.informational) == "table" and decision.informational or {}
   local reason = headlineReason(decision)
 
-  -- WoW: Forever: the row's kind ("vendor" | "market"), as the board built it. A Forever answer
-  -- that is not a refusal is told in its own terms -- tone "vendor" or "market" -- because every
-  -- other tone's caption is about a market engine's resale estimate or a region reference, and
-  -- a Forever row has neither.
-  local forever = (context.forever == "vendor" or context.forever == "market") and context.forever or nil
+  -- WoW: Forever: the row's kind ("vendor" | "market" | "gearflip"), as the board built it. A
+  -- Forever answer that is not a refusal is told in its own terms -- tone "vendor", "market" or
+  -- "gearflip" -- because every other tone's caption is about a market engine's resale estimate or a
+  -- region reference, and a Forever row has neither.
+  local forever = (context.forever == "vendor" or context.forever == "market" or context.forever == "gearflip")
+    and context.forever or nil
 
   local tone = "refuse"
   -- A cap from a group the player follows on goldcap.gg: the group's own deal price, named.
@@ -379,10 +385,11 @@ function GC.CheckVerdict.Build(decision, market, context)
     -- `liveExit`: a market buy priced under an ask the live book still holds, not at the AH value
     -- (EvaluateCeiling's `exitUnit` under its `refUnit`, review 2026-11-06). The market caption
     -- would call that price the AH value, so the panel leaves it out, as for a refusal; the
-    -- figure and what comes back are the live book's.
+    -- figure and what comes back are the live book's. A gear flip is posted under its usual price
+    -- by design, at the strategy's price, which its own caption names.
     hero = { kind = "forever", forever = forever, copper = decision.stressProfit, ref = decision.exitUnit,
       refused = tone == "refuse" or nil, refSource = context.refSource, soldPerDay = context.soldPerDay,
-      liveExit = positive(decision.refUnit) and decision.exitUnit < decision.refUnit or nil }
+      liveExit = forever ~= "gearflip" and positive(decision.refUnit) and decision.exitUnit < decision.refUnit or nil }
   elseif tone == "adjust" then
     hero = positive(decision.quantity) and { kind = "units", quantity = decision.quantity }
       or { kind = "unpriceable" }
@@ -426,7 +433,7 @@ function GC.CheckVerdict.Build(decision, market, context)
     take(facts, flat("youPayFlat", "copper", decision.entryTotal),
       flat(followedCap and "groupPrice" or "yourPrice", "copper", decision.capUnit),
       flat("regionPrice", "copper", market.marketValue, "muted"))
-  elseif tone == "vendor" or tone == "market" or (forever and tone == "gold") then
+  elseif tone == "vendor" or tone == "market" or tone == "gearflip" or (forever and tone == "gold") then
     -- What the buy costs and what comes back: the vendor's price for it, or its resale after
     -- the cut and deposit. Nothing about a market the scan does not have, the gold it needs
     -- included.

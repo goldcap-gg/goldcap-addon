@@ -100,6 +100,31 @@ local function withUpgrade(lines, opts)
   return lines
 end
 
+-- WoW: Forever: under "Sell it on the AH", whether to sell now (GC.ForeverValue.SellTiming), only
+-- from figures as fresh as the ones it was measured on (the book and the sales of the same hour):
+-- the cheapest lot from the live look (opts.live, at most LIVE_TOOLTIP_SECONDS old) or else the
+-- scan's, at most an hour old; the sales (opts.forever.usual, .usualAt) from a payload whose newest
+-- hour is at most 6 hours old. Anything older says nothing.
+local TIMING_SCAN_SECONDS = 3600
+local TIMING_SALES_SECONDS = 6 * 3600
+
+local function sellTimingLine(v, fv, live, now)
+  if type(fv.usualAt) ~= "number" or now - fv.usualAt > TIMING_SALES_SECONDS then return nil end
+  local cheapest
+  if type(live) == "table" and type(live.floor) == "number" and live.floor > 0 then
+    cheapest = live.floor
+  elseif type(v.min) == "number" and type(v.ts) == "number" and now - v.ts <= TIMING_SCAN_SECONDS then
+    cheapest = v.min
+  end
+  local timing = GC.ForeverValue and GC.ForeverValue.SellTiming
+    and GC.ForeverValue.SellTiming(cheapest, fv.usual, fv.perDay, v.gear == true) or nil
+  if not timing then return nil end
+  if timing.kind == "now" then
+    return { kind = "verdict", tone = "good", text = GC.L["Sell now: the price is not below recent sales"] }
+  end
+  return { kind = "verdict", tone = "dim", text = (GC.L["The price is %d%% below recent sales"]):format(timing.pct) }
+end
+
 -- Whether any version X names has an item level, so a level the link gives can be looked for.
 local function hasLevels(versions)
   for _, e in pairs(versions) do
@@ -282,6 +307,10 @@ function GC.Tooltip.BuildLines(v, now, opts)
     elseif verdict == "deposit" then
       lines[#lines + 1] = { kind = "verdict", tone = "warn", text = GC.L["The deposit outweighs the gain and is lost if unsold"] }
     end
+    if verdict == "ah" or verdict == "ah_nodeposit" then
+      local timing = sellTimingLine(v, fv, opts.live, now)
+      if timing then lines[#lines + 1] = timing end
+    end
     withUpgrade(lines, opts)
   end
   -- Clamped like the live line's: data stamped ahead of this client's clock is new, not
@@ -365,6 +394,9 @@ function GC.Tooltip.ItemLines(itemID, now, link)
   if forever then
     local sales = GC.Data.ForeverSales and GC.Data.ForeverSales(itemID) or nil
     forever.perDay = type(sales) == "table" and sales.perDay or nil
+    -- ...and what it sold for lately, and when, for whether to sell now.
+    forever.usual = type(sales) == "table" and sales.median or nil
+    forever.usualAt = type(sales) == "table" and sales.at or nil
     -- ...and, for gear, whether it beats what the character looking wears.
     local upgrades = GC.ForeverUpgrades
     forever.upgrade = link and upgrades and upgrades.TooltipVerdict and upgrades.TooltipVerdict(link) or nil

@@ -118,6 +118,9 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     ["Core/ForeverDisenchant.lua"] = "Core/ForeverGearLoop.lua",
     -- Flips through the neutral Blackwater house: with the other Forever value rules.
     ["Core/ForeverFlips.lua"] = "Core/ForeverDisenchant.lua",
+    -- goldcap.gg's gear flips (GCF1's G): its rule, the record of the piece held and SELL's price
+    -- for it, after the Blackwater flips.
+    ["Core/ForeverGearFlips.lua"] = "Core/ForeverFlips.lua",
   }
 
   it("loads the same files in the same order, minus the retail-only files, plus its own", function()

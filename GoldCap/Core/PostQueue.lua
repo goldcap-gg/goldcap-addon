@@ -140,11 +140,18 @@ local function evaluate(position, opts)
   if not positive(unit) then
     return "no_fresh_price"
   end
+  -- WoW: Forever's gear flips (Core/ForeverGearFlips.lua, Core/SellPositions.lua's gearFlip) price
+  -- themselves: posted at the strategy's price each day, then at market once held their hold,
+  -- whatever that loses. The holds below that weigh a price against the market or the deposit pass
+  -- them by.
+  local flip = position.gearFlip ~= nil
   -- A followed group's floor over the live market ("a floor above the market holds POST" in
   -- spec/sell_group_rules_spec.lua): posting at the floor would sit above every ask, and posting
-  -- under it breaks the group's rule. Held back; a price the player typed still goes.
+  -- under it breaks the group's rule. Held back; a price the player typed still goes, and so does
+  -- a gear flip's.
   local ruleFloor = type(position.rule) == "table" and position.rule.floorUnit or nil
-  if positive(ruleFloor) and position.freshMarketUnit < ruleFloor and recommendation.mode ~= "chosen" then
+  if positive(ruleFloor) and position.freshMarketUnit < ruleFloor and recommendation.mode ~= "chosen"
+      and not flip then
     return "below_rule_floor"
   end
   if recommendation.belowCost == true then
@@ -157,8 +164,9 @@ local function evaluate(position, opts)
     return "below_vendor"
   end
   -- WoW: Forever only (opts.returnHold, GC.ForeverPace.RETURN_HOLD): the item came back unsold
-  -- that many rounds in a row, so another post is held. A followed group's rule decides its own.
-  if positive(opts and opts.returnHold) and not position.rule
+  -- that many rounds in a row, so another post is held. A followed group's rule decides its own,
+  -- and so does a gear flip.
+  if positive(opts and opts.returnHold) and not position.rule and not flip
       and (position.returnRounds or 0) >= opts.returnHold then
     return "keeps_returning"
   end
@@ -188,7 +196,7 @@ local function evaluate(position, opts)
   -- product. Seven Stringy Wolf Meat posted at 35c put up a 99c deposit, 40% of the sale
   -- (owner's save, 2026-11-06): on cheap stock the deposit is no rounding error.
   local deposit = opts and opts.depositFor and opts.depositFor(position, postable) or nil
-  if exact(deposit) then
+  if exact(deposit) and not flip then
     local vendorTotal = positive(vendorUnit) and mulExact(vendorUnit, postable) or 0
     -- Twice the gain against twice the deposits lost before the lot sells (unsoldPerSaleX2).
     if vendorTotal and (value - math.ceil(value / 20) - vendorTotal) * 2
