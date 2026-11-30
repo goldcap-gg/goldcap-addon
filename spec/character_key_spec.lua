@@ -238,6 +238,18 @@ describe("Moving a WoW: Forever character to its new key", function()
     assert.same({ ["Bob-R"] = { bags = "realmless" } }, db.craft.chars)
   end)
 
+  it("still moves the realm's old key after the client names the realm anew", function()
+    -- Init passes the realm the save knows for the server, read after RealmName has run.
+    local db = save()
+    db.realmByServer = { ["6949"] = "R" }
+    local live = GC.Game.RealmName(client({ db = function() return db end,
+      GetRealmName = function() return "Calyon" end }))
+    assert.equal("Calyon", live)
+    assert.is_true(GC.Game.MoveCharacter(db, NEW, db.realmByServer["6949"], "eu") > 0)
+    assert.same({ NEW, NEW, NEW }, { db.ledger[1].char, db.ledger[2].char, db.ledger[3].char })
+    assert.equal(NEW, db.ownedLots[1].char)
+  end)
+
   it("moves the surnameless key once the surname is known", function()
     local db = { ledger = { { char = "Jimar-6949", region = "eu" } }, craft = { chars = { ["Jimar-6949"] = { a = 1 } } } }
     GC.Game.MoveCharacter(db, NEW, nil, "eu")

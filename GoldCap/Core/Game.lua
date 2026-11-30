@@ -113,6 +113,12 @@ function GC.Game.RealmName(api)
     realm = realmLike(realm)
     if realm and server and type(db) == "table" then
       db.realmByServer = db.realmByServer or {}
+      -- A realm the client names anew keeps its first name here: old keys carry it (OldCharacterKeys).
+      local was = realmLike(db.realmByServer[server])
+      if was and was ~= realm then
+        db.realmWasByServer = type(db.realmWasByServer) == "table" and db.realmWasByServer or {}
+        db.realmWasByServer[server] = db.realmWasByServer[server] or was
+      end
       db.realmByServer[server] = realm
     end
     return realm
@@ -351,8 +357,9 @@ end
 local function firstName(key) return type(key) == "string" and key:match("^[^ %-]+") or nil end
 
 --- The keys a WoW: Forever character `key` ("Name Surname-<server>", GUID `guid`) was written under
---- before, oldest first: "Name-<realm>" (`realm`: this server's realm), "Name-", "Name", and
---- "Name-<server>" when `key` has a surname.
+--- before, oldest first: "Name-<realm>" (`realm`: this server's realm, after the name the realm had
+--- before the client renamed it, db.realmWasByServer), "Name-", "Name", and "Name-<server>" when
+--- `key` has a surname.
 --- The first three were shared by every character of this first name (the client gave the first
 --- name alone, and a realm the save may have learned from another character's rows). They are this
 --- character's only when no other character of the account played longer: another GUID with this
@@ -385,9 +392,14 @@ function GC.Game.OldCharacterKeys(db, key, realm, region, guid)
     if g ~= guid and byGuid[g] == nil then rival(g) end
   end
   local olds = {}
-  if realmLike(realm) and not withheld then olds[1] = first .. "-" .. realm end
+  local wasByServer = type(db) == "table" and type(db.realmWasByServer) == "table" and db.realmWasByServer or {}
+  local was = realmLike(wasByServer[server])
+  if not withheld then
+    if was and was ~= realm then olds[#olds + 1] = first .. "-" .. was end
+    if realmLike(realm) then olds[#olds + 1] = first .. "-" .. realm end
+  end
   local ours = { [key] = true, [first .. "-"] = true, [first] = true, [first .. "-" .. server] = true }
-  if olds[1] then ours[olds[1]] = true end
+  for _, old in ipairs(olds) do ours[old] = true end
   local other = withheld
   -- A key with a server number is a character charKeyByGuid already speaks for.
   local function look(value)
