@@ -1645,7 +1645,7 @@ end
 
 -- Forever Leveling BiS's OnChanged, joined once (its spec, level, weights or worn gear changed):
 -- the HERO tab weighs again a moment later while it weighs by it, through the tab's own single
--- repaint (GC.Hero.OnChange), never inside a build.
+-- repaint (GC.Hero.OnFlbChanged), never inside a build.
 local flbHooked = false
 local function hookFlb()
   if flbHooked then return end
@@ -1653,8 +1653,8 @@ local function hookFlb()
   if type(api) ~= "table" or type(api.OnChanged) ~= "function" then return end
   flbHooked = pcall(api.OnChanged, function()
     local hero, scan = GC.Hero, GC.ForeverScan
-    if not (hero and hero.OnChange and scan and scan.Prefs) then return end
-    if GC.ForeverUpgrades.WeightSource(scan.Prefs()) == "flbis" then hero.OnChange() end
+    if not (hero and hero.OnFlbChanged and scan and scan.Prefs) then return end
+    if GC.ForeverUpgrades.WeightSource(scan.Prefs()) == "flbis" then hero.OnFlbChanged() end
   end)
 end
 

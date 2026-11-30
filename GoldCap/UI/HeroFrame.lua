@@ -1056,6 +1056,10 @@ local function paintOption(b, s, c, on, star)
   put(b.name, nameOf(c))
   setColor(b.name, qualityOf(c.itemID))
   local gains = gainText(c.diffs, c.dps)
+  -- Weighed by Forever Leveling BiS, a piece may gain by what no stat here lists: its score says it.
+  if gains == "" and (state.r or {}).source == "flbis" and tonumber(c.gain) then
+    gains = GC.Util.Colored(Theme.color.green, GC.L["%s Forever Leveling BiS score"]:format(("%+.1f"):format(c.gain)))
+  end
   if gains ~= "" then put(b.gain, gains) else b.gain:Hide() end
   if not on and GC.ForeverUpgrades.ListState(state.lines, state.bought, c) == "bought" then
     put(b.price, GC.L["Bought"])
@@ -1781,7 +1785,7 @@ panelPaint.weights = function(p, width)
   local bodyW = paintHead(p, width, {
     atlas = classAtlas(class), file = STAT_ICON.STR, edge = colour, titleColor = colour,
     title = GC.L["What counts for a %s"]:format(className or ""),
-    sub = GC.L["The list changes as you type"] })
+    sub = (state.r or {}).source ~= "flbis" and GC.L["The list changes as you type"] or "" })
   local U = GC.ForeverUpgrades
   -- The weights in force: with no table of the player's own, those the character's DPS model sets
   -- (derived), shown to two decimals.
@@ -1790,7 +1794,7 @@ panelPaint.weights = function(p, width)
   local y = 0
   -- Forever Leveling BiS there: its source button first; while it weighs, its line and no stats.
   local r = state.r or {}
-  local flb = r.source == "flbis"
+  local flb = r.source == "flbis" and r.flbSpec ~= nil
   p.source:SetShown(r.flbSpec ~= nil)
   p.flb:SetShown(flb)
   if r.flbSpec then
@@ -2517,6 +2521,14 @@ end
 function Hero.OnChange()
   if repaint.pending or not shown() then return end
   repaintSoon(true)
+end
+
+-- Forever Leveling BiS's OnChanged (Core/ForeverUpgrades.lua): it fires as item data loads too, so
+-- while the last build still waits for items it repaints as an arrival does, under the storm cap;
+-- otherwise as a change of gold or gear does.
+function Hero.OnFlbChanged()
+  if (tonumber(state.r and state.r.loading) or 0) > 0 then return Hero.OnItemInfo() end
+  Hero.OnChange()
 end
 
 --- /gc upgrades: the GoldCap window, shown if it is hidden, on HERO. Away from the auction house too.

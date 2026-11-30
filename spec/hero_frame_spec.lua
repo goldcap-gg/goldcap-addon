@@ -698,7 +698,7 @@ describe("HERO tab", function()
   -- the members the tab reaches: GetSpec and ScoreItem, for WeightSource.
   local function flbThere()
     _G.ForeverLevelingBiS_API = { version = 4, GetSpec = function() return "beastmastery", "twohand", "HUNTER" end,
-      ScoreItem = function() return 1, false end }
+      ScoreItem = function() return 1 end }
   end
 
   it("says Forever Leveling BiS sets the weights while it weighs, and switches to GoldCap's", function()
@@ -726,10 +726,42 @@ describe("HERO tab", function()
     assert.same({ "AGI", "DPS", "STR", "STA", "ARMOR", "AP" }, (statsShown(p)))
     press(p.source)
     assert.is_nil(prefs.heroWeights)
+    -- A choice whose gain no stat lists says its score instead.
+    result.source = "flbis"
+    result.slots[1].best.diffs, result.slots[1].best.gain = {}, 2.5
+    H.TogglePanel(nil)
+    H.RefreshIfShown(true)
+    press(slotAt(5))
+    assert.equal("+2.5 Forever Leveling BiS score", textOf(opt(1).gain))
+    H.TogglePanel("weights")
     -- Without it, no button.
-    result.flbSpec = nil
+    result.source, result.flbSpec = "goldcap", nil
     H.RefreshIfShown(true)
     assert.is_false(shown(p.source))
+  end)
+
+  -- Its OnChanged fires as item data loads too: while the tab waits for items, those repaints count
+  -- toward the storm cap as an arrival does, so an item that never loads stops them.
+  it("repaints on Forever Leveling BiS's changes, under the storm cap while items load", function()
+    result = { slots = {}, loading = 1, loadingIds = { [42] = true }, source = "flbis", flbSpec = "fury" }
+    H.Show()
+    H.OnFlbChanged()
+    assert.equal(1, due(GC.Hero.C.REPAINT_S))
+    for _ = 1, GC.Hero.C.STALE_LIMIT do
+      runDue(GC.Hero.C.REPAINT_S)
+      H.OnFlbChanged()
+    end
+    runDue(GC.Hero.C.REPAINT_S)
+    builds = 0
+    H.OnFlbChanged()
+    assert.equal(0, due(GC.Hero.C.REPAINT_S))
+    -- Nothing loading: a change of spec or weights repaints a moment later, as gold or gear does.
+    result.loading, result.loadingIds = 0, {}
+    H.Show()
+    H.OnFlbChanged()
+    assert.equal(1, due(GC.Hero.C.REPAINT_S))
+    runDue(GC.Hero.C.REPAINT_S)
+    assert.equal(2, builds)                                     -- the Show's and the repaint's
   end)
 
   it("offers both sources in the game's own radio menu, the one in force ticked", function()

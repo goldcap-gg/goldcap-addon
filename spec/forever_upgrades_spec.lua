@@ -2021,7 +2021,7 @@ describe("ForeverUpgrades", function()
         local v = scores[s]
         if v == LOADING then return nil, true end
         if type(v) == "table" then v = offHand and v.off or v.main end
-        return v, false
+        return v
       end
       return d
     end
@@ -2614,7 +2614,7 @@ describe("ForeverUpgrades in the client", function()
         GetSpec = function() return "fury", "dualwield", "WARRIOR" end,
         ScoreItem = function(link, offHand)
           scored[#scored + 1] = { link, offHand }
-          return 12, false
+          return 12
         end,
         OnChanged = function(fn) onChanged[#onChanged + 1] = fn end,
       }
@@ -2683,9 +2683,9 @@ describe("ForeverUpgrades in the client", function()
       goldcap(nil)
       installFlb({ ScoreItem = function() error("boom") end })
       goldcap("fury")
-      installFlb({ ScoreItem = function() return "lots", false end })
+      installFlb({ ScoreItem = function() return "lots" end })
       goldcap("fury")
-      installFlb({ ScoreItem = function() return nil, false end })
+      installFlb({ ScoreItem = function() return nil end })
       goldcap("fury")
     end)
 
@@ -2707,7 +2707,7 @@ describe("ForeverUpgrades in the client", function()
       init(16001)
       installFlb()
       local repaints = 0
-      GC.Hero = { OnChange = function() repaints = repaints + 1 end }
+      GC.Hero = { OnFlbChanged = function() repaints = repaints + 1 end }
       GC.ForeverUpgrades.Current()
       GC.ForeverUpgrades.Current()
       assert.equal(1, #onChanged)
