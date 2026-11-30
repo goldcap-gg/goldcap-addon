@@ -13,6 +13,9 @@
 - WoW: Forever: HERO can spend part of your gold. The percent beside "Best for my gold" sets how
   much of the gold you carry its pick may use: 100%, 50%, 20% or 10%. The strongest piece for each
   slot is still shown, and the star marks GoldCap's pick within that share.
+- WoW: Forever: HERO weighs gear by Forever Leveling BiS when you have it installed, for the spec
+  and level you picked there (/bis), the same score its tooltips show, and the Upgrade line on an
+  item's tooltip agrees. Stat weights in HERO switches back to GoldCap's own weights, and back again.
 
 ## 0.41.1 (2026-12-01)
 
