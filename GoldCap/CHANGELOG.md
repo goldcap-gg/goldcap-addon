@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.41.0 (unreleased)
+## 0.41.0 (2026-11-30)
 
 - WoW: Forever: ITEMS shows the pieces goldcap.gg's strategy Blue and purple gear buys on your
   auction house, with today's list from the GoldCap Companion: blue and purple weapons and armor at
