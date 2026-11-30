@@ -2324,6 +2324,11 @@ GC.Locales.deDE = {
     "in SELL für %s eingestellt, 24 Stunden, abzgl. 5%% Provision und Gebühr",
   ["held %d of %d days"] = "%d von %d Tagen gehalten",
   ["held %d days: sell it at market"] = "%d Tage gehalten: zum Marktpreis verkaufen",
+  ["NEW"] = "NEU",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "Klick: die neuesten Zeilen zuerst, danach, wann jede auf die Liste kam. Noch ein Klick: die gewohnte Reihenfolge.",
+  ["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."] =
+    "NEU markiert eine Zeile, die nach dem Öffnen des Auktionshauses auf die Liste kam, bis sie eine Minute lang auf deinem Bildschirm war.",
   ["%d%% of my gold"] = "%d%% meines Goldes",
   ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
     "Wie viel des Goldes, das du dabeihast, „Das Beste für mein Gold“ ausgeben darf. Der Stern zeigt GoldCaps Wahl dafür.",

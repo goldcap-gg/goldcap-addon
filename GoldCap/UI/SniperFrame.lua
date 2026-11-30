@@ -789,24 +789,39 @@ local function sortedDeals()
       and not (frozen and frozen[itemID])
       and not (dialog and dialog.row and dialog.deal and dialog.deal.itemID == itemID)
   end
+  -- The NEW marks and "newest first" (Core/BoardNew.lua) are told every row the board's store
+  -- holds, the ones held on screen and the refused ones too: left out here, a row under the cursor
+  -- would leave the board and come back new. `held` collects them; `done` tells the module, with
+  -- whether the player is looking at this board, and hands the list back.
+  local board, held = GC.Sniper._Board(), {}
+  local function done()
+    if GC.BoardNew then
+      GC.BoardNew.Note(board, held, type(GetTime) == "function" and GetTime() or 0,
+        frame ~= nil and frame:IsShown() and view == "deals")
+    end
+    return list
+  end
   -- WoW: Forever: the board is the player's own scan's leads (Core/ForeverDeals.lua), split by
   -- board the same way. The stores below hold nothing there -- GC.DealMath.Measure refuses a
   -- scan value -- so this is not a second source beside them but the only one.
   if GC.ForeverScan and GC.ForeverScan.Enabled and GC.ForeverScan.Enabled() and GC.ForeverDeals then
-    local board = GC.Sniper._Board()
     for _, deal in ipairs(GC.ForeverDeals.Rows()) do
-      if deal.board == board and renders(deal.itemID) then list[#list + 1] = deal end
+      if deal.board == board then
+        held[#held + 1] = deal.itemID
+        if renders(deal.itemID) then list[#list + 1] = deal end
+      end
     end
-    return list
+    return done()
   end
   -- The Items board is the key poll's own store, in BOTH modes. The poll answers about realm
   -- items whether or not a full scan has ever run, so gating this board on `mode` would leave
   -- the player looking at an empty board with rows in hand.
-  if GC.Sniper._Board() == "items" then
+  if board == "items" then
     for itemID, deal in pairs(GC.Sniper._realmDeals or {}) do
+      held[#held + 1] = itemID
       if renders(itemID) then list[#list + 1] = deal end
     end
-    return list
+    return done()
   end
   if mode == "fullscan" then
     -- Order is not decided here and is not preserved from here: applySortOverride re-sorts
@@ -814,13 +829,15 @@ local function sortedDeals()
     -- owes the caller is membership -- every scanned deal except the ones frozen under the
     -- cursor or a purchase.
     for _, deal in ipairs(scanDeals) do
+      held[#held + 1] = deal.itemID
       if renders(deal.itemID) then
         list[#list + 1] = deal
       end
     end
-    return list
+    return done()
   end
   for itemID, deal in pairs(deals) do
+    held[#held + 1] = itemID
     if renders(itemID) then
       list[#list + 1] = deal
     end
@@ -828,7 +845,7 @@ local function sortedDeals()
   -- Unsorted on purpose: applySortOverride (below) is the one place the board's real order
   -- gets decided now, default view included -- it runs GC.BoardRows.Compare over this list
   -- either way, so sorting it here first would only be thrown away.
-  return list
+  return done()
 end
 
 -- Raw comparison value per sortable header (E.2). "Item" has no entry -- it's not sortable,
@@ -851,6 +868,9 @@ local SORT_VALUE = {
   -- capTotal).
   price = function(deal) local _, total = GC.BoardRows.Figures(deal, verdictFor(deal)); return total end,
   profit = function(deal) local _, _, profit = GC.BoardRows.Figures(deal, verdictFor(deal)); return profit end,
+  -- ITEM's header: newest first, by when the row came onto the board (Core/BoardNew.lua). Rows
+  -- that came together keep the usual order (the comparator's tiebreak).
+  new = function(deal) return GC.BoardNew and GC.BoardNew.Since(GC.Sniper._Board(), deal.itemID) or 0 end,
 }
 
 -- Applies the header-click sort override (if any) on a COPY of `list` -- `list` here is
@@ -1368,6 +1388,7 @@ local function setRowDeal(row, deal)
   local trend = value and value.trend
   -- The Items board's lines under the name: the collection mark, how often a flip sells.
   local notes = GC.Sniper._RowNotes(deal)
+  local newMark = GC.Sniper._NewMark(deal)
   -- What the quantity, total and profit cells say: a live Check's plan once there is one, else
   -- discovery's estimate (GC.BoardRows.Figures). A watched placeholder is not a deal, and its
   -- cells below keep their own rules.
@@ -1414,6 +1435,8 @@ local function setRowDeal(row, deal)
     tostring((GC.Sniper._DealVersion(deal))),
     -- A collection change (GC.Collection.OnChange) moves the mark with nothing else moving.
     notes,
+    -- NEW comes off a row whose deal did not move.
+    newMark,
   }, "|")
   if row._dealSig == sig and row:IsShown() then
     return
@@ -1622,8 +1645,9 @@ local function setRowDeal(row, deal)
   local capSuffix = deal.capGroup and GC.Util.Colored(GC.Kit.Tokens.color.dealMuted, (" · %s"):format(deal.capGroup)) or ""
   -- The notes are asked again at every stamp: the one after the item loads is the first whose
   -- collection answer can be more than "unknown".
+  -- NEW leads the name and is part of it: never the piece left out for room.
   local function stampName(named)
-    row._nameParts = { named .. qtySuffix(deal, qty), capSuffix, watchSuffix, GC.Sniper._RowNotes(deal),
+    row._nameParts = { newMark .. named .. qtySuffix(deal, qty), capSuffix, watchSuffix, GC.Sniper._RowNotes(deal),
       GC.Sniper._RowNotes(deal, true) }
     GC.Sniper._FitRowName(row)
   end
@@ -1709,6 +1733,15 @@ function GC.Sniper._MarkState(itemID)
     Item:CreateFromItemID(itemID):ContinueOnItemLoad(function() GC.Sniper._QueueRowFit() end)
   end
   return state, kind
+end
+
+-- What leads the name of a row new to the player (Core/BoardNew.lua): NEW in the board's green.
+-- "" for any other row, and for a watched placeholder, which is no row of the board.
+function GC.Sniper._NewMark(deal)
+  if deal.pinPlaceholder or not GC.BoardNew or not GC.BoardNew.IsNew(GC.Sniper._Board(), deal.itemID) then
+    return ""
+  end
+  return GC.Util.Colored(Theme.color.green, GC.L["NEW"]) .. " "
 end
 
 -- The mark after an item's name: gold for what the account lacks, dim for an appearance it has
@@ -2385,12 +2418,19 @@ end
 -- raw value first, see SORT_VALUE); a second click on the SAME column flips to ascending.
 -- Clicking a different column always starts over at descending. Never touches sortedDeals()'s
 -- own backing order -- only renderList()'s copy.
+-- ITEM ("new") is a switch instead: newest first, then the usual order again (GC.BoardNew.ToggleSort).
+-- It is the one sort the board keeps across sessions (settings.sniper.newestFirst, read where the
+-- header is built): a player who watches the board for new deals wants it every time.
 local function onHeaderSortClick(key)
-  if sortOverride and sortOverride.key == key then
+  if key == "new" then
+    sortOverride = GC.BoardNew.ToggleSort(sortOverride)
+  elseif sortOverride and sortOverride.key == key then
     sortOverride.desc = not sortOverride.desc
   else
     sortOverride = { key = key, desc = true }
   end
+  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
+  if cfg then cfg.newestFirst = GC.BoardNew.IsNewestFirst(sortOverride) or nil end
   updateHeaderSortIndicators()
   refreshRows()
 end
@@ -13365,9 +13405,29 @@ local function createHeaderRow(f)
   itemHit.label:SetJustifyH("LEFT")
   itemHit.label:SetTextColor(Theme.color.fgDim[1], Theme.color.fgDim[2], Theme.color.fgDim[3], Theme.color.fgDim[4] or 1)
   itemHit.label:SetText(GC.L["ITEM"])
+  -- A click puts the newest rows first, and another one the usual order back (onHeaderSortClick's
+  -- "new"); its arrow is drawn as every sortable heading's. The player's choice from an earlier
+  -- session is in force from the first render.
+  itemHit:EnableMouse(true)
+  sortHeaders.new = { label = itemHit.label, base = GC.L["ITEM"] }
+  itemHit:SetScript("OnMouseDown", function() onHeaderSortClick("new") end)
+  itemHit:SetScript("OnEnter", function(self)
+    local tip = GC.Kit.Tokens.blizzard.tipWhite
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(GC.Util.ClientText(GC.L["Item"]), 1, 0.82, 0)
+    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["Click: the newest rows first, by when each came onto the board. Click again: the usual order."])), tip[1], tip[2], tip[3], true)
+    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."])), tip[1], tip[2], tip[3], true)
+    GameTooltip:Show()
+  end)
+  itemHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
+  if cfg and cfg.newestFirst and GC.BoardNew and not sortOverride then
+    sortOverride = GC.BoardNew.ToggleSort(nil)
+    updateHeaderSortIndicators()
+  end
 
-  -- Not read by any production code; exposed so the heading spec can reach the ITEM cell,
-  -- which is not in header.cells (the flex column has no themed cell of its own).
+  -- Exposed so the heading spec can reach the ITEM cell, which is not in header.cells (the flex
+  -- column has no themed cell of its own).
   header.itemCell = itemHit
 
   -- Re-anchors the visible-only column chain (see anchorColumns) and the item header cell's
@@ -14490,6 +14550,9 @@ function GC.Sniper.OnAuctionHouseClosed()
   for i = #GC.Sniper._liveTargets, 1, -1 do GC.Sniper._liveTargets[i] = nil end
   GC.Sniper._liveTracksScanDeals = false
   abortFullScan()
+  -- The next visit's board starts over: what it holds when first looked at is not new to the player
+  -- (Core/BoardNew.lua). Idempotent, as the double-call needs.
+  if GC.BoardNew then GC.BoardNew.Reset() end
 
   -- Sniper v3 §3: stop driving the machine's clock once there's nothing left for it to
   -- scan -- both idempotent against the double-call this function already has to tolerate.

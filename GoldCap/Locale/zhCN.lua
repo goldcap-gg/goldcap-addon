@@ -2203,6 +2203,11 @@ GC.Locales.zhCN = {
     "在 SELL 以 %s 上架 24 小时，扣除 5%% 手续费和押金",
   ["held %d of %d days"] = "已持有 %d/%d 天",
   ["held %d days: sell it at market"] = "已持有 %d 天：按市价卖出",
+  ["NEW"] = "新",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "点击：按进入面板的时间，最新的行排在最前。再点一次：恢复平常的顺序。",
+  ["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."] =
+    "“新”标记你打开拍卖行之后进入面板的行，在你的屏幕上显示满一分钟后消失。",
   ["%d%% of my gold"] = "我的金币的 %d%%",
   ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
     "“我的金币能买的最佳”可以花掉身上金币的多少。星标是 GoldCap 在这个额度内的推荐。",

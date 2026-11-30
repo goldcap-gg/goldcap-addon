@@ -2317,6 +2317,11 @@ GC.Locales.itIT = {
     "messo all'asta a %s su SELL per 24 ore, meno 5%% e cauzione",
   ["held %d of %d days"] = "tenuto %d giorni su %d",
   ["held %d days: sell it at market"] = "tenuto %d giorni: vendilo a prezzo di mercato",
+  ["NEW"] = "NUOVO",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "Clic: prima le righe più nuove, secondo quando ciascuna è arrivata nella lista. Un altro clic: l'ordine abituale.",
+  ["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."] =
+    "NUOVO segna una riga arrivata nella lista dopo che hai aperto la casa d'aste, finché non è rimasta per un minuto sul tuo schermo.",
   ["%d%% of my gold"] = "%d%% del mio oro",
   ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
     "Quanta parte dell'oro che hai può spendere «Il meglio per il mio oro». La stella segna la scelta di GoldCap per quella parte.",

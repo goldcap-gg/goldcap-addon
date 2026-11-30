@@ -2243,6 +2243,11 @@ GC.Locales.koKR = {
     "SELL에서 %s에 24시간 등록, 5%% 수수료와 등록비 제외",
   ["held %d of %d days"] = "보유 %d/%d일",
   ["held %d days: sell it at market"] = "%d일 보유: 시세에 판매하세요",
+  ["NEW"] = "신규",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "클릭: 목록에 들어온 시점 기준으로 가장 새로운 줄부터 표시합니다. 다시 클릭: 원래 순서.",
+  ["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."] =
+    "신규는 경매장을 연 뒤 목록에 들어온 줄에 붙으며, 화면에 1분 동안 표시되면 사라집니다.",
   ["%d%% of my gold"] = "내 골드의 %d%%",
   ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
     "내 골드에 맞는 최선이 보유 골드 중 얼마까지 쓸 수 있는지 정합니다. 별은 그 금액에 맞는 GoldCap 추천입니다.",

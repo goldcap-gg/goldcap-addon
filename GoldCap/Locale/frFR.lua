@@ -2325,6 +2325,11 @@ GC.Locales.frFR = {
     "mis en vente à %s sur SELL pour 24 heures, moins 5%% et caution",
   ["held %d of %d days"] = "gardé %d jours sur %d",
   ["held %d days: sell it at market"] = "gardé %d jours : vends-le au prix du marché",
+  ["NEW"] = "NOUVEAU",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "Clic : les lignes les plus récentes d'abord, selon le moment où chacune est arrivée sur le tableau. Un autre clic : l'ordre habituel.",
+  ["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."] =
+    "NOUVEAU marque une ligne arrivée sur le tableau après l'ouverture de l'hôtel des ventes, jusqu'à ce qu'elle soit restée une minute sur votre écran.",
   ["%d%% of my gold"] = "%d%% de mon or",
   ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
     "Quelle part de l'or que tu as « Le mieux pour mon or » peut dépenser. L'étoile marque le choix de GoldCap pour cette part.",

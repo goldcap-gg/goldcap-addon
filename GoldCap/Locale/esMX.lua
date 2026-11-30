@@ -2325,6 +2325,11 @@ GC.Locales.esMX = {
     "publicado a %s en SELL durante 24 horas, menos 5%% y depósito",
   ["held %d of %d days"] = "guardado %d de %d días",
   ["held %d days: sell it at market"] = "guardado %d días: véndelo a precio de mercado",
+  ["NEW"] = "NUEVO",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "Clic: primero las filas más nuevas, según cuándo llegó cada una al tablero. Otro clic: el orden habitual.",
+  ["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."] =
+    "NUEVO marca una fila que llegó al tablero después de abrir la casa de subastas, hasta que haya estado un minuto en tu pantalla.",
   ["%d%% of my gold"] = "%d%% de mi oro",
   ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
     "Cuánto del oro que llevas puede gastar «Lo mejor para mi oro». La estrella marca la elección de GoldCap para esa cantidad.",

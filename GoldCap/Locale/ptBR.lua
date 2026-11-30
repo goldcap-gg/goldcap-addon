@@ -2314,6 +2314,11 @@ GC.Locales.ptBR = {
     "anunciado por %s no SELL por 24 horas, menos 5%% e depósito",
   ["held %d of %d days"] = "guardado há %d de %d dias",
   ["held %d days: sell it at market"] = "guardado há %d dias: venda a preço de mercado",
+  ["NEW"] = "NOVO",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "Clique: as linhas mais novas primeiro, pela hora em que cada uma entrou no painel. Outro clique: a ordem de sempre.",
+  ["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."] =
+    "NOVO marca uma linha que entrou no painel depois que você abriu a casa de leilões, até ela ficar um minuto na sua tela.",
   ["%d%% of my gold"] = "%d%% do meu ouro",
   ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
     "Quanto do ouro que você tem \"O melhor para o meu ouro\" pode gastar. A estrela marca a escolha do GoldCap para esse valor.",

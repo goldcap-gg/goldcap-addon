@@ -115,6 +115,7 @@ Core/SellRounds.lua
 Core/ForeverPace.lua
 Core/Holdings.lua
 Core/BoardRows.lua
+Core/BoardNew.lua
 Core/DealCard.lua
 Core/WatchSet.lua
 Core/AutoScan.lua

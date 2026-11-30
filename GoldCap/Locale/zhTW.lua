@@ -2204,6 +2204,11 @@ GC.Locales.zhTW = {
     "在 SELL 以 %s 上架 24 小時，扣除 5%% 手續費和押金",
   ["held %d of %d days"] = "已持有 %d/%d 天",
   ["held %d days: sell it at market"] = "已持有 %d 天：按市價賣出",
+  ["NEW"] = "新",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "點擊：依進入面板的時間，最新的列排在最前。再點一次：恢復平常的順序。",
+  ["NEW marks a row that came onto the board after you opened the auction house, until it has been on your screen for a minute."] =
+    "「新」標記你打開拍賣場之後進入面板的列，在你的螢幕上顯示滿一分鐘後消失。",
   ["%d%% of my gold"] = "我的金幣的 %d%%",
   ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
     "「我的金幣能買的最佳」可以花掉身上金幣的多少。星號是 GoldCap 在這個額度內的推薦。",

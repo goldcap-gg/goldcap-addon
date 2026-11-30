@@ -115,6 +115,7 @@ Core/MailGroups.lua
 Core/MailPress.lua
 Core/Hoard.lua
 Core/BoardRows.lua
+Core/BoardNew.lua
 Core/DealCard.lua
 Core/WatchSet.lua
 Core/AutoScan.lua
