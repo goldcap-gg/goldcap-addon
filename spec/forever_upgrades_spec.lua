@@ -540,6 +540,57 @@ describe("ForeverUpgrades", function()
       assert.is_nil(r.set)
     end)
 
+    -- Discord 2026-11-30 (ClickUp 1an60dzwx7r): the set may spend a share of the gold carried.
+    it("takes the share the player chose, and the whole purse for none or one it does not offer", function()
+      assert.same({ 100, 50, 20, 10 }, U.SHARES)
+      assert.equal(100, U.Share(nil))
+      assert.equal(100, U.Share({}))
+      assert.equal(20, U.Share({ heroShare = 20 }))
+      assert.equal(100, U.Share({ heroShare = 33 }))
+      assert.equal(100, U.Share({ heroShare = "x" }))
+      assert.equal(1000, U.Budget(1000, nil))
+      assert.equal(1000, U.Budget(1000, 100))
+      assert.equal(199, U.Budget(999, 20))
+      assert.is_nil(U.Budget(nil, 20))
+    end)
+
+    it("spends only the share of the gold the player chose, and all of it as before at 100%", function()
+      for _, id in ipairs({ 1970, 1971, 1972 }) do items[id] = { loc = "INVTYPE_CHEST", class = 4, sub = 2 } end
+      statsOf = { ["item:1970"] = STR(10), ["item:1971"] = STR(8), ["item:1972"] = STR(7) }
+      local g = gear({ [1970] = "100:0:0", [1971] = "60:0:0", [1972] = "55:0:0" })
+      local d = drv({ money = function() return 300 end })
+      local whole = U.Build(g, d, W)
+      assert.equal(1970, whole.set.picks.CHEST.itemID)
+      assert.same(whole.set, U.Build(g, d, W, false, { share = 100 }).set)
+      local fifth = U.Build(g, d, W, false, { share = 20 })            -- 60 of the 300 carried
+      assert.equal(1971, fifth.set.picks.CHEST.itemID)
+      assert.equal(60, fifth.set.cost)
+      assert.equal(0, fifth.set.left)
+      assert.equal(1970, fifth.slots[1].best.itemID)                   -- the strongest piece is still shown
+      assert.is_false(fifth.slots[1].best.overGold)                    -- over the share, not the gold carried
+      assert.is_false(fifth.slots[1].best.inSet)
+      local tenth = U.Build(g, d, W, false, { share = 10 })            -- 30: nothing fits
+      assert.same({}, tenth.set.picks)
+    end)
+
+    it("reads the set's choices within the share, so a cheap piece behind dearer ones is still found", function()
+      local mine = { [1460] = "100:0:0", [1480] = "40:0:0" }
+      items[1460] = { loc = "INVTYPE_CHEST", class = 4, sub = 2 }
+      statsOf["item:1460"] = STR(20)
+      for i = 1, 10 do
+        local id = 1460 + i
+        items[id] = { loc = "INVTYPE_CHEST", class = 4, sub = 2 }
+        statsOf["item:" .. id] = STR(19 - i)
+        mine[id] = (91 - i) .. ":0:0"
+      end
+      items[1480] = { loc = "INVTYPE_CHEST", class = 4, sub = 2 }
+      statsOf["item:1480"] = STR(5)
+      -- 10% of 500 is 50: the ten between 81 and 90 are over it, and reading them first would spend
+      -- every FRONTIER_CHECKS read before the one at 40.
+      local r = U.Build(gear(mine), drv({ money = function() return 500 end }), W, false, { share = 10 })
+      assert.equal(1480, r.set.picks.CHEST.itemID)
+    end)
+
     -- Keeping only the cheapest states made a rich character's set spend less than it could: with
     -- two kept, the head and the chest together (11) lost to the head alone (5).
     it("thins a front past SET_STATES evenly, always keeping the cheapest and the strongest", function()

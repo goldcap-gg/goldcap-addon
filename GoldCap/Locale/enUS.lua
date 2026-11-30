@@ -1987,8 +1987,8 @@ GC.Locales.enUS = {
     "A gold frame: the auction house has something better for that slot. Click the slot to see its choices.",
   ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
     "+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left."] =
-    "Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left.",
+  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
+    "Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2305,4 +2305,11 @@ GC.Locales.enUS = {
     "posted at %s on SELL for 24 hours, after the 5%% cut and the deposit",
   ["held %d of %d days"] = "held %d of %d days",
   ["held %d days: sell it at market"] = "held %d days: sell it at market",
+  ["%d%% of my gold"] = "%d%% of my gold",
+  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
+    "How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it.",
+  ["Nothing on the auction house fits %d%% of your gold yet."] =
+    "Nothing on the auction house fits %d%% of your gold yet.",
+  ["Best for %d%% of my gold"] = "Best for %d%% of my gold",
+  ["Best for %d%% of my gold (%d)"] = "Best for %d%% of my gold (%d)",
 }

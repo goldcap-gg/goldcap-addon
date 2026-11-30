@@ -643,6 +643,55 @@ describe("HERO tab", function()
     assert.equal(2, qOf(TUNIC))
   end)
 
+  -- Discord 2026-11-30 (ClickUp 1an60dzwx7r): the share of the gold carried GoldCap's set may spend.
+  it("the percent button picks the share of the gold the set may take, says it on Best for my gold, and builds again", function()
+    H.Show()
+    assert.equal("100%", textOf(bar().share.text))
+    assert.equal("Best for my gold (2)", textOf(bar().picks.text))
+    assert.is_nil(prefs.heroShare)
+    -- No MenuUtil here: each press steps to the next share.
+    local before = builds
+    press(bar().share)
+    assert.equal(50, prefs.heroShare)
+    assert.is_true(builds > before)                                     -- weighed again at once
+    assert.equal("50%", textOf(bar().share.text))
+    assert.equal("Best for 50% of my gold (2)", textOf(bar().picks.text))
+    press(bar().share)
+    press(bar().share)
+    assert.equal(10, prefs.heroShare)
+    -- Nothing fits the share: the bar says so in its words.
+    result.set = { picks = {}, list = {}, cost = 0, left = 0, diffs = {} }
+    H.RefreshIfShown(true)
+    assert.equal("Nothing on the auction house fits 10% of your gold yet.", textOf(bar().title))
+    assert.equal("Best for 10% of my gold (0)", textOf(bar().picks.text))
+    -- Back round to the whole purse, saved as no choice at all.
+    press(bar().share)
+    assert.is_nil(prefs.heroShare)
+    assert.equal("100%", textOf(bar().share.text))
+    assert.equal("Nothing on the auction house fits the gold you carry yet.", textOf(bar().title))
+  end)
+
+  it("offers each share in the game's own radio menu, the one in force ticked", function()
+    local menus = {}
+    _G.MenuUtil = { CreateRadioContextMenu = function(owner, isSelected, setSelected, ...)
+      menus[#menus + 1] = { owner = owner, isSelected = isSelected, setSelected = setSelected, entries = { ... } }
+    end }
+    finally(function() _G.MenuUtil = nil end)
+    H.Show()
+    press(bar().share)
+    local m = menus[1]
+    assert.equal(bar().share, m.owner)
+    local labels, values = {}, {}
+    for _, e in ipairs(m.entries) do labels[#labels + 1], values[#values + 1] = plain(e[1]), e[2] end
+    assert.same({ "100% of my gold", "50% of my gold", "20% of my gold", "10% of my gold" }, labels)
+    assert.same({ 100, 50, 20, 10 }, values)
+    assert.is_true(m.isSelected(100))
+    m.setSelected(20)
+    assert.equal(20, prefs.heroShare)
+    assert.is_true(m.isSelected(20))
+    assert.equal("20%", textOf(bar().share.text))
+  end)
+
   it("makes a new Upgrades list when the remembered one is gone", function()
     prefs.heroList = "game-7"                                    -- deleted in BUY since
     H.Show()
@@ -1614,7 +1663,7 @@ describe("HERO tab", function()
     local words = {
       "A gold frame: the auction house has something better for that slot. Click the slot to see its choices.",
       "+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick.",
-      "Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left.",
+      "Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left.",
       "Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class.",
     }
     for i, st in ipairs(g.steps) do

@@ -896,6 +896,30 @@ function GC.ForeverUpgrades.BestSet(options, money)
   return { picks = picks, list = list, cost = top.cost, gain = top.gain, left = money - top.cost, diffs = diffs }
 end
 
+-- The shares of the gold carried the best set may spend, in percent: HERO's "Spend" button, saved
+-- as prefs.heroShare (Discord, 2026-11-30: the best gear for 20% of the gold, to level and make gold
+-- at once). 100 is the whole purse, as the set always spent.
+GC.ForeverUpgrades.SHARES = { 100, 50, 20, 10 }
+
+-- The share the player chose (prefs.heroShare) when it is one of SHARES; else 100.
+function GC.ForeverUpgrades.Share(prefs)
+  local pct = type(prefs) == "table" and tonumber(prefs.heroShare) or nil
+  for _, s in ipairs(GC.ForeverUpgrades.SHARES) do
+    if s == pct then return s end
+  end
+  return 100
+end
+
+-- The gold the best set may spend: `pct` percent of `money` (nil or 100: all of it), whole copper.
+-- nil without a money read.
+function GC.ForeverUpgrades.Budget(money, pct)
+  money = tonumber(money)
+  if money == nil then return nil end
+  pct = tonumber(pct)
+  if pct == nil or pct >= 100 then return money end
+  return math.floor(money * math.max(0, pct) / 100)
+end
+
 -- skipUsable (final review 2026-09-27): the count-only path (the upgrades window is closed, so
 -- nothing will render its rows) skips driver.usable's tooltip read entirely -- up to ~140
 -- C_TooltipInfo.GetHyperlink calls, the priciest primitive here -- and picks straight off
@@ -905,6 +929,8 @@ end
 -- a tooltip read too: every weapon there swings at the worn main hand's speed, or REF_SPEED.
 --
 -- opts.style: StyleFor's answer. "backstab" keeps the main hand to daggers; nil filters nothing.
+-- opts.share: the percent of the gold carried the set may spend (Share; nil: all of it). A piece over
+-- it is still a choice, and overGold still reads the whole purse.
 --
 -- The answer: { slots, set, loading, loadingIds, stale?, waiting?, noWeights?, noScan? }
 --   slots[i]     in GROUPS order, only the groups with a pick: { group, labelKey, best, alts, worn,
@@ -1116,8 +1142,11 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
   -- needs the second sword even when it is dearer, a ring on each finger the second ring). A two-hander walks a frontier of its own: it never pairs
   -- with an off hand, so a cheaper, stronger one does not make a one-hander and a shield a worse
   -- pair. FRONTIER_CHECKS reads per group, a budget of its own. Not on the count-only path.
+  -- The set spends at most the share of the gold the player chose (opts.share, Budget); the walk
+  -- below keeps to it too, so its FRONTIER_CHECKS reads go to pieces the set can take.
   local setPick = {}
-  if money ~= nil and not skipUsable then
+  local budget = GC.ForeverUpgrades.Budget(money, type(opts) == "table" and opts.share or nil)
+  if budget ~= nil and not skipUsable then
     local options = {}
     for _, g in ipairs(GC.ForeverUpgrades.GROUPS) do
       local p = picked[g.key]
@@ -1127,7 +1156,7 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
         for _, c in ipairs(p.now) do
           local t = low[c.twoHand and "two" or "one"]
           local room = (hands and not c.twoHand) and t[2] or t[1]
-          if c.unit <= money and c.unit < room then
+          if c.unit <= budget and c.unit < room then
             if usableOf[c.itemString] == nil then
               if reads >= C.FRONTIER_CHECKS then break end
               reads = reads + 1
@@ -1141,7 +1170,7 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
         options[g.key] = list
       end
     end
-    out.set = GC.ForeverUpgrades.BestSet(options, money)
+    out.set = GC.ForeverUpgrades.BestSet(options, budget)
     for key, c in pairs(out.set.picks) do
       c.inSet = true
       setPick[key] = c
@@ -1545,7 +1574,8 @@ function GC.ForeverUpgrades.Current(skipUsable)
   if not driver then return { slots = {}, loading = 0, noStats = true } end
   local weights = GC.ForeverUpgrades.WeightsFor(prefs, class, model)
   local style = wornStyle(driver, prefs, class)
-  local r = GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, { style = style, model = model })
+  local r = GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable,
+    { style = style, model = model, share = GC.ForeverUpgrades.Share(prefs) })
   r.at, r.weights, r.style, r.model = fold.at, weights, style, model
   return r
 end

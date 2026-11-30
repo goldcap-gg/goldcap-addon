@@ -1262,10 +1262,41 @@ end
 
 -- The bar ------------------------------------------------------------------------------------
 
+-- The share of the gold carried GoldCap's set may spend (GC.ForeverUpgrades.Share, prefs.heroShare;
+-- Discord, 2026-11-30). Its button, the share as a bare percent, offers each of SHARES in the game's
+-- own radio menu (MenuUtil, both games' Blizzard_Menu), the one in force ticked. A client without
+-- the menu steps to the next share at each click. Choosing one weighs the set again at once. 100 is
+-- saved as no choice at all.
+local function shareOf() return GC.ForeverUpgrades.Share(prefs()) end
+
+local function chooseShare(pct)
+  local p = prefs()
+  if not p then return end
+  p.heroShare = pct ~= 100 and pct or nil
+  Hero.RefreshIfShown(true)
+end
+
+local function shareMenu(owner)
+  local shares = GC.ForeverUpgrades.SHARES
+  local menu = _G.MenuUtil
+  if not (menu and menu.CreateRadioContextMenu) then
+    local now = shareOf()
+    for i, pct in ipairs(shares) do
+      if pct == now then return chooseShare(shares[i % #shares + 1]) end
+    end
+    return chooseShare(shares[1])
+  end
+  local entries = {}
+  for _, pct in ipairs(shares) do
+    entries[#entries + 1] = { GC.Util.ClientText(GC.L["%d%% of my gold"]:format(pct)), pct }
+  end
+  menu.CreateRadioContextMenu(owner, function(pct) return shareOf() == pct end, chooseShare, unpack(entries))
+end
+
 -- What the list holds, at the tab's foot, in one band: how many pieces it still buys and what they
 -- add (and that what is worn is still being read), what they cost and what that leaves of the gold
--- carried; "Best for my gold", which puts GoldCap's picks the list lacks on it, and "Open BUY". The
--- doll shows the pieces themselves.
+-- carried; the share of that gold GoldCap's set may take, "Best for my gold", which puts
+-- GoldCap's picks the list lacks on it, and "Open BUY". The doll shows the pieces themselves.
 local function createBar(container)
   local gold, ph = Theme.color.gold, Theme.color.panelHi or Theme.color.panel
   local b = { frame = Theme.Card(container, { ph[1], ph[2], ph[3], 1 }, { gold[1], gold[2], gold[3], 0.35 }) }
@@ -1282,6 +1313,13 @@ local function createBar(container)
     b[key] = Theme.Num(f, key == "cost" and 15 or 13, true)
     b[key]:SetJustifyH("RIGHT")
   end
+  b.share = Theme.Button(f, "ghost", "plaque")
+  b.share:SetHeight(HD.BAR_BTN_H)
+  b.share:SetScript("OnClick", function(self) shareMenu(self) end)
+  b.share:HookScript("OnEnter", function(self)
+    textTip(self, GC.L["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."])
+  end)
+  b.share:HookScript("OnLeave", hideTip)
   b.picks = Theme.Button(f, "ghost", "plaque")
   b.picks:SetHeight(HD.BAR_BTN_H)
   b.picks:SetScript("OnClick", function() addSet() end)
@@ -1316,8 +1354,10 @@ local function layoutBar(r, width)
   local b, f = view.bar, view.bar.frame
   local n, cost, diffs, dps = listTotals()
   local picks = r.set and r.set.list or {}
+  local share = shareOf()
   if n == 0 and #picks == 0 and not state.settling then
-    put(b.title, GC.L["Nothing on the auction house fits the gold you carry yet."])
+    put(b.title, share < 100 and GC.L["Nothing on the auction house fits %d%% of your gold yet."]:format(share)
+      or GC.L["Nothing on the auction house fits the gold you carry yet."])
   else
     put(b.title, GC.L["In your list: %d"]:format(n))
   end
@@ -1342,24 +1382,29 @@ local function layoutBar(r, width)
     setColor(b.left, Theme.color.red)
   end
   -- While the tab settles GoldCap's picks are not counted: they move as items answer.
+  -- Under the whole purse the button keeps its words; under a share it names it.
   local off = picksOff(r)
   if state.settling then
-    label(b.picks, GC.L["Best for my gold"], HD.BAR_BTN_W)
+    label(b.picks, share < 100 and GC.L["Best for %d%% of my gold"]:format(share) or GC.L["Best for my gold"],
+      HD.BAR_BTN_W)
     b.picks:Disable()
   else
-    label(b.picks, GC.L["Best for my gold (%d)"]:format(off), HD.BAR_BTN_W)
+    label(b.picks, share < 100 and GC.L["Best for %d%% of my gold (%d)"]:format(share, off)
+      or GC.L["Best for my gold (%d)"]:format(off), HD.BAR_BTN_W)
     if off > 0 then b.picks:Enable() else b.picks:Disable() end
   end
+  label(b.share, ("%d%%"):format(share), 0)
   label(b.open, GC.L["Open BUY"], HD.BAR_BTN_W)
   if n > 0 then b.open:Enable() else b.open:Disable() end
 
   local pad, gap, inner = HD.BAR_PAD, HD.GAP, width - 2 * HD.BAR_PAD
   local picksW, openW = b.picks:GetWidth() or HD.BAR_BTN_W, b.open:GetWidth() or HD.BAR_BTN_W
+  local shareW = b.share:GetWidth() or 0
   local costW = math.max(hug(b.cost), hug(b.costHead))
   local leftW = math.max(hug(b.left), b.leftHead:IsShown() and hug(b.leftHead) or 0)
   local fig = { w = costW + gap + leftW,
     h = math.max(figureH(b.costHead, b.cost), figureH(b.leftHead, b.left)) }
-  local btn = { w = picksW + gap + openW, h = HD.BAR_BTN_H }
+  local btn = { w = shareW + HD.SMALL + picksW + gap + openW, h = HD.BAR_BTN_H }
   -- The words' line holds what fits beside them; each line under it, the rest.
   local beside, under
   if inner - fig.w - btn.w - 2 * gap >= HD.BAR_TEXT_MIN then
@@ -1386,6 +1431,8 @@ local function layoutBar(r, width)
         b.open:SetPoint("RIGHT", f, "TOPLEFT", right, -mid)
         b.picks:ClearAllPoints()
         b.picks:SetPoint("RIGHT", f, "TOPLEFT", right - openW - gap, -mid)
+        b.share:ClearAllPoints()
+        b.share:SetPoint("RIGHT", f, "TOPLEFT", right - openW - gap - picksW - HD.SMALL, -mid)
       else
         placeFigure(b.leftHead, b.left, f, right, math.floor(mid - figureH(b.leftHead, b.left) / 2))
         placeFigure(b.costHead, b.cost, f, right - leftW - gap,
@@ -2112,7 +2159,7 @@ local function paintGuide(p, width)
   local words = {
     GC.L["A gold frame: the auction house has something better for that slot. Click the slot to see its choices."],
     GC.L["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."],
-    GC.L["Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left."],
+    GC.L["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."],
     GC.L["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."],
   }
   local inner = bodyW - 2 * HD.PANEL_PAD

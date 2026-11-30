@@ -1889,8 +1889,8 @@ GC.Locales.zhCN = {
     "金色边框：拍卖行有适合这个部位的更好装备。点击该部位查看可选装备。",
   ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
     "+ 把装备加入你的“装备升级”清单，勾选标记则把它移出。星标是 GoldCap 的推荐。",
-  ["Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left."] =
-    "“我的金币能买的最佳”会把你的金币买得起的最强组合加入清单。底部栏显示清单总价和剩余金币。",
+  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
+    "“我的金币能买的最佳”会把你的金币买得起的最强组合加入清单，旁边的百分比决定它可以用掉多少金币。底部栏显示清单总价和剩余金币。",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "打开 BUY，在拍卖行里买下清单。“属性权重”决定哪些属性对你的职业重要。",
   ["HERO: gear upgrades for your character from the auction house"] = "HERO：在拍卖行为你的角色找装备升级",
@@ -2203,4 +2203,10 @@ GC.Locales.zhCN = {
     "在 SELL 以 %s 上架 24 小时，扣除 5%% 手续费和押金",
   ["held %d of %d days"] = "已持有 %d/%d 天",
   ["held %d days: sell it at market"] = "已持有 %d 天：按市价卖出",
+  ["%d%% of my gold"] = "我的金币的 %d%%",
+  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
+    "“我的金币能买的最佳”可以花掉身上金币的多少。星标是 GoldCap 在这个额度内的推荐。",
+  ["Nothing on the auction house fits %d%% of your gold yet."] = "拍卖行上暂时没有你身上 %d%% 的金币买得起的装备。",
+  ["Best for %d%% of my gold"] = "我的金币 %d%% 能买的最佳",
+  ["Best for %d%% of my gold (%d)"] = "我的金币 %d%% 能买的最佳（%d 件）",
 }

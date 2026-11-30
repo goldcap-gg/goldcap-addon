@@ -2003,8 +2003,8 @@ GC.Locales.deDE = {
     "Ein goldener Rahmen: Das Auktionshaus hat etwas Besseres für diesen Platz. Klicke auf den Platz, um die Auswahl zu sehen.",
   ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
     "+ setzt ein Teil auf deine Upgrades-Liste, sein Haken nimmt es wieder herunter. Der Stern ist GoldCaps Wahl.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left."] =
-    "„Das Beste für mein Gold“ setzt die stärkste Kombination, die dein Gold bezahlt, auf die Liste. Die Leiste zeigt, was die Liste kostet und wie viel Gold bleibt.",
+  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
+    "„Das Beste für mein Gold“ setzt die stärkste Kombination, die dein Gold bezahlt, auf die Liste, und die Prozentzahl daneben legt fest, wie viel deines Goldes sie ausgeben darf. Die Leiste zeigt, was die Liste kostet und wie viel Gold bleibt.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "Öffne BUY und kaufe die Liste dort, im Auktionshaus. Unter „Wertgewichte“ legst du fest, was für deine Klasse zählt.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2324,4 +2324,11 @@ GC.Locales.deDE = {
     "in SELL für %s eingestellt, 24 Stunden, abzgl. 5%% Provision und Gebühr",
   ["held %d of %d days"] = "%d von %d Tagen gehalten",
   ["held %d days: sell it at market"] = "%d Tage gehalten: zum Marktpreis verkaufen",
+  ["%d%% of my gold"] = "%d%% meines Goldes",
+  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
+    "Wie viel des Goldes, das du dabeihast, „Das Beste für mein Gold“ ausgeben darf. Der Stern zeigt GoldCaps Wahl dafür.",
+  ["Nothing on the auction house fits %d%% of your gold yet."] =
+    "Im Auktionshaus passt noch nichts zu %d%% deines Goldes.",
+  ["Best for %d%% of my gold"] = "Das Beste für %d%% meines Goldes",
+  ["Best for %d%% of my gold (%d)"] = "Das Beste für %d%% meines Goldes (%d)",
 }

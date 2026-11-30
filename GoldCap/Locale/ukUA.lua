@@ -2068,8 +2068,8 @@ GC.Locales.ukUA = {
     "Золота рамка: на аукціоні є щось краще для цього слота. Натисніть на слот, щоб побачити варіанти.",
   ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
     "+ додає річ до списку «Покращення», галочка прибирає її. Зірка позначає вибір GoldCap.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left."] =
-    "«Найкраще на моє золото» додає до списку найсильніший набір, який можна купити за ваше золото. Смуга внизу показує ціну списку й залишок золота.",
+  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
+    "«Найкраще на моє золото» додає до списку найсильніший набір, який можна купити за ваше золото, а відсоток поруч задає, яку частину золота можна витратити. Смуга внизу показує ціну списку й залишок золота.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "Відкрийте BUY і купіть список там, на аукціоні. Кнопка «Ваги характеристик» задає, що важливо для вашого класу.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2388,4 +2388,11 @@ GC.Locales.ukUA = {
     "виставляється в SELL за %s на 24 години, мінус 5%% комісії та застава",
   ["held %d of %d days"] = "тримаєте %d з %d дн.",
   ["held %d days: sell it at market"] = "тримаєте %d дн.: продайте за ринковою ціною",
+  ["%d%% of my gold"] = "%d%% мого золота",
+  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
+    "Скільки золота при собі може витратити «Найкраще на моє золото». Зірка позначає вибір GoldCap на цю суму.",
+  ["Nothing on the auction house fits %d%% of your gold yet."] =
+    "На аукціоні поки немає нічого, на що вистачить %d%% вашого золота.",
+  ["Best for %d%% of my gold"] = "Найкраще на %d%% мого золота",
+  ["Best for %d%% of my gold (%d)"] = "Найкраще на %d%% мого золота (%d)",
 }

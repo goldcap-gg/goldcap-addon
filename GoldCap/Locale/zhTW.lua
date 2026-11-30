@@ -1890,8 +1890,8 @@ GC.Locales.zhTW = {
     "金色邊框：拍賣場有適合這個部位的更好裝備。點選該部位查看可選裝備。",
   ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
     "+ 把裝備加入你的「裝備升級」清單，勾選標記則把它移出。星號是 GoldCap 的推薦。",
-  ["Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left."] =
-    "「我的金幣能買的最佳」會把你的金幣買得起的最強組合加入清單。底部欄顯示清單總價和剩餘金幣。",
+  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
+    "「我的金幣能買的最佳」會把你的金幣買得起的最強組合加入清單，旁邊的百分比決定它可以用掉多少金幣。底部欄顯示清單總價和剩餘金幣。",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "打開 BUY，在拍賣場裡買下清單。「屬性權重」決定哪些屬性對你的職業重要。",
   ["HERO: gear upgrades for your character from the auction house"] = "HERO：在拍賣場為你的角色找裝備升級",
@@ -2204,4 +2204,10 @@ GC.Locales.zhTW = {
     "在 SELL 以 %s 上架 24 小時，扣除 5%% 手續費和押金",
   ["held %d of %d days"] = "已持有 %d/%d 天",
   ["held %d days: sell it at market"] = "已持有 %d 天：按市價賣出",
+  ["%d%% of my gold"] = "我的金幣的 %d%%",
+  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
+    "「我的金幣能買的最佳」可以花掉身上金幣的多少。星號是 GoldCap 在這個額度內的推薦。",
+  ["Nothing on the auction house fits %d%% of your gold yet."] = "拍賣場上暫時沒有你身上 %d%% 的金幣買得起的裝備。",
+  ["Best for %d%% of my gold"] = "我的金幣 %d%% 能買的最佳",
+  ["Best for %d%% of my gold (%d)"] = "我的金幣 %d%% 能買的最佳（%d 件）",
 }
