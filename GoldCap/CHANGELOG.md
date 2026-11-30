@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.41.1 (unreleased)
+## 0.41.1 (2026-11-30)
 
 - WoW: Forever characters are now recorded by their full name and their server, so goldcap.gg puts
   each character, its gold and its sales on the right market even though the game no longer names
