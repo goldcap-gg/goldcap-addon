@@ -2336,4 +2336,8 @@ GC.Locales.esES = {
     "Aún no hay nada en la casa de subastas al alcance del %d%% de tu oro.",
   ["Best for %d%% of my gold"] = "Lo mejor para el %d%% de mi oro",
   ["Best for %d%% of my gold (%d)"] = "Lo mejor para el %d%% de mi oro (%d)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Forever Leveling BiS fija los pesos de estadísticas para tu especialización, %s, y tu nivel. Cambia la especialización o sus pesos allí: /bis",
+  ["%s Forever Leveling BiS score"] = "%s de puntuación en Forever Leveling BiS",
 }

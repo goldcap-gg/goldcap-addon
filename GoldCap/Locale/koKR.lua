@@ -2255,4 +2255,8 @@ GC.Locales.koKR = {
   ["Nothing on the auction house fits %d%% of your gold yet."] = "아직 경매장에 보유 골드의 %d%%로 살 수 있는 것이 없습니다.",
   ["Best for %d%% of my gold"] = "내 골드의 %d%%에 맞는 최선",
   ["Best for %d%% of my gold (%d)"] = "내 골드의 %d%%에 맞는 최선 (%d개)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Forever Leveling BiS가 내 전문화(%s)와 레벨에 맞는 능력치 가중치를 정합니다. 전문화와 가중치는 그곳에서 바꾸세요: /bis",
+  ["%s Forever Leveling BiS score"] = "Forever Leveling BiS 점수 %s",
 }

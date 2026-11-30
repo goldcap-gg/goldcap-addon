@@ -1708,6 +1708,30 @@ local function setStyle(style)
   Hero.RefreshIfShown(true)
 end
 
+-- Where the weights come from, while Forever Leveling BiS is there (GC.ForeverUpgrades.WeightSource,
+-- prefs.heroWeights): its button in the weights panel offers both in the game's own radio menu, as
+-- the share button does, and steps to the other on a client without it. Choosing weighs again.
+local function chooseSource(source)
+  local p = prefs()
+  if not p then return end
+  GC.ForeverUpgrades.SetWeightSource(p, source)
+  Hero.RefreshIfShown(true)
+end
+
+local function sourceMenu(owner)
+  local U = GC.ForeverUpgrades
+  local function sourceOf() return (U.WeightSource(prefs())) end
+  local menu = _G.MenuUtil
+  if not (menu and menu.CreateRadioContextMenu) then
+    return chooseSource(sourceOf() == "flbis" and "goldcap" or "flbis")
+  end
+  local entries = {}
+  for _, e in ipairs({ { U.FLB_NAME, "flbis" }, { "GoldCap", "goldcap" } }) do
+    entries[#entries + 1] = { GC.Util.ClientText(e[1]), e[2] }
+  end
+  menu.CreateRadioContextMenu(owner, function(source) return sourceOf() == source end, chooseSource, unpack(entries))
+end
+
 local function newWeights()
   local p = newPanel()
   p.rows, p.pool, p.boxes = {}, {}, {}
@@ -1719,6 +1743,13 @@ local function newWeights()
   -- Under the stats, when the character's DPS model set some of them (WeightsFor): where they come from.
   p.derived = Theme.Label(p.body, 10)
   setColor(p.derived, Theme.color.fgDim)
+  -- With Forever Leveling BiS there: the button that picks the weights' source, and while it weighs,
+  -- the line that stands in for the stats.
+  p.source = Theme.Button(p.body, "ghost", "plaque")
+  p.source:SetHeight(HD.BTN_H)
+  p.source:SetScript("OnClick", function(self) sourceMenu(self) end)
+  p.flb = Theme.Label(p.body, 11)
+  setColor(p.flb, Theme.color.fg)
   p.style.switch = CreateFrame("Frame", nil, p.body)
   KP.sunkenTrack(p.style.switch)
   for _, id in ipairs({ "sinister", "backstab" }) do
@@ -1756,12 +1787,30 @@ panelPaint.weights = function(p, width)
   -- (derived), shown to two decimals.
   local weights, derived = {}, nil
   if class then weights, derived = U.WeightsFor(prefs() or {}, class, state.r and state.r.model) end
+  local y = 0
+  -- Forever Leveling BiS there: its source button first; while it weighs, its line and no stats.
+  local r = state.r or {}
+  local flb = r.source == "flbis"
+  p.source:SetShown(r.flbSpec ~= nil)
+  p.flb:SetShown(flb)
+  if r.flbSpec then
+    label(p.source, GC.L["Stat weights: %s"]:format(flb and U.FLB_NAME or "GoldCap"), 0)
+    p.source:ClearAllPoints()
+    p.source:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
+    y = y + HD.BTN_H + 8
+  end
+  if flb then
+    put(p.flb, GC.L["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"]:format(U.SpecName(r.flbSpec)))
+    local fh = wrapTo(p.flb, bodyW - 2 * HD.PANEL_PAD)
+    p.flb:ClearAllPoints()
+    p.flb:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
+    y = y + fh
+  end
   -- A row per stat, kept by its stat (p.pool) and laid out in this paint's order (p.rows): every
   -- one hidden first, so a stat that moved up the list or dropped off it is never left showing.
-  local y = 0
   for _, row in pairs(p.pool) do row.frame:Hide() end
   p.rows = {}
-  for i, entry in ipairs(weightTokens(class, weights)) do
+  for i, entry in ipairs(flb and {} or weightTokens(class, weights)) do
     local row = p.pool[entry.token] or newWeightRow(p, entry.token)
     p.pool[entry.token] = row
     p.rows[i] = row
@@ -1795,7 +1844,7 @@ panelPaint.weights = function(p, width)
     row.frame:Show()
     y = y + h
   end
-  if derived then
+  if derived and not flb then
     y = y + 8
     put(p.derived, GC.L["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."])
     local dh = wrapTo(p.derived, bodyW - 2 * HD.PANEL_PAD)

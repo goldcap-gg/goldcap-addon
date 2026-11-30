@@ -2398,4 +2398,8 @@ GC.Locales.ruRU = {
     "На аукционе пока нет ничего, на что хватит %d%% вашего золота.",
   ["Best for %d%% of my gold"] = "Лучшее на %d%% моего золота",
   ["Best for %d%% of my gold (%d)"] = "Лучшее на %d%% моего золота (%d)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Веса характеристик для вашей специализации (%s) и уровня задаёт Forever Leveling BiS. Специализацию и веса меняйте в нём: /bis",
+  ["%s Forever Leveling BiS score"] = "%s к оценке Forever Leveling BiS",
 }

@@ -11,7 +11,7 @@
 ## AddonCompartmentFunc: GoldCap_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: GoldCap_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: GoldCap_OnAddonCompartmentLeave
-## OptionalDeps: GoldCap_AppData
+## OptionalDeps: GoldCap_AppData, ForeverLevelingBiS
 ## Category-enUS: Auctions
 ## Category-deDE: Auktionen
 ## Category-esES: Subastas

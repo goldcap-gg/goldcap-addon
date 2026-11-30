@@ -2318,4 +2318,8 @@ GC.Locales.enUS = {
     "Nothing on the auction house fits %d%% of your gold yet.",
   ["Best for %d%% of my gold"] = "Best for %d%% of my gold",
   ["Best for %d%% of my gold (%d)"] = "Best for %d%% of my gold (%d)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis",
+  ["%s Forever Leveling BiS score"] = "%s Forever Leveling BiS score",
 }

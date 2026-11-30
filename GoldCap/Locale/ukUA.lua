@@ -2401,4 +2401,8 @@ GC.Locales.ukUA = {
     "На аукціоні поки немає нічого, на що вистачить %d%% вашого золота.",
   ["Best for %d%% of my gold"] = "Найкраще на %d%% мого золота",
   ["Best for %d%% of my gold (%d)"] = "Найкраще на %d%% мого золота (%d)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Ваги характеристик для вашої спеціалізації (%s) і рівня задає Forever Leveling BiS. Спеціалізацію й ваги змінюйте в ньому: /bis",
+  ["%s Forever Leveling BiS score"] = "%s до оцінки Forever Leveling BiS",
 }

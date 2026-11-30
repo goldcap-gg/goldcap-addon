@@ -2338,4 +2338,8 @@ GC.Locales.frFR = {
     "Rien à l'hôtel des ventes n'est encore à la portée de %d%% de ton or.",
   ["Best for %d%% of my gold"] = "Le mieux pour %d%% de mon or",
   ["Best for %d%% of my gold (%d)"] = "Le mieux pour %d%% de mon or (%d)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Forever Leveling BiS fixe les pondérations pour ta spécialisation, %s, et ton niveau. Change la spécialisation ou ses pondérations là-bas : /bis",
+  ["%s Forever Leveling BiS score"] = "%s de score dans Forever Leveling BiS",
 }

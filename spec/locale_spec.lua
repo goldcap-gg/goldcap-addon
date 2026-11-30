@@ -698,6 +698,29 @@ describe("locale layer", function()
     end
   end)
 
+  -- 0.42.0: HERO weighed by Forever Leveling BiS, its name the same in every language.
+  it("carries the Forever Leveling BiS keys in all twelve languages, none cut short and none with a dash", function()
+    local keys = {
+      "Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis",
+      "%s Forever Leveling BiS score",
+    }
+    for _, code in ipairs(helper.localeCodes()) do
+      local loc = helper.loadModule("Locale/Core.lua")
+      helper.loadModule("Locale/" .. code .. ".lua", loc)
+      local strings = loc.Locales[code]
+      for _, key in ipairs(keys) do
+        local text = strings[key]
+        assert.is_string(text, code .. " lacks: " .. key)
+        assert.is_true(#text > 0, code .. " is empty: " .. key)
+        assert.is_truthy(text:find("Forever Leveling BiS", 1, true), code .. " renames: " .. key)
+        assert.equal(1, select(2, text:gsub("%%s", "")), code .. " %s: " .. key)
+        assert.is_nil(text:find("\226\128\166", 1, true), code .. " cuts short: " .. key)
+        assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
+        assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)
+      end
+    end
+  end)
+
   -- The HERO tab speaks to a French player as tu, as the Sell tab does: its first strings said vous
   -- ("Vous pourrez le porter", "votre classe") while the doll's said tu.
   it("speaks tu in every French string the HERO tab shows", function()

@@ -38,9 +38,15 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     assert.equal("16001", foreverD["Interface"])
   end)
 
+  -- Forever Leveling BiS loads first when it is there, so HERO finds its API; retail has no such addon.
+  it("loads after Forever Leveling BiS on Forever only", function()
+    assert.equal("GoldCap_AppData, ForeverLevelingBiS", foreverD["OptionalDeps"])
+    assert.equal("GoldCap_AppData", retailD["OptionalDeps"])
+  end)
+
   it("carries every other directive of the retail TOC unchanged", function()
     for key, value in pairs(retailD) do
-      if key ~= "Interface" then assert.equal(value, foreverD[key], key) end
+      if key ~= "Interface" and key ~= "OptionalDeps" then assert.equal(value, foreverD[key], key) end
     end
     for key in pairs(foreverD) do
       assert.is_not_nil(retailD[key], "extra directive " .. key)

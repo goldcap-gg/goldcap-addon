@@ -2216,4 +2216,8 @@ GC.Locales.zhTW = {
   ["Nothing on the auction house fits %d%% of your gold yet."] = "拍賣場上暫時沒有你身上 %d%% 的金幣買得起的裝備。",
   ["Best for %d%% of my gold"] = "我的金幣 %d%% 能買的最佳",
   ["Best for %d%% of my gold (%d)"] = "我的金幣 %d%% 能買的最佳（%d 件）",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Forever Leveling BiS 依你的專精（%s）和等級設定屬性權重。專精和權重請在它裡面修改：/bis",
+  ["%s Forever Leveling BiS score"] = "Forever Leveling BiS 評分 %s",
 }

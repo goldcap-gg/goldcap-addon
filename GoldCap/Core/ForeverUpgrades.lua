@@ -603,6 +603,43 @@ end
 -- copy a typed weight goes into (ApplyWeights), which ranks by its numbers.
 local DERIVED = setmetatable({}, { __mode = "k" })
 
+-- Forever Leveling BiS, an addon of its own (README of its API, version 4): its weights for the
+-- spec the player picked there (/bis) and the character's level, read only through its public
+-- table, ForeverLevelingBiS_API, while the game runs. Nothing of it is copied or kept here.
+GC.ForeverUpgrades.FLB_NAME = "Forever Leveling BiS"
+
+-- The API and the spec it scores for, when HERO can weigh by it: the table there, version 2 or
+-- later, and GetSpec naming a spec. nil otherwise. Asked on every call: before PLAYER_LOGIN
+-- GetSpec answers nil.
+function GC.ForeverUpgrades.Flb()
+  local api = _G.ForeverLevelingBiS_API
+  if type(api) ~= "table" or (tonumber(api.version) or 1) < 2 then return nil end
+  if type(api.GetSpec) ~= "function" or type(api.ScoreItem) ~= "function" then return nil end
+  local ok, spec = pcall(api.GetSpec)
+  if not (ok and type(spec) == "string" and spec ~= "") then return nil end
+  return api, spec
+end
+
+-- Where HERO's weights come from: "flbis" while Forever Leveling BiS can weigh (Flb) and the player
+-- has not chosen GoldCap's (prefs.heroWeights = "goldcap"), else "goldcap"; and Flb's spec, or nil.
+function GC.ForeverUpgrades.WeightSource(prefs)
+  local _, spec = GC.ForeverUpgrades.Flb()
+  local own = type(prefs) == "table" and prefs.heroWeights or nil
+  return spec and own ~= "goldcap" and "flbis" or "goldcap", spec
+end
+
+-- The player's choice: "goldcap" is saved, Forever Leveling BiS is no choice at all (its default).
+function GC.ForeverUpgrades.SetWeightSource(prefs, source)
+  if type(prefs) == "table" then prefs.heroWeights = source == "goldcap" and "goldcap" or nil end
+end
+
+-- A spec key of Forever Leveling BiS's ("fury", "beastmastery") as words.
+local SPEC_WORDS = { beastmastery = "Beast Mastery", survivalmelee = "Survival (melee)" }
+function GC.ForeverUpgrades.SpecName(spec)
+  if type(spec) ~= "string" then return nil end
+  return SPEC_WORDS[spec] or (spec:gsub("^%l", string.upper))
+end
+
 -- The character's side of every comparison, for Build and TooltipVerdict alike, so an item's
 -- tooltip never says what the HERO tab does not: what it wears per slot, scored in that slot's
 -- hand; the piece a candidate replaces (the ring on that finger; both hands, for a two-hander while
@@ -613,7 +650,11 @@ local DERIVED = setmetatable({}, { __mode = "k" })
 -- nil. With weights set from it (WeightsFor), a candidate gains K times the DPS it adds over what
 -- it replaces (swapDps) and the other stats' worth; with weights of the player's own, the weighted
 -- sum as before the model, its DPS said all the same (bench.dps).
-local function newBench(driver, weights, class, level, style, wornSpeed, loading, model)
+-- flb: every score is Forever Leveling BiS's (driver.score, its ScoreItem), a weapon in the off
+-- hand scored as one; weights then only say which stats a piece's parts list (Diff), and model is
+-- nil. A piece it still loads is loading like one without stats; any other answer than a number
+-- sets bench.failed, and the caller weighs again by GoldCap's weights.
+local function newBench(driver, weights, class, level, style, wornSpeed, loading, model, flb)
   local Score, DpsFactor = GC.ForeverUpgrades.Score, GC.ForeverUpgrades.DpsFactor
   local bench = {}
   local topPrimary = 0
@@ -621,7 +662,24 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
     local w = weights[token]
     if type(w) == "number" and w > topPrimary then topPrimary = w end
   end
-  local minGain = C.MIN_GAIN_POINTS * topPrimary
+  -- By Forever Leveling BiS's scores, a point of its score.
+  local minGain = C.MIN_GAIN_POINTS * (flb and 1 or topPrimary)
+
+  -- Forever Leveling BiS's score for a link or an item string (id: the item's, counted as loading
+  -- while it loads), or nil: loading, or failed.
+  local function flbScore(link, offHand, id)
+    if bench.failed then return nil end
+    local v, wait = driver.score(link, offHand == true)
+    if wait == true then
+      if id then loading[id] = true end
+      return nil
+    end
+    if type(v) ~= "number" or v ~= v or math.abs(v) == math.huge then
+      bench.failed = true
+      return nil
+    end
+    return v
+  end
 
   -- The weights of the stats the model does not count, with weights set from the model; nil otherwise.
   local rest
@@ -650,7 +708,12 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
         else
           local speed = group == "MAINHAND" and wornSpeed and wornSpeed(itemIdOf(link)) or nil
           local s, p = Score(stats, weights, DpsFactor(class, group, speed))
-          worn[slot] = { score = s, parts = p, link = link, stats = stats, group = group, speed = speed }
+          if flb then
+            local id = itemIdOf(link)
+            s = flbScore(link, group == "OFFHAND" and OFFHAND_WEAPON[(driver.instant(id or 0))], id)
+          end
+          worn[slot] = s ~= nil and { score = s, parts = p, link = link, stats = stats, group = group, speed = speed }
+            or false
         end
       end
     end
@@ -762,8 +825,14 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
   -- score (Score, its DPS in the hand's DpsFactor), its parts, and what it gains over b. With weights
   -- set from the model, that gain is K times the DPS it adds (swapDps) and what the stats the model
   -- does not count add at their weights; otherwise its score less b's. For Build and the tooltip.
-  local function over(stats, group, equipLoc, speed, b)
+  -- flb: its score is Forever Leveling BiS's for `link` (an item string or a link, `id` its item),
+  -- nil while that loads or fails.
+  local function over(stats, group, equipLoc, speed, b, link, id)
     local s, p = Score(stats, weights, DpsFactor(class, group, speedIn(group, speed)))
+    if flb then
+      s = flbScore(link, group == "OFFHAND" and OFFHAND_WEAPON[equipLoc], id)
+      if s == nil then return nil end
+    end
     if not rest then return s, p, s - b.score end
     local gain = model.K * swapDps(model, stats, group, speed, equipLoc, offOf(b))
     return s, p, gain + (Score(stats, rest)) - b.restScore
@@ -948,13 +1017,21 @@ end
 --   waiting      { [group] = true } for each group with a piece to weigh that a worn piece's
 --                unanswered stats left unweighed; the group is not in slots until a later build
 --                reads it. Its ids are among loadingIds. Absent when none.
+--   flbFailed    opts.flb, and Forever Leveling BiS answered a piece with no score: weigh again
+--                without it. Absent otherwise.
+--
+-- opts.flb: weigh by Forever Leveling BiS (driver.score(link, offHand): its ScoreItem, an item
+-- string read as its full link), weights only saying which stats each choice lists. A piece it
+-- still loads waits as one whose stats have not answered.
 function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
   local out = { slots = {}, loading = 0 }
   if type(weights) ~= "table" or next(weights) == nil then out.noWeights = true; return out end
   if type(gear) ~= "table" or type(gear.items) ~= "table" then out.noScan = true; return out end
   if type(gear.v) == "number" and gear.v < 2 then out.stale = true end
   local style = type(opts) == "table" and opts.style or nil
-  local model = type(opts) == "table" and opts.model or nil
+  -- opts.flb: weighed by Forever Leveling BiS's scores (newBench), never with the DPS model.
+  local flb = type(opts) == "table" and opts.flb == true and type(driver.score) == "function"
+  local model = not flb and type(opts) == "table" and opts.model or nil
   local level = tonumber(driver.level()) or 1
   local class = driver.classFile()
   local loading = {}
@@ -962,7 +1039,7 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
   -- A weapon's speed, only where it changes the score: the main hand of a class with an
   -- ABILITY_EVERY, under weights that count DPS. Never on the count-only path. nil: not read (the
   -- worn main hand's at REF_SPEED, a candidate at the worn one's).
-  local readSpeed = not skipUsable and C.ABILITY_EVERY[class] ~= nil and type(driver.speed) == "function"
+  local readSpeed = not skipUsable and not flb and C.ABILITY_EVERY[class] ~= nil and type(driver.speed) == "function"
     and type(weights.DPS) == "number" and weights.DPS ~= 0
   -- Per item, never per version: a random suffix changes a weapon's stats and damage, not its
   -- speed. driver.speed(itemID, false) is what the driver already knows, never a tooltip read;
@@ -991,7 +1068,7 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
   -- speed comes first among the build's reads: every main-hand candidate is weighed against it.
   -- opts.model: the character's DPS model (ModelFor), for each choice's `dps`.
   local bench = newBench(driver, weights, class, level, style, function(id) return speedOfItem(id, true) end,
-    loading, model)
+    loading, model, flb)
   local wornAt, base, wanted, beats, dpsOver = bench.wornAt, bench.base, bench.wanted, bench.beats, bench.dps
   local over = bench.over
 
@@ -1024,7 +1101,8 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
       waiting[group] = true
       return
     end
-    local score, parts, raw = over(stats, group, equipLoc, speed, b)
+    local score, parts, raw = over(stats, group, equipLoc, speed, b, str, itemID)
+    if score == nil then return end
     local gain = beats(score, b, raw)
     if gain then
       byGroup[group] = byGroup[group] or {}
@@ -1265,6 +1343,8 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
   end
   if speedPending > 0 then out.speedPending = speedPending end
   if next(waiting) ~= nil then out.waiting = waiting end
+  -- Forever Leveling BiS answered something else than a score: the caller weighs by GoldCap's.
+  if bench.failed then out.flbFailed = true end
   return out
 end
 
@@ -1429,7 +1509,8 @@ end
 -- The client, for Build. Every read guarded: a missing API reads as "not answered", never an error.
 local function realDriver(getStats)
   local item = _G.C_Item or {}
-  return {
+  local d
+  d = {
     level = playerLevel,
     classFile = classFile,
     equipped = function(slot)
@@ -1546,7 +1627,35 @@ local function realDriver(getStats)
       keptChar = { level = playerLevel(), out = out }
       return out
     end,
+    -- Forever Leveling BiS's ScoreItem for an item string or a link, by its full link (info): its
+    -- score, and true while the client or the addon still loads the item. nil alone when there is
+    -- no such call or it errors.
+    score = function(s, offHand)
+      local api = _G.ForeverLevelingBiS_API
+      if type(api) ~= "table" or type(api.ScoreItem) ~= "function" then return nil end
+      local minLevel, link = d.info(s)
+      if minLevel == nil or type(link) ~= "string" then return nil, true end
+      local ok, v, wait = pcall(api.ScoreItem, link, offHand == true)
+      if not ok then return nil end
+      return v, wait == true
+    end,
   }
+  return d
+end
+
+-- Forever Leveling BiS's OnChanged, joined once (its spec, level, weights or worn gear changed):
+-- the HERO tab weighs again a moment later while it weighs by it, through the tab's own single
+-- repaint (GC.Hero.OnChange), never inside a build.
+local flbHooked = false
+local function hookFlb()
+  if flbHooked then return end
+  local api = _G.ForeverLevelingBiS_API
+  if type(api) ~= "table" or type(api.OnChanged) ~= "function" then return end
+  flbHooked = pcall(api.OnChanged, function()
+    local hero, scan = GC.Hero, GC.ForeverScan
+    if not (hero and hero.OnChange and scan and scan.Prefs) then return end
+    if GC.ForeverUpgrades.WeightSource(scan.Prefs()) == "flbis" then hero.OnChange() end
+  end)
 end
 
 -- How a rogue uses its main hand (StyleFor), from the weapon it wears there unless it chose.
@@ -1563,20 +1672,44 @@ end
 -- player chose one; nil for every other class. r.model: the character's DPS model (ModelFor), or nil;
 -- its worn main hand's speed read once off the count-only path. Read before a scan is there too:
 -- with none, the weights panel still shows and saves the weights in force (review, 14.11).
+--
+-- r.source: "flbis" when Forever Leveling BiS weighed it (WeightSource; GoldCap's own weights
+-- then change nothing), else "goldcap", also for a build it failed (Build's flbFailed), weighed
+-- again by GoldCap's. r.flbSpec: its spec while it can weigh, whichever source is in force.
 function GC.ForeverUpgrades.Current(skipUsable)
   if not enabled() then return nil end
+  hookFlb()
+  local U = GC.ForeverUpgrades
   local gear, fold = GC.ForeverScan.Gear()
   local getStats = statsCall()
   local class, prefs = classFile(), GC.ForeverScan.Prefs()
   local driver = getStats and realDriver(getStats) or nil
-  local model = driver and GC.ForeverUpgrades.ModelFor(driver, class, not skipUsable) or nil
-  if not gear then return { slots = {}, loading = 0, noScan = true, model = model } end
-  if not driver then return { slots = {}, loading = 0, noStats = true } end
-  local weights = GC.ForeverUpgrades.WeightsFor(prefs, class, model)
-  local style = wornStyle(driver, prefs, class)
-  local r = GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable,
-    { style = style, model = model, share = GC.ForeverUpgrades.Share(prefs) })
-  r.at, r.weights, r.style, r.model = fold.at, weights, style, model
+  local source, spec = U.WeightSource(prefs)
+  local r
+  if source == "flbis" and gear and driver then
+    -- GoldCap's defaults name the stats each choice lists, never the player's own weights.
+    local weights, style = U.WeightsFor(nil, class), wornStyle(driver, prefs, class)
+    r = U.Build(gear, driver, weights, skipUsable, { style = style, share = U.Share(prefs), flb = true })
+    if r.flbFailed then
+      r, source = nil, "goldcap"
+    else
+      r.at, r.weights, r.style = fold.at, weights, style
+    end
+  end
+  if not r then
+    local model = driver and source ~= "flbis" and U.ModelFor(driver, class, not skipUsable) or nil
+    if not gear then
+      r = { slots = {}, loading = 0, noScan = true, model = model }
+    elseif not driver then
+      r = { slots = {}, loading = 0, noStats = true }
+    else
+      local weights = U.WeightsFor(prefs, class, model)
+      local style = wornStyle(driver, prefs, class)
+      r = U.Build(gear, driver, weights, skipUsable, { style = style, model = model, share = U.Share(prefs) })
+      r.at, r.weights, r.style, r.model = fold.at, weights, style, model
+    end
+  end
+  r.source, r.flbSpec = source, spec
   return r
 end
 
@@ -1605,7 +1738,10 @@ end
 -- No tooltip read inside a tooltip: usable is ClassAllows alone, and a weapon's speed is one the
 -- driver already keeps from Build's reads; one not kept is the worn main hand's, as in Build.
 -- driver, weights, opts: as Build's, for a spec; with no driver, the client's and the character's
--- own, and only on WoW: Forever.
+-- own, and only on WoW: Forever. By Forever Leveling BiS when HERO weighs by it (opts.flb, as in
+-- Build): its score decides, and a piece whose listed stats do not change says by how much of it.
+-- Second return value: true when Forever Leveling BiS failed it, and the client's own call says
+-- again by GoldCap's weights.
 function GC.ForeverUpgrades.TooltipVerdict(link, driver, weights, opts)
   local client = driver == nil
   if client then
@@ -1621,12 +1757,18 @@ function GC.ForeverUpgrades.TooltipVerdict(link, driver, weights, opts)
   if not groups[1] then return nil end
   -- It runs on every item tooltip: the character's weights only once the item is gear.
   if client then
-    local class, prefs = classFile(), GC.ForeverScan.Prefs()
-    local model = GC.ForeverUpgrades.ModelFor(driver, class, false)
-    weights = GC.ForeverUpgrades.WeightsFor(prefs, class, model)
-    opts = { style = wornStyle(driver, prefs, class), model = model }
+    local U, class, prefs = GC.ForeverUpgrades, classFile(), GC.ForeverScan.Prefs()
+    local style = wornStyle(driver, prefs, class)
+    if U.WeightSource(prefs) == "flbis" then
+      local lines, failed = U.TooltipVerdict(link, driver, U.WeightsFor(nil, class), { style = style, flb = true })
+      if not failed then return lines end
+    end
+    local model = U.ModelFor(driver, class, false)
+    weights = U.WeightsFor(prefs, class, model)
+    opts = { style = style, model = model }
   end
   if type(weights) ~= "table" or next(weights) == nil then return nil end
+  local flb = type(opts) == "table" and opts.flb == true and type(driver.score) == "function"
   local level, class = tonumber(driver.level()) or 1, driver.classFile()
   local minLevel = driver.info(link)
   if minLevel == nil then return nil end
@@ -1651,7 +1793,7 @@ function GC.ForeverUpgrades.TooltipVerdict(link, driver, weights, opts)
   -- worn one's not kept neither counts. A worn 1.50 dagger kept (about 0.92) against REF_SPEED
   -- (1) would call an equal weapon an upgrade.
   local mine, theirs
-  if C.ABILITY_EVERY[class] and type(driver.speed) == "function" and type(weights.DPS) == "number"
+  if not flb and C.ABILITY_EVERY[class] and type(driver.speed) == "function" and type(weights.DPS) == "number"
       and weights.DPS ~= 0 then
     local function kept(id)
       local v = id and driver.speed(id, false) or nil
@@ -1664,23 +1806,24 @@ function GC.ForeverUpgrades.TooltipVerdict(link, driver, weights, opts)
 
   local Score = GC.ForeverUpgrades.Score
   local style = type(opts) == "table" and opts.style or nil
-  local model = type(opts) == "table" and opts.model or nil
-  local bench = newBench(driver, weights, class, level, style, function() return theirs end, {}, model)
+  local model = not flb and type(opts) == "table" and opts.model or nil
+  local bench = newBench(driver, weights, class, level, style, function() return theirs end, {}, model, flb)
   local best, goes = nil, false
   for _, g in ipairs(groups) do
     if bench.wanted(g, equipLoc, classID, subclassID) then
       goes = true
       local b = bench.base(g, equipLoc)
       if b then
-        local score, parts, raw = bench.over(stats, g, equipLoc, g == "MAINHAND" and mine or nil, b)
-        local gain = bench.beats(score, b, raw)
+        local score, parts, raw = bench.over(stats, g, equipLoc, g == "MAINHAND" and mine or nil, b, link, itemID)
+        local gain = score ~= nil and bench.beats(score, b, raw) or nil
         if gain and (best == nil or gain > best.gain) then best = { gain = gain, group = g, base = b, parts = parts } end
       end
     end
   end
+  if bench.failed then return nil, true end
   if not goes then return nil end
   local _, parts = Score(stats, weights)
-  if next(parts) == nil then
+  if not flb and next(parts) == nil then
     local name = type(driver.className) == "function" and driver.className() or class
     if type(name) ~= "string" then return nil end
     return { { kind = "verdict", tone = "dim",
@@ -1723,7 +1866,10 @@ function GC.ForeverUpgrades.TooltipVerdict(link, driver, weights, opts)
     if rest ~= "" then what = what .. ", " .. rest end
   else
     what = said(diff)
-    if what == "" then
+    if what == "" and flb then
+      -- Forever Leveling BiS counts what the stats here leave out (crit, hit, a weapon's speed).
+      what = GC.L["%s Forever Leveling BiS score"]:format(("%+.1f"):format(best.gain))
+    elseif what == "" then
       -- Nothing changes but the swing: the same stats at a slower speed, both speeds kept (above).
       if not (mine and theirs and type(_G.SPEED) == "string" and _G.SPEED ~= "") then return nil end
       what = ("%+.2f %s"):format(mine - theirs, _G.SPEED)

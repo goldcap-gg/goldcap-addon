@@ -17,7 +17,8 @@ describe("HERO tab", function()
     "GetCoinTextureString", "ChatFrame_OpenChat", "InCombatLockdown", "ITEM_MOD_STRENGTH_SHORT",
     "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT", "ITEM_MOD_DAMAGE_PER_SECOND_SHORT", "RESISTANCE0_NAME",
     "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND", "INVTYPE_CHEST", "INVTYPE_HEAD", "INVTYPE_FINGER",
-    "ITEM_QUALITY_COLORS", "GetInventoryItemLink", "GetInventoryItemID", "time", "RED_FONT_COLOR" }
+    "ITEM_QUALITY_COLORS", "GetInventoryItemLink", "GetInventoryItemID", "time", "RED_FONT_COLOR", "MenuUtil",
+    "ForeverLevelingBiS_API" }
   local NOW = 1800000000
   local CLUB, WATCH, BRUISER, TUNIC, HATCHET, VEST = 2130, 15210, 2131, 2316, 2134, 2317
   -- The paper doll's slots in the client's own order (Forever's Camelot/PaperDollFrame.xml).
@@ -690,6 +691,66 @@ describe("HERO tab", function()
     assert.equal(20, prefs.heroShare)
     assert.is_true(m.isSelected(20))
     assert.equal("20%", textOf(bar().share.text))
+  end)
+
+  -- Discord, 30.11: with Forever Leveling BiS there, the weights panel says where the weights come
+  -- from, and while it weighs, its line stands in for the stats. Its API as the README (v4) has it,
+  -- the members the tab reaches: GetSpec and ScoreItem, for WeightSource.
+  local function flbThere()
+    _G.ForeverLevelingBiS_API = { version = 4, GetSpec = function() return "beastmastery", "twohand", "HUNTER" end,
+      ScoreItem = function() return 1, false end }
+  end
+
+  it("says Forever Leveling BiS sets the weights while it weighs, and switches to GoldCap's", function()
+    flbThere()
+    result.source, result.flbSpec = "flbis", "beastmastery"
+    H.Show()
+    press(top().weights)
+    local p = panel("weights")
+    assert.is_true(shown(p.source))
+    assert.equal("Stat weights: Forever Leveling BiS", textOf(p.source.text))
+    assert.is_true(shown(p.flb))
+    assert.equal("Forever Leveling BiS sets the weights for your spec, Beast Mastery, and your level."
+      .. " Change the spec or its weights there: /bis", textOf(p.flb))
+    assert.same({}, (statsShown(p)))
+    assert.is_false(shown(p.derived))
+    -- No MenuUtil here: a press switches to the other and weighs again.
+    local before = builds
+    press(p.source)
+    assert.equal("goldcap", prefs.heroWeights)
+    assert.is_true(builds > before)
+    result.source = "goldcap"
+    H.RefreshIfShown(true)
+    assert.equal("Stat weights: GoldCap", textOf(p.source.text))
+    assert.is_false(shown(p.flb))
+    assert.same({ "AGI", "DPS", "STR", "STA", "ARMOR", "AP" }, (statsShown(p)))
+    press(p.source)
+    assert.is_nil(prefs.heroWeights)
+    -- Without it, no button.
+    result.flbSpec = nil
+    H.RefreshIfShown(true)
+    assert.is_false(shown(p.source))
+  end)
+
+  it("offers both sources in the game's own radio menu, the one in force ticked", function()
+    flbThere()
+    local menus = {}
+    _G.MenuUtil = { CreateRadioContextMenu = function(owner, isSelected, setSelected, ...)
+      menus[#menus + 1] = { owner = owner, isSelected = isSelected, setSelected = setSelected, entries = { ... } }
+    end }
+    result.source, result.flbSpec = "flbis", "fury"
+    H.Show()
+    press(top().weights)
+    local p = panel("weights")
+    press(p.source)
+    local m = menus[1]
+    assert.equal(p.source, m.owner)
+    assert.same({ { "Forever Leveling BiS", "flbis" }, { "GoldCap", "goldcap" } }, m.entries)
+    assert.is_true(m.isSelected("flbis"))
+    assert.is_false(m.isSelected("goldcap"))
+    m.setSelected("goldcap")
+    assert.equal("goldcap", prefs.heroWeights)
+    assert.is_true(m.isSelected("goldcap"))
   end)
 
   it("makes a new Upgrades list when the remembered one is gone", function()

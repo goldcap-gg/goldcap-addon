@@ -2007,6 +2007,142 @@ describe("ForeverUpgrades", function()
     assert.is_true(U.ClassAllows("ROGUE", 2, 0, 10))
     assert.is_false(U.ClassAllows("ROGUE", 2, 1, 60))
   end)
+
+  -- Discord, 30.11: HERO weighs by Forever Leveling BiS when it is there (opts.flb). The driver's
+  -- score is its ScoreItem: scores[s] a number, or { main, off } for a weapon scored in either
+  -- hand; LOADING while it loads. asked: each call, its item and whether it asked for the off hand.
+  describe("by Forever Leveling BiS's scores", function()
+    local scores, asked
+    local LOADING = {}
+    local function flbDrv(over)
+      local d = drv(over)
+      d.score = function(s, offHand)
+        asked[#asked + 1] = { s, offHand }
+        local v = scores[s]
+        if v == LOADING then return nil, true end
+        if type(v) == "table" then v = offHand and v.off or v.main end
+        return v, false
+      end
+      return d
+    end
+    local FLB = { flb = true }
+    before_each(function() scores, asked = {}, {} end)
+    local function offAsked(s)
+      for _, a in ipairs(asked) do if a[1] == s then return a[2] end end
+      return nil
+    end
+
+    it("picks by its scores, never by the weights, and lists the stats as before", function()
+      for _, id in ipairs({ 101, 102 }) do items[id] = { loc = "INVTYPE_HEAD", class = 4, sub = 2 } end
+      worn[1] = "item:900"
+      statsOf = { ["item:900"] = STR(5), ["item:101"] = STR(9), ["item:102"] = STR(6) }
+      -- GoldCap's weights would take 101; Forever Leveling BiS scores 102 higher (its crit, say).
+      scores = { ["item:900"] = 20, ["item:101"] = 20.5, ["item:102"] = 30 }
+      local g = gear({ [101] = "100:0:0", [102] = "200:0:0" })
+      local r = U.Build(g, flbDrv(), W, false, FLB)
+      local best = bestIn(r, "HEAD")
+      assert.equal(102, best.itemID)
+      assert.equal(10, best.gain)
+      assert.same({ ITEM_MOD_STRENGTH_SHORT = 1 }, best.diffs)
+      assert.is_nil(best.dps)
+      assert.is_nil(r.flbFailed)
+      -- 20.5 over 20 is short of 5% of the worn score: no choice at all.
+      assert.same({}, r.slots[1].alts)
+      -- Other weights change nothing the scores decide.
+      local again = U.Build(g, flbDrv(), { STA = 50, STR = 0.1 }, false, FLB)
+      assert.equal(102, bestIn(again, "HEAD").itemID)
+      assert.equal(10, bestIn(again, "HEAD").gain)
+    end)
+
+    it("weighs a two-hander against both hands, each weapon scored for its hand", function()
+      local ONE, TWO = { loc = "INVTYPE_WEAPON", class = 2, sub = 7 }, { loc = "INVTYPE_2HWEAPON", class = 2, sub = 8 }
+      items[501], items[502], items[503], items[504] = ONE, ONE, TWO, ONE
+      worn[16], worn[17] = "item:501", "item:502"
+      statsOf = { ["item:501"] = STR(1), ["item:502"] = STR(1), ["item:503"] = STR(3), ["item:504"] = STR(2) }
+      scores = { ["item:501"] = { main = 10, off = 99 }, ["item:502"] = { main = 99, off = 6 }, ["item:503"] = 20,
+        ["item:504"] = { main = 12, off = 7 } }
+      local g = gear({ [503] = "500:0:0", [504] = "300:0:0" })
+      local r = U.Build(g, flbDrv(), W, false, FLB)
+      assert.is_false(offAsked("item:501"))
+      assert.is_true(offAsked("item:502"))
+      assert.equal(503, bestIn(r, "MAINHAND").itemID)
+      assert.equal(4, bestIn(r, "MAINHAND").gain)                    -- 20 over 10 and 6
+      assert.equal(504, bestIn(r, "OFFHAND").itemID)
+      assert.equal(1, bestIn(r, "OFFHAND").gain)                     -- 7 over 6, as an off hand
+      -- A two-hander short of the pair loses to the one-hander for the main hand.
+      scores["item:503"] = 15
+      r = U.Build(g, flbDrv(), W, false, FLB)
+      assert.equal(504, bestIn(r, "MAINHAND").itemID)
+      assert.equal(2, bestIn(r, "MAINHAND").gain)
+    end)
+
+    it("waits for a piece it still loads, a candidate or the one worn, as for stats not loaded", function()
+      for _, id in ipairs({ 101, 102 }) do items[id] = { loc = "INVTYPE_HEAD", class = 4, sub = 2 } end
+      items[201] = { loc = "INVTYPE_HAND", class = 4, sub = 2 }
+      worn[1], worn[10] = "item:900", "item:901"
+      statsOf = { ["item:900"] = STR(1), ["item:901"] = STR(1), ["item:101"] = STR(2), ["item:102"] = STR(3),
+        ["item:201"] = STR(2) }
+      scores = { ["item:900"] = 10, ["item:901"] = LOADING, ["item:101"] = 20, ["item:102"] = LOADING,
+        ["item:201"] = 20 }
+      local r = U.Build(gear({ [101] = "1:0:0", [102] = "1:0:0", [201] = "1:0:0" }), flbDrv(), W, false, FLB)
+      assert.equal(101, bestIn(r, "HEAD").itemID)
+      assert.is_nil(bestIn(r, "HANDS"))
+      assert.same({ HANDS = true }, r.waiting)
+      assert.is_true(r.loadingIds[102])
+      assert.is_true(r.loadingIds[901])
+      assert.equal(2, r.loading)
+      table.sort(requested)
+      assert.same({ 102, 901 }, requested)
+      assert.is_nil(r.flbFailed)
+      -- Loaded: it is weighed like any other.
+      scores["item:102"], scores["item:901"] = 30, 10
+      r = U.Build(gear({ [101] = "1:0:0", [102] = "1:0:0", [201] = "1:0:0" }), flbDrv(), W, false, FLB)
+      assert.equal(102, bestIn(r, "HEAD").itemID)
+      assert.equal(201, bestIn(r, "HANDS").itemID)
+      assert.equal(0, r.loading)
+    end)
+
+    it("says it failed on an answer that is not a score", function()
+      items[101] = { loc = "INVTYPE_HEAD", class = 4, sub = 2 }
+      statsOf = { ["item:101"] = STR(2) }
+      for _, bad in ipairs({ "12", 0 / 0, math.huge }) do
+        scores = { ["item:101"] = bad }
+        assert.is_true(U.Build(gear({ [101] = "1:0:0" }), flbDrv(), W, false, FLB).flbFailed)
+      end
+      scores = {}
+      assert.is_true(U.Build(gear({ [101] = "1:0:0" }), flbDrv(), W, false, FLB).flbFailed)
+      -- Without opts.flb, or a driver with no score, the weights weigh as before.
+      assert.equal(101, bestIn(U.Build(gear({ [101] = "1:0:0" }), drv(), W, false, FLB), "HEAD").itemID)
+      assert.equal(101, bestIn(U.Build(gear({ [101] = "1:0:0" }), flbDrv(), W), "HEAD").itemID)
+    end)
+
+    it("decides the tooltip's upgrade line, and gives its score when no stat listed changes", function()
+      local HEAD = { loc = "INVTYPE_HEAD", class = 4, sub = 2 }
+      items[101], items[900] = HEAD, HEAD
+      local old, new = "|Hitem:900|h[Old Cap]|h", "|Hitem:101|h[Iron Cap]|h"
+      worn[1] = old
+      statsOf[old], statsOf[new] = STR(5), STR(5)
+      local was = _G.ITEM_MOD_STRENGTH_SHORT
+      _G.ITEM_MOD_STRENGTH_SHORT = "Strength"
+      finally(function() _G.ITEM_MOD_STRENGTH_SHORT = was end)
+      scores = { [old] = 20, [new] = 32.5 }
+      local d = flbDrv()
+      d.usable = function() error("a tooltip read inside a tooltip") end
+      assert.same({ { kind = "verdict", tone = "good", text = "Upgrade: +12.5 Forever Leveling BiS score over your Old Cap" } },
+        U.TooltipVerdict(new, d, W, FLB))
+      statsOf[new] = STR(7)
+      assert.same({ { kind = "verdict", tone = "good", text = "Upgrade: +2 Strength over your Old Cap" } },
+        U.TooltipVerdict(new, d, W, FLB))
+      -- Its score says no: no line, whatever the weights would say.
+      scores[new] = 20.5
+      assert.is_nil(U.TooltipVerdict(new, d, W, FLB))
+      -- Failed: nothing, and the second value says so.
+      scores[new] = "x"
+      local lines, failed = U.TooltipVerdict(new, d, W, FLB)
+      assert.is_nil(lines)
+      assert.is_true(failed)
+    end)
+  end)
 end)
 
 describe("ForeverUpgrades in the client", function()
@@ -2016,7 +2152,7 @@ describe("ForeverUpgrades in the client", function()
   local CHAR_KEYS = { "GetCritChance", "UnitAttackPower", "UnitRangedAttackPower", "UnitStat", "GetAttackPowerForStat",
     "GetRangedAttackPowerForStat", "GetCritChanceFromStat", "issecretvalue" }
   local KEYS = { "C_Item", "UnitLevel", "UnitClass", "GetInventoryItemLink", "C_TooltipInfo", "GetItemStats",
-    "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_STAMINA_SHORT", "GetMoney", "SPEED" }
+    "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_STAMINA_SHORT", "GetMoney", "SPEED", "ForeverLevelingBiS_API" }
   for _, k in ipairs(CHAR_KEYS) do KEYS[#KEYS + 1] = k end
 
   local function init(interface)
@@ -2463,6 +2599,133 @@ describe("ForeverUpgrades in the client", function()
     GC.ForeverUpgrades.SlashWeights("")
     assert.equal("No stat weights for your class yet. Set them like this: /gc weights STR 1 STA 0.5", printed[1])
     assert.is_true(GC.ForeverUpgrades.Current().noWeights)
+  end)
+
+  -- Forever Leveling BiS's public table, only as its README (version 4) describes it: what HERO
+  -- calls answers as there. scored: each ScoreItem call, its link and offHand; onChanged: each
+  -- function handed to OnChanged.
+  describe("with Forever Leveling BiS", function()
+    local scored, onChanged
+    local function installFlb(over)
+      scored, onChanged = {}, {}
+      local api = {
+        version = 4,
+        UPGRADE_GAIN = 0.05,
+        GetSpec = function() return "fury", "dualwield", "WARRIOR" end,
+        ScoreItem = function(link, offHand)
+          scored[#scored + 1] = { link, offHand }
+          return 12, false
+        end,
+        OnChanged = function(fn) onChanged[#onChanged + 1] = fn end,
+      }
+      for k, v in pairs(over or {}) do api[k] = v end
+      _G.ForeverLevelingBiS_API = api
+    end
+    local LINK = "|Hitem:101|h[Cap]|h"
+    before_each(function() _G.ForeverLevelingBiS_API = nil end)
+
+    it("weighs by its score of the piece's full link, whatever GoldCap's weights say", function()
+      init(16001)
+      installFlb()
+      db.forever = { weights = { WARRIOR = { STA = 1 } } }        -- by these, the cap is worth nothing
+      local r = GC.ForeverUpgrades.Current()
+      assert.equal("flbis", r.source)
+      assert.equal("fury", r.flbSpec)
+      assert.equal(1, #r.slots)
+      assert.equal(101, r.slots[1].best.itemID)
+      assert.equal(12, r.slots[1].best.gain)
+      assert.same({ ITEM_MOD_STRENGTH_SHORT = 8 }, r.slots[1].best.diffs)
+      assert.same({ LINK, false }, scored[1])
+      -- The tooltip says the same.
+      assert.same({ { kind = "verdict", tone = "good", text = "Upgrade: +8 Strength, nothing worn there" } },
+        GC.ForeverUpgrades.TooltipVerdict(LINK))
+    end)
+
+    it("keeps the player's choice of GoldCap's weights, and goes back to Forever Leveling BiS", function()
+      init(16001)
+      installFlb()
+      local prefs = GC.ForeverScan.Prefs()
+      GC.ForeverUpgrades.SetWeightSource(prefs, "goldcap")
+      assert.equal("goldcap", db.forever.heroWeights)
+      local r = GC.ForeverUpgrades.Current()
+      assert.equal("goldcap", r.source)
+      assert.equal("fury", r.flbSpec)                              -- still there to switch back to
+      assert.equal(8, r.slots[1].best.gain)                         -- STR 1 x 8
+      assert.same({}, scored)
+      GC.ForeverUpgrades.SetWeightSource(prefs, "flbis")
+      assert.is_nil(db.forever.heroWeights)
+      assert.equal("flbis", GC.ForeverUpgrades.Current().source)
+      -- Without it, GoldCap's whatever was chosen.
+      _G.ForeverLevelingBiS_API = nil
+      assert.equal("goldcap", (GC.ForeverUpgrades.WeightSource(prefs)))
+      assert.equal("goldcap", (GC.ForeverUpgrades.WeightSource(nil)))
+    end)
+
+    it("weighs by GoldCap's own without it, before version 2, with no spec, and when it fails", function()
+      init(16001)
+      local function goldcap(flbSpec)
+        local r = GC.ForeverUpgrades.Current()
+        assert.equal("goldcap", r.source)
+        assert.equal(flbSpec, r.flbSpec)
+        assert.equal(8, r.slots[1].best.gain)
+        assert.same({ { kind = "verdict", tone = "good", text = "Upgrade: +8 Strength, nothing worn there" } },
+          GC.ForeverUpgrades.TooltipVerdict(LINK))
+      end
+      goldcap(nil)
+      installFlb({ version = 1 })
+      goldcap(nil)
+      installFlb()
+      _G.ForeverLevelingBiS_API.version = nil                       -- version 1, as the README reads it
+      goldcap(nil)
+      installFlb({ GetSpec = function() return nil end })
+      goldcap(nil)
+      installFlb({ GetSpec = function() error("not yet") end })
+      goldcap(nil)
+      installFlb({ ScoreItem = function() error("boom") end })
+      goldcap("fury")
+      installFlb({ ScoreItem = function() return "lots", false end })
+      goldcap("fury")
+      installFlb({ ScoreItem = function() return nil, false end })
+      goldcap("fury")
+    end)
+
+    it("waits for a piece it still loads, and asks the client for it", function()
+      init(16001)
+      local loads = {}
+      _G.C_Item.RequestLoadItemDataByID = function(id) loads[#loads + 1] = id end
+      installFlb({ ScoreItem = function() return nil, true end })
+      local r = GC.ForeverUpgrades.Current()
+      assert.equal("flbis", r.source)
+      assert.same({}, r.slots)
+      assert.equal(1, r.loading)
+      assert.is_true(r.loadingIds[101])
+      assert.same({ 101 }, loads)
+      assert.is_nil(GC.ForeverUpgrades.TooltipVerdict(LINK))
+    end)
+
+    it("joins OnChanged once, and repaints HERO a moment later only while it weighs", function()
+      init(16001)
+      installFlb()
+      local repaints = 0
+      GC.Hero = { OnChange = function() repaints = repaints + 1 end }
+      GC.ForeverUpgrades.Current()
+      GC.ForeverUpgrades.Current()
+      assert.equal(1, #onChanged)
+      onChanged[1]()
+      assert.equal(1, repaints)
+      GC.ForeverUpgrades.SetWeightSource(GC.ForeverScan.Prefs(), "goldcap")
+      onChanged[1]()
+      assert.equal(1, repaints)
+    end)
+
+    it("joins OnChanged again on a later build when it failed the first time", function()
+      init(16001)
+      local tries = 0
+      installFlb({ OnChanged = function() tries = tries + 1; error("not now") end })
+      GC.ForeverUpgrades.Current()
+      GC.ForeverUpgrades.Current()
+      assert.equal(2, tries)
+    end)
   end)
 
   it("does nothing on retail", function()

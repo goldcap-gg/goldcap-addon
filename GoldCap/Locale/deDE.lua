@@ -2337,4 +2337,8 @@ GC.Locales.deDE = {
     "Im Auktionshaus passt noch nichts zu %d%% deines Goldes.",
   ["Best for %d%% of my gold"] = "Das Beste für %d%% meines Goldes",
   ["Best for %d%% of my gold (%d)"] = "Das Beste für %d%% meines Goldes (%d)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Forever Leveling BiS legt die Wertgewichte für deine Spezialisierung, %s, und deine Stufe fest. Spezialisierung und Gewichte änderst du dort: /bis",
+  ["%s Forever Leveling BiS score"] = "%s Wertung in Forever Leveling BiS",
 }

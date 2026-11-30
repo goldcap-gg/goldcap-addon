@@ -2330,4 +2330,8 @@ GC.Locales.itIT = {
     "Alla casa d'aste non c'è ancora niente alla portata del %d%% del tuo oro.",
   ["Best for %d%% of my gold"] = "Il meglio per il %d%% del mio oro",
   ["Best for %d%% of my gold (%d)"] = "Il meglio per il %d%% del mio oro (%d)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Forever Leveling BiS imposta i pesi delle statistiche per la tua specializzazione, %s, e il tuo livello. Cambia la specializzazione o i suoi pesi lì: /bis",
+  ["%s Forever Leveling BiS score"] = "%s di punteggio in Forever Leveling BiS",
 }
