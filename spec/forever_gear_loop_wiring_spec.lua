@@ -96,6 +96,8 @@ describe("Forever gear loop wiring", function()
       _BrowseOwned = function() return state.owned end,
       _NamingBusy = function() return state.naming end,
       IsPurchaseQuiet = function() return state.quiet or state.window == true end,
+      -- The window's own search, or a purchase, under way.
+      _QuietZoneOpen = function() return state.zone == true end,
       _IsOrphanAnswer = function() return false end,
       _CheckNow = function(deal) checked[#checked + 1] = deal; return true end,
       OnForeverFold = function() state.repaints = (state.repaints or 0) + 1 end,
@@ -107,7 +109,11 @@ describe("Forever gear loop wiring", function()
       _GearBrowse = function() return false end,
     }
     S = GC.Sniper
-    S.OnThrottleReady = function() return turn() end
+    -- The arbiter: the gear loop's page while the buy window holds it, ahead of its purchase hold.
+    S.OnThrottleReady = function()
+      if S._GearWindowPage() then return true end
+      return turn()
+    end
     helper.loadModule("UI/DealSound.lua", GC)
     helper.loadModule("UI/SniperGearLoop_Camelot.lua", GC)
     state.onEvent(nil, "AUCTION_HOUSE_SHOW")
@@ -321,15 +327,16 @@ describe("Forever gear loop wiring", function()
       answer({ row(2, 5, 0, 10, 1) })
     end
 
-    it("holds the class being read, and the next page continues it once the window closes", function()
+    it("holds the class while a purchase is under way, and the next page continues it after", function()
       midClass()
-      state.window = true
+      state.window, state.zone = true, true
       advance(0.25)
       advance(10)
-      assert.is_false(turn())
-      assert.equal(2, #sent)                     -- nothing asked while it is up
+      assert.is_false(S.OnThrottleReady())
+      assert.equal(2, #sent)                     -- nothing asked while the purchase is out
       assert.equal(1, S._gear.classAt)
-      state.window = false
+      assert.is_false(S._GearWindowPaging())
+      state.window, state.zone = false, false
       advance(1)
       assert.equal(3, #sent)
       assert.is_true(isMore(sent[3]))            -- the same list goes on, not weapons from the start
@@ -338,12 +345,34 @@ describe("Forever gear loop wiring", function()
       assert.equal(4, classOf(sent[4]))          -- then armor, as before
     end)
 
-    it("takes the client's own refresh after a purchase as no page", function()
+    it("reads the class on a page at a time while it is up, and leaves the next class and the Checks for after", function()
       midClass()
       state.window = true
+      advance(1)
+      assert.is_true(isMore(sent[3]))            -- the window's page
+      assert.is_true(S._GearWindowPaging())      -- DEALS' readout reads it as at work
+      answer({ row(3021, 20, 0, 2200, 1) })      -- a find, under the vendor price
+      assert.is_not_nil(GC.ForeverDeals.LiveRow(3021))
+      advance(1)
+      assert.is_true(isMore(sent[4]))            -- the next page, not the find's Check
+      assert.equal(0, #checked)
+      answer({}, true)                           -- weapons read whole
+      advance(5)
+      assert.equal(4, #sent)                     -- armor waits for the window
+      assert.equal(0, #checked)
+      state.window = false
+      advance(0.75)                              -- the find's Check goes, then armor
+      assert.equal(3021, checked[1] and checked[1].itemID)
+      advance(0.75)
+      assert.equal(4, classOf(sent[#sent]))
+    end)
+
+    it("takes the client's own refresh after a purchase as no page", function()
+      midClass()
+      state.window, state.zone = true, true
       advance(0.25)
       assert.is_true(S._GearBrowse())            -- AUCTION_HOUSE_BROWSE_RESULTS_UPDATED, nothing asked
-      state.window = false
+      state.window, state.zone = false, false
       advance(1)
       assert.equal(3, #sent)
       assert.is_true(isMore(sent[3]))
@@ -377,10 +406,10 @@ describe("Forever gear loop wiring", function()
 
     it("ends the round once it has been up a minute, as any hold did", function()
       midClass()
-      state.window = true
+      state.window, state.zone = true, true -- a purchase under way: no page goes
       advance(0.25)
       advance(61)
-      state.window = false
+      state.window, state.zone = false, false
       advance(2.25)
       assert.equal(2, classOf(sent[#sent]))
     end)
@@ -397,9 +426,10 @@ describe("Forever gear loop wiring", function()
 
     it("starts the round over when the first page after it is not answered in five seconds", function()
       midClass()
-      state.window = true
+      state.window, state.zone = true, true -- a purchase under way: no page goes
       advance(0.25)
-      state.window = false
+      assert.equal(2, #sent)
+      state.window, state.zone = false, false
       advance(1)
       assert.is_true(isMore(sent[3]))
       advance(5.5)

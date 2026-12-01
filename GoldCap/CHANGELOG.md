@@ -2,9 +2,9 @@
 
 ## 0.43.0 (unreleased)
 
-- WoW: Forever: opening an item from ITEMS, or buying it, no longer sends AUTO's browse of gear back
-  to the start of weapons. The browse waits while the buy window is open and goes on from the page
-  it stood at when you close it, for up to a minute.
+- WoW: Forever: AUTO's browse of gear on ITEMS keeps going while you look at an item or buy it,
+  instead of starting over at weapons. With the buy window open it reads on through the weapons or
+  armor it is at, and goes on to the next once you close the window. New finds are checked then.
 
 ## 0.42.0 (2026-12-01)
 

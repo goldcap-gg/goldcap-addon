@@ -5283,7 +5283,10 @@ end
 function GC.Sniper._AutoReadoutState()
   local state = autoScan:State()
   local t, now = time(), GetTime()
-  local s = { paused = GC.Sniper._AutoReadoutPaused(state, autoScan:PauseReasons()) }
+  -- WoW: Forever's gear loop reads on while the buy window is up (GC.Sniper._GearWindowPaging): its
+  -- readout is at work then, not paused.
+  local s = { paused = GC.Sniper._AutoReadoutPaused(state, autoScan:PauseReasons())
+    and not GC.Sniper._GearWindowPaging() }
   local function whole(v) return v and math.floor(v + 0.5) or nil end
   local items = GC.Sniper._Board() == "items"
   local pass, last = GC.Sniper._bookPass, GC.Sniper._lastPass
@@ -9417,6 +9420,8 @@ end
 -- these three). Nothing on retail: no turn is ever taken, no browse answer is ever its own.
 function GC.Sniper._GearShare() return false end
 function GC.Sniper._GearTurn() return false end
+function GC.Sniper._GearWindowPage() return false end
+function GC.Sniper._GearWindowPaging() return false end
 -- What a Check made of a gear loop find, for its journal (UI/SniperGearLoop_Camelot.lua).
 function GC.Sniper._GearOutcome() end
 function GC.Sniper._GearBrowse() return false end
@@ -9488,6 +9493,10 @@ function GC.Sniper.OnThrottleReady()
   -- purchase..." out to 5-10s on a busy board -- the confirm call itself was never slow, the
   -- SLOT was busy. Asked as the zone, not as `next(activeItemID) ~= nil`: that read also
   -- counted a frozen row's permanent display pin, which stopped the board for good.
+  -- WoW: Forever's gear loop goes first while only the buy window holds it, a page of the class it
+  -- reads and nothing else (UI/SniperGearLoop_Camelot.lua's GC.Sniper._GearWindowPage says why that
+  -- leaves the window's bid alone). A no-op on retail.
+  if GC.Sniper._GearWindowPage() then return end
   if GC.Sniper.IsPurchaseQuiet() then return end
 
   -- 1b. A hover pre-warm that was refused for a keys batch (round 2, GC.Sniper._HoverPrewarm):

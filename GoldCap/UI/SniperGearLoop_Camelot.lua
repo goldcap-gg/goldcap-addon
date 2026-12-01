@@ -19,8 +19,9 @@ local _, GC = ...
 --     (GC.Sniper._GearShare), and never while a pass is armed or paging;
 --   * it stands down for the full scan, the player's own search or pane, any board but Items, Auto
 --     off or paused, and a browse by an item's name;
---   * the buy window, and a purchase under way, only hold it: the class being read waits, and its
---     next page continues the list once the window closes (G.Hold);
+--   * the buy window only holds it (G.Hold): the class being read goes on a page at a time while
+--     the window is up, nothing else is sent (S._GearWindowPage), and the next class, and the finds'
+--     Checks, wait for it to close. A purchase under way holds the pages too;
 --   * anybody else's browse sent while a round is out ends the round (the list is theirs now);
 --   * a keys batch of ours waits for the class being read, and goes between two classes.
 local Loop = GC.ForeverGearLoop
@@ -441,6 +442,10 @@ local function onWire()
   return G.outAt ~= nil and GetTime() - G.outAt <= LIM.HOLD_SECONDS
 end
 
+-- The class's next page, if it goes: the pass/tail alternation's turn is the tail's next. (Here,
+-- ahead of S._GearWindowPage, which sends one too.)
+local page
+
 -- The new lots still worth a Check, oldest first. A lot whose row has left the board, or moved to
 -- another price, has nothing to check and is let go.
 local function liveFinds()
@@ -476,12 +481,39 @@ local function checkNext()
   return false
 end
 
--- The class's next page, if it goes: the pass/tail alternation's turn is the tail's next.
-local function page()
+function page()
   if not G.active:OnThrottleReady() then return false end
   G.run = 0
   S._slotTurn = "tail"
   return true
+end
+
+-- The buy window's turn (GC.Sniper.OnThrottleReady asks it ahead of its purchase hold): while the
+-- window is all that holds the loop, the class being read goes on, one page a turn. Only a page,
+-- measured on the owner's client (GoldCapDB.browseBidTrace, 01.12.2026):
+--   * a page leaves the item results the window's bid reads: its lot was still in them after four
+--     pages and six searches of other items, and three lots were bought with a page between their
+--     search and the bid;
+--   * a new class's query empties them at once (/gcprobe pages: the lot "NOT in results", and Buy
+--     had to search it again), so the next class waits for the window to close;
+--   * a find's Check is a search of another item, which can push the lot out (25.11.2026: three of
+--     them did), so the finds wait too.
+-- Nothing while the window's own search, or a purchase, is under way (GC.Sniper._QuietZoneOpen).
+function S._GearWindowPage()
+  local pass = G.active
+  if not (G.on and pass and G.sent) or G.outAt then return false end
+  if not pass:Wants() or pass:PendingStart() then return false end
+  if G.MayRun() or not G.Hold(GetTime()) then return false end
+  if S._QuietZoneOpen and S._QuietZoneOpen() then return false end
+  trace("gear: a page while the buy window is up")
+  return page()
+end
+
+-- Whether the class is being read on while the buy window is up, for DEALS' AUTO readout: at work,
+-- not paused (UI/SniperFrame.lua's GC.Sniper._AutoReadoutState).
+function S._GearWindowPaging()
+  if not (G.on and G.active and G.heldAt) then return false end
+  return not (S._QuietZoneOpen and S._QuietZoneOpen())
 end
 
 -- The arbiter's first word on the Items board (GC.Sniper.OnThrottleReady, ahead of its drills).
@@ -570,7 +602,16 @@ function G.Tick()
     local stall = G.resumed and LIM.RESUME_STALL_SECONDS or LIM.STALL_SECONDS
     if G.sent and G.outAt and now - G.outAt > stall then return G.Abort("stall") end
     if not G.MayRun() then
-      if G.Hold(now) then return end
+      if G.Hold(now) then
+        -- No readiness event rides a quiet client: the window's page is asked for here, once a
+        -- second at most, as a class's own pages are below.
+        if G.active:Wants() and not G.active:PendingStart() and now - G.pokeAt >= 1 and GC.Util.ThrottleReady()
+            and GC.Util.ClaimThrottleSend("sniper") then
+          G.pokeAt = now
+          S.OnThrottleReady()
+        end
+        return
+      end
       if G.sent and onWire() then G.stopping = true else G.Abort("held") end
       return
     end
