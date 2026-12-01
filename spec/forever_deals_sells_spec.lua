@@ -206,7 +206,7 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
     for _, copper in ipairs({ 9999, 999999, 99999999 }) do
       local text, icons = GC.Util.FormatMoney(copper):gsub("|T.-|t", "")
       local w = bold:width(text, 11) + icons * (11 + 2)
-      assert.is_true(w <= ROOM, ("%s draws %d of %d"):format(GC.Util.FormatMoney(copper), w, ROOM))
+      assert.is_true(w <= ROOM, ("%s draws %.1f of %d"):format(GC.Util.FormatMoney(copper), w, ROOM))
     end
     assert.is_true(bold:width("+9999%", 11) <= ROOM)
   end)
