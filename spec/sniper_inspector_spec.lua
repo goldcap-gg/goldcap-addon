@@ -237,6 +237,9 @@ describe("check panel inspector", function()
       local tiles = d.tilesBlock.tiles
       assert.same({ "YOU PAY", "VENDOR PAYS", "RETURN" },
         { tiles[1].label:GetText(), tiles[2].label:GetText(), tiles[3].label:GetText() })
+      -- The figure centred under its label, in three tiles and in four (the smaller face).
+      assert.equal("CENTER", W.state(tiles[1].value).justifyH)
+      assert.equal("CENTER", W.state(tiles[1].small).justifyH)
       assert.equal("+30%", tiles[3].value:GetText())
     end)
 

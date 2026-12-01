@@ -127,14 +127,15 @@ local function buildTiles(d)
     -- Four tiles are narrow: a label like "ТОРГОВЕЦ ПЛАТИТ" takes a second line, never a cut.
     tile.label:SetWordWrap(true)
     colour(tile.label, K.text3)
+    -- The figure under its label, both centred, as the owner's design draws them (2026-12-01).
     tile.value = T.Num(tile, 13, true)
-    tile.value:SetJustifyH("LEFT")
+    tile.value:SetJustifyH("CENTER")
     tile.value:SetPoint("BOTTOMLEFT", T.pad.s, T.pad.xs + 2)
     tile.value:SetPoint("RIGHT", -T.pad.s, 0)
     tile.value:SetWordWrap(false)
     -- Four tiles are narrow: the figure in a smaller size there, never cut.
     tile.small = T.Num(tile, 11, true)
-    tile.small:SetJustifyH("LEFT")
+    tile.small:SetJustifyH("CENTER")
     tile.small:SetWordWrap(false)
     tile.small:Hide()
     block.tiles[i] = tile
