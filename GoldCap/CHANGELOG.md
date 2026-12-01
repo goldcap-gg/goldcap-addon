@@ -13,6 +13,7 @@
 - WoW: Forever: HERO can spend part of your gold. The percent beside "Best for my gold" sets how
   much of the gold you carry its pick may use: 100%, 50%, 20% or 10%. The strongest piece for each
   slot is still shown, and the star marks GoldCap's pick within that share.
+- Opening a full mailbox no longer drops frames, and taking mail out of it stays smooth.
 
 ## 0.41.1 (2026-12-01)
 
