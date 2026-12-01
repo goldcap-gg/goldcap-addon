@@ -2221,4 +2221,10 @@ GC.Locales.zhCN = {
   ["%s Forever Leveling BiS score"] = "Forever Leveling BiS 评分 %s",
   ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
     "Forever Leveling BiS 这次没有给出你装备的评分，在它给出之前使用 GoldCap 的权重。",
+  -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
+  ["Buy anyway"] = "仍然购买",
+  ["%d past your limit, the dearest at %s."] = "超出你的上限 %d 个，最贵的单价 %s。",
+  ["This buy spends %s of your gold. Your %s is %s."] = "这次购买花费你金币的 %s。你的“%s”：%s。",
+  ["Only your %s stops this buy. Raise the amount to buy past it."] = "只有你的“%s”拦下了这次购买。提高数量即可超出它购买。",
+  ["Past your limit. Click %s to buy."] = "已超出你的上限。点击“%s”购买。",
 }

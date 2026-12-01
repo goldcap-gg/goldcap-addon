@@ -2404,4 +2404,12 @@ GC.Locales.ruRU = {
   ["%s Forever Leveling BiS score"] = "%s к оценке Forever Leveling BiS",
   ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
     "Forever Leveling BiS на этот раз не оценил ваше снаряжение, поэтому, пока он не ответит, действуют веса GoldCap.",
+  -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
+  ["Buy anyway"] = "Всё равно купить",
+  ["%d past your limit, the dearest at %s."] = "%d шт. сверх вашего лимита, самая дорогая по %s.",
+  ["This buy spends %s of your gold. Your %s is %s."] =
+    "Эта покупка тратит %s вашего золота. Настройка «%s»: %s.",
+  ["Only your %s stops this buy. Raise the amount to buy past it."] =
+    "Эту покупку останавливает только настройка «%s». Увеличьте количество, чтобы купить сверх неё.",
+  ["Past your limit. Click %s to buy."] = "Сверх вашего лимита. Нажмите «%s», чтобы купить.",
 }

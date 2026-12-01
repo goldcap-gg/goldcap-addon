@@ -3102,15 +3102,16 @@ end
 -- reach evaluateLive). nil for any item without a Forever ceiling, which is every item on
 -- retail. The per-buy limits are the Forever ones (GC.ForeverDeals.BuyLimits, plan 3c
 -- Decision 5), for the kind the row was built as. Fields, not locals: this chunk sits near
--- Lua's 200-local ceiling.
-function GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal)
+-- Lua's 200-local ceiling. With `gold`, the same buy past the ceiling and the per-buy limits, out of
+-- that much gold: the buy window's "Buy anyway" (GC.SniperDecision.EvaluateCeilingPast).
+function GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal, gold)
   local ceiling = GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(itemID)
   if not ceiling then return nil end
   if type(levels) ~= "table" then
     return { status = "WATCH", buyable = false, reasons = { "live_verification_required" } }
   end
   -- What the account holds already fills the units its sales allow (GC.ForeverDeals.CeilingFor).
-  if type(ceiling.maxUnits) == "number" and ceiling.maxUnits <= 0 then
+  if not gold and type(ceiling.maxUnits) == "number" and ceiling.maxUnits <= 0 then
     return { status = "AVOID", buyable = false, reasons = { "demand_limit" } }
   end
   local settings = GC.db.settings.sniper
@@ -3126,11 +3127,11 @@ function GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal)
     held.maxQuantity = ceiling.maxUnits
     return held
   end
-  return GC.SniperDecision.EvaluateCeiling({
+  return (gold and GC.SniperDecision.EvaluateCeilingPast or GC.SniperDecision.EvaluateCeiling)({
     ceilingUnit = ceiling.ceilingUnit, kind = ceiling.kind, exitUnit = ceiling.exitUnit,
     levels = levels, limits = limitsAt(GetMoney()),
     limitsFor = limitsAt,
-    fixedQuantity = fixedQuantity, quotedTotal = quotedTotal,
+    fixedQuantity = fixedQuantity, quotedTotal = quotedTotal, gold = gold,
     depositForQuantity = function(quantity) return depositFor(itemID, quantity) end,
     minimumProfit = ceiling.minimumProfit,
   })
@@ -3201,7 +3202,9 @@ local function ownedUnits(info)
   return 0
 end
 
-local function evaluateLive(itemID, levels, fixedQuantity, quotedTotal)
+-- `budget`, only for the buy window's "Buy anyway" (GC.Sniper._DecideOver): what the buy may spend
+-- in place of the wallet share.
+local function evaluateLive(itemID, levels, fixedQuantity, quotedTotal, budget)
   local ceiling = GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal)
   if ceiling then return ceiling end
   return GC.SniperDecision.Evaluate({
@@ -3214,11 +3217,56 @@ local function evaluateLive(itemID, levels, fixedQuantity, quotedTotal)
       quotedTotal = quotedTotal,
     },
     walletCopper = GetMoney(),
+    budget = budget,
     depositForQuantity = function(quantity) return depositFor(itemID, quantity) end,
     config = GC.db.settings.sniper,
     -- What the account already holds comes off the units the buy may take (Core/Holdings.lua).
     held = GC.Holdings and GC.Holdings.Of(itemID) or nil,
   })
+end
+
+-- "Buy anyway" (Core/BuyOverLimit.lua): a buy of `quantity` units of `row`'s commodity past the
+-- player's own limits, out of the gold the character holds -- past a YOUR PRICE cap or a WoW:
+-- Forever ceiling and its per-buy limits, or, on any other row, past the wallet share alone. With
+-- `quotedTotal`, judged again at the server's quote. Marked with what is past the limits, or nil:
+-- under them, or refused for a reason none of the player's limits decides.
+function GC.Sniper._DecideOver(row, deal, levels, quantity, quotedTotal)
+  if not (GC.BuyOverLimit and deal and deal.isCommodity and type(levels) == "table") or type(quantity) ~= "number" then
+    return nil
+  end
+  local gold, settings, BOL = GetMoney(), GC.db.settings.sniper, GC.BuyOverLimit
+  local cap = GC.Sniper._RowCap(row, deal)
+  local ceiling = not cap and GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(deal.itemID)
+  local decision, most, limits, ahValue
+  if cap then
+    decision = BOL.CapPast(cap, levels, quantity, gold, quotedTotal)
+    most = GC.Sniper._DecideCap(cap, levels)
+    limits = GC.SniperDecision.BuyLimits(settings, gold)
+    ahValue = marketForDecision(deal.itemID).marketValue
+  elseif ceiling then
+    decision = GC.Sniper._DecideCeiling(deal.itemID, levels, quantity, quotedTotal, gold)
+    most = GC.Sniper._DecideCeiling(deal.itemID, levels)
+    limits = GC.ForeverDeals.BuyLimits(settings, gold, ceiling.kind)
+    ahValue = ceiling.kind == "market" and ceiling.exitUnit or nil
+  else
+    decision = BOL.PastWallet(evaluateLive(deal.itemID, levels, quantity, quotedTotal),
+      evaluateLive(deal.itemID, levels, quantity, quotedTotal, gold))
+    most = { buyable = true, quantity = quantity } -- a market row's limit here is the share alone
+    limits = GC.SniperDecision.BuyLimits(settings, gold)
+    ahValue = marketForDecision(deal.itemID).marketValue
+  end
+  if not (decision and decision.buyable and decision.status == "SAFE") then return nil end
+  return BOL.Mark(decision, { quantity = quantity, under = most and most.buyable and most.quantity or 0,
+    levels = levels, gold = gold, budget = limits and limits.budget, share = limits and limits.share,
+    ahValue = ahValue })
+end
+
+-- Whether the buy window's pane for `row` is a commodity buy the Check refused for the wallet
+-- share alone, which the character's gold pays for: its amount may then be raised past the share.
+function GC.Sniper._MayRaise(row)
+  local deal = row and row.deal
+  if not (GC.BuyOverLimit and deal and deal.isCommodity and dialog and dialog.row == row) then return false end
+  return row.purchaseStage == "check" and GC.BuyOverLimit.Raisable(row.decisionSnapshot, GetMoney())
 end
 
 -- Forward-declared: driver.onDeal (below) needs to call this for the "row vanished on
@@ -5714,6 +5762,12 @@ local function setDialogStatus(text, r, g, b)
   dialog.status:SetTextColor(r or 0.55, g or 0.54, b or 0.52)
 end
 
+-- The theme's amber on the status line: a buy past the player's limits (Core/BuyOverLimit.lua).
+function GC.Sniper._AmberStatus(text)
+  local amber = Theme.color and Theme.color.amber
+  if amber then setDialogStatus(text, amber[1], amber[2], amber[3]) else setDialogStatus(text, 1, 0.82, 0) end
+end
+
 -- Item icon + quality-colored name + qty suffix + tier chip, mirroring setRowDeal's async
 -- load pattern but targeting the dialog's own widgets. dialog.deal (not row.deal) is the
 -- identity guard here since the dialog can outlive the row being reassigned.
@@ -6164,7 +6218,8 @@ local function drawVerdict(deal, decision, market)
       checkedAt = function() local v = verdictFor(deal) return v and v.at end,
       isPinned = function() return isPinned(deal.itemID) end,
       isHidden = function() return GC.Sniper._ItemHidden(deal.itemID) end,
-      maxQty = function() return deal.isCommodity and GC.Sniper._QtyMax and GC.Sniper._QtyMax(deal) or nil end })
+      maxQty = function() return deal.isCommodity and GC.Sniper._QtyMax and GC.Sniper._QtyMax(deal) or nil end,
+      raise = function() return GC.Sniper._MayRaise(dialog.row) end })
   end
   if dialog.layoutBlocks then
     -- A realm lot of one item has no quantity to choose: "1 (whole lot)" was a row saying so.
@@ -6234,7 +6289,10 @@ local function stampDialogFromDecision(deal, decision)
   local publicStatus = decision.status or "WATCH"
   local computedStatus = decision.computedStatus or publicStatus
   local diagnosticReasons = table.concat(decision.reasons or {}, ", ")
-  if decision.cap then
+  if GC.BuyOverLimit and GC.BuyOverLimit.Shown(decision) then
+    -- Past the player's own limits ("Buy anyway"): their call, not a verdict.
+    dialog.decisionStatusText:SetText(GC.L["YOUR CALL"])
+  elseif decision.cap then
     -- The player's own price decided this, not the market engine: a realm lot is carried as
     -- WATCH plus a candidate (the shape onDialogPrimaryClick buys a lot on) and a commodity as
     -- SAFE, and neither word says why the Buy is offered. The board's chip says YOUR PRICE.
@@ -7553,8 +7611,20 @@ local function applyRequeryResult(row, itemID, live)
           setDialogStatus((GC.L["not enough gold: total %s, you have %s"])
             :format(GC.Util.FormatMoney(total), GC.Util.FormatMoney(GetMoney())), 1, 0.3, 0.3)
         elseif (capLot or ceilingLot) and not (limits and total <= limits.budget) then
-          dialog.primaryBtn:Disable()
-          setDialogStatus(GC.L["Costs more than your per-buy wallet limit allows."], 1, 0.3, 0.3)
+          -- Past the wallet share alone, and the gold pays for it: the player may buy it anyway,
+          -- warned on the first click and bought on the second (GC.BuyOverLimit.FirstClick).
+          local quantity = decision.candidate.quantity or 1
+          local past = limits and not (ceilingLot and quantity > limits.maxQuantity) and GC.BuyOverLimit
+            and GC.BuyOverLimit.Mark(decision, { quantity = quantity, under = quantity, gold = GetMoney(),
+              budget = limits.budget, share = limits.share, lot = true })
+          if past then
+            setPrimaryLabel(GC.L["Buy anyway"])
+            GC.Sniper._AmberStatus(GC.L["Costs more than your per-buy wallet limit allows."])
+            if not GC.Sniper._HoldWhileOwed(row) then dialog.primaryBtn:Enable() end
+          else
+            dialog.primaryBtn:Disable()
+            setDialogStatus(GC.L["Costs more than your per-buy wallet limit allows."], 1, 0.3, 0.3)
+          end
         elseif ceilingLot and (decision.candidate.quantity or 1) > limits.maxQuantity then
           -- Plan 3c, Decision 5: Max units per buy holds for a Forever buy of either kind, and a
           -- lot is bought whole.
@@ -7606,6 +7676,10 @@ local function applyRequeryResult(row, itemID, live)
       if covered then
         needs = nil
         note = GC.L["you have enough gold for this now. Check again"]
+      elseif needs and live.isCommodity and GC.BuyOverLimit and GC.BuyOverLimit.Raisable(decision, GetMoney()) then
+        -- The gold pays for it and only the share refuses: the amount may go past the share
+        -- (GC.Sniper._MayRaise), and the pane says how.
+        note = (GC.L["Only your %s stops this buy. Raise the amount to buy past it."]):format(GC.L["Max wallet per buy %"])
       elseif needs then
         note = (GC.L["not enough gold on this character: you need %s"]):format(GC.Util.FormatGoldCeil(needs))
       else
@@ -10041,10 +10115,18 @@ function GC.Sniper.OnCommodityPriceUpdated(unitPrice, totalPrice)
   -- to the branch below, which is already the "re-check what remains" path a book that shrank
   -- under the plan takes -- and whatever that approves is then loud, never a quiet Confirm.
   local finalDecision
-  local cap = deal.cap and GC.Caps and GC.Caps.For(deal.itemID) or nil
+  -- A buy the player took past their own limits ("Buy anyway") is judged again past them, by the
+  -- rule that armed it (GC.Sniper._DecideOver): the quote may cost no more than its units do on the
+  -- book, and the character's gold has to pay it. Never re-judged under the limits it is past.
+  local past = decision.over ~= nil
+  local cap = not past and deal.cap and GC.Caps and GC.Caps.For(deal.itemID) or nil
   local capFresh
   if cap then capFresh = levels and GC.Sniper._DecideCap(cap, levels, decision.quantity) or false end
-  local capOk = not GC.Caps or GC.Caps.QuoteOk(deal, unitPrice, totalPrice, capFresh)
+  local capOk = past or not GC.Caps or GC.Caps.QuoteOk(deal, unitPrice, totalPrice, capFresh)
+  if past then
+    finalDecision = GC.Sniper._DecideOver(row, deal, levels, decision.quantity, totalPrice)
+      or { status = "AVOID", buyable = false, reasons = { "requote_broke_safety" } }
+  end
   if capFresh and capOk then
     -- What Confirm pays is the server's quote, which QuoteOk has just held to the book's own
     -- cost of these units: the same, or less. The stamp and the purchase record read this.
@@ -10700,7 +10782,9 @@ local function planDialogPrimaryClick()
   -- next click buys it -- a total nobody has seen is not bought on the same click.
   if dialog.qtyBox and dialog.qtyBox.editBox:HasFocus() then
     dialog.qtyBox.editBox:ClearFocus()
-    if row.purchaseStage == "ready" and dialog.primaryBtn:IsEnabled() then
+    -- Past the limits, the amber line the commit wrote names Buy anyway instead.
+    if row.purchaseStage == "ready" and dialog.primaryBtn:IsEnabled()
+        and not (row.decisionSnapshot and row.decisionSnapshot.over) then
       setDialogStatus(GC.L["Press Buy again to buy this quantity"], 0.25, 0.85, 0.25)
     end
     return
@@ -10791,6 +10875,14 @@ local function planDialogPrimaryClick()
     dialog.primaryBtn:Disable()
     setDialogStatus(GC.L["checking live price..."])
     startRequery(row, deal)
+    return
+  end
+  -- A single lot past the player's wallet share ("Buy anyway"): one PlaceBid and no quote to stop
+  -- at, so this click only warns and turns the button into Confirm; the next one bids.
+  if not deal.isCommodity and GC.BuyOverLimit and GC.BuyOverLimit.FirstClick(decision) then
+    setPrimaryLabel(GC.L["Confirm"])
+    stampDialogFromDecision(deal, decision)
+    GC.Sniper._AmberStatus((GC.L["Past your limit. Click %s to buy."]):format(GC.L["Confirm"]))
     return
   end
 
@@ -10942,7 +11034,8 @@ refreshQtyRow = function()
   if not dialog or not dialog.qtyBox then return end -- dialog not built yet
   local deal = dialog.deal
   if not deal then return end
-  local editable = dialog.row ~= nil and dialog.row.purchaseStage == "ready" and deal.isCommodity
+  local editable = (dialog.row ~= nil and dialog.row.purchaseStage == "ready" and deal.isCommodity)
+    or GC.Sniper._MayRaise(dialog.row)
 
   if deal.isCommodity then
     dialog.qtyLotText:Hide()
@@ -10992,8 +11085,13 @@ refreshQtyRow = function()
   end
   -- The footer's stepper (UI/SniperInspector.lua) follows the box, and the box goes back where
   -- the footer puts it: the Show above is for the panel without that module.
+  -- ALL keeps to the limits, so a pane the wallet share refused (GC.Sniper._MayRaise) leaves it dark.
+  local all = editable and dialog.row.purchaseStage == "ready"
   for _, btn in ipairs({ dialog.qtyMinus or false, dialog.qtyPlus or false, dialog.qtyAll or false }) do
-    if btn then if editable then btn:Enable() else btn:Disable() end end
+    if btn then
+      local on = btn == dialog.qtyAll and all or btn ~= dialog.qtyAll and editable
+      if on then btn:Enable() else btn:Disable() end
+    end
   end
   if dialog.ladderBlock and GC.SniperInspector then GC.SniperInspector.Refresh(dialog, true) end
 end
@@ -11020,7 +11118,12 @@ updateBuyAffordance = function()
     -- round 1, GC.Sniper._HoldWhileOwed); one the gold refuses anyway says so instead (round 2).
     -- Not inside a hold (armLoudConfirm): its own timer comes back here when it is over.
     if dialog.armHold ~= requoteArmToken then dialog.primaryBtn:Enable() end
-    setDialogStatus(GC.L["price confirmed. Click Buy to purchase"], 0.25, 0.85, 0.25)
+    if row.decisionSnapshot and row.decisionSnapshot.over then
+      -- Past the player's limits (Core/BuyOverLimit.lua): the panel says what, in the theme's amber.
+      GC.Sniper._AmberStatus((GC.L["Past your limit. Click %s to buy."]):format(GC.L["Buy anyway"]))
+    else
+      setDialogStatus(GC.L["price confirmed. Click Buy to purchase"], 0.25, 0.85, 0.25)
+    end
   end
 end
 
@@ -11030,9 +11133,13 @@ end
 -- focus-lost firing after the row moved on) is a silent no-op, never a crash or a purchase
 -- against the wrong row. activeItemID/row.purchaseStage are untouched -- this is a
 -- re-evaluation of the SAME pinned purchase attempt, not a new one.
-local function applyChosenQty(row, n)
+-- `manual`: the player's own "+", "-" or typed number, the only ones that may take the buy past
+-- their limits ("Buy anyway", GC.Sniper._DecideOver). From a pane the wallet share alone refused
+-- (GC.Sniper._MayRaise) that is the only way on.
+local function applyChosenQty(row, n, manual)
   if not dialog or dialog.row ~= row then return end
-  if row.purchaseStage ~= "ready" then return end
+  local raising = GC.Sniper._MayRaise(row)
+  if row.purchaseStage ~= "ready" and not raising then return end
   local deal = dialog.deal
   if not deal or not deal.isCommodity then return end
 
@@ -11059,6 +11166,14 @@ local function applyChosenQty(row, n)
   else
     decision = evaluateLive(deal.itemID, dialog.bookLevels, n)
   end
+  if manual and not (decision and decision.buyable and decision.status == "SAFE") then
+    decision = GC.Sniper._DecideOver(row, deal, dialog.bookLevels, n) or (raising and row.decisionSnapshot) or decision
+  end
+  if raising and decision == row.decisionSnapshot then
+    -- Nothing past the share buys that many: the pane stays as it was, and so does its amount.
+    if dialog.qtyBox then dialog.qtyBox.editBox:SetText(tostring(decision.quantity or 1)) end
+    return
+  end
   if not decision or not decision.buyable or decision.status ~= "SAFE" then
     armCheck(row, deal, decision or { status = "WATCH", reasons = { "live_verification_required" } },
       GC.SniperDecision.ReasonText((decision and decision.reasons and decision.reasons[1])
@@ -11066,12 +11181,18 @@ local function applyChosenQty(row, n)
     return
   end
 
-  row.decisionSnapshot = decision
-  row.quoteSnapshot = nil
-  setDialogHeader(deal, decision)
-  stampDialogFromDecision(deal, decision)
-  updateBuyAffordance()
-  scheduleArmTimeout(row, deal, decision)
+  if raising then
+    -- Raised past the share from a refused pane: armed the way a Check arms one.
+    armReady(row, deal, decision, dialog.bookLevels)
+  else
+    row.decisionSnapshot = decision
+    row.quoteSnapshot = nil
+    setDialogHeader(deal, decision)
+    stampDialogFromDecision(deal, decision)
+    updateBuyAffordance()
+    scheduleArmTimeout(row, deal, decision)
+  end
+  setPrimaryLabel(decision.over and GC.L["Buy anyway"] or GC.L["Buy"])
 end
 
 -- Shared by the Quantity box's OnEditFocusLost commit and every 25/50/75/100% quick-fill
@@ -11090,6 +11211,38 @@ local function applyQuickFillQty(pct)
   if n > maxQty then n = maxQty end
   if dialog.qtyBox then dialog.qtyBox.editBox:SetText(tostring(n)) end
   applyChosenQty(row, n)
+end
+
+-- The Quantity box's commit (qtyBox.onCommit, wired in createDialog; `self` is its EditBox).
+-- Commits a typed quantity: parse, clamp to [1, qtyMaxAvailable(deal)], write the clamped value
+-- back into the box (so a rejected out-of-range number never sits there un-corrected), and only
+-- call applyChosenQty when the clamped result actually differs from the deal's current qty -- an
+-- unchanged commit (re-typing the same number, or tabbing through untouched) has nothing to
+-- re-evaluate. The player's own number (typed, or the stepper's "+"/"-") may go past the limits
+-- to every unit listed that the character's gold pays for (GC.BuyOverLimit.Top); a commit the
+-- DEALS key's press made (GC.Sniper._PressPrimary, `dialog.byKey`) keeps to them.
+function GC.Sniper._CommitQty(self)
+  if not dialog or not dialog.row then return end
+  local row = dialog.row
+  local raising = GC.Sniper._MayRaise(row)
+  if row.purchaseStage ~= "ready" and not raising then return end
+  local deal = dialog.deal
+  if not deal or not deal.isCommodity then return end
+
+  local manual = not dialog.byKey
+  local maxQty = qtyMaxAvailable(deal)
+  if manual and GC.BuyOverLimit then maxQty = math.max(maxQty, GC.BuyOverLimit.Top(dialog.bookLevels, GetMoney())) end
+  local currentQty = row.decisionSnapshot and row.decisionSnapshot.quantity or deal.qty
+  local n = tonumber(self:GetText())
+  if not n then n = currentQty end
+  n = math.floor(n + 0.5)
+  if n < 1 then n = 1 end
+  if n > maxQty then n = maxQty end
+  self:SetText(tostring(n))
+
+  if n ~= currentQty or (raising and manual) then
+    applyChosenQty(row, n, manual)
+  end
 end
 
 -- ---------------------------------------------------------------------------
@@ -11520,31 +11673,7 @@ local function createDialog()
   qtyOfLabel:Hide()
   d.qtyOfLabel = qtyOfLabel
 
-  -- Commits a typed quantity: parse, clamp to [1, qtyMaxAvailable(deal)], write the clamped
-  -- value back into the box (so a rejected out-of-range number never sits there un-corrected),
-  -- and only call applyChosenQty when the clamped result actually differs from the deal's
-  -- current qty -- an unchanged commit (re-typing the same number, or tabbing through
-  -- untouched) has nothing to re-evaluate.
-  qtyBox.onCommit = function(self)
-    if not dialog or not dialog.row then return end
-    local row = dialog.row
-    if row.purchaseStage ~= "ready" then return end
-    local deal = dialog.deal
-    if not deal or not deal.isCommodity then return end
-
-    local maxQty = qtyMaxAvailable(deal)
-    local currentQty = row.decisionSnapshot and row.decisionSnapshot.quantity or deal.qty
-    local n = tonumber(self:GetText())
-    if not n then n = currentQty end
-    n = math.floor(n + 0.5)
-    if n < 1 then n = 1 end
-    if n > maxQty then n = maxQty end
-    self:SetText(tostring(n))
-
-    if n ~= currentQty then
-      applyChosenQty(row, n)
-    end
-  end
+  qtyBox.onCommit = GC.Sniper._CommitQty
 
   -- Quick-fill: four small ghost buttons that jump straight to a percentage of
   -- qtyMaxAvailable(deal) and commit immediately via applyChosenQty (the same path
@@ -12299,7 +12428,15 @@ function GC.Sniper._PressPrimary()
   -- Only a button that has shown what it says for LIM.STEP_SETTLE_SECONDS: since the window
   -- opened, since its word changed (setPrimaryLabel) and since it came back from dark (OnEnable).
   if GetTime() - (dialog.primarySince or 0) < LIM.STEP_SETTLE_SECONDS then return nil end
+  -- A buy past the player's limits is bought with the mouse alone, Buy anyway and Confirm alike
+  -- (GC.BuyOverLimit.KeyMayPress).
+  local row = dialog.row
+  local armed = row and (row.quoteSnapshot and row.quoteSnapshot.decision or row.decisionSnapshot)
+  if GC.BuyOverLimit and not GC.BuyOverLimit.KeyMayPress(armed) then return nil end
+  -- A number typed into the amount, which this press commits, keeps to the limits (qtyBox.onCommit).
+  dialog.byKey = true
   onDialogPrimaryClick()
+  dialog.byKey = nil
   return "primary"
 end
 

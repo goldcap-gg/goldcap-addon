@@ -2324,4 +2324,11 @@ GC.Locales.enUS = {
   ["%s Forever Leveling BiS score"] = "%s Forever Leveling BiS score",
   ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
     "Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does.",
+  -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
+  ["Buy anyway"] = "Buy anyway",
+  ["%d past your limit, the dearest at %s."] = "%d past your limit, the dearest at %s.",
+  ["This buy spends %s of your gold. Your %s is %s."] = "This buy spends %s of your gold. Your %s is %s.",
+  ["Only your %s stops this buy. Raise the amount to buy past it."] =
+    "Only your %s stops this buy. Raise the amount to buy past it.",
+  ["Past your limit. Click %s to buy."] = "Past your limit. Click %s to buy.",
 }

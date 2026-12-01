@@ -174,14 +174,14 @@ local function paintHero(d, ctx, refusedHero)
   end
   -- ONE sentence: on a refusal the reason (or what would make it a deal); on a buy what the
   -- figure is, the vendor's exact price or the market's estimate.
-  local sentence = refusedHero and refusedHero.sentence
+  local sentence = refusedHero and refusedHero.sentence or ctx.warning
     or (ctx.state ~= "refuse" and ctx.caption ~= nil and ctx.caption ~= "" and ctx.caption) or ctx.sentence or ""
   local head = d.verdictHead
   head:ClearAllPoints()
   head:SetPoint("TOPLEFT", T.pad.m, y)
   head:SetWidth(width)
   head:SetText(sentence)
-  colour(head, K.text2)
+  colour(head, ctx.warning and not refusedHero and K.warn or K.text2)
   local h = sentence ~= "" and measured(head, 14) or 0
   head:SetHeight(math.max(1, h))
   -- The owner's screenshot (2026-11-21) caught the sentence cut to one line with an ellipsis: grow
@@ -321,6 +321,10 @@ function SI.Paint(d, ctx)
     ctx.figure = "~+" .. GC.Util.FormatMoney(ctx.targets.upside)
     ctx.caption = DC.TargetSentence(ctx.targets)
   end
+  -- A buy past the player's own limits: the warning is the sentence, in amber (Core/BuyOverLimit.lua).
+  local BOL = GC.BuyOverLimit
+  ctx.warning = BOL and BOL.Shown(decision) and BOL.Text(decision.over) or nil
+  if ctx.warning == "" then ctx.warning = nil end
   d.inspect = {
     ctx = ctx, limit = limit,
     heroH = paintHero(d, ctx, refusedHero),
@@ -377,7 +381,7 @@ local function layoutFooter(d, flags)
   -- The panel's own button, always here: BUY (or Confirm) on a buy, CHECK as a secondary on a
   -- refusal. Switched only when it changes: the purchase flow colours its label (a red Confirm),
   -- and a variant change repaints it.
-  local refusal = flags.watch and not flags.buy
+  local refusal = (flags.watch or flags.raise) and not flags.buy
   local variant = refusal and "ghost" or "primary"
   if d.inspectVariant ~= variant then
     d.inspectVariant = variant
@@ -387,12 +391,12 @@ local function layoutFooter(d, flags)
   y = y + PRIMARY_H + T.pad.xs
   -- The top row: WATCH on a refusal, the quantity stepper on a buy.
   local steppers = { d.qtyMinus, d.qtyBox, d.qtyPlus, d.qtyAll }
-  if refusal then
+  if refusal and not flags.raise then
     put(d.watchBtn, 0, width, TOP_ROW_H)
   else
     d.watchBtn:Hide()
   end
-  if flags.qty and d.qtyBox and not refusal then
+  if flags.qty and d.qtyBox and (flags.raise or not refusal) then
     local x = 0
     for _, w in ipairs(steppers) do
       local wide = w == d.qtyBox and 64 or w == d.qtyAll and 70 or STEP_H + 2
@@ -415,14 +419,17 @@ function SI.Refresh(d, force)
   local at = ctx.checkedAt and ctx.checkedAt() or nil
   local age = at and GetTime and math.max(0, GetTime() - at) or nil
   local cv = ctx.cv or {}
-  local label = inspect.pending and GC.L["Checking..."] or DC.HeroLabel(cv.tone, age, cv.group)
+  -- Past the player's own limits ("Buy anyway", Core/BuyOverLimit.lua): their call, not a verdict.
+  local label = inspect.pending and GC.L["Checking..."] or ctx.warning and GC.L["YOUR CALL"]
+    or DC.HeroLabel(cv.tone, age, cv.group)
   if d.verdictLabel:GetText() ~= label then d.verdictLabel:SetText(label) end
   d.kindText:SetText(kindLine(ctx.deal or {}, ctx.levels))
 
   local row = d.row
   local deal = ctx.deal or {}
   local single = deal.isCommodity == false
-  local flags = DC.Footer(ctx.state, row and row.purchaseStage, deal.isCommodity and not single)
+  local flags = DC.Footer(ctx.state, row and row.purchaseStage, deal.isCommodity and not single,
+    ctx.raise and ctx.raise())
   local limit = inspect.limit
   local pinned = ctx.isPinned and ctx.isPinned() or false
   d.watchBtn:SetLabel(pinned and GC.L["STOP WATCHING"]
@@ -433,7 +440,7 @@ function SI.Refresh(d, force)
   local most = ctx.maxQty and ctx.maxQty() or nil
   d.qtyAll:SetLabel(most and (GC.L["ALL %s"]):format(GC.DealCard.Count(most)) or GC.L["ALL"])
   local sig = table.concat({ tostring(flags.watch), tostring(flags.check), tostring(flags.cancel),
-    tostring(flags.buy), tostring(flags.qty), tostring(d:GetWidth()) }, "|")
+    tostring(flags.buy), tostring(flags.qty), tostring(flags.raise), tostring(d:GetWidth()) }, "|")
   if force or sig ~= inspect.footerSig then
     inspect.footerSig = sig
     layoutFooter(d, flags)
@@ -454,5 +461,6 @@ function SI._Flags(d)
   local ctx = d.inspect and d.inspect.ctx
   if not ctx then return nil end
   local deal = ctx.deal or {}
-  return GC.DealCard.Footer(ctx.state, d.row and d.row.purchaseStage, deal.isCommodity and deal.isCommodity ~= false)
+  return GC.DealCard.Footer(ctx.state, d.row and d.row.purchaseStage, deal.isCommodity and deal.isCommodity ~= false,
+    ctx.raise and ctx.raise())
 end

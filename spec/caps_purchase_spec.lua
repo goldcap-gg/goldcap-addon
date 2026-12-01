@@ -96,6 +96,7 @@ describe("Live price caps -- buying at the player's own price", function()
     helper.loadModule("Core/KeyPoll.lua", GC)
     helper.loadModule("Core/BoardRows.lua", GC)
     helper.loadModule("Core/Caps.lua", GC)
+    helper.loadModule("Core/BuyOverLimit.lua", GC)
     -- The two stores a purchase is recorded in, for real: the ledger the Companion uploads and
     -- the acquisition batches the Sell tab's cost basis is built from.
     helper.loadModule("Core/Ledger.lua", GC)
@@ -618,8 +619,10 @@ describe("Live price caps -- buying at the player's own price", function()
 
     -- Final review m2: the one check this path ran was the gold in the bags. A commodity at the
     -- player's price is held to their own "Max wallet per buy %" (GC.Caps.DecideCommodity); a
-    -- realm lot at it went through whatever it cost.
-    it("keeps to the player's wallet limit", function()
+    -- realm lot at it went through whatever it cost. 0.42.0: past that share, and with the gold
+    -- for it, the lot is the player's to buy anyway (Core/BuyOverLimit.lua): the window says the
+    -- share is past and names the button for it.
+    it("says when a lot is past the player's wallet limit, and offers it as Buy anyway", function()
       local GC = loadSniper()
       local deal, decision = realmLot(GC)
       money = 10000000 -- 1,000g: the 5% limit is 50g, under an 80g lot
@@ -630,8 +633,10 @@ describe("Live price caps -- buying at the player's own price", function()
 
       getUpvalue(finishRequery, "applyRequeryResult")(row, 42, { isCommodity = false, decision = decision })
 
-      assert.is_false(d.enabled)
+      assert.is_true(d.enabled)
+      assert.equal("Buy anyway", d.label)
       assert.equal("Costs more than your per-buy wallet limit allows.", d.written[#d.written])
+      assert.is_true(row.decisionSnapshot.over.walletPast)
     end)
 
     -- Final review m4: "(whole lot)" read the board row's own quantity -- the lot the scan saw --
@@ -2679,7 +2684,9 @@ describe("Live price caps -- buying at the player's own price", function()
             assert.is_truthy(d.written[#d.written]:find("not enough gold", 1, true), d.written[#d.written])
           end)
 
-          it("says a realm lot costs more than the player's wallet limit", function()
+          -- 0.42.0: a lot past the wallet limit alone can be bought anyway (Core/BuyOverLimit.lua),
+          -- so it waits like any other bid, its button already named for it.
+          it("waits with a realm lot past the player's wallet limit, as Buy anyway", function()
             local GC = loadSniper()
             adoptCap(GC, 42, 1000000)
             owed(GC)
@@ -2687,7 +2694,8 @@ describe("Live price caps -- buying at the player's own price", function()
             local d = realmArmed(GC, 800000)
 
             assert.is_false(d.enabled)
-            assert.equal("Costs more than your per-buy wallet limit allows.", d.written[#d.written])
+            assert.equal("Buy anyway", d.label)
+            assert.equal(WAITING, d.written[#d.written])
           end)
         end)
 
@@ -2764,6 +2772,153 @@ describe("Live price caps -- buying at the player's own price", function()
 
       assert.equal(1, bids)
       assert.equal("buying", realmRow.purchaseStage)
+    end)
+
+    -- 0.42.0 (Discord, 30.11): "Buy anyway". The player's own "+" or typed number takes the buy
+    -- past their price and their "Max wallet per buy %", never past their gold; the window warns
+    -- while it is past them, and the purchase is the player's click alone (Core/BuyOverLimit.lua).
+    describe("past the player's own limits", function()
+      local started
+
+      -- LADDER under a 200g cap: twenty units at or under it, ten above at 250g.
+      local function overArmed(gold)
+        local GC = loadSniper()
+        if gold then money = gold end
+        starts, started = 0, nil
+        _G.C_AuctionHouse.StartCommoditiesPurchase = function(_, n) starts, started = starts + 1, n end
+        adoptCap(GC, 42, 2000000)
+        local live = capLive(GC, 42, LADDER)
+        local deal = boardDeal(GC, 42)
+        local row = { deal = deal, purchaseToken = 1 }
+        local d = armOnDialog(GC, row, deal, live.decision, LADDER)
+        d.qtyBox.onCommit = GC.Sniper._CommitQty
+        local click, abort = clickHandlers(GC)
+        return GC, row, d, click, abort, live.decision
+      end
+
+      local function typed(GC, d, text)
+        d.qtyBox.editBox:SetText(text)
+        GC.Sniper._CommitQty(d.qtyBox.editBox)
+      end
+
+      it("goes past the price with +, and says so while it is past it", function()
+        local GC, row, d = overArmed()
+        assert.equal("20", d.qtyBox.editBox.text)
+
+        GC.Sniper._StepQty(d, 1)
+
+        local over = row.decisionSnapshot.over
+        assert.equal("ready", row.purchaseStage)
+        assert.equal(21, row.decisionSnapshot.quantity)
+        assert.equal(10 * 1000000 + 10 * 1900000 + 2500000, row.decisionSnapshot.entryTotal)
+        assert.equal(1, over.units)
+        assert.equal(2500000, over.dearest)
+        assert.is_false(over.walletPast)
+        assert.equal("Buy anyway", d.label)
+        assert.is_true(d.enabled)
+        assert.equal("Past your limit. Click Buy anyway to buy.", d.written[#d.written])
+        assert.equal("YOUR CALL", d.decisionStatusText.text)
+        -- ALL still means the units under the limit.
+        assert.equal(20, GC.Sniper._QtyMax(row.deal))
+
+        GC.Sniper._StepQty(d, -1)
+        assert.is_nil(row.decisionSnapshot.over)
+        assert.equal("Buy", d.label)
+      end)
+
+      it("buys exactly that many with Buy anyway, and confirms the quote with Confirm", function()
+        local GC, row, d, click = overArmed()
+        GC.Sniper._StepQty(d, 1)
+
+        click()
+        assert.equal(1, starts)
+        assert.equal(21, started)
+        assert.equal("buying", row.purchaseStage)
+
+        GC.Sniper.OnCommodityPriceUpdated(1500000, 31500000)
+        assert.equal("confirm", row.purchaseStage)
+        assert.equal("Confirm", d.label)
+        assert.is_true(d.enabled)
+        assert.is_table(row.quoteSnapshot.decision.over) -- still warned at the second step
+        assert.equal("YOUR CALL", d.decisionStatusText.text)
+        assert.equal(0, cancels)
+
+        click()
+        assert.equal(1, confirms)
+      end)
+
+      it("cancels a quote dearer than the units it was raised to", function()
+        local GC, row, d, click = overArmed()
+        GC.Sniper._StepQty(d, 1)
+        click()
+        GC.Sniper.OnCommodityPriceUpdated(1500001, 31500001)
+        assert.equal(1, cancels)
+        assert.not_equal("confirm", row.purchaseStage)
+      end)
+
+      it("goes past the wallet share up to the gold the character holds, never past it", function()
+        local GC, row, d = overArmed(20000000) -- 2,000g: 5% of it buys one unit at 100g
+        assert.equal("1", d.qtyBox.editBox.text)
+
+        GC.Sniper._StepQty(d, 1)
+        assert.equal(2, row.decisionSnapshot.quantity)
+        assert.is_true(row.decisionSnapshot.over.walletPast)
+        assert.equal(0.05, row.decisionSnapshot.over.share)
+
+        typed(GC, d, "30")
+        assert.equal("15", d.qtyBox.editBox.text) -- 10 at 100g and 5 at 190g: all 2,000g pays for
+        assert.equal(15, row.decisionSnapshot.quantity)
+        assert.equal(19500000, row.decisionSnapshot.entryTotal)
+        assert.equal("Buy anyway", d.label)
+      end)
+
+      it("keeps a number the DEALS key commits to the limits", function()
+        local GC, row, d = overArmed()
+        d.byKey = true
+        typed(GC, d, "25")
+        assert.equal("20", d.qtyBox.editBox.text)
+        assert.is_nil(row.decisionSnapshot.over)
+      end)
+
+      it("lets go of it at the next Check and when the window closes", function()
+        local GC, row, d, _, abort, checked = overArmed()
+        GC.Sniper._StepQty(d, 2)
+        assert.is_table(row.decisionSnapshot.over)
+
+        d = armOnDialog(GC, row, row.deal, checked, LADDER) -- the next Check arms what it found
+        assert.is_nil(row.decisionSnapshot.over)
+        assert.equal("Buy", d.label)
+
+        d.qtyBox.onCommit = GC.Sniper._CommitQty
+        GC.Sniper._StepQty(d, 2)
+        assert.is_table(row.decisionSnapshot.over)
+        abort(row, "purchase canceled") -- what the window's OnHide does
+        assert.is_nil(row.decisionSnapshot)
+      end)
+
+      it("bids on a lot past the wallet share only on the second click", function()
+        local GC, _, _, _, click = armed()
+        local bids = 0
+        _G.C_AuctionHouse.PlaceBid = function() bids = bids + 1 end
+        local decision = GC.Caps.DecideRealm(GC.Caps.For(42),
+          { { auctionID = 9, buyout = 8000, itemLevel = 615, quantity = 1 } })
+        GC.BuyOverLimit.Mark(decision, { quantity = 1, under = 1, gold = money, budget = 4000, share = 0.05, lot = true })
+        local lot = { itemID = 42, isCommodity = false, cap = CAP, unitPrice = 8000, qty = 1, auctionID = 9 }
+        local realmRow = { deal = lot, purchaseStage = "ready", purchaseToken = 3, decisionSnapshot = decision }
+        local d = reopened(GC, realmRow, lot)
+        d.enabled = true
+
+        click() -- Buy anyway
+        assert.equal(0, bids)
+        assert.equal("ready", realmRow.purchaseStage)
+        assert.equal("Confirm", d.label)
+        assert.is_true(d.enabled)
+        assert.equal("Past your limit. Click Confirm to buy.", d.written[#d.written])
+
+        click() -- Confirm
+        assert.equal(1, bids)
+        assert.equal("buying", realmRow.purchaseStage)
+      end)
     end)
   end)
 end)

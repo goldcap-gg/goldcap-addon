@@ -2261,4 +2261,11 @@ GC.Locales.koKR = {
   ["%s Forever Leveling BiS score"] = "Forever Leveling BiS 점수 %s",
   ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
     "이번에는 Forever Leveling BiS가 장비 점수를 주지 않아, 점수를 줄 때까지 GoldCap 가중치를 사용합니다.",
+  -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
+  ["Buy anyway"] = "그래도 구매",
+  ["%d past your limit, the dearest at %s."] = "내 한도를 넘는 %d개, 가장 비싼 것은 %s.",
+  ["This buy spends %s of your gold. Your %s is %s."] = "이 구매는 골드의 %s를 씁니다. 내 %s 설정: %s.",
+  ["Only your %s stops this buy. Raise the amount to buy past it."] =
+    "이 구매를 막는 것은 %s 설정뿐입니다. 수량을 올려 한도를 넘겨 구매하세요.",
+  ["Past your limit. Click %s to buy."] = "내 한도를 넘었습니다. 구매하려면 %s를 누르세요.",
 }

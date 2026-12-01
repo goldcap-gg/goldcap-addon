@@ -2342,4 +2342,12 @@ GC.Locales.esES = {
   ["%s Forever Leveling BiS score"] = "%s de puntuación en Forever Leveling BiS",
   ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
     "Forever Leveling BiS no ha dado puntuación para tu equipo esta vez, así que estos son los pesos de GoldCap hasta que lo haga.",
+  -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
+  ["Buy anyway"] = "Comprar igualmente",
+  ["%d past your limit, the dearest at %s."] = "%d por encima de tu límite, la más cara a %s.",
+  ["This buy spends %s of your gold. Your %s is %s."] =
+    "Esta compra gasta el %s de tu oro. Tu ajuste %s: %s.",
+  ["Only your %s stops this buy. Raise the amount to buy past it."] =
+    "Solo tu ajuste %s frena esta compra. Sube la cantidad para comprar por encima.",
+  ["Past your limit. Click %s to buy."] = "Por encima de tu límite. Pulsa %s para comprar.",
 }

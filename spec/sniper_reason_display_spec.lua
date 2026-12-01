@@ -205,7 +205,7 @@ describe("Sniper dialog reason humanization", function()
     local text = f:read("*a")
     f:close()
 
-    local from = assert(text:find("local function applyChosenQty(row, n)", 1, true))
+    local from = assert(text:find("local function applyChosenQty(row, n, manual)", 1, true))
     local to = assert(text:find("local function applyQuickFillQty(pct)", 1, true))
     local body = text:sub(from, to - 1)
 

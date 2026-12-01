@@ -2407,4 +2407,12 @@ GC.Locales.ukUA = {
   ["%s Forever Leveling BiS score"] = "%s до оцінки Forever Leveling BiS",
   ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
     "Forever Leveling BiS цього разу не оцінив ваше спорядження, тож, доки він не відповість, діють ваги GoldCap.",
+  -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
+  ["Buy anyway"] = "Все одно купити",
+  ["%d past your limit, the dearest at %s."] = "%d шт. понад ваш ліміт, найдорожча по %s.",
+  ["This buy spends %s of your gold. Your %s is %s."] =
+    "Ця покупка витрачає %s вашого золота. Налаштування «%s»: %s.",
+  ["Only your %s stops this buy. Raise the amount to buy past it."] =
+    "Цю покупку зупиняє лише налаштування «%s». Збільште кількість, щоб купити понад нього.",
+  ["Past your limit. Click %s to buy."] = "Понад ваш ліміт. Натисніть «%s», щоб купити.",
 }

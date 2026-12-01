@@ -682,6 +682,12 @@ describe("locale layer", function()
       "Best for %d%% of my gold",
       "Best for %d%% of my gold (%d)",
       "Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left.",
+      -- DEALS' Buy anyway.
+      "Buy anyway",
+      "%d past your limit, the dearest at %s.",
+      "This buy spends %s of your gold. Your %s is %s.",
+      "Only your %s stops this buy. Raise the amount to buy past it.",
+      "Past your limit. Click %s to buy.",
     }
     for _, code in ipairs(helper.localeCodes()) do
       local loc = helper.loadModule("Locale/Core.lua")

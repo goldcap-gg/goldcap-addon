@@ -288,6 +288,14 @@ describe("DealCard", function()
     it("offers no quantity for a single lot", function()
       assert.is_false(DC.Footer("buy", "ready", false).qty)
     end)
+
+    -- 0.42.0: a buy only the wallet share refused, which the player may raise past it.
+    it("puts the quantity where WATCH was on a pane the player may raise past the wallet share", function()
+      assert.same({ raise = true, qty = true, check = true, hide = true, cancel = false, buy = false },
+        DC.Footer("warn", "check", true, true))
+      assert.is_true(DC.Footer("warn", "check", false, true).watch) -- a lot has no amount to raise
+      assert.same(DC.Footer("buy", "ready", true), DC.Footer("buy", "ready", true, true))
+    end)
   end)
 
   describe("RefusedHero", function()

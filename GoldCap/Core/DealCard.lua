@@ -390,10 +390,15 @@ local OPEN_STAGES = { buying = true, confirm = true, requote = true }
 -- watch the item for a price under its limit, to check again and to hide it; a buy the quantity,
 -- BUY and hiding it. Cancel stays whenever a purchase is open on the server, whatever the verdict
 -- says now. `qty`: whether the buy has a quantity to choose (a commodity, not a single lot).
-function DC.Footer(state, stage, qty)
+-- `raise`: a buy only the wallet share refused, whose amount the player may raise past it
+-- (Core/BuyOverLimit.lua): the quantity takes WATCH's place, beside CHECK.
+function DC.Footer(state, stage, qty, raise)
   local open = OPEN_STAGES[stage] == true
   if state == "buy" then
     return { buy = true, qty = qty and true or false, hide = true, cancel = open }
+  end
+  if raise and qty then
+    return { raise = true, qty = true, check = not open, hide = true, cancel = open, buy = open }
   end
   return { watch = true, check = not open, hide = true, cancel = open, buy = open }
 end

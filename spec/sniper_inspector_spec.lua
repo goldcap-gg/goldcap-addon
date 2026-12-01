@@ -18,6 +18,7 @@ describe("check panel inspector", function()
     helper.loadModule("UI/Theme.lua", GC)
     helper.loadModule("Core/SniperDecision.lua", GC)
     helper.loadModule("Core/DealCard.lua", GC)
+    helper.loadModule("Core/BuyOverLimit.lua", GC)
     helper.loadModule("UI/SniperInspector.lua", GC)
     SI = GC.SniperInspector
     acted = {}
@@ -247,6 +248,53 @@ describe("check panel inspector", function()
       now = now + 120
       SI.Refresh(d)
       assert.equal("SAFE · CHECKED LIVE 2m AGO", d.verdictLabel:GetText())
+    end)
+  end)
+
+  -- 0.42.0: "Buy anyway" (Core/BuyOverLimit.lua). Past the player's limits the hero says what is
+  -- past them in the theme's amber, under the player's call rather than a verdict; a pane the
+  -- wallet share alone refused offers the amount where WATCH was.
+  describe("past the player's limits", function()
+    local function over(extra)
+      return GC.BuyOverLimit.Mark({ reasons = {}, ceiling = 12, refUnit = 13, entryTotal = 165, quantity = 12,
+        stressProfit = 1 }, extra or { quantity = 12, under = 10, levels = { { unitPrice = 10, quantity = 10 },
+        { unitPrice = 15, quantity = 4 } }, gold = 1000, budget = 100, share = 0.1 })
+    end
+
+    it("says what is past them, in amber, as the player's call", function()
+      local d = panel()
+      local decision = over()
+      buy(d, { decision = decision })
+      assert.equal("YOUR CALL", d.verdictLabel:GetText())
+      assert.equal(GC.BuyOverLimit.Text(decision.over), d.verdictHead:GetText())
+      assert.equal("2 past your limit, the dearest at " .. GC.Util.FormatMoney(15)
+        .. ". This buy spends 17% of your gold. Your Max wallet per buy % is 10%.", d.verdictHead:GetText())
+      local warn = GC.Kit.Tokens.color.warn
+      assert.same({ warn[1], warn[2], warn[3], 1 }, W.state(d.verdictHead).color)
+    end)
+
+    it("waits for a lot's first click before it warns", function()
+      local d = panel()
+      local decision = over({ quantity = 1, under = 1, gold = 1000, budget = 100, share = 0.1, lot = true })
+      buy(d, { decision = decision, deal = { itemID = 8, isCommodity = false }, levels = false })
+      assert.equal("sure profit: a vendor pays 13c each", d.verdictHead:GetText())
+      GC.BuyOverLimit.FirstClick(decision)
+      buy(d, { decision = decision, deal = { itemID = 8, isCommodity = false }, levels = false })
+      assert.equal("This buy spends 17% of your gold. Your Max wallet per buy % is 10%.", d.verdictHead:GetText())
+      assert.equal("YOUR CALL", d.verdictLabel:GetText())
+    end)
+
+    it("offers the amount, not WATCH, on a pane only the wallet share refused", function()
+      local d = panel()
+      d.row = { purchaseStage = "check" }
+      refusal(d, { cv = { tone = "gold" }, raise = function() return true end })
+      assert.is_false(d.watchBtn:IsShown())
+      assert.is_true(d.qtyPlus:IsShown())
+      assert.is_true(d.qtyBox:IsShown())
+      assert.is_true(d.primaryBtn:IsShown())
+      refusal(d, { cv = { tone = "gold" }, raise = function() return false end })
+      assert.is_true(d.watchBtn:IsShown())
+      assert.is_false(d.qtyPlus:IsShown())
     end)
   end)
 end)

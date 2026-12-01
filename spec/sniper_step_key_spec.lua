@@ -49,6 +49,7 @@ describe("Sniper step key", function()
     helper.loadModule("Core/DrillQueue.lua", GC)
     helper.loadModule("Core/KeyPoll.lua", GC)
     helper.loadModule("Core/Caps.lua", GC)
+    helper.loadModule("Core/BuyOverLimit.lua", GC)
     helper.loadModule("UI/SniperFrame.lua", GC)
     -- The board's render is the real window's; these rows are drawn by hand.
     set(GC.Sniper.MovePick, "refreshRows", function() end)
@@ -205,6 +206,38 @@ describe("Sniper step key", function()
     buyWindow({ enabled = false })
     assert.is_nil(GC.Sniper.WheelStep())
     assert.equal(1, pressed)
+  end)
+
+  -- 0.42.0: a buy past the player's own limits ("Buy anyway", Core/BuyOverLimit.lua) is the
+  -- mouse's alone: neither the key nor the wheel presses it, at Buy anyway or at its Confirm.
+  it("never presses a buy past the player's limits, by key or by wheel", function()
+    window()
+    GC.db.settings.sniper.wheelStep = true
+    local over = GC.BuyOverLimit.Mark({ entryTotal = 13400 },
+      { quantity = 6, under = 5, levels = { { unitPrice = 2100, quantity = 1 }, { unitPrice = 2500, quantity = 9 } } })
+    local r = { deal = { itemID = 1 }, purchaseStage = "ready", decisionSnapshot = over }
+    buyWindow({ row = r })
+    assert.is_nil(GC.Sniper.StepKey())
+    assert.is_nil(GC.Sniper.WheelStep())
+    r.purchaseStage, r.decisionSnapshot, r.quoteSnapshot = "confirm", {}, { decision = over }
+    assert.is_nil(GC.Sniper.StepKey())
+    assert.is_nil(GC.Sniper.WheelStep())
+    assert.equal(0, pressed)
+    r.quoteSnapshot = nil
+    assert.equal("primary", GC.Sniper.StepKey())
+    assert.equal(1, pressed)
+  end)
+
+  -- A number typed into the amount commits on the press that leaves the box: a key's press keeps
+  -- it to the limits (GC.Sniper._CommitQty reads `byKey`), and the mark goes with the press.
+  it("marks the commit its press makes as the key's", function()
+    window()
+    local d = buyWindow({ row = { deal = { itemID = 1 }, purchaseStage = "ready" } })
+    local seen
+    set(GC.Sniper._PressPrimary, "onDialogPrimaryClick", function() seen = d.byKey end)
+    assert.equal("primary", GC.Sniper.StepKey())
+    assert.is_true(seen)
+    assert.is_nil(d.byKey)
   end)
 
   -- The keys that choose the deal (2026-11-29, owner: go through the deals with the keys, see what
