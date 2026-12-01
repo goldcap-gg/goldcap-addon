@@ -9431,11 +9431,13 @@ function GC.Sniper._GearMarketFresh() return false end
 
 -- Whether Auto is on with the Deals board on screen and nothing holding it but the Items board
 -- itself (GC.Sniper._SetBoard pauses Auto's own pass there). Asked by that gear loop.
-function GC.Sniper._AutoOnItems()
+-- `windowAside`: the buy window's pause ("dialog") is let through too: the gear loop asks it to
+-- tell a buy window, which it waits out, from anything else, which ends its round.
+function GC.Sniper._AutoOnItems(windowAside)
   if not ahOpen or view ~= "deals" or not (frame and frame:IsShown()) then return false end
   if not autoScan or autoScan:State() == "OFF" or GC.Sniper._Board() ~= "items" then return false end
   for reason in pairs(autoScan:PauseReasons()) do
-    if reason ~= "items" then return false end
+    if reason ~= "items" and not (windowAside and reason == "dialog") then return false end
   end
   return true
 end

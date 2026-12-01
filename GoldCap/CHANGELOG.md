@@ -1,5 +1,11 @@
 # GoldCap
 
+## 0.43.0 (unreleased)
+
+- WoW: Forever: opening an item from ITEMS, or buying it, no longer sends AUTO's browse of gear back
+  to the start of weapons. The browse waits while the buy window is open and goes on from the page
+  it stood at when you close it, for up to a minute.
+
 ## 0.42.0 (2026-12-01)
 
 - Hold Shift over a stack in your bags, bank or mailbox and the tooltip prices the whole stack:

@@ -17,8 +17,10 @@ local _, GC = ...
 --   * it sends only in a turn GC.Sniper.OnThrottleReady hands it, one message a turn, in the
 --     pass's place of the pass/tail alternation or in turn with the Checks and drills
 --     (GC.Sniper._GearShare), and never while a pass is armed or paging;
---   * it stands down for the full scan, the player's own search or pane, a purchase under way,
---     any board but Items, Auto off or paused, and a browse by an item's name;
+--   * it stands down for the full scan, the player's own search or pane, any board but Items, Auto
+--     off or paused, and a browse by an item's name;
+--   * the buy window, and a purchase under way, only hold it: the class being read waits, and its
+--     next page continues the list once the window closes (G.Hold);
 --   * anybody else's browse sent while a round is out ends the round (the list is theirs now);
 --   * a keys batch of ours waits for the class being read, and goes between two classes.
 local Loop = GC.ForeverGearLoop
@@ -31,6 +33,15 @@ local LIM = {
   REST_SECONDS = 2,     -- after a round cut short
   GAP_SECONDS = 0.5,    -- between two classes: the turn a waiting keys batch goes in
   BETWEEN_SECONDS = 20, -- a round held between its classes this long starts over
+  -- The buy window holds the class being read instead of ending the round: viewing an item sent
+  -- ITEMS back to Weapons (Stuvi, Discord 2026-11-30). The list stays the client's through it: an
+  -- item search between two pages, and a purchase, leave it whole, and the next page continues it
+  -- (GoldCapDB.browseBidTrace, 01.12.2026: 5,500 to 7,500 rows across item searches, still 7,500
+  -- after a buy). A window up longer than this ends the round as before: what was read grows old.
+  WINDOW_HOLD_SECONDS = 60,
+  -- The first page after a hold not answered in this long starts the round over, rather than
+  -- waiting out STALL_SECONDS: a resume must never cost more than the restart it replaces.
+  RESUME_STALL_SECONDS = 5,
   RING_SECONDS = 10,    -- the bell for a lot its Check would buy, at most this often
   -- A gear flip's Check of a piece with suffixes passes only while the whole read of its item's class
   -- it weighs began this long ago at most (flipKeys, below), and not what the loop read before it
@@ -340,12 +351,13 @@ end
 local function sendOurs(fn, ...)
   local tab = GC.AuctionHouseTab
   G.sending = true
+  -- Out from before the call: only an answer to a page that is out is the class's (S._GearBrowse).
+  G.outAt = GetTime()
   if tab then tab.addonBrowse = true end
   local ok, err = pcall(fn, ...)
   if tab then tab.addonBrowse = false end
   if ok and GC.Util and GC.Util.NoteSend then GC.Util.NoteSend("gear") end
   G.sending = false
-  G.outAt = GetTime()
   S._browseOutAt = time()
   if not ok then trace("gear: send failed: " .. tostring(err)) end
 end
@@ -375,6 +387,7 @@ function G.Abort(why)
   local pass = G.active
   if not pass and not rounds:InRound() then return end
   G.active, G.sent, G.outAt, G.stopping = nil, false, nil, false
+  G.heldAt, G.resumed = nil, nil
   if pass then pass:Abort() end
   rounds:AbortRound()
   refs = {}
@@ -383,9 +396,10 @@ function G.Abort(why)
   trace("gear: round given up (" .. tostring(why) .. ")")
 end
 
--- Whether the loop may ask the auction house anything now.
-function G.MayRun(playerBusy)
-  if not G.on or not S._AutoOnItems() then return false end
+-- Whether the loop may ask the auction house anything now. `windowAside`: as if the buy window,
+-- and a purchase under way, were not up (G.Hold).
+function G.MayRun(playerBusy, windowAside)
+  if not G.on or not S._AutoOnItems(windowAside) then return false end
   local scan = GC.ForeverScan
   if not (scan and scan.Enabled and scan.Enabled()) then return false end
   if scan.IsBusy() or not scan.Fold() then return false end
@@ -396,8 +410,30 @@ function G.MayRun(playerBusy)
   if playerBusy then return false end
   if S._bookPass:IsPaging() or S._bookPass:PendingStart() then return false end
   if S._KeysOutstanding() or S._BrowseOwned() or S._NamingBusy() then return false end
-  if S.IsPurchaseQuiet() then return false end
+  if not windowAside and S.IsPurchaseQuiet() then return false end
   return true
+end
+
+-- Whether what holds the loop now is the buy window, or a purchase under way, and nothing else:
+-- the round waits for it (WINDOW_HOLD_SECONDS at most) rather than being given up, and once the
+-- window closes the class goes on from the page it stood at. Anything else holding the loop ends
+-- the round as before, and so does anybody's browse sent meanwhile (foreign, below): a Check's
+-- browse by the item's name replaces the list.
+function G.Hold(now, playerBusy)
+  if not G.MayRun(playerBusy, true) then return false end
+  G.heldAt = G.heldAt or now
+  return now - G.heldAt <= LIM.WINDOW_HOLD_SECONDS
+end
+
+-- The loop may run again: a class that waited out a hold goes on, its first page given
+-- RESUME_STALL_SECONDS to answer.
+local function unhold()
+  if not G.heldAt then return end
+  G.heldAt = nil
+  if G.active then
+    G.resumed = true
+    trace("gear: class goes on after the buy window")
+  end
 end
 
 -- A page of ours is out and may still be answered.
@@ -479,7 +515,9 @@ function S._GearTurn(playerBusy, last)
   if not G.MayRun(playerBusy) then
     if G.active then
       -- A page still on the wire is waited for, with nothing else sent over it: its answer is
-      -- this round's, and read as anybody else's it would be folded into theirs.
+      -- this round's, and read as anybody else's it would be folded into theirs. Held by the buy
+      -- window, the class keeps that answer and waits; held by anything else, it ends there.
+      if G.Hold(GetTime(), playerBusy) then return G.sent and onWire() end
       if G.sent and onWire() then
         G.stopping = true
         return true
@@ -488,6 +526,7 @@ function S._GearTurn(playerBusy, last)
     end
     return false
   end
+  unhold()
   G.stopping = false
   if not last and checkNext() then return true end
   local pass = G.active
@@ -505,9 +544,14 @@ function S._GearBrowse(added)
     G.Abort("pass")
     return false
   end
+  -- No page of ours is out and the event brings no rows: the client's own refresh of the list after
+  -- a purchase (AUCTION_HOUSE_BROWSE_RESULTS_UPDATED with nothing asked and the list as it was,
+  -- GoldCapDB.browseBidTrace 01.12.2026) adds no page to the class. The list is still the class's,
+  -- so nobody else reads it either.
+  if not G.outAt and type(added) ~= "table" then return true end
   -- A keys batch written off just before this page went may still answer first.
   if S._keysOrphan and S._IsOrphanAnswer(C_AuctionHouse.GetBrowseResults()) then return true end
-  G.outAt = nil
+  G.outAt, G.resumed = nil, nil
   if G.stopping then
     G.Abort("held")
     return true
@@ -523,18 +567,24 @@ function G.Tick()
   if not G.on then return end
   local now = GetTime()
   if G.active then
-    if G.sent and G.outAt and now - G.outAt > LIM.STALL_SECONDS then return G.Abort("stall") end
+    local stall = G.resumed and LIM.RESUME_STALL_SECONDS or LIM.STALL_SECONDS
+    if G.sent and G.outAt and now - G.outAt > stall then return G.Abort("stall") end
     if not G.MayRun() then
+      if G.Hold(now) then return end
       if G.sent and onWire() then G.stopping = true else G.Abort("held") end
       return
     end
+    unhold()
   else
     if not G.MayRun() then
       -- Between two classes a hold is waited out (a keys batch goes there), but not for long: the
-      -- class already read grows old, and the round's end would speak for lots long gone.
-      if rounds:InRound() and now - G.nextAt > LIM.BETWEEN_SECONDS then G.Abort("held") end
+      -- class already read grows old, and the round's end would speak for lots long gone. The buy
+      -- window is waited out for WINDOW_HOLD_SECONDS.
+      local window = rounds:InRound() and G.Hold(now)
+      if rounds:InRound() and not window and now - G.nextAt > LIM.BETWEEN_SECONDS then G.Abort("held") end
       return
     end
+    G.heldAt = nil
     if now < G.nextAt then return end
     if not rounds:InRound() then
       rounds:BeginRound(now)
@@ -609,6 +659,9 @@ end
 local bought = GC.ForeverDeals.Bought
 function GC.ForeverDeals.Bought(itemID, qty)
   if GC.ForeverDeals.LiveRow(itemID) then Loop.NoteOutcome(GC.db, itemID, "bought") end
+  -- A round goes on through the buy window now (G.Hold): what it read of the item before the buy
+  -- would put the lot just bought back on the board at the round's end. The next round reads it.
+  rounds:Forget(itemID)
   return bought(itemID, qty)
 end
 
