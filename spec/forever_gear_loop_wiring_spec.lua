@@ -83,6 +83,16 @@ describe("Forever gear loop wiring", function()
     }
     GC.Sniper = {
       _named = {},
+      -- A browse by the item's name stands a minute (UI/SniperFrame.lua's LIM.NAMED_TTL_SECONDS).
+      _NamedEntry = function(itemID)
+        local named = GC.Sniper._named[itemID]
+        if not named or clock - named.at > 60 then return nil end
+        return named.entry
+      end,
+      _NamedFresh = function(itemID)
+        local named = GC.Sniper._named[itemID]
+        return named ~= nil and clock - named.at <= 60
+      end,
       _slotTurn = "pass",
       _drillQueue = { Depth = function() return state.drills or 0 end, Urgent = function() return state.urgent == true end },
       _bookPass = { IsPaging = function() return state.passPaging end,
@@ -497,6 +507,34 @@ describe("Forever gear loop wiring", function()
     assert.same({ 2140, attempt }, state.named)
     answer({ row(1, 5, 0, 10, 1) }, true, true)
     assert.equal("sent", S._SendNaming(3021)) -- between two classes
+  end)
+
+  it("keeps the keys it read for an item while the board shows its row, past a minute", function()
+    vendor[3021] = 2200
+    advance(2.25)
+    answer({ row(3021, 20, 14315, 900, 1) }, false, true)   -- a find, under the vendor price
+    assert.is_not_nil(GC.ForeverDeals.LiveRow(3021))
+    advance(90)
+    -- The buy window's Check of the row searches the key read, with no browse by the item's name.
+    assert.is_true(S._NamedFresh(3021))
+    local key = GC.KeyPoll.VariantKeyFor(S._NamedEntry(3021), 0)
+    assert.equal(14315, key.itemSuffix)
+    -- A browse by name's own answer stands its minute, as before.
+    S._named[4000] = { at = clock, entry = { itemID = 4000, variants = {} } }
+    advance(61)
+    assert.is_false(S._NamedFresh(4000))
+    assert.is_nil(S._NamedEntry(4000))
+  end)
+
+  it("lets the keys go with the row", function()
+    vendor[3021] = 2200
+    advance(2.25)
+    answer({ row(3021, 20, 14315, 900, 1) }, false, true)
+    GC.ForeverDeals.LiveKeep({})                         -- the round's end saw it no more
+    assert.is_nil(GC.ForeverDeals.LiveRow(3021))
+    advance(61)
+    assert.is_false(S._NamedFresh(3021))
+    assert.is_nil(S._NamedEntry(3021))
   end)
 
   it("names every key of an item the board already shows, once its class is read whole", function()

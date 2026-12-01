@@ -5,6 +5,7 @@
 - WoW: Forever: AUTO's browse of gear on ITEMS keeps going while you look at an item or buy it,
   instead of starting over at weapons. With the buy window open it reads on through the weapons or
   armor it is at, and goes on to the next once you close the window. New finds are checked then.
+  Opening an item it found a while ago no longer starts it over either.
 
 ## 0.42.0 (2026-12-01)
 

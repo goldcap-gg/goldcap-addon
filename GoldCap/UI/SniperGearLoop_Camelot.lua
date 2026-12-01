@@ -203,7 +203,31 @@ local function nameFrom(itemID, variants)
     end
     if #only > 0 then variants = only end
   end
-  S._named[itemID] = { at = GetTime(), entry = { itemID = itemID, variants = variants } }
+  S._named[itemID] = { at = GetTime(), entry = { itemID = itemID, variants = variants }, loop = true }
+end
+
+-- The keys the loop read stand for as long as the board shows the item's row, past the minute a
+-- browse by the item's name stands for (LIM.NAMED_TTL_SECONDS). A row read longer ago than that had
+-- its Check, the buy window's on opening it, browse by the item's name, and that browse replaced
+-- the list the class was paging: the round was given up, and ITEMS went back to Weapons each time an
+-- item was opened (owner, 01.12.2026: nine browses by name in a minute, GoldCapDB.browseBidTrace).
+-- Only which key the Check searches comes from here: what it finds there is what it buys or not.
+local function kept(itemID)
+  local named = S._named[itemID]
+  if named and named.loop and GC.ForeverDeals.LiveRow(itemID) then return named end
+  return nil
+end
+local namedEntry, namedFresh = S._NamedEntry, S._NamedFresh
+if type(namedEntry) == "function" and type(namedFresh) == "function" then
+  function S._NamedEntry(itemID)
+    local entry = namedEntry(itemID)
+    if entry then return entry end
+    local named = kept(itemID)
+    return named and named.entry or nil
+  end
+  function S._NamedFresh(itemID)
+    return namedFresh(itemID) or kept(itemID) ~= nil
+  end
 end
 
 -- A lot under the vendor price goes to the board. True when it is a new row there (or its price
