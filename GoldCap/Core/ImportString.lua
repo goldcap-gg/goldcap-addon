@@ -481,6 +481,9 @@ end
 --                       measured run passed there: the strategy's buy and post percents of the
 --                       usual price and its days held, then per item its usual price, the most a
 --                       lot may cost and what a piece is posted at, all whole copper
+--   T:<id>=<pct>,...    how the item's AH value on this market moved over the last 24 hours, a whole
+--                       signed percent (retail's trend24hPct); an item without a reliable history is
+--                       left out, and the whole section may be (an older site, or the length cap)
 GC.ImportString.FOREVER_MAX_LEN = 2000000
 
 local function unescapeField(s)
@@ -634,6 +637,14 @@ function GC.ImportString.ParseForever(str)
             result.gear.items[tonumber(id)] = { usual = usual, buy = buy, post = post }
           end
         end
+      end
+    elseif kind == "T" then
+      -- The item's AH value change over the last day, a whole signed percent. Shown in the DEALS
+      -- TREND column only (GC.Data.ForeverTrend); a bad token drops itself.
+      result.trend = result.trend or {}
+      for token in body:gmatch("[^,]+") do
+        local id, pct = token:match("^(%d+)=(%-?%d+)$")
+        if id then result.trend[tonumber(id)] = tonumber(pct) end
       end
     end
   end

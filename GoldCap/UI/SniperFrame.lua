@@ -123,6 +123,8 @@ WIN.PANEL_ITEM_MIN = 88
 
 WIN.TIER_W = 80          -- the verdict column on retail
 WIN.FOREVER_TIER_W = 112 -- and on WoW: Forever, whose verdicts are words (see createFrame)
+WIN.TREND_W = 44          -- TREND on retail
+WIN.FOREVER_TREND_W = 52  -- and on WoW: Forever, where it holds TENDÊNCIA at 9 (spec/forever_deals_sells_spec.lua)
 WIN.ICON_SIZE = 20 -- row item icon size; no Theme equivalent (Theme has no icon factory)
 
 -- E.2 sortable headers -- unchanged mapping (only "tier"/"pct"/"price"/"profit" were ever
@@ -1265,9 +1267,9 @@ local COLUMNS = {
   { key = "total",  w = 84,  num = true, size = 12, optional = true, drop = 180 },
   { key = "profit", w = 84,  num = true, size = 13, bold = true },
   { key = "trend",  w = 44,  num = true, size = 11, optional = true, drop = 150 },
-  -- WoW: Forever in TREND's place (UI/SniperFrame_Camelot.lua): units a day, and how many lots sell
-  -- under it, dim; each line fits the column in every language (spec/forever_deals_sells_spec.lua).
-  -- Retail never draws it (GC.Sniper._noColumns).
+  -- WoW: Forever only, beside TREND (UI/SniperFrame_Camelot.lua): units a day, and how many lots
+  -- sell under it, dim; each line fits the column in every language (spec/forever_deals_sells_spec.lua).
+  -- Retail never draws it (GC.Sniper._noColumns). A narrowing list drops TREND before it.
   -- It keeps the item 120px, not 150: the docked auction house (792px) has room for it then.
   { key = "sells",  w = 100, num = true, size = 9, optional = true, drop = 120, lines = 2 },
   -- 64, not the 52 it shipped with. 52 was sized for English -- "Check" is five characters --
@@ -1337,11 +1339,11 @@ for _, col in ipairs(COLUMNS) do
     DROP_THRESHOLDS[#OPTIONAL_KEYS] = col.drop
   end
 end
--- While the check panel is open, in this order, once the optional ones are gone: SELLS (the open
--- panel's SOLD THIS WEEK says it), the discount (the profit beside it says more), the verdict word
+-- While the check panel is open, in this order, once the optional ones are gone: TREND and SELLS
+-- (the open panel's SOLD THIS WEEK says more), the discount (the profit beside it says more), the verdict word
 -- (the open panel says it in full), the unit price (the panel's ladder lists it). See
 -- WIN.PANEL_ITEM_MIN.
-local PANEL_DROP_KEYS = { "sells", "disc", "tier", "unit" }
+local PANEL_DROP_KEYS = { "trend", "sells", "disc", "tier", "unit" }
 
 -- Fixed pixel budget (every VISIBLE fixed column's width, plus one Theme.pad.s gap per visible
 -- fixed column -- anchorColumns puts exactly one gap in front of each: the outer name-to-
@@ -1360,14 +1362,20 @@ local function fixedColumnBudget(hidden)
   return sum + visible * Theme.pad.s
 end
 
--- The columns a game has nothing to fill: retail has no SELLS (WoW: Forever's sales tape), and
--- UI/SniperFrame_Camelot.lua swaps it for TREND there.
+-- The columns a game has nothing to fill: retail has no SELLS (WoW: Forever's sales tape);
+-- UI/SniperFrame_Camelot.lua draws it there.
 GC.Sniper._noColumns = { sells = true }
+
+-- What a row's TREND cell says: the item's change over the last day, a whole percent, or nil for
+-- "-". Retail's is the imported value's; UI/SniperFrame_Camelot.lua reads WoW: Forever's own.
+function GC.Sniper._RowTrend(_, value)
+  return value and value.trend
+end
 
 local function computeHidden(containerWidth, panelOpen)
   local hidden = {}
   -- A game with nothing to fill a column never draws it (GC.Sniper._noColumns, set by a TOC-selected
-  -- file): WoW: Forever has no trend source, and TREND read "-" on every row (owner, 2026-12-01).
+  -- file).
   for key in pairs(GC.Sniper._noColumns or {}) do hidden[key] = true end
   for i, key in ipairs(OPTIONAL_KEYS) do
     if not hidden[key] and containerWidth - fixedColumnBudget(hidden) < DROP_THRESHOLDS[i] then
@@ -1429,7 +1437,7 @@ local function setRowDeal(row, deal)
   local verdict = verdictFor(deal)
   local pinned = isPinned(deal.itemID)
   local value = GC.Data.GetItemValue(deal.itemID)
-  local trend = value and value.trend
+  local trend = GC.Sniper._RowTrend(deal, value)
   local sells = GC.Sniper._SellsCell(deal)
   -- The Items board's lines under the name: the collection mark, how often a flip sells.
   local notes = GC.Sniper._RowNotes(deal)
@@ -1666,7 +1674,7 @@ local function setRowDeal(row, deal)
     row.trendText:SetText("-")
     row.trendText:SetTextColor(Theme.color.fgDim[1], Theme.color.fgDim[2], Theme.color.fgDim[3])
   end
-  -- WoW: Forever's SELLS, where TREND is on retail (GC.Sniper._SellsCell): a dim "-" without figures.
+  -- WoW: Forever's SELLS, which retail never draws (GC.Sniper._SellsCell): a dim "-" without figures.
   if row.sellsText then
     local fc = sells and Theme.color.fg or Theme.color.fgDim
     row.sellsText:SetText(sells or "-")
@@ -13764,9 +13772,10 @@ end
 local function createFrame()
   local f = CreateFrame("Frame", "GoldCapSniperFrame", UIParent)
   -- WoW: Forever: the verdict column carries "Ниже НПС"/"Below vendor", not retail's four-letter
-  -- tier, so it is wider (set before any header or row is anchored from COLUMNS).
+  -- tier, so it is wider, and so is TREND (set before any header or row is anchored from COLUMNS).
   for _, col in ipairs(COLUMNS) do
     if col.key == "tier" then col.w = isForever() and WIN.FOREVER_TIER_W or WIN.TIER_W end
+    if col.key == "trend" then col.w = isForever() and WIN.FOREVER_TREND_W or WIN.TREND_W end
   end
   -- Hidden from the start, before any script is set: the client makes a frame shown, and Show()
   -- on a shown frame runs no OnShow. Every opener (Toggle, SetDocked, OnAuctionHouseShow) shows

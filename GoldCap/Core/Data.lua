@@ -764,6 +764,14 @@ function GC.Data.ForeverSellChance(itemID)
   return p and p.sellChance and p.sellChance[itemID] or nil
 end
 
+-- WoW: Forever: how the item's AH value on this market moved over the last 24 hours (GCF1's T), a
+-- whole signed percent, or nil when the site has no reliable history for it. The DEALS TREND column
+-- reads it and nothing else: GetItemValue's `trend`, which the price-drop guards read, stays retail's.
+function GC.Data.ForeverTrend(itemID)
+  local p = adoptedPayload()
+  return p and p.trend and p.trend[itemID] or nil
+end
+
 function GC.Data.GetItemValue(itemID)
   -- 1. The region payload (GCM1): every commodity of the region at its latest snapshot, facts
   -- where it sold in the last day, p25 and reach where it has them. Ahead of the import on

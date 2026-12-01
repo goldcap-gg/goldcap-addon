@@ -66,9 +66,11 @@ describe("Sniper row repaint skip", function()
     return d
   end
 
-  local function load()
+  -- `forever`: UI/SniperFrame_Camelot.lua loaded after it, as WoW: Forever's TOC does, with the
+  -- payload's T figure (GC.Data.ForeverTrend) set apart from GetItemValue's.
+  local function load(forever)
     local itemLoads = 0
-    local trendValue = nil
+    local trendValue, foreverTrend = nil, nil
     _G.GetTime = function() return 100 end
     _G.time = function() return 1000 end
     _G.GetCoinTextureString = function(c) return tostring(c) .. "c" end
@@ -92,7 +94,8 @@ describe("Sniper row repaint skip", function()
       AutoScan = { New = function()
         return { Input = function() end, State = function() return "OFF" end, PauseReasons = function() return {} end }
       end },
-      Data = { GetItemValue = function() return trendValue and { trend = trendValue } or nil end },
+      Data = { GetItemValue = function() return trendValue and { trend = trendValue } or nil end,
+        ForeverTrend = function() return foreverTrend end },
       db = { settings = { sniper = { watchPins = {} } } },
     }
     helper.loadModule("Core/Book.lua", GC)
@@ -107,6 +110,7 @@ describe("Sniper row repaint skip", function()
     helper.loadModule("Core/Util.lua", GC)
     helper.loadModule("Core/BoardRows.lua", GC)
     helper.loadModule("UI/SniperFrame.lua", GC)
+    if forever then helper.loadModule("UI/SniperFrame_Camelot.lua", GC) end
 
     local clearDeals = getUpvalue(GC.Sniper.OnAuctionHouseClosed, "clearDeals")
     local refreshRows = getUpvalue(clearDeals, "refreshRows")
@@ -131,6 +135,7 @@ describe("Sniper row repaint skip", function()
       verdicts = verdicts,
       itemLoads = function() return itemLoads end,
       setTrend = function(v) trendValue = v end,
+      setForeverTrend = function(v) foreverTrend = v end,
       -- refreshRows drives the OTHER half of a pooled row's life: the hide path, for a slot
       -- the list no longer has a deal for. No window is built in this suite, so the two
       -- widgets it does touch -- the window itself and the scroll child it sizes -- are handed
@@ -321,6 +326,32 @@ describe("Sniper row repaint skip", function()
 
     assert.is_true(calls.n > afterFirst)
     assert.equal("▼12%", row.trendText.text)
+  end)
+
+  -- WoW: Forever: TREND reads goldcap.gg's last day on this market (GCF1's T), never GetItemValue's
+  -- `trend`, and a new payload repaints the row.
+  it("on WoW: Forever, reads TREND from the market payload and repaints when it moves", function()
+    local ctx = load(true)
+    local calls = { n = 0 }
+    local row = fakeRow(calls)
+    local d = deal(7)
+
+    ctx.setTrend(30) -- GetItemValue's, which Forever never shows
+    ctx.setRowDeal(row, d)
+    assert.equal("-", row.trendText.text)
+
+    local afterFirst = calls.n
+    ctx.setForeverTrend(-50)
+    ctx.setRowDeal(row, d)
+    assert.is_true(calls.n > afterFirst)
+    assert.equal("▼50%", row.trendText.text)
+
+    ctx.setForeverTrend(0)
+    ctx.setRowDeal(row, d)
+    assert.equal("▲0%", row.trendText.text)
+    ctx.setForeverTrend(7)
+    ctx.setRowDeal(row, d)
+    assert.equal("▲7%", row.trendText.text)
   end)
 
   it("still shows a row that goes hidden and comes back with the exact same deal", function()

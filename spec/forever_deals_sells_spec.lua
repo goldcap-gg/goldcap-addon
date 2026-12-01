@@ -1,9 +1,9 @@
 local helper = require("spec.spec_helper")
 
--- WoW: Forever's DEALS list (owner, 01.12): SELLS in TREND's place, which nothing on Forever can
--- fill, saying how many of the row's version sell a day and how many lots sell; one kind of line
--- under every ITEMS row's name; and NEW in gold, where green read as part of an uncommon item's
--- green name. Retail keeps TREND and draws no SELLS. UI/SniperFrame.lua is loaded as both TOCs
+-- WoW: Forever's DEALS list (owner, 01.12): SELLS beside TREND, saying how many of the row's
+-- version sell a day and how many lots sell; one kind of line under every ITEMS row's name; and NEW
+-- in gold, where green read as part of an uncommon item's green name. Retail keeps TREND and draws
+-- no SELLS. UI/SniperFrame.lua is loaded as both TOCs
 -- load it, UI/SniperFrame_Camelot.lua after it on Forever only.
 describe("Forever Deals: SELLS, the line under the name and NEW", function()
   local SWORD, STAFF = 15210, 4575
@@ -97,19 +97,32 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
   -- The list less its rail and scrollbar gutter (88 + 32): 1100px wide (WIN.RESIZE_MAX_WIDTH),
   -- the docked auction house's 792px, and 1100px with the check panel open (332 more). createFrame
   -- widens the verdict column to WIN.FOREVER_TIER_W (112, not 80) on Forever, which these specs do
-  -- not build: the list is that much narrower here.
-  local TIER = 112 - 80
-  local WIDE, DOCKED, OPEN = 1100 - 88 - 32 - TIER, 792 - 88 - 32 - TIER, 1100 - 88 - 32 - 332 - TIER
+  -- not build: the list is that much narrower here. TREND the same, WIN.FOREVER_TREND_W (52, not 44).
+  local TIER, TREND_W = 112 - 80, 52
+  local EXTRA = TIER + TREND_W - 44
+  local WIDE, DOCKED, OPEN = 1100 - 88 - 32 - EXTRA, 792 - 88 - 32 - EXTRA, 1100 - 88 - 32 - 332 - EXTRA
 
   describe("the columns", function()
-    it("draws SELLS where TREND was on Forever, on a wide list and in the docked auction house", function()
+    it("draws TREND and SELLS on a wide Forever list, SELLS alone in the docked auction house", function()
       local hidden = loadSniper(true).Sniper._HiddenColumns(WIDE)
-      assert.is_true(hidden.trend)
+      assert.is_nil(hidden.trend)
       assert.is_nil(hidden.sells)
       assert.is_nil(hidden.total)
       hidden = loadSniper(true).Sniper._HiddenColumns(DOCKED)
       assert.is_nil(hidden.sells)
+      assert.is_true(hidden.trend)
       assert.is_true(hidden.total) -- PRICE goes first, as before
+    end)
+
+    it("drops TREND before SELLS as the list narrows, and brings it back after", function()
+      local GC = loadSniper(true)
+      local sawTrendGo
+      for width = WIDE, 400, -1 do
+        local hidden = GC.Sniper._HiddenColumns(width)
+        if not hidden.trend then assert.is_nil(hidden.sells, width) end
+        if hidden.trend and not hidden.sells then sawTrendGo = true end
+      end
+      assert.is_true(sawTrendGo)
     end)
 
     it("keeps TREND and draws no SELLS on retail", function()
@@ -118,11 +131,27 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
       assert.is_true(hidden.sells)
     end)
 
-    it("leaves SELLS out while the buy window is open, as the other extra columns go", function()
+    it("leaves TREND and SELLS out while the buy window is open, as the other extra columns go", function()
       local GC = loadSniper(true)
-      assert.is_true(GC.Sniper._HiddenColumns(OPEN, true).sells)
-      assert.is_nil(GC.Sniper._HiddenColumns(OPEN, true).buy)
-      assert.is_true(GC.Sniper._HiddenColumns(720 - 88 - 32 - TIER).sells) -- the window at its first size
+      for width = OPEN, 300, -1 do
+        local hidden = GC.Sniper._HiddenColumns(width, true)
+        assert.is_true(hidden.trend, width)
+        assert.is_true(hidden.sells, width)
+        assert.is_nil(hidden.buy, width)
+      end
+      assert.is_true(GC.Sniper._HiddenColumns(720 - 88 - 32 - EXTRA).sells) -- the window at its first size
+      assert.is_true(GC.Sniper._HiddenColumns(720 - 88 - 32 - EXTRA).trend)
+    end)
+
+    -- Retail's buy window drops TREND only as a narrow list does: the open panel's list of drops
+    -- names TREND first, and on retail that never takes it any sooner.
+    it("drops TREND on retail with the buy window open only where the list alone would", function()
+      local GC = loadSniper(false)
+      for width = 1100 - 88 - 32 - 332, 300, -1 do
+        if GC.Sniper._HiddenColumns(width, true).trend then
+          assert.is_true(GC.Sniper._HiddenColumns(width).trend, width)
+        end
+      end
     end)
   end)
 
@@ -181,10 +210,11 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
   end)
 
   -- Measured in the faces that draw them (spec/support/font_metrics.lua), in all twelve languages:
-  -- SELLS' two lines in Fira Mono at 9 in its 100px column, each on one line; a tile's label in the
+  -- SELLS' two lines in Fira Mono at 9 in its 100px column, each on one line; TREND's heading in
+  -- Fira Mono at 9 and its widest figures at 11 in its 52px column (WIN.FOREVER_TREND_W); a tile's label in the
   -- heading face at 8, two lines at most in four tiles' 61px; a tile's figure in Fira Mono Bold at
   -- 11, its coins drawn as the game draws them (GC.Util.CoinText, no GetCoinTextureString here).
-  it("fits SELLS and the buy window's four tiles in every language, nothing cut", function()
+  it("fits TREND, SELLS and the buy window's four tiles in every language, nothing cut", function()
     local Font = require("spec.support.font_metrics")
     local mono, bold = Font.load("GoldCap/Media/FiraMono-Medium.ttf"), Font.load("GoldCap/Media/FiraMono-Bold.ttf")
     local head = Font.load("GoldCap/Media/FiraSansCondensed-Bold.ttf")
@@ -196,6 +226,8 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
       for _, text in ipairs({ L["under 1 a day"], L["~%s a day"]:format("156"), L["%d%% of lots sell"]:format(100) }) do
         assert.is_true(mono:width(text, 9) <= CELL, code .. ": " .. text)
       end
+      local trend = mono:width(L["TREND"], 9)
+      assert.is_true(trend <= TREND_W, ("%s: %s draws %.1f of %d"):format(code, L["TREND"], trend, TREND_W))
       for _, key in ipairs({ "YOU PAY", "AH VALUE", "VENDOR PAYS", "RETURN", "STRESS EXIT" }) do
         local text = L[key]
         assert.is_true(head:width(text, 8) <= 2 * ROOM, code .. ": " .. text)
@@ -210,6 +242,9 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
       assert.is_true(w <= ROOM, ("%s draws %.1f of %d"):format(GC.Util.FormatMoney(copper), w, ROOM))
     end
     assert.is_true(bold:width("+9999%", 11) <= ROOM)
+    for _, figure in ipairs({ "▲9999%", "▼100%", "-" }) do
+      assert.is_true(mono:width(figure, 11) <= TREND_W, figure)
+    end
   end)
 
   it("puts NEW in gold before the name, in both games", function()

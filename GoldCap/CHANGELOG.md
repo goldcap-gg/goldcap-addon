@@ -23,8 +23,10 @@
   price, past "your limit" too. Buy (or Buy anyway) still makes the purchase.
 - The buy window opens laid out as the deal the list shows while its live check runs, so it no
   longer jumps from Watch to Buy half a second after the click.
-- WoW: Forever: DEALS leaves out the TREND column, which had nothing to show there.
-- WoW: Forever: DEALS shows how fast each item sells in a SELLS column instead of TREND: about how
+- WoW: Forever: DEALS' TREND column shows how each item's price changed over the last day on your
+  auction house, from goldcap.gg's data ("-" without enough history). It shows on a window wider
+  than the docked auction house, and leaves while the buy window is open.
+- WoW: Forever: DEALS shows how fast each item sells in a new SELLS column: about how
   many sell a day, and what share of the lots sell; it shows from the docked auction house's width
   up, and leaves while the buy window is open. Every row on ITEMS says the same kind of line
   under its name: what the item is, its item level and how many of that version are up.

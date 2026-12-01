@@ -18,10 +18,13 @@ end
 -- Forever bids only on a lot its current item results hold (GC.Sniper._bidNeedsItsSearch): the
 -- window armed on a lot keeps the search, and a lot pushed out all the same is searched again.
 GC.Sniper._bidNeedsItsSearch = true
--- Nothing on Forever measures an item's price trend (GCF1 carries no trend; GC.Data.GetItemValue
--- reads one only from retail's region data), so the board leaves the TREND column out. SELLS takes
--- its place: units a day and how many lots sell (GC.Sniper._SellsCell).
-GC.Sniper._noColumns = { trend = true }
+-- Forever draws SELLS beside TREND: units a day and how many lots sell (GC.Sniper._SellsCell).
+GC.Sniper._noColumns = {}
+-- TREND reads goldcap.gg's change over the last day on this market (GCF1's T), never
+-- GC.Data.GetItemValue's `trend`, which the price-drop guards read and Forever leaves empty.
+function GC.Sniper._RowTrend(deal)
+  return GC.Data.ForeverTrend(deal.itemID)
+end
 
 -- The ITEMS board's rows say one thing under the name, all alike: the item's kind, its item level
 -- and how many of its version are up (Core/DealWeek.lua's UnderName), then its collection mark. How
