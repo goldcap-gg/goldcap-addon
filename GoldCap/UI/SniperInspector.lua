@@ -8,10 +8,9 @@ local _, GC = ...
 --     figure, and ONE sentence -- the reason a refusal is given once, never again below it;
 --   CHEAPEST LISTINGS: the five cheapest price levels the check read, a bar per level against
 --     its quantity, green under the buy limit, and a dashed gold line at the limit;
---   SOLD THIS WEEK (WoW: Forever, when its payload has the item's sales): the price bar and three
---     figures (Core/DealWeek.lua decides them);
---   the stat tiles;
---   ON THE AUCTION HOUSE NOW (WoW: Forever, a single lot): how many of the version are up;
+--   the stat tiles (retail), or on WoW: Forever the receipt: THE PRICE and HOW IT SELLS, every
+--     figure once, a row each (Core/DealWeek.lua's Receipt decides them), with the return beside
+--     the hero's figure;
 --   the footer, pinned to the bottom: WATCH FOR UNDER ..., CHECK and HIDE ITEM on a refusal; the
 --     quantity stepper, BUY and HIDE THIS ITEM on a buy.
 --
@@ -148,7 +147,9 @@ end
 function SI.Build(d, act)
   local T, K = GC.Theme, GC.Kit.Tokens.color
   d.inspect = {}
-  d.kindText = T.Num(d, 9)
+  -- WoW: Forever's line under the name is in the plain face (SI._plainKind, set by
+  -- UI/SniperFrame_Camelot.lua): "Plate Feet · item level 52 · requires 47" fits one line.
+  d.kindText = SI._plainKind and T.Label(d, 10) or T.Num(d, 9)
   d.kindText:SetJustifyH("LEFT")
   d.kindText:SetWordWrap(false)
   colour(d.kindText, K.text3)
@@ -156,8 +157,7 @@ function SI.Build(d, act)
   d.kindText:SetWordWrap(true)
   buildLadder(d, act)
   buildTiles(d)
-  SI._BuildWeek(d)
-  SI._BuildUp(d)
+  SI._BuildReceipt(d)
 
   d.watchBtn = T.Button(d, "primary", "plaque")
   d.watchBtn:SetHeight(PRIMARY_H)
@@ -392,6 +392,14 @@ function SI.Paint(d, ctx)
   local DC = GC.DealCard
   local cv, decision, deal = ctx.cv or {}, ctx.decision or {}, ctx.deal or {}
   ctx.state = DC.State(cv.tone)
+  -- WoW: Forever's window says every amount in the game's coins, its figure too: "99s" beside
+  -- "5g50s" read as two kinds of money (owner, 2026-12-01).
+  local fmt = deal.forever and GC.Util.Money or GC.Util.FormatMoney
+  -- The figure's amount, for the return beside it.
+  local figureCopper = type(cv.hero) == "table" and cv.hero.kind == "gold" and cv.hero.copper or nil
+  if deal.forever and type(figureCopper) == "number" then
+    ctx.figure = (figureCopper >= 0 and "+" or "") .. fmt(figureCopper)
+  end
   -- The live check is on its way for a row the board offers as a buy (GC.Sniper._BoardBuy): the
   -- panel is laid out as that buy from the board's own figures, dimmed, so the answer changes the
   -- figures and the button and nothing moves. Laid out as a refusal first, the panel jumped from
@@ -399,7 +407,8 @@ function SI.Paint(d, ctx)
   if ctx.board then
     ctx.state, decision = "buy", ctx.board
     ctx.decision = decision
-    ctx.figure, ctx.caption = "+" .. GC.Util.FormatMoney(decision.stressProfit or 0), nil
+    ctx.figure, ctx.caption = "+" .. fmt(decision.stressProfit or 0), nil
+    figureCopper = decision.stressProfit
     ctx.figureColor = GC.Kit.Tokens.color.text3
   end
   local limit = decision.ceiling or decision.capUnit or deal.ceiling
@@ -410,31 +419,35 @@ function SI.Paint(d, ctx)
   ctx.targets = ctx.state == "buy"
     and DC.Targets(deal, { quantity = decision.quantity, levels = ctx.levels }) or nil
   if ctx.targets and ctx.targets.upside > 0 then
-    ctx.figure = "~+" .. GC.Util.FormatMoney(ctx.targets.upside)
+    ctx.figure = "~+" .. fmt(ctx.targets.upside)
+    figureCopper = ctx.targets.upside
     ctx.caption = not ctx.board and DC.TargetSentence(ctx.targets) or nil
   end
   -- A buy past the player's own limits: the warning is the sentence, in amber (Core/BuyOverLimit.lua).
   local BOL = GC.BuyOverLimit
   ctx.warning = BOL and BOL.Shown(decision) and BOL.Text(decision.over) or nil
   if ctx.warning == "" then ctx.warning = nil end
-  -- WoW: Forever: what the item sold this week. A version priced on its own sales says so in the
-  -- sentence, the same before the check answers and after it; "Checked against the live auction
-  -- house" is what the label over the figure already says.
-  local week = SI._Week(ctx, cheapest)
+  -- "Checked against the live auction house" is what the label over the figure already says.
   local checked = GC.L["Checked against the live auction house a moment ago."]
   if ctx.caption == checked then ctx.caption = nil end
   if ctx.sentence == checked then ctx.sentence = nil end
-  if week and week.sentence and ctx.state == "buy" then ctx.caption = week.sentence end
-  local first, second, icon = SI._UpLines(ctx)
+  -- WoW: Forever: the receipt in place of the tiles, its return beside the figure.
+  local f = facts(ctx)
+  local tiles = DC.Tiles(ctx.state, f)
+  local receipt = deal.forever and GC.DealWeek and GC.DealWeek.Receipt(SI._ReceiptFacts(ctx, f)) or nil
+  if receipt and #receipt == 0 then receipt = nil end
+  -- The receipt says what the sentence would (what it sells for, what a vendor pays): a buy's hero
+  -- is its label, its figure and the return. A warning, and a refusal's reason, still speak.
+  if receipt and ctx.state == "buy" then ctx.caption, ctx.sentence = nil, nil end
   d.inspect = {
     ctx = ctx, limit = limit,
     heroH = paintHero(d, ctx, refusedHero),
     ladderH = paintLadder(d, DC.Ladder(ctx.levels, limit, nil, ctx.state == "buy" and decision.quantity or nil)),
-    tilesH = paintTiles(d, DC.Tiles(ctx.state, facts(ctx))),
-    weekH = SI._PaintWeek(d, week),
+    tilesH = not receipt and paintTiles(d, tiles) or nil,
+    receiptH = receipt and SI._PaintReceipt(d, receipt, SI._ItemInfo(deal.itemID)) or nil,
     figure = ctx.board and ctx.figure or nil,
   }
-  d.inspect.upH, d.inspect.upLine2H = SI._PaintUp(d, first, second, icon)
+  SI._PaintReturn(d, receipt and ctx.state == "buy" and figureCopper or nil, decision.entryTotal, ctx)
   -- The reason is said in the hero; the status line under it does not say it again.
   local quiet = {}
   for _, reason in ipairs(decision.reasons or {}) do quiet[GC.SniperDecision.ReasonText(reason)] = true end
@@ -582,17 +595,16 @@ function SI._Flags(d)
 end
 
 -- ---------------------------------------------------------------------------------------------
--- WoW: Forever: SOLD THIS WEEK and ON THE AUCTION HOUSE NOW
+-- WoW: Forever: the receipt
 -- ---------------------------------------------------------------------------------------------
 
 -- Fields, not locals: what this file adds sits in SI.
 SI._DIM = {
-  TILE_TALL_H = 50,  -- a tile with a label of two lines
-  TITLE_H = 14,      -- a block's caps title
-  LABEL_H = 12,      -- a line of the small labels around the bar
-  BAR_H = 6, DOT = 8, TICK_H = 12,
-  STAT_H = 16,       -- a figure under the bar
-  ICON = 14,         -- the item's icon before each line of ON THE AUCTION HOUSE NOW
+  TILE_TALL_H = 50, -- a tile with a label of two lines
+  TITLE_H = 16,     -- a section's caps title
+  ROW_ICON = 20,    -- a row's icon
+  ROW_PAD = 4,      -- over and under a row's text
+  VALUE_GAP = 8,    -- between a row's words and its amount
 }
 
 -- The client's item info as Core/DealWeek.lua reads it; nil while the item is not loaded.
@@ -601,245 +613,194 @@ function SI._ItemInfo(itemID)
   return GC.DealWeek.Info(C_Item.GetItemInfo(itemID))
 end
 
---- The caps line under the name for a WoW: Forever lot of gear: its kind, item level and the level
--- it requires. nil for anything else, which keeps "COMMODITY · 412 LISTED".
+--- The line under the name for a WoW: Forever lot of gear: its kind, item level and the level it
+-- requires. nil for anything else, which keeps "COMMODITY · 412 LISTED".
 function SI._GearLine(deal)
   if not (deal.forever and deal.isCommodity == false and GC.DealWeek) then return nil end
   return GC.DealWeek.Header(SI._ItemInfo(deal.itemID))
 end
 
---- What the window shows of the item's sales this week, from the Forever payload: nil without its
--- figures (always on retail, whose payload has none). `lot`: what one costs.
-function SI._Week(ctx, lot)
-  local deal, D, DW = ctx.deal or {}, GC.Data, GC.DealWeek
-  if not (DW and D and D.ForeverSales and type(deal.itemID) == "number") then return nil end
-  local itemSales = D.ForeverSales(deal.itemID)
+--- What Core/DealWeek.lua's Receipt reads, from the window's context and its facts (`f`, as
+-- Core/DealCard.lua's Tiles reads them): the row's sales (its version's, else the item's), how many
+-- listings sell, the version and the item's name, any version's middle, and how many are up.
+function SI._ReceiptFacts(ctx, f)
+  local deal, D, DW = ctx.deal or {}, GC.Data or {}, GC.DealWeek
+  local itemID = deal.itemID
   local version = type(deal.version) == "string" and deal.version or nil
-  local versionSales = version and D.ForeverVersionSales and D.ForeverVersionSales(deal.itemID, version) or nil
-  local sales = DW.Sales(version, versionSales, itemSales)
-  if not sales then return nil end
+  local itemSales = D.ForeverSales and type(itemID) == "number" and D.ForeverSales(itemID) or nil
+  local versionSales = version and D.ForeverVersionSales and D.ForeverVersionSales(itemID, version) or nil
   local suffixed = DW.Suffixed(version)
-  local info = SI._ItemInfo(deal.itemID)
-  local base = info and info.name
-  local versionName = suffixed and GC.Sniper and GC.Sniper._DealVersion and GC.Sniper._DealVersion(deal) or nil
-  local whole = suffixed and itemSales and itemSales.median or nil
+  local info = SI._ItemInfo(itemID)
+  local single = deal.isCommodity == false
+  local value = single and suffixed and D.ForeverValueFor and D.ForeverValueFor(itemID) or nil
   return {
-    sales = sales, suffixed = suffixed, base = base,
-    suffix = suffixed and DW.Suffix(versionName, base) or nil,
-    bar = DW.Bar({ median = sales.median, p25 = sales.p25, lot = lot, whole = whole, word = DW.LastWord(base) }),
-    stats = DW.Stats(sales, D.ForeverSellChance and D.ForeverSellChance(deal.itemID)),
-    sentence = deal.forever == "market" and suffixed
-      and DW.Sentence({ base = base, whole = whole, sales = sales.sales, median = sales.median }) or nil,
+    state = ctx.state, pay = f.entryTotal, qty = f.quantity, ref = f.refUnit, kind = deal.forever,
+    vendorUnit = f.vendorUnit, sales = DW.Sales(version, versionSales, itemSales),
+    chance = D.ForeverSellChance and type(itemID) == "number" and D.ForeverSellChance(itemID) or nil,
+    suffixed = suffixed, base = info and info.name, whole = suffixed and itemSales and itemSales.median or nil,
+    single = single, up = single and deal.avail or nil, total = type(value) == "table" and value.currentQty or nil,
   }
 end
 
---- ON THE AUCTION HOUSE NOW's two lines for a WoW: Forever single lot, and the item's icon; nil
--- for anything else. Read from the item and the lot, with or without the week's sales.
-function SI._UpLines(ctx)
-  local deal, DW = ctx.deal or {}, GC.DealWeek
-  if not (deal.forever and deal.isCommodity == false and DW) then return nil, nil, nil end
-  local suffixed = DW.Suffixed(deal.version)
-  local value = suffixed and GC.Data and GC.Data.ForeverValueFor and GC.Data.ForeverValueFor(deal.itemID) or nil
-  local info = SI._ItemInfo(deal.itemID)
-  local base = info and info.name
-  local versionName = suffixed and GC.Sniper and GC.Sniper._DealVersion and GC.Sniper._DealVersion(deal) or nil
-  local first, second = DW.UpLines({ up = deal.avail, suffix = suffixed and DW.Suffix(versionName, base) or nil,
-    suffixed = suffixed, base = base, total = type(value) == "table" and value.currentQty or nil })
-  return first, second, info and info.icon
-end
-
-function SI._BuildWeek(d)
+function SI._BuildReceipt(d)
   local T, K, ink = GC.Theme, GC.Kit.Tokens.color, GC.Kit.Tokens.ink
   local Z = SI._DIM
   local b = CreateFrame("Frame", nil, d)
   b:Hide()
-  b.title = T.Heading(b, 10)
-  b.title:SetText(GC.L["SOLD THIS WEEK"])
-  colour(b.title, K.text3)
-  -- The version's suffix beside the title, on a small plaque with a ring.
-  b.tag = T.Card(b, ink(0.04), ink(0.14), true)
-  b.tag:SetHeight(Z.TITLE_H)
-  b.tagText = T.Num(b.tag, 9)
-  b.tagText:SetPoint("CENTER", b.tag, "CENTER", 0, 0)
-  b.tagText:SetWordWrap(false)
-  colour(b.tagText, K.text2)
-  b.track = T.Solid(b, "BACKGROUND", ink(0.08))
-  b.track:SetHeight(Z.BAR_H)
-  b.range = T.Solid(b, "ARTWORK", K.profit)
-  b.range:SetHeight(Z.BAR_H)
-  b.tick = T.Solid(b, "OVERLAY", K.text3)
-  b.tick:SetSize(2, Z.TICK_H)
-  b.dot = T.Solid(b, "OVERLAY", K.goldText)
-  b.dot:SetSize(Z.DOT, Z.DOT)
-  b.payLabel = T.Num(b, 9)
-  colour(b.payLabel, K.goldText)
-  b.rangeLabel = T.Label(b, 10)
-  colour(b.rangeLabel, K.profit)
-  b.wholeLabel = T.Label(b, 10)
-  colour(b.wholeLabel, K.text3)
-  for _, fs in ipairs({ b.payLabel, b.rangeLabel, b.wholeLabel }) do fs:SetWordWrap(false) end
-  b.stats = {}
-  for i = 1, 3 do
-    local value = T.Num(b, 13, true)
-    value:SetJustifyH("LEFT")
-    colour(value, K.text1)
-    local label = T.Label(b, 9)
-    label:SetJustifyH("LEFT")
-    label:SetWordWrap(true)
-    colour(label, K.text3)
-    b.stats[i] = { value = value, label = label }
+  b.titles, b.rows = {}, {}
+  for i = 1, 2 do
+    local title = T.Heading(b, 10)
+    colour(title, K.text3)
+    b.titles[i] = title
   end
-  d.weekBlock = b
+  for i = 1, 8 do
+    local row = { icon = b:CreateTexture(nil, "ARTWORK") }
+    row.icon:SetSize(Z.ROW_ICON, Z.ROW_ICON)
+    row.label = T.Label(b, 11)
+    row.label:SetJustifyH("LEFT")
+    row.label:SetWordWrap(true)
+    colour(row.label, K.text1)
+    row.sub = T.Label(b, 9)
+    row.sub:SetJustifyH("LEFT")
+    row.sub:SetWordWrap(true)
+    colour(row.sub, K.text3)
+    row.value = T.Num(b, 12, true)
+    row.value:SetJustifyH("RIGHT")
+    row.value:SetWordWrap(false)
+    row.rule = T.Solid(b, "BACKGROUND", ink(0.06))
+    row.rule:SetHeight(1)
+    b.rows[i] = row
+  end
+  -- The return beside the hero's figure, right-aligned on its line, its label under it.
+  local hero = d.verdictAmount and d.verdictAmount:GetParent()
+  if hero then
+    d.returnValue = T.Num(hero, 16, true)
+    d.returnValue:SetJustifyH("RIGHT")
+    d.returnValue:SetPoint("TOPRIGHT", hero, "TOPRIGHT", -T.pad.m, -(T.pad.s + KICKER_H + T.pad.xs))
+    d.returnValue:Hide()
+    d.returnLabel = T.Heading(hero, 8)
+    d.returnLabel:SetJustifyH("RIGHT")
+    d.returnLabel:SetPoint("TOPRIGHT", d.returnValue, "BOTTOMRIGHT", 0, -2)
+    colour(d.returnLabel, K.text3)
+    d.returnLabel:Hide()
+  end
+  d.receiptBlock = b
 end
 
--- A label over or under the bar, at share `at` of the bar `inner` wide that starts `x0` in, never
--- past either end of it (Core/DealWeek.lua's Place).
-function SI._BarLabel(block, fs, text, at, x0, inner, y)
-  fs:SetText(text)
-  fs:ClearAllPoints()
-  local w = math.ceil(fs:GetStringWidth() or 0)
-  fs:SetPoint("TOPLEFT", block, "TOPLEFT", x0 + GC.DealWeek.Place(at, w, inner), y)
-  fs:Show()
+local function rowParts(row, shown)
+  for _, part in ipairs({ row.icon, row.label, row.sub, row.value, row.rule }) do
+    if shown then part:Show() else part:Hide() end
+  end
 end
 
---- Draws SOLD THIS WEEK and answers its height; nil (and nothing drawn) without `week`.
-function SI._PaintWeek(d, week)
-  local b = d.weekBlock
-  if not (b and week) then return nil end
-  local T, Z = GC.Theme, SI._DIM
+--- Draws the receipt (Core/DealWeek.lua's Receipt) and answers its height. Each title and row
+-- keeps the height it ends at (b.parts), for SI.Stack to leave out the last rows on a short panel.
+-- `info`: the item's (SI._ItemInfo), for its icon.
+function SI._PaintReceipt(d, sections, info)
+  local b = d.receiptBlock
+  if not (b and sections and #sections > 0) then return nil end
+  local T, K, Z = GC.Theme, GC.Kit.Tokens.color, SI._DIM
+  local tones = { gold = K.goldText, profit = K.profit, dim = K.text2 }
+  local itemIcon = info and info.icon or "Interface\\Icons\\INV_Misc_QuestionMark"
   local inner = (d:GetWidth() or 320) - 2 - 2 * T.pad.m
-  local x0 = T.pad.m
-  local y = -T.pad.s
-  b.title:ClearAllPoints()
-  b.title:SetPoint("TOPLEFT", b, "TOPLEFT", x0, y)
-  if week.suffix then
-    b.tagText:SetText(week.suffix)
-    b.tag:SetWidth(math.ceil(b.tagText:GetStringWidth() or 0) + 2 * T.pad.xs)
-    b.tag:ClearAllPoints()
-    b.tag:SetPoint("LEFT", b.title, "RIGHT", T.pad.s, 0)
-    b.tag:Show()
-  else
-    b.tag:Hide()
-  end
-  y = y - Z.TITLE_H - T.pad.xs
-  local bar = week.bar
-  local parts = { b.track, b.range, b.tick, b.dot, b.payLabel, b.rangeLabel, b.wholeLabel }
-  for _, part in ipairs(parts) do part:Hide() end
-  if bar then
-    -- Over the bar: the lot, in gold.
-    if bar.pay then SI._BarLabel(b, b.payLabel, bar.payLabel, bar.pay, x0, inner, y) end
-    y = y - Z.LABEL_H
-    local mid = y - Z.TICK_H / 2
-    b.track:ClearAllPoints()
-    b.track:SetPoint("LEFT", b, "TOPLEFT", x0, mid)
-    b.track:SetWidth(inner)
-    b.track:Show()
-    b.range:ClearAllPoints()
-    b.range:SetPoint("LEFT", b, "TOPLEFT", x0 + math.floor(inner * bar.from + 0.5), mid)
-    b.range:SetWidth(math.max(2, math.floor(inner * (bar.to - bar.from) + 0.5)))
-    b.range:Show()
-    if bar.whole then
-      b.tick:ClearAllPoints()
-      b.tick:SetPoint("CENTER", b, "TOPLEFT", x0 + math.floor(inner * bar.whole + 0.5), mid)
-      b.tick:Show()
+  local x0, y = T.pad.m, -T.pad.xs
+  for _, title in ipairs(b.titles) do title:Hide() end
+  for _, row in ipairs(b.rows) do rowParts(row, false) end
+  b.parts = {}
+  local used = 0
+  for si, section in ipairs(sections) do
+    local title = b.titles[si]
+    if title then
+      if si > 1 then y = y - T.pad.s end
+      title:ClearAllPoints()
+      title:SetPoint("TOPLEFT", b, "TOPLEFT", x0, y - 2)
+      title:SetText(section.title)
+      title:Show()
+      y = y - Z.TITLE_H
+      b.parts[#b.parts + 1] = { title = title, bottom = -y }
     end
-    if bar.pay then
-      b.dot:ClearAllPoints()
-      b.dot:SetPoint("CENTER", b, "TOPLEFT", x0 + math.floor(inner * bar.pay + 0.5), mid)
-      b.dot:Show()
-    end
-    y = y - Z.TICK_H - 2
-    -- Under it, a row each: where half of it sold, and where any version sits.
-    SI._BarLabel(b, b.rangeLabel, bar.range, (bar.from + bar.to) / 2, x0, inner, y)
-    y = y - Z.LABEL_H
-    if bar.whole then
-      SI._BarLabel(b, b.wholeLabel, bar.wholeLabel, bar.whole, x0, inner, y)
-      y = y - Z.LABEL_H
-    end
-    y = y - T.pad.xs
-  end
-  local col = math.floor(inner / 3)
-  local labelH = 0
-  for i, stat in ipairs(b.stats) do
-    local s = week.stats[i]
-    if s then
-      stat.value:ClearAllPoints()
-      stat.value:SetPoint("TOPLEFT", b, "TOPLEFT", x0 + (i - 1) * col, y)
-      stat.value:SetText(s.value)
-      stat.label:ClearAllPoints()
-      stat.label:SetPoint("TOPLEFT", b, "TOPLEFT", x0 + (i - 1) * col, y - Z.STAT_H)
-      stat.label:SetWidth(col - T.pad.xs)
-      stat.label:SetText(s.label)
-      labelH = math.max(labelH, measured(stat.label, Z.LABEL_H))
-      stat.value:Show()
-      stat.label:Show()
-    else
-      stat.value:Hide()
-      stat.label:Hide()
+    for _, item in ipairs(section.rows) do
+      used = used + 1
+      local row = b.rows[used]
+      if not row then break end
+      row.value:SetText(item.value)
+      colour(row.value, tones[item.tone] or K.text1)
+      local textW = inner - Z.ROW_ICON - T.pad.s - math.ceil(row.value:GetStringWidth() or 0) - Z.VALUE_GAP
+      row.label:SetWidth(textW)
+      row.label:SetText(item.label)
+      local h = measured(row.label, 12)
+      if item.sub then
+        row.sub:SetWidth(textW)
+        row.sub:SetText(item.sub)
+        h = h + 1 + measured(row.sub, 10)
+      end
+      local rowH = math.max(Z.ROW_ICON, h) + 2 * Z.ROW_PAD
+      local mid = y - rowH / 2
+      row.icon:SetTexture((item.icon == "item" or item.icon == "itemDim") and itemIcon or item.icon)
+      row.icon:SetAlpha(item.icon == "itemDim" and 0.55 or 1)
+      row.icon:ClearAllPoints()
+      row.icon:SetPoint("LEFT", b, "TOPLEFT", x0, mid)
+      row.label:ClearAllPoints()
+      row.label:SetPoint("TOPLEFT", b, "TOPLEFT", x0 + Z.ROW_ICON + T.pad.s, y - (rowH - h) / 2)
+      row.sub:ClearAllPoints()
+      row.sub:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -1)
+      row.value:ClearAllPoints()
+      row.value:SetPoint("RIGHT", b, "TOPLEFT", x0 + inner, mid)
+      y = y - rowH
+      row.rule:ClearAllPoints()
+      row.rule:SetPoint("TOPLEFT", b, "TOPLEFT", x0, y)
+      row.rule:SetWidth(inner)
+      rowParts(row, true)
+      if not item.sub then row.sub:Hide() end
+      b.parts[#b.parts + 1] = { row = row, bottom = -y }
     end
   end
-  if #week.stats > 0 then y = y - Z.STAT_H - labelH end
   return -y + T.pad.s
 end
 
-function SI._BuildUp(d)
-  local T, K = GC.Theme, GC.Kit.Tokens.color
-  local b = CreateFrame("Frame", nil, d)
-  b:Hide()
-  b.title = T.Heading(b, 10)
-  b.title:SetText(GC.L["ON THE AUCTION HOUSE NOW"])
-  colour(b.title, K.text3)
-  b.lines = {}
-  for i = 1, 2 do
-    local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(SI._DIM.ICON, SI._DIM.ICON)
-    local text = T.Label(b, 11)
-    text:SetJustifyH("LEFT")
-    text:SetWordWrap(true)
-    colour(text, i == 1 and K.text2 or K.text3)
-    b.lines[i] = { icon = icon, text = text }
+--- The return beside the hero's figure: what the figure (`copper`) makes on what the buy costs
+-- (`total`), so the two always agree; nothing without both. Dimmed while the live check is on its way.
+function SI._PaintReturn(d, copper, total, ctx)
+  if not d.returnValue then return end
+  if not (type(copper) == "number" and copper > 0 and type(total) == "number" and total > 0) then
+    d.returnValue:Hide()
+    d.returnLabel:Hide()
+    return
   end
-  d.upBlock = b
+  local K = GC.Kit.Tokens.color
+  d.returnValue:SetText(("+%d%%"):format(math.floor(copper / total * 100 + 0.5)))
+  colour(d.returnValue, ctx.board and K.text3 or K.profit)
+  d.returnLabel:SetText(GC.L["RETURN"])
+  d.returnValue:Show()
+  d.returnLabel:Show()
 end
 
---- Draws ON THE AUCTION HOUSE NOW: answers its height with the first line, and what the second
--- adds (0 without one). Nothing (nil) without a first line.
-function SI._PaintUp(d, first, second, icon)
-  local b = d.upBlock
-  if not (b and first) then return nil, nil end
-  local T, Z = GC.Theme, SI._DIM
-  local inner = (d:GetWidth() or 320) - 2 - 2 * T.pad.m
-  local y = -T.pad.s
-  b.title:ClearAllPoints()
-  b.title:SetPoint("TOPLEFT", b, "TOPLEFT", T.pad.m, y)
-  y = y - Z.TITLE_H - T.pad.xs
-  local heights = {}
-  for i, line in ipairs(b.lines) do
-    local text = i == 1 and first or second
-    if text then
-      line.icon:SetTexture(icon)
-      line.icon:ClearAllPoints()
-      line.icon:SetPoint("TOPLEFT", b, "TOPLEFT", T.pad.m, y)
-      line.text:ClearAllPoints()
-      line.text:SetPoint("TOPLEFT", b, "TOPLEFT", T.pad.m + Z.ICON + T.pad.xs, y - 1)
-      line.text:SetWidth(inner - Z.ICON - T.pad.xs)
-      line.text:SetText(text)
-      heights[i] = math.max(Z.ICON, measured(line.text, Z.ICON)) + T.pad.xs
-      y = y - heights[i]
-      line.icon:Show()
-      line.text:Show()
+--- How much of the receipt fits `room` pixels: its last rows go first, and a title with no row
+-- left under it goes with them. Answers the height shown, 0 when not even a title fits.
+function SI._FitReceipt(d, room)
+  local b = d.receiptBlock
+  local parts = b and b.parts or {}
+  local pad = GC.Theme.pad.s
+  local keep = #parts
+  if type(room) == "number" then
+    while keep > 0 and parts[keep].bottom + pad > room do keep = keep - 1 end
+    -- A title is never the last thing shown.
+    while keep > 0 and parts[keep].title do keep = keep - 1 end
+  end
+  for i, part in ipairs(parts) do
+    if part.title then
+      if i <= keep then part.title:Show() else part.title:Hide() end
     else
-      line.icon:Hide()
-      line.text:Hide()
+      rowParts(part.row, i <= keep)
+      if i <= keep and (part.row.sub:GetText() or "") == "" then part.row.sub:Hide() end
     end
   end
-  return Z.TITLE_H + T.pad.s + T.pad.xs + heights[1] + T.pad.s, heights[2] or 0
+  return keep > 0 and parts[keep].bottom + pad or 0
 end
 
 --- The inspector's blocks under the hero, in their order, as layoutBlocks (UI/SniperFrame.lua)
--- stacks them: each { block, height, on }. All of them fit the panel as it is: the second line
--- of ON THE AUCTION HOUSE NOW goes first, then that block, then SOLD THIS WEEK (Core/DealWeek.lua's
--- Fit). The panel never grows for them.
+-- stacks them: each { block, height, on }. The receipt takes what room the panel has left: its
+-- last rows go first (SI._FitReceipt). The panel never grows for it.
 function SI.Stack(d)
   local inspect = d.inspect or {}
   local h = d:GetHeight() or 0
@@ -850,24 +811,11 @@ function SI.Stack(d)
     room = room - (d.banner:GetHeight() or 0) - GC.Theme.pad.xs
   end
   local fixed = (inspect.heroH or 0) + (inspect.ladderH or 0) + (inspect.tilesH or 0)
-  local weekShown, lines = true, 0
-  if GC.DealWeek then
-    weekShown, lines = GC.DealWeek.Fit(room, fixed, inspect.weekH, inspect.upH, inspect.upLine2H)
-  end
-  if d.upBlock then
-    local second = d.upBlock.lines[2]
-    if lines == 2 then
-      second.icon:Show()
-      second.text:Show()
-    else
-      second.icon:Hide()
-      second.text:Hide()
-    end
-  end
+  local receiptH = 0
+  if inspect.receiptH then receiptH = SI._FitReceipt(d, room and room - fixed or nil) end
   return {
     { block = d.ladderBlock, height = inspect.ladderH or 0, on = inspect.ladderH ~= nil },
-    { block = d.weekBlock, height = inspect.weekH or 0, on = inspect.weekH ~= nil and weekShown },
     { block = d.tilesBlock, height = inspect.tilesH or 0, on = inspect.tilesH ~= nil },
-    { block = d.upBlock, height = (inspect.upH or 0) + (lines == 2 and inspect.upLine2H or 0), on = lines > 0 },
+    { block = d.receiptBlock, height = receiptH, on = receiptH > 0 },
   }
 end

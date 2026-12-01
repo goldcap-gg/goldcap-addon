@@ -1,8 +1,7 @@
 local _, GC = ...
 
 -- What WoW: Forever's DEALS board and buy window say about how an item sells: the SELLS column, the
--- line under a row's name, the window's header line, its sentence for a version priced on its own
--- sales, SOLD THIS WEEK (the price bar and its three figures) and ON THE AUCTION HOUSE NOW. Plain
+-- line under a row's name, the window's header line and its receipt (THE PRICE, HOW IT SELLS). Plain
 -- data and finished text from the figures GC.Data hands over (ForeverSales, ForeverVersionSales,
 -- ForeverSellChance, ForeverValueFor) and the client's item info; nothing here touches a frame.
 -- Retail has none of those figures, so none of this shows there.
@@ -15,11 +14,7 @@ local function positive(v)
   return type(v) == "number" and v == v and v > 0 and v ~= math.huge
 end
 
-local function money(copper) return GC.Util.FormatMoney(copper) end
 local function count(n) return GC.DealCard.Count(n) end
-
--- The share of the bar past its largest figure: a dot at the very end reads as clipped.
-DW.BAR_HEADROOM = 1.12
 
 --- Whether a row's version key names a version with a suffix ("0" is the plain one).
 function DW.Suffixed(version)
@@ -97,14 +92,15 @@ function DW.UnderName(info, up)
   return table.concat(parts, " · ")
 end
 
---- The buy window's caps line under the name, for a piece of gear: "ONE-HANDED SWORDS · ITEM LEVEL
--- 16 · REQUIRES 11". nil for an item that is no gear, or not loaded.
+--- The buy window's line under the name, for a piece of gear: "One-Handed Swords · item level 16 ·
+-- requires 11", in the plain face, so it stays one line (the caps line ran "REQUIRES 47" onto a
+-- second, owner 2026-12-01). nil for an item that is no gear, or not loaded.
 function DW.Header(info)
   if not (info and info.level) then return nil end
   local parts = {}
-  if info.kind then parts[#parts + 1] = GC.Util.Upper(info.kind) end
-  parts[#parts + 1] = (GC.L["ITEM LEVEL %d"]):format(info.level)
-  if info.requires then parts[#parts + 1] = (GC.L["REQUIRES %d"]):format(info.requires) end
+  if info.kind then parts[#parts + 1] = info.kind end
+  parts[#parts + 1] = (GC.L["item level %d"]):format(info.level)
+  if info.requires then parts[#parts + 1] = (GC.L["requires %d"]):format(info.requires) end
   return table.concat(parts, " · ")
 end
 
@@ -117,112 +113,79 @@ function DW.Suffix(versionName, baseName)
   return suffix ~= "" and suffix or nil
 end
 
---- The last word of an item's name, in small letters: "shortsword" for "Raider Shortsword".
-function DW.LastWord(name)
-  local word = type(name) == "string" and name:match("(%S+)%s*$") or nil
-  return word and word:lower() or nil
-end
+-- The receipt's own icons; a row about the item itself draws the item's ("item", "itemDim").
+DW.ICONS = {
+  pay = "Interface\\Icons\\INV_Misc_Coin_02",
+  vendor = "Interface\\Icons\\INV_Misc_Bag_10",
+  sold = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+  chance = "Interface\\Icons\\INV_Scroll_03",
+}
 
---- The window's sentence for a version priced on its own sales: what any of the item sells for,
--- then how often this version sold and for how much. `o`: { base (the item's name), whole (the item's
--- median), sales (this version's sales), median (this version's) }. nil without the version's figures.
-function DW.Sentence(o)
-  if type(o) ~= "table" or not (positive(o.sales) and positive(o.median)) then return nil end
-  local out = {}
-  if type(o.base) == "string" and positive(o.whole) then
-    out[1] = (GC.L["Priced like any %s (%s in the middle this week)."]):format(o.base, money(o.whole))
+--- The buy window's receipt (owner, 2026-12-01: "everything is there but not where I would want
+-- it"; of three layouts he took the receipt): every figure once, one row each in one grid, the icon,
+-- what it is (and a line under it), the amount on the right. Two sections, THE PRICE and HOW IT
+-- SELLS, each left out when it has no row. `o`:
+--   state    DealCard's state ("buy", "warn", "refuse"); only a buy says what you pay
+--   pay      what the buy costs in all, copper;  qty  how many it buys (1 when unknown)
+--   ref      what one sells for: the AH value, or what a vendor pays when `kind` is "vendor"
+--   kind     the row's Forever kind ("market", "vendor", ...)
+--   vendorUnit  what a vendor pays for one
+--   sales    { sales, median, perDay, hours } the row's sales (its version's, else the item's)
+--   chance   the share of listings that sell, 0..100
+--   suffixed, base, whole   a version with a suffix, the item's name, and any version's median
+--   single, up, total       a single lot, how many of its version are up, and of every version
+-- Each row { key, icon (a path, or "item"/"itemDim"), label, sub, value, tone ("gold", "profit",
+-- "dim" or nil) }; amounts in the game's coins (GC.Util.Money).
+function DW.Receipt(o)
+  if type(o) ~= "table" then return {} end
+  local Money, I = GC.Util.Money, DW.ICONS
+  local qty = positive(o.qty) and o.qty or 1
+  local buy = o.state == "buy"
+  local sales = type(o.sales) == "table" and o.sales or nil
+  local price, sells = {}, {}
+  if buy and positive(o.pay) then
+    price[#price + 1] = { key = "pay", icon = I.pay, label = GC.L["You pay"], value = Money(o.pay), tone = "gold",
+      sub = qty > 1 and (GC.L["%d units"]):format(qty) or nil }
   end
-  if o.sales == 1 then
-    out[#out + 1] = (GC.L["This version sold once, for %s."]):format(money(o.median))
-  else
-    out[#out + 1] = (GC.L["This version sold %s times, half of them for more than %s."]):format(
-      count(o.sales), money(o.median))
+  if o.kind ~= "vendor" and positive(o.ref) then
+    -- The week's sales say where the price comes from only when it is their middle.
+    local sub
+    if sales and positive(sales.sales) and sales.median == o.ref then
+      sub = sales.sales == 1 and GC.L["its one sale this week"]
+        or (GC.L["half of its %s sales this week went higher"]):format(count(sales.sales))
+    end
+    if qty > 1 then sub = sub and (GC.L["each"] .. " · " .. sub) or GC.L["each"] end
+    price[#price + 1] = { key = "sells", icon = "item", sub = sub, value = Money(o.ref), tone = buy and "profit" or nil,
+      label = o.suffixed and GC.L["This version sells for"] or GC.L["Sells for"] }
   end
-  return table.concat(out, " ")
-end
-
---- SOLD THIS WEEK's bar: every position a share of its width (0..1), on a scale from 0 to the
--- largest of the median, the lot and the whole item's median, times BAR_HEADROOM. `o`: { median,
--- p25, lot (what one costs), whole (the whole item's median, for a version with a suffix), word
--- (the item's last word) }. { from, to, range (the label under the green part), pay, payLabel,
--- whole, wholeLabel }, a part nil without its figure; nil without a median.
-function DW.Bar(o)
-  if type(o) ~= "table" or not positive(o.median) then return nil end
-  local top = math.max(o.median, positive(o.lot) and o.lot or 0, positive(o.whole) and o.whole or 0) * DW.BAR_HEADROOM
-  local bar = { to = o.median / top }
-  if positive(o.p25) and o.p25 < o.median then
-    bar.from = o.p25 / top
-    bar.range = (GC.L["half sold from %s to %s"]):format(money(o.p25), money(o.median))
-  else
-    bar.from = bar.to
-    bar.range = (GC.L["half sold for more than %s"]):format(money(o.median))
+  if o.suffixed and positive(o.whole) and type(o.base) == "string" and o.base ~= "" then
+    price[#price + 1] = { key = "whole", icon = "itemDim", label = (GC.L["%s (any)"]):format(o.base),
+      sub = GC.L["every version, middle of the week"], value = Money(o.whole), tone = "dim" }
   end
-  if positive(o.lot) then
-    bar.pay = o.lot / top
-    bar.payLabel = (GC.L["YOU PAY %s"]):format(money(o.lot))
+  local vendorUnit = o.kind == "vendor" and o.ref or o.vendorUnit
+  if positive(vendorUnit) then
+    local pays = vendorUnit * qty
+    price[#price + 1] = { key = "vendor", icon = I.vendor, label = GC.L["A vendor pays"], value = Money(pays),
+      sub = o.kind ~= "vendor" and GC.L["if it does not sell"] or nil,
+      tone = positive(o.pay) and pays >= o.pay and "profit" or "dim" }
   end
-  if positive(o.whole) then
-    bar.whole = o.whole / top
-    bar.wholeLabel = type(o.word) == "string"
-      and (GC.L["any %s, middle %s"]):format(o.word, money(o.whole))
-      or (GC.L["every version, middle %s"]):format(money(o.whole))
-  end
-  return bar
-end
-
---- Where a label of `textW` pixels goes on a bar `width` wide, to stand over the point at share
--- `at`: centred on it, slid in to start at 0 or end at `width` where it would run off an edge.
-function DW.Place(at, textW, width)
-  local left = at * width - textW / 2
-  return math.floor(math.max(0, math.min(width - textW, left)) + 0.5)
-end
-
---- SOLD THIS WEEK's three figures, each { value, label }: how many sold in the tape's days, units a
--- day, and how many lots sell. A figure the payload lacks is left out.
-function DW.Stats(sales, chance)
-  local out = {}
-  if type(sales) ~= "table" then return out end
-  if type(sales.sales) == "number" then
+  if sales and type(sales.sales) == "number" then
     local days = math.max(1, math.floor((sales.hours or 168) / 24 + 0.5))
-    out[#out + 1] = { value = count(sales.sales), label = (GC.L["sold in %d days"]):format(days) }
+    sells[#sells + 1] = { key = "sold", icon = I.sold, value = count(sales.sales), sub = DW.PerDayText(sales.perDay),
+      label = days == 7 and GC.L["Sold this week"] or (GC.L["Sold in %d days"]):format(days) }
   end
-  if type(sales.perDay) == "number" then
-    out[#out + 1] = { value = sales.perDay < 1 and "<1" or "~" .. count(sales.perDay), label = GC.L["a day"] }
+  if type(o.chance) == "number" and o.chance >= 0 and o.chance <= 100 then
+    sells[#sells + 1] = { key = "chance", icon = I.chance, label = GC.L["Listings that sell"],
+      value = ("%d%%"):format(math.floor(o.chance + 0.5)) }
   end
-  if type(chance) == "number" and chance >= 0 and chance <= 100 then
-    out[#out + 1] = { value = ("%d%%"):format(math.floor(chance + 0.5)), label = GC.L["of listings sell"] }
+  if o.single and positive(o.up) then
+    local parts = { o.up == 1 and GC.L["only this one"] or GC.L["this one is the cheapest"] }
+    if o.suffixed and positive(o.total) then parts[2] = (GC.L["%s up in every version"]):format(count(o.total)) end
+    sells[#sells + 1] = { key = "up", icon = "item", label = GC.L["Up now"], value = count(o.up),
+      sub = table.concat(parts, " · ") }
   end
+  local out = {}
+  if #price > 0 then out[#out + 1] = { title = GC.L["THE PRICE"], rows = price } end
+  if #sells > 0 then out[#out + 1] = { title = GC.L["HOW IT SELLS"], rows = sells } end
   return out
-end
-
---- ON THE AUCTION HOUSE NOW's two lines: how many of this version are up, and, for a version with a
--- suffix, how many of the item in every version. `o`: { up (lots of this version), suffix ("of Power",
--- nil for none or unknown), suffixed, base (the item's name), total (every version's) }. Each nil
--- without its figure.
-function DW.UpLines(o)
-  if type(o) ~= "table" or not positive(o.up) then return nil, nil end
-  local first
-  if o.up == 1 then
-    first = o.suffix and (GC.L["One %s up, this one: after you buy, none is listed."]):format(o.suffix)
-      or GC.L["One up, this one: after you buy, none is listed."]
-  else
-    first = o.suffix and (GC.L["%s %s up, this one the cheapest."]):format(count(o.up), o.suffix)
-      or (GC.L["%s up, this one the cheapest."]):format(count(o.up))
-  end
-  local second = o.suffixed and type(o.base) == "string" and positive(o.total)
-    and (GC.L["%s, every version: %s up."]):format(o.base, count(o.total)) or nil
-  return first, second
-end
-
---- What of the window fits `room` pixels over the blocks always shown (`fixed`): SOLD THIS WEEK
--- (`week` tall), ON THE AUCTION HOUSE NOW with its first line (`up`) and its second (`line2` more).
--- The second line goes first, then the block, then SOLD THIS WEEK. Answers (weekShown, upLines):
--- upLines 2, 1 or 0. A room not known yet (nil: the panel has no height) holds everything.
-function DW.Fit(room, fixed, week, up, line2)
-  week, up, line2 = week or 0, up or 0, line2 or 0
-  local lines = up > 0 and (line2 > 0 and 2 or 1) or 0
-  if type(room) ~= "number" then return true, lines end
-  if fixed + week + up + line2 <= room then return true, lines end
-  if lines > 0 and fixed + week + up <= room then return true, 1 end
-  return fixed + week <= room, 0
 end

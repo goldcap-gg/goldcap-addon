@@ -3289,11 +3289,10 @@ function GC.Sniper._ForeverArmText(decision, deal)
       GC.Util.FormatMoney(decision.exitUnit or 0))
   end
   if decision and decision.forever == "market" then
-    -- A row measured against what the house sold knows how fast it goes (ClickUp 869fpab6a).
-    local perDay = deal and GC.Sniper._PerDayText(deal.soldPerDay)
-    if perDay then
-      return (GC.L["far under what it sells for, about %s sell a day. Click Buy to purchase"]):format(perDay)
-    end
+    -- A row measured against what the house sold knows how fast it goes (ClickUp 869fpab6a); the
+    -- window's receipt says it (HOW IT SELLS), so this line only confirms the price (owner,
+    -- 2026-12-01: the status said again what the block above it said).
+    if deal and GC.Sniper._PerDayText(deal.soldPerDay) then return GC.L["price confirmed. Click Buy to purchase"] end
     return GC.L["far under the market, resale speed unknown. Click Buy to purchase"]
   end
   return GC.L["under the vendor price. Click Buy to purchase"]
@@ -11972,8 +11971,8 @@ local function createDialog()
       block:Show()
       y = y - height
     end
-    -- The panel as UI/SniperInspector.lua draws it: the hero, the cheapest listings, SOLD THIS
-    -- WEEK, the tiles, ON THE AUCTION HOUSE NOW, and the footer it pins to the bottom. The four facts, the reconciliation, the
+    -- The panel as UI/SniperInspector.lua draws it: the hero, the cheapest listings, the tiles (on
+    -- WoW: Forever the receipt), and the footer it pins to the bottom. The four facts, the reconciliation, the
     -- quantity block and the transcript behind Details are not stacked: the facts and the
     -- transcript were a column of dashes on most verdicts and said the reason a third and a
     -- fourth time (owner, 2026-11-21), the quantity is the footer's stepper now. The stack below
@@ -11983,8 +11982,8 @@ local function createDialog()
       place(heroBlock, inspect.heroH or DG.HERO_H, true)
       for _, block in ipairs({ reconcileBlock, qtyBlock, factsBlock, gridBlock }) do block:Hide() end
       detailsToggle:Hide()
-      -- The cheapest listings, SOLD THIS WEEK, the tiles and ON THE AUCTION HOUSE NOW, as many as
-      -- the panel holds (GC.SniperInspector.Stack).
+      -- The cheapest listings, then the tiles or the receipt, as much as the panel holds
+      -- (GC.SniperInspector.Stack).
       for _, part in ipairs(GC.SniperInspector.Stack(d)) do place(part.block, part.height, part.on) end
       d.evidenceTop = y - Theme.pad.xs
       d.evidenceTopOpen, d.evidenceTopClosed = d.evidenceTop, d.evidenceTop

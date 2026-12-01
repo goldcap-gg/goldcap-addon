@@ -184,11 +184,14 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
   -- SELLS' two lines in Fira Mono at 9 in its 100px column, each on one line; a tile's label in the
   -- heading face at 8, two lines at most in four tiles' 61px; a tile's figure in Fira Mono Bold at
   -- 11, its coins drawn as the game draws them (GC.Util.CoinText, no GetCoinTextureString here).
-  it("fits SELLS and the buy window's four tiles in every language, nothing cut", function()
+  it("fits SELLS and the buy window's receipt in every language, nothing cut", function()
     local Font = require("spec.support.font_metrics")
     local mono, bold = Font.load("GoldCap/Media/FiraMono-Medium.ttf"), Font.load("GoldCap/Media/FiraMono-Bold.ttf")
     local head = Font.load("GoldCap/Media/FiraSansCondensed-Bold.ttf")
-    local CELL, ROOM = 100, 61
+    local CELL = 100
+    -- The receipt on the narrowest panel (320 px, a pixel ring and 12 px each side): the icon and its
+    -- gap, then the words, which wrap, then the amount, which never does.
+    local INNER, ICON, WORDS = 320 - 2 - 2 * 12, 20 + 8, 120
     for _, code in ipairs(helper.localeCodes()) do
       local loc = helper.loadModule("Locale/Core.lua")
       helper.loadModule("Locale/" .. code .. ".lua", loc)
@@ -196,20 +199,24 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
       for _, text in ipairs({ L["under 1 a day"], L["~%s a day"]:format("156"), L["%d%% of lots sell"]:format(100) }) do
         assert.is_true(mono:width(text, 9) <= CELL, code .. ": " .. text)
       end
-      for _, key in ipairs({ "YOU PAY", "AH VALUE", "VENDOR PAYS", "RETURN", "STRESS EXIT" }) do
-        local text = L[key]
-        assert.is_true(head:width(text, 8) <= 2 * ROOM, code .. ": " .. text)
-        for word in text:gmatch("%S+") do assert.is_true(head:width(word, 8) <= ROOM, code .. ": " .. word) end
+      -- A section's title is one line.
+      for _, key in ipairs({ "THE PRICE", "HOW IT SELLS" }) do
+        assert.is_true(head:width(L[key], 10) <= INNER, code .. ": " .. L[key])
+      end
+      -- Every word of a row's label fits the room the widest amount leaves it.
+      for _, key in ipairs({ "You pay", "This version sells for", "Sells for", "A vendor pays", "Sold this week",
+          "Listings that sell", "Up now" }) do
+        for word in L[key]:gmatch("%S+") do assert.is_true(head:width(word, 11) <= WORDS, code .. ": " .. word) end
       end
     end
     _G.GetCoinTextureString = nil
     local GC = helper.loadModule("Core/Util.lua")
     for _, copper in ipairs({ 9999, 999999, 99999999 }) do
-      local text, icons = GC.Util.FormatMoney(copper):gsub("|T.-|t", "")
-      local w = bold:width(text, 11) + icons * (11 + 2)
-      assert.is_true(w <= ROOM, ("%s draws %.1f of %d"):format(GC.Util.FormatMoney(copper), w, ROOM))
+      local text, icons = GC.Util.Money(copper):gsub("|T.-|t", "")
+      local w = bold:width(text, 12) + icons * (12 + 2)
+      assert.is_true(ICON + WORDS + 8 + w <= INNER, ("%s draws %.1f"):format(text, w))
     end
-    assert.is_true(bold:width("+9999%", 11) <= ROOM)
+    assert.is_true(bold:width("+9999%", 16) <= 80)
   end)
 
   it("puts NEW in gold before the name, in both games", function()

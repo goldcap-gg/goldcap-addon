@@ -22,6 +22,10 @@ GC.Sniper._bidNeedsItsSearch = true
 -- reads one only from retail's region data), so the board leaves the TREND column out. SELLS takes
 -- its place: units a day and how many lots sell (GC.Sniper._SellsCell).
 GC.Sniper._noColumns = { trend = true }
+-- The buy window's line under the name in the plain face (UI/SniperInspector.lua's Build): the gear
+-- line "Plate Feet · item level 52 · requires 47" holds one line there, where the caps face ran it
+-- onto a second (owner, 2026-12-01).
+if GC.SniperInspector then GC.SniperInspector._plainKind = true end
 
 -- The ITEMS board's rows say one thing under the name, all alike: the item's kind, its item level
 -- and how many of its version are up (Core/DealWeek.lua's UnderName), then its collection mark. How

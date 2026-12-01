@@ -118,7 +118,7 @@ describe("check panel inspector", function()
 
     it("shows market, listed and sales per day, unknown when unmeasured", function()
       local d = panel()
-      refusal(d)
+      refusal(d, { deal = { itemID = 7, isCommodity = true, avail = 412, refUnit = 1700 } }) -- retail's tiles
       local tiles = d.tilesBlock.tiles
       assert.same({ "MARKET", "LISTED", "SELLS PER DAY" },
         { tiles[1].label:GetText(), tiles[2].label:GetText(), tiles[3].label:GetText() })
@@ -181,8 +181,9 @@ describe("check panel inspector", function()
       assert.equal("Checking...", d.verdictLabel:GetText())
       assert.is_true(d.verdictAmount:IsShown())
       assert.equal("+60c", d.verdictAmount:GetText())
-      local tiles = d.tilesBlock.tiles
-      assert.same({ "YOU PAY", "VENDOR PAYS" }, { tiles[1].label:GetText(), tiles[2].label:GetText() })
+      -- WoW: Forever's receipt, laid out as the buy from the board's figures.
+      local rows = d.receiptBlock.rows
+      assert.same({ "You pay", "A vendor pays" }, { rows[1].label:GetText(), rows[2].label:GetText() })
       assert.is_true(d.primaryBtn:IsShown())
       assert.is_false(d.watchBtn:IsShown())
       assert.is_true(d.qtyBox:IsShown())
@@ -224,18 +225,21 @@ describe("check panel inspector", function()
   describe("a buy", function()
     it("says SAFE with the check's age, the profit, and what it is measured against", function()
       local d = panel()
-      buy(d)
+      buy(d, { deal = { itemID = 8, isCommodity = true, avail = 40 } }) -- retail: the sentence says it
       assert.equal("SAFE · CHECKED LIVE 4s AGO", d.verdictLabel:GetText())
       assert.equal("+30c", d.verdictAmount:GetText())
       assert.equal("sure profit: a vendor pays 13c each", d.verdictHead:GetText())
       assert.is_nil(d.quietReasons)
+      -- WoW: Forever: the receipt says what a vendor pays, so the sentence is left out.
+      buy(d)
+      assert.equal("", d.verdictHead:GetText())
     end)
 
-    it("shows what you pay, what the vendor pays and the return", function()
+    it("shows what you pay, the AH value and the return", function()
       local d = panel()
-      buy(d)
+      buy(d, { deal = { itemID = 8, isCommodity = true, avail = 40 } }) -- retail's tiles
       local tiles = d.tilesBlock.tiles
-      assert.same({ "YOU PAY", "VENDOR PAYS", "RETURN" },
+      assert.same({ "YOU PAY", "AH VALUE", "RETURN" },
         { tiles[1].label:GetText(), tiles[2].label:GetText(), tiles[3].label:GetText() })
       -- The figure centred under its label, in three tiles and in four (the smaller face).
       assert.equal("CENTER", W.state(tiles[1].value).justifyH)
@@ -420,163 +424,171 @@ describe("check panel inspector", function()
       SI.Pending(d)
     end
 
-    it("heads a piece of gear with its kind, item level and the level it requires", function()
+    -- The receipt's rows top down: { title or label, value, sub } as shown.
+    local function receipt(d)
+      local out = {}
+      for _, part in ipairs(d.receiptBlock.parts or {}) do
+        if part.title then
+          if part.title:IsShown() then out[#out + 1] = { part.title:GetText() } end
+        elseif part.row.label:IsShown() then
+          local sub = part.row.sub:IsShown() and part.row.sub:GetText() or nil
+          out[#out + 1] = { part.row.label:GetText(), part.row.value:GetText(), sub }
+        end
+      end
+      return out
+    end
+
+    it("heads a piece of gear with its kind, item level and the level it requires, in plain letters", function()
       local d = panel()
       answer(d)
-      assert.equal("ONE-HANDED SWORDS · ITEM LEVEL 16 · REQUIRES 11", d.kindText:GetText())
+      assert.equal("One-Handed Swords · item level 16 · requires 11", d.kindText:GetText())
     end)
 
-    it("says what any shortsword and this version sold for, and not again that it was checked", function()
+    it("says the profit in the game's coins with the return beside it, and no sentence the receipt says", function()
       local d = panel()
-      answer(d)
-      local M = GC.Util.FormatMoney
-      assert.equal(("Priced like any Raider Shortsword (%s in the middle this week). This version sold 55 times, "
-        .. "half of them for more than %s."):format(M(900), M(4299)), d.verdictHead:GetText())
+      local ctx = answer(d, { cv = { tone = "market", hero = { kind = "gold", copper = 2687 } } })
+      -- A market buy's figure is its target, sold at the AH value (Core/DealCard.lua's Targets).
+      assert.equal("~+" .. GC.Util.Money(ctx.targets.upside), d.verdictAmount:GetText())
+      answer(d, { cv = { tone = "vendor", hero = { kind = "gold", copper = 2687 } }, deal = { itemID = SWORD,
+        forever = "vendor", isCommodity = false, avail = 1, unitPrice = 823, qty = 1, refUnit = 4299 } })
+      assert.equal("+" .. GC.Util.Money(2687), d.verdictAmount:GetText())
+      ctx = answer(d, { cv = { tone = "market", hero = { kind = "gold", copper = 2687 } } })
+      assert.equal("", d.verdictHead:GetText())
       assert.equal("SAFE · CHECKED LIVE 4s AGO", d.verdictLabel:GetText())
+      assert.is_true(d.returnValue:IsShown())
+      -- The return is the figure's: what the target makes on what the lot costs.
+      assert.equal(("+%d%%"):format(math.floor(ctx.targets.upside / 823 * 100 + 0.5)), d.returnValue:GetText())
+      assert.equal("RETURN", d.returnLabel:GetText())
     end)
 
-    it("draws SOLD THIS WEEK: the version, the bar and its three figures", function()
+    it("draws the receipt: every figure once, a row each, and no tiles", function()
       local d = panel()
       answer(d)
-      local b, M = d.weekBlock, GC.Util.FormatMoney
-      assert.is_true(d.inspect.weekH > 0)
-      assert.equal("SOLD THIS WEEK", b.title:GetText())
-      assert.is_true(b.tag:IsShown())
-      assert.equal("of Power", b.tagText:GetText())
-      assert.equal(("YOU PAY %s"):format(M(823)), b.payLabel:GetText())
-      assert.equal(("half sold from %s to %s"):format(M(3365), M(4299)), b.rangeLabel:GetText())
-      assert.equal(("any shortsword, middle %s"):format(M(900)), b.wholeLabel:GetText())
-      for _, part in ipairs({ b.track, b.range, b.dot, b.tick }) do assert.is_true(part:IsShown()) end
-      assert.same({ "55", "~8", "44%" }, { b.stats[1].value:GetText(), b.stats[2].value:GetText(),
-        b.stats[3].value:GetText() })
-      assert.same({ "sold in 7 days", "a day", "of listings sell" }, { b.stats[1].label:GetText(),
-        b.stats[2].label:GetText(), b.stats[3].label:GetText() })
-    end)
-
-    it("keeps every label on the bar inside the block", function()
-      local d = panel()
-      answer(d)
-      local inner = 320 - 2 - 2 * GC.Theme.pad.m
-      for _, fs in ipairs({ d.weekBlock.payLabel, d.weekBlock.rangeLabel, d.weekBlock.wholeLabel }) do
-        local x = W.state(fs).points[1][4]
-        assert.is_true(x >= GC.Theme.pad.m, fs:GetText())
-        assert.is_true(x + fs:GetStringWidth() <= GC.Theme.pad.m + inner + 1, fs:GetText())
+      local M = GC.Util.Money
+      assert.same({
+        { "THE PRICE" },
+        { "You pay", M(823) },
+        { "This version sells for", M(4299), "half of its 55 sales this week went higher" },
+        { "Raider Shortsword (any)", M(900), "every version, middle of the week" },
+        { "A vendor pays", M(825), "if it does not sell" },
+        { "HOW IT SELLS" },
+        { "Sold this week", "55", GC.DealWeek.PerDayText(55 * 24 / 168) },
+        { "Listings that sell", "44%" },
+        { "Up now", "1", "only this one · 52 up in every version" },
+      }, receipt(d))
+      -- The item's own icon, dimmed for any version; what a vendor pays over the lot, in green.
+      local rows = d.receiptBlock.rows
+      assert.equal(135321, W.state(rows[2].icon).file)
+      assert.equal(0.55, W.state(rows[3].icon).alpha)
+      local green = GC.Kit.Tokens.color.profit
+      assert.same({ green[1], green[2], green[3], 1 }, W.state(rows[4].value).color)
+      for _, part in ipairs(SI.Stack(d)) do
+        if part.block == d.tilesBlock then assert.is_false(part.on) end
       end
     end)
 
-    it("shows four tiles, what a vendor pays in green", function()
-      local d = panel()
-      answer(d)
-      local tiles = d.tilesBlock.tiles
-      assert.same({ "YOU PAY", "AH VALUE", "VENDOR PAYS", "RETURN" }, { tiles[1].label:GetText(),
-        tiles[2].label:GetText(), tiles[3].label:GetText(), tiles[4].label:GetText() })
-      -- Four tiles draw their figure smaller, never cut.
-      assert.equal(GC.Util.FormatMoney(825), tiles[3].small:GetText())
-      assert.is_false(tiles[3].value:IsShown())
-      local green = GC.Kit.Tokens.color.profit
-      assert.same({ green[1], green[2], green[3], 1 }, W.state(tiles[3].small).color)
-    end)
-
-    it("says how many of the version and of every version are up", function()
-      local d = panel()
-      answer(d)
-      local lines = d.upBlock.lines
-      assert.equal("ON THE AUCTION HOUSE NOW", d.upBlock.title:GetText())
-      assert.equal("One of Power up, this one: after you buy, none is listed.", lines[1].text:GetText())
-      assert.equal("Raider Shortsword, every version: 52 up.", lines[2].text:GetText())
-      assert.is_true(d.inspect.upH > 0)
-      assert.is_true(d.inspect.upLine2H > 0)
-    end)
-
-    it("keeps a commodity's requote banner slot free of the blocks", function()
+    it("keeps a commodity's requote banner slot free of the receipt", function()
       local d = panel()
       d.headerH, d.footerH = 52, 114
       d.banner:SetHeight(46)
       buy(d, { deal = { itemID = 8, forever = "vendor", isCommodity = true, avail = 40 } })
       local ins = d.inspect
-      local need = 52 + ins.heroH + ins.ladderH + ins.weekH + ins.tilesH + 32 + 114
+      local need = 52 + ins.heroH + ins.ladderH + ins.receiptH + 32 + 114
       d:SetHeight(need + 4 + 46)
-      assert.is_true(SI.Stack(d)[2].on)
-      d:SetHeight(need + 4 + 45) -- SOLD THIS WEEK would run under the banner
-      assert.is_false(SI.Stack(d)[2].on)
+      assert.equal(ins.receiptH, SI.Stack(d)[3].height)
+      d:SetHeight(need + 4 + 45) -- the last row would run under the banner
+      assert.is_true(SI.Stack(d)[3].height < ins.receiptH)
     end)
 
-    it("stacks the blocks in order and drops the second line, then the block, on a short panel", function()
+    it("leaves the last rows out on a short panel, never a title alone", function()
       local d = panel()
       d.headerH, d.footerH = 52, 114
       answer(d)
       local ins = d.inspect
-      local fixed = 52 + ins.heroH + ins.tilesH + 32 + 114 + (ins.ladderH or 0)
+      local fixed = 52 + ins.heroH + 32 + 114 + (ins.ladderH or 0)
       local function stack(h)
         d:SetHeight(h)
-        local out = {}
-        for _, part in ipairs(SI.Stack(d)) do out[#out + 1] = part end
-        return out
+        return SI.Stack(d)
       end
-      local full = stack(fixed + ins.weekH + ins.upH + ins.upLine2H)
-      assert.same({ d.ladderBlock, d.weekBlock, d.tilesBlock, d.upBlock },
-        { full[1].block, full[2].block, full[3].block, full[4].block })
-      assert.is_true(full[2].on and full[4].on)
-      assert.equal(ins.upH + ins.upLine2H, full[4].height)
-      assert.is_true(d.upBlock.lines[2].text:IsShown())
+      local full = stack(fixed + ins.receiptH)
+      assert.same({ d.ladderBlock, d.tilesBlock, d.receiptBlock }, { full[1].block, full[2].block, full[3].block })
+      assert.equal(ins.receiptH, full[3].height)
+      assert.equal(9, #receipt(d))
 
-      local one = stack(fixed + ins.weekH + ins.upH)
-      assert.equal(ins.upH, one[4].height)
-      assert.is_false(d.upBlock.lines[2].text:IsShown())
+      stack(fixed + ins.receiptH - 1)
+      local short = receipt(d)
+      assert.equal(8, #short)
+      assert.equal("Listings that sell", short[#short][1])
 
-      local none = stack(fixed + ins.weekH + ins.upH - 1)
-      assert.is_false(none[4].on)
-      assert.is_true(none[2].on)
+      -- Room for the price section and the next title only: the title goes too.
+      local parts = d.receiptBlock.parts
+      stack(fixed + parts[6].bottom + GC.Theme.pad.s)
+      local last = receipt(d)
+      assert.equal("A vendor pays", last[#last][1])
+
+      assert.is_false(stack(fixed + 10)[3].on)
     end)
 
-    it("lays the blocks out while the check runs, and the answer moves none of them", function()
+    it("lays the receipt out while the check runs, and the answer moves none of it", function()
       local d = panel()
       pending(d)
       assert.equal("Checking...", d.verdictLabel:GetText())
       local before = {}
-      for _, key in ipairs({ "heroH", "weekH", "tilesH", "upH", "upLine2H" }) do
+      for _, key in ipairs({ "heroH", "receiptH" }) do
         before[key] = d.inspect[key]
         assert.is_number(before[key], key)
       end
-      local sentence = d.verdictHead:GetText()
+      local rows = receipt(d)
       answer(d, { levels = false })
       for key, h in pairs(before) do assert.equal(h, d.inspect[key], key) end
-      assert.equal(sentence, d.verdictHead:GetText())
+      assert.same(rows, receipt(d))
     end)
 
-    it("draws SOLD THIS WEEK for a commodity under its cheapest listings, by the whole item", function()
+    it("draws a commodity's receipt under its cheapest listings, by the whole item", function()
       local d = panel()
       buy(d, { deal = { itemID = 8, forever = "vendor", isCommodity = true, avail = 40 } })
-      assert.is_true(d.inspect.weekH > 0)
       assert.is_true(d.inspect.ladderH > 0)
-      assert.is_false(d.weekBlock.tag:IsShown())
-      assert.is_false(d.weekBlock.tick:IsShown())
-      assert.is_nil(d.inspect.upH) -- the cheapest listings say what is up
+      local M = GC.Util.Money
+      assert.same({
+        { "THE PRICE" },
+        { "You pay", M(100), "10 units" },
+        { "A vendor pays", M(130) },
+        { "HOW IT SELLS" },
+        { "Sold this week", "120", GC.DealWeek.PerDayText(48) },
+        { "Listings that sell", "44%" },
+      }, receipt(d))
       assert.equal("COMMODITY · 40 LISTED", d.kindText:GetText())
     end)
 
-    it("says what is up for a lot under a day of tape, with no SOLD THIS WEEK", function()
+    it("says what is up for a lot under a day of tape, with no sales rows", function()
       forever = false -- ForeverSales answers nil under a day of tape
       local d = panel()
       answer(d)
-      assert.is_nil(d.inspect.weekH)
-      assert.equal("One of Power up, this one: after you buy, none is listed.", d.upBlock.lines[1].text:GetText())
-      assert.equal(135321, W.state(d.upBlock.lines[1].icon).file)
-      assert.equal(0, d.inspect.upLine2H) -- no count of every version to say
+      local M = GC.Util.Money
+      assert.same({
+        { "THE PRICE" },
+        { "You pay", M(823) },
+        { "This version sells for", M(4299) },
+        { "A vendor pays", M(825), "if it does not sell" },
+        { "HOW IT SELLS" },
+        { "Up now", "1", "only this one" },
+      }, receipt(d))
     end)
 
     it("draws none of it without Forever's figures, as on retail", function()
       forever = false
       local d = panel()
       answer(d, { deal = { itemID = SWORD, isCommodity = false, avail = 1, unitPrice = 823, qty = 1, refUnit = 4299 },
-        cv = { tone = "clear" }, sentence = "Checked against the live order book a moment ago." })
-      assert.is_nil(d.inspect.weekH)
-      assert.is_nil(d.inspect.upH)
+        cv = { tone = "clear", hero = { kind = "gold", copper = 2687 } },
+        sentence = "Checked against the live order book a moment ago." })
+      assert.is_nil(d.inspect.receiptH)
       assert.equal("ITEM · 1 LISTED", d.kindText:GetText())
       assert.equal("Checked against the live order book a moment ago.", d.verdictHead:GetText())
-      assert.is_false(d.tilesBlock.tiles[4]:IsShown())
+      assert.equal("+" .. GC.Util.FormatMoney(2687), d.verdictAmount:GetText()) -- retail's figure, as it was
+      assert.is_false(d.returnValue:IsShown())
+      assert.is_true(d.tilesBlock.tiles[3]:IsShown())
       for _, part in ipairs(SI.Stack(d)) do
-        if part.block == d.weekBlock or part.block == d.upBlock then assert.is_false(part.on) end
+        if part.block == d.receiptBlock then assert.is_false(part.on) end
       end
     end)
   end)

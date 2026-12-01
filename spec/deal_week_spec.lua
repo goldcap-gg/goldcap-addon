@@ -4,7 +4,7 @@ local helper = require("spec.spec_helper")
 -- on the owner's own market (EU5 Realm 7 PvE Horde, 01.12, a 168-hour tape): a Raider Shortsword of
 -- Power and a Medicine Staff of Agility, as the payload and the client gave them.
 describe("DealWeek", function()
-  local GC, DW, M
+  local GC, DW
 
   -- The owner's two rows.
   local SWORD = {
@@ -24,14 +24,10 @@ describe("DealWeek", function()
     helper.loadModule("Core/DealCard.lua", GC)
     helper.loadModule("Core/DealWeek.lua", GC)
     DW = GC.DealWeek
-    M = GC.Util.FormatMoney
   end)
 
   after_each(function() _G.GetCoinTextureString = nil end)
 
-  local function near(expected, actual)
-    assert.is_true(math.abs(expected - actual) < 1e-4, ("%f, not %f"):format(expected, actual))
-  end
 
   describe("the sales a row is measured by", function()
     it("takes the version's for a row with a version, else the item's", function()
@@ -115,10 +111,10 @@ describe("DealWeek", function()
       assert.is_nil(DW.Header(info))
     end)
 
-    it("heads the window with the kind, item level and level the gear requires", function()
-      assert.equal("ONE-HANDED SWORDS · ITEM LEVEL 16 · REQUIRES 11", DW.Header(swordInfo()))
+    it("heads the window with the kind, item level and level the gear requires, in plain letters", function()
+      assert.equal("One-Handed Swords · item level 16 · requires 11", DW.Header(swordInfo()))
       local low = DW.Info("Worn Shortsword", nil, 1, 2, 1, "Weapon", "One-Handed Swords", 1, "INVTYPE_WEAPON", 1, 1, 2, 7)
-      assert.equal("ONE-HANDED SWORDS · ITEM LEVEL 2", DW.Header(low))
+      assert.equal("One-Handed Swords · item level 2", DW.Header(low))
     end)
   end)
 
@@ -131,138 +127,91 @@ describe("DealWeek", function()
       assert.is_nil(DW.Suffix(nil, "Raider Shortsword"))
     end)
 
-    it("names any of the item by its last word", function()
-      assert.equal("shortsword", DW.LastWord("Raider Shortsword"))
-      assert.equal("staff", DW.LastWord("Medicine Staff"))
-      assert.is_nil(DW.LastWord(nil))
-    end)
   end)
 
-  describe("the sentence for a version priced on its own sales", function()
-    it("says what any of the item sells for, then what this version sold for", function()
-      assert.equal(("Priced like any Raider Shortsword (%s in the middle this week). "
-        .. "This version sold 55 times, half of them for more than %s."):format(M(900), M(4299)),
-        DW.Sentence({ base = "Raider Shortsword", whole = 900, sales = 55, median = 4299 }))
-      assert.equal(("Priced like any Medicine Staff (%s in the middle this week). "
-        .. "This version sold 40 times, half of them for more than %s."):format(M(2355), M(4000)),
-        DW.Sentence({ base = "Medicine Staff", whole = 2355, sales = 40, median = 4000 }))
-    end)
+  describe("the receipt", function()
+    local Money
+    before_each(function() Money = GC.Util.Money end)
 
-    it("says the version alone while the item's name or median is missing, and one sale as one", function()
-      assert.equal(("This version sold once, for %s."):format(M(4299)),
-        DW.Sentence({ whole = 900, sales = 1, median = 4299 }))
-      assert.is_nil(DW.Sentence({ base = "Raider Shortsword", whole = 900, sales = 0 }))
-    end)
-  end)
-
-  describe("SOLD THIS WEEK's bar", function()
-    it("puts the sword's lot far left of where its version sells, by any shortsword's middle", function()
-      local bar = DW.Bar({ median = 4299, p25 = 3365, lot = 823, whole = 900, word = "shortsword" })
-      local top = 4299 * 1.12
-      near(3365 / top, bar.from)
-      near(4299 / top, bar.to)
-      near(823 / top, bar.pay)
-      near(900 / top, bar.whole)
-      assert.equal(("half sold from %s to %s"):format(M(3365), M(4299)), bar.range)
-      assert.equal(("YOU PAY %s"):format(M(823)), bar.payLabel)
-      assert.equal(("any shortsword, middle %s"):format(M(900)), bar.wholeLabel)
-    end)
-
-    it("puts the staff's lot on its quarter mark and any staff's middle inside the green", function()
-      local bar = DW.Bar({ median = 4000, p25 = 1499, lot = 1494, whole = 2355, word = "staff" })
-      local top = 4000 * 1.12
-      near(1499 / top, bar.from)
-      near(4000 / top, bar.to)
-      near(1494 / top, bar.pay)
-      near(2355 / top, bar.whole)
-      assert.is_true(bar.whole > bar.from and bar.whole < bar.to)
-    end)
-
-    it("scales to the lot or the item's middle when either is over the median", function()
-      local bar = DW.Bar({ median = 1000, p25 = 800, lot = 2000, whole = 1500 })
-      near(1 / 1.12, bar.pay)
-      near(0.5 / 1.12, bar.to)
-      assert.equal(("every version, middle %s"):format(M(1500)), bar.wholeLabel)
-    end)
-
-    it("draws no item tick without a suffix, and nothing without a median", function()
-      local bar = DW.Bar({ median = 900, p25 = 823, lot = 823 })
-      assert.is_nil(bar.whole)
-      assert.is_nil(bar.wholeLabel)
-      assert.is_nil(DW.Bar({ lot = 823 }))
-      assert.equal(("half sold for more than %s"):format(M(900)), DW.Bar({ median = 900 }).range)
-    end)
-
-    it("keeps a label inside the bar at either end", function()
-      assert.equal(10, DW.Place(823 / (4299 * 1.12), 80, 294))     -- centred on the dot
-      assert.equal(0, DW.Place(0.02, 80, 294))                      -- slid in from the left edge
-      assert.equal(194, DW.Place(0.9, 100, 294))                    -- and from the right
-      assert.equal(0, DW.Place(0.5, 400, 294))                      -- wider than the bar: from its start
-    end)
-  end)
-
-  describe("SOLD THIS WEEK's figures", function()
-    it("says how many sold in the tape's days, how many a day, and how many lots sell", function()
-      assert.same({
-        { value = "55", label = "sold in 7 days" },
-        { value = "~8", label = "a day" },
-        { value = "44%", label = "of listings sell" },
-      }, DW.Stats(SWORD.version, SWORD.chance))
-      assert.same({ value = "~6", label = "a day" }, DW.Stats(STAFF.version, STAFF.chance)[2])
-    end)
-
-    it("says under one a day as <1, and leaves a missing figure out", function()
-      local stats = DW.Stats({ units = 2, sales = 2, perDay = 2 * 24 / 168, hours = 168 })
-      assert.equal(2, #stats)
-      assert.same({ value = "<1", label = "a day" }, stats[2])
-      assert.same({}, DW.Stats(nil, 44))
-    end)
-  end)
-
-  describe("ON THE AUCTION HOUSE NOW", function()
-    it("says the sword's lot is the last of its version, and how many of every version are up", function()
-      local first, second = DW.UpLines({ up = SWORD.up, suffix = "of Power", suffixed = true,
-        base = "Raider Shortsword", total = SWORD.total })
-      assert.equal("One of Power up, this one: after you buy, none is listed.", first)
-      assert.equal("Raider Shortsword, every version: 52 up.", second)
-    end)
-
-    it("says the staff's lot is the cheapest of six", function()
-      local first, second = DW.UpLines({ up = STAFF.up, suffix = "of Agility", suffixed = true,
-        base = "Medicine Staff", total = STAFF.total })
-      assert.equal("6 of Agility up, this one the cheapest.", first)
-      assert.equal("Medicine Staff, every version: 122 up.", second)
-    end)
-
-    it("says no second line for an item with no suffix, or with no count of every version", function()
-      local first, second = DW.UpLines({ up = 5, suffixed = false, base = "Linen Belt", total = 9 })
-      assert.equal("5 up, this one the cheapest.", first)
-      assert.is_nil(second)
-      assert.equal("One up, this one: after you buy, none is listed.", (DW.UpLines({ up = 1 })))
-      assert.is_nil(select(2, DW.UpLines({ up = 2, suffix = "of Power", suffixed = true, base = "Raider Shortsword" })))
-      assert.is_nil(DW.UpLines({}))
-    end)
-  end)
-
-  describe("what fits the panel", function()
-    local cases = {
-      { "everything with room for it", 400, true, 2 },
-      { "the first line alone, one line short", 379, true, 1 },
-      { "no ON THE AUCTION HOUSE NOW", 359, true, 0 },
-      { "not SOLD THIS WEEK either, on a panel shorter than that", 299, false, 0 },
-      { "everything, on a panel with no height yet", nil, true, 2 },
-    }
-    for _, c in ipairs(cases) do
-      it("keeps " .. c[1], function()
-        local week, lines = DW.Fit(c[2], 200, 100, 60, 20)
-        assert.equal(c[3], week)
-        assert.equal(c[4], lines)
-      end)
+    local function labels(sections)
+      local out = {}
+      for _, s in ipairs(sections) do
+        out[#out + 1] = s.title
+        for _, r in ipairs(s.rows) do out[#out + 1] = r.label end
+      end
+      return out
+    end
+    local function row(sections, key)
+      for _, s in ipairs(sections) do
+        for _, r in ipairs(s.rows) do if r.key == key then return r end end
+      end
+    end
+    local function sword(extra)
+      local o = { state = "buy", pay = SWORD.lot, qty = 1, ref = SWORD.version.median, kind = "market",
+        vendorUnit = SWORD.vendor, sales = SWORD.version, chance = SWORD.chance, suffixed = true,
+        base = "Raider Shortsword", whole = SWORD.item.median, single = true, up = SWORD.up, total = SWORD.total }
+      for k, v in pairs(extra or {}) do o[k] = v end
+      return DW.Receipt(o)
     end
 
-    it("counts one line for a block with no second, and none for no block", function()
-      assert.same({ true, 1 }, { DW.Fit(400, 200, 100, 60, 0) })
-      assert.same({ true, 0 }, { DW.Fit(400, 200, 100, nil, nil) })
+    it("says every figure of the owner's sword once, a row each, in two sections", function()
+      local r = sword()
+      assert.same({ "THE PRICE", "You pay", "This version sells for", "Raider Shortsword (any)", "A vendor pays",
+        "HOW IT SELLS", "Sold this week", "Listings that sell", "Up now" }, labels(r))
+      assert.same({ Money(823), "gold" }, { row(r, "pay").value, row(r, "pay").tone })
+      assert.same({ Money(4299), "profit", "half of its 55 sales this week went higher" },
+        { row(r, "sells").value, row(r, "sells").tone, row(r, "sells").sub })
+      assert.same({ Money(900), "every version, middle of the week", "itemDim" },
+        { row(r, "whole").value, row(r, "whole").sub, row(r, "whole").icon })
+      -- A vendor pays more than the lot costs: in green.
+      assert.same({ Money(825), "profit", "if it does not sell" },
+        { row(r, "vendor").value, row(r, "vendor").tone, row(r, "vendor").sub })
+      assert.same({ "55", DW.PerDayText(SWORD.version.perDay) }, { row(r, "sold").value, row(r, "sold").sub })
+      assert.equal("44%", row(r, "chance").value)
+      assert.same({ "1", "only this one · 52 up in every version" }, { row(r, "up").value, row(r, "up").sub })
+    end)
+
+    it("says the staff's lot is the cheapest of six, and a vendor's lower price dim", function()
+      local r = DW.Receipt({ state = "buy", pay = STAFF.lot, qty = 1, ref = 4000, kind = "market", vendorUnit = STAFF.vendor,
+        sales = STAFF.version, chance = STAFF.chance, suffixed = true, base = "Medicine Staff", whole = 2355, single = true,
+        up = STAFF.up, total = STAFF.total })
+      assert.equal("dim", row(r, "vendor").tone)
+      assert.equal("this one is the cheapest · 122 up in every version", row(r, "up").sub)
+    end)
+
+    it("says nothing of where the price comes from when it is not the week's middle", function()
+      assert.is_nil(row(sword({ ref = 4100 }), "sells").sub)
+      assert.equal("its one sale this week",
+        row(sword({ sales = { sales = 1, median = 4299, perDay = 1 / 7, hours = 168 } }), "sells").sub)
+    end)
+
+    it("leaves what you pay out of a refusal, and the sells row plain", function()
+      local r = sword({ state = "refuse", pay = 0 }) -- a refusal has no buy to price
+      assert.is_nil(row(r, "pay"))
+      assert.is_nil(row(r, "sells").tone)
+      assert.equal("dim", row(r, "vendor").tone)
+    end)
+
+    it("prices a commodity by the unit and the vendor by the lot, with no row of what is up", function()
+      local r = DW.Receipt({ state = "buy", pay = 100, qty = 10, ref = 13, kind = "vendor",
+        sales = { sales = 120, median = 40, perDay = 48, hours = 168 }, chance = 44, single = false })
+      assert.same({ "THE PRICE", "You pay", "A vendor pays", "HOW IT SELLS", "Sold this week", "Listings that sell" },
+        labels(r))
+      assert.equal("10 units", row(r, "pay").sub)
+      assert.same({ Money(130), "profit" }, { row(r, "vendor").value, row(r, "vendor").tone })
+      assert.is_nil(row(r, "vendor").sub)
+    end)
+
+    it("says each beside a per-unit price, and the tape's days when they are not seven", function()
+      local r = DW.Receipt({ state = "buy", pay = 900, qty = 3, ref = 400, kind = "market",
+        sales = { sales = 9, median = 400, perDay = 3, hours = 72 } })
+      assert.equal("each · half of its 9 sales this week went higher", row(r, "sells").sub)
+      assert.equal("Sold in 3 days", row(r, "sold").label)
+    end)
+
+    it("answers no section without a figure, and nothing for no input", function()
+      assert.same({}, DW.Receipt(nil))
+      assert.same({}, DW.Receipt({ state = "refuse" }))
     end)
   end)
 end)

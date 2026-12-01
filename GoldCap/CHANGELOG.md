@@ -28,14 +28,13 @@
   many sell a day, and what share of the lots sell; it shows from the docked auction house's width
   up, and leaves while the buy window is open. Every row on ITEMS says the same kind of line
   under its name: what the item is, its item level and how many of that version are up.
-- WoW: Forever: the buy window of a piece of gear says what the item is, its item level and the
-  level it requires. SOLD THIS WEEK shows where your price sits against what that version sold for
-  this week and what any of the item sells for, with how many sold, how many sell a day and what
-  share of the lots sell; a trade good shows it for the whole item under its cheapest listings. A
-  tile says what a vendor pays for it, in green when that covers your price, and ON THE AUCTION
-  HOUSE NOW says how many of the version and of every version are up. A version priced on its own
-  sales says so in one sentence. The window keeps its size: on a short window the last of it is
-  left out first.
+- WoW: Forever: the buy window reads like a receipt. Under the profit, with the return beside it,
+  THE PRICE lists what you pay, what this version sells for, what any version of the item sells
+  for and what a vendor pays (in green when that covers your price), and HOW IT SELLS lists how
+  many sold this week and how many a day, what share of the listings sell and how many are up now.
+  Every amount is in the game's coins, each figure is said once, and a piece of gear's kind, item
+  level and required level fit on one line under its name. The window keeps its size: on a short
+  window the last rows are left out first.
 - DEALS' NEW mark is a small gold plaque before the name, so it no longer reads as part of a green
   item's name.
 - WoW: Forever: the disenchant lines on an item's tooltip name each material on the first look,
