@@ -163,6 +163,10 @@ describe("AUTO readout in the tabs' row", function()
     local room = owner._readoutWidth
     assert.equal(-(32 + 332), owner.readoutTop.point[4])
     assert.is_true(before > room, "the last line no longer fits")
+    -- Fitted again with the layout, not a second later on the painter's turn.
+    for _, fs in ipairs({ owner.readoutTop, owner.readoutBottom }) do
+      assert.is_true(fs:GetUnboundedStringWidth() <= room, ("%q runs over the tabs"):format(fs:GetText()))
+    end
     GC.Sniper._WriteAutoReadout(owner, { dim = true })
     for _, fs in ipairs({ owner.readoutTop, owner.readoutBottom }) do
       local w = fs:GetUnboundedStringWidth()

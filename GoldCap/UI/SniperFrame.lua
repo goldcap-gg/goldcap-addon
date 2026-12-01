@@ -2648,6 +2648,10 @@ function GC.Sniper._LayoutBoardRow(target)
     owner.readoutBottom:ClearAllPoints()
     owner.readoutBottom:SetPoint("TOPRIGHT", owner, "TOPRIGHT", right, rowY - 1)
     owner._readoutFit = nil -- a new width is a new fit
+    -- Fitted again at once: the painter's next turn is up to a second away, and until it came the
+    -- lines written for the whole row ran over the tabs the buy window had just moved them onto
+    -- (owner's screenshot, 2026-12-01: "Gear loop: last round 102 s" across BLACKWATER).
+    if owner._readoutLines then GC.Sniper._FitAutoReadout(owner) end
   end
   -- What ends where the readout begins: the toggle, or the texts while it is down.
   local edge = readoutW > 0 and right - readoutW - Theme.pad.m or -WIN.CONTENT_RIGHT_GUTTER
@@ -5395,6 +5399,12 @@ function GC.Sniper._WriteAutoReadout(owner, out)
   top:SetAlpha(out.dim and 0.45 or 1)
   bottom:SetAlpha(out.dim and 0.45 or 1)
   if not out.dim then owner._readoutLines = out end
+  GC.Sniper._FitAutoReadout(owner)
+end
+
+-- The last lines written (owner._readoutLines), each the longest rung that fits the readout's room.
+function GC.Sniper._FitAutoReadout(owner)
+  local top, bottom = owner.readoutTop, owner.readoutBottom
   local lines = owner._readoutLines or {}
   local width = owner._readoutWidth or 0
   -- Each line is as wide as its text (no width of its own, so the client never cuts it): what
