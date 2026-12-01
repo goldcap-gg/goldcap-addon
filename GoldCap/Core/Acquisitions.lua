@@ -4,6 +4,12 @@ GC.Acquisitions = {}
 
 local db
 local MAX_EXACT = 9007199254740991
+-- How many writes the purchase stores have had this session: the batches, the pending purchases,
+-- the repair groups and the activity records. A pass reconciling many mails keeps what it read off
+-- them (the `opts.cache` of ReconcileSale and ReconcileBuy) only while this stands where it was, so
+-- every write to any of them moves it (`wrote`).
+local writes = 0
+local function wrote() writes = writes + 1 end
 -- Where a cost batch came from. `goldcap_buy` is the BUY tab's own purchases (UI/BuyFrame.lua):
 -- a separate source from `auction_house` so a shopping run can be told apart from an ordinary
 -- counter buy. A BUY purchase also writes its own `goldcap_buy` ledger row (see
@@ -133,6 +139,34 @@ local function hasEvidence(key)
   return false
 end
 
+-- What hasEvidence answers, for a pass asking about many keys while no purchase store is written
+-- (ReconcileSale's `opts.cache`): the string keys every batch and every pending purchase carries,
+-- read once. A sale's key is a non-empty string, so no other key can match it.
+local function hasEvidenceIn(cache, key)
+  if not cache then return hasEvidence(key) end
+  if not key or not db then return false end
+  local kept = cache.evidence
+  if not (type(kept) == "table" and kept.writes == writes and kept.db == db) then
+    local keys = {}
+    for _, rows in ipairs({ db.acquisitions, db.acquisitionPending }) do
+      for _, row in ipairs(rows) do
+        if type(row.evidenceKeys) == "table" then
+          for evidenceKey, present in pairs(row.evidenceKeys) do
+            if present and type(evidenceKey) == "string" then keys[evidenceKey] = true end
+          end
+        end
+        if type(row.mailEvidenceKey) == "string" then keys[row.mailEvidenceKey] = true end
+      end
+    end
+    kept = { writes = writes, db = db, keys = keys }
+    cache.evidence = kept
+  end
+  if db.acquisitionConsumptionEvidence and db.acquisitionConsumptionEvidence[key] then return true end
+  if kept.keys[key] then return true end
+  if repairGroupOwnsEvidence and repairGroupOwnsEvidence(key) then return true end
+  return false
+end
+
 local function activeWithEvidence(key)
   if not key or not db then return nil end
   for _, batch in ipairs(db.acquisitions) do
@@ -190,6 +224,7 @@ local function validBuyEntry(entry)
 end
 
 local function attachMailEvidence(batch, entry)
+  wrote()
   batch.evidenceKeys = type(batch.evidenceKeys) == "table" and batch.evidenceKeys or {}
   batch.evidenceKeys[entry.key] = true
   batch.mailEvidenceKey = entry.key
@@ -290,6 +325,7 @@ local function validAcquisitionStoreShape(acquisitions)
 end
 
 function GC.Acquisitions.Init(database)
+  wrote()
   db = database
   if type(db) ~= "table" then return false end
   if db.acquisitions ~= nil and not validAcquisitionStoreShape(db.acquisitions) then return false end
@@ -381,6 +417,7 @@ function GC.Acquisitions.Record(args)
     table.remove(db.acquisitionPending, pendingIndex)
   end
   if args.evidenceKey then batch.evidenceKeys[args.evidenceKey] = true end
+  wrote()
   db.acquisitions[#db.acquisitions + 1] = batch
   return batch, true
 end
@@ -416,6 +453,7 @@ function GC.Acquisitions.RecordPending(args)
     evidenceKeys = {},
   }
   if args.evidenceKey then pending.evidenceKeys[args.evidenceKey] = true end
+  wrote()
   db.acquisitionPending[#db.acquisitionPending + 1] = pending
   return pending, true
 end
@@ -427,6 +465,7 @@ function GC.Acquisitions.ResolvePending(id, evidenceKey)
   for _, pending in ipairs(db.acquisitionPending) do
     if pending.id == id then
       if pending.mailEvidenceKey then return nil, false end
+      wrote()
       pending.mailEvidenceKey = evidenceKey
       return pending, true
     end
@@ -449,7 +488,10 @@ function GC.Acquisitions.RecordGoldCap(deal, purchase, context, now, evidenceKey
     },
     character = context and context.char or nil, region = context and context.region or nil,
   })
-  if batch and evidenceKey then batch.sniperEvidenceKey = evidenceKey end
+  if batch and evidenceKey then
+    wrote()
+    batch.sniperEvidenceKey = evidenceKey
+  end
   return batch, isNew
 end
 
@@ -469,6 +511,7 @@ function GC.Acquisitions.RemoveManual(id)
   for index, batch in ipairs(db.acquisitions) do
     if type(batch) == "table" and batch.id == id then
       if batch.source ~= "manual" then return false end
+      wrote()
       table.remove(db.acquisitions, index)
       return true
     end
@@ -832,8 +875,20 @@ local function validRepairGroupAllocations()
   return true
 end
 
-local function repairGroupForMail(entry)
-  if type(db.acquisitionRepairGroups) ~= "table" or not validRepairGroupAllocations() then
+-- validRepairGroupAllocations read once for a pass of many buyer mails (ReconcileBuy's
+-- `opts.cache`) while no purchase store is written: it walks every batch, twice for each mail.
+local function repairAllocationsValid(cache)
+  if not cache then return validRepairGroupAllocations() end
+  local kept = cache.repairAllocations
+  if not (type(kept) == "table" and kept.writes == writes and kept.db == db) then
+    kept = { writes = writes, db = db, valid = validRepairGroupAllocations() }
+    cache.repairAllocations = kept
+  end
+  return kept.valid
+end
+
+local function repairGroupForMail(entry, cache)
+  if type(db.acquisitionRepairGroups) ~= "table" or not repairAllocationsValid(cache) then
     return nil, "BLOCKED"
   end
   local found
@@ -1011,6 +1066,7 @@ function GC.Acquisitions.RepairPendingManual(args)
     evidenceKey = args.repairID, character = args.character, region = args.region })
   if not batch or not isNew then return nil, false end
 
+  wrote()
   batch.repairedPendingID, batch.repairEvidenceKey = pending.id, args.repairID
   group.itemName = group.itemName or args.itemName or pending.itemName
   group.repairs[#group.repairs + 1] = { repairID = args.repairID, batchID = batch.id,
@@ -1083,6 +1139,7 @@ function GC.Acquisitions.BindClassifiedIdentity(batchID, positionKey, context)
       or not positionKeyMatchesItem(positionKey, batch.itemID) then
     return nil, false
   end
+  wrote()
   batch.positionKey = positionKey
   batch.positionBinding = { positionKey = positionKey, itemID = batch.itemID,
     character = context.char, region = context.region,
@@ -1105,6 +1162,7 @@ function GC.Acquisitions.BindItemOnly(batchID, candidates, context)
   local positionKey = uniqueBoundVariant(batch, candidates, context)
   if not positionKey then return nil, false end
   if batch.positionKey then return batch.positionKey == positionKey and batch or nil, false end
+  wrote()
   batch.positionKey = positionKey
   batch.positionBinding = { positionKey = positionKey, itemID = batch.itemID,
     character = context.char, region = context.region,
@@ -1152,8 +1210,10 @@ function GC.Acquisitions.RepairSuffixKeys(seen, context)
         end
       end
       if count > 1 then
+        wrote()
         batch.suffixKeyChecked = true
       elseif count == 1 and not held then
+        wrote()
         batch.positionKey, batch.suffixKeyChecked = next(named), true
         moved = moved + 1
       end
@@ -1184,10 +1244,12 @@ local function recordActivity(positionKey, itemID, itemName, character, region, 
     if not validStoredActivity(scopeKey, activity) or activity.itemID ~= itemID or activity.itemName ~= itemName
         or activity.character ~= character or activity.region ~= region
         or not isExactInteger(activity.firstSeenAt) then return nil end
+    wrote()
     activity.firstSeenAt = math.min(activity.firstSeenAt, at)
   else
     activity = { scopeKey = scopeKey, positionKey = positionKey, itemID = itemID,
       itemName = itemName, character = character, region = region, firstSeenAt = at }
+    wrote()
     db.acquisitionActivity[scopeKey] = activity
   end
   activity.lastSeenAt = isExactInteger(activity.lastSeenAt) and math.max(activity.lastSeenAt, at) or at
@@ -1306,6 +1368,50 @@ function GC.Acquisitions.SaleItemID(entry, ledger, cache)
   return found
 end
 
+-- What reconciling a sale of one character and region reads the same way whatever the sale: the
+-- scoped positions still holding stock, and the ones whose activity record shows the character
+-- had them, by every name a sale of them can carry (the activity's own, and each held purchase's).
+-- `refusal` is the answer every sale gets before any name is looked at: two items under one
+-- position, a quantity past exact, or an activity record that does not read.
+local function saleScopes(context, boughtBy)
+  local activeByScope = {}
+  for _, batch in ipairs(GC.Acquisitions.GetActive(context)) do
+    if batch.positionKey and not (boughtBy and isExactInteger(batch.acquiredAt) and batch.acquiredAt > boughtBy) then
+      local scopeKey = GC.Acquisitions.ScopeKey(batch.positionKey, context)
+      local candidate = activeByScope[scopeKey]
+      if not candidate then
+        candidate = { positionKey = batch.positionKey, scopeKey = scopeKey,
+          itemID = batch.itemID, batches = {}, quantity = 0 }
+        activeByScope[scopeKey] = candidate
+      elseif candidate.itemID ~= batch.itemID then
+        return { refusal = "invalid_position" }
+      end
+      local quantity = safeAdd(candidate.quantity, batch.remainingQty)
+      if not quantity then return { refusal = "invalid_quantity" } end
+      candidate.quantity = quantity
+      candidate.batches[#candidate.batches + 1] = batch
+    end
+  end
+
+  if type(db.acquisitionActivity) ~= "table" then return { refusal = "invalid_activity" } end
+  local byName = {}
+  local function add(name, scopeKey, activity)
+    if type(name) ~= "string" then return end
+    byName[name] = byName[name] or {}
+    byName[name][scopeKey] = activity
+  end
+  for scopeKey, activity in pairs(db.acquisitionActivity) do
+    if not validStoredActivity(scopeKey, activity) then return { refusal = "invalid_activity" } end
+    local candidate = activeByScope[scopeKey]
+    if candidate and activity.positionKey == candidate.positionKey and activity.itemID == candidate.itemID
+        and activity.character == context.char and activity.region == context.region then
+      add(activity.itemName, scopeKey, activity)
+      for _, batch in ipairs(candidate.batches) do add(batch.itemName, scopeKey, activity) end
+    end
+  end
+  return { activeByScope = activeByScope, byName = byName }
+end
+
 -- A seller invoice carries a name, never a trustworthy item id. Resolve it only through a
 -- single scoped position with prior owned/post evidence, then consume that position's batches
 -- atomically in FIFO order. No candidate or quantity failure mutates SavedVariables.
@@ -1317,6 +1423,11 @@ end
 -- `opts.boughtBy`, for a sale replayed long after it was read (RepairSaleItemIDs): only stock
 -- acquired by then can be drawn on, so the replay never takes what the player bought since and
 -- still holds.
+-- `opts.cache`, a table kept by a caller reconciling many sales in one go (the mailbox scan, which
+-- offers every sale in the inbox again on each update), holds what every sale is matched against
+-- (saleScopes per character and region, and the evidence keys) for as long as no purchase store is
+-- written: a sale that found no position finds none the next time either, so it costs a lookup by
+-- name instead of a walk over every record.
 function GC.Acquisitions.ReconcileSale(entry, opts)
   if not db or type(entry) ~= "table" then return unresolved("invalid_sale") end
   if type(entry.key) == "string" and db.acquisitionConsumptionEvidence[entry.key] then
@@ -1324,44 +1435,30 @@ function GC.Acquisitions.ReconcileSale(entry, opts)
   end
   if entry.pending == true then return unresolved("pending") end
   if not validSaleEntry(entry) then return unresolved("invalid_sale") end
-  if GC.Acquisitions.HasEvidence(entry.key) then return unresolved("duplicate_evidence") end
+  local boughtBy = type(opts) == "table" and isExactInteger(opts.boughtBy) and opts.boughtBy or nil
+  local cache = type(opts) == "table" and not boughtBy and type(opts.cache) == "table" and opts.cache or nil
+  if hasEvidenceIn(cache, entry.key) then return unresolved("duplicate_evidence") end
 
   local context = { char = entry.char, region = entry.region }
-  local activeByScope = {}
-  local boughtBy = type(opts) == "table" and isExactInteger(opts.boughtBy) and opts.boughtBy or nil
-  for _, batch in ipairs(GC.Acquisitions.GetActive(context)) do
-    if batch.positionKey and not (boughtBy and isExactInteger(batch.acquiredAt) and batch.acquiredAt > boughtBy) then
-      local scopeKey = GC.Acquisitions.ScopeKey(batch.positionKey, context)
-      local candidate = activeByScope[scopeKey]
-      if not candidate then
-        candidate = { positionKey = batch.positionKey, scopeKey = scopeKey,
-          itemID = batch.itemID, batches = {}, quantity = 0 }
-        activeByScope[scopeKey] = candidate
-      elseif candidate.itemID ~= batch.itemID then
-        return unresolved("invalid_position")
-      end
-      local quantity = safeAdd(candidate.quantity, batch.remainingQty)
-      if not quantity then return unresolved("invalid_quantity") end
-      candidate.quantity = quantity
-      candidate.batches[#candidate.batches + 1] = batch
+  local scopes
+  if cache then
+    cache.saleScopes = type(cache.saleScopes) == "table" and cache.saleScopes or {}
+    local slot = entry.char .. "\1" .. entry.region
+    local kept = cache.saleScopes[slot]
+    if not (type(kept) == "table" and kept.writes == writes and kept.db == db) then
+      kept = { writes = writes, db = db, scopes = saleScopes(context) }
+      cache.saleScopes[slot] = kept
     end
+    scopes = kept.scopes
+  else
+    scopes = saleScopes(context, boughtBy)
   end
+  if scopes.refusal then return unresolved(scopes.refusal) end
 
-  if type(db.acquisitionActivity) ~= "table" then return unresolved("invalid_activity") end
   local candidates, activityByScope = {}, {}
-  for scopeKey, activity in pairs(db.acquisitionActivity) do
-    if not validStoredActivity(scopeKey, activity) then return unresolved("invalid_activity") end
-    local candidate = activeByScope[scopeKey]
-    local named = candidate and activity.itemName == entry.itemName
-    if candidate and not named then
-      for _, batch in ipairs(candidate.batches) do
-        if batch.itemName == entry.itemName then named = true break end
-      end
-    end
-    if named and activity.positionKey == candidate.positionKey and activity.itemID == candidate.itemID
-        and (entry.itemID == nil or entry.itemID == candidate.itemID)
-        and activity.character == entry.char and activity.region == entry.region
-        and isExactInteger(activity.firstSeenAt) and activity.firstSeenAt <= entry.at then
+  for scopeKey, activity in pairs(scopes.byName[entry.itemName] or {}) do
+    local candidate = scopes.activeByScope[scopeKey]
+    if (entry.itemID == nil or entry.itemID == candidate.itemID) and activity.firstSeenAt <= entry.at then
       candidates[scopeKey] = candidate
       activityByScope[scopeKey] = activity
     end
@@ -1538,6 +1635,7 @@ function GC.Acquisitions.MigrateLegacy(flips, ledger)
             and compatible(batch, entry) and batch.acquiredAt == entry.at
         end)
         if matched then
+          wrote()
           matched.evidenceKeys[entry.key] = true
           matched.sniperEvidenceKey = entry.key
           matched.character = matched.character or entry.char
@@ -1548,7 +1646,10 @@ function GC.Acquisitions.MigrateLegacy(flips, ledger)
             quantity = entry.qty, total = entry.total, acquiredAt = entry.at,
             evidenceKey = entry.key, character = entry.char, region = entry.region,
           })
-          if matched then matched.sniperEvidenceKey = entry.key end
+          if matched then
+            wrote()
+            matched.sniperEvidenceKey = entry.key
+          end
         end
       end
     elseif validBuyEntry(entry) and entry.source == "mail" then
@@ -1605,6 +1706,7 @@ function GC.Acquisitions.RepairDuplicateMailBuys()
         if twin and anchorEntry and twin.itemName == anchorEntry.itemName
             and twin.qty == anchorEntry.qty and twin.total == anchorEntry.total
             and twin.char == anchorEntry.char and twin.region == anchorEntry.region then
+          wrote()
           table.remove(db.acquisitions, index)
           removedKeys[batch.mailEvidenceKey] = true
           removed = removed + 1
@@ -1760,6 +1862,7 @@ function GC.Acquisitions.RepairForeignMailAttachments()
     local batch = db.acquisitions[index]
     if type(batch) == "table" and batch.source == "auction_house"
         and type(batch.mailEvidenceKey) == "string" and foreign[batch.mailEvidenceKey] then
+      wrote()
       if batch.remainingQty == batch.originalQty
           and next(type(batch.consumedEvidenceKeys) == "table" and batch.consumedEvidenceKeys or {}) == nil then
         table.remove(db.acquisitions, index)
@@ -1825,6 +1928,7 @@ local function reconcileRepairGroup(state, entry)
     evidenceKey = entry.key, character = group.character, region = group.region })
   if not residual or not isNew then return nil, false end
 
+  wrote()
   residual.promotedPendingID = group.pendingID
   for key, present in pairs(group.completionEvidenceKeys) do
     if present then residual.evidenceKeys[key] = true end
@@ -1839,11 +1943,13 @@ end
 
 --- Reconciles one stored buyer-mail ledger row. Mail evidence is one-to-one:
 -- a key already present wins before any compatibility search, and a compatible
--- batch may only receive its first mail key.
-function GC.Acquisitions.ReconcileBuy(entry)
+-- batch may only receive its first mail key. `opts.cache` is a table kept by a caller offering many
+-- buyer mails in one go (the mailbox scan), as for ReconcileSale.
+function GC.Acquisitions.ReconcileBuy(entry, opts)
   if not db or not validBuyEntry(entry) or entry.source ~= "mail" then return nil, false end
   if not isNonEmptyString(entry.char) or not isNonEmptyString(entry.region) then return nil, false end
-  if not validRepairGroupAllocations() then return nil, false end
+  local cache = type(opts) == "table" and type(opts.cache) == "table" and opts.cache or nil
+  if not repairAllocationsValid(cache) then return nil, false end
   local groupMail, groupMailState = repairGroupMailForEntry(entry)
   if groupMailState == "BLOCKED" then return nil, false end
   if groupMailState == "EXACT" then return reconcileRepairGroup(groupMail, entry) end
@@ -1853,12 +1959,15 @@ function GC.Acquisitions.ReconcileBuy(entry)
   -- select an acquisition position. Keep the immutable ledger row visible for
   -- repair; exact name-only matches are still guesses and must not mutate cost.
   if not hasItemID then return nil, false end
-  local repairGroup, repairGroupState = repairGroupForMail(entry)
+  local repairGroup, repairGroupState = repairGroupForMail(entry, cache)
   if repairGroupState == "BLOCKED" then return nil, false end
   if repairGroupState == "EXACT" then return reconcileRepairGroup(repairGroup, entry) end
   local existing = activeWithEvidence(entry.key)
   if existing then
-    existing.itemName = existing.itemName or entry.itemName
+    if not existing.itemName then
+      wrote()
+      existing.itemName = entry.itemName
+    end
     return existing, false
   end
   local resolved, resolvedIndex = pendingWithEvidence(entry.key)
@@ -1891,6 +2000,7 @@ function GC.Acquisitions.ReconcileBuy(entry)
       character = pending.character or entry.char, region = pending.region or entry.region,
     })
     if not batch or not isNew then return nil, false end
+    wrote()
     if not wasLinked then
       -- Record could not discover this pending through the new mail key. Only
       -- now that the exact batch exists do we merge its attempt evidence and
@@ -1929,7 +2039,10 @@ function GC.Acquisitions.ReconcileBuy(entry)
     quantity = entry.qty, total = entry.total, acquiredAt = entry.at,
     evidenceKey = entry.key, character = entry.char, region = entry.region,
   })
-  if batch then batch.mailEvidenceKey = entry.key end
+  if batch then
+    wrote()
+    batch.mailEvidenceKey = entry.key
+  end
   return batch, batch ~= nil
 end
 
@@ -2140,6 +2253,7 @@ function GC.Acquisitions.Consume(positionKey, quantity, evidenceKey, at, context
     updates[#updates + 1] = { batch = batch, state = state }
   end
   if plannedQty ~= quantity or plannedCost ~= plan.knownCost then return nil end
+  wrote()
   for _, update in ipairs(updates) do
     update.batch.remainingQty = update.state.remainingQty
     update.batch.remainingTotal = update.state.remainingTotal
