@@ -12,6 +12,12 @@
   remembers it for your next visit.
 - When a lot is gone by the time you buy it, the buy window says the auction house's error at once,
   and the DEALS keys for the next deal, the previous deal and hiding a deal work on it as Cancel does.
+- DEALS lets you buy past your limits when you choose to: raise the amount with + or type it, past
+  "your limit" or past your Max wallet per buy %, up to what your gold pays for. The buy window
+  warns you how many units are past your limit and at what price, what share of your gold the buy
+  spends, and what it makes at the AH value, and the button reads "Buy anyway". A single item past
+  your wallet share warns on the first click and buys on Confirm. The DEALS key and the mouse wheel
+  never buy past your limits, and the next Check or closing the window goes back to them.
 - WoW: Forever: HERO can spend part of your gold. The percent beside "Best for my gold" sets how
   much of the gold you carry its pick may use: 100%, 50%, 20% or 10%. The strongest piece for each
   slot is still shown, and the star marks GoldCap's pick within that share.
