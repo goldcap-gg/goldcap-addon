@@ -16,6 +16,7 @@
 - WoW: Forever: HERO weighs gear by Forever Leveling BiS when you have it installed, for the spec
   and level you picked there (/bis), the same score its tooltips show, and the Upgrade line on an
   item's tooltip agrees. Stat weights in HERO switches back to GoldCap's own weights, and back again.
+- Opening a full mailbox no longer drops frames, and taking mail out of it stays smooth.
 
 ## 0.41.1 (2026-12-01)
 
