@@ -1,12 +1,5 @@
 # GoldCap
 
-## 0.43.0 (unreleased)
-
-- WoW: Forever: AUTO's browse of gear on ITEMS keeps going while you look at an item or buy it,
-  instead of starting over at weapons. With the buy window open it reads on through the weapons or
-  armor it is at, and goes on to the next once you close the window. New finds are checked then.
-  Opening an item it found a while ago no longer starts it over either.
-
 ## 0.42.0 (2026-12-01)
 
 - Hold Shift over a stack in your bags, bank or mailbox and the tooltip prices the whole stack:
@@ -47,6 +40,10 @@
   on a short window the last rows are left out first.
 - WoW: Forever: type Min profit per buy in the settings the way the game says money, such as 45s,
   1g or 1g 50s. A number alone is gold.
+- WoW: Forever: AUTO's browse of gear on ITEMS keeps going while you look at an item or buy it,
+  instead of starting over at weapons. With the buy window open it reads on through the weapons or
+  armor it is at, and goes on to the next once you close the window. New finds are checked then.
+  Opening an item it found a while ago no longer starts it over either.
 - DEALS' NEW mark is a small gold plaque before the name, so it no longer reads as part of a green
   item's name.
 - WoW: Forever: the disenchant lines on an item's tooltip name each material on the first look,
