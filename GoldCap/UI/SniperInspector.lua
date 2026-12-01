@@ -395,9 +395,12 @@ function SI.Paint(d, ctx)
   -- WoW: Forever's window says every amount in the game's coins, its figure too: "99s" beside
   -- "5g50s" read as two kinds of money (owner, 2026-12-01).
   local fmt = deal.forever and GC.Util.Money or GC.Util.FormatMoney
-  -- The figure's amount, for the return beside it.
-  local figureCopper = type(cv.hero) == "table" and cv.hero.kind == "gold" and cv.hero.copper or nil
-  if deal.forever and type(figureCopper) == "number" then
+  -- The figure's amount, for the return beside it: a buy's gold, or WoW: Forever's own figure
+  -- (Core/CheckVerdict.lua's hero kind "forever", what the buy makes against the vendor or the AH value).
+  local hero = type(cv.hero) == "table" and cv.hero or {}
+  local figureCopper = (hero.kind == "gold" or hero.kind == "forever") and type(hero.copper) == "number"
+    and hero.copper or nil
+  if deal.forever and figureCopper then
     ctx.figure = (figureCopper >= 0 and "+" or "") .. fmt(figureCopper)
   end
   -- The live check is on its way for a row the board offers as a buy (GC.Sniper._BoardBuy): the
@@ -729,11 +732,10 @@ function SI._PaintReceipt(d, sections, info)
       row.label:SetWidth(textW)
       row.label:SetText(item.label)
       local h = measured(row.label, 12)
-      if item.sub then
-        row.sub:SetWidth(textW)
-        row.sub:SetText(item.sub)
-        h = h + 1 + measured(row.sub, 10)
-      end
+      -- Rows are reused from item to item: a row with no line under it clears the last one's.
+      row.sub:SetWidth(textW)
+      row.sub:SetText(item.sub or "")
+      if item.sub then h = h + 1 + measured(row.sub, 10) end
       local rowH = math.max(Z.ROW_ICON, h) + 2 * Z.ROW_PAD
       local mid = y - rowH / 2
       row.icon:SetTexture((item.icon == "item" or item.icon == "itemDim") and itemIcon or item.icon)

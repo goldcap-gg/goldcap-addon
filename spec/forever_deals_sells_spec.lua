@@ -205,7 +205,7 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
       end
       -- Every word of a row's label fits the room the widest amount leaves it.
       for _, key in ipairs({ "You pay", "This version sells for", "Sells for", "A vendor pays", "Sold this week",
-          "Listings that sell", "Up now" }) do
+          "Listings that sell", "Listed now" }) do
         for word in L[key]:gmatch("%S+") do assert.is_true(head:width(word, 11) <= WORDS, code .. ": " .. word) end
       end
     end

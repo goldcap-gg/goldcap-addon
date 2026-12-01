@@ -177,6 +177,15 @@ describe("AUTO readout in the tabs' row", function()
     assert.equal(before, owner.readoutTop:GetUnboundedStringWidth())
   end)
 
+  it("says a plain AUTO while only the buy window holds it, and names any other hold beside it", function()
+    load("enUS")
+    assert.same({ "AUTO" }, { GC.Sniper._AutoChipText("PAUSED", { dialog = true }) })
+    assert.is_true(GC.Sniper._AutoReadoutPaused("PAUSED", { dialog = true }))
+    assert.equal("AUTO · PAUSED: MAILBOX OPEN", (GC.Sniper._AutoChipText("PAUSED", { dialog = true, mail = true })))
+    assert.equal("Paused while a buy window is open. Buy or close it and Auto carries on.",
+      GC.L["Paused while a buy window is open. Buy or close it and Auto carries on."])
+  end)
+
   it("reads as paused when the chip does, and at work on the Items board while its poll runs", function()
     load("enUS")
     assert.is_false(GC.Sniper._AutoReadoutPaused("PAUSED", { items = true }))

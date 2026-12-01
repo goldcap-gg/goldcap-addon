@@ -157,7 +157,7 @@ describe("DealWeek", function()
     it("says every figure of the owner's sword once, a row each, in two sections", function()
       local r = sword()
       assert.same({ "THE PRICE", "You pay", "This version sells for", "Raider Shortsword (any)", "A vendor pays",
-        "HOW IT SELLS", "Sold this week", "Listings that sell", "Up now" }, labels(r))
+        "HOW IT SELLS", "Sold this week", "Listings that sell", "Listed now" }, labels(r))
       assert.same({ Money(823), "gold" }, { row(r, "pay").value, row(r, "pay").tone })
       assert.same({ Money(4299), "profit", "half of its 55 sales this week went higher" },
         { row(r, "sells").value, row(r, "sells").tone, row(r, "sells").sub })
@@ -168,7 +168,7 @@ describe("DealWeek", function()
         { row(r, "vendor").value, row(r, "vendor").tone, row(r, "vendor").sub })
       assert.same({ "55", DW.PerDayText(SWORD.version.perDay) }, { row(r, "sold").value, row(r, "sold").sub })
       assert.equal("44%", row(r, "chance").value)
-      assert.same({ "1", "only this one · 52 up in every version" }, { row(r, "up").value, row(r, "up").sub })
+      assert.same({ "1", "this is the only one · 52 listed across all versions" }, { row(r, "up").value, row(r, "up").sub })
     end)
 
     it("says the staff's lot is the cheapest of six, and a vendor's lower price dim", function()
@@ -176,7 +176,7 @@ describe("DealWeek", function()
         sales = STAFF.version, chance = STAFF.chance, suffixed = true, base = "Medicine Staff", whole = 2355, single = true,
         up = STAFF.up, total = STAFF.total })
       assert.equal("dim", row(r, "vendor").tone)
-      assert.equal("this one is the cheapest · 122 up in every version", row(r, "up").sub)
+      assert.equal("this one is the cheapest · 122 listed across all versions", row(r, "up").sub)
     end)
 
     it("says nothing of where the price comes from when it is not the week's middle", function()

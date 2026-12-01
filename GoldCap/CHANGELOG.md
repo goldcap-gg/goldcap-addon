@@ -23,6 +23,9 @@
   price, past "your limit" too. Buy (or Buy anyway) still makes the purchase.
 - The buy window opens laid out as the deal the list shows while its live check runs, so it no
   longer jumps from Watch to Buy half a second after the click.
+- While a buy window is open the AUTO button reads just AUTO: the window itself is why Auto waits,
+  and it carries on when you close it. The line under the square buttons no longer runs over the
+  board tabs while the window is open.
 - WoW: Forever: DEALS leaves out the TREND column, which had nothing to show there.
 - WoW: Forever: DEALS shows how fast each item sells in a SELLS column instead of TREND: about how
   many sell a day, and what share of the lots sell; it shows from the docked auction house's width
@@ -31,10 +34,12 @@
 - WoW: Forever: the buy window reads like a receipt. Under the profit, with the return beside it,
   THE PRICE lists what you pay, what this version sells for, what any version of the item sells
   for and what a vendor pays (in green when that covers your price), and HOW IT SELLS lists how
-  many sold this week and how many a day, what share of the listings sell and how many are up now.
+  many sold this week and how many a day, what share of the listings sell and how many are listed now.
   Every amount is in the game's coins, each figure is said once, and a piece of gear's kind, item
   level and required level fit on one line under its name. The window keeps its size: on a short
   window the last rows are left out first.
+- WoW: Forever: type Min profit per buy in the settings the way the game says money, such as 45s,
+  1g or 1g 50s. A number alone is gold.
 - DEALS' NEW mark is a small gold plaque before the name, so it no longer reads as part of a green
   item's name.
 - WoW: Forever: the disenchant lines on an item's tooltip name each material on the first look,

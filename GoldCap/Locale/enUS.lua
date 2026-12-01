@@ -475,7 +475,7 @@ GC.Locales.enUS = {
   ["Market reference"] = "Market reference",
   ["Max wallet per buy %"] = "Max wallet per buy %",
   ["Min profit per buy (gold)"] = "Min profit per buy (gold)",
-  ["Min profit per buy (copper)"] = "Min profit per buy (copper)",
+  ["Min profit per buy"] = "Min profit per buy",
   ["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."] =
     "At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger.",
   ["Min return per buy %"] = "Min return per buy %",
@@ -644,6 +644,8 @@ GC.Locales.enUS = {
   ["Settings"] = "Settings",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Skip a buy unless it clears at least this much after the AH cut.",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Skip a buy unless the profit is at least this share of what you pay.",
   ["Snapshot value"] = "Snapshot value",
@@ -2352,9 +2354,9 @@ GC.Locales.enUS = {
   ["Sold this week"] = "Sold this week",
   ["Sold in %d days"] = "Sold in %d days",
   ["Listings that sell"] = "Listings that sell",
-  ["Up now"] = "Up now",
-  ["only this one"] = "only this one",
+  ["Listed now"] = "Listed now",
+  ["this is the only one"] = "this is the only one",
   ["this one is the cheapest"] = "this one is the cheapest",
-  ["%s up in every version"] = "%s up in every version",
+  ["%s listed across all versions"] = "%s listed across all versions",
   ["requires %d"] = "requires %d",
 }

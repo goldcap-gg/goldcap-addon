@@ -347,7 +347,7 @@ GC.Locales.ptBR = {
   ["Max units per buy"] = "Máx. de unidades por compra",
   ["Max wallet per buy %"] = "Máx. do seu ouro por compra %",
   ["Min profit per buy (gold)"] = "Lucro mínimo por compra (ouro)",
-  ["Min profit per buy (copper)"] = "Lucro mínimo por compra (cobre)",
+  ["Min profit per buy"] = "Lucro mínimo por compra",
   ["To buy"] = "A comprar",
   ["To craft"] = "A fabricar",
   ["Total: %s"] = "Total: %s",
@@ -547,6 +547,8 @@ GC.Locales.ptBR = {
   ["Settings"] = "Configurações",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Ignorar uma compra se ela não render pelo menos esse valor após a taxa da Casa de Leilões.",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "Ignorar uma compra se ela não render pelo menos esse valor após a taxa da Casa de Leilões. Digite assim: 45s, 1g ou 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Ignorar uma compra se o lucro não for pelo menos essa fração do que você paga.",
   ["Snapshot value"] = "Valor do snapshot",
@@ -2362,9 +2364,9 @@ GC.Locales.ptBR = {
   ["Sold this week"] = "Vendidos esta semana",
   ["Sold in %d days"] = "Vendidos em %d dias",
   ["Listings that sell"] = "Anúncios que vendem",
-  ["Up now"] = "À venda agora",
-  ["only this one"] = "só este",
+  ["Listed now"] = "À venda agora",
+  ["this is the only one"] = "só este",
   ["this one is the cheapest"] = "este é o mais barato",
-  ["%s up in every version"] = "%s em todas as versões",
+  ["%s listed across all versions"] = "%s em todas as versões",
   ["requires %d"] = "requer nível %d",
 }

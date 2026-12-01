@@ -179,9 +179,9 @@ function DW.Receipt(o)
       value = ("%d%%"):format(math.floor(o.chance + 0.5)) }
   end
   if o.single and positive(o.up) then
-    local parts = { o.up == 1 and GC.L["only this one"] or GC.L["this one is the cheapest"] }
-    if o.suffixed and positive(o.total) then parts[2] = (GC.L["%s up in every version"]):format(count(o.total)) end
-    sells[#sells + 1] = { key = "up", icon = "item", label = GC.L["Up now"], value = count(o.up),
+    local parts = { o.up == 1 and GC.L["this is the only one"] or GC.L["this one is the cheapest"] }
+    if o.suffixed and positive(o.total) then parts[2] = (GC.L["%s listed across all versions"]):format(count(o.total)) end
+    sells[#sells + 1] = { key = "up", icon = "item", label = GC.L["Listed now"], value = count(o.up),
       sub = table.concat(parts, " · ") }
   end
   local out = {}

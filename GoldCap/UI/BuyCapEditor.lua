@@ -15,17 +15,6 @@ GC.BuyCapEditor = {}
 
 local W = { WIDTH = 280, PAD = 10, BOX_W = 130, BOX_H = 22, BUTTON_H = 24, BUTTON_MIN = 72 }
 
--- The cap as a player would type it back: "12g 50s", "1s 40c", "91c". Plain letters, never coin
--- icons -- this is what goes INTO the box, and an icon escape is not something anybody can edit.
-local function plain(copper)
-  copper = math.max(0, math.floor(tonumber(copper) or 0))
-  local g, s, c = math.floor(copper / 10000), math.floor(copper % 10000 / 100), copper % 100
-  local parts = {}
-  if g > 0 then parts[#parts + 1] = GC.Util.IntText(g) .. "g" end
-  if s > 0 then parts[#parts + 1] = s .. "s" end
-  if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "c" end
-  return table.concat(parts, " ")
-end
 
 local frame
 
@@ -160,7 +149,7 @@ function GC.BuyCapEditor.Open(anchor, opts)
   frame.well:SetWidth(boxW)
   frame.box:SetWidth(boxW - 16)
   if frame.box.SetMaxLetters then frame.box:SetMaxLetters(opts.text and 60 or 0) end
-  frame.box:SetText(opts.text or (opts.current and plain(opts.current)) or "")
+  frame.box:SetText(opts.text or (opts.current and GC.Util.PlainMoney(opts.current)) or "")
   frame.preview:SetText("")
   if frame.asks then
     frame.well:Show()

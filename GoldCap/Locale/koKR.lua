@@ -337,7 +337,7 @@ GC.Locales.koKR = {
   ["Max units per buy"] = "1회 구매 최대 수량",
   ["Max wallet per buy %"] = "1회 구매 최대 지갑 비중 %",
   ["Min profit per buy (gold)"] = "1회 구매 최소 수익 (골드)",
-  ["Min profit per buy (copper)"] = "1회 구매 최소 수익 (동)",
+  ["Min profit per buy"] = "1회 구매 최소 수익",
   ["To buy"] = "구매할 것",
   ["To craft"] = "제작할 것",
   ["Total: %s"] = "합계: %s",
@@ -525,6 +525,8 @@ GC.Locales.koKR = {
   ["Settings"] = "설정",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "경매장 수수료를 뗀 후에도 이 금액 이상 남지 않으면 구매를 건너뜁니다.",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "경매장 수수료를 뗀 후에도 이 금액 이상 남지 않으면 구매를 건너뜁니다. 45s, 1g, 1g 50s처럼 입력하세요.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "수익이 지불액의 이 비율 이상이 아니면 구매를 건너뜁니다.",
   ["Snapshot value"] = "스냅숏 가치",
@@ -2289,9 +2291,9 @@ GC.Locales.koKR = {
   ["Sold this week"] = "이번 주 판매",
   ["Sold in %d days"] = "%d일간 판매",
   ["Listings that sell"] = "판매되는 매물",
-  ["Up now"] = "현재 등록",
-  ["only this one"] = "이것 하나뿐",
+  ["Listed now"] = "현재 등록",
+  ["this is the only one"] = "이것 하나뿐",
   ["this one is the cheapest"] = "이것이 최저가",
-  ["%s up in every version"] = "모든 버전 %s개",
+  ["%s listed across all versions"] = "모든 버전 %s개",
   ["requires %d"] = "요구 레벨 %d",
 }

@@ -342,7 +342,7 @@ GC.Locales.ukUA = {
   ["Max units per buy"] = "Макс. штук за одну купівлю",
   ["Max wallet per buy %"] = "Макс. частка гаманця на купівлю %",
   ["Min profit per buy (gold)"] = "Мінімальний прибуток з купівлі (золото)",
-  ["Min profit per buy (copper)"] = "Мінімальний прибуток з купівлі (мідь)",
+  ["Min profit per buy"] = "Мінімальний прибуток з купівлі",
   ["To buy"] = "До купівлі",
   ["To craft"] = "Крафт",
   ["Unknown stat %s. Use one of: %s"] = "Невідома характеристика %s. Використайте одну з: %s",
@@ -544,6 +544,8 @@ GC.Locales.ukUA = {
   ["Settings"] = "Налаштування",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Пропустити купівлю, якщо після комісії аукціону вона дає менше цієї суми.",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "Пропустити купівлю, якщо після комісії аукціону вона дає менше цієї суми. Вводьте так: 45s, 1g або 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Пропустити купівлю, якщо прибуток менший за цю частку від сплаченого.",
   ["Snapshot value"] = "Значення зі знімка",
@@ -2436,9 +2438,9 @@ GC.Locales.ukUA = {
   ["Sold this week"] = "Продано за тиждень",
   ["Sold in %d days"] = "Продано за %d дн.",
   ["Listings that sell"] = "Лоти, що продаються",
-  ["Up now"] = "Виставлено зараз",
-  ["only this one"] = "лише цей",
+  ["Listed now"] = "Виставлено зараз",
+  ["this is the only one"] = "лише цей",
   ["this one is the cheapest"] = "цей найдешевший",
-  ["%s up in every version"] = "%s в усіх версіях",
+  ["%s listed across all versions"] = "%s в усіх версіях",
   ["requires %d"] = "потрібен рівень %d",
 }

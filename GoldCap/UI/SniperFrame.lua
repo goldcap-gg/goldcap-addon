@@ -5223,15 +5223,20 @@ local function autoButtonText(state, reasons)
     if items == "items" then return GC.Sniper._AutoAtWork(), false, true end
     if items then return GC.L[AUTO_PAUSE_LABEL[items][1]], true, false end
     for _, reason in ipairs(AUTO_PAUSE_ORDER) do
-      if reasons[reason] then return GC.L[AUTO_PAUSE_LABEL[reason][1]], true end
+      -- The buy window's pause is not named on the chip: the window says it, and the pause ends
+      -- when it closes. "AUTO · PAUSED: BUY WINDOW" in gold over it was one more thing to read
+      -- (owner, 2026-12-01). The tooltip still says why (GC.Sniper._AutoHelp).
+      if reasons[reason] and reason ~= "dialog" then return GC.L[AUTO_PAUSE_LABEL[reason][1]], true end
     end
-    return GC.L["AUTO"] -- only the ah/tab reasons
+    return GC.L["AUTO"] -- only the ah/tab reasons, or the buy window
   end
   local held = (state == "WAITING" or state == "IDLE") and AUTO_PAUSE_LABEL[GC.Sniper._autoHeld or ""]
   if held then return GC.L[held[1]], true end
   if state == "OFF" then return GC.L["AUTO"] end
   return GC.Sniper._AutoAtWork()
 end
+
+GC.Sniper._AutoChipText = autoButtonText
 
 -- Auto at work, in the chip's words. WoW: Forever: "AUTO · FULL SCAN" from the request for a full
 -- list until the last of it is read (GC.ForeverScan.FullListOn), "AUTO · SCANNING" for the browsing

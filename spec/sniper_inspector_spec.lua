@@ -474,7 +474,7 @@ describe("check panel inspector", function()
         { "HOW IT SELLS" },
         { "Sold this week", "55", GC.DealWeek.PerDayText(55 * 24 / 168) },
         { "Listings that sell", "44%" },
-        { "Up now", "1", "only this one · 52 up in every version" },
+        { "Listed now", "1", "this is the only one · 52 listed across all versions" },
       }, receipt(d))
       -- The item's own icon, dimmed for any version; what a vendor pays over the lot, in green.
       local rows = d.receiptBlock.rows
@@ -544,6 +544,26 @@ describe("check panel inspector", function()
       assert.same(rows, receipt(d))
     end)
 
+    it("takes the return from WoW: Forever's own figure, and says it in coins", function()
+      local d = panel()
+      answer(d, { cv = { tone = "vendor", hero = { kind = "forever", copper = 2687 } }, deal = { itemID = SWORD,
+        forever = "vendor", isCommodity = false, avail = 1, unitPrice = 823, qty = 1, refUnit = 4299 } })
+      assert.equal("+" .. GC.Util.Money(2687), d.verdictAmount:GetText())
+      assert.is_true(d.returnValue:IsShown())
+      assert.equal("+326%", d.returnValue:GetText())
+    end)
+
+    it("clears the line under a row the last item's receipt left there", function()
+      local d = panel()
+      answer(d) -- the sword: its second row says what its sales were
+      buy(d, { deal = { itemID = 8, forever = "vendor", isCommodity = true, avail = 40 } })
+      SI.Stack(d)
+      for _, line in ipairs(receipt(d)) do
+        if line[1] == "A vendor pays" then assert.is_nil(line[3]) end
+      end
+      assert.equal("", d.receiptBlock.rows[2].sub:GetText())
+    end)
+
     it("draws a commodity's receipt under its cheapest listings, by the whole item", function()
       local d = panel()
       buy(d, { deal = { itemID = 8, forever = "vendor", isCommodity = true, avail = 40 } })
@@ -571,7 +591,7 @@ describe("check panel inspector", function()
         { "This version sells for", M(4299) },
         { "A vendor pays", M(825), "if it does not sell" },
         { "HOW IT SELLS" },
-        { "Up now", "1", "only this one" },
+        { "Listed now", "1", "this is the only one" },
       }, receipt(d))
     end)
 

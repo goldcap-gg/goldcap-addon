@@ -348,7 +348,7 @@ GC.Locales.deDE = {
   ["Max units per buy"] = "Max. Stück pro Kauf",
   ["Max wallet per buy %"] = "Max. Anteil des Guthabens pro Kauf %",
   ["Min profit per buy (gold)"] = "Mindestgewinn pro Kauf (Gold)",
-  ["Min profit per buy (copper)"] = "Mindestgewinn pro Kauf (Kupfer)",
+  ["Min profit per buy"] = "Mindestgewinn pro Kauf",
   ["To buy"] = "Zu kaufen",
   ["To craft"] = "Herzustellen",
   ["Total: %s"] = "Gesamt: %s",
@@ -550,6 +550,8 @@ GC.Locales.deDE = {
   ["Settings"] = "Einstellungen",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Kauf überspringen, wenn er nach der AH-Gebühr nicht mindestens diesen Betrag einbringt.",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "Kauf überspringen, wenn er nach der AH-Gebühr nicht mindestens diesen Betrag einbringt. Gib ihn so ein: 45s, 1g oder 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Kauf überspringen, wenn der Gewinn nicht mindestens diesen Anteil des Kaufpreises beträgt.",
   ["Snapshot value"] = "Snapshot-Wert",
@@ -2372,9 +2374,9 @@ GC.Locales.deDE = {
   ["Sold this week"] = "Diese Woche verkauft",
   ["Sold in %d days"] = "In %d Tagen verkauft",
   ["Listings that sell"] = "Angebote, die sich verkaufen",
-  ["Up now"] = "Jetzt im Angebot",
-  ["only this one"] = "nur dieses",
+  ["Listed now"] = "Jetzt im Angebot",
+  ["this is the only one"] = "nur dieses",
   ["this one is the cheapest"] = "dieses ist das günstigste",
-  ["%s up in every version"] = "%s in allen Versionen",
+  ["%s listed across all versions"] = "%s in allen Versionen",
   ["requires %d"] = "benötigt Stufe %d",
 }

@@ -336,7 +336,7 @@ GC.Locales.ruRU = {
   ["Max units per buy"] = "Макс. штук за одну покупку",
   ["Max wallet per buy %"] = "Макс. доля кошелька на покупку %",
   ["Min profit per buy (gold)"] = "Минимальная прибыль с покупки (золото)",
-  ["Min profit per buy (copper)"] = "Минимальная прибыль с покупки (медь)",
+  ["Min profit per buy"] = "Минимальная прибыль с покупки",
   ["To buy"] = "К покупке",
   ["To craft"] = "Крафт",
   ["Unknown stat %s. Use one of: %s"] = "Неизвестная характеристика %s. Используйте одну из: %s",
@@ -535,6 +535,8 @@ GC.Locales.ruRU = {
   ["Settings"] = "Настройки",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Пропустить покупку, если прибыль после комиссии аукциона меньше этой суммы.",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "Пропустить покупку, если прибыль после комиссии аукциона меньше этой суммы. Вводите так: 45s, 1g или 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Пропустить покупку, если прибыль меньше этой доли от уплаченной суммы.",
   ["Snapshot value"] = "Значение из снимка",
@@ -2433,9 +2435,9 @@ GC.Locales.ruRU = {
   ["Sold this week"] = "Продано за неделю",
   ["Sold in %d days"] = "Продано за %d дн.",
   ["Listings that sell"] = "Лоты, что продаются",
-  ["Up now"] = "Выставлено сейчас",
-  ["only this one"] = "только этот",
+  ["Listed now"] = "Выставлено сейчас",
+  ["this is the only one"] = "только этот",
   ["this one is the cheapest"] = "этот самый дешёвый",
-  ["%s up in every version"] = "%s во всех версиях",
+  ["%s listed across all versions"] = "%s во всех версиях",
   ["requires %d"] = "требуется уровень %d",
 }

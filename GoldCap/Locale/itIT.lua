@@ -348,7 +348,7 @@ GC.Locales.itIT = {
   ["Max units per buy"] = "Max. unità per acquisto",
   ["Max wallet per buy %"] = "Max. del tuo oro per acquisto %",
   ["Min profit per buy (gold)"] = "Profitto min. per acquisto (oro)",
-  ["Min profit per buy (copper)"] = "Profitto min. per acquisto (rame)",
+  ["Min profit per buy"] = "Profitto min. per acquisto",
   ["To buy"] = "Da comprare",
   ["To craft"] = "Da creare",
   ["Total: %s"] = "Totale: %s",
@@ -549,6 +549,8 @@ GC.Locales.itIT = {
   ["Settings"] = "Impostazioni",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Salta un acquisto se non frutta almeno questa cifra dopo la commissione della CA.",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "Salta un acquisto se non frutta almeno questa cifra dopo la commissione della CA. Scrivilo così: 45s, 1g o 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Salta un acquisto se il profitto non è almeno questa quota di quanto paghi.",
   ["Snapshot value"] = "Valore dello snapshot",
@@ -2365,9 +2367,9 @@ GC.Locales.itIT = {
   ["Sold this week"] = "Venduti questa settimana",
   ["Sold in %d days"] = "Venduti in %d giorni",
   ["Listings that sell"] = "Inserzioni che si vendono",
-  ["Up now"] = "In vendita ora",
-  ["only this one"] = "solo questo",
+  ["Listed now"] = "In vendita ora",
+  ["this is the only one"] = "solo questo",
   ["this one is the cheapest"] = "questo è il più economico",
-  ["%s up in every version"] = "%s in tutte le versioni",
+  ["%s listed across all versions"] = "%s in tutte le versioni",
   ["requires %d"] = "richiede livello %d",
 }

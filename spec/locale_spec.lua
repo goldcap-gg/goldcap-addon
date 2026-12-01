@@ -215,7 +215,8 @@ describe("locale layer", function()
       "resale at your scan's AH value, %s each, after the 5%% cut and deposit; speed unknown",
       "Checked against the live auction house a moment ago.",
       -- Task S: the settings panel's own Forever min-profit row and its vendor-wallet note.
-      "Min profit per buy (copper)",
+      "Min profit per buy",
+      "Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s.",
       "At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger.",
     }
     for _, code in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "itIT", "koKR", "ptBR", "ruRU",
@@ -712,10 +713,10 @@ describe("locale layer", function()
       "Sold this week",
       "Sold in %d days",
       "Listings that sell",
-      "Up now",
-      "only this one",
+      "Listed now",
+      "this is the only one",
       "this one is the cheapest",
-      "%s up in every version",
+      "%s listed across all versions",
     }
     for _, code in ipairs(helper.localeCodes()) do
       local loc = helper.loadModule("Locale/Core.lua")
