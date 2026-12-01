@@ -2119,7 +2119,7 @@ describe("ForeverUpgrades", function()
     -- Its API answers nil "for an item that isn't gear": a normal answer, not a failure. One such piece
     -- used to send the whole tab back to GoldCap's weights while the menu still named Forever Leveling
     -- BiS (owner's rogue, 2026-12-01).
-    it("passes over a piece it does not score, and gives up only when its call fails or nothing scores", function()
+    it("passes over a piece it does not score, and gives up only when it can score nothing at all", function()
       for _, id in ipairs({ 101, 102 }) do items[id] = { loc = "INVTYPE_HEAD", class = 4, sub = 2 } end
       items[201] = { loc = "INVTYPE_HAND", class = 4, sub = 2 }
       worn[1], worn[10] = "item:900", "item:901"
@@ -2135,15 +2135,23 @@ describe("ForeverUpgrades", function()
       -- Gloves it does not score are worth nothing to it: any it scores replace them.
       assert.equal(201, bestIn(r, "HANDS").itemID)
       assert.equal(5, bestIn(r, "HANDS").gain)
-      -- Its call failing gives up, whatever else scored.
-      local broken = flbDrv()
-      local score = broken.score
-      broken.score = function(s, offHand)
-        if s == "item:102" then return nil, false, true end
-        return score(s, offHand)
-      end
-      assert.is_true(U.Build(g, broken, W, false, FLB).flbFailed)
-      -- Not one score among its answers: no spec to score for, say. Gives up.
+      -- Its call failing for one piece passes over that piece alone: builds by its scores and by
+      -- GoldCap's took turns while items loaded, the list jumping (owner's rogue, 2026-12-01).
+      scores["item:102"] = nil
+      r = U.Build(g, flbDrv(), W, false, FLB)
+      assert.is_nil(r.flbFailed)
+      assert.is_nil(bestIn(r, "HEAD"))
+      assert.equal(201, bestIn(r, "HANDS").itemID)
+      -- Nothing worn, every answer still loading but one, that one no score: it waits, and gives up
+      -- on nothing.
+      worn[1], worn[10] = nil, nil
+      scores, asked = { ["item:101"] = LOADING, ["item:201"] = LOADING }, {}
+      r = U.Build(g, flbDrv(), W, false, FLB)
+      assert.is_nil(offAsked("item:900"))                            -- nothing worn asked
+      assert.is_false(offAsked("item:102"))                          -- the one with no score was
+      assert.is_nil(r.flbFailed)
+      assert.is_true(r.loading > 0)
+      -- Not one score and nothing loading: no spec to score for, say. Gives up.
       scores = {}
       assert.is_true(U.Build(g, flbDrv(), W, false, FLB).flbFailed)
     end)

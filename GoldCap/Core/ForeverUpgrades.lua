@@ -653,10 +653,11 @@ end
 -- flb: every score is Forever Leveling BiS's (driver.score, its ScoreItem), a weapon in the off
 -- hand scored as one; weights then only say which stats a piece's parts list (Diff), and model is
 -- nil. A piece it still loads is loading like one without stats. A piece it gives no score (its API:
--- "nil for an item that isn't gear") is worth nothing to it worn and is no choice offered: one such
--- piece used to send the whole tab back to GoldCap's weights while the menu still named Forever
--- Leveling BiS (owner's rogue, 2026-12-01). bench.flbGaveUp(), and the caller weighing again by GoldCap's
--- weights, is for its call failing, and for answers of which not one was a score.
+-- "nil for an item that isn't gear"), or whose call errors, is worth nothing to it worn and is no
+-- choice offered. One such piece used to send the whole build back to GoldCap's weights: while items
+-- loaded, builds by its scores and by GoldCap's took turns, the list and its count jumping (owner's
+-- rogue, 2026-12-01). The caller weighs again by GoldCap's weights (bench.flbGaveUp) only when not
+-- one answer was a score and none still loads: it cannot score at all.
 local function newBench(driver, weights, class, level, style, wornSpeed, loading, model, flb)
   local Score, DpsFactor = GC.ForeverUpgrades.Score, GC.ForeverUpgrades.DpsFactor
   local bench = {}
@@ -669,19 +670,15 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
   local minGain = C.MIN_GAIN_POINTS * (flb and 1 or topPrimary)
 
   -- Forever Leveling BiS's score for a link or an item string (id: the item's, counted as loading
-  -- while it loads), or nil: loading, failed, or an offered piece it does not score. worn: a piece
-  -- worn, which it does not score is worth 0. bench.scored and bench.unscored count the pieces it
-  -- answered with a number and without one.
-  bench.scored, bench.unscored = 0, 0
+  -- while it loads), or nil: loading, or an offered piece it does not score. worn: a piece worn,
+  -- which it does not score is worth 0. bench.scored, bench.waited and bench.unscored count its
+  -- answers: a score, still loading, anything else.
+  bench.scored, bench.waited, bench.unscored = 0, 0, 0
   local function flbScore(link, offHand, id, worn)
-    if bench.failed then return nil end
-    local v, wait, broken = driver.score(link, offHand == true)
+    local v, wait = driver.score(link, offHand == true)
     if wait == true then
+      bench.waited = bench.waited + 1
       if id then loading[id] = true end
-      return nil
-    end
-    if broken == true then
-      bench.failed = true
       return nil
     end
     if type(v) ~= "number" or v ~= v or math.abs(v) == math.huge then
@@ -691,9 +688,9 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
     bench.scored = bench.scored + 1
     return v
   end
-  -- Forever Leveling BiS let this weighing down: its call failed, or not one answer was a score.
+  -- Forever Leveling BiS cannot score at all: not one answer a score, none still loading.
   function bench.flbGaveUp()
-    return bench.failed == true or (bench.unscored > 0 and bench.scored == 0)
+    return bench.unscored > 0 and bench.scored == 0 and bench.waited == 0
   end
 
   -- The weights of the stats the model does not count, with weights set from the model; nil otherwise.
@@ -1643,15 +1640,15 @@ local function realDriver(getStats)
       return out
     end,
     -- Forever Leveling BiS's ScoreItem for an item string or a link, by its full link (info): its
-    -- score (nil for a piece it does not score), and true while the client or the addon still
-    -- loads the item. nil, false, true when there is no such call or it errors.
+    -- score, and true while the client or the addon still loads the item. nil alone for a piece it
+    -- does not score, and when there is no such call or it errors.
     score = function(s, offHand)
       local api = _G.ForeverLevelingBiS_API
-      if type(api) ~= "table" or type(api.ScoreItem) ~= "function" then return nil, false, true end
+      if type(api) ~= "table" or type(api.ScoreItem) ~= "function" then return nil end
       local minLevel, link = d.info(s)
       if minLevel == nil or type(link) ~= "string" then return nil, true end
       local ok, v, wait = pcall(api.ScoreItem, link, offHand == true)
-      if not ok then return nil, false, true end
+      if not ok then return nil end
       return v, wait == true
     end,
   }
