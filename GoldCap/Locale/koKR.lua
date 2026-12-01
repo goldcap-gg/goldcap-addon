@@ -337,7 +337,7 @@ GC.Locales.koKR = {
   ["Max units per buy"] = "1회 구매 최대 수량",
   ["Max wallet per buy %"] = "1회 구매 최대 지갑 비중 %",
   ["Min profit per buy (gold)"] = "1회 구매 최소 수익 (골드)",
-  ["Min profit per buy (copper)"] = "1회 구매 최소 수익 (동)",
+  ["Min profit per buy"] = "1회 구매 최소 수익",
   ["To buy"] = "구매할 것",
   ["To craft"] = "제작할 것",
   ["Total: %s"] = "합계: %s",
@@ -525,6 +525,8 @@ GC.Locales.koKR = {
   ["Settings"] = "설정",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "경매장 수수료를 뗀 후에도 이 금액 이상 남지 않으면 구매를 건너뜁니다.",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "경매장 수수료를 뗀 후에도 이 금액 이상 남지 않으면 구매를 건너뜁니다. 45s, 1g, 1g 50s처럼 입력하세요.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "수익이 지불액의 이 비율 이상이 아니면 구매를 건너뜁니다.",
   ["Snapshot value"] = "스냅숏 가치",
@@ -1068,8 +1070,6 @@ GC.Locales.koKR = {
   ["resale at the AH value of players' scans, %s each, after the 5%% cut and deposit; speed unknown"] = "플레이어 검색 경매장 시세 개당 %s에 재판매 시, 5%% 수수료와 등록비 제외; 판매 속도 알 수 없음",
   ["resale at what it sold for lately, %s each, after the 5%% cut and deposit; about %s sell a day"] =
     "최근 판매가 개당 %s에 재판매 시, 5%% 수수료와 등록비 제외; 하루 약 %s개 판매",
-  ["far under what it sells for, about %s sell a day. Click Buy to purchase"] =
-    "판매가보다 훨씬 낮음, 하루 약 %s개 판매. Buy를 눌러 구매하세요",
   ["Shared with goldcap.gg on your next /reload"] = "다음 /reload 때 goldcap.gg와 공유됩니다",
   ["Your scans stay on this computer. The GoldCap Companion shares them with goldcap.gg and brings everyone's prices back."] = "검색 결과는 이 컴퓨터에만 저장됩니다. GoldCap Companion이 goldcap.gg와 공유하고 모두의 시세를 가져옵니다.",
   ["The GoldCap Companion shares your scans with goldcap.gg after each /reload and brings everyone's prices back."] = "GoldCap Companion이 /reload할 때마다 검색 결과를 goldcap.gg와 공유하고 모두의 시세를 가져옵니다.",
@@ -1926,8 +1926,8 @@ GC.Locales.koKR = {
     "금색 테두리: 경매장에 그 부위에 더 좋은 장비가 있습니다. 부위를 클릭하면 선택지를 볼 수 있습니다.",
   ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
     "+를 누르면 장비가 업그레이드 목록에 담기고, 체크 표시를 누르면 빠집니다. 별은 GoldCap 추천입니다.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left."] =
-    "내 골드에 맞는 최선은 보유 골드로 살 수 있는 가장 강한 조합을 목록에 담습니다. 아래 막대에 목록 비용과 남는 골드가 표시됩니다.",
+  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
+    "내 골드에 맞는 최선은 보유 골드로 살 수 있는 가장 강한 조합을 목록에 담고, 옆의 퍼센트 버튼으로 골드를 얼마까지 쓸지 정합니다. 아래 막대에 목록 비용과 남는 골드가 표시됩니다.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "BUY를 열어 경매장에서 목록을 구매하세요. 능력치 가중치에서 직업에 중요한 능력치를 정할 수 있습니다.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2243,4 +2243,57 @@ GC.Locales.koKR = {
     "SELL에서 %s에 24시간 등록, 5%% 수수료와 등록비 제외",
   ["held %d of %d days"] = "보유 %d/%d일",
   ["held %d days: sell it at market"] = "%d일 보유: 시세에 판매하세요",
+  ["%s x%d"] = "%s x%d",
+  ["NEW"] = "신규",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "클릭: 목록에 들어온 시점 기준으로 가장 새로운 줄부터 표시합니다. 다시 클릭: 원래 순서.",
+  ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
+    "신규는 이번 경매장 방문에서 목록의 첫 줄들 이후에 들어온 줄에 붙으며, 화면에 1분 동안 표시되면 사라집니다.",
+  ["%d%% of my gold"] = "내 골드의 %d%%",
+  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
+    "내 골드에 맞는 최선이 보유 골드 중 얼마까지 쓸 수 있는지 정합니다. 별은 그 금액에 맞는 GoldCap 추천입니다.",
+  ["Nothing on the auction house fits %d%% of your gold yet."] = "아직 경매장에 보유 골드의 %d%%로 살 수 있는 것이 없습니다.",
+  ["Best for %d%% of my gold"] = "내 골드의 %d%%에 맞는 최선",
+  ["Best for %d%% of my gold (%d)"] = "내 골드의 %d%%에 맞는 최선 (%d개)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Forever Leveling BiS가 내 전문화(%s)와 레벨에 맞는 능력치 가중치를 정합니다. 전문화와 가중치는 그곳에서 바꾸세요: /bis",
+  ["%s Forever Leveling BiS score"] = "Forever Leveling BiS 점수 %s",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "이번에는 Forever Leveling BiS가 장비 점수를 주지 않아, 점수를 줄 때까지 GoldCap 가중치를 사용합니다.",
+  -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
+  ["Buy anyway"] = "그래도 구매",
+  ["%d past your limit, the dearest at %s."] = "내 한도를 넘는 %d개, 가장 비싼 것은 %s.",
+  ["This buy spends %s of your gold. Your %s is %s."] = "이 구매는 골드의 %s를 씁니다. 내 %s 설정: %s.",
+  ["Only your %s stops this buy. Raise the amount to buy past it."] =
+    "이 구매를 막는 것은 %s 설정뿐입니다. 수량을 올려 한도를 넘겨 구매하세요.",
+  ["Past your limit. Click %s to buy."] = "내 한도를 넘었습니다. 구매하려면 %s를 누르세요.",
+  ["Set the amount to every unit up to %s: %s."] = "%s 이하 전부로 수량 설정: %s개.",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "이 구매 후 다음 매물은 %s입니다. 1동 싸게 올리면 %d개로 %s.",
+  -- 0.42.0: the buy window and SELLS on WoW: Forever.
+  ["SELLS"] = "판매",
+  ["under 1 a day"] = "하루 1개 미만",
+  ["~%s a day"] = "하루 ~%s개",
+  ["%d%% of lots sell"] = "매물의 %d%% 판매",
+  ["%s up"] = "%s개 등록",
+  ["THE PRICE"] = "가격",
+  ["HOW IT SELLS"] = "판매 현황",
+  ["This version sells for"] = "이 버전 판매가",
+  ["Sells for"] = "판매가",
+  ["each"] = "개당",
+  ["half of its %s sales this week went higher"] = "이번 주 판매 %s건 중 절반이 더 비쌌음",
+  ["its one sale this week"] = "이번 주 유일한 판매",
+  ["%s (any)"] = "%s (전체)",
+  ["every version, middle of the week"] = "모든 버전, 이번 주 중간값",
+  ["A vendor pays"] = "상인 매입가",
+  ["if it does not sell"] = "팔리지 않을 경우",
+  ["Sold this week"] = "이번 주 판매",
+  ["Sold in %d days"] = "%d일간 판매",
+  ["Listings that sell"] = "판매되는 매물",
+  ["Listed now"] = "현재 등록",
+  ["this is the only one"] = "이것 하나뿐",
+  ["this one is the cheapest"] = "이것이 최저가",
+  ["%s listed across all versions"] = "모든 버전 %s개",
+  ["requires %d"] = "요구 레벨 %d",
 }

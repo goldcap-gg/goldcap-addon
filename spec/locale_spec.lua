@@ -215,7 +215,8 @@ describe("locale layer", function()
       "resale at your scan's AH value, %s each, after the 5%% cut and deposit; speed unknown",
       "Checked against the live auction house a moment ago.",
       -- Task S: the settings panel's own Forever min-profit row and its vendor-wallet note.
-      "Min profit per buy (copper)",
+      "Min profit per buy",
+      "Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s.",
       "At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger.",
     }
     for _, code in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "itIT", "koKR", "ptBR", "ruRU",
@@ -616,7 +617,7 @@ describe("locale layer", function()
       "How HERO works",
       "A gold frame: the auction house has something better for that slot. Click the slot to see its choices.",
       "+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick.",
-      "Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left.",
+      "Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left.",
       "Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class.",
       "HERO: gear upgrades for your character from the auction house",
       "Got it",
@@ -662,6 +663,93 @@ describe("locale layer", function()
         local text = strings[key]
         assert.is_string(text, code .. " lacks: " .. key)
         assert.is_true(#text > 0, code .. " is empty: " .. key)
+        assert.is_nil(text:find("\226\128\166", 1, true), code .. " cuts short: " .. key)
+        assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
+        assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)
+      end
+    end
+  end)
+
+  -- 0.42.0: the stack's price on Shift, DEALS' NEW and newest first, HERO's share of the gold.
+  it("carries the 0.42.0 keys in all twelve languages, none cut short and none with a dash", function()
+    local keys = {
+      "%s x%d",
+      "NEW",
+      "Click: the newest rows first, by when each came onto the board. Click again: the usual order.",
+      "NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute.",
+      "%d%% of my gold",
+      "How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it.",
+      "Nothing on the auction house fits %d%% of your gold yet.",
+      "Best for %d%% of my gold",
+      "Best for %d%% of my gold (%d)",
+      "Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left.",
+      -- DEALS' Buy anyway.
+      "Buy anyway",
+      "%d past your limit, the dearest at %s.",
+      "This buy spends %s of your gold. Your %s is %s.",
+      "Only your %s stops this buy. Raise the amount to buy past it.",
+      "Past your limit. Click %s to buy.",
+      "Set the amount to every unit up to %s: %s.",
+      "After this buy the next listing is %s. Posted a copper under it, the %d make %s.",
+      -- WoW: Forever's buy window (its receipt: THE PRICE, HOW IT SELLS) and SELLS.
+      "SELLS",
+      "under 1 a day",
+      "~%s a day",
+      "%d%% of lots sell",
+      "%s up",
+      "item level %d",
+      "requires %d",
+      "THE PRICE",
+      "HOW IT SELLS",
+      "This version sells for",
+      "Sells for",
+      "each",
+      "half of its %s sales this week went higher",
+      "its one sale this week",
+      "%s (any)",
+      "every version, middle of the week",
+      "A vendor pays",
+      "if it does not sell",
+      "Sold this week",
+      "Sold in %d days",
+      "Listings that sell",
+      "Listed now",
+      "this is the only one",
+      "this one is the cheapest",
+      "%s listed across all versions",
+    }
+    for _, code in ipairs(helper.localeCodes()) do
+      local loc = helper.loadModule("Locale/Core.lua")
+      helper.loadModule("Locale/" .. code .. ".lua", loc)
+      local strings = loc.Locales[code]
+      for _, key in ipairs(keys) do
+        local text = strings[key]
+        assert.is_string(text, code .. " lacks: " .. key)
+        assert.is_true(#text > 0, code .. " is empty: " .. key)
+        assert.is_nil(text:find("\226\128\166", 1, true), code .. " cuts short: " .. key)
+        assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
+        assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)
+      end
+    end
+  end)
+
+  -- 0.42.0: HERO weighed by Forever Leveling BiS, its name the same in every language.
+  it("carries the Forever Leveling BiS keys in all twelve languages, none cut short and none with a dash", function()
+    local keys = {
+      "Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis",
+      "%s Forever Leveling BiS score",
+      "Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does.",
+    }
+    for _, code in ipairs(helper.localeCodes()) do
+      local loc = helper.loadModule("Locale/Core.lua")
+      helper.loadModule("Locale/" .. code .. ".lua", loc)
+      local strings = loc.Locales[code]
+      for _, key in ipairs(keys) do
+        local text = strings[key]
+        assert.is_string(text, code .. " lacks: " .. key)
+        assert.is_true(#text > 0, code .. " is empty: " .. key)
+        assert.is_truthy(text:find("Forever Leveling BiS", 1, true), code .. " renames: " .. key)
+        assert.equal(select(2, key:gsub("%%s", "")), select(2, text:gsub("%%s", "")), code .. " %s: " .. key)
         assert.is_nil(text:find("\226\128\166", 1, true), code .. " cuts short: " .. key)
         assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
         assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)

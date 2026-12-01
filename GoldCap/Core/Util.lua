@@ -286,6 +286,19 @@ end
 
 local MONEY_UNIT = { g = 10000, s = 100, c = 1 }
 
+-- An amount as a player would type it back: "12g 50s", "1s 40c", "91c". Plain letters, never coin
+-- icons: this is what goes INTO a box, and an icon escape is not something anybody can edit.
+-- GC.Util.ParseMoney reads it back.
+function GC.Util.PlainMoney(copper)
+  copper = math.max(0, math.floor(tonumber(copper) or 0))
+  local g, s, c = math.floor(copper / 10000), math.floor(copper % 10000 / 100), copper % 100
+  local parts = {}
+  if g > 0 then parts[#parts + 1] = GC.Util.IntText(g) .. "g" end
+  if s > 0 then parts[#parts + 1] = s .. "s" end
+  if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "c" end
+  return table.concat(parts, " ")
+end
+
 -- "12g 50s", "12g50s", "3s 20c", "90" (a bare number is gold, "0.5" half of one). nil for anything
 -- else, and for zero: a price of nothing is not a price. Every price box in the addon reads
 -- through this one (BUY's cap box, Road to 40's mount cost).

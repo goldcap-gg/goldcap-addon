@@ -49,6 +49,7 @@ describe("Sniper step key", function()
     helper.loadModule("Core/DrillQueue.lua", GC)
     helper.loadModule("Core/KeyPoll.lua", GC)
     helper.loadModule("Core/Caps.lua", GC)
+    helper.loadModule("Core/BuyOverLimit.lua", GC)
     helper.loadModule("UI/SniperFrame.lua", GC)
     -- The board's render is the real window's; these rows are drawn by hand.
     set(GC.Sniper.MovePick, "refreshRows", function() end)
@@ -207,6 +208,38 @@ describe("Sniper step key", function()
     assert.equal(1, pressed)
   end)
 
+  -- 0.42.0: a buy past the player's own limits ("Buy anyway", Core/BuyOverLimit.lua) is the
+  -- mouse's alone: neither the key nor the wheel presses it, at Buy anyway or at its Confirm.
+  it("never presses a buy past the player's limits, by key or by wheel", function()
+    window()
+    GC.db.settings.sniper.wheelStep = true
+    local over = GC.BuyOverLimit.Mark({ entryTotal = 13400 },
+      { quantity = 6, under = 5, levels = { { unitPrice = 2100, quantity = 1 }, { unitPrice = 2500, quantity = 9 } } })
+    local r = { deal = { itemID = 1 }, purchaseStage = "ready", decisionSnapshot = over }
+    buyWindow({ row = r })
+    assert.is_nil(GC.Sniper.StepKey())
+    assert.is_nil(GC.Sniper.WheelStep())
+    r.purchaseStage, r.decisionSnapshot, r.quoteSnapshot = "confirm", {}, { decision = over }
+    assert.is_nil(GC.Sniper.StepKey())
+    assert.is_nil(GC.Sniper.WheelStep())
+    assert.equal(0, pressed)
+    r.quoteSnapshot = nil
+    assert.equal("primary", GC.Sniper.StepKey())
+    assert.equal(1, pressed)
+  end)
+
+  -- A number typed into the amount commits on the press that leaves the box: a key's press keeps
+  -- it to the limits (GC.Sniper._CommitQty reads `byKey`), and the mark goes with the press.
+  it("marks the commit its press makes as the key's", function()
+    window()
+    local d = buyWindow({ row = { deal = { itemID = 1 }, purchaseStage = "ready" } })
+    local seen
+    set(GC.Sniper._PressPrimary, "onDialogPrimaryClick", function() seen = d.byKey end)
+    assert.equal("primary", GC.Sniper.StepKey())
+    assert.is_true(seen)
+    assert.is_nil(d.byKey)
+  end)
+
   -- The keys that choose the deal (2026-11-29, owner: go through the deals with the keys, see what
   -- each item is, hide what does not fit, buy what does).
   describe("the pick", function()
@@ -328,6 +361,55 @@ describe("Sniper step key", function()
       assert.is_true(d.shown)
     end)
 
+    -- The window has given up waiting on its purchase: an auction house error over an item's bid
+    -- (Discord #bug-reports, 2026-11-30: "The item was not found." and the Hide key did nothing).
+    -- The keys do what Cancel does, as the mouse could.
+    local function givenUp(stage, commodity)
+      b.purchaseStage, b.purchaseToken = stage, 7
+      b.purchaseDeal = commodity and { itemID = 2, isCommodity = true } or { itemID = 2, auctionID = 55 }
+      local d = buyWindow({ row = b })
+      d.cancelBtn = { enabled = true }
+      function d.cancelBtn:IsEnabled() return self.enabled end
+      d.status = { SetText = function(self, text) self.text = text end, SetTextColor = function() end }
+      local f = window()
+      f.status = { SetText = function() end }
+      GC.Sniper.OnAuctionHouseError(10)
+      return d
+    end
+
+    it("leaves the buy window once an error has stopped its bid, as Cancel does", function()
+      local d = givenUp("buying")
+      assert.is_truthy(d.status.text)
+      assert.equal(c, GC.Sniper.MovePick(1))
+      assert.is_false(d.shown)
+    end)
+
+    it("hides the deal of a buy window an error has stopped", function()
+      local hidden = {}
+      GC.Sniper._ToggleHidden = function(itemID) hidden[#hidden + 1] = itemID; return true end
+      local d = givenUp("buying")
+      assert.equal(2, GC.Sniper.HideKey())
+      assert.same({ 2 }, hidden)
+      assert.is_false(d.shown)
+    end)
+
+    it("still leaves a bid alone with Cancel dark, or once the row has moved on to another attempt", function()
+      local d = givenUp("buying")
+      d.cancelBtn.enabled = false
+      assert.is_nil(GC.Sniper.HideKey())
+      assert.is_true(d.shown)
+      d.cancelBtn.enabled = true
+      b.purchaseToken = 8
+      assert.is_nil(GC.Sniper.MovePick(1))
+      assert.is_true(d.shown)
+    end)
+
+    it("marks nothing over a commodity purchase the server is still answering", function()
+      local d = givenUp("confirm", true)
+      assert.is_nil(GC.Sniper.HideKey())
+      assert.is_true(d.shown)
+    end)
+
     it("hides the picked deal and keeps the pick in its place", function()
       local hidden = {}
       GC.Sniper._ToggleHidden = function(itemID) hidden[#hidden + 1] = itemID; return true end
@@ -366,6 +448,41 @@ describe("Sniper step key", function()
       assert.is_nil(GC.Sniper.MovePick(1))
       assert.is_nil(GC.Sniper.HideKey())
     end)
+  end)
+
+  it("shows the key on the main button, but not on a buy past the player's limits", function()
+    helper.loadModule("Core/BuyOverLimit.lua", GC)
+    _G.GetBindingKey = function() return "F" end
+    _G.GetBindingText = function(key) return key end
+    local r = row({ itemID = 4 }, 480)
+    local d = buyWindow({ row = r })
+    local hint = { shown = false }
+    function hint:Show() self.shown = true end
+    function hint:Hide() self.shown = false end
+    function hint:SetText(text) self.text = text end
+    function hint:SetTextColor() end
+    d.primaryBtn.keyHint = hint
+    r.decisionSnapshot = { quantity = 5 }
+    GC.Sniper._PaintKeyHint()
+    assert.is_true(hint.shown)
+    assert.equal("F", hint.text)
+    r.decisionSnapshot = { quantity = 9, over = { units = 4 } }
+    GC.Sniper._PaintKeyHint()
+    assert.is_false(hint.shown)
+    _G.GetBindingKey, _G.GetBindingText = nil, nil
+  end)
+
+  it("hands the panel the board's buy while the check runs, never over a refusal the board kept", function()
+    local deal = { qty = 60, unitPrice = 320, capTotal = 19200, estProfit = 60, refUnit = 321, ceiling = 320 }
+    local kept = { buyable = true }
+    assert.same({ quantity = 60, entryTotal = 19200, refUnit = 321, stressProfit = 60, ceiling = 320 },
+      GC.Sniper._BoardBuy(deal, kept))
+    assert.is_nil(GC.Sniper._BoardBuy(deal))                              -- a row the board shows as Check
+    assert.is_nil(GC.Sniper._BoardBuy(deal, { buyable = false }))
+    assert.equal(640, GC.Sniper._BoardBuy({ qty = 2, unitPrice = 320, estProfit = 1 }, kept).entryTotal)
+    assert.is_nil(GC.Sniper._BoardBuy({ qty = 2, unitPrice = 320 }, kept))                -- no profit to show
+    assert.is_nil(GC.Sniper._BoardBuy({ qty = 2, unitPrice = 320, estProfit = -5 }, kept))
+    assert.is_nil(GC.Sniper._BoardBuy({ kind = "header" }, kept))
   end)
 
   it("labels the key in the player's language", function()

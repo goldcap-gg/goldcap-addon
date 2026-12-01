@@ -78,13 +78,29 @@ function GC.Ledger.SessionEventCount()
   return sessionEventCount
 end
 
-local function indexOf(key)
+-- `byKey`, from ledgerKeys below, answers the same in one lookup.
+local function indexOf(key, byKey)
+  if byKey then return byKey[key] end
   local entries = db and db.ledger
   if not entries then return nil end
   for i = 1, #entries do
     if entries[i].key == key then return i end
   end
   return nil
+end
+
+-- The ledger's rows by key, the first row of each as indexOf finds it, for a mailbox pass that
+-- looks up every mail in the inbox (planSnapshot, then append): read once, where indexOf walked the
+-- whole ledger for each. Filled into `byKey` when given, so append can redo it in place.
+local function ledgerKeys(byKey)
+  byKey = byKey or {}
+  for key in pairs(byKey) do byKey[key] = nil end
+  local entries = db.ledger
+  for i = #entries, 1, -1 do
+    local key = entries[i].key
+    if type(key) == "string" then byKey[key] = i end
+  end
+  return byKey
 end
 
 -- The character at the keyboard (GC.Game.CharacterKey: "Name-Realm", on WoW: Forever
@@ -142,8 +158,9 @@ end
 -- Returns entry, isNew. A repeat key UPDATES the stored row rather than
 -- appending: the mailbox re-reports the same invoice on every
 -- MAIL_INBOX_UPDATE until the player collects it, and a Sale Pending row
--- legitimately changes once, when the money lands.
-function GC.Ledger.Append(entry)
+-- legitimately changes once, when the money lands. `byKey` (ledgerKeys), given by the mailbox
+-- pass, is kept up to date with the row added and any row evicted.
+local function append(entry, byKey)
   if not db or type(entry) ~= "table" or type(entry.key) ~= "string" or entry.key == "" then
     return entry, false, "invalid_entry"
   end
@@ -156,7 +173,7 @@ function GC.Ledger.Append(entry)
     entry.faction = playerFaction()
   end
 
-  local existing = indexOf(entry.key)
+  local existing = indexOf(entry.key, byKey)
   if existing then
     local stored = entries[existing]
     if not compatibleKeyOwner(stored, entry) then return stored, false, "incompatible_key" end
@@ -176,11 +193,19 @@ function GC.Ledger.Append(entry)
   end
 
   entries[#entries + 1] = entry
+  if byKey then byKey[entry.key] = #entries end
   sessionEventCount = sessionEventCount + 1
+  local evicted = false
   while #entries > GC.Ledger.MAX_ENTRIES do
     evictOne(entries)
+    evicted = true
   end
+  if evicted and byKey then ledgerKeys(byKey) end
   return entry, true
+end
+
+function GC.Ledger.Append(entry)
+  return append(entry)
 end
 
 function GC.Ledger.GetEntries()
@@ -311,18 +336,20 @@ local function occurrenceKeySet()
   return keys
 end
 
-local function storedForOccurrence(occurrence)
-  local storedIndex = occurrence and indexOf(occurrence.key)
+local function storedForOccurrence(occurrence, byKey)
+  local storedIndex = occurrence and indexOf(occurrence.key, byKey)
   return storedIndex and db.ledger[storedIndex] or nil
 end
 
-local function occurrenceCandidates(mail, context, used)
+-- `byIdentity` holds the occurrences of each identity in store order (planSnapshot), the only ones
+-- occurrenceMatches can take.
+local function occurrenceCandidates(mail, context, used, byIdentity, byKey)
   local candidates = {}
   local probe = { kind = mail.invoiceClass, char = context.char, region = context.region }
-  for _, occurrence in ipairs(db.mailOccurrences) do
+  for _, occurrence in ipairs(byIdentity[mail.identity] or {}) do
     if not used[occurrence.key] and occurrenceMatches(occurrence, mail.identity, mail.bucket,
         mail.invoiceClass, context) then
-      local stored = storedForOccurrence(occurrence)
+      local stored = storedForOccurrence(occurrence, byKey)
       if not stored or compatibleKeyOwner(stored, probe) then
         candidates[#candidates + 1] = { occurrence = occurrence, stored = stored }
       end
@@ -339,8 +366,8 @@ end
 -- state rules here rather than the transient scan order: paid prefers paid,
 -- then promotes one pending; pending may reuse only a pending/unknown slot and
 -- can never regress a paid one.
-local function selectOccurrence(mail, context, used)
-  local candidates = occurrenceCandidates(mail, context, used)
+local function selectOccurrence(mail, context, used, byIdentity, byKey)
+  local candidates = occurrenceCandidates(mail, context, used, byIdentity, byKey)
   if mail.invoiceClass ~= "sale" then return candidates[1] and candidates[1].occurrence or nil end
 
   local paid, pending, unknown
@@ -393,7 +420,8 @@ end
 -- Plans an entire inbox snapshot before touching SavedVariables.  This gives
 -- a complete scan one deterministic multiset reconciliation and lets a bad
 -- mailbox read fail closed without retiring or shuffling any prior occurrence.
-local function planSnapshot(mails, context)
+-- `byKey` is the pass's ledgerKeys.
+local function planSnapshot(mails, context, byKey)
   if not validOccurrenceStore() then return nil end
   local generation = db.mailOccurrenceGeneration
   if not validMailGeneration(generation) then return nil end
@@ -404,9 +432,18 @@ local function planSnapshot(mails, context)
   local ordered = {}
   for _, mail in ipairs(mails) do ordered[#ordered + 1] = mail end
   table.sort(ordered, scanOrder)
+  local byIdentity = {}
+  for _, occurrence in ipairs(db.mailOccurrences) do
+    local list = byIdentity[occurrence.identity]
+    if not list then
+      list = {}
+      byIdentity[occurrence.identity] = list
+    end
+    list[#list + 1] = occurrence
+  end
 
   for _, mail in ipairs(ordered) do
-    local occurrence = selectOccurrence(mail, context, used)
+    local occurrence = selectOccurrence(mail, context, used, byIdentity, byKey)
     if occurrence then
       used[occurrence.key] = true
       mail.entry.key = occurrence.key
@@ -427,7 +464,7 @@ local function planSnapshot(mails, context)
 
   for _, mail in ipairs(mails) do
     if type(mail.entry.key) ~= "string" or mail.entry.key == "" then return nil end
-    local existing = indexOf(mail.entry.key)
+    local existing = indexOf(mail.entry.key, byKey)
     if existing and not compatibleKeyOwner(db.ledger[existing], mail.entry) then return nil end
   end
   return { mails = mails, planned = planned, used = used, sequence = sequence,
@@ -735,11 +772,14 @@ function GC.Ledger.ScanInbox(api, context, now, opening)
   -- What waits in the mailbox, which BUY and the craft queue count as held (Core/MailStock.lua,
   -- retail only). Every pass goes to it: it keeps its own visit, and its own rule for an empty one.
   if GC.MailStock then GC.MailStock.Observe(api, count, total, context.char, now, opening) end
-  local plan = planSnapshot(mails, context)
+  local byKey = ledgerKeys()
+  local plan = planSnapshot(mails, context, byKey)
   if not plan then return 0 end
   commitOccurrencePlan(plan, context, complete)
 
-  local created, listed, named = 0, {}, {}
+  -- `reconciling` is ReconcileSale's and ReconcileBuy's cache for this pass: every mail still in the
+  -- inbox is offered again on each update, and what it is matched against is read once.
+  local created, listed, named, reconciling = 0, {}, {}, {}
   for _, mail in ipairs(plan.mails) do
     -- The invoice names a sale's item by name alone: the item id comes from the player's own rows
     -- of that exact name, the lot it came from (GC.Acquisitions.SaleItemID), before the row is
@@ -748,14 +788,14 @@ function GC.Ledger.ScanInbox(api, context, now, opening)
         and GC.Acquisitions.SaleItemID then
       mail.entry.itemID = GC.Acquisitions.SaleItemID(mail.entry, db.ledger, named)
     end
-    local stored, isNew, appendError = GC.Ledger.Append(mail.entry)
+    local stored, isNew, appendError = append(mail.entry, byKey)
     if not appendError and stored then
       if stored.kind == "buy" and GC.Acquisitions and GC.Acquisitions.ReconcileBuy then
-        GC.Acquisitions.ReconcileBuy(stored)
+        GC.Acquisitions.ReconcileBuy(stored, { cache = reconciling })
       end
       local reconciled
       if stored.kind == "sale" and GC.Acquisitions and GC.Acquisitions.ReconcileSale then
-        reconciled = GC.Acquisitions.ReconcileSale(stored)
+        reconciled = GC.Acquisitions.ReconcileSale(stored, { cache = reconciling })
       end
       -- A new sale ends the item's run of unsold rounds: a followed flip group's next post
       -- starts at the usual price again. Both games (both modules are guarded). On WoW: Forever

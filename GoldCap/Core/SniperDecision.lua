@@ -524,6 +524,7 @@ local function evaluate(input, probing)
   end
 
   if fixed ~= nil and (not isInteger(fixed) or fixed <= 0) then return invalid() end
+  if input.budget ~= nil and not isInteger(input.budget) then return invalid() end
   if live.quotedTotal ~= nil and (not isInteger(live.quotedTotal) or live.quotedTotal <= 0) then
     return invalid()
   end
@@ -595,7 +596,10 @@ local function evaluate(input, probing)
 
   local coarseCap = fixed or computedCap
 
-  local budget = limitsFor(config, input.walletCopper).budget
+  -- `input.budget`: what this one buy may spend, in place of the share of the wallet. Only the
+  -- buy window's "Buy anyway" sets it, to the gold the character holds, for a buy the player chose
+  -- to make past their "Max wallet per buy %" (GC.BuyOverLimit); every other gate still holds.
+  local budget = input.budget or limitsFor(config, input.walletCopper).budget
   -- Velocity release, computed once (the book is fixed across the quantity loop): the units
   -- listed at or below the stress exit. If what remains of them after the buy is no more than
   -- `wallAbsorbHours` of this item's measured daily sales, the leftover wall is not
@@ -835,7 +839,7 @@ local function evaluate(input, probing)
   -- Nothing about the refusal changes -- status, reasons and buyable are this wallet's, and no
   -- purchase path reads `needsGold`. Any other reason, or a plan that would still be refused
   -- with the gold, names nothing and stays an ordinary refusal.
-  if not probing and knownReasons.capital_limit and input.walletCopper < MAX_EXACT then
+  if not probing and input.budget == nil and knownReasons.capital_limit and input.walletCopper < MAX_EXACT then
     local blocking = 0
     for i = 1, #out.reasons do
       if not (out.informational and out.informational[out.reasons[i]]) then blocking = blocking + 1 end
@@ -1111,15 +1115,14 @@ local function usableLimits(limits)
     and isInteger(limits.budget)
 end
 
-function GC.SniperDecision.EvaluateCeiling(input)
+-- The book a ceiling decision walks, or nil when `input` is not one EvaluateCeiling can judge.
+local function ceilingBook(input)
   if type(input) ~= "table" or not CEILING_KINDS[input.kind]
       or not isInteger(input.ceilingUnit) or input.ceilingUnit <= 0
       or not isInteger(input.exitUnit) or input.exitUnit <= 0
-      or type(input.levels) ~= "table" or not usableLimits(input.limits)
-      or not isInteger(input.minimumProfit) then
-    return refusal("invalid_input")
+      or type(input.levels) ~= "table" or not isInteger(input.minimumProfit) then
+    return nil
   end
-  local cap = { c = input.ceilingUnit, l = 0 }
   local levels = {}
   for i = 1, #input.levels do
     local level = input.levels[i]
@@ -1129,6 +1132,33 @@ function GC.SniperDecision.EvaluateCeiling(input)
   -- units it takes for a market resale (ceilingExit) must be the ones DecideCommodity buys, which
   -- sorts its own copy for the same reason (Core/Caps.lua, final review M3).
   table.sort(levels, function(a, b) return a.unitPrice < b.unitPrice end)
+  return levels
+end
+
+-- The buy window's "Buy anyway" on a WoW: Forever row (Core/BuyOverLimit.lua): exactly
+-- `input.fixedQuantity` units, cheapest first, past the row's ceiling ("your limit") and its
+-- per-buy limits, out of the gold the character holds (`input.gold`). Priced by the same
+-- decideCeiling as every other answer here. A minimum the buy does not make is the player's to
+-- weigh, and the window says what it makes; a book that cannot fill it, a missing deposit or a
+-- server quote above the book still refuse it.
+function GC.SniperDecision.EvaluateCeilingPast(input)
+  local levels = ceilingBook(input)
+  if not levels or not isInteger(input.fixedQuantity) or input.fixedQuantity <= 0
+      or not isInteger(input.gold) then
+    return refusal("invalid_input")
+  end
+  local out = decideCeiling(input, { c = MAX_EXACT, l = 0 }, levels,
+    { maxQuantity = input.fixedQuantity, budget = input.gold })
+  if out.reasons[1] == "profit_below_minimum" and out.quantity and GC.SniperDecision.SAFE_PURCHASES_ENABLED then
+    out.status, out.buyable, out.reasons = "SAFE", true, {}
+  end
+  return out
+end
+
+function GC.SniperDecision.EvaluateCeiling(input)
+  local levels = ceilingBook(input)
+  if not levels or not usableLimits(input.limits) then return refusal("invalid_input") end
+  local cap = { c = input.ceilingUnit, l = 0 }
   local out = decideCeiling(input, cap, levels, input.limits)
 
   -- A buy the wallet limit ALONE refuses is a deal that needs gold, not a bad one: Evaluate's

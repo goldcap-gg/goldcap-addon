@@ -342,7 +342,7 @@ GC.Locales.ukUA = {
   ["Max units per buy"] = "Макс. штук за одну купівлю",
   ["Max wallet per buy %"] = "Макс. частка гаманця на купівлю %",
   ["Min profit per buy (gold)"] = "Мінімальний прибуток з купівлі (золото)",
-  ["Min profit per buy (copper)"] = "Мінімальний прибуток з купівлі (мідь)",
+  ["Min profit per buy"] = "Мінімальний прибуток з купівлі",
   ["To buy"] = "До купівлі",
   ["To craft"] = "Крафт",
   ["Unknown stat %s. Use one of: %s"] = "Невідома характеристика %s. Використайте одну з: %s",
@@ -544,6 +544,8 @@ GC.Locales.ukUA = {
   ["Settings"] = "Налаштування",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Пропустити купівлю, якщо після комісії аукціону вона дає менше цієї суми.",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "Пропустити купівлю, якщо після комісії аукціону вона дає менше цієї суми. Вводьте так: 45s, 1g або 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Пропустити купівлю, якщо прибуток менший за цю частку від сплаченого.",
   ["Snapshot value"] = "Значення зі знімка",
@@ -1099,8 +1101,6 @@ GC.Locales.ukUA = {
   ["resale at the AH value of players' scans, %s each, after the 5%% cut and deposit; speed unknown"] = "перепродаж за оцінкою на аукціоні зі сканувань гравців, %s/шт., мінус 5%% комісії та застава; швидкість невідома",
   ["resale at what it sold for lately, %s each, after the 5%% cut and deposit; about %s sell a day"] =
     "перепродаж за ціною недавніх продажів, %s/шт., мінус 5%% комісії та застава; продається близько %s на день",
-  ["far under what it sells for, about %s sell a day. Click Buy to purchase"] =
-    "набагато нижче за ціну продажів, продається близько %s на день. Натисніть «Купити»",
   ["Shared with goldcap.gg on your next /reload"] = "Буде передано на goldcap.gg під час наступного /reload",
   ["Your scans stay on this computer. The GoldCap Companion shares them with goldcap.gg and brings everyone's prices back."] = "Ваші скани залишаються на цьому комп'ютері. GoldCap Companion передає їх на goldcap.gg і повертає ціни всіх гравців.",
   ["The GoldCap Companion shares your scans with goldcap.gg after each /reload and brings everyone's prices back."] = "GoldCap Companion передає ваші скани на goldcap.gg після кожного /reload і повертає ціни всіх гравців.",
@@ -2068,8 +2068,8 @@ GC.Locales.ukUA = {
     "Золота рамка: на аукціоні є щось краще для цього слота. Натисніть на слот, щоб побачити варіанти.",
   ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
     "+ додає річ до списку «Покращення», галочка прибирає її. Зірка позначає вибір GoldCap.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left."] =
-    "«Найкраще на моє золото» додає до списку найсильніший набір, який можна купити за ваше золото. Смуга внизу показує ціну списку й залишок золота.",
+  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
+    "«Найкраще на моє золото» додає до списку найсильніший набір, який можна купити за ваше золото, а відсоток поруч задає, яку частину золота можна витратити. Смуга внизу показує ціну списку й залишок золота.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "Відкрийте BUY і купіть список там, на аукціоні. Кнопка «Ваги характеристик» задає, що важливо для вашого класу.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2388,4 +2388,59 @@ GC.Locales.ukUA = {
     "виставляється в SELL за %s на 24 години, мінус 5%% комісії та застава",
   ["held %d of %d days"] = "тримаєте %d з %d дн.",
   ["held %d days: sell it at market"] = "тримаєте %d дн.: продайте за ринковою ціною",
+  ["%s x%d"] = "%s x%d",
+  ["NEW"] = "НОВЕ",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "Клік: спершу найновіші рядки, за часом, коли кожен з'явився на дошці. Ще клік: звичайний порядок.",
+  ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
+    "НОВЕ позначає рядок, що з'явився на дошці після її перших рядків за цей захід на аукціон, доки він не пробуде на екрані хвилину.",
+  ["%d%% of my gold"] = "%d%% мого золота",
+  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
+    "Скільки золота при собі може витратити «Найкраще на моє золото». Зірка позначає вибір GoldCap на цю суму.",
+  ["Nothing on the auction house fits %d%% of your gold yet."] =
+    "На аукціоні поки немає нічого, на що вистачить %d%% вашого золота.",
+  ["Best for %d%% of my gold"] = "Найкраще на %d%% мого золота",
+  ["Best for %d%% of my gold (%d)"] = "Найкраще на %d%% мого золота (%d)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Ваги характеристик для вашої спеціалізації (%s) і рівня задає Forever Leveling BiS. Спеціалізацію й ваги змінюйте в ньому: /bis",
+  ["%s Forever Leveling BiS score"] = "%s до оцінки Forever Leveling BiS",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "Forever Leveling BiS цього разу не оцінив ваше спорядження, тож, доки він не відповість, діють ваги GoldCap.",
+  -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
+  ["Buy anyway"] = "Все одно купити",
+  ["%d past your limit, the dearest at %s."] = "%d шт. понад ваш ліміт, найдорожча по %s.",
+  ["This buy spends %s of your gold. Your %s is %s."] =
+    "Ця покупка витрачає %s вашого золота. Налаштування «%s»: %s.",
+  ["Only your %s stops this buy. Raise the amount to buy past it."] =
+    "Цю покупку зупиняє лише налаштування «%s». Збільште кількість, щоб купити понад нього.",
+  ["Past your limit. Click %s to buy."] = "Понад ваш ліміт. Натисніть «%s», щоб купити.",
+  ["Set the amount to every unit up to %s: %s."] = "Поставити кількість: усе до %s, %s шт.",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "Після покупки наступний лот по %s. Якщо виставити на мідяк дешевше, ці %d принесуть %s.",
+  -- 0.42.0: the buy window and SELLS on WoW: Forever.
+  ["SELLS"] = "ПРОДАЖІ",
+  ["under 1 a day"] = "менше 1 на день",
+  ["~%s a day"] = "~%s на день",
+  ["%d%% of lots sell"] = "продаж %d%% лотів",
+  ["%s up"] = "виставлено %s",
+  ["THE PRICE"] = "ЦІНА",
+  ["HOW IT SELLS"] = "ЯК ПРОДАЄТЬСЯ",
+  ["This version sells for"] = "Ця версія продається за",
+  ["Sells for"] = "Продається за",
+  ["each"] = "за штуку",
+  ["half of its %s sales this week went higher"] = "половина з %s продажів за тиждень дорожча",
+  ["its one sale this week"] = "єдиний продаж за тиждень",
+  ["%s (any)"] = "%s (будь-які)",
+  ["every version, middle of the week"] = "усі версії, середина тижня",
+  ["A vendor pays"] = "Торговець дасть",
+  ["if it does not sell"] = "якщо не продасться",
+  ["Sold this week"] = "Продано за тиждень",
+  ["Sold in %d days"] = "Продано за %d дн.",
+  ["Listings that sell"] = "Лоти, що продаються",
+  ["Listed now"] = "Виставлено зараз",
+  ["this is the only one"] = "лише цей",
+  ["this one is the cheapest"] = "цей найдешевший",
+  ["%s listed across all versions"] = "%s в усіх версіях",
+  ["requires %d"] = "потрібен рівень %d",
 }

@@ -1,5 +1,63 @@
 # GoldCap
 
+## 0.42.0 (2026-12-01)
+
+- Hold Shift over a stack in your bags, bank or mailbox and the tooltip prices the whole stack:
+  each GoldCap price line says what all of it is worth, with the count after its name, such as
+  "GoldCap value x20". Press or let go of Shift while you point at it and the lines change at once.
+- DEALS marks a row NEW when it joins the board after the board's first rows of your visit to the
+  auction house. The mark stays until the row has been on your screen for a minute, however long
+  you spent elsewhere.
+- Click ITEM at the top of DEALS to put the newest rows first, and again for the usual order. DEALS
+  remembers it for your next visit.
+- When a lot is gone by the time you buy it, the buy window says the auction house's error at once,
+  and the DEALS keys for the next deal, the previous deal and hiding a deal work on it as Cancel does.
+- DEALS lets you buy past your limits when you choose to: raise the amount with + or type it, past
+  "your limit" or past your Max wallet per buy %, up to what your gold pays for. The buy window
+  warns you how many units are past your limit and at what price, what share of your gold the buy
+  spends, what it makes at the AH value and what it makes posted a copper under the next listing it
+  leaves, and the button reads "Buy anyway". A single item past your wallet share warns on the
+  first click and buys on Confirm. The DEALS key and the mouse wheel never buy past your limits,
+  and the next Check or closing the window goes back to them.
+- Click a price in the buy window's CHEAPEST LISTINGS to set the amount to every unit up to that
+  price, past "your limit" too. Buy (or Buy anyway) still makes the purchase.
+- The buy window opens laid out as the deal the list shows while its live check runs, so it no
+  longer jumps from Watch to Buy half a second after the click.
+- While a buy window is open the AUTO button reads just AUTO: the window itself is why Auto waits,
+  and it carries on when you close it. The line under the square buttons no longer runs over the
+  board tabs while the window is open.
+- WoW: Forever: DEALS leaves out the TREND column, which had nothing to show there.
+- WoW: Forever: DEALS shows how fast each item sells in a SELLS column instead of TREND: about how
+  many sell a day, and what share of the lots sell; it shows from the docked auction house's width
+  up, and leaves while the buy window is open. Every row on ITEMS says the same kind of line
+  under its name: what the item is, its item level and how many of that version are up.
+- WoW: Forever: the buy window reads like a receipt. Under the profit, with the return beside it,
+  THE PRICE lists what you pay, what this version sells for, what any version of the item sells
+  for and what a vendor pays (in green when that covers your price), and HOW IT SELLS lists how
+  many sold this week and how many a day, what share of the listings sell and how many are
+  listed now. Every amount is in the game's coins, each figure is said once, and a piece of gear's
+  kind, item level and required level fit on one line under its name. The window keeps its size:
+  on a short window the last rows are left out first.
+- WoW: Forever: type Min profit per buy in the settings the way the game says money, such as 45s,
+  1g or 1g 50s. A number alone is gold.
+- WoW: Forever: AUTO's browse of gear on ITEMS keeps going while you look at an item or buy it,
+  instead of starting over at weapons. With the buy window open it reads on through the weapons or
+  armor it is at, and goes on to the next once you close the window. New finds are checked then.
+  Opening an item it found a while ago no longer starts it over either.
+- DEALS' NEW mark is a small gold plaque before the name, so it no longer reads as part of a green
+  item's name.
+- WoW: Forever: the disenchant lines on an item's tooltip name each material on the first look,
+  never by its number.
+- WoW: Forever: HERO can spend part of your gold. The percent beside "Best for my gold" sets how
+  much of the gold you carry its pick may use: 100%, 50%, 20% or 10%. The strongest piece for each
+  slot is still shown, and the star marks GoldCap's pick within that share.
+- WoW: Forever: HERO weighs gear by Forever Leveling BiS when you have it installed, for the spec
+  and level you picked there (/bis), the same score its tooltips show, and the Upgrade line on an
+  item's tooltip agrees. Stat weights in HERO switches back to GoldCap's own weights, and back again.
+- Opening a full mailbox no longer drops frames, and taking mail out of it stays smooth.
+- WoW: Forever: GoldCap no longer takes your character's last name for your realm's name, which
+  the Companion then showed as your realm. GoldCap forgets it the next time you log in.
+
 ## 0.41.1 (2026-12-01)
 
 - WoW: Forever characters are now recorded by their full name and their server, so goldcap.gg puts

@@ -17,7 +17,8 @@ describe("HERO tab", function()
     "GetCoinTextureString", "ChatFrame_OpenChat", "InCombatLockdown", "ITEM_MOD_STRENGTH_SHORT",
     "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT", "ITEM_MOD_DAMAGE_PER_SECOND_SHORT", "RESISTANCE0_NAME",
     "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND", "INVTYPE_CHEST", "INVTYPE_HEAD", "INVTYPE_FINGER",
-    "ITEM_QUALITY_COLORS", "GetInventoryItemLink", "GetInventoryItemID", "time", "RED_FONT_COLOR" }
+    "ITEM_QUALITY_COLORS", "GetInventoryItemLink", "GetInventoryItemID", "time", "RED_FONT_COLOR", "MenuUtil",
+    "ForeverLevelingBiS_API" }
   local NOW = 1800000000
   local CLUB, WATCH, BRUISER, TUNIC, HATCHET, VEST = 2130, 15210, 2131, 2316, 2134, 2317
   -- The paper doll's slots in the client's own order (Forever's Camelot/PaperDollFrame.xml).
@@ -641,6 +642,168 @@ describe("HERO tab", function()
     press(slotAt(5))
     press(opt(1))
     assert.equal(2, qOf(TUNIC))
+  end)
+
+  -- Discord 2026-11-30 (ClickUp 1an60dzwx7r): the share of the gold carried GoldCap's set may spend.
+  it("the percent button picks the share of the gold the set may take, says it on Best for my gold, and builds again", function()
+    H.Show()
+    assert.equal("100%", textOf(bar().share.text))
+    assert.equal("Best for my gold (2)", textOf(bar().picks.text))
+    assert.is_nil(prefs.heroShare)
+    -- No MenuUtil here: each press steps to the next share.
+    local before = builds
+    press(bar().share)
+    assert.equal(50, prefs.heroShare)
+    assert.is_true(builds > before)                                     -- weighed again at once
+    assert.equal("50%", textOf(bar().share.text))
+    assert.equal("Best for 50% of my gold (2)", textOf(bar().picks.text))
+    press(bar().share)
+    press(bar().share)
+    assert.equal(10, prefs.heroShare)
+    -- Nothing fits the share: the bar says so in its words.
+    result.set = { picks = {}, list = {}, cost = 0, left = 0, diffs = {} }
+    H.RefreshIfShown(true)
+    assert.equal("Nothing on the auction house fits 10% of your gold yet.", textOf(bar().title))
+    assert.equal("Best for 10% of my gold (0)", textOf(bar().picks.text))
+    -- Back round to the whole purse, saved as no choice at all.
+    press(bar().share)
+    assert.is_nil(prefs.heroShare)
+    assert.equal("100%", textOf(bar().share.text))
+    assert.equal("Nothing on the auction house fits the gold you carry yet.", textOf(bar().title))
+  end)
+
+  it("offers each share in the game's own radio menu, the one in force ticked", function()
+    local menus = {}
+    _G.MenuUtil = { CreateRadioContextMenu = function(owner, isSelected, setSelected, ...)
+      menus[#menus + 1] = { owner = owner, isSelected = isSelected, setSelected = setSelected, entries = { ... } }
+    end }
+    finally(function() _G.MenuUtil = nil end)
+    H.Show()
+    press(bar().share)
+    local m = menus[1]
+    assert.equal(bar().share, m.owner)
+    local labels, values = {}, {}
+    for _, e in ipairs(m.entries) do labels[#labels + 1], values[#values + 1] = plain(e[1]), e[2] end
+    assert.same({ "100% of my gold", "50% of my gold", "20% of my gold", "10% of my gold" }, labels)
+    assert.same({ 100, 50, 20, 10 }, values)
+    assert.is_true(m.isSelected(100))
+    m.setSelected(20)
+    assert.equal(20, prefs.heroShare)
+    assert.is_true(m.isSelected(20))
+    assert.equal("20%", textOf(bar().share.text))
+  end)
+
+  -- Discord, 30.11: with Forever Leveling BiS there, the weights panel says where the weights come
+  -- from, and while it weighs, its line stands in for the stats. Its API as the README (v4) has it,
+  -- the members the tab reaches: GetSpec and ScoreItem, for WeightSource.
+  local function flbThere()
+    _G.ForeverLevelingBiS_API = { version = 4, GetSpec = function() return "beastmastery", "twohand", "HUNTER" end,
+      ScoreItem = function() return 1 end }
+  end
+
+  it("says Forever Leveling BiS sets the weights while it weighs, and switches to GoldCap's", function()
+    flbThere()
+    result.source, result.flbSpec = "flbis", "beastmastery"
+    H.Show()
+    press(top().weights)
+    local p = panel("weights")
+    assert.is_true(shown(p.source))
+    assert.equal("Stat weights: Forever Leveling BiS", textOf(p.source.text))
+    assert.is_true(shown(p.flb))
+    assert.equal("Forever Leveling BiS sets the weights for your spec, Beast Mastery, and your level."
+      .. " Change the spec or its weights there: /bis", textOf(p.flb))
+    assert.same({}, (statsShown(p)))
+    assert.is_false(shown(p.derived))
+    -- No MenuUtil here: a press switches to the other and weighs again.
+    local before = builds
+    press(p.source)
+    assert.equal("goldcap", prefs.heroWeights)
+    assert.is_true(builds > before)
+    result.source = "goldcap"
+    H.RefreshIfShown(true)
+    assert.equal("Stat weights: GoldCap", textOf(p.source.text))
+    assert.is_false(shown(p.flb))
+    assert.same({ "AGI", "DPS", "STR", "STA", "ARMOR", "AP" }, (statsShown(p)))
+    press(p.source)
+    assert.is_nil(prefs.heroWeights)
+    -- A choice whose gain no stat lists says its score instead.
+    result.source = "flbis"
+    result.slots[1].best.diffs, result.slots[1].best.gain = {}, 2.5
+    H.TogglePanel(nil)
+    H.RefreshIfShown(true)
+    press(slotAt(5))
+    assert.equal("+2.5 Forever Leveling BiS score", textOf(opt(1).gain))
+    H.TogglePanel("weights")
+    -- Without it, no button.
+    result.source, result.flbSpec = "goldcap", nil
+    H.RefreshIfShown(true)
+    assert.is_false(shown(p.source))
+  end)
+
+  -- Chosen, but no score came back (Current fell back): the button still names the choice its menu
+  -- marks, and the line says GoldCap's weights below are the ones in force (owner, 2026-12-01: the menu
+  -- said Forever Leveling BiS, the button GoldCap).
+  it("names the chosen source on the button, and says so when GoldCap's weights stand in", function()
+    flbThere()
+    result.source, result.flbSpec = "goldcap", "beastmastery"
+    H.Show()
+    press(top().weights)
+    local p = panel("weights")
+    assert.equal("Stat weights: Forever Leveling BiS", textOf(p.source.text))
+    assert.is_true(shown(p.flb))
+    assert.equal("Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights"
+      .. " until it does.", textOf(p.flb))
+    assert.same({ "AGI", "DPS", "STR", "STA", "ARMOR", "AP" }, (statsShown(p)))
+    -- GoldCap chosen: no line.
+    prefs.heroWeights = "goldcap"
+    H.RefreshIfShown(true)
+    assert.equal("Stat weights: GoldCap", textOf(p.source.text))
+    assert.is_false(shown(p.flb))
+  end)
+
+  -- Its OnChanged fires as item data loads too: while the tab waits for items, those repaints count
+  -- toward the storm cap as an arrival does, so an item that never loads stops them.
+  it("repaints on Forever Leveling BiS's changes, under the storm cap while items load", function()
+    result = { slots = {}, loading = 1, loadingIds = { [42] = true }, source = "flbis", flbSpec = "fury" }
+    H.Show()
+    H.OnFlbChanged()
+    assert.equal(1, due(GC.Hero.C.REPAINT_S))
+    for _ = 1, GC.Hero.C.STALE_LIMIT do
+      runDue(GC.Hero.C.REPAINT_S)
+      H.OnFlbChanged()
+    end
+    runDue(GC.Hero.C.REPAINT_S)
+    builds = 0
+    H.OnFlbChanged()
+    assert.equal(0, due(GC.Hero.C.REPAINT_S))
+    -- Nothing loading: a change of spec or weights repaints a moment later, as gold or gear does.
+    result.loading, result.loadingIds = 0, {}
+    H.Show()
+    H.OnFlbChanged()
+    assert.equal(1, due(GC.Hero.C.REPAINT_S))
+    runDue(GC.Hero.C.REPAINT_S)
+    assert.equal(2, builds)                                     -- the Show's and the repaint's
+  end)
+
+  it("offers both sources in the game's own radio menu, the one in force ticked", function()
+    flbThere()
+    local menus = {}
+    _G.MenuUtil = { CreateRadioContextMenu = function(owner, isSelected, setSelected, ...)
+      menus[#menus + 1] = { owner = owner, isSelected = isSelected, setSelected = setSelected, entries = { ... } }
+    end }
+    result.source, result.flbSpec = "flbis", "fury"
+    H.Show()
+    press(top().weights)
+    local p = panel("weights")
+    press(p.source)
+    local m = menus[1]
+    assert.equal(p.source, m.owner)
+    assert.same({ { "Forever Leveling BiS", "flbis" }, { "GoldCap", "goldcap" } }, m.entries)
+    assert.is_true(m.isSelected("flbis"))
+    assert.is_false(m.isSelected("goldcap"))
+    m.setSelected("goldcap")
+    assert.equal("goldcap", prefs.heroWeights)
+    assert.is_true(m.isSelected("goldcap"))
   end)
 
   it("makes a new Upgrades list when the remembered one is gone", function()
@@ -1614,7 +1777,7 @@ describe("HERO tab", function()
     local words = {
       "A gold frame: the auction house has something better for that slot. Click the slot to see its choices.",
       "+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick.",
-      "Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left.",
+      "Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left.",
       "Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class.",
     }
     for i, st in ipairs(g.steps) do

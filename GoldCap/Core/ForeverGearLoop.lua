@@ -166,6 +166,14 @@ function L.New(driver)
   --- saw proves nothing about the lots it did not reach.
   function obj:AbortRound() round = nil end
 
+  --- The player bought a lot of the item: what the round read of it before the buy is of lots that
+  --- may be gone, and its end would put the row back. The next round reads the item again, and its
+  --- waiting Check goes too.
+  function obj:Forget(itemID)
+    if round then round.under[itemID], round.market[itemID], round.keys[itemID] = nil, nil, nil end
+    self:Take(itemID)
+  end
+
   --- A lot the board took as a new row waits for its Check.
   function obj:Push(itemID, unit, now)
     if round then round.hits = round.hits + 1 end

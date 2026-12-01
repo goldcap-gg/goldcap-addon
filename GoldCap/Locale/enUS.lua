@@ -475,7 +475,7 @@ GC.Locales.enUS = {
   ["Market reference"] = "Market reference",
   ["Max wallet per buy %"] = "Max wallet per buy %",
   ["Min profit per buy (gold)"] = "Min profit per buy (gold)",
-  ["Min profit per buy (copper)"] = "Min profit per buy (copper)",
+  ["Min profit per buy"] = "Min profit per buy",
   ["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."] =
     "At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger.",
   ["Min return per buy %"] = "Min return per buy %",
@@ -644,6 +644,8 @@ GC.Locales.enUS = {
   ["Settings"] = "Settings",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Skip a buy unless it clears at least this much after the AH cut.",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Skip a buy unless the profit is at least this share of what you pay.",
   ["Snapshot value"] = "Snapshot value",
@@ -1121,8 +1123,6 @@ GC.Locales.enUS = {
   ["resale at the AH value of players' scans, %s each, after the 5%% cut and deposit; speed unknown"] = "resale at the AH value of players' scans, %s each, after the 5%% cut and deposit; speed unknown",
   ["resale at what it sold for lately, %s each, after the 5%% cut and deposit; about %s sell a day"] =
     "resale at what it sold for lately, %s each, after the 5%% cut and deposit; about %s sell a day",
-  ["far under what it sells for, about %s sell a day. Click Buy to purchase"] =
-    "far under what it sells for, about %s sell a day. Click Buy to purchase",
   ["Shared with goldcap.gg on your next /reload"] = "Shared with goldcap.gg on your next /reload",
   ["Your scans stay on this computer. The GoldCap Companion shares them with goldcap.gg and brings everyone's prices back."] = "Your scans stay on this computer. The GoldCap Companion shares them with goldcap.gg and brings everyone's prices back.",
   ["The GoldCap Companion shares your scans with goldcap.gg after each /reload and brings everyone's prices back."] = "The GoldCap Companion shares your scans with goldcap.gg after each /reload and brings everyone's prices back.",
@@ -1987,8 +1987,8 @@ GC.Locales.enUS = {
     "A gold frame: the auction house has something better for that slot. Click the slot to see its choices.",
   ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
     "+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left."] =
-    "Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left.",
+  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
+    "Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2305,4 +2305,58 @@ GC.Locales.enUS = {
     "posted at %s on SELL for 24 hours, after the 5%% cut and the deposit",
   ["held %d of %d days"] = "held %d of %d days",
   ["held %d days: sell it at market"] = "held %d days: sell it at market",
+  ["%s x%d"] = "%s x%d",
+  ["NEW"] = "NEW",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "Click: the newest rows first, by when each came onto the board. Click again: the usual order.",
+  ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
+    "NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute.",
+  ["%d%% of my gold"] = "%d%% of my gold",
+  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
+    "How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it.",
+  ["Nothing on the auction house fits %d%% of your gold yet."] =
+    "Nothing on the auction house fits %d%% of your gold yet.",
+  ["Best for %d%% of my gold"] = "Best for %d%% of my gold",
+  ["Best for %d%% of my gold (%d)"] = "Best for %d%% of my gold (%d)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis",
+  ["%s Forever Leveling BiS score"] = "%s Forever Leveling BiS score",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does.",
+  -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
+  ["Buy anyway"] = "Buy anyway",
+  ["%d past your limit, the dearest at %s."] = "%d past your limit, the dearest at %s.",
+  ["This buy spends %s of your gold. Your %s is %s."] = "This buy spends %s of your gold. Your %s is %s.",
+  ["Only your %s stops this buy. Raise the amount to buy past it."] =
+    "Only your %s stops this buy. Raise the amount to buy past it.",
+  ["Past your limit. Click %s to buy."] = "Past your limit. Click %s to buy.",
+  ["Set the amount to every unit up to %s: %s."] = "Set the amount to every unit up to %s: %s.",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "After this buy the next listing is %s. Posted a copper under it, the %d make %s.",
+  -- 0.42.0: the buy window and SELLS on WoW: Forever.
+  ["SELLS"] = "SELLS",
+  ["under 1 a day"] = "under 1 a day",
+  ["~%s a day"] = "~%s a day",
+  ["%d%% of lots sell"] = "%d%% of lots sell",
+  ["%s up"] = "%s up",
+  ["THE PRICE"] = "THE PRICE",
+  ["HOW IT SELLS"] = "HOW IT SELLS",
+  ["This version sells for"] = "This version sells for",
+  ["Sells for"] = "Sells for",
+  ["each"] = "each",
+  ["half of its %s sales this week went higher"] = "half of its %s sales this week went higher",
+  ["its one sale this week"] = "its one sale this week",
+  ["%s (any)"] = "%s (any)",
+  ["every version, middle of the week"] = "every version, middle of the week",
+  ["A vendor pays"] = "A vendor pays",
+  ["if it does not sell"] = "if it does not sell",
+  ["Sold this week"] = "Sold this week",
+  ["Sold in %d days"] = "Sold in %d days",
+  ["Listings that sell"] = "Listings that sell",
+  ["Listed now"] = "Listed now",
+  ["this is the only one"] = "this is the only one",
+  ["this one is the cheapest"] = "this one is the cheapest",
+  ["%s listed across all versions"] = "%s listed across all versions",
+  ["requires %d"] = "requires %d",
 }

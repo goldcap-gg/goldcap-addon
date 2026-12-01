@@ -334,7 +334,7 @@ GC.Locales.zhCN = {
   ["Max units per buy"] = "单次购买最大数量",
   ["Max wallet per buy %"] = "单次购买最大资金占比 %",
   ["Min profit per buy (gold)"] = "单次购买最低利润（金）",
-  ["Min profit per buy (copper)"] = "单次购买最低利润（铜）",
+  ["Min profit per buy"] = "单次购买最低利润",
   ["To buy"] = "待购买",
   ["To craft"] = "待制作",
   ["Total: %s"] = "合计：%s",
@@ -519,6 +519,8 @@ GC.Locales.zhCN = {
   ["Set cost"] = "设置成本",
   ["Settings"] = "设置",
   ["Skip a buy unless it clears at least this much after the AH cut."] = "扣除拍卖行手续费后，若达不到这个金额就跳过这笔购买。",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "扣除拍卖行手续费后，若达不到这个金额就跳过这笔购买。 按 45s、1g 或 1g 50s 这样输入。",
   ["Skip a buy unless the profit is at least this share of what you pay."] = "若利润达不到你支付金额的这个比例，就跳过这笔购买。",
   ["Snapshot value"] = "快照价值",
   ["Sold per day"] = "日销量",
@@ -1044,8 +1046,6 @@ GC.Locales.zhCN = {
   ["resale at the AH value of players' scans, %s each, after the 5%% cut and deposit; speed unknown"] = "按玩家扫描的拍卖行估价每件 %s 转售，扣除 5%% 手续费和押金；速度未知",
   ["resale at what it sold for lately, %s each, after the 5%% cut and deposit; about %s sell a day"] =
     "按近期成交价每件 %s 转售，扣除 5%% 手续费和押金；每天约卖出 %s 件",
-  ["far under what it sells for, about %s sell a day. Click Buy to purchase"] =
-    "远低于成交价，每天约卖出 %s 件。点击购买",
   ["Shared with goldcap.gg on your next /reload"] = "将在你下次 /reload 时分享到 goldcap.gg",
   ["Your scans stay on this computer. The GoldCap Companion shares them with goldcap.gg and brings everyone's prices back."] = "你的扫描结果保存在这台电脑上。GoldCap Companion 会把它们分享到 goldcap.gg，并带回所有人的价格。",
   ["The GoldCap Companion shares your scans with goldcap.gg after each /reload and brings everyone's prices back."] = "GoldCap Companion 会在每次 /reload 后把你的扫描分享到 goldcap.gg，并带回所有人的价格。",
@@ -1889,8 +1889,8 @@ GC.Locales.zhCN = {
     "金色边框：拍卖行有适合这个部位的更好装备。点击该部位查看可选装备。",
   ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
     "+ 把装备加入你的“装备升级”清单，勾选标记则把它移出。星标是 GoldCap 的推荐。",
-  ["Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left."] =
-    "“我的金币能买的最佳”会把你的金币买得起的最强组合加入清单。底部栏显示清单总价和剩余金币。",
+  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
+    "“我的金币能买的最佳”会把你的金币买得起的最强组合加入清单，旁边的百分比决定它可以用掉多少金币。底部栏显示清单总价和剩余金币。",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "打开 BUY，在拍卖行里买下清单。“属性权重”决定哪些属性对你的职业重要。",
   ["HERO: gear upgrades for your character from the auction house"] = "HERO：在拍卖行为你的角色找装备升级",
@@ -2203,4 +2203,56 @@ GC.Locales.zhCN = {
     "在 SELL 以 %s 上架 24 小时，扣除 5%% 手续费和押金",
   ["held %d of %d days"] = "已持有 %d/%d 天",
   ["held %d days: sell it at market"] = "已持有 %d 天：按市价卖出",
+  ["%s x%d"] = "%s x%d",
+  ["NEW"] = "新",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "点击：按进入面板的时间，最新的行排在最前。再点一次：恢复平常的顺序。",
+  ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
+    "“新”标记本次打开拍卖行后、在面板最初那批行之后进入面板的行，在你的屏幕上显示满一分钟后消失。",
+  ["%d%% of my gold"] = "我的金币的 %d%%",
+  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
+    "“我的金币能买的最佳”可以花掉身上金币的多少。星标是 GoldCap 在这个额度内的推荐。",
+  ["Nothing on the auction house fits %d%% of your gold yet."] = "拍卖行上暂时没有你身上 %d%% 的金币买得起的装备。",
+  ["Best for %d%% of my gold"] = "我的金币 %d%% 能买的最佳",
+  ["Best for %d%% of my gold (%d)"] = "我的金币 %d%% 能买的最佳（%d 件）",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Forever Leveling BiS 按你的专精（%s）和等级设定属性权重。专精和权重请在它里面修改：/bis",
+  ["%s Forever Leveling BiS score"] = "Forever Leveling BiS 评分 %s",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "Forever Leveling BiS 这次没有给出你装备的评分，在它给出之前使用 GoldCap 的权重。",
+  -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
+  ["Buy anyway"] = "仍然购买",
+  ["%d past your limit, the dearest at %s."] = "超出你的上限 %d 个，最贵的单价 %s。",
+  ["This buy spends %s of your gold. Your %s is %s."] = "这次购买花费你金币的 %s。你的“%s”：%s。",
+  ["Only your %s stops this buy. Raise the amount to buy past it."] = "只有你的“%s”拦下了这次购买。提高数量即可超出它购买。",
+  ["Past your limit. Click %s to buy."] = "已超出你的上限。点击“%s”购买。",
+  ["Set the amount to every unit up to %s: %s."] = "数量设为 %s 及以下的全部：%s。",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "买完后下一个挂单是 %s。比它便宜 1 铜挂出，这 %d 个可赚 %s。",
+  -- 0.42.0: the buy window and SELLS on WoW: Forever.
+  ["SELLS"] = "销量",
+  ["under 1 a day"] = "每天不到 1 个",
+  ["~%s a day"] = "每天约 %s 个",
+  ["%d%% of lots sell"] = "%d%% 的挂单卖出",
+  ["%s up"] = "在售 %s",
+  ["THE PRICE"] = "价格",
+  ["HOW IT SELLS"] = "销售情况",
+  ["This version sells for"] = "此版本售价",
+  ["Sells for"] = "售价",
+  ["each"] = "每个",
+  ["half of its %s sales this week went higher"] = "本周 %s 笔成交中一半价格更高",
+  ["its one sale this week"] = "本周唯一一笔成交",
+  ["%s (any)"] = "%s（全部）",
+  ["every version, middle of the week"] = "所有版本，本周中位",
+  ["A vendor pays"] = "商人收购价",
+  ["if it does not sell"] = "卖不出去时",
+  ["Sold this week"] = "本周售出",
+  ["Sold in %d days"] = "%d 天内售出",
+  ["Listings that sell"] = "成交的挂单",
+  ["Listed now"] = "当前在售",
+  ["this is the only one"] = "仅此一件",
+  ["this one is the cheapest"] = "这件最便宜",
+  ["%s listed across all versions"] = "所有版本共 %s 件",
+  ["requires %d"] = "需要等级 %d",
 }

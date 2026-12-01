@@ -51,6 +51,10 @@ end
 --   2. what it last said on this server;
 --   3. the realm this character's own rows in the save were written with, when there is one;
 --   4. nil. Never a guess: a region has several realms.
+-- The character's own surname is never a realm, whichever of them names it. A player's save held
+-- his for one (2026-11-30, US: "Kertain-Calyon" rows, then realmByServer["6928"] = "Calyon" while
+-- GetRealmName() answered ""); only the live answer can have put it there first, though no probe
+-- caught it. goldcap.gg learned his server under his surname for everyone on it.
 -- ---------------------------------------------------------------------------------------------
 
 GC.Game._historyMissed = {}
@@ -58,7 +62,7 @@ GC.Game._historyMissed = {}
 local function realmApi()
   return {
     GetRealmName = _G.GetRealmName, GetNormalizedRealmName = _G.GetNormalizedRealmName,
-    UnitGUID = _G.UnitGUID, UnitName = _G.UnitName,
+    UnitGUID = _G.UnitGUID, UnitName = _G.UnitName, UnitNameUnmodified = _G.UnitNameUnmodified,
     db = function() return GC.db end,
   }
 end
@@ -79,10 +83,36 @@ function GC.Game.ServerId(guid)
   return type(guid) == "string" and guid:match("^Player%-(%d+)%-") or nil
 end
 
+-- This character's surname (WoW: Forever), or nil: the second value UnitNameUnmodified or
+-- UnitName answers, the tail of a first value that holds the full name, else the saved key's
+-- ("Name Surname-6949", charKeyByGuid) while the client does not answer. Retail answers no second
+-- value for the player.
+local function ownSurname(api, db)
+  local sep = GC.Game.SURNAME_SEPARATOR
+  for i = 1, 2 do
+    local read = i == 1 and api.UnitNameUnmodified or api.UnitName
+    if type(read) == "function" then
+      local ok, first, surname = pcall(read, "player")
+      if ok and named(first) then
+        if named(surname) then return surname end
+        local at = first:find(sep, 1, true)
+        if at then return named(first:sub(at + #sep)) end
+        break
+      end
+    end
+  end
+  local guid = ask(api.UnitGUID, "player")
+  local byGuid = type(db) == "table" and type(db.charKeyByGuid) == "table" and db.charKeyByGuid or nil
+  local key = byGuid and guid and byGuid[guid]
+  local name = type(key) == "string" and key:match("^(.-)%-%d+$") or nil
+  local at = name and name:find(sep, 1, true)
+  return at and named(name:sub(at + #sep)) or nil
+end
+
 -- The realms this character's own rows were written with ("Name-Realm" in a `char` or
 -- `character` field anywhere in the save), when exactly one: two realms under one name are two
--- characters, and neither is a safe answer.
-local function fromHistory(db, name)
+-- characters, and neither is a safe answer. "Name-<surname>" is not a realm.
+local function fromHistory(db, name, surname)
   if type(db) ~= "table" or not named(name) then return nil end
   local prefix, found, seen = name .. "-", nil, {}
   local function walk(t, depth)
@@ -94,6 +124,7 @@ local function fromHistory(db, name)
       elseif (key == "char" or key == "character") and type(value) == "string"
           and value:sub(1, #prefix) == prefix and #value > #prefix then
         local realm = realmLike(value:sub(#prefix + 1))
+        if realm == surname then realm = nil end
         if realm and found and found ~= realm then found = false end
         if realm and found == nil then found = realm end
       end
@@ -109,12 +140,21 @@ function GC.Game.RealmName(api)
   local db = api.db and api.db() or nil
   local server = GC.Game.ServerId(ask(api.UnitGUID, "player"))
   local known = type(db) == "table" and type(db.realmByServer) == "table" and db.realmByServer or nil
+  local surname = ownSurname(api, db)
+  local function realmOf(value)
+    local realm = realmLike(value)
+    return realm ~= surname and realm or nil
+  end
+  -- A surname remembered for a server, or kept as its former name, is forgotten.
+  if server and surname and known and known[server] == surname then known[server] = nil end
+  local wasByServer = type(db) == "table" and type(db.realmWasByServer) == "table" and db.realmWasByServer or nil
+  if server and surname and wasByServer and wasByServer[server] == surname then wasByServer[server] = nil end
   local function remember(realm)
-    realm = realmLike(realm)
+    realm = realmOf(realm)
     if realm and server and type(db) == "table" then
       db.realmByServer = db.realmByServer or {}
       -- A realm the client names anew keeps its first name here: old keys carry it (OldCharacterKeys).
-      local was = realmLike(db.realmByServer[server])
+      local was = realmOf(db.realmByServer[server])
       if was and was ~= realm then
         db.realmWasByServer = type(db.realmWasByServer) == "table" and db.realmWasByServer or {}
         db.realmWasByServer[server] = db.realmWasByServer[server] or was
@@ -123,7 +163,7 @@ function GC.Game.RealmName(api)
     end
     return realm
   end
-  local live = named(ask(api.GetRealmName))
+  local live = realmOf(ask(api.GetRealmName))
   if live then return remember(live) end
   if server and known and named(known[server]) then return known[server] end
   -- The history walk reads the whole save: once a session per server when it finds nothing.
@@ -131,7 +171,7 @@ function GC.Game.RealmName(api)
   if GC.Game._historyMissed[missKey] and not api.fresh then return nil end
   -- The first name only: WoW: Forever's UnitName may answer "Name Surname" in one value.
   local first = named(ask(api.UnitName, "player"))
-  local recovered = fromHistory(db, first and first:match("^[^ ]+"))
+  local recovered = fromHistory(db, first and first:match("^[^ ]+"), surname)
   -- A realm the save knows for another server is that server's character, not this one's.
   for other, realm in pairs(known or {}) do
     if other ~= server and realm == recovered then recovered = nil end
@@ -148,7 +188,7 @@ end
 function GC.Game.NormalizedRealmName(api)
   api = api or realmApi()
   local live = named(ask(api.GetNormalizedRealmName))
-  if live then return live end
+  if live and live ~= ownSurname(api, api.db and api.db() or nil) then return live end
   local realm = GC.Game.RealmName(api)
   return realm and (realm:gsub("[%s%-]", "")) or nil
 end
@@ -168,7 +208,6 @@ GC.Game.SURNAME_SEPARATOR = " "
 
 local function keyApi()
   local api = realmApi()
-  api.UnitNameUnmodified = _G.UnitNameUnmodified
   api.Passport = GC.Game.Passport
   return api
 end
@@ -394,12 +433,18 @@ function GC.Game.OldCharacterKeys(db, key, realm, region, guid)
   local olds = {}
   local wasByServer = type(db) == "table" and type(db.realmWasByServer) == "table" and db.realmWasByServer or {}
   local was = realmLike(wasByServer[server])
+  -- "Name-<surname>": what this character was keyed under while its client answered the realm with
+  -- the surname (Core/Game.lua RealmName). The full name is unique in the region, so it is this
+  -- character's even when another shares the first name.
+  local at = name:find(GC.Game.SURNAME_SEPARATOR, 1, true)
+  local surname = at and named(name:sub(at + #GC.Game.SURNAME_SEPARATOR)) or nil
   if not withheld then
-    if was and was ~= realm then olds[#olds + 1] = first .. "-" .. was end
-    if realmLike(realm) then olds[#olds + 1] = first .. "-" .. realm end
+    if was and was ~= realm and was ~= surname then olds[#olds + 1] = first .. "-" .. was end
+    if realmLike(realm) and realm ~= surname then olds[#olds + 1] = first .. "-" .. realm end
   end
   local ours = { [key] = true, [first .. "-"] = true, [first] = true, [first .. "-" .. server] = true }
   for _, old in ipairs(olds) do ours[old] = true end
+  if surname then ours[first .. "-" .. surname] = true end
   local other = withheld
   -- A key with a server number is a character charKeyByGuid already speaks for.
   local function look(value)
@@ -420,6 +465,7 @@ function GC.Game.OldCharacterKeys(db, key, realm, region, guid)
   end
   if type(db) == "table" then walk(db, 0) end
   if not other then olds[#olds + 1], olds[#olds + 2] = first .. "-", first end
+  if surname then olds[#olds + 1] = first .. "-" .. surname end
   if name ~= first then olds[#olds + 1] = first .. "-" .. server end
   return olds, withheld
 end

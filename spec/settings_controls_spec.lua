@@ -436,7 +436,7 @@ describe("Settings controls", function()
         assert.is_nil(labels["Post above the cheapest"])
 
         -- Reachable in Forever (see SettingsFrame.lua's own comments on each): still built.
-        assert.is_true(labels["Min profit per buy (copper)"])
+        assert.is_true(labels["Min profit per buy"])
         assert.is_true(labels["Max wallet per buy %"])
         assert.is_true(labels["Max units per buy"])
         assert.is_true(labels["Duration"])
@@ -521,8 +521,8 @@ describe("Settings controls", function()
           GC.db.settings.sniper.minimumProfitCopper = 50000
           GC.db.settings.sniper.foreverMinimumProfitCopper = nil
           GC.SettingsUI.Toggle()
-          local box = fieldOf(_G.GoldCapSniperFrame, "Min profit per buy (copper)")
-          assert.equal("20", box.editBox:GetText())
+          local box = fieldOf(_G.GoldCapSniperFrame, "Min profit per buy")
+          assert.equal("20c", box.editBox:GetText())
         end)
 
       it("never shows a changed retail value, and saving the Forever field leaves retail's alone",
@@ -531,16 +531,34 @@ describe("Settings controls", function()
           GC.db.settings.sniper.minimumProfitCopper = 30000
           GC.db.settings.sniper.foreverMinimumProfitCopper = nil
           GC.SettingsUI.Toggle()
-          local box = fieldOf(_G.GoldCapSniperFrame, "Min profit per buy (copper)")
-          assert.equal("20", box.editBox:GetText())
+          local box = fieldOf(_G.GoldCapSniperFrame, "Min profit per buy")
+          assert.equal("20c", box.editBox:GetText())
 
           -- One save of the Forever field, even nominally, and it always wins from here on --
           -- retail's own field is never written by this box.
-          box.editBox:SetText("500")
+          box.editBox:SetText("5s")
           box.editBox.scripts.OnEditFocusLost(box.editBox)
           assert.equal(500, GC.db.settings.sniper.foreverMinimumProfitCopper)
           assert.equal(30000, GC.db.settings.sniper.minimumProfitCopper)
         end)
+
+      it("takes the amount as the game says money, and shows it back that way", function()
+        GC.SettingsUI.Toggle()
+        local box = fieldOf(_G.GoldCapSniperFrame, "Min profit per buy")
+        local eb = box.editBox
+        for _, case in ipairs({ { "45s", 4500, "45s" }, { "1g", 10000, "1g" }, { "1g 50s", 15000, "1g 50s" },
+            { "4s50c", 450, "4s 50c" }, { "2", 20000, "2g" }, { "0", 0, "0c" } }) do
+          eb:SetText(case[1])
+          eb.scripts.OnEditFocusLost(eb)
+          assert.equal(case[2], GC.db.settings.sniper.foreverMinimumProfitCopper, case[1])
+          assert.equal(case[3], eb:GetText(), case[1])
+        end
+        -- What it cannot read leaves the saved amount, and shows it again.
+        eb:SetText("lots")
+        eb.scripts.OnEditFocusLost(eb)
+        assert.equal(0, GC.db.settings.sniper.foreverMinimumProfitCopper)
+        assert.equal("0c", eb:GetText())
+      end)
 
       it("a card DEFAULTS click un-sets the override rather than hard-resetting to the built-in 20c",
         function()
@@ -553,8 +571,8 @@ describe("Settings controls", function()
           resetBtn.scripts.OnClick(resetBtn)
 
           assert.is_nil(GC.db.settings.sniper.foreverMinimumProfitCopper)
-          local box = fieldOf(_G.GoldCapSniperFrame, "Min profit per buy (copper)")
-          assert.equal("20", box.editBox:GetText()) -- the built-in 20c, not retail's 3g
+          local box = fieldOf(_G.GoldCapSniperFrame, "Min profit per buy")
+          assert.equal("20c", box.editBox:GetText()) -- the built-in 20c, not retail's 3g
         end)
     end)
   end)
@@ -654,7 +672,7 @@ describe("Settings controls", function()
     walk(_G.GoldCapSniperFrame, function(node)
       if node.kind == "FontString" and node.textValue then labels[node.textValue] = true end
     end)
-    assert.is_nil(labels["Min profit per buy (copper)"])
+    assert.is_nil(labels["Min profit per buy"])
     assert.is_nil(labels["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."])
   end)
 

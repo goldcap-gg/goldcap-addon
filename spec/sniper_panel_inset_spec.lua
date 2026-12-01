@@ -74,6 +74,10 @@ describe("Sniper check panel inset (applyPanelInset)", function()
       StartMoving = function() end,
       StopMovingOrSizing = function() end,
       CreateFontString = function() return stubFrame() end,
+      -- The receipt hangs the return beside the hero's figure, on the figure's parent.
+      GetParent = function() return nil end,
+      -- Its rows measure their amount to give the words the rest of the line.
+      GetStringWidth = function() return 0 end,
       CreateTexture = function() return stubFrame() end,
       TitleText = { SetText = function() end },
       EnableMouseWheel = function() end,

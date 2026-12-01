@@ -85,6 +85,7 @@ describe("Sniper deals column headings", function()
       SetToplevel = function() end,
       GetFrameStrata = function() return "MEDIUM" end,
       GetWidth = function() return 0 end,
+      GetStringWidth = function(self) return #(self.text or "") * 6 end,
       HookScript = function() end,
       IsEnabled = function() return true end,
       SetAlpha = function() end,
@@ -128,7 +129,7 @@ describe("Sniper deals column headings", function()
     return f
   end
 
-  local function buildFrame()
+  local function buildFrame(prepare)
     _G.CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
     _G.CreateFrame = function(_, name)
       local f = stubFrame()
@@ -163,6 +164,7 @@ describe("Sniper deals column headings", function()
       chunk("GoldCap", GC)
     end
 
+    if prepare then prepare(GC) end
     GC.Sniper.Toggle() -- constructs and shows the real window; frame = frame or createFrame()
     local frame = _G.GoldCapSniperFrame
     assert(frame, "GC.Sniper.Toggle() did not publish _G.GoldCapSniperFrame")
@@ -210,5 +212,61 @@ describe("Sniper deals column headings", function()
       assert.is_false(label.wordWrap)
       assert.equal(1, label.maxLines)
     end
+  end)
+
+  -- Discord 2026-11-30 (ClickUp 1an60dzzvr7): ITEM puts the newest rows first (Core/BoardNew.lua),
+  -- the usual order back on the next click, and the board keeps the choice for the next session.
+  it("sorts the newest rows first on a click on ITEM, back on the next, and keeps the choice", function()
+    local settings = { sniper = {} }
+    local frame, GC = buildFrame(function(GC) GC.db = { settings = settings } end)
+    local item = frame.headerRow.itemCell
+    assert.equal("ITEM", item.label.text)
+    item.scripts.OnMouseDown(item)
+    assert.equal("ITEM ▼", item.label.text)
+    assert.is_true(settings.sniper.newestFirst)
+    item.scripts.OnMouseDown(item)
+    assert.equal("ITEM", item.label.text)
+    assert.is_nil(settings.sniper.newestFirst)
+    -- Another column's sort is not kept, and ITEM turns it off.
+    frame.headerRow.cells.profit.scripts.OnMouseDown(frame.headerRow.cells.profit)
+    assert.is_nil(settings.sniper.newestFirst)
+    item.scripts.OnMouseDown(item)
+    assert.equal("ITEM ▼", item.label.text)
+    assert.equal("PROFIT", frame.headerRow.cells.profit.label.text)
+    assert.is_not_nil(GC.BoardNew)
+  end)
+
+  it("puts NEW before the name of a row that came onto the board after the first look, and no other", function()
+    local _, GC = buildFrame()
+    local board = GC.Sniper._Board()
+    GC.BoardNew.Note(board, { 101 }, 0)
+    GC.BoardNew.Note(board, { 101, 202 }, 1)
+    assert.equal("", GC.Sniper._NewMark({ itemID = 101 }))
+    local mark = GC.Sniper._NewMark({ itemID = 202 })
+    assert.equal("NEW ", (mark:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+    assert.equal("", GC.Sniper._NewMark({ itemID = 202, pinPlaceholder = true }))
+    for t = 1, 61 do GC.BoardNew.Look(board, t, true) end
+    assert.equal("", GC.Sniper._NewMark({ itemID = 202 }))
+  end)
+
+  -- Owner, 01.12: NEW in green read as part of an uncommon item's green name. On a board row it is
+  -- a small gold plaque before the first line of the name, and the name moves over for it.
+  it("puts NEW on a gold plaque before the name of a board row, the name moved over while it shows", function()
+    local _, GC = buildFrame()
+    local parent = CreateFrame("Frame")
+    local row = { nameText = parent:CreateFontString(), icon = parent:CreateTexture() }
+    row.newTag = GC.Sniper._NewTag(row)
+    assert.is_true(GC.Sniper._ShowNewTag(row, true))
+    assert.equal("NEW", row.newTag.text.text)
+    assert.is_true(row.nameInset > 0)
+    assert.is_true(GC.Sniper._ShowNewTag(row, false))
+    assert.equal(0, row.nameInset)
+    -- A row with no plaque says NEW in the name, in gold.
+    assert.is_false(GC.Sniper._ShowNewTag({}, true))
+  end)
+
+  it("opens with the newest rows first when the player left it so", function()
+    local frame = buildFrame(function(GC) GC.db = { settings = { sniper = { newestFirst = true } } } end)
+    assert.equal("ITEM ▼", frame.headerRow.itemCell.label.text)
   end)
 end)

@@ -220,8 +220,8 @@ local function bindNumberField(box, key, opts)
         stored = d and d[key] or 0
       end
     end
-    local ui = toUI(stored)
-    eb:SetText(string.format("%.0f", ui))
+    -- opts.format: an amount shows as the player types it ("4s 50c"), not as a bare count.
+    eb:SetText(opts.format and opts.format(stored) or string.format("%.0f", toUI(stored)))
   end
 
   -- Escape means "forget what I typed", and it did the opposite: makeEditBox's OnEscapePressed
@@ -241,7 +241,8 @@ local function bindNumberField(box, key, opts)
   eb:SetScript("OnEditFocusLost", function(self)
     box:SetFocusTint(false) -- makeEditBox's own focus-lost handler; this script replaces it
     if abandoning then return end
-    local num = tonumber(self:GetText())
+    local num
+    if opts.parse then num = opts.parse(self:GetText() or "") else num = tonumber(self:GetText()) end
     local c = cfg()
     if not num or not c then
       display()
@@ -893,20 +894,30 @@ local function build(sniperFrame)
   -- GC.DEFAULTS.settings.sniper[key] straight into the config, which is nil for a key that isn't
   -- there -- "forget my override", back to the built-in 20c.
   local function foreverMinProfitRow(cardFrame, i)
-    local box = makeEditBox(cardFrame, FIELD_W, ROW_H)
+    -- Wide enough for the longest amount it holds, "99g 99s 99c", at the largest font scale.
+    local MONEY_W = FIELD_W + 44
+    local box = makeEditBox(cardFrame, MONEY_W, ROW_H)
     box:SetPoint("TOPRIGHT", -Theme.pad.m, cardFrame.rowY(i))
 
-    local labelText = GC.L["Min profit per buy (copper)"]
+    local labelText = GC.L["Min profit per buy"]
     local label = Theme.Label(cardFrame, 12)
     label:SetPoint("TOPLEFT", Theme.pad.m, cardFrame.rowY(i))
     label:SetJustifyH("LEFT")
     label:SetText(labelText)
-    addRow(cardFrame, label, box, FIELD_W)
+    addRow(cardFrame, label, box, MONEY_W)
 
     local KEY = "foreverMinimumProfitCopper"
+    -- Typed as the game says money: "45s", "1g", "1g 50s" (a bare number is gold, as in every
+    -- GoldCap box, GC.Util.ParseMoney), and shown back that way. It took copper alone, "450" for
+    -- 4s 50c (owner, 2026-12-01). "0" stays a valid threshold: no minimum at all.
     local refreshField = bindNumberField(box, KEY, {
       min = 0, max = 999999,
       defaultValue = function() return GC.ForeverDeals.MinimumProfit(cfg()) end,
+      format = GC.Util.PlainMoney,
+      parse = function(text)
+        if text:gsub("%s+", ""):lower():match("^0+[gsc]?$") then return 0 end
+        return GC.Util.ParseMoney(text)
+      end,
     })
     refreshers[#refreshers + 1] = refreshField
     if cardFrame.resets then
@@ -917,7 +928,8 @@ local function build(sniperFrame)
     -- Line 3 is the shipped BUILT-IN default (20c), like every other field's tooltip.
     local defaultText = GC.L["Default: %s"]:format(GC.Util.CoinText(GC.ForeverDeals.C.MIN_PROFIT_COPPER))
     attachExplanation({ label, box }, labelText,
-      GC.L["Skip a buy unless it clears at least this much after the AH cut."], defaultText)
+      GC.L["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."],
+      defaultText)
   end
 
   -- WALLET_PCT/GOLD keep their long-standing bounds; ROI is new (minimumRoi wasn't exposed in

@@ -347,7 +347,7 @@ GC.Locales.ptBR = {
   ["Max units per buy"] = "Máx. de unidades por compra",
   ["Max wallet per buy %"] = "Máx. do seu ouro por compra %",
   ["Min profit per buy (gold)"] = "Lucro mínimo por compra (ouro)",
-  ["Min profit per buy (copper)"] = "Lucro mínimo por compra (cobre)",
+  ["Min profit per buy"] = "Lucro mínimo por compra",
   ["To buy"] = "A comprar",
   ["To craft"] = "A fabricar",
   ["Total: %s"] = "Total: %s",
@@ -547,6 +547,8 @@ GC.Locales.ptBR = {
   ["Settings"] = "Configurações",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Ignorar uma compra se ela não render pelo menos esse valor após a taxa da Casa de Leilões.",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "Ignorar uma compra se ela não render pelo menos esse valor após a taxa da Casa de Leilões. Digite assim: 45s, 1g ou 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Ignorar uma compra se o lucro não for pelo menos essa fração do que você paga.",
   ["Snapshot value"] = "Valor do snapshot",
@@ -1116,8 +1118,6 @@ GC.Locales.ptBR = {
   ["resale at the AH value of players' scans, %s each, after the 5%% cut and deposit; speed unknown"] = "revenda pelo valor no leilão dos escaneamentos dos jogadores, %s cada, menos 5%% e depósito; velocidade incerta",
   ["resale at what it sold for lately, %s each, after the 5%% cut and deposit; about %s sell a day"] =
     "revenda pelo preço das vendas recentes, %s cada, menos 5%% e depósito; vendem cerca de %s por dia",
-  ["far under what it sells for, about %s sell a day. Click Buy to purchase"] =
-    "bem abaixo do preço de venda, vendem cerca de %s por dia. Clique em Comprar para comprar",
   ["Shared with goldcap.gg on your next /reload"] = "Compartilhado com o goldcap.gg no seu próximo /reload",
   ["Your scans stay on this computer. The GoldCap Companion shares them with goldcap.gg and brings everyone's prices back."] = "Seus escaneamentos ficam neste computador. O GoldCap Companion os compartilha com o goldcap.gg e traz de volta os preços de todos.",
   ["The GoldCap Companion shares your scans with goldcap.gg after each /reload and brings everyone's prices back."] = "O GoldCap Companion compartilha seus escaneamentos com o goldcap.gg após cada /reload e traz de volta os preços de todos.",
@@ -1993,8 +1993,8 @@ GC.Locales.ptBR = {
     "Uma moldura dourada: a casa de leilões tem algo melhor para esse espaço. Clique no espaço para ver as opções.",
   ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
     "+ coloca uma peça na sua lista Melhorias, e a marca de seleção a tira. A estrela é a escolha do GoldCap.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left."] =
-    "\"O melhor para o meu ouro\" coloca na lista a combinação mais forte que o seu ouro paga. A barra mostra quanto a lista custa e o ouro que sobra.",
+  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
+    "\"O melhor para o meu ouro\" coloca na lista a combinação mais forte que o seu ouro paga, e a porcentagem ao lado define quanto do seu ouro ela pode gastar. A barra mostra quanto a lista custa e o ouro que sobra.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "Abra o BUY e compre a lista lá, na casa de leilões. Em \"Pesos de atributos\" você define o que conta para a sua classe.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2314,4 +2314,59 @@ GC.Locales.ptBR = {
     "anunciado por %s no SELL por 24 horas, menos 5%% e depósito",
   ["held %d of %d days"] = "guardado há %d de %d dias",
   ["held %d days: sell it at market"] = "guardado há %d dias: venda a preço de mercado",
+  ["%s x%d"] = "%s x%d",
+  ["NEW"] = "NOVO",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "Clique: as linhas mais novas primeiro, pela hora em que cada uma entrou no painel. Outro clique: a ordem de sempre.",
+  ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
+    "NOVO marca uma linha que entrou no painel depois das primeiras linhas desta visita à casa de leilões, até ela ficar um minuto na sua tela.",
+  ["%d%% of my gold"] = "%d%% do meu ouro",
+  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
+    "Quanto do ouro que você tem \"O melhor para o meu ouro\" pode gastar. A estrela marca a escolha do GoldCap para esse valor.",
+  ["Nothing on the auction house fits %d%% of your gold yet."] =
+    "Ainda não há nada na casa de leilões que caiba em %d%% do seu ouro.",
+  ["Best for %d%% of my gold"] = "O melhor para %d%% do meu ouro",
+  ["Best for %d%% of my gold (%d)"] = "O melhor para %d%% do meu ouro (%d)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "O Forever Leveling BiS define os pesos de atributos para a sua especialização, %s, e o seu nível. Mude a especialização ou os pesos lá: /bis",
+  ["%s Forever Leveling BiS score"] = "%s de pontuação no Forever Leveling BiS",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "O Forever Leveling BiS não deu pontuação para o seu equipamento desta vez, então estes são os pesos do GoldCap até que dê.",
+  -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
+  ["Buy anyway"] = "Comprar mesmo assim",
+  ["%d past your limit, the dearest at %s."] = "%d acima do seu limite, a mais cara a %s.",
+  ["This buy spends %s of your gold. Your %s is %s."] =
+    "Esta compra gasta %s do seu ouro. Sua configuração %s: %s.",
+  ["Only your %s stops this buy. Raise the amount to buy past it."] =
+    "Só a sua configuração %s impede esta compra. Aumente a quantidade para comprar além dela.",
+  ["Past your limit. Click %s to buy."] = "Acima do seu limite. Clique em %s para comprar.",
+  ["Set the amount to every unit up to %s: %s."] = "Definir a quantidade como todas as unidades até %s: %s.",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "Depois desta compra, o próximo anúncio fica a %s. Anunciadas um cobre abaixo, as %d rendem %s.",
+  -- 0.42.0: the buy window and SELLS on WoW: Forever.
+  ["SELLS"] = "VENDAS",
+  ["under 1 a day"] = "menos de 1 por dia",
+  ["~%s a day"] = "~%s por dia",
+  ["%d%% of lots sell"] = "%d%% vendem",
+  ["%s up"] = "%s à venda",
+  ["THE PRICE"] = "O PREÇO",
+  ["HOW IT SELLS"] = "COMO VENDE",
+  ["This version sells for"] = "Esta versão vende por",
+  ["Sells for"] = "Vende por",
+  ["each"] = "cada",
+  ["half of its %s sales this week went higher"] = "metade das suas %s vendas da semana foi mais cara",
+  ["its one sale this week"] = "sua única venda da semana",
+  ["%s (any)"] = "%s (qualquer)",
+  ["every version, middle of the week"] = "todas as versões, meio da semana",
+  ["A vendor pays"] = "Um vendedor paga",
+  ["if it does not sell"] = "se não vender",
+  ["Sold this week"] = "Vendidos esta semana",
+  ["Sold in %d days"] = "Vendidos em %d dias",
+  ["Listings that sell"] = "Anúncios que vendem",
+  ["Listed now"] = "À venda agora",
+  ["this is the only one"] = "só este",
+  ["this one is the cheapest"] = "este é o mais barato",
+  ["%s listed across all versions"] = "%s em todas as versões",
+  ["requires %d"] = "requer nível %d",
 }

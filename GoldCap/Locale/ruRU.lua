@@ -336,7 +336,7 @@ GC.Locales.ruRU = {
   ["Max units per buy"] = "Макс. штук за одну покупку",
   ["Max wallet per buy %"] = "Макс. доля кошелька на покупку %",
   ["Min profit per buy (gold)"] = "Минимальная прибыль с покупки (золото)",
-  ["Min profit per buy (copper)"] = "Минимальная прибыль с покупки (медь)",
+  ["Min profit per buy"] = "Минимальная прибыль с покупки",
   ["To buy"] = "К покупке",
   ["To craft"] = "Крафт",
   ["Unknown stat %s. Use one of: %s"] = "Неизвестная характеристика %s. Используйте одну из: %s",
@@ -535,6 +535,8 @@ GC.Locales.ruRU = {
   ["Settings"] = "Настройки",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Пропустить покупку, если прибыль после комиссии аукциона меньше этой суммы.",
+  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
+    "Пропустить покупку, если прибыль после комиссии аукциона меньше этой суммы. Вводите так: 45s, 1g или 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Пропустить покупку, если прибыль меньше этой доли от уплаченной суммы.",
   ["Snapshot value"] = "Значение из снимка",
@@ -1085,8 +1087,6 @@ GC.Locales.ruRU = {
   ["resale at the AH value of players' scans, %s each, after the 5%% cut and deposit; speed unknown"] = "перепродажа по оценке на аукционе из сканов игроков, %s/шт., за вычетом 5%% комиссии и залога; скорость неизвестна",
   ["resale at what it sold for lately, %s each, after the 5%% cut and deposit; about %s sell a day"] =
     "перепродажа по цене недавних продаж, %s/шт., за вычетом 5%% комиссии и залога; продаётся около %s в день",
-  ["far under what it sells for, about %s sell a day. Click Buy to purchase"] =
-    "намного ниже цены продаж, продаётся около %s в день. Нажмите «Купить»",
   ["Shared with goldcap.gg on your next /reload"] = "Уйдёт на goldcap.gg при следующем /reload",
   ["Your scans stay on this computer. The GoldCap Companion shares them with goldcap.gg and brings everyone's prices back."] = "Ваши сканирования остаются на этом компьютере. GoldCap Companion передаёт их на goldcap.gg и приносит цены всех игроков.",
   ["The GoldCap Companion shares your scans with goldcap.gg after each /reload and brings everyone's prices back."] = "GoldCap Companion передаёт ваши сканирования на goldcap.gg после каждого /reload и приносит цены всех игроков.",
@@ -2064,8 +2064,8 @@ GC.Locales.ruRU = {
     "Золотая рамка: на аукционе есть что-то лучше для этого слота. Нажмите на слот, чтобы увидеть варианты.",
   ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
     "+ добавляет вещь в список «Улучшения», галочка убирает её. Звезда отмечает выбор GoldCap.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list. The bar shows what the list costs and the gold left."] =
-    "«Лучшее на моё золото» добавляет в список самый сильный набор, который можно купить на ваше золото. Полоса внизу показывает цену списка и остаток золота.",
+  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
+    "«Лучшее на моё золото» добавляет в список самый сильный набор, который можно купить на ваше золото, а процент рядом задаёт, какую часть золота можно потратить. Полоса внизу показывает цену списка и остаток золота.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "Откройте BUY и купите список там, на аукционе. Кнопка «Веса характеристик» задаёт, что важно для вашего класса.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2385,4 +2385,59 @@ GC.Locales.ruRU = {
     "выставляется в SELL за %s на 24 часа, за вычетом 5%% комиссии и залога",
   ["held %d of %d days"] = "держите %d из %d дн.",
   ["held %d days: sell it at market"] = "держите %d дн.: продайте по рынку",
+  ["%s x%d"] = "%s x%d",
+  ["NEW"] = "НОВОЕ",
+  ["Click: the newest rows first, by when each came onto the board. Click again: the usual order."] =
+    "Клик: сначала самые новые строки, по времени, когда каждая появилась на доске. Ещё клик: обычный порядок.",
+  ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
+    "НОВОЕ отмечает строку, которая появилась на доске после её первых строк за этот заход на аукцион, пока она не пробудет на экране минуту.",
+  ["%d%% of my gold"] = "%d%% моего золота",
+  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
+    "Сколько золота при себе может потратить «Лучшее на моё золото». Звезда отмечает выбор GoldCap на эту сумму.",
+  ["Nothing on the auction house fits %d%% of your gold yet."] =
+    "На аукционе пока нет ничего, на что хватит %d%% вашего золота.",
+  ["Best for %d%% of my gold"] = "Лучшее на %d%% моего золота",
+  ["Best for %d%% of my gold (%d)"] = "Лучшее на %d%% моего золота (%d)",
+  -- HERO weighed by Forever Leveling BiS.
+  ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
+    "Веса характеристик для вашей специализации (%s) и уровня задаёт Forever Leveling BiS. Специализацию и веса меняйте в нём: /bis",
+  ["%s Forever Leveling BiS score"] = "%s к оценке Forever Leveling BiS",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "Forever Leveling BiS на этот раз не оценил ваше снаряжение, поэтому, пока он не ответит, действуют веса GoldCap.",
+  -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
+  ["Buy anyway"] = "Всё равно купить",
+  ["%d past your limit, the dearest at %s."] = "%d шт. сверх вашего лимита, самая дорогая по %s.",
+  ["This buy spends %s of your gold. Your %s is %s."] =
+    "Эта покупка тратит %s вашего золота. Настройка «%s»: %s.",
+  ["Only your %s stops this buy. Raise the amount to buy past it."] =
+    "Эту покупку останавливает только настройка «%s». Увеличьте количество, чтобы купить сверх неё.",
+  ["Past your limit. Click %s to buy."] = "Сверх вашего лимита. Нажмите «%s», чтобы купить.",
+  ["Set the amount to every unit up to %s: %s."] = "Поставить количество: всё до %s, %s шт.",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "После покупки следующий лот по %s. Если выставить на медяк дешевле, эти %d принесут %s.",
+  -- 0.42.0: the buy window and SELLS on WoW: Forever.
+  ["SELLS"] = "ПРОДАЖИ",
+  ["under 1 a day"] = "меньше 1 в день",
+  ["~%s a day"] = "~%s в день",
+  ["%d%% of lots sell"] = "уходит %d%% лотов",
+  ["%s up"] = "выставлено %s",
+  ["THE PRICE"] = "ЦЕНА",
+  ["HOW IT SELLS"] = "КАК ПРОДАЁТСЯ",
+  ["This version sells for"] = "Эта версия продаётся за",
+  ["Sells for"] = "Продаётся за",
+  ["each"] = "за штуку",
+  ["half of its %s sales this week went higher"] = "половина из %s продаж за неделю дороже",
+  ["its one sale this week"] = "единственная продажа за неделю",
+  ["%s (any)"] = "%s (любые)",
+  ["every version, middle of the week"] = "все версии, середина недели",
+  ["A vendor pays"] = "Торговец даст",
+  ["if it does not sell"] = "если не продастся",
+  ["Sold this week"] = "Продано за неделю",
+  ["Sold in %d days"] = "Продано за %d дн.",
+  ["Listings that sell"] = "Лоты, что продаются",
+  ["Listed now"] = "Выставлено сейчас",
+  ["this is the only one"] = "только этот",
+  ["this one is the cheapest"] = "этот самый дешёвый",
+  ["%s listed across all versions"] = "%s во всех версиях",
+  ["requires %d"] = "требуется уровень %d",
 }

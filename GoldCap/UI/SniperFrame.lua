@@ -789,24 +789,36 @@ local function sortedDeals()
       and not (frozen and frozen[itemID])
       and not (dialog and dialog.row and dialog.deal and dialog.deal.itemID == itemID)
   end
+  -- The NEW marks and "newest first" (Core/BoardNew.lua) are told every row the board's store
+  -- holds, the ones held on screen and the refused ones too: left out here, a row under the cursor
+  -- would leave the board and come back new. `held` collects them; `done` tells the module and
+  -- hands the list back. The time each row is on screen is GC.Sniper._TickNew's.
+  local board, held = GC.Sniper._Board(), {}
+  local function done()
+    if GC.BoardNew then GC.BoardNew.Note(board, held, type(GetTime) == "function" and GetTime() or 0) end
+    return list
+  end
   -- WoW: Forever: the board is the player's own scan's leads (Core/ForeverDeals.lua), split by
   -- board the same way. The stores below hold nothing there -- GC.DealMath.Measure refuses a
   -- scan value -- so this is not a second source beside them but the only one.
   if GC.ForeverScan and GC.ForeverScan.Enabled and GC.ForeverScan.Enabled() and GC.ForeverDeals then
-    local board = GC.Sniper._Board()
     for _, deal in ipairs(GC.ForeverDeals.Rows()) do
-      if deal.board == board and renders(deal.itemID) then list[#list + 1] = deal end
+      if deal.board == board then
+        held[#held + 1] = deal.itemID
+        if renders(deal.itemID) then list[#list + 1] = deal end
+      end
     end
-    return list
+    return done()
   end
   -- The Items board is the key poll's own store, in BOTH modes. The poll answers about realm
   -- items whether or not a full scan has ever run, so gating this board on `mode` would leave
   -- the player looking at an empty board with rows in hand.
-  if GC.Sniper._Board() == "items" then
+  if board == "items" then
     for itemID, deal in pairs(GC.Sniper._realmDeals or {}) do
+      held[#held + 1] = itemID
       if renders(itemID) then list[#list + 1] = deal end
     end
-    return list
+    return done()
   end
   if mode == "fullscan" then
     -- Order is not decided here and is not preserved from here: applySortOverride re-sorts
@@ -814,13 +826,15 @@ local function sortedDeals()
     -- owes the caller is membership -- every scanned deal except the ones frozen under the
     -- cursor or a purchase.
     for _, deal in ipairs(scanDeals) do
+      held[#held + 1] = deal.itemID
       if renders(deal.itemID) then
         list[#list + 1] = deal
       end
     end
-    return list
+    return done()
   end
   for itemID, deal in pairs(deals) do
+    held[#held + 1] = itemID
     if renders(itemID) then
       list[#list + 1] = deal
     end
@@ -828,7 +842,7 @@ local function sortedDeals()
   -- Unsorted on purpose: applySortOverride (below) is the one place the board's real order
   -- gets decided now, default view included -- it runs GC.BoardRows.Compare over this list
   -- either way, so sorting it here first would only be thrown away.
-  return list
+  return done()
 end
 
 -- Raw comparison value per sortable header (E.2). "Item" has no entry -- it's not sortable,
@@ -851,6 +865,9 @@ local SORT_VALUE = {
   -- capTotal).
   price = function(deal) local _, total = GC.BoardRows.Figures(deal, verdictFor(deal)); return total end,
   profit = function(deal) local _, _, profit = GC.BoardRows.Figures(deal, verdictFor(deal)); return profit end,
+  -- ITEM's header: newest first, by when the row came onto the board (Core/BoardNew.lua). Rows
+  -- that came together keep the usual order (the comparator's tiebreak).
+  new = function(deal) return GC.BoardNew and GC.BoardNew.Since(GC.Sniper._Board(), deal.itemID) or 0 end,
 }
 
 -- Applies the header-click sort override (if any) on a COPY of `list` -- `list` here is
@@ -989,6 +1006,30 @@ function GC.Sniper._StepQty(d, delta)
   local eb = box and box.editBox
   if not (eb and box.onCommit) then return end
   eb:SetText(tostring(math.max(1, (tonumber(eb:GetText()) or 1) + delta)))
+  box.onCommit(eb)
+end
+
+-- What the board offers for `deal` while its live check is on its way, laid out by the panel as
+-- the buy it expects (UI/SniperInspector.lua): the board's quantity, cost and profit. Only for a row
+-- whose last check the board kept as a buy (`kept`, its gold BUY): the window opens in the layout of
+-- the button the row showed, and a row it shows as Check opens as before. nil without a profit.
+function GC.Sniper._BoardBuy(deal, kept)
+  if type(deal) ~= "table" or not (kept and kept.buyable) then return nil end
+  local qty, unit = tonumber(deal.qty), tonumber(deal.unitPrice)
+  if not (qty and qty >= 1 and unit and unit > 0 and type(deal.estProfit) == "number" and deal.estProfit > 0) then
+    return nil
+  end
+  return { quantity = qty, entryTotal = tonumber(deal.capTotal) or unit * qty, refUnit = deal.refUnit,
+    stressProfit = deal.estProfit, ceiling = deal.ceiling }
+end
+
+-- A click on a CHEAPEST LISTINGS row (UI/SniperInspector.lua): the amount set to `units`, every unit
+-- up to that row's price, committed as a typed number is, past the player's limits too.
+function GC.Sniper._SetQty(d, units)
+  local box = d and d.qtyBox
+  local eb = box and box.editBox
+  if not (eb and box.onCommit and type(units) == "number" and units >= 1) then return end
+  eb:SetText(tostring(math.floor(units)))
   box.onCommit(eb)
 end
 
@@ -1179,6 +1220,8 @@ end
 -- both so the number in the suffix stops implying a scarcity that isn't real. `qty` is the
 -- quantity the row shows (GC.BoardRows.Figures): a checked row's planned buy, else deal.qty.
 local function qtySuffix(deal, qty)
+  -- WoW: Forever's ITEMS rows say how many are up in the line under the name (GC.Sniper._UpInNotes).
+  if GC.Sniper._UpInNotes and GC.Sniper._UpInNotes(deal) then return "" end
   qty = qty or deal.qty
   if deal.avail and deal.avail > qty then
     return GC.Util.Colored(GC.Kit.Tokens.color.dealMuted, (" x%d of %d"):format(qty, deal.avail))
@@ -1219,9 +1262,14 @@ local COLUMNS = {
   { key = "tier",   w = 80 },
   { key = "disc",   w = 56,  num = true, size = 15, bold = true },
   { key = "unit",   w = 76,  num = true, size = 12 },
-  { key = "total",  w = 84,  num = true, size = 12, optional = true },
+  { key = "total",  w = 84,  num = true, size = 12, optional = true, drop = 180 },
   { key = "profit", w = 84,  num = true, size = 13, bold = true },
-  { key = "trend",  w = 44,  num = true, size = 11, optional = true },
+  { key = "trend",  w = 44,  num = true, size = 11, optional = true, drop = 150 },
+  -- WoW: Forever in TREND's place (UI/SniperFrame_Camelot.lua): units a day, and how many lots sell
+  -- under it, dim; each line fits the column in every language (spec/forever_deals_sells_spec.lua).
+  -- Retail never draws it (GC.Sniper._noColumns).
+  -- It keeps the item 120px, not 150: the docked auction house (792px) has room for it then.
+  { key = "sells",  w = 100, num = true, size = 9, optional = true, drop = 120, lines = 2 },
   -- 64, not the 52 it shipped with. 52 was sized for English -- "Check" is five characters --
   -- and every other language's word for it is eight or nine, so the label drew straight across
   -- the profit figure to its left in nine of the eleven locales. Theme.Button now clips a label
@@ -1270,7 +1318,8 @@ end
 
 -- Column key -> row widget field name, for the plain numeric cells (tier/buy build their
 -- own typed widgets directly in buildRowCell below).
-local NUM_FIELD = { disc = "discountText", unit = "unitText", total = "priceText", profit = "profitText", trend = "trendText" }
+local NUM_FIELD = { disc = "discountText", unit = "unitText", total = "priceText", profit = "profitText", trend = "trendText",
+  sells = "sellsText" }
 
 -- ---------------------------------------------------------------------------
 -- Sniper v3 responsive column drop. OPTIONAL_KEYS lists the `optional` COLUMNS entries in
@@ -1281,14 +1330,18 @@ local NUM_FIELD = { disc = "discountText", unit = "unitText", total = "priceText
 -- grows back is just the same rule read the other way (trend re-appears before total, simply
 -- because it was the last one dropped and its own threshold is the first one no longer failed).
 -- ---------------------------------------------------------------------------
-local OPTIONAL_KEYS, DROP_THRESHOLDS = {}, { 180, 150 }
+local OPTIONAL_KEYS, DROP_THRESHOLDS = {}, {}
 for _, col in ipairs(COLUMNS) do
-  if col.optional then OPTIONAL_KEYS[#OPTIONAL_KEYS + 1] = col.key end
+  if col.optional then
+    OPTIONAL_KEYS[#OPTIONAL_KEYS + 1] = col.key
+    DROP_THRESHOLDS[#OPTIONAL_KEYS] = col.drop
+  end
 end
--- While the check panel is open, in this order, once the optional ones are gone: the discount
--- (the profit beside it says more), the verdict word (the open panel says it in full), the unit
--- price (the panel's ladder lists it). See WIN.PANEL_ITEM_MIN.
-local PANEL_DROP_KEYS = { "disc", "tier", "unit" }
+-- While the check panel is open, in this order, once the optional ones are gone: SELLS (the open
+-- panel's SOLD THIS WEEK says it), the discount (the profit beside it says more), the verdict word
+-- (the open panel says it in full), the unit price (the panel's ladder lists it). See
+-- WIN.PANEL_ITEM_MIN.
+local PANEL_DROP_KEYS = { "sells", "disc", "tier", "unit" }
 
 -- Fixed pixel budget (every VISIBLE fixed column's width, plus one Theme.pad.s gap per visible
 -- fixed column -- anchorColumns puts exactly one gap in front of each: the outer name-to-
@@ -1307,11 +1360,17 @@ local function fixedColumnBudget(hidden)
   return sum + visible * Theme.pad.s
 end
 
+-- The columns a game has nothing to fill: retail has no SELLS (WoW: Forever's sales tape), and
+-- UI/SniperFrame_Camelot.lua swaps it for TREND there.
+GC.Sniper._noColumns = { sells = true }
+
 local function computeHidden(containerWidth, panelOpen)
   local hidden = {}
+  -- A game with nothing to fill a column never draws it (GC.Sniper._noColumns, set by a TOC-selected
+  -- file): WoW: Forever has no trend source, and TREND read "-" on every row (owner, 2026-12-01).
+  for key in pairs(GC.Sniper._noColumns or {}) do hidden[key] = true end
   for i, key in ipairs(OPTIONAL_KEYS) do
-    local itemWidth = containerWidth - fixedColumnBudget(hidden)
-    if itemWidth < DROP_THRESHOLDS[i] then
+    if not hidden[key] and containerWidth - fixedColumnBudget(hidden) < DROP_THRESHOLDS[i] then
       hidden[key] = true
     end
   end
@@ -1321,6 +1380,11 @@ local function computeHidden(containerWidth, panelOpen)
     end
   end
   return hidden
+end
+
+-- For the specs: the columns a list `containerWidth` wide leaves out, the check panel open or not.
+function GC.Sniper._HiddenColumns(containerWidth, panelOpen)
+  return computeHidden(containerWidth, panelOpen)
 end
 
 local function sameHidden(a, b)
@@ -1366,8 +1430,10 @@ local function setRowDeal(row, deal)
   local pinned = isPinned(deal.itemID)
   local value = GC.Data.GetItemValue(deal.itemID)
   local trend = value and value.trend
+  local sells = GC.Sniper._SellsCell(deal)
   -- The Items board's lines under the name: the collection mark, how often a flip sells.
   local notes = GC.Sniper._RowNotes(deal)
+  local newMark = GC.Sniper._NewMark(deal)
   -- What the quantity, total and profit cells say: a live Check's plan once there is one, else
   -- discovery's estimate (GC.BoardRows.Figures). A watched placeholder is not a deal, and its
   -- cells below keep their own rules.
@@ -1396,7 +1462,7 @@ local function setRowDeal(row, deal)
     deal.pinPlaceholder and 1 or 0, deal.priceUnknown and 1 or 0, tostring(deal.action),
     pinned and 1 or 0, (verdict and verdict.status) or "", (verdict and verdict.buyable) and 1 or 0,
     (verdict and verdict.reason) or "", (verdict and verdict.stressProfit) or "",
-    tostring(trend),
+    tostring(trend), tostring(sells),
     -- Live price caps, addon task 6: a cap-bucket transition or a changed group/price at the
     -- SAME unitPrice+profit (a re-Adopt from the site swapping which group owns this item)
     -- moves the CAP tier chip and the row subtitle -- neither is covered by anything above.
@@ -1414,6 +1480,8 @@ local function setRowDeal(row, deal)
     tostring((GC.Sniper._DealVersion(deal))),
     -- A collection change (GC.Collection.OnChange) moves the mark with nothing else moving.
     notes,
+    -- NEW comes off a row whose deal did not move.
+    newMark,
   }, "|")
   if row._dealSig == sig and row:IsShown() then
     return
@@ -1598,6 +1666,12 @@ local function setRowDeal(row, deal)
     row.trendText:SetText("-")
     row.trendText:SetTextColor(Theme.color.fgDim[1], Theme.color.fgDim[2], Theme.color.fgDim[3])
   end
+  -- WoW: Forever's SELLS, where TREND is on retail (GC.Sniper._SellsCell): a dim "-" without figures.
+  if row.sellsText then
+    local fc = sells and Theme.color.fg or Theme.color.fgDim
+    row.sellsText:SetText(sells or "-")
+    row.sellsText:SetTextColor(fc[1], fc[2], fc[3])
+  end
 
   -- A quality-colored name and icon are properties of the item, not of this particular deal on
   -- it -- once resolved for an itemID they never change, so a second sighting (a fresher price,
@@ -1622,8 +1696,11 @@ local function setRowDeal(row, deal)
   local capSuffix = deal.capGroup and GC.Util.Colored(GC.Kit.Tokens.color.dealMuted, (" · %s"):format(deal.capGroup)) or ""
   -- The notes are asked again at every stamp: the one after the item loads is the first whose
   -- collection answer can be more than "unknown".
+  -- NEW leads the name and is part of it: never the piece left out for room.
+  -- On a board row NEW is a small gold plaque before the name; inline, gold, where there is none.
+  local inline = GC.Sniper._ShowNewTag(row, newMark ~= "") and "" or newMark
   local function stampName(named)
-    row._nameParts = { named .. qtySuffix(deal, qty), capSuffix, watchSuffix, GC.Sniper._RowNotes(deal),
+    row._nameParts = { inline .. named .. qtySuffix(deal, qty), capSuffix, watchSuffix, GC.Sniper._RowNotes(deal),
       GC.Sniper._RowNotes(deal, true) }
     GC.Sniper._FitRowName(row)
   end
@@ -1709,6 +1786,78 @@ function GC.Sniper._MarkState(itemID)
     Item:CreateFromItemID(itemID):ContinueOnItemLoad(function() GC.Sniper._QueueRowFit() end)
   end
   return state, kind
+end
+
+-- Once a second while the auction house is open (OnAuctionHouseShow's clock of its own): the time
+-- the rows of the board the player is looking at are on screen (Core/BoardNew.lua's Look). True
+-- when a row's NEW mark has just come off, and the board is drawn again: a quiet board, such as the
+-- Items board between two key polls, can go a long while without a render.
+function GC.Sniper._TickNew()
+  if not GC.BoardNew then return false end
+  local looking = frame ~= nil and frame:IsShown() and view == "deals"
+  return GC.BoardNew.Look(GC.Sniper._Board(), type(GetTime) == "function" and GetTime() or 0, looking)
+end
+
+-- What leads the name of a row new to the player (Core/BoardNew.lua): NEW in gold. Green read as
+-- part of the name of an uncommon item, whose name is green too (owner, 2026-12-01). "" for any
+-- other row, and for a watched placeholder, which is no row of the board.
+function GC.Sniper._NewMark(deal)
+  if deal.pinPlaceholder or not GC.BoardNew or not GC.BoardNew.IsNew(GC.Sniper._Board(), deal.itemID) then
+    return ""
+  end
+  return GC.Util.Colored(GC.Kit.Tokens.color.goldText, GC.L["NEW"]) .. " "
+end
+
+-- NEW's plaque on a board row: the word small and gold, in a gold ring, before the first line of
+-- the name, which moves over for it (GC.Sniper._ShowNewTag).
+function GC.Sniper._NewTag(row)
+  local gold = GC.Kit.Tokens.color.goldText
+  local tag = Theme.Card(row, { gold[1], gold[2], gold[3], 0.12 }, { gold[1], gold[2], gold[3], 0.7 }, true)
+  tag.text = Theme.Num(tag, 8, true)
+  tag.text:SetPoint("CENTER", tag, "CENTER", 0, 0)
+  tag.text:SetWordWrap(false)
+  tag.text:SetTextColor(gold[1], gold[2], gold[3])
+  tag:Hide()
+  return tag
+end
+
+-- Shows or hides a row's NEW plaque, the name's left edge moved over by its width while it shows.
+-- False for a row with no plaque (a spec's row), which says NEW in the name instead.
+function GC.Sniper._ShowNewTag(row, shown)
+  local tag = row.newTag
+  if not tag then return false end
+  local inset = 0
+  if shown then
+    tag.text:SetText(GC.L["NEW"])
+    local w = math.ceil(tag.text:GetStringWidth() or 0) + 2 * Theme.pad.xs
+    tag:SetSize(w, 12)
+    tag:ClearAllPoints()
+    tag:SetPoint("TOPLEFT", row.nameText, "TOPLEFT", -(w + Theme.pad.xs), 0)
+    tag:Show()
+    inset = w + Theme.pad.xs
+  else
+    tag:Hide()
+  end
+  if row.nameInset ~= inset then
+    row.nameInset = inset
+    row.nameText:SetPoint("LEFT", row.icon, "RIGHT", Theme.pad.xs + inset, 0) -- the RIGHT anchor stays
+  end
+  return true
+end
+
+-- What a row's SELLS cell says (WoW: Forever, UI/SniperFrame_Camelot.lua): units a day, and under it,
+-- dim, how many lots sell. nil without a figure, and always on retail, whose payload has no
+-- ForeverSales.
+function GC.Sniper._SellsCell(deal)
+  local D, DW = GC.Data, GC.DealWeek
+  if not (D and DW and D.ForeverSales and deal and type(deal.itemID) == "number") then return nil end
+  local version = type(deal.version) == "string" and deal.version or nil
+  local sales = DW.Sales(version, version and D.ForeverVersionSales and D.ForeverVersionSales(deal.itemID, version),
+    D.ForeverSales(deal.itemID))
+  local perDay, lots = DW.SellsCell(sales and sales.perDay, D.ForeverSellChance and D.ForeverSellChance(deal.itemID))
+  if not (perDay or lots) then return nil end
+  if not lots then return perDay end
+  return (perDay or "-") .. "\n" .. GC.Util.Colored(GC.Kit.Tokens.color.dealMuted, lots)
 end
 
 -- The mark after an item's name: gold for what the account lacks, dim for an appearance it has
@@ -1850,9 +1999,10 @@ function GC.Sniper._PaintBoardEntry(row, entry)
   row.buy:Disable()
   row:SetAlpha(1)
   row.pinBg:Hide()
+  GC.Sniper._ShowNewTag(row, false)
   if hoveredRow ~= row then row.rail:Hide() end
   row.tierChip:SetLabel("", { 0, 0, 0, 0 }) -- untinted
-  for _, cell in ipairs({ row.discountText, row.unitText, row.priceText, row.profitText, row.trendText }) do
+  for _, cell in ipairs({ row.discountText, row.unitText, row.priceText, row.profitText, row.trendText, row.sellsText }) do
     cell:SetText("")
   end
   if entry.kind == "rare" then
@@ -2385,12 +2535,19 @@ end
 -- raw value first, see SORT_VALUE); a second click on the SAME column flips to ascending.
 -- Clicking a different column always starts over at descending. Never touches sortedDeals()'s
 -- own backing order -- only renderList()'s copy.
+-- ITEM ("new") is a switch instead: newest first, then the usual order again (GC.BoardNew.ToggleSort).
+-- It is the one sort the board keeps across sessions (settings.sniper.newestFirst, read where the
+-- header is built): a player who watches the board for new deals wants it every time.
 local function onHeaderSortClick(key)
-  if sortOverride and sortOverride.key == key then
+  if key == "new" then
+    sortOverride = GC.BoardNew.ToggleSort(sortOverride)
+  elseif sortOverride and sortOverride.key == key then
     sortOverride.desc = not sortOverride.desc
   else
     sortOverride = { key = key, desc = true }
   end
+  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
+  if cfg then cfg.newestFirst = GC.BoardNew.IsNewestFirst(sortOverride) or nil end
   updateHeaderSortIndicators()
   refreshRows()
 end
@@ -2491,6 +2648,10 @@ function GC.Sniper._LayoutBoardRow(target)
     owner.readoutBottom:ClearAllPoints()
     owner.readoutBottom:SetPoint("TOPRIGHT", owner, "TOPRIGHT", right, rowY - 1)
     owner._readoutFit = nil -- a new width is a new fit
+    -- Fitted again at once: the painter's next turn is up to a second away, and until it came the
+    -- lines written for the whole row ran over the tabs the buy window had just moved them onto
+    -- (owner's screenshot, 2026-12-01: "Gear loop: last round 102 s" across BLACKWATER).
+    if owner._readoutLines then GC.Sniper._FitAutoReadout(owner) end
   end
   -- What ends where the readout begins: the toggle, or the texts while it is down.
   local edge = readoutW > 0 and right - readoutW - Theme.pad.m or -WIN.CONTENT_RIGHT_GUTTER
@@ -3055,15 +3216,16 @@ end
 -- reach evaluateLive). nil for any item without a Forever ceiling, which is every item on
 -- retail. The per-buy limits are the Forever ones (GC.ForeverDeals.BuyLimits, plan 3c
 -- Decision 5), for the kind the row was built as. Fields, not locals: this chunk sits near
--- Lua's 200-local ceiling.
-function GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal)
+-- Lua's 200-local ceiling. With `gold`, the same buy past the ceiling and the per-buy limits, out of
+-- that much gold: the buy window's "Buy anyway" (GC.SniperDecision.EvaluateCeilingPast).
+function GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal, gold)
   local ceiling = GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(itemID)
   if not ceiling then return nil end
   if type(levels) ~= "table" then
     return { status = "WATCH", buyable = false, reasons = { "live_verification_required" } }
   end
   -- What the account holds already fills the units its sales allow (GC.ForeverDeals.CeilingFor).
-  if type(ceiling.maxUnits) == "number" and ceiling.maxUnits <= 0 then
+  if not gold and type(ceiling.maxUnits) == "number" and ceiling.maxUnits <= 0 then
     return { status = "AVOID", buyable = false, reasons = { "demand_limit" } }
   end
   local settings = GC.db.settings.sniper
@@ -3079,11 +3241,11 @@ function GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal)
     held.maxQuantity = ceiling.maxUnits
     return held
   end
-  return GC.SniperDecision.EvaluateCeiling({
+  return (gold and GC.SniperDecision.EvaluateCeilingPast or GC.SniperDecision.EvaluateCeiling)({
     ceilingUnit = ceiling.ceilingUnit, kind = ceiling.kind, exitUnit = ceiling.exitUnit,
     levels = levels, limits = limitsAt(GetMoney()),
     limitsFor = limitsAt,
-    fixedQuantity = fixedQuantity, quotedTotal = quotedTotal,
+    fixedQuantity = fixedQuantity, quotedTotal = quotedTotal, gold = gold,
     depositForQuantity = function(quantity) return depositFor(itemID, quantity) end,
     minimumProfit = ceiling.minimumProfit,
   })
@@ -3131,11 +3293,10 @@ function GC.Sniper._ForeverArmText(decision, deal)
       GC.Util.FormatMoney(decision.exitUnit or 0))
   end
   if decision and decision.forever == "market" then
-    -- A row measured against what the house sold knows how fast it goes (ClickUp 869fpab6a).
-    local perDay = deal and GC.Sniper._PerDayText(deal.soldPerDay)
-    if perDay then
-      return (GC.L["far under what it sells for, about %s sell a day. Click Buy to purchase"]):format(perDay)
-    end
+    -- A row measured against what the house sold knows how fast it goes (ClickUp 869fpab6a); the
+    -- window's receipt says it (HOW IT SELLS), so this line only confirms the price (owner,
+    -- 2026-12-01: the status said again what the block above it said).
+    if deal and GC.Sniper._PerDayText(deal.soldPerDay) then return GC.L["price confirmed. Click Buy to purchase"] end
     return GC.L["far under the market, resale speed unknown. Click Buy to purchase"]
   end
   return GC.L["under the vendor price. Click Buy to purchase"]
@@ -3154,7 +3315,9 @@ local function ownedUnits(info)
   return 0
 end
 
-local function evaluateLive(itemID, levels, fixedQuantity, quotedTotal)
+-- `budget`, only for the buy window's "Buy anyway" (GC.Sniper._DecideOver): what the buy may spend
+-- in place of the wallet share.
+local function evaluateLive(itemID, levels, fixedQuantity, quotedTotal, budget)
   local ceiling = GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal)
   if ceiling then return ceiling end
   return GC.SniperDecision.Evaluate({
@@ -3167,11 +3330,56 @@ local function evaluateLive(itemID, levels, fixedQuantity, quotedTotal)
       quotedTotal = quotedTotal,
     },
     walletCopper = GetMoney(),
+    budget = budget,
     depositForQuantity = function(quantity) return depositFor(itemID, quantity) end,
     config = GC.db.settings.sniper,
     -- What the account already holds comes off the units the buy may take (Core/Holdings.lua).
     held = GC.Holdings and GC.Holdings.Of(itemID) or nil,
   })
+end
+
+-- "Buy anyway" (Core/BuyOverLimit.lua): a buy of `quantity` units of `row`'s commodity past the
+-- player's own limits, out of the gold the character holds -- past a YOUR PRICE cap or a WoW:
+-- Forever ceiling and its per-buy limits, or, on any other row, past the wallet share alone. With
+-- `quotedTotal`, judged again at the server's quote. Marked with what is past the limits, or nil:
+-- under them, or refused for a reason none of the player's limits decides.
+function GC.Sniper._DecideOver(row, deal, levels, quantity, quotedTotal)
+  if not (GC.BuyOverLimit and deal and deal.isCommodity and type(levels) == "table") or type(quantity) ~= "number" then
+    return nil
+  end
+  local gold, settings, BOL = GetMoney(), GC.db.settings.sniper, GC.BuyOverLimit
+  local cap = GC.Sniper._RowCap(row, deal)
+  local ceiling = not cap and GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(deal.itemID)
+  local decision, most, limits, ahValue
+  if cap then
+    decision = BOL.CapPast(cap, levels, quantity, gold, quotedTotal)
+    most = GC.Sniper._DecideCap(cap, levels)
+    limits = GC.SniperDecision.BuyLimits(settings, gold)
+    ahValue = marketForDecision(deal.itemID).marketValue
+  elseif ceiling then
+    decision = GC.Sniper._DecideCeiling(deal.itemID, levels, quantity, quotedTotal, gold)
+    most = GC.Sniper._DecideCeiling(deal.itemID, levels)
+    limits = GC.ForeverDeals.BuyLimits(settings, gold, ceiling.kind)
+    ahValue = ceiling.kind == "market" and ceiling.exitUnit or nil
+  else
+    decision = BOL.PastWallet(evaluateLive(deal.itemID, levels, quantity, quotedTotal),
+      evaluateLive(deal.itemID, levels, quantity, quotedTotal, gold))
+    most = { buyable = true, quantity = quantity } -- a market row's limit here is the share alone
+    limits = GC.SniperDecision.BuyLimits(settings, gold)
+    ahValue = marketForDecision(deal.itemID).marketValue
+  end
+  if not (decision and decision.buyable and decision.status == "SAFE") then return nil end
+  return BOL.Mark(decision, { quantity = quantity, under = most and most.buyable and most.quantity or 0,
+    levels = levels, gold = gold, budget = limits and limits.budget, share = limits and limits.share,
+    ahValue = ahValue })
+end
+
+-- Whether the buy window's pane for `row` is a commodity buy the Check refused for the wallet
+-- share alone, which the character's gold pays for: its amount may then be raised past the share.
+function GC.Sniper._MayRaise(row)
+  local deal = row and row.deal
+  if not (GC.BuyOverLimit and deal and deal.isCommodity and dialog and dialog.row == row) then return false end
+  return row.purchaseStage == "check" and GC.BuyOverLimit.Raisable(row.decisionSnapshot, GetMoney())
 end
 
 -- Forward-declared: driver.onDeal (below) needs to call this for the "row vanished on
@@ -5019,15 +5227,20 @@ local function autoButtonText(state, reasons)
     if items == "items" then return GC.Sniper._AutoAtWork(), false, true end
     if items then return GC.L[AUTO_PAUSE_LABEL[items][1]], true, false end
     for _, reason in ipairs(AUTO_PAUSE_ORDER) do
-      if reasons[reason] then return GC.L[AUTO_PAUSE_LABEL[reason][1]], true end
+      -- The buy window's pause is not named on the chip: the window says it, and the pause ends
+      -- when it closes. "AUTO · PAUSED: BUY WINDOW" in gold over it was one more thing to read
+      -- (owner, 2026-12-01). The tooltip still says why (GC.Sniper._AutoHelp).
+      if reasons[reason] and reason ~= "dialog" then return GC.L[AUTO_PAUSE_LABEL[reason][1]], true end
     end
-    return GC.L["AUTO"] -- only the ah/tab reasons
+    return GC.L["AUTO"] -- only the ah/tab reasons, or the buy window
   end
   local held = (state == "WAITING" or state == "IDLE") and AUTO_PAUSE_LABEL[GC.Sniper._autoHeld or ""]
   if held then return GC.L[held[1]], true end
   if state == "OFF" then return GC.L["AUTO"] end
   return GC.Sniper._AutoAtWork()
 end
+
+GC.Sniper._AutoChipText = autoButtonText
 
 -- Auto at work, in the chip's words. WoW: Forever: "AUTO · FULL SCAN" from the request for a full
 -- list until the last of it is read (GC.ForeverScan.FullListOn), "AUTO · SCANNING" for the browsing
@@ -5074,7 +5287,10 @@ end
 function GC.Sniper._AutoReadoutState()
   local state = autoScan:State()
   local t, now = time(), GetTime()
-  local s = { paused = GC.Sniper._AutoReadoutPaused(state, autoScan:PauseReasons()) }
+  -- WoW: Forever's gear loop reads on while the buy window is up (GC.Sniper._GearWindowPaging): its
+  -- readout is at work then, not paused.
+  local s = { paused = GC.Sniper._AutoReadoutPaused(state, autoScan:PauseReasons())
+    and not GC.Sniper._GearWindowPaging() }
   local function whole(v) return v and math.floor(v + 0.5) or nil end
   local items = GC.Sniper._Board() == "items"
   local pass, last = GC.Sniper._bookPass, GC.Sniper._lastPass
@@ -5171,10 +5387,26 @@ function GC.Sniper._PaintAutoReadout(target)
   local scale = Theme.Scale and Theme.Scale() or 1
   if owner._readoutFit == width .. ":" .. scale and GC.AutoReadout.Same(state, owner._readoutState) then return end
   owner._readoutState, owner._readoutFit = state, width .. ":" .. scale
-  local out = GC.AutoReadout.Lines(state)
+  GC.Sniper._WriteAutoReadout(owner, GC.AutoReadout.Lines(state))
+end
+
+-- Writes the readout's two lines (Core/AutoReadout.lua's Lines) in the room the row gives it
+-- (owner._readoutWidth). While AUTO is paused the last figures stay, dimmed, and are fitted again
+-- all the same: the buy window pauses AUTO and moves the readout over by its own width, and the
+-- last lines, written for the whole row, ran over the tabs (owner, 2026-12-01).
+function GC.Sniper._WriteAutoReadout(owner, out)
+  local top, bottom = owner.readoutTop, owner.readoutBottom
   top:SetAlpha(out.dim and 0.45 or 1)
   bottom:SetAlpha(out.dim and 0.45 or 1)
-  if out.dim then return end
+  if not out.dim then owner._readoutLines = out end
+  GC.Sniper._FitAutoReadout(owner)
+end
+
+-- The last lines written (owner._readoutLines), each the longest rung that fits the readout's room.
+function GC.Sniper._FitAutoReadout(owner)
+  local top, bottom = owner.readoutTop, owner.readoutBottom
+  local lines = owner._readoutLines or {}
+  local width = owner._readoutWidth or 0
   -- Each line is as wide as its text (no width of its own, so the client never cuts it): what
   -- keeps it in its room is that only a rung no wider than the room is ever written.
   local function put(fs, rungs)
@@ -5184,8 +5416,8 @@ function GC.Sniper._PaintAutoReadout(target)
     end)
     fs:SetText(text or "")
   end
-  put(top, out.now)
-  put(bottom, out.recent)
+  put(top, lines.now)
+  put(bottom, lines.recent)
 end
 
 -- Once a second off the auction-house ticker.
@@ -5584,6 +5816,7 @@ local function setPrimaryLabel(text, r, g, b)
     dialog.primaryWord = word
     dialog.primarySince = GetTime()
   end
+  GC.Sniper._PaintKeyHint()
   if not dialog.primaryBtn:IsEnabled() then return end
   if r then dialog.primaryBtn.text:SetTextColor(r, g, b) else dialog.primaryBtn:RepaintLabel() end
 end
@@ -5665,6 +5898,12 @@ local function setDialogStatus(text, r, g, b)
   -- field at all (they only ever exercised the old hardcoded-white default), and this function
   -- runs on every one of their setDialogStatus("...") no-color call sites.
   dialog.status:SetTextColor(r or 0.55, g or 0.54, b or 0.52)
+end
+
+-- The theme's amber on the status line: a buy past the player's limits (Core/BuyOverLimit.lua).
+function GC.Sniper._AmberStatus(text)
+  local amber = Theme.color and Theme.color.amber
+  if amber then setDialogStatus(text, amber[1], amber[2], amber[3]) else setDialogStatus(text, 1, 0.82, 0) end
 end
 
 -- Item icon + quality-colored name + qty suffix + tier chip, mirroring setRowDeal's async
@@ -6117,7 +6356,8 @@ local function drawVerdict(deal, decision, market)
       checkedAt = function() local v = verdictFor(deal) return v and v.at end,
       isPinned = function() return isPinned(deal.itemID) end,
       isHidden = function() return GC.Sniper._ItemHidden(deal.itemID) end,
-      maxQty = function() return deal.isCommodity and GC.Sniper._QtyMax and GC.Sniper._QtyMax(deal) or nil end })
+      maxQty = function() return deal.isCommodity and GC.Sniper._QtyMax and GC.Sniper._QtyMax(deal) or nil end,
+      raise = function() return GC.Sniper._MayRaise(dialog.row) end, board = decision.board })
   end
   if dialog.layoutBlocks then
     -- A realm lot of one item has no quantity to choose: "1 (whole lot)" was a row saying so.
@@ -6187,7 +6427,10 @@ local function stampDialogFromDecision(deal, decision)
   local publicStatus = decision.status or "WATCH"
   local computedStatus = decision.computedStatus or publicStatus
   local diagnosticReasons = table.concat(decision.reasons or {}, ", ")
-  if decision.cap then
+  if GC.BuyOverLimit and GC.BuyOverLimit.Shown(decision) then
+    -- Past the player's own limits ("Buy anyway"): their call, not a verdict.
+    dialog.decisionStatusText:SetText(GC.L["YOUR CALL"])
+  elseif decision.cap then
     -- The player's own price decided this, not the market engine: a realm lot is carried as
     -- WATCH plus a candidate (the shape onDialogPrimaryClick buys a lot on) and a commodity as
     -- SAFE, and neither word says why the Buy is offered. The board's chip says YOUR PRICE.
@@ -7506,8 +7749,20 @@ local function applyRequeryResult(row, itemID, live)
           setDialogStatus((GC.L["not enough gold: total %s, you have %s"])
             :format(GC.Util.FormatMoney(total), GC.Util.FormatMoney(GetMoney())), 1, 0.3, 0.3)
         elseif (capLot or ceilingLot) and not (limits and total <= limits.budget) then
-          dialog.primaryBtn:Disable()
-          setDialogStatus(GC.L["Costs more than your per-buy wallet limit allows."], 1, 0.3, 0.3)
+          -- Past the wallet share alone, and the gold pays for it: the player may buy it anyway,
+          -- warned on the first click and bought on the second (GC.BuyOverLimit.FirstClick).
+          local quantity = decision.candidate.quantity or 1
+          local past = limits and not (ceilingLot and quantity > limits.maxQuantity) and GC.BuyOverLimit
+            and GC.BuyOverLimit.Mark(decision, { quantity = quantity, under = quantity, gold = GetMoney(),
+              budget = limits.budget, share = limits.share, lot = true })
+          if past then
+            setPrimaryLabel(GC.L["Buy anyway"])
+            GC.Sniper._AmberStatus(GC.L["Costs more than your per-buy wallet limit allows."])
+            if not GC.Sniper._HoldWhileOwed(row) then dialog.primaryBtn:Enable() end
+          else
+            dialog.primaryBtn:Disable()
+            setDialogStatus(GC.L["Costs more than your per-buy wallet limit allows."], 1, 0.3, 0.3)
+          end
         elseif ceilingLot and (decision.candidate.quantity or 1) > limits.maxQuantity then
           -- Plan 3c, Decision 5: Max units per buy holds for a Forever buy of either kind, and a
           -- lot is bought whole.
@@ -7559,6 +7814,10 @@ local function applyRequeryResult(row, itemID, live)
       if covered then
         needs = nil
         note = GC.L["you have enough gold for this now. Check again"]
+      elseif needs and live.isCommodity and GC.BuyOverLimit and GC.BuyOverLimit.Raisable(decision, GetMoney()) then
+        -- The gold pays for it and only the share refuses: the amount may go past the share
+        -- (GC.Sniper._MayRaise), and the pane says how.
+        note = (GC.L["Only your %s stops this buy. Raise the amount to buy past it."]):format(GC.L["Max wallet per buy %"])
       elseif needs then
         note = (GC.L["not enough gold on this character: you need %s"]):format(GC.Util.FormatGoldCeil(needs))
       else
@@ -7624,6 +7883,7 @@ local function scheduleBuyTimeout(row, deal, token)
         and dialog and dialog.row == row then
       dialog.primaryBtn:Disable()
       setDialogStatus(GC.L["no purchase confirmation received. Cancel and retry"])
+      GC.Sniper._MarkStuck(row, token)
     end
   end)
 end
@@ -9170,6 +9430,8 @@ end
 -- these three). Nothing on retail: no turn is ever taken, no browse answer is ever its own.
 function GC.Sniper._GearShare() return false end
 function GC.Sniper._GearTurn() return false end
+function GC.Sniper._GearWindowPage() return false end
+function GC.Sniper._GearWindowPaging() return false end
 -- What a Check made of a gear loop find, for its journal (UI/SniperGearLoop_Camelot.lua).
 function GC.Sniper._GearOutcome() end
 function GC.Sniper._GearBrowse() return false end
@@ -9184,11 +9446,13 @@ function GC.Sniper._GearMarketFresh() return false end
 
 -- Whether Auto is on with the Deals board on screen and nothing holding it but the Items board
 -- itself (GC.Sniper._SetBoard pauses Auto's own pass there). Asked by that gear loop.
-function GC.Sniper._AutoOnItems()
+-- `windowAside`: the buy window's pause ("dialog") is let through too: the gear loop asks it to
+-- tell a buy window, which it waits out, from anything else, which ends its round.
+function GC.Sniper._AutoOnItems(windowAside)
   if not ahOpen or view ~= "deals" or not (frame and frame:IsShown()) then return false end
   if not autoScan or autoScan:State() == "OFF" or GC.Sniper._Board() ~= "items" then return false end
   for reason in pairs(autoScan:PauseReasons()) do
-    if reason ~= "items" then return false end
+    if reason ~= "items" and not (windowAside and reason == "dialog") then return false end
   end
   return true
 end
@@ -9239,6 +9503,10 @@ function GC.Sniper.OnThrottleReady()
   -- purchase..." out to 5-10s on a busy board -- the confirm call itself was never slow, the
   -- SLOT was busy. Asked as the zone, not as `next(activeItemID) ~= nil`: that read also
   -- counted a frozen row's permanent display pin, which stopped the board for good.
+  -- WoW: Forever's gear loop goes first while only the buy window holds it, a page of the class it
+  -- reads and nothing else (UI/SniperGearLoop_Camelot.lua's GC.Sniper._GearWindowPage says why that
+  -- leaves the window's bid alone). A no-op on retail.
+  if GC.Sniper._GearWindowPage() then return end
   if GC.Sniper.IsPurchaseQuiet() then return end
 
   -- 1b. A hover pre-warm that was refused for a keys batch (round 2, GC.Sniper._HoverPrewarm):
@@ -9584,6 +9852,8 @@ GC.Sniper._bidNeedsItsSearch = false
 -- The window armed on a realm lot, on a client that bids only on a lot its search still holds: the
 -- auction house's search stays the lot's from the arm to the click, or to the arm's own expiry
 -- (LIM.ARM_TIMEOUT_SECONDS moves the stage on), as the BUY tab holds its own (GC.Buy.HoldsSearch).
+-- One thing goes all the same: a page of the browse already open, which leaves the lot in its
+-- results (measured 01.12.2026, UI/SniperGearLoop_Camelot.lua's GC.Sniper._GearWindowPage).
 -- _StageIsQuiet leaves "ready" out on purpose, for a commodity, whose buy reads no search.
 function GC.Sniper._HoldsLotSearch()
   if not GC.Sniper._bidNeedsItsSearch then return false end
@@ -9993,10 +10263,18 @@ function GC.Sniper.OnCommodityPriceUpdated(unitPrice, totalPrice)
   -- to the branch below, which is already the "re-check what remains" path a book that shrank
   -- under the plan takes -- and whatever that approves is then loud, never a quiet Confirm.
   local finalDecision
-  local cap = deal.cap and GC.Caps and GC.Caps.For(deal.itemID) or nil
+  -- A buy the player took past their own limits ("Buy anyway") is judged again past them, by the
+  -- rule that armed it (GC.Sniper._DecideOver): the quote may cost no more than its units do on the
+  -- book, and the character's gold has to pay it. Never re-judged under the limits it is past.
+  local past = decision.over ~= nil
+  local cap = not past and deal.cap and GC.Caps and GC.Caps.For(deal.itemID) or nil
   local capFresh
   if cap then capFresh = levels and GC.Sniper._DecideCap(cap, levels, decision.quantity) or false end
-  local capOk = not GC.Caps or GC.Caps.QuoteOk(deal, unitPrice, totalPrice, capFresh)
+  local capOk = past or not GC.Caps or GC.Caps.QuoteOk(deal, unitPrice, totalPrice, capFresh)
+  if past then
+    finalDecision = GC.Sniper._DecideOver(row, deal, levels, decision.quantity, totalPrice)
+      or { status = "AVOID", buyable = false, reasons = { "requote_broke_safety" } }
+  end
   if capFresh and capOk then
     -- What Confirm pays is the server's quote, which QuoteOk has just held to the book's own
     -- cost of these units: the same, or less. The stamp and the purchase record read this.
@@ -10390,6 +10668,7 @@ function GC.Sniper.OnAuctionHouseError(errorCode)
       if dialog and dialog.row == row then
         dialog.cancelBtn:Enable()
         setDialogStatus(text, 1, 0.3, 0.3)
+        GC.Sniper._MarkStuck(row, row.purchaseToken)
       end
     elseif row.purchaseStage == "buying" and not pending.priceReceived then
       -- Load-bearing round (M-2): a code a purchase shares with a post or a search, landing while
@@ -10405,6 +10684,15 @@ function GC.Sniper.OnAuctionHouseError(errorCode)
       end
       resolvePurchase(row, false, text)
     end
+  end
+
+  -- An item auction's bid (PlaceBid) in the buy window: no purchase slot and no quote, so nothing
+  -- above settles it, and its completion may still land. The window says the error at once instead
+  -- of waiting out its timeout, and leaves Cancel (and the keys) as the way out; nothing is resolved.
+  local open = dialog and dialog.row
+  if open and open.purchaseStage == "buying" and open.purchaseDeal and not open.purchaseDeal.isCommodity then
+    setDialogStatus(text, 1, 0.3, 0.3)
+    GC.Sniper._MarkStuck(open, open.purchaseToken)
   end
 
   -- Every live Check waiting on a search result, retired exactly as its own timeout retires
@@ -10602,6 +10890,7 @@ local function planDialogPrimaryClick()
         if not (dialog and dialog.row == row) then return end
         dialog.cancelBtn:Enable()
         setDialogStatus(GC.L["no confirmation from the server. The buy may still have gone through, check your mail. Closing this will not undo it."], 1, 0.82, 0)
+        GC.Sniper._MarkStuck(row, confirmedToken)
       end)
       -- Far beyond any real server round trip, so a genuine terminal event always lands first --
       -- see GC.Sniper._ReleaseStrandedConfirmed and LIM.STRANDED_RELEASE_SECONDS.
@@ -10641,7 +10930,9 @@ local function planDialogPrimaryClick()
   -- next click buys it -- a total nobody has seen is not bought on the same click.
   if dialog.qtyBox and dialog.qtyBox.editBox:HasFocus() then
     dialog.qtyBox.editBox:ClearFocus()
-    if row.purchaseStage == "ready" and dialog.primaryBtn:IsEnabled() then
+    -- Past the limits, the amber line the commit wrote names Buy anyway instead.
+    if row.purchaseStage == "ready" and dialog.primaryBtn:IsEnabled()
+        and not (row.decisionSnapshot and row.decisionSnapshot.over) then
       setDialogStatus(GC.L["Press Buy again to buy this quantity"], 0.25, 0.85, 0.25)
     end
     return
@@ -10732,6 +11023,14 @@ local function planDialogPrimaryClick()
     dialog.primaryBtn:Disable()
     setDialogStatus(GC.L["checking live price..."])
     startRequery(row, deal)
+    return
+  end
+  -- A single lot past the player's wallet share ("Buy anyway"): one PlaceBid and no quote to stop
+  -- at, so this click only warns and turns the button into Confirm; the next one bids.
+  if not deal.isCommodity and GC.BuyOverLimit and GC.BuyOverLimit.FirstClick(decision) then
+    setPrimaryLabel(GC.L["Confirm"])
+    stampDialogFromDecision(deal, decision)
+    GC.Sniper._AmberStatus((GC.L["Past your limit. Click %s to buy."]):format(GC.L["Confirm"]))
     return
   end
 
@@ -10883,7 +11182,8 @@ refreshQtyRow = function()
   if not dialog or not dialog.qtyBox then return end -- dialog not built yet
   local deal = dialog.deal
   if not deal then return end
-  local editable = dialog.row ~= nil and dialog.row.purchaseStage == "ready" and deal.isCommodity
+  local editable = (dialog.row ~= nil and dialog.row.purchaseStage == "ready" and deal.isCommodity)
+    or GC.Sniper._MayRaise(dialog.row)
 
   if deal.isCommodity then
     dialog.qtyLotText:Hide()
@@ -10933,8 +11233,13 @@ refreshQtyRow = function()
   end
   -- The footer's stepper (UI/SniperInspector.lua) follows the box, and the box goes back where
   -- the footer puts it: the Show above is for the panel without that module.
+  -- ALL keeps to the limits, so a pane the wallet share refused (GC.Sniper._MayRaise) leaves it dark.
+  local all = editable and dialog.row.purchaseStage == "ready"
   for _, btn in ipairs({ dialog.qtyMinus or false, dialog.qtyPlus or false, dialog.qtyAll or false }) do
-    if btn then if editable then btn:Enable() else btn:Disable() end end
+    if btn then
+      local on = btn == dialog.qtyAll and all or btn ~= dialog.qtyAll and editable
+      if on then btn:Enable() else btn:Disable() end
+    end
   end
   if dialog.ladderBlock and GC.SniperInspector then GC.SniperInspector.Refresh(dialog, true) end
 end
@@ -10961,7 +11266,12 @@ updateBuyAffordance = function()
     -- round 1, GC.Sniper._HoldWhileOwed); one the gold refuses anyway says so instead (round 2).
     -- Not inside a hold (armLoudConfirm): its own timer comes back here when it is over.
     if dialog.armHold ~= requoteArmToken then dialog.primaryBtn:Enable() end
-    setDialogStatus(GC.L["price confirmed. Click Buy to purchase"], 0.25, 0.85, 0.25)
+    if row.decisionSnapshot and row.decisionSnapshot.over then
+      -- Past the player's limits (Core/BuyOverLimit.lua): the panel says what, in the theme's amber.
+      GC.Sniper._AmberStatus((GC.L["Past your limit. Click %s to buy."]):format(GC.L["Buy anyway"]))
+    else
+      setDialogStatus(GC.L["price confirmed. Click Buy to purchase"], 0.25, 0.85, 0.25)
+    end
   end
 end
 
@@ -10971,9 +11281,13 @@ end
 -- focus-lost firing after the row moved on) is a silent no-op, never a crash or a purchase
 -- against the wrong row. activeItemID/row.purchaseStage are untouched -- this is a
 -- re-evaluation of the SAME pinned purchase attempt, not a new one.
-local function applyChosenQty(row, n)
+-- `manual`: the player's own "+", "-" or typed number, the only ones that may take the buy past
+-- their limits ("Buy anyway", GC.Sniper._DecideOver). From a pane the wallet share alone refused
+-- (GC.Sniper._MayRaise) that is the only way on.
+local function applyChosenQty(row, n, manual)
   if not dialog or dialog.row ~= row then return end
-  if row.purchaseStage ~= "ready" then return end
+  local raising = GC.Sniper._MayRaise(row)
+  if row.purchaseStage ~= "ready" and not raising then return end
   local deal = dialog.deal
   if not deal or not deal.isCommodity then return end
 
@@ -11000,6 +11314,14 @@ local function applyChosenQty(row, n)
   else
     decision = evaluateLive(deal.itemID, dialog.bookLevels, n)
   end
+  if manual and not (decision and decision.buyable and decision.status == "SAFE") then
+    decision = GC.Sniper._DecideOver(row, deal, dialog.bookLevels, n) or (raising and row.decisionSnapshot) or decision
+  end
+  if raising and decision == row.decisionSnapshot then
+    -- Nothing past the share buys that many: the pane stays as it was, and so does its amount.
+    if dialog.qtyBox then dialog.qtyBox.editBox:SetText(tostring(decision.quantity or 1)) end
+    return
+  end
   if not decision or not decision.buyable or decision.status ~= "SAFE" then
     armCheck(row, deal, decision or { status = "WATCH", reasons = { "live_verification_required" } },
       GC.SniperDecision.ReasonText((decision and decision.reasons and decision.reasons[1])
@@ -11007,12 +11329,18 @@ local function applyChosenQty(row, n)
     return
   end
 
-  row.decisionSnapshot = decision
-  row.quoteSnapshot = nil
-  setDialogHeader(deal, decision)
-  stampDialogFromDecision(deal, decision)
-  updateBuyAffordance()
-  scheduleArmTimeout(row, deal, decision)
+  if raising then
+    -- Raised past the share from a refused pane: armed the way a Check arms one.
+    armReady(row, deal, decision, dialog.bookLevels)
+  else
+    row.decisionSnapshot = decision
+    row.quoteSnapshot = nil
+    setDialogHeader(deal, decision)
+    stampDialogFromDecision(deal, decision)
+    updateBuyAffordance()
+    scheduleArmTimeout(row, deal, decision)
+  end
+  setPrimaryLabel(decision.over and GC.L["Buy anyway"] or GC.L["Buy"])
 end
 
 -- Shared by the Quantity box's OnEditFocusLost commit and every 25/50/75/100% quick-fill
@@ -11031,6 +11359,38 @@ local function applyQuickFillQty(pct)
   if n > maxQty then n = maxQty end
   if dialog.qtyBox then dialog.qtyBox.editBox:SetText(tostring(n)) end
   applyChosenQty(row, n)
+end
+
+-- The Quantity box's commit (qtyBox.onCommit, wired in createDialog; `self` is its EditBox).
+-- Commits a typed quantity: parse, clamp to [1, qtyMaxAvailable(deal)], write the clamped value
+-- back into the box (so a rejected out-of-range number never sits there un-corrected), and only
+-- call applyChosenQty when the clamped result actually differs from the deal's current qty -- an
+-- unchanged commit (re-typing the same number, or tabbing through untouched) has nothing to
+-- re-evaluate. The player's own number (typed, or the stepper's "+"/"-") may go past the limits
+-- to every unit listed that the character's gold pays for (GC.BuyOverLimit.Top); a commit the
+-- DEALS key's press made (GC.Sniper._PressPrimary, `dialog.byKey`) keeps to them.
+function GC.Sniper._CommitQty(self)
+  if not dialog or not dialog.row then return end
+  local row = dialog.row
+  local raising = GC.Sniper._MayRaise(row)
+  if row.purchaseStage ~= "ready" and not raising then return end
+  local deal = dialog.deal
+  if not deal or not deal.isCommodity then return end
+
+  local manual = not dialog.byKey
+  local maxQty = qtyMaxAvailable(deal)
+  if manual and GC.BuyOverLimit then maxQty = math.max(maxQty, GC.BuyOverLimit.Top(dialog.bookLevels, GetMoney())) end
+  local currentQty = row.decisionSnapshot and row.decisionSnapshot.quantity or deal.qty
+  local n = tonumber(self:GetText())
+  if not n then n = currentQty end
+  n = math.floor(n + 0.5)
+  if n < 1 then n = 1 end
+  if n > maxQty then n = maxQty end
+  self:SetText(tostring(n))
+
+  if n ~= currentQty or (raising and manual) then
+    applyChosenQty(row, n, manual)
+  end
 end
 
 -- ---------------------------------------------------------------------------
@@ -11279,12 +11639,16 @@ local function createDialog()
     nameText:ClearAllPoints()
     -- With the caps line under it (UI/SniperInspector.lua's "COMMODITY · 412 LISTED"), the two
     -- are centred on the icon together.
-    local kindH = d.kindText and 12 or 0
+    -- The caps line wraps (a piece of gear's kind, item level and level it requires): as tall as it is.
+    local kindH = 0
+    if d.kindText then
+      d.kindText:SetWidth(DG.HEADER_NAME_W)
+      kindH = math.max(12, math.ceil(d.kindText:GetStringHeight() or 0))
+    end
     nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", Theme.pad.s, -math.max(0, math.floor((DG.ICON - h - kindH) / 2)))
     if d.kindText then
       d.kindText:ClearAllPoints()
       d.kindText:SetPoint("TOPLEFT", nameText, "BOTTOMLEFT", 0, -2)
-      d.kindText:SetWidth(DG.HEADER_NAME_W)
     end
     local headerH = math.max(DG.HEADER_H, math.ceil(Theme.pad.m + h + kindH + Theme.pad.s))
     if headerH ~= d.headerH then
@@ -11461,31 +11825,7 @@ local function createDialog()
   qtyOfLabel:Hide()
   d.qtyOfLabel = qtyOfLabel
 
-  -- Commits a typed quantity: parse, clamp to [1, qtyMaxAvailable(deal)], write the clamped
-  -- value back into the box (so a rejected out-of-range number never sits there un-corrected),
-  -- and only call applyChosenQty when the clamped result actually differs from the deal's
-  -- current qty -- an unchanged commit (re-typing the same number, or tabbing through
-  -- untouched) has nothing to re-evaluate.
-  qtyBox.onCommit = function(self)
-    if not dialog or not dialog.row then return end
-    local row = dialog.row
-    if row.purchaseStage ~= "ready" then return end
-    local deal = dialog.deal
-    if not deal or not deal.isCommodity then return end
-
-    local maxQty = qtyMaxAvailable(deal)
-    local currentQty = row.decisionSnapshot and row.decisionSnapshot.quantity or deal.qty
-    local n = tonumber(self:GetText())
-    if not n then n = currentQty end
-    n = math.floor(n + 0.5)
-    if n < 1 then n = 1 end
-    if n > maxQty then n = maxQty end
-    self:SetText(tostring(n))
-
-    if n ~= currentQty then
-      applyChosenQty(row, n)
-    end
-  end
+  qtyBox.onCommit = GC.Sniper._CommitQty
 
   -- Quick-fill: four small ghost buttons that jump straight to a percentage of
   -- qtyMaxAvailable(deal) and commit immediately via applyChosenQty (the same path
@@ -11669,8 +12009,8 @@ local function createDialog()
       block:Show()
       y = y - height
     end
-    -- The panel as UI/SniperInspector.lua draws it: the hero, the cheapest listings, the three
-    -- tiles, and the footer it pins to the bottom. The four facts, the reconciliation, the
+    -- The panel as UI/SniperInspector.lua draws it: the hero, the cheapest listings, the tiles (on
+    -- WoW: Forever the receipt), and the footer it pins to the bottom. The four facts, the reconciliation, the
     -- quantity block and the transcript behind Details are not stacked: the facts and the
     -- transcript were a column of dashes on most verdicts and said the reason a third and a
     -- fourth time (owner, 2026-11-21), the quantity is the footer's stepper now. The stack below
@@ -11680,8 +12020,9 @@ local function createDialog()
       place(heroBlock, inspect.heroH or DG.HERO_H, true)
       for _, block in ipairs({ reconcileBlock, qtyBlock, factsBlock, gridBlock }) do block:Hide() end
       detailsToggle:Hide()
-      place(d.ladderBlock, inspect.ladderH or 0, inspect.ladderH ~= nil)
-      place(d.tilesBlock, inspect.tilesH or 0, inspect.tilesH ~= nil)
+      -- The cheapest listings, then the tiles or the receipt, as much as the panel holds
+      -- (GC.SniperInspector.Stack).
+      for _, part in ipairs(GC.SniperInspector.Stack(d)) do place(part.block, part.height, part.on) end
       d.evidenceTop = y - Theme.pad.xs
       d.evidenceTopOpen, d.evidenceTopClosed = d.evidenceTop, d.evidenceTop
       d.fixedHeightClosed = -y + DG.STATUS_H + (d.footerH or DG.CONTROLS_H)
@@ -11925,23 +12266,7 @@ local function createDialog()
   -- still passes "Cancel"/"Close" and dialog.cancelBtn.label reads back exactly that.
   cancelBtn:SetUppercase(true)
   cancelBtn:SetLabel(GC.L["Cancel"])
-  cancelBtn:SetScript("OnClick", function()
-    -- COMPLIANCE: CancelCommoditiesPurchase is safe to call from anywhere (unlike
-    -- Start/Confirm/PlaceBid), but a new call site only ever gets added here -- a real
-    -- hardware click -- and only when a commodity purchase session is actually open
-    -- server-side (Start has been called, Confirm has not).
-    local row = dialog.row
-    if row then
-      local stage = row.purchaseStage
-      if (stage == "buying" or stage == "confirm" or stage == "requote")
-          and row.purchaseDeal and row.purchaseDeal.isCommodity then
-        C_AuctionHouse.CancelCommoditiesPurchase()
-        local pending = commodityPurchase
-        if pending and pending.row == row then pending.cancelRequested = true end
-      end
-    end
-    dialog.close() -- OnHide below does the actual local-state reset
-  end)
+  cancelBtn:SetScript("OnClick", function() GC.Sniper._CancelDialog() end)
   d.cancelBtn = cancelBtn
 
   -- Full-width primary button, directly above Cancel: the single most-clicked control in this
@@ -11974,6 +12299,7 @@ local function createDialog()
       end,
       step = function(delta) GC.Sniper._StepQty(d, delta) end,
       all = function() applyQuickFillQty(100) end,
+      through = function(units) GC.Sniper._SetQty(d, units) end,
     })
   end
 
@@ -12110,11 +12436,14 @@ local function openDialog(row, deal)
   -- notice, so the label must reset unconditionally regardless of what the dialog last showed.
   dialog.cancelBtn:SetLabel(GC.L["Cancel"])
   dialog.cancelBtn:Enable()
+  dialog.stuck = nil
   hideRequoteBanner()
   dialog.deal = deal
-  local discovery = { status = deal.status or "WATCH", reasons = { deal.reason or "live_verification_required" } }
+  local discovery = { status = deal.status or "WATCH", reasons = { deal.reason or "live_verification_required" },
+    board = GC.Sniper._BoardBuy(deal, verdictFor(deal)) }
   setDialogHeader(deal, discovery)
   stampDialogFromDecision(deal, discovery)
+  if discovery.board and dialog.qtyBox then dialog.qtyBox.editBox:SetText(tostring(discovery.board.quantity)) end
   if dialog.slider then dialog.slider:Open() else dialog:Show() end
   -- Follow-up 2: a quiet close is the window's own, not the next one's. A long Reason that stopped
   -- the transcript fitting closed it for that window (layoutBlocks' fit guard) and kept the saved
@@ -12255,7 +12584,15 @@ function GC.Sniper._PressPrimary()
   -- Only a button that has shown what it says for LIM.STEP_SETTLE_SECONDS: since the window
   -- opened, since its word changed (setPrimaryLabel) and since it came back from dark (OnEnable).
   if GetTime() - (dialog.primarySince or 0) < LIM.STEP_SETTLE_SECONDS then return nil end
+  -- A buy past the player's limits is bought with the mouse alone, Buy anyway and Confirm alike
+  -- (GC.BuyOverLimit.KeyMayPress).
+  local row = dialog.row
+  local armed = row and (row.quoteSnapshot and row.quoteSnapshot.decision or row.decisionSnapshot)
+  if GC.BuyOverLimit and not GC.BuyOverLimit.KeyMayPress(armed) then return nil end
+  -- A number typed into the amount, which this press commits, keeps to the limits (qtyBox.onCommit).
+  dialog.byKey = true
   onDialogPrimaryClick()
+  dialog.byKey = nil
   return "primary"
 end
 
@@ -12268,6 +12605,13 @@ function GC.Sniper._PaintKeyHint()
   if not (btn and GetBindingKey and GetBindingText) then return end
   local key = GetBindingKey("GOLDCAP_SNIPER_STEP")
   local text = key and GetBindingText(key, 1) or ""
+  -- Not on a buy past the player's limits, which the key does not press (GC.BuyOverLimit.KeyMayPress).
+  local row = dialog.row
+  local armed = row and (row.quoteSnapshot and row.quoteSnapshot.decision or row.decisionSnapshot)
+  if dialog.primaryWord == GC.L["Buy anyway"]
+      or (GC.BuyOverLimit and not GC.BuyOverLimit.KeyMayPress(armed)) then
+    text = ""
+  end
   if text == "" then
     if btn.keyHint then btn.keyHint:Hide() end
     return
@@ -12391,8 +12735,44 @@ function GC.Sniper._ScrollToRow(row)
   if target ~= current then scroll:SetVerticalScroll(target) end
 end
 
+-- Cancel on the buy window (its button's OnClick, and the DEALS keys that leave the window). A
+-- commodity purchase session open server-side (Start called, Confirm not) is cancelled first:
+-- CancelCommoditiesPurchase is safe to call from anywhere (unlike Start/Confirm/PlaceBid), and it
+-- is only ever called from here, on the player's own click or key press. OnHide does the actual
+-- local-state reset.
+function GC.Sniper._CancelDialog()
+  local row = dialog.row
+  if row then
+    local stage = row.purchaseStage
+    if (stage == "buying" or stage == "confirm" or stage == "requote")
+        and row.purchaseDeal and row.purchaseDeal.isCommodity then
+      C_AuctionHouse.CancelCommoditiesPurchase()
+      local pending = commodityPurchase
+      if pending and pending.row == row then pending.cancelRequested = true end
+    end
+  end
+  dialog.close()
+end
+
+-- The buy window's purchase has stopped waiting on the player: the window has said what went
+-- wrong (an auction house error, or no answer in time) and left Cancel as the way out. `dialog.stuck`
+-- is { row, token }, set where the window says so, and holds only for that attempt of that row.
+-- The keys then do what Cancel does (Discord #bug-reports, 2026-11-30: a lot gone from the auction
+-- house left the window on "The item was not found." and the Hide key did nothing; the mouse had
+-- to click Cancel).
+function GC.Sniper._MarkStuck(row, token)
+  if dialog and dialog.row == row then dialog.stuck = { row = row, token = token } end
+end
+
+function GC.Sniper._DialogStuck()
+  local s = dialog and dialog.stuck
+  if not (s and dialog.row == s.row and s.row.purchaseToken == s.token) then return false end
+  local cancel = dialog.cancelBtn
+  return cancel ~= nil and cancel:IsEnabled() and true or false
+end
+
 -- Whether the buy window holds a purchase the server is answering: the keys leave it alone then,
--- as a click on another row does (onBuyClick).
+-- as a click on another row does (onBuyClick), unless the window has stopped waiting (_DialogStuck).
 function GC.Sniper._DialogBusy()
   local stage = dialog and dialog.row and dialog.row.purchaseStage
   return stage == "buying" or stage == "confirm" or stage == "requote" or stage == "confirming"
@@ -12407,9 +12787,9 @@ function GC.Sniper.MovePick(delta)
   if not (frame and frame:IsVisible()) or view ~= "deals" then return nil end
   local from
   if dialog and dialog:IsVisible() then
-    if GC.Sniper._DialogBusy() then return nil end
+    if GC.Sniper._DialogBusy() and not GC.Sniper._DialogStuck() then return nil end
     from = dialog.row
-    dialog.close()
+    GC.Sniper._CancelDialog()
   end
   -- The keys take the board from the cursor: the row under it lets go of its wash, its hold and
   -- its tooltip, as if the cursor had left it, and the next move starts from it.
@@ -12450,7 +12830,7 @@ function GC.Sniper.HideKey()
   if not (frame and frame:IsVisible()) or view ~= "deals" then return nil end
   local deal, at
   if dialog and dialog:IsVisible() then
-    if GC.Sniper._DialogBusy() then return nil end
+    if GC.Sniper._DialogBusy() and not GC.Sniper._DialogStuck() then return nil end
     deal = dialog.row and dialog.row.deal or dialog.deal
   end
   local list = GC.Sniper._DealRows()
@@ -12464,7 +12844,7 @@ function GC.Sniper.HideKey()
   for i, row in ipairs(list) do
     if row.deal.itemID == deal.itemID then at = i end
   end
-  if dialog and dialog:IsVisible() then dialog.close() end
+  if dialog and dialog:IsVisible() then GC.Sniper._CancelDialog() end
   -- Kept on the place, so the render inside the hide draws the pick on the deal moving up.
   GC.Sniper._pick = { itemID = deal.itemID, slot = at or (GC.Sniper._pick and GC.Sniper._pick.slot) or 1 }
   GC.Sniper._pickCursor = GC.Util.CursorMark()
@@ -12754,8 +13134,8 @@ local function buildRowCell(row, col)
     return btn
   else
     local fs = Theme.Num(row, col.size, col.bold)
-    fs:SetWordWrap(false)
-    fs:SetMaxLines(1)
+    fs:SetWordWrap((col.lines or 1) > 1)
+    fs:SetMaxLines(col.lines or 1)
     row[NUM_FIELD[col.key]] = fs
     return fs
   end
@@ -12773,7 +13153,7 @@ layoutRow = function(row)
   -- every visible fixed column between them is one link in the same anchorColumns chain, and
   -- a dropped optional column just isn't a link in that chain at all.
   row.nameText:ClearAllPoints()
-  row.nameText:SetPoint("LEFT", row.icon, "RIGHT", Theme.pad.xs, 0)
+  row.nameText:SetPoint("LEFT", row.icon, "RIGHT", Theme.pad.xs + (row.nameInset or 0), 0)
   row.nameText:SetPoint("RIGHT", flexAnchor.frame, flexAnchor.point, -Theme.pad.s, 0)
 end
 
@@ -12892,6 +13272,7 @@ createRow = function(parent, index)
   nameText:SetWordWrap(true)
   nameText:SetJustifyH("LEFT")
   row.nameText = nameText
+  row.newTag = GC.Sniper._NewTag(row)
 
   row.cells = {}
   for _, col in ipairs(COLUMNS) do
@@ -13274,7 +13655,8 @@ local function createHeaderRow(f)
   -- Uppercase in the key, never through :upper(): Lua's upper is byte-wise and leaves
   -- every non-ASCII letter alone, so a translated header would come back half-cased.
   local HEADER_TEXT = { item = GC.L["ITEM"], tier = GC.L["VERDICT"], disc = GC.L["DISC"],
-    unit = GC.L["UNIT"], total = GC.L["PRICE"], profit = GC.L["PROFIT"], trend = GC.L["TREND"], buy = "" }
+    unit = GC.L["UNIT"], total = GC.L["PRICE"], profit = GC.L["PROFIT"], trend = GC.L["TREND"], sells = GC.L["SELLS"],
+    buy = "" }
   local TOOLTIP = {
     tier = {
       GC.L["Verdict"],
@@ -13365,9 +13747,29 @@ local function createHeaderRow(f)
   itemHit.label:SetJustifyH("LEFT")
   itemHit.label:SetTextColor(Theme.color.fgDim[1], Theme.color.fgDim[2], Theme.color.fgDim[3], Theme.color.fgDim[4] or 1)
   itemHit.label:SetText(GC.L["ITEM"])
+  -- A click puts the newest rows first, and another one the usual order back (onHeaderSortClick's
+  -- "new"); its arrow is drawn as every sortable heading's. The player's choice from an earlier
+  -- session is in force from the first render.
+  itemHit:EnableMouse(true)
+  sortHeaders.new = { label = itemHit.label, base = GC.L["ITEM"] }
+  itemHit:SetScript("OnMouseDown", function() onHeaderSortClick("new") end)
+  itemHit:SetScript("OnEnter", function(self)
+    local tip = GC.Kit.Tokens.blizzard.tipWhite
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(GC.Util.ClientText(GC.L["Item"]), 1, 0.82, 0)
+    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["Click: the newest rows first, by when each came onto the board. Click again: the usual order."])), tip[1], tip[2], tip[3], true)
+    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."])), tip[1], tip[2], tip[3], true)
+    GameTooltip:Show()
+  end)
+  itemHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
+  if cfg and cfg.newestFirst and GC.BoardNew and not sortOverride then
+    sortOverride = GC.BoardNew.ToggleSort(nil)
+    updateHeaderSortIndicators()
+  end
 
-  -- Not read by any production code; exposed so the heading spec can reach the ITEM cell,
-  -- which is not in header.cells (the flex column has no themed cell of its own).
+  -- Exposed so the heading spec can reach the ITEM cell, which is not in header.cells (the flex
+  -- column has no themed cell of its own).
   header.itemCell = itemHit
 
   -- Re-anchors the visible-only column chain (see anchorColumns) and the item header cell's
@@ -14423,6 +14825,12 @@ function GC.Sniper.OnAuctionHouseShow()
       if GC.ForeverDeals.Refresh(time()) then GC.Sniper.OnForeverFold(true) end
     end)
   end
+  -- DEALS' NEW marks: the time each row is on the player's screen, on a clock of its own. The
+  -- render it asks for when a mark comes off writes the rows a Buy click reads, so it stays out of
+  -- the tick above, as the board clock does.
+  GC.Sniper._newTicker = GC.Sniper._newTicker or C_Timer.NewTicker(1, function()
+    if GC.Sniper._TickNew() then refreshRows() end
+  end)
   feedAuto("ahOpened")
   GC.Sniper._ClearStaleMailPause()
   if GC.db.settings.sniper.auto then
@@ -14490,6 +14898,9 @@ function GC.Sniper.OnAuctionHouseClosed()
   for i = #GC.Sniper._liveTargets, 1, -1 do GC.Sniper._liveTargets[i] = nil end
   GC.Sniper._liveTracksScanDeals = false
   abortFullScan()
+  -- The next visit's board starts over: what it holds when first looked at is not new to the player
+  -- (Core/BoardNew.lua). Idempotent, as the double-call needs.
+  if GC.BoardNew then GC.BoardNew.Reset() end
 
   -- Sniper v3 §3: stop driving the machine's clock once there's nothing left for it to
   -- scan -- both idempotent against the double-call this function already has to tolerate.
@@ -14497,7 +14908,7 @@ function GC.Sniper.OnAuctionHouseClosed()
     autoScanTicker:Cancel()
     autoScanTicker = nil
   end
-  for _, key in ipairs({ "_purchaseTicker", "_boardTicker" }) do
+  for _, key in ipairs({ "_purchaseTicker", "_boardTicker", "_newTicker" }) do
     if GC.Sniper[key] then
       GC.Sniper[key]:Cancel()
       GC.Sniper[key] = nil

@@ -267,7 +267,8 @@ end
 DC.LADDER_ROWS = 5
 
 --- The CHEAPEST LISTINGS ladder from the book the check read: up to `n` cheapest price levels,
--- each { price, qty, share (of the largest shown quantity), under (at or under the limit) },
+-- each { price, qty, share (of the largest shown quantity), under (at or under the limit), through
+-- (the units of this row and every cheaper one: a click on the row buys up to its price) },
 -- and `limitAt`, how many rows sit at or under the limit (the gold line goes after that row;
 -- nil without a limit). nil when there is no book. Levels at one price are merged.
 function DC.Ladder(levels, limit, n, units)
@@ -283,10 +284,11 @@ function DC.Ladder(levels, limit, n, units)
   end
   if #prices == 0 then return nil end
   table.sort(prices)
-  local rows, most = {}, 0
+  local rows, most, through = {}, 0, 0
   for i = 1, math.min(n, #prices) do
     local qty = byPrice[prices[i]]
-    rows[i] = { price = prices[i], qty = qty }
+    through = through + qty
+    rows[i] = { price = prices[i], qty = qty, through = through }
     if qty > most then most = qty end
   end
   local hasLimit = positive(limit)
@@ -350,27 +352,50 @@ function DC.RefusedHero(cheapest, limit, ref, refKind)
   return { big = big, sentence = sentence }
 end
 
---- The three stat tiles, each { label, value }. A refusal: the market, how many are listed, and
+--- The stat tiles, each { label, value, tone }. A refusal: the market, how many are listed, and
 -- how many sell a day ("unknown" when nothing measured it). A buy: what you pay, what the vendor
--- pays or the AH value, and the return. A tile with no figure is left out, never shown as "-".
--- `facts`: { marketValue, listed, soldPerDay, entryTotal, quantity, refUnit, profit, forever }.
+-- pays or the AH value, and the return; a WoW: Forever buy at the AH value adds what a vendor pays
+-- (`vendorUnit`), tone "profit" when that covers what you pay. A tile with no figure is left out,
+-- never shown as "-". `facts`: { marketValue, listed, soldPerDay, entryTotal, quantity, refUnit,
+-- profit, forever, vendorUnit }.
+--- Shorter forms of an amount for a tile whose figure the client cuts ("49s 9..." in the owner's
+--- four tiles, 2026-12-01): to the nearest silver, then to the nearest gold, each only where it
+--- drops something. The exact amount stays on the window's other lines.
+function DC.MoneyForms(copper)
+  local out = {}
+  if not positive(copper) then return out end
+  if copper >= 100 and copper % 100 ~= 0 then out[#out + 1] = money(math.floor(copper / 100 + 0.5) * 100) end
+  if copper >= 10000 and copper % 10000 ~= 0 then out[#out + 1] = money(math.floor(copper / 10000 + 0.5) * 10000) end
+  return out
+end
+
 function DC.Tiles(state, facts)
   facts = facts or {}
   local out = {}
-  local function add(label, value) if value then out[#out + 1] = { label = label, value = value } end end
+  -- `copper`: a money tile's amount, for DC.MoneyForms when its figure does not fit.
+  local function add(label, value, copper)
+    if value then out[#out + 1] = { label = label, value = value, copper = copper } end
+  end
   if state == "refuse" or state == "warn" then
     add(GC.L["MARKET"], positive(facts.marketValue) and money(facts.marketValue) or nil)
     add(GC.L["LISTED"], positive(facts.listed) and DC.Count(facts.listed) or nil)
     add(GC.L["SELLS PER DAY"], positive(facts.soldPerDay) and GC.Util.PerDay(facts.soldPerDay) or GC.L["unknown"])
     return out
   end
-  add(GC.L["YOU PAY"], positive(facts.entryTotal) and money(facts.entryTotal) or nil)
+  add(GC.L["YOU PAY"], positive(facts.entryTotal) and money(facts.entryTotal) or nil, facts.entryTotal)
   local qty = positive(facts.quantity) and facts.quantity or 1
   if facts.forever == "vendor" then
-    add(GC.L["VENDOR PAYS"], positive(facts.refUnit) and money(facts.refUnit * qty) or nil)
+    add(GC.L["VENDOR PAYS"], positive(facts.refUnit) and money(facts.refUnit * qty) or nil,
+      positive(facts.refUnit) and facts.refUnit * qty or nil)
   else
     local ref = positive(facts.refUnit) and facts.refUnit or facts.marketValue
-    add(GC.L["AH VALUE"], positive(ref) and money(ref) or nil)
+    add(GC.L["AH VALUE"], positive(ref) and money(ref) or nil, ref)
+    -- WoW: Forever: what a vendor pays for the same units, in green when it covers the price.
+    if facts.forever and positive(facts.vendorUnit) then
+      local pays = facts.vendorUnit * qty
+      add(GC.L["VENDOR PAYS"], money(pays), pays)
+      if positive(facts.entryTotal) and pays >= facts.entryTotal then out[#out].tone = "profit" end
+    end
   end
   local t = facts.targets
   if t and positive(t.exit) and t.exit < t.ref then
@@ -390,10 +415,15 @@ local OPEN_STAGES = { buying = true, confirm = true, requote = true }
 -- watch the item for a price under its limit, to check again and to hide it; a buy the quantity,
 -- BUY and hiding it. Cancel stays whenever a purchase is open on the server, whatever the verdict
 -- says now. `qty`: whether the buy has a quantity to choose (a commodity, not a single lot).
-function DC.Footer(state, stage, qty)
+-- `raise`: a buy only the wallet share refused, whose amount the player may raise past it
+-- (Core/BuyOverLimit.lua): the quantity takes WATCH's place, beside CHECK.
+function DC.Footer(state, stage, qty, raise)
   local open = OPEN_STAGES[stage] == true
   if state == "buy" then
     return { buy = true, qty = qty and true or false, hide = true, cancel = open }
+  end
+  if raise and qty then
+    return { raise = true, qty = true, check = not open, hide = true, cancel = open, buy = open }
   end
   return { watch = true, check = not open, hide = true, cancel = open, buy = open }
 end

@@ -360,6 +360,12 @@ function GC.Tooltip._ForeverDisenchant(item, itemID)
   if not (D and D.Lines and C_Item and C_Item.GetItemInfo) then return nil end
   local ok, _, _, quality, itemLevel, _, _, _, _, equipLoc, _, _, classID = pcall(C_Item.GetItemInfo, item)
   if not ok or type(quality) ~= "number" or type(itemLevel) ~= "number" then return nil end
+  -- The materials' names, asked of the client once a session at the first gear tooltip: an unloaded
+  -- one was drawn as its id until the next look (owner, 2026-12-01).
+  if not GC.Tooltip._matsAsked and D.Materials and C_Item.RequestLoadItemDataByID then
+    GC.Tooltip._matsAsked = true
+    for _, id in ipairs(D.Materials()) do pcall(C_Item.RequestLoadItemDataByID, id) end
+  end
   -- Settings > TOOLTIP: each on until the player turns it off.
   local prefs = GC.db and GC.db.settings and GC.db.settings.sniper or {}
   return D.Lines({ itemID = itemID, quality = quality, itemLevel = itemLevel, classID = classID, equipLoc = equipLoc }, {
@@ -369,7 +375,9 @@ function GC.Tooltip._ForeverDisenchant(item, itemID)
     end,
     nameOf = function(id)
       local got, name = pcall(C_Item.GetItemNameByID, id)
-      return got and type(name) == "string" and name ~= "" and name or nil
+      if got and type(name) == "string" and name ~= "" then return name end
+      if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+      return nil
     end,
     iconOf = function(id)
       local got, icon = pcall(C_Item.GetItemIconByID, id)
@@ -425,17 +433,111 @@ function GC.Tooltip.ItemLines(itemID, now, link)
   })
 end
 
+-- Shift held over a stack in the bags, the bank or the mailbox: GoldCap's price lines for the whole
+-- stack, as TSM showed them (Discord, 2026-11-30). Without Shift every line is the one-unit line it
+-- always was.
+-- `lines` (BuildLines') for a stack of `count`: each price line ("money", and the cheapest lot's
+-- "live") at count times its figure, its label followed by the count ("AH value x20"); every other
+-- line as it is. `lines` itself when there is no stack to price. The game's own "Sell Price" line is
+-- the vendor's figure, and GoldCap prints none of its own (BuildLines).
+function GC.Tooltip.ForStack(lines, count)
+  if type(lines) ~= "table" or type(count) ~= "number" or count < 2 then return lines end
+  local out = {}
+  for i, ln in ipairs(lines) do
+    if (ln.kind == "money" or ln.kind == "live") and type(ln.copper) == "number" then
+      local whole = {}
+      for k, v in pairs(ln) do whole[k] = v end
+      whole.copper = ln.copper * count
+      if ln.kind == "money" then
+        whole.label = GC.L["%s x%d"]:format(ln.label, count)
+      else
+        whole.left = GC.L["%s x%d"]:format(ln.left, count)
+      end
+      out[i] = whole
+    else
+      out[i] = ln
+    end
+  end
+  return out
+end
+
+-- Where the stack a tooltip shows is, for StackCount: { guid } for a bag or bank slot (its data's
+-- `guid`: both games' bag and bank buttons draw their item with GameTooltip:SetBagItem,
+-- ContainerFrame.lua and BankFrame(Templates).lua), { mail, attachment } for an item in the mailbox.
+-- A mail's item has no guid: the tooltip keeps how it was drawn, the getter and its arguments
+-- (TooltipDataHandler.lua's GetProcessingTooltipInfo, both games), and an inbox row's
+-- SetInboxItem(mail) and an open mail's SetInboxItem(mail, attachment) are "GetInboxItem"
+-- (MailFrame.lua, both games). nil for anything else: a link in chat, an auction house row.
+function GC.Tooltip.StackSource(tooltip, data)
+  if type(data) == "table" and type(data.guid) == "string" then return { guid = data.guid } end
+  if type(tooltip) ~= "table" or type(tooltip.GetProcessingTooltipInfo) ~= "function" then return nil end
+  local ok, info = pcall(tooltip.GetProcessingTooltipInfo, tooltip)
+  if not ok or type(info) ~= "table" or info.getterName ~= "GetInboxItem" or type(info.getterArgs) ~= "table" then
+    return nil
+  end
+  local mail, attachment = info.getterArgs[1], info.getterArgs[2]
+  if type(mail) ~= "number" then return nil end
+  return { mail = mail, attachment = type(attachment) == "number" and attachment or nil }
+end
+
+-- How many the stack at `source` (StackSource's) holds, from the client. A bag or bank slot: its
+-- location (C_Item.GetItemLocation) and the stack there (C_Item.GetStackCount). An open mail's
+-- attachment: GetInboxItem(mail, attachment)'s count. An inbox row: GetInboxHeaderInfo's
+-- firstItemQuantity, the number the row draws on its icon (InboxFrame_Update's
+-- SetItemButtonCount). All of it in live and Forever. nil for one item, for an equipped piece or
+-- anything else not in a bag, a bank tab or the mailbox, and when the client does not answer.
+function GC.Tooltip.StackCount(source)
+  if type(source) ~= "table" then return nil end
+  local n
+  if type(source.guid) == "string" then
+    local item = _G.C_Item
+    if not (item and item.GetItemLocation and item.GetStackCount) then return nil end
+    local ok, loc = pcall(item.GetItemLocation, source.guid)
+    if not ok or type(loc) ~= "table" or type(loc.IsBagAndSlot) ~= "function" then return nil end
+    local inBag, isBag = pcall(loc.IsBagAndSlot, loc)
+    if not (inBag and isBag) then return nil end
+    local got, count = pcall(item.GetStackCount, loc)
+    n = got and tonumber(count) or nil
+  elseif type(source.mail) == "number" then
+    local ok, count
+    if source.attachment and type(_G.GetInboxItem) == "function" then
+      ok, count = pcall(function() return select(4, _G.GetInboxItem(source.mail, source.attachment)) end)
+    elseif not source.attachment and type(_G.GetInboxHeaderInfo) == "function" then
+      ok, count = pcall(function() return select(14, _G.GetInboxHeaderInfo(source.mail)) end)
+    end
+    n = ok and tonumber(count) or nil
+  end
+  return n and n > 1 and math.floor(n) or nil
+end
+
+-- Whether Shift is down now (IsShiftKeyDown, both games).
+local function shiftHeld()
+  local down = _G.IsShiftKeyDown
+  return type(down) == "function" and down() and true or false
+end
+
+-- A price line's two columns as addBlock draws them: a "money" line, or the cheapest lot's "live".
+local function columns(ln)
+  local tip = GC.Util.ClientText
+  if ln.kind == "money" then return tip(ln.label), GC.Util.CoinText(ln.copper) end
+  return tip(ln.left), tip(GC.Util.CoinText(ln.copper) .. " · " .. ln.detail)
+end
+
 -- Draws GoldCap's lines for one item, under `heading` when there is one. Returns nothing; draws
 -- nothing when GoldCap has no figure for the item. `shown` is per tooltip: the Companion nudge,
 -- which is about the prices as a whole, is drawn once however many blocks there are. `link`: the
 -- item's own link, for WoW: Forever's upgrade line; nil for a recipe's block and for an auction
--- house row that stands for every version of an item.
-local function addBlock(tooltip, itemID, now, heading, shown, link)
+-- house row that stands for every version of an item. `stack`: onTooltip's record for a bag, bank
+-- or mailbox stack, nil anywhere else. With its count read (Shift held) the price lines are the whole stack's;
+-- either way each price line drawn is noted on it, so a Shift pressed or let go later writes them
+-- again (GC.Tooltip.OnModifier).
+local function addBlock(tooltip, itemID, now, heading, shown, link, stack)
   local lines = GC.Tooltip.ItemLines(itemID, now, link)
   if not lines then return end
+  local drawn = stack and stack.held and GC.Tooltip.ForStack(lines, stack.count) or lines
   local tip = GC.Util.ClientText
   if heading then tooltip:AddLine(tip(heading), B.tipLabel[1], B.tipLabel[2], B.tipLabel[3]) end
-  for _, ln in ipairs(lines) do
+  for i, ln in ipairs(drawn) do
     if ln.kind == "money" then
       tooltip:AddDoubleLine(tip(ln.label), GC.Util.CoinText(ln.copper), B.tipLabel[1], B.tipLabel[2], B.tipLabel[3], B.tipWhite[1], B.tipWhite[2], B.tipWhite[3])
     elseif ln.kind == "live" then
@@ -448,6 +550,9 @@ local function addBlock(tooltip, itemID, now, heading, shown, link)
       tooltip:AddLine(tip(ln.text), c[1], c[2], c[3])
     else
       tooltip:AddDoubleLine(tip(ln.left), tip(ln.right), B.tipLabel[1], B.tipLabel[2], B.tipLabel[3], B.tipWhite[1], B.tipWhite[2], B.tipWhite[3])
+    end
+    if stack and (ln.kind == "money" or ln.kind == "live") and tooltip.NumLines then
+      stack.rows[#stack.rows + 1] = { n = tooltip:NumLines(), line = lines[i], left = (columns(ln)) }
     end
   end
 end
@@ -506,9 +611,17 @@ end
 -- the same way (UI/DisenchantFrame.lua's item tooltip, which never compares on its own).
 GC.Tooltip.Carriers = {}
 
+-- The last bag, bank or mailbox stack a tooltip drew GoldCap's lines for: { tooltip, owner, source
+-- (GC.Tooltip.StackSource's), held (Shift was down at the draw), count (the stack, read once Shift
+-- is down; false for a single item), rows (each price line drawn: its line number, its one-unit
+-- line, the left text written) }. One at a time, as one tooltip is under the cursor; a new draw of
+-- the same tooltip replaces it.
+GC.Tooltip._stack = nil
+
 local function onTooltip(tooltip, data)
   local carrier = GC.Tooltip.Carriers[tooltip] == true
   if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip and not carrier then return end
+  if GC.Tooltip._stack and GC.Tooltip._stack.tooltip == tooltip then GC.Tooltip._stack = nil end
   if not (GC.db and GC.db.settings and GC.db.settings.tooltip) then return end
   -- Three ways a tooltip names its item, tried in that order. A hyperlink (or a bag item's
   -- guid) is the usual one -- but an AUCTION HOUSE item-group row, the browse list's single
@@ -552,18 +665,92 @@ local function onTooltip(tooltip, data)
   -- it is.
   local recipeID = data and type(data.id) == "number" and data.id ~= itemID and data.id or nil
   if recipeID and select(6, C_Item.GetItemInfoInstant(recipeID)) ~= CLASS_RECIPE then recipeID = nil end
+  -- An item in a bag, a bank tab or the mailbox (GC.Tooltip.StackSource): the stack is read only
+  -- while Shift is down, and a draw without it reads nothing more than it always did. A stack of
+  -- recipes prices the recipes, not what they make.
+  local stack = nil
+  local source = GC.Tooltip.StackSource(tooltip, data)
+  if source then
+    local held = shiftHeld()
+    local count = held and GC.Tooltip.StackCount(source) or nil
+    if not (held and count == nil) then
+      stack = { tooltip = tooltip, owner = tooltip.GetOwner and tooltip:GetOwner() or nil, source = source,
+        held = held, count = count, rows = {} }
+    end
+  end
   local shown = {}
   if recipeID then
-    addBlock(tooltip, recipeID, now, nil, shown)
+    addBlock(tooltip, recipeID, now, nil, shown, nil, stack)
     local name = link and link:match("|h%[(.-)%]|h") or C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
     addBlock(tooltip, itemID, now, (GC.L["Makes %s"]):format(name or ("item " .. itemID)), shown, link)
   else
-    addBlock(tooltip, itemID, now, nil, shown, link)
+    addBlock(tooltip, itemID, now, nil, shown, link, stack)
   end
+  if stack and #stack.rows > 0 then GC.Tooltip._stack = stack end
   addDisenchant(tooltip, owner, itemID)
+end
+
+-- Shift pressed or let go (MODIFIER_STATE_CHANGED) while a bag, bank or mailbox stack's tooltip is
+-- up: its price lines are written again in place, for the whole stack or for one, and the tooltip
+-- sized to them. In place, because drawing the tooltip again from here would run the game's item comparison
+-- inside GoldCap's code, and C_TooltipComparison.CompareItem is protected in both games: with Shift
+-- held that is a blocked action. A bag slot draws itself again every 0.2 s anyway (its UpdateTooltip,
+-- ContainerFrame.lua); a bank slot has no UpdateTooltip in either game (BankFrame.lua,
+-- BankFrameTemplates.lua) and keeps what it drew until the cursor leaves. Nothing is written over
+-- a tooltip that has moved on: another owner, hidden, or a line that no longer holds what GoldCap
+-- wrote (the game drew it again, and that draw already followed the key).
+local STACK_KEYS = { LSHIFT = true, RSHIFT = true }
+
+function GC.Tooltip.OnModifier(key)
+  local s = GC.Tooltip._stack
+  if not (s and STACK_KEYS[key]) then return end
+  local tooltip = s.tooltip
+  if not (tooltip.IsShown and tooltip:IsShown()) or (tooltip.GetOwner and tooltip:GetOwner() ~= s.owner) then
+    GC.Tooltip._stack = nil
+    return
+  end
+  local held = shiftHeld()
+  if held == s.held then return end
+  if s.count == nil then s.count = GC.Tooltip.StackCount(s.source) or false end
+  if not s.count then
+    s.held = held
+    return
+  end
+  if not (tooltip.GetLeftLine and tooltip.GetRightLine and tooltip.NumLines) then return end
+  local ok, plan = pcall(function()
+    local out = {}
+    for i, r in ipairs(s.rows) do
+      if r.n > tooltip:NumLines() then return nil end
+      local left, right = tooltip:GetLeftLine(r.n), tooltip:GetRightLine(r.n)
+      if not (left and right and left:GetText() == r.left) then return nil end
+      local ln = held and GC.Tooltip.ForStack({ r.line }, s.count)[1] or r.line
+      local l, rt = columns(ln)
+      out[i] = { left = left, right = right, l = l, r = rt }
+    end
+    return out
+  end)
+  if not (ok and plan) then
+    GC.Tooltip._stack = nil
+    return
+  end
+  for i, p in ipairs(plan) do
+    p.left:SetText(p.l)
+    p.right:SetText(p.r)
+    s.rows[i].left = p.l
+  end
+  s.held = held
+  tooltip:Show()
 end
 
 -- Guarded so the file also loads under busted (no WoW globals there)
 if TooltipDataProcessor and Enum and Enum.TooltipDataType then
   TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, onTooltip)
+  -- The event is in both games' API (KeyBindingsDocumentation.lua); registered through pcall all the
+  -- same, as an unknown event would stop the file.
+  if type(CreateFrame) == "function" then
+    local keys = CreateFrame("Frame")
+    if pcall(keys.RegisterEvent, keys, "MODIFIER_STATE_CHANGED") then
+      keys:SetScript("OnEvent", function(_, _, key) GC.Tooltip.OnModifier(key) end)
+    end
+  end
 end

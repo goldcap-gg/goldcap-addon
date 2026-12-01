@@ -18,6 +18,33 @@ end
 -- Forever bids only on a lot its current item results hold (GC.Sniper._bidNeedsItsSearch): the
 -- window armed on a lot keeps the search, and a lot pushed out all the same is searched again.
 GC.Sniper._bidNeedsItsSearch = true
+-- Nothing on Forever measures an item's price trend (GCF1 carries no trend; GC.Data.GetItemValue
+-- reads one only from retail's region data), so the board leaves the TREND column out. SELLS takes
+-- its place: units a day and how many lots sell (GC.Sniper._SellsCell).
+GC.Sniper._noColumns = { trend = true }
+-- The buy window's line under the name in the plain face (UI/SniperInspector.lua's Build): the gear
+-- line "Plate Feet · item level 52 · requires 47" holds one line there, where the caps face ran it
+-- onto a second (owner, 2026-12-01).
+if GC.SniperInspector then GC.SniperInspector._plainKind = true end
+
+-- The ITEMS board's rows say one thing under the name, all alike: the item's kind, its item level
+-- and how many of its version are up (Core/DealWeek.lua's UnderName), then its collection mark. How
+-- many are up leaves the name ("x1 of 6"), and how often a lot sells is the SELLS column's. Every
+-- other row keeps its line.
+function GC.Sniper._UpInNotes(deal)
+  return GC.Sniper._Board() == "items" and type(deal) == "table" and not deal.pinPlaceholder
+end
+
+-- `bare`: the short form GC.Sniper._FitRowName falls back to when the name and the whole line take
+-- more than two lines (the buy window open narrows the list): the item level and how many are up,
+-- without the kind (owner's screenshot, 2026-12-01: no line at all under any row).
+local baseNotes = GC.Sniper._RowNotes
+function GC.Sniper._RowNotes(deal, bare)
+  if not (deal and deal.itemID and GC.Sniper._UpInNotes(deal)) then return baseNotes(deal, bare) end
+  local info = C_Item and C_Item.GetItemInfo and GC.DealWeek.Info(C_Item.GetItemInfo(deal.itemID)) or nil
+  if bare and info then info = { level = info.level } end
+  return GC.Sniper._UnderName(GC.DealWeek.UnderName(info, deal.avail or deal.qty), deal.itemID)
+end
 
 -- A gear row priced for one version of the piece (GC.ForeverDeals._LiveRow's "Under market" row:
 -- `version` is the bonus key of the lots it was measured against) is named, shown and linked as

@@ -83,15 +83,31 @@ describe("Forever gear loop wiring", function()
     }
     GC.Sniper = {
       _named = {},
+      -- A browse by the item's name stands a minute (UI/SniperFrame.lua's LIM.NAMED_TTL_SECONDS).
+      _NamedEntry = function(itemID)
+        local named = GC.Sniper._named[itemID]
+        if not named or clock - named.at > 60 then return nil end
+        return named.entry
+      end,
+      _NamedFresh = function(itemID)
+        local named = GC.Sniper._named[itemID]
+        return named ~= nil and clock - named.at <= 60
+      end,
       _slotTurn = "pass",
       _drillQueue = { Depth = function() return state.drills or 0 end, Urgent = function() return state.urgent == true end },
       _bookPass = { IsPaging = function() return state.passPaging end,
         PendingStart = function() return state.passPending end },
-      _AutoOnItems = function() return state.auto end,
+      -- The buy window pauses Auto ("dialog"): the loop asks past it to tell it from any other hold.
+      _AutoOnItems = function(windowAside)
+        if state.window and not windowAside then return false end
+        return state.auto
+      end,
       _KeysOutstanding = function() return state.keys end,
       _BrowseOwned = function() return state.owned end,
       _NamingBusy = function() return state.naming end,
-      IsPurchaseQuiet = function() return state.quiet end,
+      IsPurchaseQuiet = function() return state.quiet or state.window == true end,
+      -- The window's own search, or a purchase, under way.
+      _QuietZoneOpen = function() return state.zone == true end,
       _IsOrphanAnswer = function() return false end,
       _CheckNow = function(deal) checked[#checked + 1] = deal; return true end,
       OnForeverFold = function() state.repaints = (state.repaints or 0) + 1 end,
@@ -103,7 +119,11 @@ describe("Forever gear loop wiring", function()
       _GearBrowse = function() return false end,
     }
     S = GC.Sniper
-    S.OnThrottleReady = function() return turn() end
+    -- The arbiter: the gear loop's page while the buy window holds it, ahead of its purchase hold.
+    S.OnThrottleReady = function()
+      if S._GearWindowPage() then return true end
+      return turn()
+    end
     helper.loadModule("UI/DealSound.lua", GC)
     helper.loadModule("UI/SniperGearLoop_Camelot.lua", GC)
     state.onEvent(nil, "AUCTION_HOUSE_SHOW")
@@ -304,6 +324,156 @@ describe("Forever gear loop wiring", function()
     end)
   end)
 
+  -- Stuvi (Discord, 2026-11-30): viewing an item sent ITEMS back to Weapons. The window holds the
+  -- class being read, and its next page continues the list once the window closes.
+  describe("the buy window", function()
+    local function isMore(query) return query == "more" end
+    -- Weapons asked and answered twice, the list not yet whole.
+    local function midClass()
+      advance(2.25)
+      answer({ row(1, 5, 0, 10, 1) }, false, true)
+      assert.is_true(turn())
+      assert.equal("more", sent[2])
+      answer({ row(2, 5, 0, 10, 1) })
+    end
+
+    it("holds the class while a purchase is under way, and the next page continues it after", function()
+      midClass()
+      state.window, state.zone = true, true
+      advance(0.25)
+      advance(10)
+      assert.is_false(S.OnThrottleReady())
+      assert.equal(2, #sent)                     -- nothing asked while the purchase is out
+      assert.equal(1, S._gear.classAt)
+      assert.is_false(S._GearWindowPaging())
+      state.window, state.zone = false, false
+      advance(1)
+      assert.equal(3, #sent)
+      assert.is_true(isMore(sent[3]))            -- the same list goes on, not weapons from the start
+      assert.is_true(answer({ row(3, 5, 0, 10, 1) }, true))
+      advance(0.75)
+      assert.equal(4, classOf(sent[4]))          -- then armor, as before
+    end)
+
+    it("reads the class on a page at a time while it is up, and leaves the next class and the Checks for after", function()
+      midClass()
+      state.window = true
+      advance(1)
+      assert.is_true(isMore(sent[3]))            -- the window's page
+      assert.is_true(S._GearWindowPaging())      -- DEALS' readout reads it as at work
+      answer({ row(3021, 20, 0, 2200, 1) })      -- a find, under the vendor price
+      assert.is_not_nil(GC.ForeverDeals.LiveRow(3021))
+      advance(1)
+      assert.is_true(isMore(sent[4]))            -- the next page, not the find's Check
+      assert.equal(0, #checked)
+      answer({}, true)                           -- weapons read whole
+      advance(5)
+      assert.equal(4, #sent)                     -- armor waits for the window
+      assert.equal(0, #checked)
+      state.window = false
+      advance(0.75)                              -- the find's Check goes, then armor
+      assert.equal(3021, checked[1] and checked[1].itemID)
+      advance(0.75)
+      assert.equal(4, classOf(sent[#sent]))
+    end)
+
+    it("takes the client's own refresh after a purchase as no page", function()
+      midClass()
+      state.window, state.zone = true, true
+      advance(0.25)
+      assert.is_true(S._GearBrowse())            -- AUCTION_HOUSE_BROWSE_RESULTS_UPDATED, nothing asked
+      state.window, state.zone = false, false
+      advance(1)
+      assert.equal(3, #sent)
+      assert.is_true(isMore(sent[3]))
+      assert.is_false(turn())                    -- one page out, no second one behind it
+      assert.equal(3, #sent)
+    end)
+
+    it("keeps the page on the wire when it opens: its answer is the class's", function()
+      advance(2.25)
+      state.window = true
+      advance(0.25)
+      assert.is_true(answer({ row(3021, 20, 0, 2200, 1) }, false, true))
+      assert.is_not_nil(GC.ForeverDeals.LiveRow(3021))
+      state.window = false
+      advance(1)                                 -- the find's Check goes first
+      assert.equal(3021, checked[1] and checked[1].itemID)
+      turn()
+      assert.is_true(isMore(sent[2]))            -- then the class's next page
+    end)
+
+    it("still ends the round for anybody's browse sent while it is up", function()
+      midClass()
+      state.window = true
+      advance(0.25)
+      C_AuctionHouse.SendBrowseQuery({ searchString = "Carving Knife" }) -- a Check's browse by name
+      state.window = false
+      advance(2.25)
+      assert.equal(2, classOf(sent[#sent]))
+      assert.equal("", sent[#sent].searchString)
+    end)
+
+    it("reads on for as long as it stays up while the pages keep coming", function()
+      midClass()
+      state.window = true
+      for i = 1, 70 do
+        advance(1)
+        if sent[#sent] == "more" and S._gear.outAt then answer({ row(100 + i, 5, 0, 10, 1) }) end
+      end
+      assert.equal(1, S._gear.classAt)           -- still weapons, never given up
+      assert.is_true(#sent > 60)
+      for i = 3, #sent do assert.is_true(isMore(sent[i])) end
+    end)
+
+    it("ends the round once it has been up a minute, as any hold did", function()
+      midClass()
+      state.window, state.zone = true, true -- a purchase under way: no page goes
+      advance(0.25)
+      advance(61)
+      state.window, state.zone = false, false
+      advance(2.25)
+      assert.equal(2, classOf(sent[#sent]))
+    end)
+
+    it("is only waited out while it is all that holds the loop", function()
+      midClass()
+      state.window = true
+      state.scanBusy = true
+      advance(0.25)
+      state.window, state.scanBusy = false, false
+      advance(2.25)
+      assert.equal(2, classOf(sent[#sent]))
+    end)
+
+    it("starts the round over when the first page after it is not answered in five seconds", function()
+      midClass()
+      state.window, state.zone = true, true -- a purchase under way: no page goes
+      advance(0.25)
+      assert.equal(2, #sent)
+      state.window, state.zone = false, false
+      advance(1)
+      assert.is_true(isMore(sent[3]))
+      advance(5.5)
+      advance(2.25)
+      assert.equal(2, classOf(sent[#sent]))
+    end)
+
+    it("does not put the lot just bought back on the board at the round's end", function()
+      advance(2.25)
+      answer({ row(3021, 20, 0, 2200, 1) }, true, true) -- weapons read whole
+      assert.is_not_nil(GC.ForeverDeals.LiveRow(3021))
+      state.window = true
+      advance(0.25)
+      GC.ForeverDeals.Bought(3021, 1)
+      state.window = false
+      advance(0.75)
+      assert.equal(4, classOf(sent[#sent]))             -- the round goes on with armor
+      answer({}, true, true)                            -- and ends
+      assert.is_nil(GC.ForeverDeals.LiveRow(3021))
+    end)
+  end)
+
   it("anybody else's browse ends the round: the list is theirs", function()
     advance(2.25)
     answer({ row(1, 5, 0, 10, 1) }, false, true)
@@ -339,6 +509,34 @@ describe("Forever gear loop wiring", function()
     assert.equal("sent", S._SendNaming(3021)) -- between two classes
   end)
 
+  it("keeps the keys it read for an item while the board shows its row, past a minute", function()
+    vendor[3021] = 2200
+    advance(2.25)
+    answer({ row(3021, 20, 14315, 900, 1) }, false, true)   -- a find, under the vendor price
+    assert.is_not_nil(GC.ForeverDeals.LiveRow(3021))
+    advance(90)
+    -- The buy window's Check of the row searches the key read, with no browse by the item's name.
+    assert.is_true(S._NamedFresh(3021))
+    local key = GC.KeyPoll.VariantKeyFor(S._NamedEntry(3021), 0)
+    assert.equal(14315, key.itemSuffix)
+    -- A browse by name's own answer stands its minute, as before.
+    S._named[4000] = { at = clock, entry = { itemID = 4000, variants = {} } }
+    advance(61)
+    assert.is_false(S._NamedFresh(4000))
+    assert.is_nil(S._NamedEntry(4000))
+  end)
+
+  it("lets the keys go with the row", function()
+    vendor[3021] = 2200
+    advance(2.25)
+    answer({ row(3021, 20, 14315, 900, 1) }, false, true)
+    GC.ForeverDeals.LiveKeep({})                         -- the round's end saw it no more
+    assert.is_nil(GC.ForeverDeals.LiveRow(3021))
+    advance(61)
+    assert.is_false(S._NamedFresh(3021))
+    assert.is_nil(S._NamedEntry(3021))
+  end)
+
   it("names every key of an item the board already shows, once its class is read whole", function()
     vendor[2140] = 300
     state.fold.items[2140] = "250,1,250,;0x1|0,0,1" -- the scan's row: 250 under a vendor's 300
@@ -350,6 +548,9 @@ describe("Forever gear loop wiring", function()
     answer({ row(2140, 11, 14300, 350, 13) }, true)
     local key = GC.KeyPoll.VariantKeyFor(S._named[2140].entry, 0)
     assert.equal(14300, key.itemSuffix)
+    advance(90)                                         -- and they stand while the scan's row does
+    assert.is_true(S._NamedFresh(2140))
+    assert.equal(14300, GC.KeyPoll.VariantKeyFor(S._NamedEntry(2140), 0).itemSuffix)
   end)
 
   it("a round held between its classes waits, and is not started over for a short hold", function()

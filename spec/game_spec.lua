@@ -120,6 +120,90 @@ describe("Realm name", function()
   end)
 end)
 
+-- A player's client answered the realm with his surname (2026-11-30, US): his rows went out as
+-- "Kertain-Calyon", realmByServer["6928"] kept "Calyon" after GetRealmName() was back to "", and
+-- goldcap.gg named his server "Calyon" for everyone on it.
+describe("Realm name: the character's surname is never one", function()
+  local GC
+  local GUID = "Player-6928-008DC0DF"
+
+  before_each(function()
+    GC = helper.loadModule("Core/Game.lua")
+  end)
+
+  -- `surname` false: the client names no surname (retail, or not yet answering).
+  local function api(o)
+    return {
+      GetRealmName = function() return o.live end,
+      GetNormalizedRealmName = function() return o.normalized end,
+      UnitGUID = function() return o.guid or GUID end,
+      UnitName = function()
+        if o.first == false then return nil end
+        if o.surname == false then return o.first or "Kertain" end
+        return o.first or "Kertain", o.surname or "Calyon"
+      end,
+      db = function() return o.db end,
+    }
+  end
+
+  it("refuses the live answer and remembers nothing", function()
+    local db = {}
+    assert.is_nil(GC.Game.RealmName(api({ live = "Calyon", db = db })))
+    assert.is_nil(db.realmByServer)
+  end)
+
+  it("forgets the surname remembered for this server, and a former name that was one", function()
+    local db = { realmByServer = { ["6928"] = "Calyon", ["7000"] = "CAMWOW US2 Realm 11 RP" },
+      realmWasByServer = { ["6928"] = "Calyon" } }
+    assert.is_nil(GC.Game.RealmName(api({ live = "", db = db })))
+    assert.same({ ["7000"] = "CAMWOW US2 Realm 11 RP" }, db.realmByServer)
+    assert.same({}, db.realmWasByServer)
+  end)
+
+  it("reads the surname from the saved key while the client gives none", function()
+    local db = { realmByServer = { ["6928"] = "Calyon" }, charKeyByGuid = { [GUID] = "Kertain Calyon-6928" } }
+    assert.is_nil(GC.Game.RealmName(api({ live = "", first = false, db = db })))
+    assert.same({}, db.realmByServer)
+  end)
+
+  it("takes the surname from a first value that holds the full name", function()
+    local db = {}
+    assert.is_nil(GC.Game.RealmName(api({ live = "Calyon", first = "Kertain Calyon", surname = false, db = db })))
+    assert.is_nil(db.realmByServer)
+  end)
+
+  it("reads no realm from rows keyed with the surname, and walks the save once a session", function()
+    local db = { ledger = { { char = "Kertain-Calyon" }, { char = "Kertain-Calyon" } } }
+    assert.is_nil(GC.Game.RealmName(api({ live = "", db = db })))
+    assert.is_true(GC.Game._historyMissed["6928"])
+    assert.is_nil(db.realmByServer)
+  end)
+
+  it("still finds the realm the other rows name beside the surname's", function()
+    local db = { ledger = { { char = "Kertain-Calyon" }, { char = "Kertain-CAMWOW US2 Realm 11 RP" } } }
+    assert.equal("CAMWOW US2 Realm 11 RP", GC.Game.RealmName(api({ live = "", db = db })))
+    assert.equal("CAMWOW US2 Realm 11 RP", db.realmByServer["6928"])
+  end)
+
+  it("keeps a real realm the client names, and a remembered one", function()
+    local db = {}
+    assert.equal("CAMWOW US2 Realm 11 RP", GC.Game.RealmName(api({ live = "CAMWOW US2 Realm 11 RP", db = db })))
+    assert.equal("CAMWOW US2 Realm 11 RP", GC.Game.RealmName(api({ live = "", db = db })))
+  end)
+
+  it("refuses the surname as the normalized realm too", function()
+    assert.is_nil(GC.Game.NormalizedRealmName(api({ live = "", normalized = "Calyon", db = {} })))
+    assert.equal("CAMWOWUS2Realm11RP",
+      GC.Game.NormalizedRealmName(api({ live = "", normalized = "CAMWOWUS2Realm11RP", db = {} })))
+  end)
+
+  it("leaves retail alone: the player has no second name there", function()
+    local db = {}
+    assert.equal("Calyon", GC.Game.RealmName(api({ live = "Calyon", surname = false, db = db })))
+    assert.equal("Calyon", db.realmByServer["6928"])
+  end)
+end)
+
 -- The owner's Shellfish (2026-11-22): 12 sold on 21.11 while the realm was unnamed consumed
 -- nothing, and the activity keyed "eu\1Meolys-\1..." made Acquisitions refuse every sale after.
 describe("Realm repair, scope keys and the sales it left open", function()
