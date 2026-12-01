@@ -2229,4 +2229,6 @@ GC.Locales.zhTW = {
   ["Only your %s stops this buy. Raise the amount to buy past it."] = "只有你的「%s」擋下了這次購買。提高數量即可超出它購買。",
   ["Past your limit. Click %s to buy."] = "已超出你的上限。點擊「%s」購買。",
   ["Set the amount to every unit up to %s: %s."] = "數量設為 %s 及以下的全部：%s。",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "買完後下一個掛單是 %s。比它便宜 1 銅掛出，這 %d 個可賺 %s。",
 }

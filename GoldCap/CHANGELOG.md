@@ -15,9 +15,10 @@
 - DEALS lets you buy past your limits when you choose to: raise the amount with + or type it, past
   "your limit" or past your Max wallet per buy %, up to what your gold pays for. The buy window
   warns you how many units are past your limit and at what price, what share of your gold the buy
-  spends, and what it makes at the AH value, and the button reads "Buy anyway". A single item past
-  your wallet share warns on the first click and buys on Confirm. The DEALS key and the mouse wheel
-  never buy past your limits, and the next Check or closing the window goes back to them.
+  spends, what it makes at the AH value and what it makes posted a copper under the next listing it
+  leaves, and the button reads "Buy anyway". A single item past your wallet share warns on the
+  first click and buys on Confirm. The DEALS key and the mouse wheel never buy past your limits,
+  and the next Check or closing the window goes back to them.
 - Click a price in the buy window's CHEAPEST LISTINGS to set the amount to every unit up to that
   price, past "your limit" too. Buy (or Buy anyway) still makes the purchase.
 - WoW: Forever: HERO can spend part of your gold. The percent beside "Best for my gold" sets how

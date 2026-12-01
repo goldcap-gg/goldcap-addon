@@ -2413,4 +2413,6 @@ GC.Locales.ruRU = {
     "Эту покупку останавливает только настройка «%s». Увеличьте количество, чтобы купить сверх неё.",
   ["Past your limit. Click %s to buy."] = "Сверх вашего лимита. Нажмите «%s», чтобы купить.",
   ["Set the amount to every unit up to %s: %s."] = "Поставить количество: всё до %s, %s шт.",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "После покупки следующий лот по %s. Если выставить на медяк дешевле, эти %d принесут %s.",
 }

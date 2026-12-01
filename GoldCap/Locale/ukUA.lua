@@ -2416,4 +2416,6 @@ GC.Locales.ukUA = {
     "Цю покупку зупиняє лише налаштування «%s». Збільште кількість, щоб купити понад нього.",
   ["Past your limit. Click %s to buy."] = "Понад ваш ліміт. Натисніть «%s», щоб купити.",
   ["Set the amount to every unit up to %s: %s."] = "Поставити кількість: усе до %s, %s шт.",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "Після покупки наступний лот по %s. Якщо виставити на мідяк дешевше, ці %d принесуть %s.",
 }

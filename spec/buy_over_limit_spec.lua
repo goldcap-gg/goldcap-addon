@@ -92,7 +92,25 @@ describe("Buy past the player's limits", function()
       local d = BOL.Mark({ entryTotal = 13400, deposit = 0 }, { quantity = 6, under = 5, levels = WRIT,
         gold = 1000000, budget = 250000, share = 0.25, ahValue = 3500 })
       assert.equal("1 past your limit, the dearest at " .. GC.Util.FormatMoney(2500) .. ". Sold at the AH value of "
-        .. GC.Util.FormatMoney(3500) .. ", the 6 make +" .. GC.Util.FormatMoney(d.over.profit) .. ".", BOL.Text(d.over))
+        .. GC.Util.FormatMoney(3500) .. ", the 6 make +" .. GC.Util.FormatMoney(d.over.profit) .. ". After this buy the"
+        .. " next listing is " .. GC.Util.FormatMoney(3000) .. ". Posted a copper under it, the 6 make +"
+        .. GC.Util.FormatMoney(d.over.afterProfit) .. ".", BOL.Text(d.over))
+    end)
+
+    -- The owner's Turtle Meat on WoW: Forever, 01.12: 1s25c x5 and 1s99c x33 under the limit of
+    -- 2s8c, then 2s30c x2, 2s65c x23, 2s67c x69. 40 bought clear the way to 2s65c.
+    it("names the listing the buy leaves first in line, and what a post a copper under it makes", function()
+      local turtle = { { unitPrice = 125, quantity = 5 }, { unitPrice = 199, quantity = 33 },
+        { unitPrice = 230, quantity = 2 }, { unitPrice = 265, quantity = 23 }, { unitPrice = 267, quantity = 69 } }
+      assert.equal(265, BOL.After(turtle, 40))
+      assert.equal(230, BOL.After(turtle, 38))       -- the 2s30c lots are still up
+      assert.equal(230, BOL.After(turtle, 39))       -- one of them is
+      assert.is_nil(BOL.After(turtle, 132))          -- the whole book
+      local d = BOL.Mark({ entryTotal = 7652, deposit = 696 }, { quantity = 40, under = 38, levels = turtle,
+        gold = 2272779, budget = 454555, share = 0.2, ahValue = 245 })
+      assert.equal(265, d.over.after)
+      assert.equal(1684, d.over.afterProfit)         -- 40 at 2s64c, less the 5% cut, the cost and the deposit
+      assert.equal(962, d.over.profit)               -- the window's own figure at the AH value
     end)
 
     it("says what share of the gold the buy spends against the player's limit", function()

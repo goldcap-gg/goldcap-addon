@@ -36,6 +36,23 @@ function BOL.Dearest(levels, quantity)
   return nil
 end
 
+-- The price of the next listing a buy of `quantity` leaves on `levels`, cheapest first: the first
+-- level with units left after it. nil when the buy takes the whole book.
+function BOL.After(levels, quantity)
+  if type(levels) ~= "table" or not positive(quantity) then return nil end
+  local sorted = {}
+  for _, level in ipairs(levels) do
+    if positive(level.unitPrice) and positive(level.quantity) then sorted[#sorted + 1] = level end
+  end
+  table.sort(sorted, function(a, b) return a.unitPrice < b.unitPrice end)
+  local left = quantity
+  for _, level in ipairs(sorted) do
+    if left < level.quantity then return level.unitPrice end
+    left = left - level.quantity
+  end
+  return nil
+end
+
 -- The most units "+" and a typed amount may reach: every unit listed, cheapest first, that `gold`
 -- pays for (GC.Caps.DecideCommodity with no price and no per-buy limit). 0 for none.
 function BOL.Top(levels, gold)
@@ -88,14 +105,22 @@ function BOL.Mark(decision, f)
   local units = math.max(0, f.quantity - (f.under or 0))
   local walletPast = type(f.budget) == "number" and decision.entryTotal > f.budget
   if units == 0 and not walletPast then return nil end
+  local cost = decision.entryTotal + (decision.deposit or 0)
   local profit
   if positive(f.ahValue) then
-    profit = GC.DealCard.AtPrice(f.quantity, decision.entryTotal + (decision.deposit or 0), f.ahValue)
+    profit = GC.DealCard.AtPrice(f.quantity, cost, f.ahValue)
   end
+  -- The listing the buy leaves first in line, and what the units make posted a copper under it: a
+  -- buy past "your limit" is often made to clear the cheap lots before a repost (dustin, Discord
+  -- 30.11; owner 01.12). Said beside the AH value, which stays the figure the window counts on, and
+  -- only where there is one: a buy for a vendor is not reposted.
+  local after = positive(f.ahValue) and BOL.After(f.levels, f.quantity) or nil
+  local afterProfit = after and after > 1 and GC.DealCard.AtPrice(f.quantity, cost, after - 1) or nil
   decision.over = {
     quantity = f.quantity, units = units, dearest = units > 0 and BOL.Dearest(f.levels, f.quantity) or nil,
     spend = decision.entryTotal, gold = f.gold, walletPast = walletPast, share = f.share,
     ahValue = f.ahValue, profit = profit, lot = f.lot or nil,
+    after = afterProfit and after or nil, afterProfit = afterProfit,
   }
   return decision
 end
@@ -114,6 +139,10 @@ function BOL.Text(over)
   if positive(over.ahValue) and type(over.profit) == "number" then
     lines[#lines + 1] = (GC.L["Sold at the AH value of %s, the %d make %s."]):format(
       money(over.ahValue), over.quantity, (over.profit >= 0 and "+" or "") .. money(over.profit))
+  end
+  if positive(over.after) and type(over.afterProfit) == "number" then
+    lines[#lines + 1] = (GC.L["After this buy the next listing is %s. Posted a copper under it, the %d make %s."])
+      :format(money(over.after), over.quantity, (over.afterProfit >= 0 and "+" or "") .. money(over.afterProfit))
   end
   return table.concat(lines, " ")
 end

@@ -2228,4 +2228,6 @@ GC.Locales.zhCN = {
   ["Only your %s stops this buy. Raise the amount to buy past it."] = "只有你的“%s”拦下了这次购买。提高数量即可超出它购买。",
   ["Past your limit. Click %s to buy."] = "已超出你的上限。点击“%s”购买。",
   ["Set the amount to every unit up to %s: %s."] = "数量设为 %s 及以下的全部：%s。",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "买完后下一个挂单是 %s。比它便宜 1 铜挂出，这 %d 个可赚 %s。",
 }

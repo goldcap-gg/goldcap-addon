@@ -2342,4 +2342,6 @@ GC.Locales.ptBR = {
     "Só a sua configuração %s impede esta compra. Aumente a quantidade para comprar além dela.",
   ["Past your limit. Click %s to buy."] = "Acima do seu limite. Clique em %s para comprar.",
   ["Set the amount to every unit up to %s: %s."] = "Definir a quantidade como todas as unidades até %s: %s.",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "Depois desta compra, o próximo anúncio fica a %s. Anunciadas um cobre abaixo, as %d rendem %s.",
 }

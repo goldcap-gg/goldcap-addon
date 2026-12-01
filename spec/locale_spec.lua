@@ -689,6 +689,7 @@ describe("locale layer", function()
       "Only your %s stops this buy. Raise the amount to buy past it.",
       "Past your limit. Click %s to buy.",
       "Set the amount to every unit up to %s: %s.",
+      "After this buy the next listing is %s. Posted a copper under it, the %d make %s.",
     }
     for _, code in ipairs(helper.localeCodes()) do
       local loc = helper.loadModule("Locale/Core.lua")

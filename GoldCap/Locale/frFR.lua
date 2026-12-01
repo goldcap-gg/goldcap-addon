@@ -2354,4 +2354,6 @@ GC.Locales.frFR = {
   ["Past your limit. Click %s to buy."] = "Au-delà de votre limite. Cliquez sur %s pour acheter.",
   ["Set the amount to every unit up to %s: %s."] =
     "Régler la quantité sur toutes les unités jusqu'à %s : %s.",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "Après cet achat, l'annonce suivante est à %s. Mises en vente un cuivre en dessous, les %d rapportent %s.",
 }

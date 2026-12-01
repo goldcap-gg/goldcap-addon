@@ -2345,4 +2345,6 @@ GC.Locales.itIT = {
     "Solo la tua impostazione %s ferma questo acquisto. Aumenta la quantità per comprare oltre.",
   ["Past your limit. Click %s to buy."] = "Oltre il tuo limite. Clicca %s per comprare.",
   ["Set the amount to every unit up to %s: %s."] = "Imposta la quantità su tutte le unità fino a %s: %s.",
+  ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
+    "Dopo questo acquisto la prossima inserzione è a %s. Messe in vendita un rame sotto, le %d rendono %s.",
 }
