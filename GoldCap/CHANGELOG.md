@@ -10,6 +10,8 @@
   you spent elsewhere.
 - Click ITEM at the top of DEALS to put the newest rows first, and again for the usual order. DEALS
   remembers it for your next visit.
+- When a lot is gone by the time you buy it, the buy window says the auction house's error at once,
+  and the DEALS keys for the next deal, the previous deal and hiding a deal work on it as Cancel does.
 - WoW: Forever: HERO can spend part of your gold. The percent beside "Best for my gold" sets how
   much of the gold you carry its pick may use: 100%, 50%, 20% or 10%. The strongest piece for each
   slot is still shown, and the star marks GoldCap's pick within that share.

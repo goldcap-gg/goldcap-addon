@@ -7671,6 +7671,7 @@ local function scheduleBuyTimeout(row, deal, token)
         and dialog and dialog.row == row then
       dialog.primaryBtn:Disable()
       setDialogStatus(GC.L["no purchase confirmation received. Cancel and retry"])
+      GC.Sniper._MarkStuck(row, token)
     end
   end)
 end
@@ -10437,6 +10438,7 @@ function GC.Sniper.OnAuctionHouseError(errorCode)
       if dialog and dialog.row == row then
         dialog.cancelBtn:Enable()
         setDialogStatus(text, 1, 0.3, 0.3)
+        GC.Sniper._MarkStuck(row, row.purchaseToken)
       end
     elseif row.purchaseStage == "buying" and not pending.priceReceived then
       -- Load-bearing round (M-2): a code a purchase shares with a post or a search, landing while
@@ -10452,6 +10454,15 @@ function GC.Sniper.OnAuctionHouseError(errorCode)
       end
       resolvePurchase(row, false, text)
     end
+  end
+
+  -- An item auction's bid (PlaceBid) in the buy window: no purchase slot and no quote, so nothing
+  -- above settles it, and its completion may still land. The window says the error at once instead
+  -- of waiting out its timeout, and leaves Cancel (and the keys) as the way out; nothing is resolved.
+  local open = dialog and dialog.row
+  if open and open.purchaseStage == "buying" and open.purchaseDeal and not open.purchaseDeal.isCommodity then
+    setDialogStatus(text, 1, 0.3, 0.3)
+    GC.Sniper._MarkStuck(open, open.purchaseToken)
   end
 
   -- Every live Check waiting on a search result, retired exactly as its own timeout retires
@@ -10649,6 +10660,7 @@ local function planDialogPrimaryClick()
         if not (dialog and dialog.row == row) then return end
         dialog.cancelBtn:Enable()
         setDialogStatus(GC.L["no confirmation from the server. The buy may still have gone through, check your mail. Closing this will not undo it."], 1, 0.82, 0)
+        GC.Sniper._MarkStuck(row, confirmedToken)
       end)
       -- Far beyond any real server round trip, so a genuine terminal event always lands first --
       -- see GC.Sniper._ReleaseStrandedConfirmed and LIM.STRANDED_RELEASE_SECONDS.
@@ -11972,23 +11984,7 @@ local function createDialog()
   -- still passes "Cancel"/"Close" and dialog.cancelBtn.label reads back exactly that.
   cancelBtn:SetUppercase(true)
   cancelBtn:SetLabel(GC.L["Cancel"])
-  cancelBtn:SetScript("OnClick", function()
-    -- COMPLIANCE: CancelCommoditiesPurchase is safe to call from anywhere (unlike
-    -- Start/Confirm/PlaceBid), but a new call site only ever gets added here -- a real
-    -- hardware click -- and only when a commodity purchase session is actually open
-    -- server-side (Start has been called, Confirm has not).
-    local row = dialog.row
-    if row then
-      local stage = row.purchaseStage
-      if (stage == "buying" or stage == "confirm" or stage == "requote")
-          and row.purchaseDeal and row.purchaseDeal.isCommodity then
-        C_AuctionHouse.CancelCommoditiesPurchase()
-        local pending = commodityPurchase
-        if pending and pending.row == row then pending.cancelRequested = true end
-      end
-    end
-    dialog.close() -- OnHide below does the actual local-state reset
-  end)
+  cancelBtn:SetScript("OnClick", function() GC.Sniper._CancelDialog() end)
   d.cancelBtn = cancelBtn
 
   -- Full-width primary button, directly above Cancel: the single most-clicked control in this
@@ -12157,6 +12153,7 @@ local function openDialog(row, deal)
   -- notice, so the label must reset unconditionally regardless of what the dialog last showed.
   dialog.cancelBtn:SetLabel(GC.L["Cancel"])
   dialog.cancelBtn:Enable()
+  dialog.stuck = nil
   hideRequoteBanner()
   dialog.deal = deal
   local discovery = { status = deal.status or "WATCH", reasons = { deal.reason or "live_verification_required" } }
@@ -12438,8 +12435,44 @@ function GC.Sniper._ScrollToRow(row)
   if target ~= current then scroll:SetVerticalScroll(target) end
 end
 
+-- Cancel on the buy window (its button's OnClick, and the DEALS keys that leave the window). A
+-- commodity purchase session open server-side (Start called, Confirm not) is cancelled first:
+-- CancelCommoditiesPurchase is safe to call from anywhere (unlike Start/Confirm/PlaceBid), and it
+-- is only ever called from here, on the player's own click or key press. OnHide does the actual
+-- local-state reset.
+function GC.Sniper._CancelDialog()
+  local row = dialog.row
+  if row then
+    local stage = row.purchaseStage
+    if (stage == "buying" or stage == "confirm" or stage == "requote")
+        and row.purchaseDeal and row.purchaseDeal.isCommodity then
+      C_AuctionHouse.CancelCommoditiesPurchase()
+      local pending = commodityPurchase
+      if pending and pending.row == row then pending.cancelRequested = true end
+    end
+  end
+  dialog.close()
+end
+
+-- The buy window's purchase has stopped waiting on the player: the window has said what went
+-- wrong (an auction house error, or no answer in time) and left Cancel as the way out. `dialog.stuck`
+-- is { row, token }, set where the window says so, and holds only for that attempt of that row.
+-- The keys then do what Cancel does (Discord #bug-reports, 2026-11-30: a lot gone from the auction
+-- house left the window on "The item was not found." and the Hide key did nothing; the mouse had
+-- to click Cancel).
+function GC.Sniper._MarkStuck(row, token)
+  if dialog and dialog.row == row then dialog.stuck = { row = row, token = token } end
+end
+
+function GC.Sniper._DialogStuck()
+  local s = dialog and dialog.stuck
+  if not (s and dialog.row == s.row and s.row.purchaseToken == s.token) then return false end
+  local cancel = dialog.cancelBtn
+  return cancel ~= nil and cancel:IsEnabled() and true or false
+end
+
 -- Whether the buy window holds a purchase the server is answering: the keys leave it alone then,
--- as a click on another row does (onBuyClick).
+-- as a click on another row does (onBuyClick), unless the window has stopped waiting (_DialogStuck).
 function GC.Sniper._DialogBusy()
   local stage = dialog and dialog.row and dialog.row.purchaseStage
   return stage == "buying" or stage == "confirm" or stage == "requote" or stage == "confirming"
@@ -12454,9 +12487,9 @@ function GC.Sniper.MovePick(delta)
   if not (frame and frame:IsVisible()) or view ~= "deals" then return nil end
   local from
   if dialog and dialog:IsVisible() then
-    if GC.Sniper._DialogBusy() then return nil end
+    if GC.Sniper._DialogBusy() and not GC.Sniper._DialogStuck() then return nil end
     from = dialog.row
-    dialog.close()
+    GC.Sniper._CancelDialog()
   end
   -- The keys take the board from the cursor: the row under it lets go of its wash, its hold and
   -- its tooltip, as if the cursor had left it, and the next move starts from it.
@@ -12497,7 +12530,7 @@ function GC.Sniper.HideKey()
   if not (frame and frame:IsVisible()) or view ~= "deals" then return nil end
   local deal, at
   if dialog and dialog:IsVisible() then
-    if GC.Sniper._DialogBusy() then return nil end
+    if GC.Sniper._DialogBusy() and not GC.Sniper._DialogStuck() then return nil end
     deal = dialog.row and dialog.row.deal or dialog.deal
   end
   local list = GC.Sniper._DealRows()
@@ -12511,7 +12544,7 @@ function GC.Sniper.HideKey()
   for i, row in ipairs(list) do
     if row.deal.itemID == deal.itemID then at = i end
   end
-  if dialog and dialog:IsVisible() then dialog.close() end
+  if dialog and dialog:IsVisible() then GC.Sniper._CancelDialog() end
   -- Kept on the place, so the render inside the hide draws the pick on the deal moving up.
   GC.Sniper._pick = { itemID = deal.itemID, slot = at or (GC.Sniper._pick and GC.Sniper._pick.slot) or 1 }
   GC.Sniper._pickCursor = GC.Util.CursorMark()

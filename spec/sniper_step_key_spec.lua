@@ -328,6 +328,55 @@ describe("Sniper step key", function()
       assert.is_true(d.shown)
     end)
 
+    -- The window has given up waiting on its purchase: an auction house error over an item's bid
+    -- (Discord #bug-reports, 2026-11-30: "The item was not found." and the Hide key did nothing).
+    -- The keys do what Cancel does, as the mouse could.
+    local function givenUp(stage, commodity)
+      b.purchaseStage, b.purchaseToken = stage, 7
+      b.purchaseDeal = commodity and { itemID = 2, isCommodity = true } or { itemID = 2, auctionID = 55 }
+      local d = buyWindow({ row = b })
+      d.cancelBtn = { enabled = true }
+      function d.cancelBtn:IsEnabled() return self.enabled end
+      d.status = { SetText = function(self, text) self.text = text end, SetTextColor = function() end }
+      local f = window()
+      f.status = { SetText = function() end }
+      GC.Sniper.OnAuctionHouseError(10)
+      return d
+    end
+
+    it("leaves the buy window once an error has stopped its bid, as Cancel does", function()
+      local d = givenUp("buying")
+      assert.is_truthy(d.status.text)
+      assert.equal(c, GC.Sniper.MovePick(1))
+      assert.is_false(d.shown)
+    end)
+
+    it("hides the deal of a buy window an error has stopped", function()
+      local hidden = {}
+      GC.Sniper._ToggleHidden = function(itemID) hidden[#hidden + 1] = itemID; return true end
+      local d = givenUp("buying")
+      assert.equal(2, GC.Sniper.HideKey())
+      assert.same({ 2 }, hidden)
+      assert.is_false(d.shown)
+    end)
+
+    it("still leaves a bid alone with Cancel dark, or once the row has moved on to another attempt", function()
+      local d = givenUp("buying")
+      d.cancelBtn.enabled = false
+      assert.is_nil(GC.Sniper.HideKey())
+      assert.is_true(d.shown)
+      d.cancelBtn.enabled = true
+      b.purchaseToken = 8
+      assert.is_nil(GC.Sniper.MovePick(1))
+      assert.is_true(d.shown)
+    end)
+
+    it("marks nothing over a commodity purchase the server is still answering", function()
+      local d = givenUp("confirm", true)
+      assert.is_nil(GC.Sniper.HideKey())
+      assert.is_true(d.shown)
+    end)
+
     it("hides the picked deal and keeps the pick in its place", function()
       local hidden = {}
       GC.Sniper._ToggleHidden = function(itemID) hidden[#hidden + 1] = itemID; return true end
