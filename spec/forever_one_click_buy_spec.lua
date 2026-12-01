@@ -202,10 +202,25 @@ describe("Forever one-click buy from the DEALS list", function()
     local GC = loadSniper(true)
     local row = checkedRow(GC)
     assert.is_false(GC.Sniper._HoldsLotSearch())
-    setUpvalue(GC.Sniper._HoldsLotSearch, "hoveredRow", row)
+    setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
     assert.is_true(GC.Sniper._HoldsLotSearch())
     assert.is_true(GC.Sniper.IsPurchaseQuiet())
     clock = clock + 11 -- the answer grows old: the hold goes
+    assert.is_false(GC.Sniper._HoldsLotSearch())
+  end)
+
+  it("keeps the hold while the pointer moves on to the row's BUY button, which takes the mouse from the row", function()
+    local GC = loadSniper(true)
+    local row = checkedRow(GC)
+    local over = true
+    function row:IsShown() return true end
+    function row:IsMouseOver() return over end
+    GC.Sniper._warmRow = row                  -- the hover's (GC.Sniper._HoverPrewarm)
+    setUpvalue(GC.Sniper._PointerRow, "hoveredRow", nil)
+    assert.equal(row, GC.Sniper._PointerRow())
+    assert.is_true(GC.Sniper._HoldsLotSearch())
+    over = false                              -- the pointer has left the row and its button
+    assert.is_nil(GC.Sniper._PointerRow())
     assert.is_false(GC.Sniper._HoldsLotSearch())
   end)
 
@@ -233,7 +248,7 @@ describe("Forever one-click buy from the DEALS list", function()
     assert.equal("off", why)
     assert.is_nil(GC.Sniper._PlanRowBuy(row))
     assert.is_false(GC.Sniper._RowBuyBid(row))
-    setUpvalue(GC.Sniper._HoldsLotSearch, "hoveredRow", row)
+    setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
     assert.is_false(GC.Sniper._HoldsLotSearch())
     assert.equal(0, #bids)
   end)

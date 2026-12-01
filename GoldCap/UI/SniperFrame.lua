@@ -8342,7 +8342,9 @@ function GC.Sniper._HoverPrewarm(row)
     row = GC.Sniper._hoverOwed
     if not row or GC.Sniper._KeysOutstanding() then return false end
     GC.Sniper._hoverOwed = nil
-    if hoveredRow ~= row or not row.deal or not (row.IsVisible and row:IsVisible()) then return false end
+    if GC.Sniper._PointerRow() ~= row or not row.deal or not (row.IsVisible and row:IsVisible()) then return false end
+  elseif GC.Sniper._oneClickRows then
+    GC.Sniper._warmRow = row -- GC.Sniper._PointerRow
   end
   if not row.deal then return false end
   if maybeStartPrewarm(row.deal) then
@@ -8356,8 +8358,11 @@ function GC.Sniper._HoverPrewarm(row)
     -- (GC.Sniper._OneClick), so a hover refused for any reason -- the throttle, another Check in
     -- flight -- is owed too, and goes on the arbiter's next turn ahead of AUTO's own traffic. Not
     -- while its answer stands as the client's last search: that one is asked nothing more.
+    -- Nor one waiting on the item's name: that browse waits for AUTO's class to be read, and a turn
+    -- spent asking would claim the send for nothing.
     local warm = row.deal.prewarm
-    if not (warm and GetTime() - warm.at <= LIM.PREWARM_TTL_SECONDS and GC.Sniper._PrewarmLatest(warm)) then
+    if not (warm and GetTime() - warm.at <= LIM.PREWARM_TTL_SECONDS and GC.Sniper._PrewarmLatest(warm))
+        and not GC.Sniper._VariantsOwed(row.deal.itemID) then
       GC.Sniper._hoverOwed = row
     end
   end
@@ -9911,7 +9916,18 @@ function GC.Sniper._HoldsLotSearch()
   -- The same hold for the lot under the pointer that BUY in the list would bid on at once
   -- (GC.Sniper._OneClick): its search stays the client's last until the click, the pointer leaves
   -- or the answer grows old. A page of AUTO's gear browse still goes (GC.Sniper._GearWindowPage).
-  return hoveredRow ~= nil and GC.Sniper._OneClick(hoveredRow) ~= nil
+  local pointer = GC.Sniper._PointerRow()
+  return pointer ~= nil and GC.Sniper._OneClick(pointer) ~= nil
+end
+
+-- The row the pointer is on: the hovered one, or -- on WoW: Forever, for BUY in the list -- the row a
+-- hover last warmed while the pointer is still within it. Its BUY button takes the mouse from the row
+-- (the row's OnLeave, as GC.Sniper._RowUnderCursor says), and the click comes from there.
+function GC.Sniper._PointerRow()
+  if hoveredRow then return hoveredRow end
+  local row = GC.Sniper._warmRow
+  if row and row.IsShown and row:IsShown() and row.IsMouseOver and row:IsMouseOver() then return row end
+  return nil
 end
 
 -- Whether the lot a Buy click would bid on has left the client's item results all the same: a

@@ -576,7 +576,7 @@ describe("Caps polling", function()
       _G.C_AuctionHouse.SendSearchQuery = function(key) warmed[#warmed + 1] = key.itemID end
       local row = { deal = { itemID = 42, unitPrice = 90, stale = true },
         IsVisible = function() return true end }
-      setUpvalue(GC.Sniper._HoverPrewarm, "hoveredRow", row)
+      setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
       GC.Sniper._keysAwaiting, GC.Sniper._keysOwner, GC.Sniper._keysBatch = clock, "caps", { 1 }
       GC.Sniper._HoverPrewarm(row)
       return GC, row, warmed
@@ -592,7 +592,7 @@ describe("Caps polling", function()
 
     it("is not, once the pointer has moved on", function()
       local GC, _, warmed = hoverSetup()
-      setUpvalue(GC.Sniper._HoverPrewarm, "hoveredRow", nil)
+      setUpvalue(GC.Sniper._PointerRow, "hoveredRow", nil)
       GC.Sniper._keysAwaiting, GC.Sniper._keysOwner, GC.Sniper._keysBatch = nil, nil, nil
       GC.Sniper.OnThrottleReady()
       assert.same({}, warmed)
