@@ -1009,6 +1009,17 @@ function GC.Sniper._StepQty(d, delta)
   box.onCommit(eb)
 end
 
+-- What the board offers for `deal` while its live check is on its way, laid out by the panel as
+-- the buy it expects (UI/SniperInspector.lua): the board's quantity, cost and profit. nil when the
+-- board's last check refused it (`kept`), or the row has no figures to show.
+function GC.Sniper._BoardBuy(deal, kept)
+  if type(deal) ~= "table" or (kept and not kept.buyable) then return nil end
+  local qty, unit = tonumber(deal.qty), tonumber(deal.unitPrice)
+  if not (qty and qty >= 1 and unit and unit > 0 and type(deal.estProfit) == "number") then return nil end
+  return { quantity = qty, entryTotal = tonumber(deal.capTotal) or unit * qty, refUnit = deal.refUnit,
+    stressProfit = deal.estProfit, ceiling = deal.ceiling }
+end
+
 -- A click on a CHEAPEST LISTINGS row (UI/SniperInspector.lua): the amount set to `units`, every unit
 -- up to that row's price, committed as a typed number is, past the player's limits too.
 function GC.Sniper._SetQty(d, units)
@@ -6230,7 +6241,7 @@ local function drawVerdict(deal, decision, market)
       isPinned = function() return isPinned(deal.itemID) end,
       isHidden = function() return GC.Sniper._ItemHidden(deal.itemID) end,
       maxQty = function() return deal.isCommodity and GC.Sniper._QtyMax and GC.Sniper._QtyMax(deal) or nil end,
-      raise = function() return GC.Sniper._MayRaise(dialog.row) end })
+      raise = function() return GC.Sniper._MayRaise(dialog.row) end, board = decision.board })
   end
   if dialog.layoutBlocks then
     -- A realm lot of one item has no quantity to choose: "1 (whole lot)" was a row saying so.
@@ -12297,9 +12308,11 @@ local function openDialog(row, deal)
   dialog.stuck = nil
   hideRequoteBanner()
   dialog.deal = deal
-  local discovery = { status = deal.status or "WATCH", reasons = { deal.reason or "live_verification_required" } }
+  local discovery = { status = deal.status or "WATCH", reasons = { deal.reason or "live_verification_required" },
+    board = GC.Sniper._BoardBuy(deal, verdictFor(deal)) }
   setDialogHeader(deal, discovery)
   stampDialogFromDecision(deal, discovery)
+  if discovery.board and dialog.qtyBox then dialog.qtyBox.editBox:SetText(tostring(discovery.board.quantity)) end
   if dialog.slider then dialog.slider:Open() else dialog:Show() end
   -- Follow-up 2: a quiet close is the window's own, not the next one's. A long Reason that stopped
   -- the transcript fitting closed it for that window (layoutBlocks' fit guard) and kept the saved

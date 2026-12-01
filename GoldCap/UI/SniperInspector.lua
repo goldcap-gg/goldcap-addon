@@ -351,6 +351,16 @@ function SI.Paint(d, ctx)
   local DC = GC.DealCard
   local cv, decision, deal = ctx.cv or {}, ctx.decision or {}, ctx.deal or {}
   ctx.state = DC.State(cv.tone)
+  -- The live check is on its way for a row the board offers as a buy (GC.Sniper._BoardBuy): the
+  -- panel is laid out as that buy from the board's own figures, dimmed, so the answer changes the
+  -- figures and the button and nothing moves. Laid out as a refusal first, the panel jumped from
+  -- WATCH and the market tiles to the stepper and BUY half a second later (owner, 2026-12-01).
+  if ctx.board then
+    ctx.state, decision = "buy", ctx.board
+    ctx.decision = decision
+    ctx.figure, ctx.caption = "+" .. GC.Util.FormatMoney(decision.stressProfit or 0), nil
+    ctx.figureColor = GC.Kit.Tokens.color.text3
+  end
   local limit = decision.ceiling or decision.capUnit or deal.ceiling
   local cheapest = ctx.levels and ctx.levels[1] and ctx.levels[1].unitPrice or decision.entryUnitDisplay or deal.unitPrice
   local refusedHero = ctx.state == "refuse"
@@ -360,7 +370,7 @@ function SI.Paint(d, ctx)
     and DC.Targets(deal, { quantity = decision.quantity, levels = ctx.levels }) or nil
   if ctx.targets and ctx.targets.upside > 0 then
     ctx.figure = "~+" .. GC.Util.FormatMoney(ctx.targets.upside)
-    ctx.caption = DC.TargetSentence(ctx.targets)
+    ctx.caption = not ctx.board and DC.TargetSentence(ctx.targets) or nil
   end
   -- A buy past the player's own limits: the warning is the sentence, in amber (Core/BuyOverLimit.lua).
   local BOL = GC.BuyOverLimit
@@ -371,6 +381,7 @@ function SI.Paint(d, ctx)
     heroH = paintHero(d, ctx, refusedHero),
     ladderH = paintLadder(d, DC.Ladder(ctx.levels, limit, nil, ctx.state == "buy" and decision.quantity or nil)),
     tilesH = paintTiles(d, DC.Tiles(ctx.state, facts(ctx))),
+    figure = ctx.board and ctx.figure or nil,
   }
   -- The reason is said in the hero; the status line under it does not say it again.
   local quiet = {}
@@ -491,9 +502,17 @@ end
 --- The panel was stamped with what the board knew, and the live check is on its way: the label
 -- says so, and the figure waits for the answer (never a "-" in its place).
 function SI.Pending(d)
-  if not (d.inspect and d.inspect.ctx) then return end
-  d.inspect.pending = true
-  d.verdictAmount:Hide()
+  local inspect = d.inspect
+  if not (inspect and inspect.ctx) then return end
+  inspect.pending = true
+  -- A board buy keeps the board's figure, dimmed, where the answer's will be (SI.Paint).
+  if inspect.figure then
+    d.verdictAmount:SetText(inspect.figure)
+    colour(d.verdictAmount, GC.Kit.Tokens.color.text3)
+    d.verdictAmount:Show()
+  else
+    d.verdictAmount:Hide()
+  end
   SI.Refresh(d)
 end
 

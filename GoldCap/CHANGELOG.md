@@ -21,6 +21,8 @@
   and the next Check or closing the window goes back to them.
 - Click a price in the buy window's CHEAPEST LISTINGS to set the amount to every unit up to that
   price, past "your limit" too. Buy (or Buy anyway) still makes the purchase.
+- The buy window opens laid out as the deal the list shows while its live check runs, so it no
+  longer jumps from Watch to Buy half a second after the click.
 - WoW: Forever: HERO can spend part of your gold. The percent beside "Best for my gold" sets how
   much of the gold you carry its pick may use: 100%, 50%, 20% or 10%. The strongest piece for each
   slot is still shown, and the star marks GoldCap's pick within that share.

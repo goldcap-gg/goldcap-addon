@@ -168,6 +168,34 @@ describe("check panel inspector", function()
       assert.equal("WON'T BUY · CHECKED 19m AGO", d.verdictLabel:GetText())
     end)
 
+    -- Owner, 2026-12-01: the panel opened as a refusal (WATCH, the market tiles) and jumped to the
+    -- stepper and BUY half a second later, when the check came back SAFE.
+    it("lays a row the board offers out as its buy while the check is on its way", function()
+      local d = panel()
+      d.row = { purchaseStage = "requerying" }
+      refusal(d, { cv = { tone = "refuse" }, checkedAt = function() return nil end, levels = false,
+        deal = { itemID = 7, forever = "vendor", isCommodity = true, avail = 118, refUnit = 321 },
+        board = { quantity = 60, entryTotal = 19200, refUnit = 321, stressProfit = 60, ceiling = 320 } })
+      SI.Pending(d)
+      assert.equal("Checking...", d.verdictLabel:GetText())
+      assert.is_true(d.verdictAmount:IsShown())
+      assert.equal("+60c", d.verdictAmount:GetText())
+      local tiles = d.tilesBlock.tiles
+      assert.same({ "YOU PAY", "VENDOR PAYS" }, { tiles[1].label:GetText(), tiles[2].label:GetText() })
+      assert.is_true(d.primaryBtn:IsShown())
+      assert.is_false(d.watchBtn:IsShown())
+      assert.is_true(d.qtyBox:IsShown())
+      assert.equal("HIDE THIS ITEM", d.hideBtn.label)
+    end)
+
+    it("keeps a refusal's layout for a row the board's last check refused", function()
+      local d = panel()
+      refusal(d, { checkedAt = function() return nil end })
+      SI.Pending(d)
+      assert.is_true(d.watchBtn:IsShown())
+      assert.is_false(d.verdictAmount:IsShown())
+    end)
+
     it("keeps the panel's own button in one place whatever the verdict", function()
       local d = panel()
       refusal(d)
