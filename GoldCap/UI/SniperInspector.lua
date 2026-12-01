@@ -45,6 +45,7 @@ end
 -- Whether the amount can be set now: the stepper is up and live (refreshQtyRow enables it only for
 -- a commodity the window may still change, UI/SniperFrame.lua).
 local function picking(d)
+  if d.inspect and d.inspect.pending then return false end -- the live check is on its way
   local flags = SI._Flags(d)
   return flags ~= nil and flags.qty == true and d.qtyPlus ~= nil and d.qtyPlus:IsEnabled() and true or false
 end
@@ -219,10 +220,11 @@ local function paintHero(d, ctx, refusedHero)
   local h = sentence ~= "" and measured(head, 14) or 0
   head:SetHeight(math.max(1, h))
   -- The owner's screenshot (2026-11-21) caught the sentence cut to one line with an ellipsis: grow
-  -- the box a line at a time while the client still says it is cut, up to four lines.
+  -- the box a line at a time while the client still says it is cut, up to eight lines (Buy
+  -- anyway's warning says up to four sentences, longer in German and French).
   if sentence ~= "" and head.IsTruncated then
     local line = measured(head, 14)
-    for _ = 1, 3 do
+    for _ = 1, 7 do
       if not head:IsTruncated() then break end
       h = h + math.max(14, math.floor(line))
       head:SetHeight(h)

@@ -18,6 +18,9 @@ end
 -- Forever bids only on a lot its current item results hold (GC.Sniper._bidNeedsItsSearch): the
 -- window armed on a lot keeps the search, and a lot pushed out all the same is searched again.
 GC.Sniper._bidNeedsItsSearch = true
+-- Nothing on Forever measures an item's price trend (GCF1 carries no trend; GC.Data.GetItemValue
+-- reads one only from retail's region data), so the board leaves the TREND column out.
+GC.Sniper._noColumns = { trend = true }
 
 -- A gear row priced for one version of the piece (GC.ForeverDeals._LiveRow's "Under market" row:
 -- `version` is the bonus key of the lots it was measured against) is named, shown and linked as

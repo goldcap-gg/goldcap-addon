@@ -1010,12 +1010,15 @@ function GC.Sniper._StepQty(d, delta)
 end
 
 -- What the board offers for `deal` while its live check is on its way, laid out by the panel as
--- the buy it expects (UI/SniperInspector.lua): the board's quantity, cost and profit. nil when the
--- board's last check refused it (`kept`), or the row has no figures to show.
+-- the buy it expects (UI/SniperInspector.lua): the board's quantity, cost and profit. Only for a row
+-- whose last check the board kept as a buy (`kept`, its gold BUY): the window opens in the layout of
+-- the button the row showed, and a row it shows as Check opens as before. nil without a profit.
 function GC.Sniper._BoardBuy(deal, kept)
-  if type(deal) ~= "table" or (kept and not kept.buyable) then return nil end
+  if type(deal) ~= "table" or not (kept and kept.buyable) then return nil end
   local qty, unit = tonumber(deal.qty), tonumber(deal.unitPrice)
-  if not (qty and qty >= 1 and unit and unit > 0 and type(deal.estProfit) == "number") then return nil end
+  if not (qty and qty >= 1 and unit and unit > 0 and type(deal.estProfit) == "number" and deal.estProfit > 0) then
+    return nil
+  end
   return { quantity = qty, entryTotal = tonumber(deal.capTotal) or unit * qty, refUnit = deal.refUnit,
     stressProfit = deal.estProfit, ceiling = deal.ceiling }
 end
@@ -1347,6 +1350,9 @@ end
 
 local function computeHidden(containerWidth, panelOpen)
   local hidden = {}
+  -- A game with nothing to fill a column never draws it (GC.Sniper._noColumns, set by a TOC-selected
+  -- file): WoW: Forever has no trend source, and TREND read "-" on every row (owner, 2026-12-01).
+  for key in pairs(GC.Sniper._noColumns or {}) do hidden[key] = true end
   for i, key in ipairs(OPTIONAL_KEYS) do
     local itemWidth = containerWidth - fixedColumnBudget(hidden)
     if itemWidth < DROP_THRESHOLDS[i] then

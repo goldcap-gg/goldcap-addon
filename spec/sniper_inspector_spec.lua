@@ -186,6 +186,9 @@ describe("check panel inspector", function()
       assert.is_false(d.watchBtn:IsShown())
       assert.is_true(d.qtyBox:IsShown())
       assert.equal("HIDE THIS ITEM", d.hideBtn.label)
+      -- Nothing to pick while the check runs: a click on a listing sets no amount.
+      W.state(d.ladderBlock.rows[1].hit).scripts.OnClick(d.ladderBlock.rows[1].hit)
+      assert.same({}, acted)
     end)
 
     it("keeps a refusal's layout for a row the board's last check refused", function()

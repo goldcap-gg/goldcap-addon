@@ -474,13 +474,15 @@ describe("Sniper step key", function()
 
   it("hands the panel the board's buy while the check runs, never over a refusal the board kept", function()
     local deal = { qty = 60, unitPrice = 320, capTotal = 19200, estProfit = 60, refUnit = 321, ceiling = 320 }
+    local kept = { buyable = true }
     assert.same({ quantity = 60, entryTotal = 19200, refUnit = 321, stressProfit = 60, ceiling = 320 },
-      GC.Sniper._BoardBuy(deal))
-    assert.same(GC.Sniper._BoardBuy(deal), GC.Sniper._BoardBuy(deal, { buyable = true }))
+      GC.Sniper._BoardBuy(deal, kept))
+    assert.is_nil(GC.Sniper._BoardBuy(deal))                              -- a row the board shows as Check
     assert.is_nil(GC.Sniper._BoardBuy(deal, { buyable = false }))
-    assert.equal(640, GC.Sniper._BoardBuy({ qty = 2, unitPrice = 320, estProfit = 1 }).entryTotal)
-    assert.is_nil(GC.Sniper._BoardBuy({ qty = 2, unitPrice = 320 }))      -- no profit to show
-    assert.is_nil(GC.Sniper._BoardBuy({ kind = "header" }))
+    assert.equal(640, GC.Sniper._BoardBuy({ qty = 2, unitPrice = 320, estProfit = 1 }, kept).entryTotal)
+    assert.is_nil(GC.Sniper._BoardBuy({ qty = 2, unitPrice = 320 }, kept))                -- no profit to show
+    assert.is_nil(GC.Sniper._BoardBuy({ qty = 2, unitPrice = 320, estProfit = -5 }, kept))
+    assert.is_nil(GC.Sniper._BoardBuy({ kind = "header" }, kept))
   end)
 
   it("labels the key in the player's language", function()
