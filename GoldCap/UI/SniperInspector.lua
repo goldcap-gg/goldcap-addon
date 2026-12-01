@@ -346,6 +346,14 @@ local function paintTiles(d, tiles)
       value:SetPoint("BOTTOMLEFT", inset, T.pad.xs + 2)
       value:SetPoint("RIGHT", -inset, 0)
       value:SetText(stat.value)
+      -- Never cut (owner's rule): an amount the tile cannot hold is said shorter, to the silver,
+      -- then to the gold (GC.DealCard.MoneyForms).
+      if stat.copper and value.IsTruncated then
+        for _, form in ipairs(GC.DealCard.MoneyForms(stat.copper)) do
+          if not value:IsTruncated() then break end
+          value:SetText(form)
+        end
+      end
       colour(value, stat.tone == "profit" and K.profit or K.text1)
       value:Show()
       tile:Show()

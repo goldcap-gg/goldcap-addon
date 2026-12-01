@@ -153,7 +153,8 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
       assert.equal("\nOne-Handed Swords · item level 16 · 1 up", helper.plain(GC.Sniper._RowNotes(row(SWORD, "12733", 1))))
       assert.equal("\nTwo-Hand Staves · item level 17 · 6 up", helper.plain(GC.Sniper._RowNotes(row(STAFF, "12728", 6))))
       -- The sell chance is SELLS' now, the bare form the same line.
-      assert.equal(GC.Sniper._RowNotes(row(SWORD, "12733", 1)), GC.Sniper._RowNotes(row(SWORD, "12733", 1), true))
+      -- The short form, for a list the buy window narrows: no kind.
+      assert.equal("\nitem level 16 · 1 up", helper.plain(GC.Sniper._RowNotes(row(SWORD, "12733", 1), true)))
     end)
 
     it("says how many are up alone while the client loads the item, never its id", function()

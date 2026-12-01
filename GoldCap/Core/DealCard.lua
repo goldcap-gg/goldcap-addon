@@ -358,27 +358,42 @@ end
 -- (`vendorUnit`), tone "profit" when that covers what you pay. A tile with no figure is left out,
 -- never shown as "-". `facts`: { marketValue, listed, soldPerDay, entryTotal, quantity, refUnit,
 -- profit, forever, vendorUnit }.
+--- Shorter forms of an amount for a tile whose figure the client cuts ("49s 9..." in the owner's
+--- four tiles, 2026-12-01): to the nearest silver, then to the nearest gold, each only where it
+--- drops something. The exact amount stays on the window's other lines.
+function DC.MoneyForms(copper)
+  local out = {}
+  if not positive(copper) then return out end
+  if copper >= 100 and copper % 100 ~= 0 then out[#out + 1] = money(math.floor(copper / 100 + 0.5) * 100) end
+  if copper >= 10000 and copper % 10000 ~= 0 then out[#out + 1] = money(math.floor(copper / 10000 + 0.5) * 10000) end
+  return out
+end
+
 function DC.Tiles(state, facts)
   facts = facts or {}
   local out = {}
-  local function add(label, value) if value then out[#out + 1] = { label = label, value = value } end end
+  -- `copper`: a money tile's amount, for DC.MoneyForms when its figure does not fit.
+  local function add(label, value, copper)
+    if value then out[#out + 1] = { label = label, value = value, copper = copper } end
+  end
   if state == "refuse" or state == "warn" then
     add(GC.L["MARKET"], positive(facts.marketValue) and money(facts.marketValue) or nil)
     add(GC.L["LISTED"], positive(facts.listed) and DC.Count(facts.listed) or nil)
     add(GC.L["SELLS PER DAY"], positive(facts.soldPerDay) and GC.Util.PerDay(facts.soldPerDay) or GC.L["unknown"])
     return out
   end
-  add(GC.L["YOU PAY"], positive(facts.entryTotal) and money(facts.entryTotal) or nil)
+  add(GC.L["YOU PAY"], positive(facts.entryTotal) and money(facts.entryTotal) or nil, facts.entryTotal)
   local qty = positive(facts.quantity) and facts.quantity or 1
   if facts.forever == "vendor" then
-    add(GC.L["VENDOR PAYS"], positive(facts.refUnit) and money(facts.refUnit * qty) or nil)
+    add(GC.L["VENDOR PAYS"], positive(facts.refUnit) and money(facts.refUnit * qty) or nil,
+      positive(facts.refUnit) and facts.refUnit * qty or nil)
   else
     local ref = positive(facts.refUnit) and facts.refUnit or facts.marketValue
-    add(GC.L["AH VALUE"], positive(ref) and money(ref) or nil)
+    add(GC.L["AH VALUE"], positive(ref) and money(ref) or nil, ref)
     -- WoW: Forever: what a vendor pays for the same units, in green when it covers the price.
     if facts.forever and positive(facts.vendorUnit) then
       local pays = facts.vendorUnit * qty
-      add(GC.L["VENDOR PAYS"], money(pays))
+      add(GC.L["VENDOR PAYS"], money(pays), pays)
       if positive(facts.entryTotal) and pays >= facts.entryTotal then out[#out].tone = "profit" end
     end
   end

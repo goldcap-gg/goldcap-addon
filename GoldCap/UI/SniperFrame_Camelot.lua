@@ -31,10 +31,14 @@ function GC.Sniper._UpInNotes(deal)
   return GC.Sniper._Board() == "items" and type(deal) == "table" and not deal.pinPlaceholder
 end
 
+-- `bare`: the short form GC.Sniper._FitRowName falls back to when the name and the whole line take
+-- more than two lines (the buy window open narrows the list): the item level and how many are up,
+-- without the kind (owner's screenshot, 2026-12-01: no line at all under any row).
 local baseNotes = GC.Sniper._RowNotes
 function GC.Sniper._RowNotes(deal, bare)
   if not (deal and deal.itemID and GC.Sniper._UpInNotes(deal)) then return baseNotes(deal, bare) end
   local info = C_Item and C_Item.GetItemInfo and GC.DealWeek.Info(C_Item.GetItemInfo(deal.itemID)) or nil
+  if bare and info then info = { level = info.level } end
   return GC.Sniper._UnderName(GC.DealWeek.UnderName(info, deal.avail or deal.qty), deal.itemID)
 end
 
