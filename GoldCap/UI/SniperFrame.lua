@@ -1220,6 +1220,8 @@ end
 -- both so the number in the suffix stops implying a scarcity that isn't real. `qty` is the
 -- quantity the row shows (GC.BoardRows.Figures): a checked row's planned buy, else deal.qty.
 local function qtySuffix(deal, qty)
+  -- WoW: Forever's ITEMS rows say how many are up in the line under the name (GC.Sniper._UpInNotes).
+  if GC.Sniper._UpInNotes and GC.Sniper._UpInNotes(deal) then return "" end
   qty = qty or deal.qty
   if deal.avail and deal.avail > qty then
     return GC.Util.Colored(GC.Kit.Tokens.color.dealMuted, (" x%d of %d"):format(qty, deal.avail))
@@ -1260,9 +1262,13 @@ local COLUMNS = {
   { key = "tier",   w = 80 },
   { key = "disc",   w = 56,  num = true, size = 15, bold = true },
   { key = "unit",   w = 76,  num = true, size = 12 },
-  { key = "total",  w = 84,  num = true, size = 12, optional = true },
+  { key = "total",  w = 84,  num = true, size = 12, optional = true, drop = 180 },
   { key = "profit", w = 84,  num = true, size = 13, bold = true },
-  { key = "trend",  w = 44,  num = true, size = 11, optional = true },
+  { key = "trend",  w = 44,  num = true, size = 11, optional = true, drop = 150 },
+  -- WoW: Forever in TREND's place (UI/SniperFrame_Camelot.lua): units a day, and how many lots sell
+  -- under it, dim; a third line where a language's words need it, never a cut. Retail never draws
+  -- it (GC.Sniper._noColumns).
+  { key = "sells",  w = 100, num = true, size = 9, optional = true, drop = 150, lines = 3 },
   -- 64, not the 52 it shipped with. 52 was sized for English -- "Check" is five characters --
   -- and every other language's word for it is eight or nine, so the label drew straight across
   -- the profit figure to its left in nine of the eleven locales. Theme.Button now clips a label
@@ -1311,7 +1317,8 @@ end
 
 -- Column key -> row widget field name, for the plain numeric cells (tier/buy build their
 -- own typed widgets directly in buildRowCell below).
-local NUM_FIELD = { disc = "discountText", unit = "unitText", total = "priceText", profit = "profitText", trend = "trendText" }
+local NUM_FIELD = { disc = "discountText", unit = "unitText", total = "priceText", profit = "profitText", trend = "trendText",
+  sells = "sellsText" }
 
 -- ---------------------------------------------------------------------------
 -- Sniper v3 responsive column drop. OPTIONAL_KEYS lists the `optional` COLUMNS entries in
@@ -1322,14 +1329,18 @@ local NUM_FIELD = { disc = "discountText", unit = "unitText", total = "priceText
 -- grows back is just the same rule read the other way (trend re-appears before total, simply
 -- because it was the last one dropped and its own threshold is the first one no longer failed).
 -- ---------------------------------------------------------------------------
-local OPTIONAL_KEYS, DROP_THRESHOLDS = {}, { 180, 150 }
+local OPTIONAL_KEYS, DROP_THRESHOLDS = {}, {}
 for _, col in ipairs(COLUMNS) do
-  if col.optional then OPTIONAL_KEYS[#OPTIONAL_KEYS + 1] = col.key end
+  if col.optional then
+    OPTIONAL_KEYS[#OPTIONAL_KEYS + 1] = col.key
+    DROP_THRESHOLDS[#OPTIONAL_KEYS] = col.drop
+  end
 end
--- While the check panel is open, in this order, once the optional ones are gone: the discount
--- (the profit beside it says more), the verdict word (the open panel says it in full), the unit
--- price (the panel's ladder lists it). See WIN.PANEL_ITEM_MIN.
-local PANEL_DROP_KEYS = { "disc", "tier", "unit" }
+-- While the check panel is open, in this order, once the optional ones are gone: SELLS (the open
+-- panel's SOLD THIS WEEK says it), the discount (the profit beside it says more), the verdict word
+-- (the open panel says it in full), the unit price (the panel's ladder lists it). See
+-- WIN.PANEL_ITEM_MIN.
+local PANEL_DROP_KEYS = { "sells", "disc", "tier", "unit" }
 
 -- Fixed pixel budget (every VISIBLE fixed column's width, plus one Theme.pad.s gap per visible
 -- fixed column -- anchorColumns puts exactly one gap in front of each: the outer name-to-
@@ -1348,14 +1359,17 @@ local function fixedColumnBudget(hidden)
   return sum + visible * Theme.pad.s
 end
 
+-- The columns a game has nothing to fill: retail has no SELLS (WoW: Forever's sales tape), and
+-- UI/SniperFrame_Camelot.lua swaps it for TREND there.
+GC.Sniper._noColumns = { sells = true }
+
 local function computeHidden(containerWidth, panelOpen)
   local hidden = {}
   -- A game with nothing to fill a column never draws it (GC.Sniper._noColumns, set by a TOC-selected
   -- file): WoW: Forever has no trend source, and TREND read "-" on every row (owner, 2026-12-01).
   for key in pairs(GC.Sniper._noColumns or {}) do hidden[key] = true end
   for i, key in ipairs(OPTIONAL_KEYS) do
-    local itemWidth = containerWidth - fixedColumnBudget(hidden)
-    if itemWidth < DROP_THRESHOLDS[i] then
+    if not hidden[key] and containerWidth - fixedColumnBudget(hidden) < DROP_THRESHOLDS[i] then
       hidden[key] = true
     end
   end
@@ -1365,6 +1379,11 @@ local function computeHidden(containerWidth, panelOpen)
     end
   end
   return hidden
+end
+
+-- For the specs: the columns a list `containerWidth` wide leaves out, the check panel open or not.
+function GC.Sniper._HiddenColumns(containerWidth, panelOpen)
+  return computeHidden(containerWidth, panelOpen)
 end
 
 local function sameHidden(a, b)
@@ -1410,6 +1429,7 @@ local function setRowDeal(row, deal)
   local pinned = isPinned(deal.itemID)
   local value = GC.Data.GetItemValue(deal.itemID)
   local trend = value and value.trend
+  local sells = GC.Sniper._SellsCell(deal)
   -- The Items board's lines under the name: the collection mark, how often a flip sells.
   local notes = GC.Sniper._RowNotes(deal)
   local newMark = GC.Sniper._NewMark(deal)
@@ -1441,7 +1461,7 @@ local function setRowDeal(row, deal)
     deal.pinPlaceholder and 1 or 0, deal.priceUnknown and 1 or 0, tostring(deal.action),
     pinned and 1 or 0, (verdict and verdict.status) or "", (verdict and verdict.buyable) and 1 or 0,
     (verdict and verdict.reason) or "", (verdict and verdict.stressProfit) or "",
-    tostring(trend),
+    tostring(trend), tostring(sells),
     -- Live price caps, addon task 6: a cap-bucket transition or a changed group/price at the
     -- SAME unitPrice+profit (a re-Adopt from the site swapping which group owns this item)
     -- moves the CAP tier chip and the row subtitle -- neither is covered by anything above.
@@ -1645,6 +1665,12 @@ local function setRowDeal(row, deal)
     row.trendText:SetText("-")
     row.trendText:SetTextColor(Theme.color.fgDim[1], Theme.color.fgDim[2], Theme.color.fgDim[3])
   end
+  -- WoW: Forever's SELLS, where TREND is on retail (GC.Sniper._SellsCell): a dim "-" without figures.
+  if row.sellsText then
+    local fc = sells and Theme.color.fg or Theme.color.fgDim
+    row.sellsText:SetText(sells or "-")
+    row.sellsText:SetTextColor(fc[1], fc[2], fc[3])
+  end
 
   -- A quality-colored name and icon are properties of the item, not of this particular deal on
   -- it -- once resolved for an itemID they never change, so a second sighting (a fresher price,
@@ -1769,13 +1795,29 @@ function GC.Sniper._TickNew()
   return GC.BoardNew.Look(GC.Sniper._Board(), type(GetTime) == "function" and GetTime() or 0, looking)
 end
 
--- What leads the name of a row new to the player (Core/BoardNew.lua): NEW in the board's green.
--- "" for any other row, and for a watched placeholder, which is no row of the board.
+-- What leads the name of a row new to the player (Core/BoardNew.lua): NEW in gold. Green read as
+-- part of the name of an uncommon item, whose name is green too (owner, 2026-12-01). "" for any
+-- other row, and for a watched placeholder, which is no row of the board.
 function GC.Sniper._NewMark(deal)
   if deal.pinPlaceholder or not GC.BoardNew or not GC.BoardNew.IsNew(GC.Sniper._Board(), deal.itemID) then
     return ""
   end
-  return GC.Util.Colored(Theme.color.green, GC.L["NEW"]) .. " "
+  return GC.Util.Colored(GC.Kit.Tokens.color.goldText, GC.L["NEW"]) .. " "
+end
+
+-- What a row's SELLS cell says (WoW: Forever, UI/SniperFrame_Camelot.lua): units a day, and under it,
+-- dim, how many lots sell. nil without a figure, and always on retail, whose payload has no
+-- ForeverSales.
+function GC.Sniper._SellsCell(deal)
+  local D, DW = GC.Data, GC.DealWeek
+  if not (D and DW and D.ForeverSales and deal and type(deal.itemID) == "number") then return nil end
+  local version = type(deal.version) == "string" and deal.version or nil
+  local sales = DW.Sales(version, version and D.ForeverVersionSales and D.ForeverVersionSales(deal.itemID, version),
+    D.ForeverSales(deal.itemID))
+  local perDay, lots = DW.SellsCell(sales and sales.perDay, D.ForeverSellChance and D.ForeverSellChance(deal.itemID))
+  if not (perDay or lots) then return nil end
+  if not lots then return perDay end
+  return (perDay or "-") .. "\n" .. GC.Util.Colored(GC.Kit.Tokens.color.dealMuted, lots)
 end
 
 -- The mark after an item's name: gold for what the account lacks, dim for an appearance it has
@@ -1919,7 +1961,7 @@ function GC.Sniper._PaintBoardEntry(row, entry)
   row.pinBg:Hide()
   if hoveredRow ~= row then row.rail:Hide() end
   row.tierChip:SetLabel("", { 0, 0, 0, 0 }) -- untinted
-  for _, cell in ipairs({ row.discountText, row.unitText, row.priceText, row.profitText, row.trendText }) do
+  for _, cell in ipairs({ row.discountText, row.unitText, row.priceText, row.profitText, row.trendText, row.sellsText }) do
     cell:SetText("")
   end
   if entry.kind == "rare" then
@@ -11519,12 +11561,16 @@ local function createDialog()
     nameText:ClearAllPoints()
     -- With the caps line under it (UI/SniperInspector.lua's "COMMODITY · 412 LISTED"), the two
     -- are centred on the icon together.
-    local kindH = d.kindText and 12 or 0
+    -- The caps line wraps (a piece of gear's kind, item level and level it requires): as tall as it is.
+    local kindH = 0
+    if d.kindText then
+      d.kindText:SetWidth(DG.HEADER_NAME_W)
+      kindH = math.max(12, math.ceil(d.kindText:GetStringHeight() or 0))
+    end
     nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", Theme.pad.s, -math.max(0, math.floor((DG.ICON - h - kindH) / 2)))
     if d.kindText then
       d.kindText:ClearAllPoints()
       d.kindText:SetPoint("TOPLEFT", nameText, "BOTTOMLEFT", 0, -2)
-      d.kindText:SetWidth(DG.HEADER_NAME_W)
     end
     local headerH = math.max(DG.HEADER_H, math.ceil(Theme.pad.m + h + kindH + Theme.pad.s))
     if headerH ~= d.headerH then
@@ -11885,8 +11931,8 @@ local function createDialog()
       block:Show()
       y = y - height
     end
-    -- The panel as UI/SniperInspector.lua draws it: the hero, the cheapest listings, the three
-    -- tiles, and the footer it pins to the bottom. The four facts, the reconciliation, the
+    -- The panel as UI/SniperInspector.lua draws it: the hero, the cheapest listings, SOLD THIS
+    -- WEEK, the tiles, ON THE AUCTION HOUSE NOW, and the footer it pins to the bottom. The four facts, the reconciliation, the
     -- quantity block and the transcript behind Details are not stacked: the facts and the
     -- transcript were a column of dashes on most verdicts and said the reason a third and a
     -- fourth time (owner, 2026-11-21), the quantity is the footer's stepper now. The stack below
@@ -11896,8 +11942,9 @@ local function createDialog()
       place(heroBlock, inspect.heroH or DG.HERO_H, true)
       for _, block in ipairs({ reconcileBlock, qtyBlock, factsBlock, gridBlock }) do block:Hide() end
       detailsToggle:Hide()
-      place(d.ladderBlock, inspect.ladderH or 0, inspect.ladderH ~= nil)
-      place(d.tilesBlock, inspect.tilesH or 0, inspect.tilesH ~= nil)
+      -- The cheapest listings, SOLD THIS WEEK, the tiles and ON THE AUCTION HOUSE NOW, as many as
+      -- the panel holds (GC.SniperInspector.Stack).
+      for _, part in ipairs(GC.SniperInspector.Stack(d)) do place(part.block, part.height, part.on) end
       d.evidenceTop = y - Theme.pad.xs
       d.evidenceTopOpen, d.evidenceTopClosed = d.evidenceTop, d.evidenceTop
       d.fixedHeightClosed = -y + DG.STATUS_H + (d.footerH or DG.CONTROLS_H)
@@ -13009,8 +13056,8 @@ local function buildRowCell(row, col)
     return btn
   else
     local fs = Theme.Num(row, col.size, col.bold)
-    fs:SetWordWrap(false)
-    fs:SetMaxLines(1)
+    fs:SetWordWrap((col.lines or 1) > 1)
+    fs:SetMaxLines(col.lines or 1)
     row[NUM_FIELD[col.key]] = fs
     return fs
   end
@@ -13529,7 +13576,8 @@ local function createHeaderRow(f)
   -- Uppercase in the key, never through :upper(): Lua's upper is byte-wise and leaves
   -- every non-ASCII letter alone, so a translated header would come back half-cased.
   local HEADER_TEXT = { item = GC.L["ITEM"], tier = GC.L["VERDICT"], disc = GC.L["DISC"],
-    unit = GC.L["UNIT"], total = GC.L["PRICE"], profit = GC.L["PROFIT"], trend = GC.L["TREND"], buy = "" }
+    unit = GC.L["UNIT"], total = GC.L["PRICE"], profit = GC.L["PROFIT"], trend = GC.L["TREND"], sells = GC.L["SELLS"],
+    buy = "" }
   local TOOLTIP = {
     tier = {
       GC.L["Verdict"],

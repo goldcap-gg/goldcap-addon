@@ -24,6 +24,18 @@
 - The buy window opens laid out as the deal the list shows while its live check runs, so it no
   longer jumps from Watch to Buy half a second after the click.
 - WoW: Forever: DEALS leaves out the TREND column, which had nothing to show there.
+- WoW: Forever: DEALS shows how fast each item sells in a SELLS column instead of TREND: about how
+  many sell a day, and what share of the lots sell. Every row on ITEMS says the same kind of line
+  under its name: what the item is, its item level and how many of that version are up.
+- WoW: Forever: the buy window of a piece of gear says what the item is, its item level and the
+  level it requires. SOLD THIS WEEK shows where your price sits against what that version sold for
+  this week and what any of the item sells for, with how many sold, how many sell a day and what
+  share of the lots sell; a trade good shows it for the whole item under its cheapest listings. A
+  tile says what a vendor pays for it, in green when that covers your price, and ON THE AUCTION
+  HOUSE NOW says how many of the version and of every version are up. A version priced on its own
+  sales says so in one sentence. The window keeps its size: on a short window the last of it is
+  left out first.
+- DEALS' NEW mark is gold, so it no longer reads as part of a green item's name.
 - WoW: Forever: the disenchant lines on an item's tooltip name each material on the first look,
   never by its number.
 - WoW: Forever: HERO can spend part of your gold. The percent beside "Best for my gold" sets how

@@ -352,10 +352,12 @@ function DC.RefusedHero(cheapest, limit, ref, refKind)
   return { big = big, sentence = sentence }
 end
 
---- The three stat tiles, each { label, value }. A refusal: the market, how many are listed, and
+--- The stat tiles, each { label, value, tone }. A refusal: the market, how many are listed, and
 -- how many sell a day ("unknown" when nothing measured it). A buy: what you pay, what the vendor
--- pays or the AH value, and the return. A tile with no figure is left out, never shown as "-".
--- `facts`: { marketValue, listed, soldPerDay, entryTotal, quantity, refUnit, profit, forever }.
+-- pays or the AH value, and the return; a WoW: Forever buy at the AH value adds what a vendor pays
+-- (`vendorUnit`), tone "profit" when that covers what you pay. A tile with no figure is left out,
+-- never shown as "-". `facts`: { marketValue, listed, soldPerDay, entryTotal, quantity, refUnit,
+-- profit, forever, vendorUnit }.
 function DC.Tiles(state, facts)
   facts = facts or {}
   local out = {}
@@ -373,6 +375,12 @@ function DC.Tiles(state, facts)
   else
     local ref = positive(facts.refUnit) and facts.refUnit or facts.marketValue
     add(GC.L["AH VALUE"], positive(ref) and money(ref) or nil)
+    -- WoW: Forever: what a vendor pays for the same units, in green when it covers the price.
+    if facts.forever and positive(facts.vendorUnit) then
+      local pays = facts.vendorUnit * qty
+      add(GC.L["VENDOR PAYS"], money(pays))
+      if positive(facts.entryTotal) and pays >= facts.entryTotal then out[#out].tone = "profit" end
+    end
   end
   local t = facts.targets
   if t and positive(t.exit) and t.exit < t.ref then

@@ -346,6 +346,31 @@ describe("DealCard", function()
       assert.equal("+30%", tiles[3].value)
     end)
 
+    -- WoW: Forever, the owner's Raider Shortsword of Power (01.12): 8s23c, 42s99c its version's
+    -- middle, 8s25c from a vendor, +26s87c.
+    it("adds what a vendor pays to a Forever buy at the AH value, in green when it covers the lot", function()
+      local tiles = DC.Tiles("buy", { entryTotal = 823, quantity = 1, refUnit = 4299, profit = 2687,
+        forever = "market", vendorUnit = 825 })
+      assert.same({ "YOU PAY", "AH VALUE", "VENDOR PAYS", "RETURN" },
+        { tiles[1].label, tiles[2].label, tiles[3].label, tiles[4].label })
+      assert.equal(GC.Util.FormatMoney(825), tiles[3].value)
+      assert.equal("profit", tiles[3].tone)
+      assert.equal("+326%", tiles[4].value)
+      -- The Medicine Staff of Agility: a vendor pays 14s87c for a 14s94c lot.
+      local staff = DC.Tiles("buy", { entryTotal = 1494, quantity = 1, refUnit = 4000, profit = 2306,
+        forever = "market", vendorUnit = 1487 })
+      assert.equal("VENDOR PAYS", staff[3].label)
+      assert.is_nil(staff[3].tone)
+    end)
+
+    it("keeps three tiles where no vendor price is known, and on retail", function()
+      assert.equal(3, #DC.Tiles("buy", { entryTotal = 823, refUnit = 4299, profit = 2687, forever = "market" }))
+      assert.equal(3, #DC.Tiles("buy", { entryTotal = 823, refUnit = 4299, profit = 2687, vendorUnit = 825 }))
+      local vendor = DC.Tiles("buy", { entryTotal = 100, quantity = 10, refUnit = 13, profit = 30, forever = "vendor",
+        vendorUnit = 13 })
+      assert.same({ "YOU PAY", "VENDOR PAYS", "RETURN" }, { vendor[1].label, vendor[2].label, vendor[3].label })
+    end)
+
     it("shows the AH value for a market or retail buy", function()
       local tiles = DC.Tiles("buy", { entryTotal = 1000, marketValue = 250, profit = -50 })
       assert.equal("AH VALUE", tiles[2].label)

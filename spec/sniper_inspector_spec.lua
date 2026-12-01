@@ -18,6 +18,7 @@ describe("check panel inspector", function()
     helper.loadModule("UI/Theme.lua", GC)
     helper.loadModule("Core/SniperDecision.lua", GC)
     helper.loadModule("Core/DealCard.lua", GC)
+    helper.loadModule("Core/DealWeek.lua", GC)
     helper.loadModule("Core/BuyOverLimit.lua", GC)
     helper.loadModule("UI/SniperInspector.lua", GC)
     SI = GC.SniperInspector
@@ -343,6 +344,212 @@ describe("check panel inspector", function()
       refusal(d, { cv = { tone = "gold" }, raise = function() return false end })
       assert.is_true(d.watchBtn:IsShown())
       assert.is_false(d.qtyPlus:IsShown())
+    end)
+  end)
+  -- WoW: Forever's buy window (owner, 01.12): the owner's Raider Shortsword of Power on EU5 Realm 7
+  -- PvE Horde, a 168-hour tape. The payload's figures come through GC.Data as Core/Data.lua hands
+  -- them over; outside Forever ForeverSales answers nil, as it does on retail.
+  describe("WoW: Forever's buy window", function()
+    local saved, forever
+    local SWORD = 15210
+
+    before_each(function()
+      forever = true
+      saved = { _G.C_Item, _G.INVTYPE_WEAPON }
+      _G.INVTYPE_WEAPON = "One-Hand"
+      _G.C_Item = { GetItemInfo = function(id)
+        if id ~= SWORD then return nil end
+        return "Raider Shortsword", "|Hitem:15210|h", 2, 16, 11, "Weapon", "One-Handed Swords", 1, "INVTYPE_WEAPON",
+          135321, 825, 2, 7
+      end }
+      GC.Data = {
+        ForeverSales = function(itemID)
+          if not forever then return nil end
+          if itemID == SWORD then
+            return { units = 1090, sales = 1090, median = 900, p25 = 823, perDay = 1090 * 24 / 168, hours = 168 }
+          end
+          return { units = 336, sales = 120, median = 40, p25 = 30, perDay = 48, hours = 168 }
+        end,
+        ForeverVersionSales = function(itemID, version)
+          if not forever or itemID ~= SWORD then return nil end
+          if version ~= "12733" then return { units = 0, sales = 0, perDay = 0, hours = 168 } end
+          return { units = 55, sales = 55, median = 4299, p25 = 3365, perDay = 55 * 24 / 168, hours = 168 }
+        end,
+        ForeverSellChance = function() return forever and 44 or nil end,
+        ForeverValueFor = function() return forever and { currentQty = 52 } or nil end,
+      }
+      GC.ForeverValue = { VendorUnit = function(itemID) return itemID == SWORD and 825 or nil end }
+      GC.Sniper = { _DealVersion = function(deal)
+        return deal.version == "12733" and "Raider Shortsword of Power" or nil
+      end }
+    end)
+
+    after_each(function()
+      _G.C_Item, _G.INVTYPE_WEAPON = saved[1], saved[2]
+    end)
+
+    local function swordDeal()
+      return { itemID = SWORD, forever = "market", isCommodity = false, avail = 1, version = "12733", unitPrice = 823,
+        qty = 1, refUnit = 4299, refSource = "sold", item = true }
+    end
+
+    -- The check's answer: SAFE, one lot at 8s23c against its version's 42s99c.
+    local function answer(d, extra)
+      local ctx = {
+        cv = { tone = "market" },
+        decision = { reasons = {}, ceiling = 3869, refUnit = 4299, entryTotal = 823, quantity = 1, stressProfit = 2687,
+          entryUnitDisplay = 823 },
+        deal = swordDeal(), market = {}, levels = { { unitPrice = 823, quantity = 1 } },
+        checkedAt = function() return now - 4 end, figure = "+" .. GC.Util.FormatMoney(2687),
+        figureColor = GC.Kit.Tokens.color.profit, caption = "",
+        sentence = "Checked against the live auction house a moment ago.",
+      }
+      for k, v in pairs(extra or {}) do ctx[k] = v end
+      SI.Paint(d, ctx)
+      return ctx
+    end
+
+    -- The board's buy while the check runs (GC.Sniper._BoardBuy), then SI.Pending.
+    local function pending(d)
+      SI.Paint(d, { cv = { tone = "refuse" }, decision = {}, deal = swordDeal(), market = {}, levels = false,
+        checkedAt = function() return nil end,
+        board = { quantity = 1, entryTotal = 823, refUnit = 4299, stressProfit = 2687, ceiling = 3869 } })
+      SI.Pending(d)
+    end
+
+    it("heads a piece of gear with its kind, item level and the level it requires", function()
+      local d = panel()
+      answer(d)
+      assert.equal("ONE-HANDED SWORDS · ITEM LEVEL 16 · REQUIRES 11", d.kindText:GetText())
+    end)
+
+    it("says what any shortsword and this version sold for, and not again that it was checked", function()
+      local d = panel()
+      answer(d)
+      local M = GC.Util.FormatMoney
+      assert.equal(("Priced like any Raider Shortsword (%s in the middle this week). This version sold 55 times, "
+        .. "half of them for more than %s."):format(M(900), M(4299)), d.verdictHead:GetText())
+      assert.equal("SAFE · CHECKED LIVE 4s AGO", d.verdictLabel:GetText())
+    end)
+
+    it("draws SOLD THIS WEEK: the version, the bar and its three figures", function()
+      local d = panel()
+      answer(d)
+      local b, M = d.weekBlock, GC.Util.FormatMoney
+      assert.is_true(d.inspect.weekH > 0)
+      assert.equal("SOLD THIS WEEK", b.title:GetText())
+      assert.is_true(b.tag:IsShown())
+      assert.equal("of Power", b.tagText:GetText())
+      assert.equal(("YOU PAY %s"):format(M(823)), b.payLabel:GetText())
+      assert.equal(("half sold from %s to %s"):format(M(3365), M(4299)), b.rangeLabel:GetText())
+      assert.equal(("any shortsword, middle %s"):format(M(900)), b.wholeLabel:GetText())
+      for _, part in ipairs({ b.track, b.range, b.dot, b.tick }) do assert.is_true(part:IsShown()) end
+      assert.same({ "55", "~8", "44%" }, { b.stats[1].value:GetText(), b.stats[2].value:GetText(),
+        b.stats[3].value:GetText() })
+      assert.same({ "sold in 7 days", "a day", "of listings sell" }, { b.stats[1].label:GetText(),
+        b.stats[2].label:GetText(), b.stats[3].label:GetText() })
+    end)
+
+    it("keeps every label on the bar inside the block", function()
+      local d = panel()
+      answer(d)
+      local inner = 320 - 2 - 2 * GC.Theme.pad.m
+      for _, fs in ipairs({ d.weekBlock.payLabel, d.weekBlock.rangeLabel, d.weekBlock.wholeLabel }) do
+        local x = W.state(fs).points[1][4]
+        assert.is_true(x >= GC.Theme.pad.m, fs:GetText())
+        assert.is_true(x + fs:GetStringWidth() <= GC.Theme.pad.m + inner + 1, fs:GetText())
+      end
+    end)
+
+    it("shows four tiles, what a vendor pays in green", function()
+      local d = panel()
+      answer(d)
+      local tiles = d.tilesBlock.tiles
+      assert.same({ "YOU PAY", "AH VALUE", "VENDOR PAYS", "RETURN" }, { tiles[1].label:GetText(),
+        tiles[2].label:GetText(), tiles[3].label:GetText(), tiles[4].label:GetText() })
+      assert.equal(GC.Util.FormatMoney(825), tiles[3].value:GetText())
+      local green = GC.Kit.Tokens.color.profit
+      assert.same({ green[1], green[2], green[3], 1 }, W.state(tiles[3].value).color)
+    end)
+
+    it("says how many of the version and of every version are up", function()
+      local d = panel()
+      answer(d)
+      local lines = d.upBlock.lines
+      assert.equal("ON THE AUCTION HOUSE NOW", d.upBlock.title:GetText())
+      assert.equal("One of Power up, this one: after you buy, none is listed.", lines[1].text:GetText())
+      assert.equal("Raider Shortsword, every version: 52 up.", lines[2].text:GetText())
+      assert.is_true(d.inspect.upH > 0)
+      assert.is_true(d.inspect.upLine2H > 0)
+    end)
+
+    it("stacks the blocks in order and drops the second line, then the block, on a short panel", function()
+      local d = panel()
+      d.headerH, d.footerH = 52, 114
+      answer(d)
+      local ins = d.inspect
+      local fixed = 52 + ins.heroH + ins.tilesH + 32 + 114 + (ins.ladderH or 0)
+      local function stack(h)
+        d:SetHeight(h)
+        local out = {}
+        for _, part in ipairs(SI.Stack(d)) do out[#out + 1] = part end
+        return out
+      end
+      local full = stack(fixed + ins.weekH + ins.upH + ins.upLine2H)
+      assert.same({ d.ladderBlock, d.weekBlock, d.tilesBlock, d.upBlock },
+        { full[1].block, full[2].block, full[3].block, full[4].block })
+      assert.is_true(full[2].on and full[4].on)
+      assert.equal(ins.upH + ins.upLine2H, full[4].height)
+      assert.is_true(d.upBlock.lines[2].text:IsShown())
+
+      local one = stack(fixed + ins.weekH + ins.upH)
+      assert.equal(ins.upH, one[4].height)
+      assert.is_false(d.upBlock.lines[2].text:IsShown())
+
+      local none = stack(fixed + ins.weekH + ins.upH - 1)
+      assert.is_false(none[4].on)
+      assert.is_true(none[2].on)
+    end)
+
+    it("lays the blocks out while the check runs, and the answer moves none of them", function()
+      local d = panel()
+      pending(d)
+      assert.equal("Checking...", d.verdictLabel:GetText())
+      local before = {}
+      for _, key in ipairs({ "heroH", "weekH", "tilesH", "upH", "upLine2H" }) do
+        before[key] = d.inspect[key]
+        assert.is_number(before[key], key)
+      end
+      local sentence = d.verdictHead:GetText()
+      answer(d, { levels = false })
+      for key, h in pairs(before) do assert.equal(h, d.inspect[key], key) end
+      assert.equal(sentence, d.verdictHead:GetText())
+    end)
+
+    it("draws SOLD THIS WEEK for a commodity under its cheapest listings, by the whole item", function()
+      local d = panel()
+      buy(d, { deal = { itemID = 8, forever = "vendor", isCommodity = true, avail = 40 } })
+      assert.is_true(d.inspect.weekH > 0)
+      assert.is_true(d.inspect.ladderH > 0)
+      assert.is_false(d.weekBlock.tag:IsShown())
+      assert.is_false(d.weekBlock.tick:IsShown())
+      assert.is_nil(d.inspect.upH) -- the cheapest listings say what is up
+      assert.equal("COMMODITY · 40 LISTED", d.kindText:GetText())
+    end)
+
+    it("draws none of it without Forever's figures, as on retail", function()
+      forever = false
+      local d = panel()
+      answer(d, { deal = { itemID = SWORD, isCommodity = false, avail = 1, unitPrice = 823, qty = 1, refUnit = 4299 },
+        cv = { tone = "clear" }, sentence = "Checked against the live order book a moment ago." })
+      assert.is_nil(d.inspect.weekH)
+      assert.is_nil(d.inspect.upH)
+      assert.equal("ITEM · 1 LISTED", d.kindText:GetText())
+      assert.equal("Checked against the live order book a moment ago.", d.verdictHead:GetText())
+      assert.is_false(d.tilesBlock.tiles[4]:IsShown())
+      for _, part in ipairs(SI.Stack(d)) do
+        if part.block == d.weekBlock or part.block == d.upBlock then assert.is_false(part.on) end
+      end
     end)
   end)
 end)

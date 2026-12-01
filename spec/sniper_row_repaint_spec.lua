@@ -47,7 +47,7 @@ describe("Sniper row repaint skip", function()
     local row = {
       buy = widget(calls), tierChip = widget(calls), icon = widget(calls), nameText = widget(calls),
       discountText = widget(calls), unitText = widget(calls), priceText = widget(calls),
-      profitText = widget(calls), trendText = widget(calls), highlight = widget(calls),
+      profitText = widget(calls), trendText = widget(calls), sellsText = widget(calls), highlight = widget(calls),
       rail = widget(calls), pinBg = widget(calls), shown = false,
     }
     function row:Show() self.shown = true end
@@ -354,7 +354,7 @@ describe("Sniper row repaint skip", function()
     local row = fakeRow(calls)
     row.cells = {
       tier = row.tierChip, disc = row.discountText, unit = row.unitText,
-      total = row.priceText, profit = row.profitText, trend = row.trendText, buy = row.buy,
+      total = row.priceText, profit = row.profitText, trend = row.trendText, sells = row.sellsText, buy = row.buy,
     }
 
     ctx.setRowDeal(row, deal(7, {
