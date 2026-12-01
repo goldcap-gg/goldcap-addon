@@ -1,5 +1,12 @@
 # GoldCap
 
+## 0.43.0 (unreleased)
+
+- WoW: Forever: BUY in the DEALS list buys in one click. Rest the pointer on a row for a moment and
+  GoldCap checks the lot; click BUY and it is bought at once, and the buy window opens to show it.
+  A click before the check is back, or on a lot past your limits, opens the buy window as before.
+  Turn it off with "Buy from the list in one click" in the settings.
+
 ## 0.42.0 (2026-12-01)
 
 - Hold Shift over a stack in your bags, bank or mailbox and the tooltip prices the whole stack:

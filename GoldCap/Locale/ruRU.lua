@@ -562,6 +562,9 @@ GC.Locales.ruRU = {
   ["DEALS: previous deal"] = "DEALS: предыдущая сделка",
   ["DEALS: hide deal"] = "DEALS: скрыть сделку",
   ["Mouse wheel on the buy window"] = "Колесо мыши в окне покупки",
+  ["Buy from the list in one click"] = "Покупка из списка в один клик",
+  ["On: BUY in the DEALS list buys at once when GoldCap has just checked the lot under your pointer, and the buy window opens to show it. Off: BUY opens the buy window, and you buy there."] =
+    "Если включено, КУПИТЬ в списке DEALS покупает сразу, когда GoldCap только что проверил лот под курсором, а окно покупки открывается и показывает покупку. Если выключено, КУПИТЬ открывает окно покупки, и покупка делается там.",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Каждый щелчок колеса мыши над окном покупки нажимает его главную кнопку: Проверка, Купить или Подтвердить, один шаг за щелчок. Чтобы нажимать клавишей, назначьте «DEALS: следующий шаг» в разделе GoldCap в назначении клавиш.",
   ["Stress exit unit"] = "Цена стресс-выхода",

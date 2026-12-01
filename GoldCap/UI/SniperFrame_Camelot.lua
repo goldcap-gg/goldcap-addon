@@ -18,6 +18,29 @@ end
 -- Forever bids only on a lot its current item results hold (GC.Sniper._bidNeedsItsSearch): the
 -- window armed on a lot keeps the search, and a lot pushed out all the same is searched again.
 GC.Sniper._bidNeedsItsSearch = true
+
+-- BUY in the DEALS list bids at once on a lot a hover has just checked (GC.Sniper._OneClick), and
+-- only while that lot's search is still the client's last: every search that replaces the client's
+-- results is counted here -- an item's, a browse's (a new class or name empties them, /gcprobe pages
+-- 01.12.2026), a keys batch's. A page of the browse already open leaves them, and is not counted.
+-- The player's switch, "Buy from the list in one click", is on until turned off.
+GC.Sniper._oneClickRows = true
+GC.Sniper._searchSeq = 0
+function GC.Sniper._OneClickOn()
+  local s = GC.db and GC.db.settings and GC.db.settings.sniper
+  return not (s and s.oneClickBuy == false)
+end
+function GC.Sniper._PrewarmLatest(prewarm)
+  return type(prewarm) == "table" and prewarm.seq ~= nil and prewarm.seq == GC.Sniper._searchSeq
+end
+if type(hooksecurefunc) == "function" and C_AuctionHouse then
+  for _, name in ipairs({ "SendSearchQuery", "SendSellSearchQuery", "SendBrowseQuery", "SearchForItemKeys",
+      "SearchForFavorites" }) do
+    if type(C_AuctionHouse[name]) == "function" then
+      pcall(hooksecurefunc, C_AuctionHouse, name, function() GC.Sniper._searchSeq = GC.Sniper._searchSeq + 1 end)
+    end
+  end
+end
 -- Nothing on Forever measures an item's price trend (GCF1 carries no trend; GC.Data.GetItemValue
 -- reads one only from retail's region data), so the board leaves the TREND column out. SELLS takes
 -- its place: units a day and how many lots sell (GC.Sniper._SellsCell).

@@ -579,6 +579,9 @@ GC.Locales.esES = {
   ["DEALS: previous deal"] = "DEALS: oferta anterior",
   ["DEALS: hide deal"] = "DEALS: ocultar oferta",
   ["Mouse wheel on the buy window"] = "Rueda del ratón en la ventana de compra",
+  ["Buy from the list in one click"] = "Comprar desde la lista con un clic",
+  ["On: BUY in the DEALS list buys at once when GoldCap has just checked the lot under your pointer, and the buy window opens to show it. Off: BUY opens the buy window, and you buy there."] =
+    "Activado: COMPRAR en la lista de DEALS compra al momento cuando GoldCap acaba de comprobar el lote bajo tu puntero, y la ventana de compra se abre para mostrarlo. Desactivado: COMPRAR abre la ventana de compra y compras allí.",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Cada giro de la rueda del ratón sobre la ventana de compra pulsa su botón principal: Revisar, Comprar o Confirmar, un paso por giro. Para usar una tecla, asigna «DEALS: siguiente paso» en GoldCap, en Asignación de teclas.",
   ["Stress exit unit"] = "Precio de salida bajo presión",

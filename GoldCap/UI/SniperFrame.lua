@@ -7670,6 +7670,28 @@ end
 
 -- Apply an authoritative live decision and preserve the same fetched depth for the quantity
 -- controls. The decision remains the only purchase gate; `levels` never approves a buy alone.
+-- How a realm lot's live decision stands against the player's gold and limits, read the same way by
+-- the buy window arming on it (applyRequeryResult) and by BUY in the list bidding on it at once
+-- (GC.Sniper._OneClick). `refuse`: "gold" (it costs more than the player has), "wallet" (past the
+-- per-buy wallet share), "units" (more than Max units per buy), or nil.
+function GC.Sniper._LotArm(deal, decision, money)
+  local capLot = decision.cap == true
+  local ceilingLot = decision.ceiling ~= nil
+  local total = decision.candidate.buyout
+  local limits = capLot and GC.SniperDecision.BuyLimits(GC.db.settings.sniper, money)
+    or ceilingLot and GC.ForeverDeals.BuyLimits(GC.db.settings.sniper, money, deal.forever or decision.forever)
+    or nil
+  local refuse
+  if total > money then
+    refuse = "gold"
+  elseif (capLot or ceilingLot) and not (limits and total <= limits.budget) then
+    refuse = "wallet"
+  elseif ceilingLot and (decision.candidate.quantity or 1) > limits.maxQuantity then
+    refuse = "units"
+  end
+  return { capLot = capLot, ceilingLot = ceilingLot, total = total, limits = limits, refuse = refuse }
+end
+
 local function applyRequeryResult(row, itemID, live)
   local deal = row.deal
   if not deal or deal.itemID ~= itemID then return end
@@ -7713,11 +7735,12 @@ local function applyRequeryResult(row, itemID, live)
       -- the item level it is for, and the next click placed the bid: a realm lot has no quote
       -- step to catch it. So the window says so (GC.Sniper._CapMiss) and holds Buy the way a
       -- loud requote holds Confirm.
-      local capLot = decision.cap == true
       -- WoW: Forever: a lot under the row's ceiling (GC.Sniper._DecideCeilingLot). Its profit is
       -- the vendor's exact price, not a guess at resale, so it arms as a plain Buy, inside the
-      -- Forever per-buy wallet limit (GC.ForeverDeals.BuyLimits).
-      local ceilingLot = decision.ceiling ~= nil
+      -- Forever per-buy wallet limit (GC.ForeverDeals.BuyLimits). How the lot stands against the
+      -- gold and the limits is GC.Sniper._LotArm's, which BUY in the list reads too.
+      local arm = GC.Sniper._LotArm(deal, decision, GetMoney())
+      local capLot, ceilingLot = arm.capLot, arm.ceilingLot
       local capMiss = not capLot and GC.Sniper._CapMiss(deal, decision) or nil
       local label = (capLot or ceilingLot) and GC.L["Buy"] or GC.L["BUY (unverified)"]
       row.purchaseStage = "ready"
@@ -7740,15 +7763,12 @@ local function applyRequeryResult(row, itemID, live)
         -- promise this path is not allowed to make. Final review m2: and, at the player's own
         -- price, their own per-buy wallet limit -- the one a commodity at it already keeps to
         -- (GC.Caps.DecideCommodity).
-        local total = decision.candidate.buyout
-        local limits = capLot and GC.SniperDecision.BuyLimits(GC.db.settings.sniper, GetMoney())
-          or ceilingLot and GC.ForeverDeals.BuyLimits(GC.db.settings.sniper, GetMoney(), deal.forever or decision.forever)
-          or nil
-        if total > GetMoney() then
+        local total, limits = arm.total, arm.limits
+        if arm.refuse == "gold" then
           dialog.primaryBtn:Disable()
           setDialogStatus((GC.L["not enough gold: total %s, you have %s"])
             :format(GC.Util.FormatMoney(total), GC.Util.FormatMoney(GetMoney())), 1, 0.3, 0.3)
-        elseif (capLot or ceilingLot) and not (limits and total <= limits.budget) then
+        elseif arm.refuse == "wallet" then
           -- Past the wallet share alone, and the gold pays for it: the player may buy it anyway,
           -- warned on the first click and bought on the second (GC.BuyOverLimit.FirstClick).
           local quantity = decision.candidate.quantity or 1
@@ -7763,7 +7783,7 @@ local function applyRequeryResult(row, itemID, live)
             dialog.primaryBtn:Disable()
             setDialogStatus(GC.L["Costs more than your per-buy wallet limit allows."], 1, 0.3, 0.3)
           end
-        elseif ceilingLot and (decision.candidate.quantity or 1) > limits.maxQuantity then
+        elseif arm.refuse == "units" then
           -- Plan 3c, Decision 5: Max units per buy holds for a Forever buy of either kind, and a
           -- lot is bought whole.
           dialog.primaryBtn:Disable()
@@ -8250,7 +8270,11 @@ local function maybeStartPrewarm(deal, auto, find)
   if not deal then return end
   if not auto and not deal.stale then return end -- hover pre-warm only helps the two-click full-scan flow
   if not ahOpen then return end -- fix round 1 M-3: no AH session live (window can stay open/re-shown via /goldcap with leftover deals after AH close) -- nothing to query against
-  if deal.prewarm and (GetTime() - deal.prewarm.at) <= LIM.PREWARM_TTL_SECONDS then return end -- fix round 1 I-3: re-hovering a deal with a still-fresh cache has nothing to gain from a second query
+  -- fix round 1 I-3: re-hovering a deal with a still-fresh cache has nothing to gain from a second
+  -- query -- unless, for a hover on WoW: Forever, other searches have gone since: BUY in the list
+  -- bids only on a lot whose search is still the client's last (GC.Sniper._PrewarmLatest).
+  if deal.prewarm and (GetTime() - deal.prewarm.at) <= LIM.PREWARM_TTL_SECONDS
+      and (auto or GC.Sniper._PrewarmLatest(deal.prewarm)) then return end
   if activeItemID[deal.itemID] then return end -- a purchase (or its own live dialog requery) is already in flight for this item
   -- Final fix wave (item 2), coordinator ruling restoring spec §4: gate narrowed from
   -- GC.Sniper.IsBusy() (which also covered a paging Full Scan) to purchase traffic ONLY --
@@ -8290,6 +8314,8 @@ local function maybeStartPrewarm(deal, auto, find)
   local attempt = { itemID = itemID, token = prewarmToken, deal = deal, sent = true, find = find, auto = auto }
   prewarmAttempt = attempt
   driver.sendSearch(itemID)
+  -- Which of the client's searches was this one (WoW: Forever counts them; nil on retail).
+  attempt.seq = GC.Sniper._searchSeq
 
   -- Ultimate fallback so a pre-warm that never gets a matching event (or one whose deal was
   -- superseded before it landed) can't wedge the "one in flight globally" slot shut forever.
@@ -8323,7 +8349,18 @@ function GC.Sniper._HoverPrewarm(row)
     GC.Sniper._hoverOwed = nil
     return true
   end
-  if GC.Sniper._KeysOutstanding() then GC.Sniper._hoverOwed = row end
+  if GC.Sniper._KeysOutstanding() then
+    GC.Sniper._hoverOwed = row
+  elseif GC.Sniper._oneClickRows and GC.Sniper._OneClickOn() then
+    -- WoW: Forever: BUY in the list bids at once on a lot a hover has just checked
+    -- (GC.Sniper._OneClick), so a hover refused for any reason -- the throttle, another Check in
+    -- flight -- is owed too, and goes on the arbiter's next turn ahead of AUTO's own traffic. Not
+    -- while its answer stands as the client's last search: that one is asked nothing more.
+    local warm = row.deal.prewarm
+    if not (warm and GetTime() - warm.at <= LIM.PREWARM_TTL_SECONDS and GC.Sniper._PrewarmLatest(warm)) then
+      GC.Sniper._hoverOwed = row
+    end
+  end
   return false
 end
 
@@ -8519,7 +8556,7 @@ local function resolvePrewarm(itemID, data)
     counted = true
   end
   if not deal then return end
-  deal.prewarm = { data = data, at = GetTime(), token = attempt.token }
+  deal.prewarm = { data = data, at = GetTime(), token = attempt.token, seq = attempt.seq }
   -- Final review I1: a cap decision has already filed its own verdict, against the deal the cap
   -- BUILT (evaluateLiveItemDeal/evaluateLiveCommodityDeal). `deal` here is whatever the drill
   -- was started from -- for a queued cap hit, a bare { itemID, unitPrice = hit.floor } stand-in
@@ -9849,6 +9886,16 @@ end
 -- keeps what it did.
 GC.Sniper._bidNeedsItsSearch = false
 
+-- BUY in the DEALS list bidding at once on a lot a hover has just checked (GC.Sniper._OneClick).
+-- UI/SniperFrame_Camelot.lua turns it on for WoW: Forever, with the client's searches counted
+-- (GC.Sniper._searchSeq) and the player's switch (GC.Sniper._OneClickOn). On retail BUY opens the
+-- buy window, as it always has.
+GC.Sniper._oneClickRows = false
+function GC.Sniper._OneClickOn() return false end
+-- Whether a hover's answer (deal.prewarm) is still from the client's last item search. Retail counts
+-- no searches, and asks nothing of it.
+function GC.Sniper._PrewarmLatest() return true end
+
 -- The window armed on a realm lot, on a client that bids only on a lot its search still holds: the
 -- auction house's search stays the lot's from the arm to the click, or to the arm's own expiry
 -- (LIM.ARM_TIMEOUT_SECONDS moves the stage on), as the BUY tab holds its own (GC.Buy.HoldsSearch).
@@ -9858,7 +9905,13 @@ GC.Sniper._bidNeedsItsSearch = false
 function GC.Sniper._HoldsLotSearch()
   if not GC.Sniper._bidNeedsItsSearch then return false end
   local row = dialog and dialog.IsShown and dialog:IsShown() and dialog.row
-  return row and row.purchaseStage == "ready" and row.deal ~= nil and not row.deal.isCommodity or false
+  if row then
+    return row.purchaseStage == "ready" and row.deal ~= nil and not row.deal.isCommodity or false
+  end
+  -- The same hold for the lot under the pointer that BUY in the list would bid on at once
+  -- (GC.Sniper._OneClick): its search stays the client's last until the click, the pointer leaves
+  -- or the answer grows old. A page of AUTO's gear browse still goes (GC.Sniper._GearWindowPage).
+  return hoveredRow ~= nil and GC.Sniper._OneClick(hoveredRow) ~= nil
 end
 
 -- Whether the lot a Buy click would bid on has left the client's item results all the same: a
@@ -10830,6 +10883,22 @@ end
 -- makes none. Every check below still runs before the call and every piece of bookkeeping
 -- after it, in the same click -- WoW: Forever only needs the call not to share an execution
 -- with what these reads may have picked up.
+-- A realm lot's purchase, as the bid takes it (planDialogPrimaryClick's comments on each line): a
+-- copy of the board's deal with the candidate's auction, size, unit price and item key, kept on the
+-- row and filed by auction for its answer. Answers the copy. Data only: it runs before the bid.
+function GC.Sniper._LotPurchaseDeal(row, deal, candidate)
+  local purchaseDeal = {}
+  for key, value in pairs(deal) do purchaseDeal[key] = value end
+  purchaseDeal.boardDeal = deal -- so consumePurchasedDeal can still find the entry it came from
+  purchaseDeal.auctionID = candidate.auctionID
+  purchaseDeal.qty = math.max(1, candidate.quantity or 1) -- never 0: unitPrice divides by it below
+  purchaseDeal.unitPrice = math.floor(candidate.buyout / purchaseDeal.qty)
+  purchaseDeal.itemKey = GC.Acquisitions.LotItemKey(deal.itemID, candidate)
+  row.purchaseDeal = purchaseDeal
+  pendingAuction[purchaseDeal.auctionID] = row
+  return purchaseDeal
+end
+
 local function planDialogPrimaryClick()
   -- Shut by the player and on its way out (createDialog's d.close): nothing on it is asked of the
   -- server any more.
@@ -11070,13 +11139,8 @@ local function planDialogPrimaryClick()
     -- onto the row's deal, so a bid that never landed left the board advertising the candidate's
     -- lot price and size instead of what the scan had actually seen -- a price nothing had
     -- confirmed. resolvePurchase and OnPurchaseCompleted both already prefer row.purchaseDeal.
-    purchaseDeal = {}
-    for key, value in pairs(deal) do purchaseDeal[key] = value end
-    purchaseDeal.boardDeal = deal -- so consumePurchasedDeal can still find the entry it came from
-    purchaseDeal.auctionID = candidate.auctionID
-    purchaseDeal.qty = math.max(1, candidate.quantity or 1) -- never 0: unitPrice divides by it below
-    purchaseDeal.unitPrice = math.floor(candidate.buyout / purchaseDeal.qty)
-    -- The identity the acquisition store keys a position by. Without it
+    purchaseDeal = GC.Sniper._LotPurchaseDeal(row, deal, candidate)
+    -- Its item key is the identity the acquisition store keys a position by. Without it
     -- GC.Acquisitions.PositionKey returns nil for an item auction, the batch is stored with no
     -- position at all, and ReconcileSale -- which only ever considers batches that have one --
     -- can never match the sale to it: the stock stays "on hand" forever and every later "You
@@ -11085,9 +11149,6 @@ local function planDialogPrimaryClick()
     -- Core/PurchaseCapture.lua files an ordinary AH buy under and SELL keys the same item by in
     -- the bags and on the player's own lot. With the suffix left at 0, an axe "of the Bear"
     -- bought here was filed under a key SELL never builds, and showed "no cost".
-    purchaseDeal.itemKey = GC.Acquisitions.LotItemKey(deal.itemID, candidate)
-    row.purchaseDeal = purchaseDeal
-    pendingAuction[purchaseDeal.auctionID] = row
     -- PlaceBid's bidAmount is the TOTAL price for the auction's whole lot, not a per-unit
     -- price, and candidate.buyout is exactly that total -- the number the player just read on
     -- the dialog. It is passed through untouched rather than recomputed from unitPrice * qty,
@@ -12404,7 +12465,7 @@ end
 -- (dialog opens already armed -- no requery in flight, primary enabled straight away) or kicks
 -- the existing Task-3 requery machinery (dialog stays open, primary disabled) instead of
 -- arming right away.
-local function openDialog(row, deal)
+local function openDialog(row, deal, bidOn)
   -- This IS "purchase start" for `deal`'s itemID: from here on the row is about to be pinned
   -- (via startRequery or armReady, both below) for this purchase attempt, so any pre-warm
   -- still in flight for the SAME item is now moot -- release the "one in flight globally" slot
@@ -12452,6 +12513,19 @@ local function openDialog(row, deal)
   -- from what the player chose, measured against this window's own Reason, stamped just above.
   GC.Sniper._ApplySavedDetails(dialog)
   GC.Sniper.NotifyDialogOpened()
+
+  -- `bidOn`: BUY in the list has bid already, on this hover's answer (GC.Sniper._PlanRowBuy). The
+  -- window shows the lot the bid went on and asks nothing: no arm, no Check.
+  if bidOn then
+    deal.isCommodity = false
+    if bidOn.avail then deal.avail = bidOn.avail end
+    dialog.deal = deal
+    dialog.bookLevels = bidOn.levels
+    setPrimaryLabel(GC.L["Buy"])
+    setDialogHeader(deal, bidOn.decision)
+    stampDialogFromDecision(deal, bidOn.decision)
+    return
+  end
 
   local prewarm = deal.prewarm
   deal.prewarm = nil -- consumed either way below: a hit is used once, a miss/expiry is discarded so it can't be read again next open
@@ -12540,6 +12614,93 @@ local function onBuyClick(row)
   end
 
   openDialog(row, deal)
+end
+
+-- Whether BUY in the list may bid on the row's lot at once (WoW: Forever, GC.Sniper._oneClickRows,
+-- the player's switch GC.Sniper._OneClickOn): the lot a hover has just checked (deal.prewarm, at most
+-- LIM.PREWARM_TTL_SECONDS old) whose search is still the client's last one (Forever bids only on a
+-- lot its last item search holds, GC.Sniper._PrewarmLatest), on the terms the buy window would light a
+-- plain Buy for it (GC.Sniper._LotArm), with no buy window up and nothing else being bought. Reads
+-- only: it runs inside the click, before the bid. Answers the hover's answer, or nil and why.
+function GC.Sniper._OneClick(row)
+  if not (GC.Sniper._oneClickRows and GC.Sniper._OneClickOn()) then return nil, "off" end
+  local deal = row and row.deal
+  if not deal or deal.kind or deal.isCommodity or deal.cap then return nil, "kind" end
+  if row.purchaseStage ~= nil then return nil, "stage" end
+  if dialog and dialog.row and dialog.IsShown and dialog:IsShown() then return nil, "window" end
+  if commodityPurchase or commodityDraining or next(pendingAuction) ~= nil or GC.Sniper._PurchaseOwed() then
+    return nil, "buying"
+  end
+  if (GC.Buy and GC.Buy.BidOut and GC.Buy.BidOut())
+      or (GC.PurchaseSlot and GC.PurchaseSlot.Owner() == "buy" and GC.PurchaseSlot.IsBusy()) then
+    return nil, "buying"
+  end
+  local warm = deal.prewarm
+  if not warm or GetTime() - warm.at > LIM.PREWARM_TTL_SECONDS then return nil, "unchecked" end
+  if not GC.Sniper._PrewarmLatest(warm) then return nil, "searched since" end
+  local data = warm.data
+  local decision = type(data) == "table" and not data.isCommodity and data.decision or nil
+  local candidate = type(decision) == "table" and decision.status == "WATCH" and decision.candidate or nil
+  if not (candidate and candidate.auctionID and candidate.buyout and candidate.buyout > 0) then
+    return nil, "no lot"
+  end
+  -- A plain Buy only: a lot under the row's ceiling. A lot only under a region reference arms as
+  -- "BUY (unverified)", and a YOUR PRICE lot has its own window (GC.Sniper._CapMiss); both open it.
+  if decision.cap or decision.ceiling == nil then return nil, "unverified" end
+  if not GC.Sniper._PrewarmStands(deal.itemID, data) then return nil, "stale" end
+  local refuse = GC.Sniper._LotArm(deal, decision, GetMoney()).refuse
+  if refuse then return nil, refuse end
+  if GC.Sniper._LotLeftSearch(row, deal, candidate) then return nil, "left search" end
+  return data
+end
+
+-- What BUY in the list does when GC.Sniper._OneClick allows: everything but the bid itself, inside
+-- GC.PurchaseCall.Click (Core/PurchaseCall.lua), as planDialogPrimaryClick is for the window's Buy.
+-- Before the bid only data is written -- the purchase's identity, the row's stage (the double-click
+-- guard) -- and nothing on screen: the window opens after it (GC.Sniper._ShowRowBid).
+function GC.Sniper._PlanRowBuy(row)
+  local data = GC.Sniper._OneClick(row)
+  if not data then return end
+  local deal, decision = row.deal, data.decision
+  local candidate = decision.candidate
+  row.quoteSnapshot = nil
+  row.purchaseToken = (row.purchaseToken or 0) + 1
+  local token = row.purchaseToken
+  row.purchaseStage = "buying"
+  row.decisionSnapshot = decision
+  activeItemID[deal.itemID] = true
+  deal.prewarm = nil
+  local purchaseDeal = GC.Sniper._LotPurchaseDeal(row, deal, candidate)
+  GC.Sniper._rowBid = row
+  return "bid", candidate.auctionID, candidate.buyout, function()
+    GC.Sniper._ShowRowBid(row, deal, data, purchaseDeal, token)
+  end
+end
+
+-- After BUY in the list has bid: the buy window opens on the lot (openDialog's `bidOn`) and waits on
+-- the answer as the window's own Buy does. Not when the client already answered inside the call and
+-- gave the row back.
+function GC.Sniper._ShowRowBid(row, deal, data, purchaseDeal, token)
+  if row.purchaseStage ~= "buying" or row.purchaseToken ~= token then return end
+  openDialog(row, deal, data)
+  dialog.primaryBtn:Disable()
+  if refreshQtyRow then refreshQtyRow() end
+  setDialogStatus(GC.L["placing bid..."])
+  if frame then frame.status:SetText(GC.L["placing bid..."]) end
+  scheduleBuyTimeout(row, purchaseDeal, token)
+end
+
+-- The list's BUY button, first: on WoW: Forever it bids at once where GC.Sniper._OneClick allows,
+-- the bid made by GC.PurchaseCall.Click inside this click. Whether it bid; when it did not, the
+-- button opens the buy window (onBuyClick), as it always has, and as it does on retail.
+function GC.Sniper._RowBuyBid(row)
+  GC.Sniper._rowBid = nil
+  if GC.Sniper._oneClickRows then
+    GC.PurchaseCall.Click(GC.Sniper._PlanRowBuy, row)
+  end
+  local bid = GC.Sniper._rowBid == row
+  GC.Sniper._rowBid = nil
+  return bid
 end
 
 -- Whether the player can actually see `row` on the board. IsVisible alone says only that the row
@@ -13129,7 +13290,7 @@ local function buildRowCell(row, col)
     -- ("AVOID") calls below are untouched, and row.buy.label still reads back the exact string.
     btn:SetUppercase(true)
     btn:SetLabel(GC.L["Check"])
-    btn:SetScript("OnClick", function() onBuyClick(row) end)
+    btn:SetScript("OnClick", function() if not GC.Sniper._RowBuyBid(row) then onBuyClick(row) end end)
     row.buy = btn
     return btn
   else

@@ -274,6 +274,11 @@ describe("Sniper purchase wiring", function()
             'primaryBtn:SetScript("OnClick", onDialogPrimaryClick)', "onDialogPrimaryClick()" },
           planDialogPrimaryClick = { "local function planDialogPrimaryClick()",
             "GC.PurchaseCall.Click(planDialogPrimaryClick)" },
+          -- WoW: Forever's BUY in the DEALS list bidding at once (GC.Sniper._OneClick): the row's
+          -- own button, inside its click, and the plan it hands GC.PurchaseCall.Click.
+          _RowBuyBid = { "function GC.Sniper._RowBuyBid(row)",
+            'btn:SetScript("OnClick", function() if not GC.Sniper._RowBuyBid(row) then onBuyClick(row) end end)' },
+          _PlanRowBuy = { "function GC.Sniper._PlanRowBuy(row)", "GC.PurchaseCall.Click(GC.Sniper._PlanRowBuy, row)" },
         },
         buy = {
           onBuyButtonClick = { "local function onBuyButtonClick(button)",
@@ -329,7 +334,9 @@ describe("Sniper purchase wiring", function()
       local buy = blankComments(read("GoldCap/UI/BuyFrame.lua"))
       assert.equal(3, #namedAt(sniper, "onDialogPrimaryClick"))
       assert.equal(2, #namedAt(sniper, "planDialogPrimaryClick"))
-      assert.equal(1, #clickCalls(sniper))
+      assert.equal(2, #namedAt(sniper, "_RowBuyBid"))
+      assert.equal(2, #namedAt(sniper, "_PlanRowBuy"))
+      assert.equal(2, #clickCalls(sniper))
       assert.equal(3, #namedAt(buy, "planBuyClick"))
       assert.equal(2, #clickCalls(buy))
     end)

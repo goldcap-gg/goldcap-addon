@@ -787,7 +787,7 @@ local function build(sniperFrame)
   -- capStopAndOpen, both built below only on retail) -- DISPLAY is anchored off AUTOMATION's own
   -- BOTTOMRIGHT, so a shorter card here reflows it up with no gap. The mouse wheel's row is the
   -- card's last in both games (WHEEL_ROW below).
-  local automation = card(content, GC.L["AUTOMATION & ALERTS"], isForeverClient() and 7 or 9)
+  local automation = card(content, GC.L["AUTOMATION & ALERTS"], isForeverClient() and 8 or 9)
   automation:SetPoint("TOPRIGHT", posting, "BOTTOMRIGHT", 0, -12)
   automation:SetPoint("LEFT", content, "CENTER", 7, 0)
   columns.right[#columns.right + 1] = automation
@@ -1253,11 +1253,19 @@ local function build(sniperFrame)
       GC.L["When a listing meets a price you set on the site, stop scanning and open its buy window."])
   end
 
+  -- WoW: Forever's BUY in the DEALS list bidding at once on a lot just checked under the pointer
+  -- (UI/SniperFrame.lua's GC.Sniper._OneClick), on until the player turns it off. Retail's BUY opens
+  -- the buy window, and has no such row.
+  if isForeverClient() then
+    toggleRow(automation, 7, GC.L["Buy from the list in one click"], "oneClickBuy",
+      GC.L["On: BUY in the DEALS list buys at once when GoldCap has just checked the lot under your pointer, and the buy window opens to show it. Off: BUY opens the buy window, and you buy there."], true)
+  end
+
   -- The mouse wheel over the buy window presses its main button (GC.Sniper.WheelStep in
-  -- UI/SniperFrame.lua), off by default. In both games, so it is the card's last row: 7 under
-  -- Forever's six, 9 under retail's eight. Its sentence also names the key that does the same,
+  -- UI/SniperFrame.lua), off by default. In both games, so it is the card's last row: 8 under
+  -- Forever's seven, 9 under retail's eight. Its sentence also names the key that does the same,
   -- which nothing else in the addon points to.
-  local WHEEL_ROW = isForeverClient() and 7 or 9
+  local WHEEL_ROW = isForeverClient() and 8 or 9
   toggleRow(automation, WHEEL_ROW, GC.L["Mouse wheel on the buy window"], "wheelStep",
     GC.L["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."])
 
