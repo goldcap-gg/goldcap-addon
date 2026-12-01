@@ -42,7 +42,14 @@ end
 -- Build
 -- ---------------------------------------------------------------------------------------------
 
-local function buildLadder(d)
+-- Whether the amount can be set now: the stepper is up and live (refreshQtyRow enables it only for
+-- a commodity the window may still change, UI/SniperFrame.lua).
+local function picking(d)
+  local flags = SI._Flags(d)
+  return flags ~= nil and flags.qty == true and d.qtyPlus ~= nil and d.qtyPlus:IsEnabled() and true or false
+end
+
+local function buildLadder(d, act)
   local T, K = GC.Theme, GC.Kit.Tokens.color
   local block = CreateFrame("Frame", nil, d)
   block:Hide()
@@ -65,6 +72,32 @@ local function buildLadder(d)
     row.qty:SetJustifyH("RIGHT")
     row.qty:SetWidth(QTY_W)
     row.qty:SetWordWrap(false)
+    -- The row as a button (owner, 2026-12-01): a click sets the amount to every unit up to its
+    -- price, past "your limit" too, as typing that number would. The buy is still Buy's click.
+    local hit = CreateFrame("Button", nil, block)
+    hit:SetHeight(LADDER_ROW_H)
+    hit:Hide()
+    hit.wash = T.Solid(hit, "BACKGROUND", GC.Kit.Tokens.ink(0.06))
+    hit.wash:SetAllPoints(hit)
+    hit.wash:Hide()
+    hit:SetScript("OnEnter", function(self)
+      if not (self.units and picking(d)) then return end
+      self.wash:Show()
+      if GameTooltip then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(GC.Util.ClientText((GC.L["Set the amount to every unit up to %s: %s."])
+          :format(GC.Util.FormatMoney(self.price), GC.DealCard.Count(self.units))), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+      end
+    end)
+    hit:SetScript("OnLeave", function(self)
+      self.wash:Hide()
+      if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    hit:SetScript("OnClick", function(self)
+      if self.units and picking(d) and act and act.through then act.through(self.units) end
+    end)
+    row.hit = hit
     block.rows[i] = row
   end
   -- The limit: a dashed gold line between the rows, and what it is.
@@ -99,7 +132,8 @@ local function buildTiles(d)
   d.tilesBlock = block
 end
 
--- `act`: { watch(), hide(), step(delta), all() } -- the panel's owner wires them to the board.
+-- `act`: { watch(), hide(), step(delta), all(), through(units) } -- the panel's owner wires them to
+-- the board.
 function SI.Build(d, act)
   local T, K = GC.Theme, GC.Kit.Tokens.color
   d.inspect = {}
@@ -107,7 +141,7 @@ function SI.Build(d, act)
   d.kindText:SetJustifyH("LEFT")
   d.kindText:SetWordWrap(false)
   colour(d.kindText, K.text3)
-  buildLadder(d)
+  buildLadder(d, act)
   buildTiles(d)
 
   d.watchBtn = T.Button(d, "primary", "plaque")
@@ -246,6 +280,11 @@ local function paintLadder(d, ladder)
       row.qty:SetText("×" .. GC.DealCard.Count(level.qty))
       colour(row.qty, K.text3)
       for _, part in ipairs({ row.price, row.track, row.fill, row.qty }) do part:Show() end
+      row.hit:ClearAllPoints()
+      row.hit:SetPoint("TOPLEFT", block, "TOPLEFT", T.pad.xs, y)
+      row.hit:SetPoint("TOPRIGHT", block, "TOPRIGHT", -T.pad.xs, y)
+      row.hit.units, row.hit.price = level.through, level.price
+      row.hit:Show()
       y = y - LADDER_ROW_H
       if ladder.limitAt == i and ladder.limitAt > 0 then
         line(y)
@@ -254,6 +293,8 @@ local function paintLadder(d, ladder)
       end
     else
       for _, part in ipairs({ row.price, row.track, row.fill, row.qty }) do part:Hide() end
+      row.hit.units = nil
+      row.hit:Hide()
     end
   end
   if not drawn then

@@ -1009,6 +1009,16 @@ function GC.Sniper._StepQty(d, delta)
   box.onCommit(eb)
 end
 
+-- A click on a CHEAPEST LISTINGS row (UI/SniperInspector.lua): the amount set to `units`, every unit
+-- up to that row's price, committed as a typed number is, past the player's limits too.
+function GC.Sniper._SetQty(d, units)
+  local box = d and d.qtyBox
+  local eb = box and box.editBox
+  if not (eb and box.onCommit and type(units) == "number" and units >= 1) then return end
+  eb:SetText(tostring(math.floor(units)))
+  box.onCommit(eb)
+end
+
 function GC.Sniper._RefusalLapsed(v, now)
   return not v.buyable and not v.unverified and not v.cap and not v.manual
     and (now - v.at) > LIM.REFUSAL_TTL_SECONDS
@@ -5679,6 +5689,7 @@ local function setPrimaryLabel(text, r, g, b)
     dialog.primaryWord = word
     dialog.primarySince = GetTime()
   end
+  GC.Sniper._PaintKeyHint()
   if not dialog.primaryBtn:IsEnabled() then return end
   if r then dialog.primaryBtn.text:SetTextColor(r, g, b) else dialog.primaryBtn:RepaintLabel() end
 end
@@ -12146,6 +12157,7 @@ local function createDialog()
       end,
       step = function(delta) GC.Sniper._StepQty(d, delta) end,
       all = function() applyQuickFillQty(100) end,
+      through = function(units) GC.Sniper._SetQty(d, units) end,
     })
   end
 
@@ -12449,6 +12461,13 @@ function GC.Sniper._PaintKeyHint()
   if not (btn and GetBindingKey and GetBindingText) then return end
   local key = GetBindingKey("GOLDCAP_SNIPER_STEP")
   local text = key and GetBindingText(key, 1) or ""
+  -- Not on a buy past the player's limits, which the key does not press (GC.BuyOverLimit.KeyMayPress).
+  local row = dialog.row
+  local armed = row and (row.quoteSnapshot and row.quoteSnapshot.decision or row.decisionSnapshot)
+  if dialog.primaryWord == GC.L["Buy anyway"]
+      or (GC.BuyOverLimit and not GC.BuyOverLimit.KeyMayPress(armed)) then
+    text = ""
+  end
   if text == "" then
     if btn.keyHint then btn.keyHint:Hide() end
     return

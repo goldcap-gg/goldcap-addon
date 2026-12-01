@@ -450,6 +450,28 @@ describe("Sniper step key", function()
     end)
   end)
 
+  it("shows the key on the main button, but not on a buy past the player's limits", function()
+    helper.loadModule("Core/BuyOverLimit.lua", GC)
+    _G.GetBindingKey = function() return "F" end
+    _G.GetBindingText = function(key) return key end
+    local r = row({ itemID = 4 }, 480)
+    local d = buyWindow({ row = r })
+    local hint = { shown = false }
+    function hint:Show() self.shown = true end
+    function hint:Hide() self.shown = false end
+    function hint:SetText(text) self.text = text end
+    function hint:SetTextColor() end
+    d.primaryBtn.keyHint = hint
+    r.decisionSnapshot = { quantity = 5 }
+    GC.Sniper._PaintKeyHint()
+    assert.is_true(hint.shown)
+    assert.equal("F", hint.text)
+    r.decisionSnapshot = { quantity = 9, over = { units = 4 } }
+    GC.Sniper._PaintKeyHint()
+    assert.is_false(hint.shown)
+    _G.GetBindingKey, _G.GetBindingText = nil, nil
+  end)
+
   it("labels the key in the player's language", function()
     GC.L = setmetatable({}, { __index = function(_, k) return "xx " .. k end })
     GC.Sniper.RefreshBindingName()

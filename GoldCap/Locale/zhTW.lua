@@ -2228,4 +2228,5 @@ GC.Locales.zhTW = {
   ["This buy spends %s of your gold. Your %s is %s."] = "這次購買花費你金幣的 %s。你的「%s」：%s。",
   ["Only your %s stops this buy. Raise the amount to buy past it."] = "只有你的「%s」擋下了這次購買。提高數量即可超出它購買。",
   ["Past your limit. Click %s to buy."] = "已超出你的上限。點擊「%s」購買。",
+  ["Set the amount to every unit up to %s: %s."] = "數量設為 %s 及以下的全部：%s。",
 }

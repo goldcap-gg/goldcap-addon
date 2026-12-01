@@ -2268,4 +2268,5 @@ GC.Locales.koKR = {
   ["Only your %s stops this buy. Raise the amount to buy past it."] =
     "이 구매를 막는 것은 %s 설정뿐입니다. 수량을 올려 한도를 넘겨 구매하세요.",
   ["Past your limit. Click %s to buy."] = "내 한도를 넘었습니다. 구매하려면 %s를 누르세요.",
+  ["Set the amount to every unit up to %s: %s."] = "%s 이하 전부로 수량 설정: %s개.",
 }

@@ -18,6 +18,8 @@
   spends, and what it makes at the AH value, and the button reads "Buy anyway". A single item past
   your wallet share warns on the first click and buys on Confirm. The DEALS key and the mouse wheel
   never buy past your limits, and the next Check or closing the window goes back to them.
+- Click a price in the buy window's CHEAPEST LISTINGS to set the amount to every unit up to that
+  price, past "your limit" too. Buy (or Buy anyway) still makes the purchase.
 - WoW: Forever: HERO can spend part of your gold. The percent beside "Best for my gold" sets how
   much of the gold you carry its pick may use: 100%, 50%, 20% or 10%. The strongest piece for each
   slot is still shown, and the star marks GoldCap's pick within that share.

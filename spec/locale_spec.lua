@@ -688,6 +688,7 @@ describe("locale layer", function()
       "This buy spends %s of your gold. Your %s is %s.",
       "Only your %s stops this buy. Raise the amount to buy past it.",
       "Past your limit. Click %s to buy.",
+      "Set the amount to every unit up to %s: %s.",
     }
     for _, code in ipairs(helper.localeCodes()) do
       local loc = helper.loadModule("Locale/Core.lua")

@@ -234,6 +234,12 @@ describe("DealCard", function()
       assert.equal("your limit " .. GC.Util.FormatMoney(100) .. " · nothing under it", ladder.label)
     end)
 
+    it("counts the units up to each row's price, for a click that buys up to it", function()
+      local ladder = DC.Ladder(levels, 950)
+      assert.same({ 20, 60, 62, 67, 68 }, { ladder.rows[1].through, ladder.rows[2].through,
+        ladder.rows[3].through, ladder.rows[4].through, ladder.rows[5].through })
+    end)
+
     it("has no line without a limit and no ladder without a book", function()
       local ladder = DC.Ladder(levels, nil)
       assert.is_nil(ladder.limitAt)

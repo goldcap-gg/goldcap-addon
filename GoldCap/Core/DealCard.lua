@@ -267,7 +267,8 @@ end
 DC.LADDER_ROWS = 5
 
 --- The CHEAPEST LISTINGS ladder from the book the check read: up to `n` cheapest price levels,
--- each { price, qty, share (of the largest shown quantity), under (at or under the limit) },
+-- each { price, qty, share (of the largest shown quantity), under (at or under the limit), through
+-- (the units of this row and every cheaper one: a click on the row buys up to its price) },
 -- and `limitAt`, how many rows sit at or under the limit (the gold line goes after that row;
 -- nil without a limit). nil when there is no book. Levels at one price are merged.
 function DC.Ladder(levels, limit, n, units)
@@ -283,10 +284,11 @@ function DC.Ladder(levels, limit, n, units)
   end
   if #prices == 0 then return nil end
   table.sort(prices)
-  local rows, most = {}, 0
+  local rows, most, through = {}, 0, 0
   for i = 1, math.min(n, #prices) do
     local qty = byPrice[prices[i]]
-    rows[i] = { price = prices[i], qty = qty }
+    through = through + qty
+    rows[i] = { price = prices[i], qty = qty, through = through }
     if qty > most then most = qty end
   end
   local hasLimit = positive(limit)

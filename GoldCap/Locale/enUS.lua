@@ -2331,4 +2331,5 @@ GC.Locales.enUS = {
   ["Only your %s stops this buy. Raise the amount to buy past it."] =
     "Only your %s stops this buy. Raise the amount to buy past it.",
   ["Past your limit. Click %s to buy."] = "Past your limit. Click %s to buy.",
+  ["Set the amount to every unit up to %s: %s."] = "Set the amount to every unit up to %s: %s.",
 }

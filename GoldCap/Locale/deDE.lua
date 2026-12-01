@@ -2351,4 +2351,5 @@ GC.Locales.deDE = {
   ["Only your %s stops this buy. Raise the amount to buy past it."] =
     "Nur deine Einstellung %s hält diesen Kauf auf. Erhöhe die Menge, um darüber hinaus zu kaufen.",
   ["Past your limit. Click %s to buy."] = "Über deinem Limit. Klicke %s zum Kaufen.",
+  ["Set the amount to every unit up to %s: %s."] = "Menge auf alle Einheiten bis %s setzen: %s.",
 }

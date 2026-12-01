@@ -48,6 +48,7 @@ describe("check panel inspector", function()
       hide = function() acted[#acted + 1] = "hide" end,
       step = function(n) acted[#acted + 1] = "step " .. n end,
       all = function() acted[#acted + 1] = "all" end,
+      through = function(n) acted[#acted + 1] = "through " .. n end,
     })
     return d
   end
@@ -233,6 +234,22 @@ describe("check panel inspector", function()
       d.row.purchaseStage = "buying" -- the click went out: Cancel comes back at once
       SI.Refresh(d)
       assert.is_true(d.cancelBtn:IsShown())
+    end)
+
+    it("sets the amount to every unit up to the row clicked in the cheapest listings", function()
+      local d = panel()
+      d.row = { purchaseStage = "ready" }
+      buy(d)
+      SI.Refresh(d, true)
+      local rows = d.ladderBlock.rows
+      W.state(rows[2].hit).scripts.OnClick(rows[2].hit)
+      W.state(rows[1].hit).scripts.OnClick(rows[1].hit)
+      assert.same({ "through 14", "through 10" }, acted)
+      assert.is_false(rows[3].hit:IsShown())         -- no third level in this book
+      -- The amount cannot be set (the stepper dark: a purchase under way): the click does nothing.
+      d.qtyPlus:Disable()
+      W.state(rows[2].hit).scripts.OnClick(rows[2].hit)
+      assert.same({ "through 14", "through 10" }, acted)
     end)
 
     it("offers no stepper for a single realm lot", function()
