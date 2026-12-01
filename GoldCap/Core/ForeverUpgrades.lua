@@ -1513,6 +1513,14 @@ local keptInfo, keptStats, keptUsable, keptSpeed = {}, {}, {}, {}
 -- probe, 2026-12-01). Dropped whenever it says its spec, level, weights or worn gear changed
 -- (OnChanged, hookFlb), and with another table.
 local keptFlb, flbApi = {}, nil
+-- What each kept read is filed under: a link's item string, never the whole link. A link carries the
+-- item's name and colour, and the client gives a worn piece it has dropped from its cache a link with
+-- an empty name ("[]"): filed under the whole link, the kept read was not found, the client could not
+-- answer yet, and every slot it dropped read as "Still reading what you wear" for a moment, the
+-- choices there gone, about once a second (owner's probe, 2026-12-01).
+local function keptKey(s)
+  return type(s) == "string" and s:match("item:[%-%d:]+") or s
+end
 -- keptChar: the character's numbers (char() below) as last read whole, and at what level. Each of
 -- the reads is SecretWhenUnitStatsRestricted in Forever (1.60.1 docs): where the client keeps unit
 -- stats secret it answers with a value addon code cannot count with, and the tab would then lose
@@ -1542,24 +1550,26 @@ local function realDriver(getStats)
       return nil
     end,
     info = function(itemString)
-      local kept = keptInfo[itemString]
+      local key = keptKey(itemString)
+      local kept = keptInfo[key]
       if kept then return kept[1], kept[2] end
       local ok, name, link, _, _, minLevel = pcall(item.GetItemInfo, itemString)
       if not (ok and name) then return nil end
       kept = { tonumber(minLevel) or 0, link }
-      keptInfo[itemString] = kept
+      keptInfo[key] = kept
       return kept[1], kept[2]
     end,
     stats = function(s)
-      local kept = keptStats[s]
+      local key = keptKey(s)
+      local kept = keptStats[key]
       if kept then return kept end
       local ok, t = pcall(getStats, s)
       if not (ok and type(t) == "table") then return nil end
-      keptStats[s] = t
+      keptStats[key] = t
       return t
     end,
     usable = function(s)
-      local key = s .. "@" .. playerLevel()
+      local key = keptKey(s) .. "@" .. playerLevel()
       local kept = keptUsable[key]
       if kept ~= nil then return kept end
       local u = GC.ForeverUpgrades.TooltipUsable(s)
@@ -1653,7 +1663,7 @@ local function realDriver(getStats)
       local api = _G.ForeverLevelingBiS_API
       if type(api) ~= "table" or type(api.ScoreItem) ~= "function" then return nil end
       if api ~= flbApi then keptFlb, flbApi = {}, api end
-      local key = ("%s|%s|%d"):format(tostring(s), offHand == true and "off" or "main", playerLevel())
+      local key = ("%s|%s|%d"):format(tostring(keptKey(s)), offHand == true and "off" or "main", playerLevel())
       local kept = keptFlb[key]
       if kept then return kept end
       local minLevel, link = d.info(s)

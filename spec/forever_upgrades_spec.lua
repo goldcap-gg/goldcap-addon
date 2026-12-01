@@ -2417,6 +2417,28 @@ describe("ForeverUpgrades in the client", function()
       GC.ForeverUpgrades.TooltipVerdict(ring))
   end)
 
+  -- WoW: Forever's client drops worn pieces from its item cache too, and then links them with an
+  -- empty name: what was read of the piece is found by its item string, so its slot is still weighed
+  -- (owner's probe, 2026-12-01: up to 13 slots "Still reading what you wear" about once a second).
+  it("keeps weighing a worn piece the client links with an empty name once it has dropped it", function()
+    INFO[102] = { loc = "INVTYPE_HEAD", class = 4, sub = 2, stats = { ITEM_MOD_STRENGTH_SHORT = 5 } }
+    finally(function() INFO[102] = nil end)
+    local worn = "|cffffffff|Hitem:102::::::::20|h[Old Cap]|h|r"
+    _G.GetInventoryItemLink = function(_, slot) return slot == 1 and worn or nil end
+    init(16001)
+    local r = GC.ForeverUpgrades.Current()
+    assert.is_nil(r.waiting)
+    assert.equal(3, r.slots[1].best.gain)                        -- STR 8 over the cap's 5
+    -- Dropped: an empty name, and the client no longer answers for the piece.
+    worn = "|cffffffff|Hitem:102::::::::20|h[]|h|r"
+    local stats = _G.C_Item.GetItemStats
+    _G.C_Item.GetItemStats = function(s) if tostring(s):find("[]", 1, true) then return nil end return stats(s) end
+    r = GC.ForeverUpgrades.Current()
+    assert.is_nil(r.waiting)
+    assert.equal(0, r.loading)
+    assert.equal(3, r.slots[1].best.gain)
+  end)
+
   it("says there is no scan when the saved gear lots are not this fold's", function()
     init(16001)
     db.foreverScan.gear.at = 4000
