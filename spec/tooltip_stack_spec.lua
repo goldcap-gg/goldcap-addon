@@ -1,8 +1,8 @@
 local helper = require("spec.spec_helper")
 
--- Shift over a stack in the bags or the bank: GoldCap's price lines for the whole stack (Discord,
--- 2026-11-30, ClickUp 1an60dzzvr6). Without Shift the tooltip is the one it always was, and reads
--- nothing more from the client.
+-- Shift over a stack in the bags, the bank or the mailbox: GoldCap's price lines for the whole stack
+-- (Discord, 2026-11-30, ClickUp 1an60dzzvr6). Without Shift the tooltip is the one it always was,
+-- and reads nothing more from the client.
 describe("Tooltip.ForStack", function()
   local GC
 
@@ -61,7 +61,7 @@ describe("Tooltip.StackCount", function()
     helper.loadModule("UI/Tooltip.lua", GC)
   end)
 
-  after_each(function() _G.C_Item = nil end)
+  after_each(function() _G.C_Item, _G.GetInboxItem, _G.GetInboxHeaderInfo = nil, nil, nil end)
 
   it("reads the stack of an item in a bag or bank slot from its guid", function()
     assert.equal(20, GC.Tooltip.StackCount({ guid = "Item-bag" }))
@@ -80,6 +80,68 @@ describe("Tooltip.StackCount", function()
   it("has none for a single item", function()
     _G.C_Item.GetStackCount = function() return 1 end
     assert.is_nil(GC.Tooltip.StackCount({ guid = "Item-bag" }))
+  end)
+
+  -- GetInboxItem(mail, attachment): name, itemID, texture, count, quality, canUse, isCurrency.
+  -- GetInboxHeaderInfo(mail): its 14th answer is firstItemQuantity (MailFrame.lua, both games).
+  it("reads an open mail's attachment from GetInboxItem, and an inbox row from its first item's quantity", function()
+    local asked = {}
+    _G.GetInboxItem = function(mail, attachment)
+      asked[#asked + 1] = "item " .. mail .. "/" .. attachment
+      return "Blessing Blossom", 210796, 1, 532, 2, true, false
+    end
+    _G.GetInboxHeaderInfo = function(mail)
+      asked[#asked + 1] = "header " .. mail
+      return nil, nil, "Auction House", "Auction won: Blessing Blossom (532)", 0, 0, 27, 1, true, false, false,
+        false, false, 200, "|Hitem:210796|h[Blessing Blossom]|h"
+    end
+    assert.equal(532, GC.Tooltip.StackCount({ mail = 3, attachment = 2 }))
+    assert.equal(200, GC.Tooltip.StackCount({ mail = 3 }))
+    assert.same({ "item 3/2", "header 3" }, asked)
+  end)
+
+  it("has none for a single item in the mailbox, a mail that is gone, or a client error", function()
+    _G.GetInboxItem = function(_, attachment)
+      if attachment == 1 then return "Linen Cloth", 2589, 1, 1, 1, true, false end
+      if attachment == 2 then error("no mail") end
+      return nil
+    end
+    _G.GetInboxHeaderInfo = function() return nil end
+    assert.is_nil(GC.Tooltip.StackCount({ mail = 1, attachment = 1 }))
+    assert.is_nil(GC.Tooltip.StackCount({ mail = 1, attachment = 2 }))
+    assert.is_nil(GC.Tooltip.StackCount({ mail = 1, attachment = 3 }))
+    assert.is_nil(GC.Tooltip.StackCount({ mail = 9 }))
+  end)
+end)
+
+describe("Tooltip.StackSource", function()
+  local GC
+
+  before_each(function()
+    GC = helper.loadModule("Core/Util.lua")
+    helper.loadModule("Core/Trigger.lua", GC)
+    helper.loadModule("UI/Tooltip.lua", GC)
+  end)
+
+  -- A tooltip as TooltipDataHandler.lua keeps it (both games): the setter's getter name and its
+  -- arguments, SafePack'd ({ ..., n = count }).
+  local function drawnBy(getterName, ...)
+    local info = { getterName = getterName, getterArgs = { n = select("#", ...), ... } }
+    return { GetProcessingTooltipInfo = function() return info end }
+  end
+
+  it("finds a bag or bank slot by its guid, and a mailbox item by how the tooltip was drawn", function()
+    assert.same({ guid = "Item-1" }, GC.Tooltip.StackSource(drawnBy("GetBagItem", 0, 1), { guid = "Item-1" }))
+    assert.same({ mail = 4, attachment = 7 }, GC.Tooltip.StackSource(drawnBy("GetInboxItem", 4, 7), {}))
+    assert.same({ mail = 4 }, GC.Tooltip.StackSource(drawnBy("GetInboxItem", 4), {}))
+  end)
+
+  it("finds nothing for a link, an auction house row, or a tooltip that keeps no getter", function()
+    assert.is_nil(GC.Tooltip.StackSource(drawnBy("GetHyperlink", "item:2447"), {}))
+    assert.is_nil(GC.Tooltip.StackSource(drawnBy("GetItemKey", 2447, 0, 0), {}))
+    assert.is_nil(GC.Tooltip.StackSource({}, {}))
+    assert.is_nil(GC.Tooltip.StackSource({ GetProcessingTooltipInfo = function() error("gone") end }, {}))
+    assert.is_nil(GC.Tooltip.StackSource(nil, nil))
   end)
 end)
 
@@ -139,6 +201,7 @@ describe("Tooltip on a bag or bank slot", function()
 
   after_each(function()
     _G.TooltipDataProcessor, _G.Enum, _G.GameTooltip, _G.C_Item, _G.IsShiftKeyDown = nil, nil, nil, nil, nil
+    _G.GetInboxItem = nil
   end)
 
   local function unitLines()
@@ -240,6 +303,28 @@ describe("Tooltip on a bag or bank slot", function()
     shift = true
     GC.Tooltip.OnModifier("LSHIFT")
     assert.same(unitLines(), texts())
+    assert.equal(0, located)
+  end)
+
+  it("prices a stack in the mailbox, which the tooltip names only by how it was drawn", function()
+    local info = { getterName = "GetInboxItem", getterArgs = { 2, 1, n = 2 } }
+    _G.GameTooltip.GetProcessingTooltipInfo = function() return info end
+    local asked = 0
+    _G.GetInboxItem = function() asked = asked + 1; return "Peacebloom", 2447, 1, 20, 1, true, false end
+    postCall(_G.GameTooltip, { hyperlink = "|Hitem:2447|h[Peacebloom]|h" })
+    assert.same(unitLines(), texts())
+    assert.equal(0, asked)                        -- nothing read without Shift
+    shift = true
+    GC.Tooltip.OnModifier("LSHIFT")
+    assert.same(stackLines(), texts())
+    shift = false
+    GC.Tooltip.OnModifier("LSHIFT")
+    assert.same(unitLines(), texts())
+    -- Held at the hover: drawn for the stack at once.
+    rows, shift = {}, true
+    postCall(_G.GameTooltip, { hyperlink = "|Hitem:2447|h[Peacebloom]|h" })
+    assert.same(stackLines(), texts())
+    assert.equal(2, asked)
     assert.equal(0, located)
   end)
 end)

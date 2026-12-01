@@ -2,9 +2,9 @@
 
 ## 0.42.0 (unreleased)
 
-- Hold Shift over a stack in your bags or bank and the tooltip prices the whole stack: each GoldCap
-  price line says what all of it is worth, with the count after its name, such as "GoldCap value
-  x20". Press or let go of Shift while you point at it and the lines change at once.
+- Hold Shift over a stack in your bags, bank or mailbox and the tooltip prices the whole stack:
+  each GoldCap price line says what all of it is worth, with the count after its name, such as
+  "GoldCap value x20". Press or let go of Shift while you point at it and the lines change at once.
 - DEALS marks a row NEW when it joins the board after the board's first rows of your visit to the
   auction house. The mark stays until the row has been on your screen for a minute, however long
   you spent elsewhere.
