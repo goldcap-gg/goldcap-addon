@@ -467,9 +467,11 @@ describe("check panel inspector", function()
       local tiles = d.tilesBlock.tiles
       assert.same({ "YOU PAY", "AH VALUE", "VENDOR PAYS", "RETURN" }, { tiles[1].label:GetText(),
         tiles[2].label:GetText(), tiles[3].label:GetText(), tiles[4].label:GetText() })
-      assert.equal(GC.Util.FormatMoney(825), tiles[3].value:GetText())
+      -- Four tiles draw their figure smaller, never cut.
+      assert.equal(GC.Util.FormatMoney(825), tiles[3].small:GetText())
+      assert.is_false(tiles[3].value:IsShown())
       local green = GC.Kit.Tokens.color.profit
-      assert.same({ green[1], green[2], green[3], 1 }, W.state(tiles[3].value).color)
+      assert.same({ green[1], green[2], green[3], 1 }, W.state(tiles[3].small).color)
     end)
 
     it("says how many of the version and of every version are up", function()
@@ -481,6 +483,19 @@ describe("check panel inspector", function()
       assert.equal("Raider Shortsword, every version: 52 up.", lines[2].text:GetText())
       assert.is_true(d.inspect.upH > 0)
       assert.is_true(d.inspect.upLine2H > 0)
+    end)
+
+    it("keeps a commodity's requote banner slot free of the blocks", function()
+      local d = panel()
+      d.headerH, d.footerH = 52, 114
+      d.banner:SetHeight(46)
+      buy(d, { deal = { itemID = 8, forever = "vendor", isCommodity = true, avail = 40 } })
+      local ins = d.inspect
+      local need = 52 + ins.heroH + ins.ladderH + ins.weekH + ins.tilesH + 32 + 114
+      d:SetHeight(need + 4 + 46)
+      assert.is_true(SI.Stack(d)[2].on)
+      d:SetHeight(need + 4 + 45) -- SOLD THIS WEEK would run under the banner
+      assert.is_false(SI.Stack(d)[2].on)
     end)
 
     it("stacks the blocks in order and drops the second line, then the block, on a short panel", function()
@@ -535,6 +550,16 @@ describe("check panel inspector", function()
       assert.is_false(d.weekBlock.tick:IsShown())
       assert.is_nil(d.inspect.upH) -- the cheapest listings say what is up
       assert.equal("COMMODITY · 40 LISTED", d.kindText:GetText())
+    end)
+
+    it("says what is up for a lot under a day of tape, with no SOLD THIS WEEK", function()
+      forever = false -- ForeverSales answers nil under a day of tape
+      local d = panel()
+      answer(d)
+      assert.is_nil(d.inspect.weekH)
+      assert.equal("One of Power up, this one: after you buy, none is listed.", d.upBlock.lines[1].text:GetText())
+      assert.equal(135321, W.state(d.upBlock.lines[1].icon).file)
+      assert.equal(0, d.inspect.upLine2H) -- no count of every version to say
     end)
 
     it("draws none of it without Forever's figures, as on retail", function()

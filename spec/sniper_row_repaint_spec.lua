@@ -933,6 +933,7 @@ describe("Sniper window OnHide clears the hover pin", function()
       SetToplevel = function() end,
       GetFrameStrata = function() return "MEDIUM" end,
       GetWidth = function() return 0 end,
+      GetStringWidth = function() return 0 end,
       HookScript = function() end,
       IsEnabled = function() return true end,
       SetAlpha = function() end,

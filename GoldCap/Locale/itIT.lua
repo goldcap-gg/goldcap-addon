@@ -2349,9 +2349,9 @@ GC.Locales.itIT = {
     "Dopo questo acquisto la prossima inserzione è a %s. Messe in vendita un rame sotto, le %d rendono %s.",
   -- 0.42.0: the buy window and SELLS on WoW: Forever.
   ["SELLS"] = "VENDITE",
-  ["under 1 a day"] = "meno di 1 al giorno",
+  ["under 1 a day"] = "meno di 1/giorno",
   ["~%s a day"] = "~%s al giorno",
-  ["%d%% of lots sell"] = "si vende il %d%% dei lotti",
+  ["%d%% of lots sell"] = "si vende il %d%%",
   ["ITEM LEVEL %d"] = "LIVELLO OGGETTO %d",
   ["REQUIRES %d"] = "RICHIEDE LIVELLO %d",
   ["%s up"] = "%s in vendita",

@@ -1266,9 +1266,10 @@ local COLUMNS = {
   { key = "profit", w = 84,  num = true, size = 13, bold = true },
   { key = "trend",  w = 44,  num = true, size = 11, optional = true, drop = 150 },
   -- WoW: Forever in TREND's place (UI/SniperFrame_Camelot.lua): units a day, and how many lots sell
-  -- under it, dim; a third line where a language's words need it, never a cut. Retail never draws
-  -- it (GC.Sniper._noColumns).
-  { key = "sells",  w = 100, num = true, size = 9, optional = true, drop = 150, lines = 3 },
+  -- under it, dim; each line fits the column in every language (spec/forever_deals_sells_spec.lua).
+  -- Retail never draws it (GC.Sniper._noColumns).
+  -- It keeps the item 120px, not 150: the docked auction house (792px) has room for it then.
+  { key = "sells",  w = 100, num = true, size = 9, optional = true, drop = 120, lines = 2 },
   -- 64, not the 52 it shipped with. 52 was sized for English -- "Check" is five characters --
   -- and every other language's word for it is eight or nine, so the label drew straight across
   -- the profit figure to its left in nine of the eleven locales. Theme.Button now clips a label
@@ -1696,8 +1697,10 @@ local function setRowDeal(row, deal)
   -- The notes are asked again at every stamp: the one after the item loads is the first whose
   -- collection answer can be more than "unknown".
   -- NEW leads the name and is part of it: never the piece left out for room.
+  -- On a board row NEW is a small gold plaque before the name; inline, gold, where there is none.
+  local inline = GC.Sniper._ShowNewTag(row, newMark ~= "") and "" or newMark
   local function stampName(named)
-    row._nameParts = { newMark .. named .. qtySuffix(deal, qty), capSuffix, watchSuffix, GC.Sniper._RowNotes(deal),
+    row._nameParts = { inline .. named .. qtySuffix(deal, qty), capSuffix, watchSuffix, GC.Sniper._RowNotes(deal),
       GC.Sniper._RowNotes(deal, true) }
     GC.Sniper._FitRowName(row)
   end
@@ -1803,6 +1806,43 @@ function GC.Sniper._NewMark(deal)
     return ""
   end
   return GC.Util.Colored(GC.Kit.Tokens.color.goldText, GC.L["NEW"]) .. " "
+end
+
+-- NEW's plaque on a board row: the word small and gold, in a gold ring, before the first line of
+-- the name, which moves over for it (GC.Sniper._ShowNewTag).
+function GC.Sniper._NewTag(row)
+  local gold = GC.Kit.Tokens.color.goldText
+  local tag = Theme.Card(row, { gold[1], gold[2], gold[3], 0.12 }, { gold[1], gold[2], gold[3], 0.7 }, true)
+  tag.text = Theme.Num(tag, 8, true)
+  tag.text:SetPoint("CENTER", tag, "CENTER", 0, 0)
+  tag.text:SetWordWrap(false)
+  tag.text:SetTextColor(gold[1], gold[2], gold[3])
+  tag:Hide()
+  return tag
+end
+
+-- Shows or hides a row's NEW plaque, the name's left edge moved over by its width while it shows.
+-- False for a row with no plaque (a spec's row), which says NEW in the name instead.
+function GC.Sniper._ShowNewTag(row, shown)
+  local tag = row.newTag
+  if not tag then return false end
+  local inset = 0
+  if shown then
+    tag.text:SetText(GC.L["NEW"])
+    local w = math.ceil(tag.text:GetStringWidth() or 0) + 2 * Theme.pad.xs
+    tag:SetSize(w, 12)
+    tag:ClearAllPoints()
+    tag:SetPoint("TOPLEFT", row.nameText, "TOPLEFT", -(w + Theme.pad.xs), 0)
+    tag:Show()
+    inset = w + Theme.pad.xs
+  else
+    tag:Hide()
+  end
+  if row.nameInset ~= inset then
+    row.nameInset = inset
+    row.nameText:SetPoint("LEFT", row.icon, "RIGHT", Theme.pad.xs + inset, 0) -- the RIGHT anchor stays
+  end
+  return true
 end
 
 -- What a row's SELLS cell says (WoW: Forever, UI/SniperFrame_Camelot.lua): units a day, and under it,
@@ -1959,6 +1999,7 @@ function GC.Sniper._PaintBoardEntry(row, entry)
   row.buy:Disable()
   row:SetAlpha(1)
   row.pinBg:Hide()
+  GC.Sniper._ShowNewTag(row, false)
   if hoveredRow ~= row then row.rail:Hide() end
   row.tierChip:SetLabel("", { 0, 0, 0, 0 }) -- untinted
   for _, cell in ipairs({ row.discountText, row.unitText, row.priceText, row.profitText, row.trendText, row.sellsText }) do
@@ -13075,7 +13116,7 @@ layoutRow = function(row)
   -- every visible fixed column between them is one link in the same anchorColumns chain, and
   -- a dropped optional column just isn't a link in that chain at all.
   row.nameText:ClearAllPoints()
-  row.nameText:SetPoint("LEFT", row.icon, "RIGHT", Theme.pad.xs, 0)
+  row.nameText:SetPoint("LEFT", row.icon, "RIGHT", Theme.pad.xs + (row.nameInset or 0), 0)
   row.nameText:SetPoint("RIGHT", flexAnchor.frame, flexAnchor.point, -Theme.pad.s, 0)
 end
 
@@ -13194,6 +13235,7 @@ createRow = function(parent, index)
   nameText:SetWordWrap(true)
   nameText:SetJustifyH("LEFT")
   row.nameText = nameText
+  row.newTag = GC.Sniper._NewTag(row)
 
   row.cells = {}
   for _, col in ipairs(COLUMNS) do

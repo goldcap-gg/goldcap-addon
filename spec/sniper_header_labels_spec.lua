@@ -85,6 +85,7 @@ describe("Sniper deals column headings", function()
       SetToplevel = function() end,
       GetFrameStrata = function() return "MEDIUM" end,
       GetWidth = function() return 0 end,
+      GetStringWidth = function(self) return #(self.text or "") * 6 end,
       HookScript = function() end,
       IsEnabled = function() return true end,
       SetAlpha = function() end,
@@ -246,6 +247,22 @@ describe("Sniper deals column headings", function()
     assert.equal("", GC.Sniper._NewMark({ itemID = 202, pinPlaceholder = true }))
     for t = 1, 61 do GC.BoardNew.Look(board, t, true) end
     assert.equal("", GC.Sniper._NewMark({ itemID = 202 }))
+  end)
+
+  -- Owner, 01.12: NEW in green read as part of an uncommon item's green name. On a board row it is
+  -- a small gold plaque before the first line of the name, and the name moves over for it.
+  it("puts NEW on a gold plaque before the name of a board row, the name moved over while it shows", function()
+    local _, GC = buildFrame()
+    local parent = CreateFrame("Frame")
+    local row = { nameText = parent:CreateFontString(), icon = parent:CreateTexture() }
+    row.newTag = GC.Sniper._NewTag(row)
+    assert.is_true(GC.Sniper._ShowNewTag(row, true))
+    assert.equal("NEW", row.newTag.text.text)
+    assert.is_true(row.nameInset > 0)
+    assert.is_true(GC.Sniper._ShowNewTag(row, false))
+    assert.equal(0, row.nameInset)
+    -- A row with no plaque says NEW in the name, in gold.
+    assert.is_false(GC.Sniper._ShowNewTag({}, true))
   end)
 
   it("opens with the newest rows first when the player left it so", function()

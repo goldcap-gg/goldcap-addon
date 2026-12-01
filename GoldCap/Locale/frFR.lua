@@ -2358,9 +2358,9 @@ GC.Locales.frFR = {
     "Après cet achat, l'annonce suivante est à %s. Mises en vente un cuivre en dessous, les %d rapportent %s.",
   -- 0.42.0: the buy window and SELLS on WoW: Forever.
   ["SELLS"] = "VENTES",
-  ["under 1 a day"] = "moins de 1 par jour",
+  ["under 1 a day"] = "moins de 1/jour",
   ["~%s a day"] = "~%s par jour",
-  ["%d%% of lots sell"] = "%d%% des lots se vendent",
+  ["%d%% of lots sell"] = "%d%% se vendent",
   ["ITEM LEVEL %d"] = "NIVEAU D'OBJET %d",
   ["REQUIRES %d"] = "NIVEAU REQUIS %d",
   ["%s up"] = "%s en vente",

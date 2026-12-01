@@ -73,6 +73,7 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
         return ({ [SWORD] = 44, [STAFF] = 41 })[itemID]
       end,
     }
+    GC.Data.SellChance = GC.Data.ForeverSellChance -- the region payload's first, which Forever has none of
     GC.Sell = { Refresh = function() end, Reset = function() end, Hide = function() end, Show = function() end }
     GC.Print = function() end
     GC.AuctionHouseTab = { PlayerIsBusy = function() return false end }
@@ -93,16 +94,22 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
       version = version, isCommodity = false }
   end
 
-  -- The list 1100px wide (WIN.RESIZE_MAX_WIDTH) less its rail and scrollbar gutter, closed; and
-  -- with the check panel open.
-  local WIDE, OPEN = 1100 - 88 - 32, 1100 - 88 - 32 - 332
+  -- The list less its rail and scrollbar gutter (88 + 32): 1100px wide (WIN.RESIZE_MAX_WIDTH),
+  -- the docked auction house's 792px, and 1100px with the check panel open (332 more). createFrame
+  -- widens the verdict column to WIN.FOREVER_TIER_W (112, not 80) on Forever, which these specs do
+  -- not build: the list is that much narrower here.
+  local TIER = 112 - 80
+  local WIDE, DOCKED, OPEN = 1100 - 88 - 32 - TIER, 792 - 88 - 32 - TIER, 1100 - 88 - 32 - 332 - TIER
 
   describe("the columns", function()
-    it("draws SELLS where TREND was on Forever, on a wide list", function()
+    it("draws SELLS where TREND was on Forever, on a wide list and in the docked auction house", function()
       local hidden = loadSniper(true).Sniper._HiddenColumns(WIDE)
       assert.is_true(hidden.trend)
       assert.is_nil(hidden.sells)
       assert.is_nil(hidden.total)
+      hidden = loadSniper(true).Sniper._HiddenColumns(DOCKED)
+      assert.is_nil(hidden.sells)
+      assert.is_true(hidden.total) -- PRICE goes first, as before
     end)
 
     it("keeps TREND and draws no SELLS on retail", function()
@@ -115,7 +122,7 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
       local GC = loadSniper(true)
       assert.is_true(GC.Sniper._HiddenColumns(OPEN, true).sells)
       assert.is_nil(GC.Sniper._HiddenColumns(OPEN, true).buy)
-      assert.is_true(GC.Sniper._HiddenColumns(600).sells) -- the window at its first size
+      assert.is_true(GC.Sniper._HiddenColumns(720 - 88 - 32 - TIER).sells) -- the window at its first size
     end)
   end)
 
@@ -155,13 +162,14 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
       assert.equal("\n6 up", helper.plain(GC.Sniper._RowNotes(row(STAFF, "12728", 6))))
     end)
 
-    it("takes how many are up off the name", function()
+    it("takes how many are up off the name, and leaves the other board's line as it was", function()
       local GC = loadSniper(true)
       assert.is_true(GC.Sniper._UpInNotes(row(STAFF, "12728", 6)))
       assert.is_false(GC.Sniper._UpInNotes({ itemID = STAFF, pinPlaceholder = true }))
+      assert.equal("\n41% of listings sell", helper.plain(GC.Sniper._RowNotes({ itemID = STAFF, pinPlaceholder = true })))
       GC.Sniper._Board = function() return "commodities" end
       assert.is_false(GC.Sniper._UpInNotes(row(STAFF, "12728", 6)))
-      assert.equal("", GC.Sniper._RowNotes(row(STAFF, "12728", 6)))
+      assert.equal("\n41% of listings sell", helper.plain(GC.Sniper._RowNotes(row(STAFF, "12728", 6))))
     end)
 
     it("keeps retail's line as it was", function()
@@ -169,6 +177,38 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
       assert.is_nil(GC.Sniper._UpInNotes)
       assert.equal("", GC.Sniper._RowNotes(row(SWORD, "12733", 1)))
     end)
+  end)
+
+  -- Measured in the faces that draw them (spec/support/font_metrics.lua), in all twelve languages:
+  -- SELLS' two lines in Fira Mono at 9 in its 100px column, each on one line; a tile's label in the
+  -- heading face at 8, two lines at most in four tiles' 61px; a tile's figure in Fira Mono Bold at
+  -- 11, its coins drawn as the game draws them (GC.Util.CoinText, no GetCoinTextureString here).
+  it("fits SELLS and the buy window's four tiles in every language, nothing cut", function()
+    local Font = require("spec.support.font_metrics")
+    local mono, bold = Font.load("GoldCap/Media/FiraMono-Medium.ttf"), Font.load("GoldCap/Media/FiraMono-Bold.ttf")
+    local head = Font.load("GoldCap/Media/FiraSansCondensed-Bold.ttf")
+    local CELL, ROOM = 100, 61
+    for _, code in ipairs(helper.localeCodes()) do
+      local loc = helper.loadModule("Locale/Core.lua")
+      helper.loadModule("Locale/" .. code .. ".lua", loc)
+      local L = loc.Locales[code]
+      for _, text in ipairs({ L["under 1 a day"], L["~%s a day"]:format("156"), L["%d%% of lots sell"]:format(100) }) do
+        assert.is_true(mono:width(text, 9) <= CELL, code .. ": " .. text)
+      end
+      for _, key in ipairs({ "YOU PAY", "AH VALUE", "VENDOR PAYS", "RETURN", "STRESS EXIT" }) do
+        local text = L[key]
+        assert.is_true(head:width(text, 8) <= 2 * ROOM, code .. ": " .. text)
+        for word in text:gmatch("%S+") do assert.is_true(head:width(word, 8) <= ROOM, code .. ": " .. word) end
+      end
+    end
+    _G.GetCoinTextureString = nil
+    local GC = helper.loadModule("Core/Util.lua")
+    for _, copper in ipairs({ 9999, 999999, 99999999 }) do
+      local text, icons = GC.Util.FormatMoney(copper):gsub("|T.-|t", "")
+      local w = bold:width(text, 11) + icons * (11 + 2)
+      assert.is_true(w <= ROOM, ("%s draws %d of %d"):format(GC.Util.FormatMoney(copper), w, ROOM))
+    end
+    assert.is_true(bold:width("+9999%", 11) <= ROOM)
   end)
 
   it("puts NEW in gold before the name, in both games", function()

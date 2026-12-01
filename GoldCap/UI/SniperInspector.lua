@@ -132,6 +132,11 @@ local function buildTiles(d)
     tile.value:SetPoint("BOTTOMLEFT", T.pad.s, T.pad.xs + 2)
     tile.value:SetPoint("RIGHT", -T.pad.s, 0)
     tile.value:SetWordWrap(false)
+    -- Four tiles are narrow: the figure in a smaller size there, never cut.
+    tile.small = T.Num(tile, 11, true)
+    tile.small:SetJustifyH("LEFT")
+    tile.small:SetWordWrap(false)
+    tile.small:Hide()
     block.tiles[i] = tile
   end
   d.tilesBlock = block
@@ -321,16 +326,28 @@ local function paintTiles(d, tiles)
   local each = math.floor((width - (#tiles - 1) * TILE_GAP) / #tiles)
   -- Four tiles hold a label of two lines, whichever labels they show: the tiles keep one height
   -- while the check runs and after it answers.
-  local h = #tiles > 3 and SI._DIM.TILE_TALL_H or TILE_H
+  local four = #tiles > 3
+  local h = four and SI._DIM.TILE_TALL_H or TILE_H
+  local inset = four and T.pad.xs or T.pad.s
   for i, tile in ipairs(d.tilesBlock.tiles) do
     local stat = tiles[i]
     if stat then
       tile:ClearAllPoints()
       tile:SetPoint("TOPLEFT", d.tilesBlock, "TOPLEFT", T.pad.m + (i - 1) * (each + TILE_GAP), -T.pad.s)
       tile:SetSize(each, h)
+      tile.label:ClearAllPoints()
+      tile.label:SetPoint("TOPLEFT", inset, -T.pad.xs - 2)
+      tile.label:SetPoint("RIGHT", -inset, 0)
       tile.label:SetText(stat.label)
-      tile.value:SetText(stat.value)
-      colour(tile.value, stat.tone == "profit" and K.profit or K.text1)
+      local value, other = tile.value, tile.small
+      if four then value, other = tile.small, tile.value end
+      other:Hide()
+      value:ClearAllPoints()
+      value:SetPoint("BOTTOMLEFT", inset, T.pad.xs + 2)
+      value:SetPoint("RIGHT", -inset, 0)
+      value:SetText(stat.value)
+      colour(value, stat.tone == "profit" and K.profit or K.text1)
+      value:Show()
       tile:Show()
     else
       tile:Hide()
@@ -399,7 +416,7 @@ function SI.Paint(d, ctx)
   if ctx.caption == checked then ctx.caption = nil end
   if ctx.sentence == checked then ctx.sentence = nil end
   if week and week.sentence and ctx.state == "buy" then ctx.caption = week.sentence end
-  local first, second = SI._UpLines(ctx, week)
+  local first, second, icon = SI._UpLines(ctx)
   d.inspect = {
     ctx = ctx, limit = limit,
     heroH = paintHero(d, ctx, refusedHero),
@@ -408,7 +425,7 @@ function SI.Paint(d, ctx)
     weekH = SI._PaintWeek(d, week),
     figure = ctx.board and ctx.figure or nil,
   }
-  d.inspect.upH, d.inspect.upLine2H = SI._PaintUp(d, first, second, week and week.icon)
+  d.inspect.upH, d.inspect.upLine2H = SI._PaintUp(d, first, second, icon)
   -- The reason is said in the hero; the status line under it does not say it again.
   local quiet = {}
   for _, reason in ipairs(decision.reasons or {}) do quiet[GC.SniperDecision.ReasonText(reason)] = true end
@@ -598,7 +615,7 @@ function SI._Week(ctx, lot)
   local versionName = suffixed and GC.Sniper and GC.Sniper._DealVersion and GC.Sniper._DealVersion(deal) or nil
   local whole = suffixed and itemSales and itemSales.median or nil
   return {
-    sales = sales, suffixed = suffixed, base = base, icon = info and info.icon,
+    sales = sales, suffixed = suffixed, base = base,
     suffix = suffixed and DW.Suffix(versionName, base) or nil,
     bar = DW.Bar({ median = sales.median, p25 = sales.p25, lot = lot, whole = whole, word = DW.LastWord(base) }),
     stats = DW.Stats(sales, D.ForeverSellChance and D.ForeverSellChance(deal.itemID)),
@@ -607,19 +624,19 @@ function SI._Week(ctx, lot)
   }
 end
 
---- ON THE AUCTION HOUSE NOW's two lines for a WoW: Forever single lot; nil for anything else.
-function SI._UpLines(ctx, week)
-  local deal = ctx.deal or {}
-  if not (deal.forever and deal.isCommodity == false and GC.DealWeek) then return nil, nil end
-  local suffixed = GC.DealWeek.Suffixed(deal.version)
+--- ON THE AUCTION HOUSE NOW's two lines for a WoW: Forever single lot, and the item's icon; nil
+-- for anything else. Read from the item and the lot, with or without the week's sales.
+function SI._UpLines(ctx)
+  local deal, DW = ctx.deal or {}, GC.DealWeek
+  if not (deal.forever and deal.isCommodity == false and DW) then return nil, nil, nil end
+  local suffixed = DW.Suffixed(deal.version)
   local value = suffixed and GC.Data and GC.Data.ForeverValueFor and GC.Data.ForeverValueFor(deal.itemID) or nil
-  local base = week and week.base
-  if not base then
-    local info = SI._ItemInfo(deal.itemID)
-    base = info and info.name
-  end
-  return GC.DealWeek.UpLines({ up = deal.avail, suffix = week and week.suffix, suffixed = suffixed, base = base,
-    total = type(value) == "table" and value.currentQty or nil })
+  local info = SI._ItemInfo(deal.itemID)
+  local base = info and info.name
+  local versionName = suffixed and GC.Sniper and GC.Sniper._DealVersion and GC.Sniper._DealVersion(deal) or nil
+  local first, second = DW.UpLines({ up = deal.avail, suffix = suffixed and DW.Suffix(versionName, base) or nil,
+    suffixed = suffixed, base = base, total = type(value) == "table" and value.currentQty or nil })
+  return first, second, info and info.icon
 end
 
 function SI._BuildWeek(d)
@@ -818,6 +835,11 @@ function SI.Stack(d)
   local inspect = d.inspect or {}
   local h = d:GetHeight() or 0
   local room = h > 0 and (h - (d.headerH or 0) - STATUS_H - (d.footerH or 0)) or nil
+  -- A commodity's requote banner takes its slot over the status line (UI/SniperFrame.lua's createDialog).
+  local deal = inspect.ctx and inspect.ctx.deal or {}
+  if room and deal.isCommodity ~= false and d.banner then
+    room = room - (d.banner:GetHeight() or 0) - GC.Theme.pad.xs
+  end
   local fixed = (inspect.heroH or 0) + (inspect.ladderH or 0) + (inspect.tilesH or 0)
   local weekShown, lines = true, 0
   if GC.DealWeek then

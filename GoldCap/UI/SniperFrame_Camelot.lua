@@ -25,15 +25,15 @@ GC.Sniper._noColumns = { trend = true }
 
 -- The ITEMS board's rows say one thing under the name, all alike: the item's kind, its item level
 -- and how many of its version are up (Core/DealWeek.lua's UnderName), then its collection mark. How
--- many are up leaves the name ("x1 of 6"), and how often a lot sells is the SELLS column's, which
--- was all the other board's line said.
+-- many are up leaves the name ("x1 of 6"), and how often a lot sells is the SELLS column's. Every
+-- other row keeps its line.
 function GC.Sniper._UpInNotes(deal)
   return GC.Sniper._Board() == "items" and type(deal) == "table" and not deal.pinPlaceholder
 end
 
-function GC.Sniper._RowNotes(deal, _)
-  if not (deal and deal.itemID) then return "" end
-  if not GC.Sniper._UpInNotes(deal) then return "" end
+local baseNotes = GC.Sniper._RowNotes
+function GC.Sniper._RowNotes(deal, bare)
+  if not (deal and deal.itemID and GC.Sniper._UpInNotes(deal)) then return baseNotes(deal, bare) end
   local info = C_Item and C_Item.GetItemInfo and GC.DealWeek.Info(C_Item.GetItemInfo(deal.itemID)) or nil
   return GC.Sniper._UnderName(GC.DealWeek.UnderName(info, deal.avail or deal.qty), deal.itemID)
 end
