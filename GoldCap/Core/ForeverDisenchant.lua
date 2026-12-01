@@ -66,6 +66,21 @@ D.EPIC = {
 D.NEVER = { [11287] = true, [11288] = true, [11289] = true, [11290] = true, [217287] = true,
   [249144] = true, [249232] = true, [249234] = true, [249237] = true, [249385] = true }
 
+--- Every material the tables name, once each, in id order: the tooltip asks the client to load
+--- them all before its first disenchant line, so their names are there when it is drawn.
+function D.Materials()
+  local seen, out = {}, {}
+  local function add(id) if id and not seen[id] then seen[id] = true; out[#out + 1] = id end end
+  for _, row in ipairs(D.UNCOMMON) do add(row[3]); add(row[6]); add(row[9]) end
+  for _, rows in ipairs({ D.RARE, D.EPIC }) do
+    for _, row in ipairs(rows) do
+      for i = 3, #row do add(row[i][1]) end
+    end
+  end
+  table.sort(out)
+  return out
+end
+
 local WEAPON, ARMOR = 2, 4
 -- A shirt and a tabard are armor the game does not disenchant.
 local NO_SLOT = { INVTYPE_BODY = true, INVTYPE_TABARD = true, [""] = true }
@@ -153,9 +168,11 @@ function D.Lines(item, driver, show)
   if show and show.mats == false then return lines end
   for _, m in ipairs(results) do
     local icon = driver.iconOf(m.itemID)
-    local name = driver.nameOf(m.itemID) or ("#" .. m.itemID)
+    -- A name the client has not loaded yet: the icon says which material it is, never "#20725"
+    -- (owner's screenshot, 2026-12-01). The id only where there is no icon either.
+    local name = driver.nameOf(m.itemID) or (not icon and ("#" .. m.itemID)) or nil
     local count = m.min == m.max and ("×%d"):format(m.min) or ("×%d-%d"):format(m.min, m.max)
-    local left = ("  %s%s %s"):format(icon and ("|T" .. icon .. ":0|t ") or "", name, count)
+    local left = "  " .. (icon and ("|T" .. icon .. ":0|t ") or "") .. (name and (name .. " ") or "") .. count
     left = left .. " · " .. (m.price and driver.coin(m.price) or GC.L["no price yet"])
     lines[#lines + 1] = { kind = "text", left = left, right = percent(m.chance) }
   end

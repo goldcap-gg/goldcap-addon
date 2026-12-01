@@ -79,6 +79,18 @@ describe("ForeverDisenchant", function()
     assert.same({ nil, true }, { D.Value(D.Results(2, 18, true), function() return nil end) })
   end)
 
+  it("names every material the tables give, once each", function()
+    local mats = D.Materials()
+    assert.equal(24, #mats) -- 5 dusts, 10 essences, 8 shards, the Nexus Crystal
+    local seen = {}
+    for i, id in ipairs(mats) do
+      assert.is_nil(seen[id])
+      seen[id] = true
+      if i > 1 then assert.is_true(mats[i - 1] < id) end
+    end
+    assert.is_true(seen[20725] and seen[10940] and seen[16204] or false)
+  end)
+
   it("writes the tooltip's lines: the worth, then a material a line", function()
     local price = { [10939] = 440, [10940] = 88 }
     local driver = {
@@ -93,6 +105,11 @@ describe("ForeverDisenchant", function()
       { kind = "text", left = "  |T132858:0|t Strange Dust ×2-3 · 88c", right = "20%" },
       { kind = "text", left = "  #10978 ×1 · no price yet", right = "5%" },
     }, D.Lines({ itemID = 3021, quality = 2, itemLevel = 18, classID = 2, equipLoc = "INVTYPE_RANGED" }, driver))
+    -- A name the client has not loaded yet, with its icon: the icon alone, never the id.
+    local noName = { priceOf = driver.priceOf, coin = driver.coin, nameOf = function() return nil end,
+      iconOf = function() return 134422 end }
+    assert.equal("  |T134422:0|t ×1 · no price yet",
+      D.Lines({ itemID = 3021, quality = 2, itemLevel = 18, classID = 2, equipLoc = "INVTYPE_RANGED" }, noName)[4].left)
     local item = { itemID = 3021, quality = 2, itemLevel = 18, classID = 2, equipLoc = "INVTYPE_RANGED" }
     -- Settings > TOOLTIP: the value alone, or nothing.
     assert.same({ { kind = "text", left = "Disenchant", right = "~539c" } }, D.Lines(item, driver, { mats = false }))

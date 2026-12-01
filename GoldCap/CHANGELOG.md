@@ -23,6 +23,9 @@
   price, past "your limit" too. Buy (or Buy anyway) still makes the purchase.
 - The buy window opens laid out as the deal the list shows while its live check runs, so it no
   longer jumps from Watch to Buy half a second after the click.
+- WoW: Forever: DEALS leaves out the TREND column, which had nothing to show there.
+- WoW: Forever: the disenchant lines on an item's tooltip name each material on the first look,
+  never by its number.
 - WoW: Forever: HERO can spend part of your gold. The percent beside "Best for my gold" sets how
   much of the gold you carry its pick may use: 100%, 50%, 20% or 10%. The strongest piece for each
   slot is still shown, and the star marks GoldCap's pick within that share.

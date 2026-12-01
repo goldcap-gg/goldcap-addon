@@ -360,6 +360,12 @@ function GC.Tooltip._ForeverDisenchant(item, itemID)
   if not (D and D.Lines and C_Item and C_Item.GetItemInfo) then return nil end
   local ok, _, _, quality, itemLevel, _, _, _, _, equipLoc, _, _, classID = pcall(C_Item.GetItemInfo, item)
   if not ok or type(quality) ~= "number" or type(itemLevel) ~= "number" then return nil end
+  -- The materials' names, asked of the client once a session at the first gear tooltip: an unloaded
+  -- one was drawn as its id until the next look (owner, 2026-12-01).
+  if not GC.Tooltip._matsAsked and D.Materials and C_Item.RequestLoadItemDataByID then
+    GC.Tooltip._matsAsked = true
+    for _, id in ipairs(D.Materials()) do pcall(C_Item.RequestLoadItemDataByID, id) end
+  end
   -- Settings > TOOLTIP: each on until the player turns it off.
   local prefs = GC.db and GC.db.settings and GC.db.settings.sniper or {}
   return D.Lines({ itemID = itemID, quality = quality, itemLevel = itemLevel, classID = classID, equipLoc = equipLoc }, {
@@ -369,7 +375,9 @@ function GC.Tooltip._ForeverDisenchant(item, itemID)
     end,
     nameOf = function(id)
       local got, name = pcall(C_Item.GetItemNameByID, id)
-      return got and type(name) == "string" and name ~= "" and name or nil
+      if got and type(name) == "string" and name ~= "" then return name end
+      if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+      return nil
     end,
     iconOf = function(id)
       local got, icon = pcall(C_Item.GetItemIconByID, id)
