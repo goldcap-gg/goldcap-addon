@@ -180,10 +180,29 @@ describe("Moving a WoW: Forever character to its new key", function()
 
   local function olds(db) return GC.Game.OldCharacterKeys(db, NEW, "R", "eu") end
 
-  it("lists the old keys oldest first: the realm's, the realmless, the bare and the surnameless", function()
-    assert.same({ "Jimar-R", "Jimar-", "Jimar", "Jimar-6949" }, olds({}))
+  it("lists the old keys oldest first: the realm's, the realmless, the bare, the surname's, the surnameless",
+      function()
+    assert.same({ "Jimar-R", "Jimar-", "Jimar", "Jimar-Scorpy", "Jimar-6949" }, olds({}))
     assert.same({ "Jimar-", "Jimar" }, GC.Game.OldCharacterKeys({}, "Jimar-6949", nil, "eu"))
     assert.is_nil(GC.Game.OldCharacterKeys({}, "Jimar-Dentarg", "Dentarg", "eu"))  -- a retail key
+  end)
+
+  -- 2026-11-30: a client answered the realm with the surname, and the rows went out "Kertain-Calyon".
+  it("moves the keys written with the surname for the realm, whatever the client remembers", function()
+    local key = "Kertain Calyon-6928"
+    -- Remembered as the realm (0.41.1's save) or already forgotten: one old key, after the bare ones.
+    assert.same({ "Kertain-", "Kertain", "Kertain-Calyon", "Kertain-6928" },
+      GC.Game.OldCharacterKeys({}, key, "Calyon", "us"))
+    assert.same({ "Kertain-", "Kertain", "Kertain-Calyon", "Kertain-6928" },
+      GC.Game.OldCharacterKeys({}, key, nil, "us"))
+    local db = { ledger = { { char = "Kertain", region = "us" }, { char = "Kertain-Calyon", region = "us" } } }
+    assert.is_true(GC.Game.MoveCharacter(db, key, nil, "us") > 0)
+    assert.same({ key, key }, { db.ledger[1].char, db.ledger[2].char })
+    -- Another character of the first name withholds the shared keys, never the one with the surname.
+    local shared = { charKeyByGuid = { ["Player-6928-1"] = "Kertain Calyon-6928", ["Player-6928-2"] = "Kertain Mord-6928" },
+      forever = { road = { ["Player-6928-1"] = { played = 10 }, ["Player-6928-2"] = { played = 99 } } } }
+    assert.same({ "Kertain-Calyon", "Kertain-6928" },
+      GC.Game.OldCharacterKeys(shared, key, nil, "us", "Player-6928-1"))
   end)
 
   it("moves every place the save keeps the character, this region only", function()

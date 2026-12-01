@@ -47,6 +47,8 @@
   and level you picked there (/bis), the same score its tooltips show, and the Upgrade line on an
   item's tooltip agrees. Stat weights in HERO switches back to GoldCap's own weights, and back again.
 - Opening a full mailbox no longer drops frames, and taking mail out of it stays smooth.
+- WoW: Forever: GoldCap no longer takes your character's last name for your realm's name, which
+  the Companion then showed as your realm. GoldCap forgets it the next time you log in.
 
 ## 0.41.1 (2026-12-01)
 
