@@ -9842,6 +9842,8 @@ GC.Sniper._bidNeedsItsSearch = false
 -- The window armed on a realm lot, on a client that bids only on a lot its search still holds: the
 -- auction house's search stays the lot's from the arm to the click, or to the arm's own expiry
 -- (LIM.ARM_TIMEOUT_SECONDS moves the stage on), as the BUY tab holds its own (GC.Buy.HoldsSearch).
+-- One thing goes all the same: a page of the browse already open, which leaves the lot in its
+-- results (measured 01.12.2026, UI/SniperGearLoop_Camelot.lua's GC.Sniper._GearWindowPage).
 -- _StageIsQuiet leaves "ready" out on purpose, for a commodity, whose buy reads no search.
 function GC.Sniper._HoldsLotSearch()
   if not GC.Sniper._bidNeedsItsSearch then return false end

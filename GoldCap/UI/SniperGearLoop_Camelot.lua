@@ -505,8 +505,11 @@ function S._GearWindowPage()
   if not pass:Wants() or pass:PendingStart() then return false end
   if G.MayRun() or not G.Hold(GetTime()) then return false end
   if S._QuietZoneOpen and S._QuietZoneOpen() then return false end
+  if not page() then return false end
   trace("gear: a page while the buy window is up")
-  return page()
+  -- WINDOW_HOLD_SECONDS is for a class left standing: one still being read has nothing growing old.
+  G.heldAt = GetTime()
+  return true
 end
 
 -- Whether the class is being read on while the buy window is up, for DEALS' AUTO readout: at work,

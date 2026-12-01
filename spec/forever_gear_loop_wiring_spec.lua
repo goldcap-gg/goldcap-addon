@@ -404,6 +404,18 @@ describe("Forever gear loop wiring", function()
       assert.equal("", sent[#sent].searchString)
     end)
 
+    it("reads on for as long as it stays up while the pages keep coming", function()
+      midClass()
+      state.window = true
+      for i = 1, 70 do
+        advance(1)
+        if sent[#sent] == "more" and S._gear.outAt then answer({ row(100 + i, 5, 0, 10, 1) }) end
+      end
+      assert.equal(1, S._gear.classAt)           -- still weapons, never given up
+      assert.is_true(#sent > 60)
+      for i = 3, #sent do assert.is_true(isMore(sent[i])) end
+    end)
+
     it("ends the round once it has been up a minute, as any hold did", function()
       midClass()
       state.window, state.zone = true, true -- a purchase under way: no page goes
