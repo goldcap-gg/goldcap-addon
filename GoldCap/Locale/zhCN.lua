@@ -2219,4 +2219,6 @@ GC.Locales.zhCN = {
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Forever Leveling BiS 按你的专精（%s）和等级设定属性权重。专精和权重请在它里面修改：/bis",
   ["%s Forever Leveling BiS score"] = "Forever Leveling BiS 评分 %s",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "Forever Leveling BiS 这次没有给出你装备的评分，在它给出之前使用 GoldCap 的权重。",
 }

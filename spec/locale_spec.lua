@@ -703,6 +703,7 @@ describe("locale layer", function()
     local keys = {
       "Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis",
       "%s Forever Leveling BiS score",
+      "Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does.",
     }
     for _, code in ipairs(helper.localeCodes()) do
       local loc = helper.loadModule("Locale/Core.lua")
@@ -713,7 +714,7 @@ describe("locale layer", function()
         assert.is_string(text, code .. " lacks: " .. key)
         assert.is_true(#text > 0, code .. " is empty: " .. key)
         assert.is_truthy(text:find("Forever Leveling BiS", 1, true), code .. " renames: " .. key)
-        assert.equal(1, select(2, text:gsub("%%s", "")), code .. " %s: " .. key)
+        assert.equal(select(2, key:gsub("%%s", "")), select(2, text:gsub("%%s", "")), code .. " %s: " .. key)
         assert.is_nil(text:find("\226\128\166", 1, true), code .. " cuts short: " .. key)
         assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
         assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)

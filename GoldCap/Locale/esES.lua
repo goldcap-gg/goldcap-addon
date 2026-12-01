@@ -2340,4 +2340,6 @@ GC.Locales.esES = {
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Forever Leveling BiS fija los pesos de estadísticas para tu especialización, %s, y tu nivel. Cambia la especialización o sus pesos allí: /bis",
   ["%s Forever Leveling BiS score"] = "%s de puntuación en Forever Leveling BiS",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "Forever Leveling BiS no ha dado puntuación para tu equipo esta vez, así que estos son los pesos de GoldCap hasta que lo haga.",
 }

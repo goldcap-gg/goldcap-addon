@@ -652,8 +652,11 @@ end
 -- sum as before the model, its DPS said all the same (bench.dps).
 -- flb: every score is Forever Leveling BiS's (driver.score, its ScoreItem), a weapon in the off
 -- hand scored as one; weights then only say which stats a piece's parts list (Diff), and model is
--- nil. A piece it still loads is loading like one without stats; any other answer than a number
--- sets bench.failed, and the caller weighs again by GoldCap's weights.
+-- nil. A piece it still loads is loading like one without stats. A piece it gives no score (its API:
+-- "nil for an item that isn't gear") is worth nothing to it worn and is no choice offered: one such
+-- piece used to send the whole tab back to GoldCap's weights while the menu still named Forever
+-- Leveling BiS (owner's rogue, 2026-12-01). bench.flbGaveUp(), and the caller weighing again by GoldCap's
+-- weights, is for its call failing, and for answers of which not one was a score.
 local function newBench(driver, weights, class, level, style, wornSpeed, loading, model, flb)
   local Score, DpsFactor = GC.ForeverUpgrades.Score, GC.ForeverUpgrades.DpsFactor
   local bench = {}
@@ -666,19 +669,31 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
   local minGain = C.MIN_GAIN_POINTS * (flb and 1 or topPrimary)
 
   -- Forever Leveling BiS's score for a link or an item string (id: the item's, counted as loading
-  -- while it loads), or nil: loading, or failed.
-  local function flbScore(link, offHand, id)
+  -- while it loads), or nil: loading, failed, or an offered piece it does not score. worn: a piece
+  -- worn, which it does not score is worth 0. bench.scored and bench.unscored count the pieces it
+  -- answered with a number and without one.
+  bench.scored, bench.unscored = 0, 0
+  local function flbScore(link, offHand, id, worn)
     if bench.failed then return nil end
-    local v, wait = driver.score(link, offHand == true)
+    local v, wait, broken = driver.score(link, offHand == true)
     if wait == true then
       if id then loading[id] = true end
       return nil
     end
-    if type(v) ~= "number" or v ~= v or math.abs(v) == math.huge then
+    if broken == true then
       bench.failed = true
       return nil
     end
+    if type(v) ~= "number" or v ~= v or math.abs(v) == math.huge then
+      bench.unscored = bench.unscored + 1
+      return worn and 0 or nil
+    end
+    bench.scored = bench.scored + 1
     return v
+  end
+  -- Forever Leveling BiS let this weighing down: its call failed, or not one answer was a score.
+  function bench.flbGaveUp()
+    return bench.failed == true or (bench.unscored > 0 and bench.scored == 0)
   end
 
   -- The weights of the stats the model does not count, with weights set from the model; nil otherwise.
@@ -710,7 +725,7 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
           local s, p = Score(stats, weights, DpsFactor(class, group, speed))
           if flb then
             local id = itemIdOf(link)
-            s = flbScore(link, group == "OFFHAND" and OFFHAND_WEAPON[(driver.instant(id or 0))], id)
+            s = flbScore(link, group == "OFFHAND" and OFFHAND_WEAPON[(driver.instant(id or 0))], id, true)
           end
           worn[slot] = s ~= nil and { score = s, parts = p, link = link, stats = stats, group = group, speed = speed }
             or false
@@ -1344,7 +1359,7 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
   if speedPending > 0 then out.speedPending = speedPending end
   if next(waiting) ~= nil then out.waiting = waiting end
   -- Forever Leveling BiS answered something else than a score: the caller weighs by GoldCap's.
-  if bench.failed then out.flbFailed = true end
+  if bench.flbGaveUp() then out.flbFailed = true end
   return out
 end
 
@@ -1628,15 +1643,15 @@ local function realDriver(getStats)
       return out
     end,
     -- Forever Leveling BiS's ScoreItem for an item string or a link, by its full link (info): its
-    -- score, and true while the client or the addon still loads the item. nil alone when there is
-    -- no such call or it errors.
+    -- score (nil for a piece it does not score), and true while the client or the addon still
+    -- loads the item. nil, false, true when there is no such call or it errors.
     score = function(s, offHand)
       local api = _G.ForeverLevelingBiS_API
-      if type(api) ~= "table" or type(api.ScoreItem) ~= "function" then return nil end
+      if type(api) ~= "table" or type(api.ScoreItem) ~= "function" then return nil, false, true end
       local minLevel, link = d.info(s)
       if minLevel == nil or type(link) ~= "string" then return nil, true end
       local ok, v, wait = pcall(api.ScoreItem, link, offHand == true)
-      if not ok then return nil end
+      if not ok then return nil, false, true end
       return v, wait == true
     end,
   }
@@ -1820,7 +1835,7 @@ function GC.ForeverUpgrades.TooltipVerdict(link, driver, weights, opts)
       end
     end
   end
-  if bench.failed then return nil, true end
+  if bench.flbGaveUp() then return nil, true end
   if not goes then return nil end
   local _, parts = Score(stats, weights)
   if not flb and next(parts) == nil then

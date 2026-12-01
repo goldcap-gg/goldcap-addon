@@ -2331,4 +2331,6 @@ GC.Locales.ptBR = {
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "O Forever Leveling BiS define os pesos de atributos para a sua especialização, %s, e o seu nível. Mude a especialização ou os pesos lá: /bis",
   ["%s Forever Leveling BiS score"] = "%s de pontuação no Forever Leveling BiS",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "O Forever Leveling BiS não deu pontuação para o seu equipamento desta vez, então estes são os pesos do GoldCap até que dê.",
 }

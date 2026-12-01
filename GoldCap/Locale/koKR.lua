@@ -2259,4 +2259,6 @@ GC.Locales.koKR = {
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Forever Leveling BiS가 내 전문화(%s)와 레벨에 맞는 능력치 가중치를 정합니다. 전문화와 가중치는 그곳에서 바꾸세요: /bis",
   ["%s Forever Leveling BiS score"] = "Forever Leveling BiS 점수 %s",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "이번에는 Forever Leveling BiS가 장비 점수를 주지 않아, 점수를 줄 때까지 GoldCap 가중치를 사용합니다.",
 }

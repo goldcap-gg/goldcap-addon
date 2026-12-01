@@ -2405,4 +2405,6 @@ GC.Locales.ukUA = {
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Ваги характеристик для вашої спеціалізації (%s) і рівня задає Forever Leveling BiS. Спеціалізацію й ваги змінюйте в ньому: /bis",
   ["%s Forever Leveling BiS score"] = "%s до оцінки Forever Leveling BiS",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "Forever Leveling BiS цього разу не оцінив ваше спорядження, тож, доки він не відповість, діють ваги GoldCap.",
 }

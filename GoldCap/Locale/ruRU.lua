@@ -2402,4 +2402,6 @@ GC.Locales.ruRU = {
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Веса характеристик для вашей специализации (%s) и уровня задаёт Forever Leveling BiS. Специализацию и веса меняйте в нём: /bis",
   ["%s Forever Leveling BiS score"] = "%s к оценке Forever Leveling BiS",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "Forever Leveling BiS на этот раз не оценил ваше снаряжение, поэтому, пока он не ответит, действуют веса GoldCap.",
 }

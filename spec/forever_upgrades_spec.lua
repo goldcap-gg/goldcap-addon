@@ -2116,6 +2116,38 @@ describe("ForeverUpgrades", function()
       assert.equal(101, bestIn(U.Build(gear({ [101] = "1:0:0" }), flbDrv(), W), "HEAD").itemID)
     end)
 
+    -- Its API answers nil "for an item that isn't gear": a normal answer, not a failure. One such piece
+    -- used to send the whole tab back to GoldCap's weights while the menu still named Forever Leveling
+    -- BiS (owner's rogue, 2026-12-01).
+    it("passes over a piece it does not score, and gives up only when its call fails or nothing scores", function()
+      for _, id in ipairs({ 101, 102 }) do items[id] = { loc = "INVTYPE_HEAD", class = 4, sub = 2 } end
+      items[201] = { loc = "INVTYPE_HAND", class = 4, sub = 2 }
+      worn[1], worn[10] = "item:900", "item:901"
+      statsOf = { ["item:900"] = STR(1), ["item:901"] = STR(1), ["item:101"] = STR(9), ["item:102"] = STR(2),
+        ["item:201"] = STR(1) }
+      -- 101 and the worn gloves get no score; the rest do.
+      scores = { ["item:900"] = 10, ["item:102"] = 20, ["item:201"] = 5 }
+      local g = gear({ [101] = "1:0:0", [102] = "1:0:0", [201] = "1:0:0" })
+      local r = U.Build(g, flbDrv(), W, false, FLB)
+      assert.is_nil(r.flbFailed)
+      assert.equal(102, bestIn(r, "HEAD").itemID)
+      assert.equal(10, bestIn(r, "HEAD").gain)
+      -- Gloves it does not score are worth nothing to it: any it scores replace them.
+      assert.equal(201, bestIn(r, "HANDS").itemID)
+      assert.equal(5, bestIn(r, "HANDS").gain)
+      -- Its call failing gives up, whatever else scored.
+      local broken = flbDrv()
+      local score = broken.score
+      broken.score = function(s, offHand)
+        if s == "item:102" then return nil, false, true end
+        return score(s, offHand)
+      end
+      assert.is_true(U.Build(g, broken, W, false, FLB).flbFailed)
+      -- Not one score among its answers: no spec to score for, say. Gives up.
+      scores = {}
+      assert.is_true(U.Build(g, flbDrv(), W, false, FLB).flbFailed)
+    end)
+
     it("decides the tooltip's upgrade line, and gives its score when no stat listed changes", function()
       local HEAD = { loc = "INVTYPE_HEAD", class = 4, sub = 2 }
       items[101], items[900] = HEAD, HEAD
@@ -2136,9 +2168,14 @@ describe("ForeverUpgrades", function()
       -- Its score says no: no line, whatever the weights would say.
       scores[new] = 20.5
       assert.is_nil(U.TooltipVerdict(new, d, W, FLB))
-      -- Failed: nothing, and the second value says so.
+      -- No score for it, the worn cap scored: to it this is no gear, so no line, and nothing failed.
       scores[new] = "x"
       local lines, failed = U.TooltipVerdict(new, d, W, FLB)
+      assert.is_nil(lines)
+      assert.is_nil(failed)
+      -- Not one score: nothing, and the second value says so.
+      scores[old] = nil
+      lines, failed = U.TooltipVerdict(new, d, W, FLB)
       assert.is_nil(lines)
       assert.is_true(failed)
     end)

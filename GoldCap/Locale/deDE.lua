@@ -2341,4 +2341,6 @@ GC.Locales.deDE = {
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Forever Leveling BiS legt die Wertgewichte für deine Spezialisierung, %s, und deine Stufe fest. Spezialisierung und Gewichte änderst du dort: /bis",
   ["%s Forever Leveling BiS score"] = "%s Wertung in Forever Leveling BiS",
+  ["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."] =
+    "Forever Leveling BiS hat diesmal keine Wertung für deine Ausrüstung geliefert, daher gelten die Gewichte von GoldCap, bis es das tut.",
 }

@@ -1792,19 +1792,24 @@ panelPaint.weights = function(p, width)
   local weights, derived = {}, nil
   if class then weights, derived = U.WeightsFor(prefs() or {}, class, state.r and state.r.model) end
   local y = 0
-  -- Forever Leveling BiS there: its source button first; while it weighs, its line and no stats.
+  -- Forever Leveling BiS there: its source button first, naming the choice its menu marks; while it
+  -- weighs, its line and no stats. Chosen but no score came back (Current's fallback): the line says
+  -- so above GoldCap's weights, which are the ones in force.
   local r = state.r or {}
   local flb = r.source == "flbis" and r.flbSpec ~= nil
+  local chosen = r.flbSpec ~= nil and (U.WeightSource(prefs())) == "flbis"
   p.source:SetShown(r.flbSpec ~= nil)
-  p.flb:SetShown(flb)
+  p.flb:SetShown(chosen)
   if r.flbSpec then
-    label(p.source, GC.L["Stat weights: %s"]:format(flb and U.FLB_NAME or "GoldCap"), 0)
+    label(p.source, GC.L["Stat weights: %s"]:format(chosen and U.FLB_NAME or "GoldCap"), 0)
     p.source:ClearAllPoints()
     p.source:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
     y = y + HD.BTN_H + 8
   end
-  if flb then
-    put(p.flb, GC.L["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"]:format(U.SpecName(r.flbSpec)))
+  if chosen then
+    put(p.flb, flb
+      and GC.L["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"]:format(U.SpecName(r.flbSpec))
+      or GC.L["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."])
     local fh = wrapTo(p.flb, bodyW - 2 * HD.PANEL_PAD)
     p.flb:ClearAllPoints()
     p.flb:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)

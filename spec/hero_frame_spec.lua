@@ -740,6 +740,27 @@ describe("HERO tab", function()
     assert.is_false(shown(p.source))
   end)
 
+  -- Chosen, but no score came back (Current fell back): the button still names the choice its menu
+  -- marks, and the line says GoldCap's weights below are the ones in force (owner, 2026-12-01: the menu
+  -- said Forever Leveling BiS, the button GoldCap).
+  it("names the chosen source on the button, and says so when GoldCap's weights stand in", function()
+    flbThere()
+    result.source, result.flbSpec = "goldcap", "beastmastery"
+    H.Show()
+    press(top().weights)
+    local p = panel("weights")
+    assert.equal("Stat weights: Forever Leveling BiS", textOf(p.source.text))
+    assert.is_true(shown(p.flb))
+    assert.equal("Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights"
+      .. " until it does.", textOf(p.flb))
+    assert.same({ "AGI", "DPS", "STR", "STA", "ARMOR", "AP" }, (statsShown(p)))
+    -- GoldCap chosen: no line.
+    prefs.heroWeights = "goldcap"
+    H.RefreshIfShown(true)
+    assert.equal("Stat weights: GoldCap", textOf(p.source.text))
+    assert.is_false(shown(p.flb))
+  end)
+
   -- Its OnChanged fires as item data loads too: while the tab waits for items, those repaints count
   -- toward the storm cap as an arrival does, so an item that never loads stops them.
   it("repaints on Forever Leveling BiS's changes, under the storm cap while items load", function()
