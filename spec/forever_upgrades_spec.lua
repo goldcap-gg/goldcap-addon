@@ -2763,6 +2763,32 @@ describe("ForeverUpgrades in the client", function()
       assert.equal(1, repaints)
     end)
 
+    -- Its scores read the client's item cache, which holds only part of a scan: asked again each time
+    -- HERO weighs, its "still loading" moved between the two halves of the lots and the count of items
+    -- left jumped (owner's probe, 2026-12-01). A score it gave is kept until it says something changed.
+    it("asks for a piece's score once, and again after it says its spec, level, weights or gear changed", function()
+      init(16001)
+      installFlb()
+      GC.ForeverUpgrades.Current()
+      local first = #scored
+      assert.is_true(first > 0)
+      GC.ForeverUpgrades.Current()
+      assert.equal(first, #scored)
+      onChanged[1]()
+      GC.ForeverUpgrades.Current()
+      assert.equal(2 * first, #scored)
+      -- "Still loading" is never kept: asked again the time after.
+      installFlb({ ScoreItem = function(link, offHand)
+        scored[#scored + 1] = { link, offHand }
+        return nil, true
+      end })
+      GC.ForeverUpgrades.Current()
+      local waiting = #scored
+      assert.is_true(waiting > 0)
+      GC.ForeverUpgrades.Current()
+      assert.is_true(#scored > waiting)
+    end)
+
     it("joins OnChanged again on a later build when it failed the first time", function()
       init(16001)
       local tries = 0

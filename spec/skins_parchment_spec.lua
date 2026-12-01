@@ -92,6 +92,19 @@ describe("parchment skin", function()
     assert.is_nil(T.QualityColor(103)) -- common stays the interface's own text
   end)
 
+  -- WoW: Forever's client drops items from its cache while a long list is read: a name went white and
+  -- back to blue from one repaint to the following one (HERO, 2026-12-01). The first answer stands.
+  it("keeps an item's colour once the client has said its quality, when the client forgets it", function()
+    Skins.Apply("goldcap")
+    assert.equal(GAME[3], T.QualityColor(102))
+    qualities[102] = nil                                              -- the client no longer knows it
+    assert.equal(GAME[3], T.QualityColor(102))
+    -- A quality it has not said yet is asked again.
+    assert.is_nil(T.QualityColor(105))
+    qualities[105] = 2
+    assert.equal(GAME[2], T.QualityColor(105))
+  end)
+
   it("classic's rare is its own blue", function()
     Skins.Apply("classic")
     assert.equal("|cff2e8bff", T.QualityColor(102).hex)

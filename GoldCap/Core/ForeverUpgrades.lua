@@ -1506,6 +1506,13 @@ end
 -- changes a weapon's stats and damage, never its speed, so every version and the worn piece share
 -- one read (kept per item string until 13.11, two versions of one dagger cost two).
 local keptInfo, keptStats, keptUsable, keptSpeed = {}, {}, {}, {}
+-- keptFlb: Forever Leveling BiS's score of a piece (ScoreItem), per item string, hand and level,
+-- once it gave one; flbApi, the table it came from. Its scores read the client's item cache, which
+-- holds only part of a scan, so asked again on every build its "still loading" moved from one half
+-- of the lots to the other: the count of items left jumped 108, 89, 107, 87 and back (owner's
+-- probe, 2026-12-01). Dropped whenever it says its spec, level, weights or worn gear changed
+-- (OnChanged, hookFlb), and with another table.
+local keptFlb, flbApi = {}, nil
 -- keptChar: the character's numbers (char() below) as last read whole, and at what level. Each of
 -- the reads is SecretWhenUnitStatsRestricted in Forever (1.60.1 docs): where the client keeps unit
 -- stats secret it answers with a value addon code cannot count with, and the tab would then lose
@@ -1645,10 +1652,15 @@ local function realDriver(getStats)
     score = function(s, offHand)
       local api = _G.ForeverLevelingBiS_API
       if type(api) ~= "table" or type(api.ScoreItem) ~= "function" then return nil end
+      if api ~= flbApi then keptFlb, flbApi = {}, api end
+      local key = ("%s|%s|%d"):format(tostring(s), offHand == true and "off" or "main", playerLevel())
+      local kept = keptFlb[key]
+      if kept then return kept end
       local minLevel, link = d.info(s)
       if minLevel == nil or type(link) ~= "string" then return nil, true end
       local ok, v, wait = pcall(api.ScoreItem, link, offHand == true)
       if not ok then return nil end
+      if wait ~= true and type(v) == "number" and v == v and math.abs(v) ~= math.huge then keptFlb[key] = v end
       return v, wait == true
     end,
   }
@@ -1664,6 +1676,7 @@ local function hookFlb()
   local api = _G.ForeverLevelingBiS_API
   if type(api) ~= "table" or type(api.OnChanged) ~= "function" then return end
   flbHooked = pcall(api.OnChanged, function()
+    keptFlb = {}
     local hero, scan = GC.Hero, GC.ForeverScan
     if not (hero and hero.OnFlbChanged and scan and scan.Prefs) then return end
     if GC.ForeverUpgrades.WeightSource(scan.Prefs()) == "flbis" then hero.OnFlbChanged() end

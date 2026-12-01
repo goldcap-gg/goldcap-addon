@@ -549,13 +549,24 @@ end
 --
 -- `onBlizzard`: the text is on a Blizzard surface (a tooltip, a menu), which keeps the game's
 -- colour in every skin.
+-- An item's quality never changes, so the first answer is kept for the session (knownQuality, by
+-- the id, link or name asked with). WoW: Forever's client drops items from its cache and loads them
+-- again while a long list is read, and asked on every paint, a name went white and back to blue
+-- from one repaint to the next (HERO, owner's probe, 2026-12-01).
+local knownQuality = {}
 function T.QualityColor(quality, isQuality, onBlizzard)
   if not quality then return nil end
   if not isQuality then
-    local api = _G.C_Item and _G.C_Item.GetItemQualityByID
-    if not api then return nil end
-    local ok, found = pcall(api, quality)
-    if not ok or type(found) ~= "number" or found < 2 then return nil end
+    local found = knownQuality[quality]
+    if found == nil then
+      local api = _G.C_Item and _G.C_Item.GetItemQualityByID
+      if not api then return nil end
+      local ok, q = pcall(api, quality)
+      if not ok or type(q) ~= "number" then return nil end
+      found = q
+      knownQuality[quality] = found
+    end
+    if found < 2 then return nil end
     quality = found
   end
   local skinned = not onBlizzard and T.SkinQuality(quality)
