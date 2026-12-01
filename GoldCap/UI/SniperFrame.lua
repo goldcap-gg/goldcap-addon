@@ -5375,10 +5375,20 @@ function GC.Sniper._PaintAutoReadout(target)
   local scale = Theme.Scale and Theme.Scale() or 1
   if owner._readoutFit == width .. ":" .. scale and GC.AutoReadout.Same(state, owner._readoutState) then return end
   owner._readoutState, owner._readoutFit = state, width .. ":" .. scale
-  local out = GC.AutoReadout.Lines(state)
+  GC.Sniper._WriteAutoReadout(owner, GC.AutoReadout.Lines(state))
+end
+
+-- Writes the readout's two lines (Core/AutoReadout.lua's Lines) in the room the row gives it
+-- (owner._readoutWidth). While AUTO is paused the last figures stay, dimmed, and are fitted again
+-- all the same: the buy window pauses AUTO and moves the readout over by its own width, and the
+-- last lines, written for the whole row, ran over the tabs (owner, 2026-12-01).
+function GC.Sniper._WriteAutoReadout(owner, out)
+  local top, bottom = owner.readoutTop, owner.readoutBottom
   top:SetAlpha(out.dim and 0.45 or 1)
   bottom:SetAlpha(out.dim and 0.45 or 1)
-  if out.dim then return end
+  if not out.dim then owner._readoutLines = out end
+  local lines = owner._readoutLines or {}
+  local width = owner._readoutWidth or 0
   -- Each line is as wide as its text (no width of its own, so the client never cuts it): what
   -- keeps it in its room is that only a rung no wider than the room is ever written.
   local function put(fs, rungs)
@@ -5388,8 +5398,8 @@ function GC.Sniper._PaintAutoReadout(target)
     end)
     fs:SetText(text or "")
   end
-  put(top, out.now)
-  put(bottom, out.recent)
+  put(top, lines.now)
+  put(bottom, lines.recent)
 end
 
 -- Once a second off the auction-house ticker.

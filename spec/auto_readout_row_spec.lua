@@ -143,6 +143,40 @@ describe("AUTO readout in the tabs' row", function()
     assert.equal(-32 - owner._readoutWidth - 12, owner.lackToggle.point[4])
   end)
 
+  it("fits the paused lines again when the buy window moves the readout over, never onto a tab", function()
+    local layout = LAYOUTS[3] -- WoW: Forever's three tabs, the owner's row on 2026-12-01
+    local W = 900
+    local owner, tabs = row("enUS", layout, 1.0, W)
+    for _, key in ipairs({ "readoutTop", "readoutBottom" }) do
+      local fs = owner[key]
+      function fs:SetText(text) self.text = text end
+      function fs:GetText() return self.text end
+      function fs:GetUnboundedStringWidth() return MONO:width(self.text or "", 10) end
+    end
+    GC.Sniper._WriteAutoReadout(owner, GC.AutoReadout.Lines(layout.state))
+    local before = owner.readoutTop:GetUnboundedStringWidth()
+    assert.is_true(before > 0)
+    assert.equal(280, owner._readoutWidth)
+    -- The buy window opens: AUTO pauses and the row loses the window's width.
+    owner.panelInset = 320 + 12
+    GC.Sniper._LayoutBoardRow(owner)
+    local room = owner._readoutWidth
+    assert.equal(-(32 + 332), owner.readoutTop.point[4])
+    assert.is_true(before > room, "the last line no longer fits")
+    GC.Sniper._WriteAutoReadout(owner, { dim = true })
+    for _, fs in ipairs({ owner.readoutTop, owner.readoutBottom }) do
+      local w = fs:GetUnboundedStringWidth()
+      assert.is_true(w <= room, ("%q draws %d in %d"):format(fs:GetText(), w, room))
+      -- From the readout's right edge back: it ends before the tabs do.
+      assert.is_true(W - 32 - 332 - w >= 88 + tabs or w == 0)
+    end
+    -- The window closes, AUTO is still paused: the same figures, in the whole row again.
+    owner.panelInset = 0
+    GC.Sniper._LayoutBoardRow(owner)
+    GC.Sniper._WriteAutoReadout(owner, { dim = true })
+    assert.equal(before, owner.readoutTop:GetUnboundedStringWidth())
+  end)
+
   it("reads as paused when the chip does, and at work on the Items board while its poll runs", function()
     load("enUS")
     assert.is_false(GC.Sniper._AutoReadoutPaused("PAUSED", { items = true }))
