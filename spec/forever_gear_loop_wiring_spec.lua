@@ -548,6 +548,9 @@ describe("Forever gear loop wiring", function()
     answer({ row(2140, 11, 14300, 350, 13) }, true)
     local key = GC.KeyPoll.VariantKeyFor(S._named[2140].entry, 0)
     assert.equal(14300, key.itemSuffix)
+    advance(90)                                         -- and they stand while the scan's row does
+    assert.is_true(S._NamedFresh(2140))
+    assert.equal(14300, GC.KeyPoll.VariantKeyFor(S._NamedEntry(2140), 0).itemSuffix)
   end)
 
   it("a round held between its classes waits, and is not started over for a short hold", function()

@@ -212,10 +212,14 @@ end
 -- the list the class was paging: the round was given up, and ITEMS went back to Weapons each time an
 -- item was opened (owner, 01.12.2026: nine browses by name in a minute, GoldCapDB.browseBidTrace).
 -- Only which key the Check searches comes from here: what it finds there is what it buys or not.
+-- The scan's rows too (GC.ForeverDeals.Listed), named once their class is read whole, and only keys
+-- with lots: an item the read saw none of leaves the board at the class's end.
 local function kept(itemID)
   local named = S._named[itemID]
-  if named and named.loop and GC.ForeverDeals.LiveRow(itemID) then return named end
-  return nil
+  if not (named and named.loop and GC.ForeverDeals.Listed(itemID)) then return nil end
+  local variants = named.entry and named.entry.variants
+  if type(variants) ~= "table" or #variants == 0 then return nil end
+  return named
 end
 local namedEntry, namedFresh = S._NamedEntry, S._NamedFresh
 if type(namedEntry) == "function" and type(namedFresh) == "function" then
