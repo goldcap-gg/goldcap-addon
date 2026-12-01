@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.42.0 (unreleased)
+## 0.42.0 (2026-12-01)
 
 - Hold Shift over a stack in your bags, bank or mailbox and the tooltip prices the whole stack:
   each GoldCap price line says what all of it is worth, with the count after its name, such as
@@ -34,10 +34,10 @@
 - WoW: Forever: the buy window reads like a receipt. Under the profit, with the return beside it,
   THE PRICE lists what you pay, what this version sells for, what any version of the item sells
   for and what a vendor pays (in green when that covers your price), and HOW IT SELLS lists how
-  many sold this week and how many a day, what share of the listings sell and how many are listed now.
-  Every amount is in the game's coins, each figure is said once, and a piece of gear's kind, item
-  level and required level fit on one line under its name. The window keeps its size: on a short
-  window the last rows are left out first.
+  many sold this week and how many a day, what share of the listings sell and how many are
+  listed now. Every amount is in the game's coins, each figure is said once, and a piece of gear's
+  kind, item level and required level fit on one line under its name. The window keeps its size:
+  on a short window the last rows are left out first.
 - WoW: Forever: type Min profit per buy in the settings the way the game says money, such as 45s,
   1g or 1g 50s. A number alone is gold.
 - DEALS' NEW mark is a small gold plaque before the name, so it no longer reads as part of a green
