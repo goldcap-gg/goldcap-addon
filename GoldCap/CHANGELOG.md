@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.44.0 (unreleased)
+## 0.44.0 (2026-12-02)
 
 - WoW: Forever: COMMODITIES and ITEMS each have their own minimum profit in the settings, so a
   minimum raised for gear no longer empties COMMODITIES. COMMODITIES counts the whole buy, ITEMS
