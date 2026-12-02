@@ -1273,7 +1273,7 @@ local function build(sniperFrame)
   -- the buy window, and has no such row.
   if isForeverClient() then
     toggleRow(automation, 7, GC.L["Buy from the list in one click"], "oneClickBuy",
-      GC.L["On: BUY in the DEALS list buys at once when GoldCap has just checked the lot under your pointer, and the buy window opens to show it. Off: BUY opens the buy window, and you buy there."], true)
+      GC.L["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row, and the buy window opens to show it. Without the mark, or when off, BUY opens the buy window, and you buy there."], true)
   end
 
   -- The mouse wheel over the buy window presses its main button (GC.Sniper.WheelStep in

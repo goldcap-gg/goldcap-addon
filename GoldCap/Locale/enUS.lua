@@ -679,8 +679,8 @@ GC.Locales.enUS = {
   ["DEALS: hide deal"] = "DEALS: hide deal",
   ["Mouse wheel on the buy window"] = "Mouse wheel on the buy window",
   ["Buy from the list in one click"] = "Buy from the list in one click",
-  ["On: BUY in the DEALS list buys at once when GoldCap has just checked the lot under your pointer, and the buy window opens to show it. Off: BUY opens the buy window, and you buy there."] =
-    "On: BUY in the DEALS list buys at once when GoldCap has just checked the lot under your pointer, and the buy window opens to show it. Off: BUY opens the buy window, and you buy there.",
+  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row, and the buy window opens to show it. Without the mark, or when off, BUY opens the buy window, and you buy there."] =
+    "On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row, and the buy window opens to show it. Without the mark, or when off, BUY opens the buy window, and you buy there.",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings.",
   ["Stress exit unit"] = "Stress exit unit",

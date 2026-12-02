@@ -8392,6 +8392,7 @@ function GC.Sniper._HoverPrewarm(row)
     if GC.Sniper._PointerRow() ~= row or not row.deal or not (row.IsVisible and row:IsVisible()) then return false end
   elseif GC.Sniper._oneClickRows then
     GC.Sniper._warmRow = row -- GC.Sniper._PointerRow
+    GC.Sniper._warmItem = row.deal and row.deal.itemID -- GC.Sniper._TickOneClick
   end
   if not row.deal then return false end
   if maybeStartPrewarm(row.deal) then
@@ -12765,6 +12766,9 @@ function GC.Sniper._RowBuyBid(row)
   end
   local bid = GC.Sniper._rowBid == row
   GC.Sniper._rowBid = nil
+  -- The lot that comes under the pointer next is asked for (GC.Sniper._TickOneClick), the same
+  -- item's next lot included.
+  if bid then GC.Sniper._warmItem = nil end
   return bid
 end
 
@@ -15057,6 +15061,12 @@ function GC.Sniper.OnAuctionHouseShow()
   GC.Sniper._newTicker = GC.Sniper._newTicker or C_Timer.NewTicker(1, function()
     if GC.Sniper._TickNew() then refreshRows() end
   end)
+  -- WoW: Forever: BUY in the list's one click (UI/SniperFrame_Camelot.lua): the lot a buy moves under
+  -- a still pointer is asked for as a hover would ask, and the mark says when one click buys. Nothing
+  -- on retail.
+  if GC.Sniper._TickOneClick then
+    GC.Sniper._markTicker = GC.Sniper._markTicker or C_Timer.NewTicker(0.1, GC.Sniper._TickOneClick)
+  end
   feedAuto("ahOpened")
   GC.Sniper._ClearStaleMailPause()
   if GC.db.settings.sniper.auto then
@@ -15134,7 +15144,7 @@ function GC.Sniper.OnAuctionHouseClosed()
     autoScanTicker:Cancel()
     autoScanTicker = nil
   end
-  for _, key in ipairs({ "_purchaseTicker", "_boardTicker", "_newTicker" }) do
+  for _, key in ipairs({ "_purchaseTicker", "_boardTicker", "_newTicker", "_markTicker" }) do
     if GC.Sniper[key] then
       GC.Sniper[key]:Cancel()
       GC.Sniper[key] = nil
