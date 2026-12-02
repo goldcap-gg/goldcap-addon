@@ -145,7 +145,7 @@ function Dock.HeldBackText(positionKey)
   for _, list in ipairs({ S.queueSkipped or {}, S.notSelling or {} }) do
     for _, skip in ipairs(list) do
       if skip.positionKey == positionKey and skip.reason then
-        return UI.fmt.skipText(skip.reason)
+        return UI.fmt.skipText(skip)
       end
     end
   end
@@ -561,23 +561,13 @@ function Dock.HeldBackHint()
   local facts = { GC.L["Held back from the queue"] }
   for _, skip in ipairs(S.queueSkipped) do
     facts[#facts + 1] = ("%s: %s"):format(skip.itemName or GC.L["Item"],
-      UI.fmt.skipText(skip.reason) or GC.L["not ready to post"])
+      UI.fmt.skipText(skip) or GC.L["not ready to post"])
   end
   return table.concat(facts, " · ")
 end
 
--- The item the dock posts: the one a post of ours is out for while it is (its CONFIRM must stay
--- reachable however the queue moves meanwhile -- review), else the one the player put there by
--- clicking its row (S.dockKey), else the first item of the queue in the list's own order, top to
--- bottom -- not the queue's value order: by value a part-posted water stood in front of the linen
--- marked beside it (owner, 2026-10-10).
--- Returns that item's rendered position row, which is what the Post machinery pins (Services/
--- Sell/Post.lua), and the row of the item after it. Every position on the deck has a row of its
--- own -- the list is not windowed -- so the dock never renders to find one: a render in the
--- click that posts is what WoW: Forever's taint engine refuses (final review C1). `row:IsShown()`,
--- never `row.shown`: a real Frame has no such field (spec/ui_widget_field_spec.lua).
-function Dock.Current()
-  if S.filterMode == "listed" or S.filterMode == "cancelqueue" then return nil, nil end
+-- The positions POST walks, by key (UI.List.Pin draws their rows from the same set).
+function Dock.Queued()
   local queued = {}
   for _, entry in ipairs(S.queueEntries) do queued[entry.positionKey] = true end
   -- ...and what the queue held back but the player marked: the walk stops at it too, and the dock
@@ -587,10 +577,27 @@ function Dock.Current()
   for _, skip in ipairs(S.queueSkipped) do
     if skip.reason ~= "awaiting_answer" and skip.reason ~= "enough_listed" then queued[skip.positionKey] = true end
   end
+  return queued
+end
+
+-- The item the dock posts: the one a post of ours is out for while it is (its CONFIRM must stay
+-- reachable however the queue moves meanwhile -- review), else the one the player put there by
+-- clicking its row (S.dockKey), else the first item of the queue in the list's own order, top to
+-- bottom -- not the queue's value order: by value a part-posted water stood in front of the linen
+-- marked beside it (owner, 2026-10-10).
+-- Returns that item's rendered position row, which is what the Post machinery pins (Services/
+-- Sell/Post.lua), and the row of the item after it. The list draws only the rows near the view,
+-- but always these (UI.List.Pin), so the dock never renders to find one: a render in the click
+-- that posts is what WoW: Forever's taint engine refuses (final review C1). `row:IsShown()`,
+-- never `row.shown`: a real Frame has no such field (spec/ui_widget_field_spec.lua).
+function Dock.Current()
+  if S.filterMode == "listed" or S.filterMode == "cancelqueue" then return nil, nil end
+  local queued = Dock.Queued()
   local chosen
   local walk, at = {}, {}
   for index, row in ipairs(UI.rows or {}) do
-    at[row] = index -- rows are bound to the list's entries by index (renderRows)
+    -- The list's order: the scroll binds pooled rows out of it (UI.List.Place).
+    at[row] = row.entryIndex or index
     if row.IsShown and row:IsShown() and row.kind == "position" and row.position
         and type(row.position.positionKey) == "string" and (row.position.bagQty or 0) > 0 then
       local key = row.position.positionKey
@@ -598,6 +605,7 @@ function Dock.Current()
       if queued[key] then walk[#walk + 1] = row end
     end
   end
+  table.sort(walk, function(a, b) return at[a] < at[b] end)
   local out = S.postingRow
   if not (out and out.kind == "position" and out.IsShown and out:IsShown()) then out = nil end
   local current = out or chosen or walk[1]
@@ -899,7 +907,7 @@ function Dock.Build(f)
     else
       for _, skip in ipairs(S.cancelSkipped) do
         GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(("%s: %s"):format(skip.itemName or GC.L["Item"],
-          UI.fmt.skipText(skip.reason) or GC.L["not ready to cancel"]))), GC.Kit.Tokens.blizzard.tipBody[1], GC.Kit.Tokens.blizzard.tipBody[2], GC.Kit.Tokens.blizzard.tipBody[3], true)
+          UI.fmt.skipText(skip) or GC.L["not ready to cancel"]))), GC.Kit.Tokens.blizzard.tipBody[1], GC.Kit.Tokens.blizzard.tipBody[2], GC.Kit.Tokens.blizzard.tipBody[3], true)
       end
     end
     GameTooltip:Show()

@@ -348,7 +348,16 @@ GC.Locales.deDE = {
   ["Max units per buy"] = "Max. Stück pro Kauf",
   ["Max wallet per buy %"] = "Max. Anteil des Guthabens pro Kauf %",
   ["Min profit per buy (gold)"] = "Mindestgewinn pro Kauf (Gold)",
-  ["Min profit per buy"] = "Mindestgewinn pro Kauf",
+  ["%s: min profit per buy"] = "%s: Mindestgewinn pro Kauf",
+  ["%s: min profit per item"] = "%s: Mindestgewinn pro Gegenstand",
+  ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
+    "Bei %s einen Kauf überspringen, wenn der ganze Kauf nach der AH-Gebühr nicht mindestens diesen Betrag einbringt. Gib ihn so ein: 20c, 5s oder 1g. 0 heißt kein Minimum.",
+  ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
+    "Bei %s einen Gegenstand überspringen, wenn das einzelne Stück nach der AH-Gebühr nicht mindestens diesen Betrag einbringt. Gib ihn so ein: 45s, 1g oder 1g 50s. 0 heißt kein Minimum.",
+  ["%d found under your %s minimum profit."] = "%d Funde unter deinem Mindestgewinn von %s.",
+  ["Lower it in Settings to see them."] = "Senke ihn in den Einstellungen, um sie zu sehen.",
+  ["%d hidden: under your %s minimum profit"] = "%d ausgeblendet: unter deinem Mindestgewinn von %s",
+  ["Type it with a unit: 50c, 5s or 1g"] = "Mit Einheit eingeben: 50c, 5s oder 1g",
   ["To buy"] = "Zu kaufen",
   ["To craft"] = "Herzustellen",
   ["Total: %s"] = "Gesamt: %s",
@@ -550,8 +559,6 @@ GC.Locales.deDE = {
   ["Settings"] = "Einstellungen",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Kauf überspringen, wenn er nach der AH-Gebühr nicht mindestens diesen Betrag einbringt.",
-  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
-    "Kauf überspringen, wenn er nach der AH-Gebühr nicht mindestens diesen Betrag einbringt. Gib ihn so ein: 45s, 1g oder 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Kauf überspringen, wenn der Gewinn nicht mindestens diesen Anteil des Kaufpreises beträgt.",
   ["Snapshot value"] = "Snapshot-Wert",

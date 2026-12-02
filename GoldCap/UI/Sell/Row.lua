@@ -59,7 +59,7 @@ rowTag = function(position, reason, notOnHand)
     tag, tone = GC.L["far below market"], "alarm"
   elseif reason then
     tag, tone = ROW_TAG_TEXT[reason] and GC.L[ROW_TAG_TEXT[reason]] or nil, ROW_TAG_TONE[reason]
-    if tag and reason == "low_profit" then tag = tag:format(formatCell(GC.Sell.MinimumProfit())) end
+    if tag and reason == "low_profit" then tag = tag:format(formatCell(GC.Sell.MinimumProfit(position.positionKey))) end
   end
   -- Of the units held, in the bags and listed together: the quantity the coverage itself is
   -- measured against (Core/SellPositions.lua's heldQty). Against the listed units alone, 1 in the

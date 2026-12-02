@@ -25,6 +25,8 @@ Sold.CARDED = { position = true, soldOut = true }
 local SEGMENTS, RING_PAD = 32, 4
 Sold.RING_PAD = RING_PAD
 local BANNER_H, FOOT_H = 84, 30
+-- How tall the banner and the line under the list stand, for the list's layout before they are drawn.
+Sold.HEIGHT = { soldBanner = BANNER_H, soldFoot = FOOT_H }
 
 local function green() return Theme.color.green end
 

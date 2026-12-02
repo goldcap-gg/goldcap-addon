@@ -348,7 +348,16 @@ GC.Locales.frFR = {
   ["Max units per buy"] = "Unités max. par achat",
   ["Max wallet per buy %"] = "Part max. de votre or par achat %",
   ["Min profit per buy (gold)"] = "Profit min. par achat (or)",
-  ["Min profit per buy"] = "Profit min. par achat",
+  ["%s: min profit per buy"] = "%s : profit min. par achat",
+  ["%s: min profit per item"] = "%s : profit min. par objet",
+  ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
+    "Sur %s, ignorer un achat si l'achat entier ne rapporte pas au moins ce montant après la commission de l'HV. Saisis-le ainsi : 20c, 5s ou 1g. 0 veut dire aucun minimum.",
+  ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
+    "Sur %s, ignorer un objet si la pièce ne rapporte pas au moins ce montant après la commission de l'HV. Saisis-le ainsi : 45s, 1g ou 1g 50s. 0 veut dire aucun minimum.",
+  ["%d found under your %s minimum profit."] = "%d trouvailles sous ton profit minimum de %s.",
+  ["Lower it in Settings to see them."] = "Baisse-le dans les Réglages pour les voir.",
+  ["%d hidden: under your %s minimum profit"] = "%d masqués : sous ton profit minimum de %s",
+  ["Type it with a unit: 50c, 5s or 1g"] = "Saisis-le avec une unité : 50c, 5s ou 1g",
   ["To buy"] = "À acheter",
   ["To craft"] = "À fabriquer",
   ["Total: %s"] = "Total : %s",
@@ -549,8 +558,6 @@ GC.Locales.frFR = {
   ["Settings"] = "Réglages",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Ignorer un achat s'il ne rapporte pas au moins ce montant après la commission de l'HV.",
-  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
-    "Ignorer un achat s'il ne rapporte pas au moins ce montant après la commission de l'HV. Saisis-le ainsi : 45s, 1g ou 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Ignorer un achat si le profit ne représente pas au moins cette part de ce que vous payez.",
   ["Snapshot value"] = "Valeur de l'instantané",

@@ -334,7 +334,16 @@ GC.Locales.zhCN = {
   ["Max units per buy"] = "单次购买最大数量",
   ["Max wallet per buy %"] = "单次购买最大资金占比 %",
   ["Min profit per buy (gold)"] = "单次购买最低利润（金）",
-  ["Min profit per buy"] = "单次购买最低利润",
+  ["%s: min profit per buy"] = "%s：每次购买最低利润",
+  ["%s: min profit per item"] = "%s：每件最低利润",
+  ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
+    "在 %s，扣除拍卖行手续费后整次购买的利润低于此金额就跳过。像 20c、5s 或 1g 这样输入。0 表示不设最低。",
+  ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
+    "在 %s，扣除拍卖行手续费后单件利润低于此金额就跳过该物品。像 45s、1g 或 1g 50s 这样输入。0 表示不设最低。",
+  ["%d found under your %s minimum profit."] = "有 %d 项低于你的最低利润 %s。",
+  ["Lower it in Settings to see them."] = "在设置中调低它即可看到。",
+  ["%d hidden: under your %s minimum profit"] = "已隐藏 %d 项：低于你的最低利润 %s",
+  ["Type it with a unit: 50c, 5s or 1g"] = "请带单位输入：50c、5s 或 1g",
   ["To buy"] = "待购买",
   ["To craft"] = "待制作",
   ["Total: %s"] = "合计：%s",
@@ -519,8 +528,6 @@ GC.Locales.zhCN = {
   ["Set cost"] = "设置成本",
   ["Settings"] = "设置",
   ["Skip a buy unless it clears at least this much after the AH cut."] = "扣除拍卖行手续费后，若达不到这个金额就跳过这笔购买。",
-  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
-    "扣除拍卖行手续费后，若达不到这个金额就跳过这笔购买。 按 45s、1g 或 1g 50s 这样输入。",
   ["Skip a buy unless the profit is at least this share of what you pay."] = "若利润达不到你支付金额的这个比例，就跳过这笔购买。",
   ["Snapshot value"] = "快照价值",
   ["Sold per day"] = "日销量",

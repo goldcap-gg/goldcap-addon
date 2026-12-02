@@ -337,7 +337,16 @@ GC.Locales.koKR = {
   ["Max units per buy"] = "1회 구매 최대 수량",
   ["Max wallet per buy %"] = "1회 구매 최대 지갑 비중 %",
   ["Min profit per buy (gold)"] = "1회 구매 최소 수익 (골드)",
-  ["Min profit per buy"] = "1회 구매 최소 수익",
+  ["%s: min profit per buy"] = "%s: 1회 구매 최소 수익",
+  ["%s: min profit per item"] = "%s: 아이템당 최소 수익",
+  ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
+    "%s에서 경매장 수수료를 뗀 후 구매 전체가 이 금액 이상 남지 않으면 구매를 건너뜁니다. 20c, 5s, 1g처럼 입력하세요. 0은 최소 없음입니다.",
+  ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
+    "%s에서 경매장 수수료를 뗀 후 한 개가 이 금액 이상 남지 않으면 아이템을 건너뜁니다. 45s, 1g, 1g 50s처럼 입력하세요. 0은 최소 없음입니다.",
+  ["%d found under your %s minimum profit."] = "%d개가 최소 수익 %s 미만입니다.",
+  ["Lower it in Settings to see them."] = "설정에서 낮추면 볼 수 있습니다.",
+  ["%d hidden: under your %s minimum profit"] = "%d개 숨김. 최소 수익 %s 미만",
+  ["Type it with a unit: 50c, 5s or 1g"] = "단위와 함께 입력하세요: 50c, 5s, 1g",
   ["To buy"] = "구매할 것",
   ["To craft"] = "제작할 것",
   ["Total: %s"] = "합계: %s",
@@ -525,8 +534,6 @@ GC.Locales.koKR = {
   ["Settings"] = "설정",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "경매장 수수료를 뗀 후에도 이 금액 이상 남지 않으면 구매를 건너뜁니다.",
-  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
-    "경매장 수수료를 뗀 후에도 이 금액 이상 남지 않으면 구매를 건너뜁니다. 45s, 1g, 1g 50s처럼 입력하세요.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "수익이 지불액의 이 비율 이상이 아니면 구매를 건너뜁니다.",
   ["Snapshot value"] = "스냅숏 가치",

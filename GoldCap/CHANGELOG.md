@@ -1,5 +1,17 @@
 # GoldCap
 
+## 0.44.0 (2026-12-02)
+
+- WoW: Forever: COMMODITIES and ITEMS each have their own minimum profit in the settings, so a
+  minimum raised for gear no longer empties COMMODITIES. COMMODITIES counts the whole buy, ITEMS
+  counts one item. Your old minimum stays on ITEMS, and COMMODITIES takes it too up to 20c. SELL
+  holds a post to the minimum of its own tab. Type the minimum with its unit: 50c, 5s, 1g.
+- WoW: Forever: when its minimum profit hides finds, a DEALS tab says how many and which minimum:
+  an empty tab reads like "14 found under your 40s minimum profit", and a tab with rows says it on
+  the status line.
+- SELL no longer goes blank with hundreds of lots up: MY LOTS and TO POST draw the rows on your
+  screen, and scroll smoothly however long the list is.
+
 ## 0.43.0 (2026-12-02)
 
 - WoW: Forever: BUY in the DEALS list buys in one click. Rest the pointer on a row for a moment and

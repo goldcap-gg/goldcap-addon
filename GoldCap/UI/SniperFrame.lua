@@ -2298,6 +2298,7 @@ function GC.Sniper.OnForeverFold(fromClock)
     GC.Sniper._readout = readout
     if not fromClock or stillReadout then GC.Sniper._ShowReadout() end
   end
+  GC.Sniper._NoteUnderMinimum(fromClock)
 end
 
 -- Writes the readout line (GC.Sniper._ReadoutLine, or `fallback` before the first pass) and
@@ -2716,6 +2717,7 @@ function GC.Sniper._SetBoard(id)
   if feedAuto then feedAuto(board == "items" and "pause:items" or "resume:items") end
   if board == "items" and GC.Sniper._TrySendKeysBatch then GC.Sniper._TrySendKeysBatch() end
   GC.Sniper._PaintBoardReadout()
+  GC.Sniper._NoteUnderMinimum()
 end
 
 -- Read fresh, the same shape as every other GC.Game.IsForever gate in this addon (see
@@ -2724,6 +2726,45 @@ end
 -- import -- an import that can never succeed there -- say why instead.
 local function isForever()
   return GC.Game and GC.Game.IsForever(GC.Game.Passport())
+end
+
+-- WoW: Forever (ClickUp 1an60e0029v): how many items the board on screen would show but for its
+-- minimum profit, and that minimum, in `pattern`'s words ("%d found under your %s minimum
+-- profit." makes "14 found under your 40s minimum profit."); nil when the minimum keeps nothing
+-- off. Fields, not locals: this chunk sits at its 200-local ceiling.
+function GC.Sniper._UnderMinimum(pattern)
+  if not (isForever() and GC.ForeverDeals and GC.ForeverDeals.UnderMinimum) then return nil end
+  local n, minimum = GC.ForeverDeals.UnderMinimum(GC.Sniper._Board())
+  if n == 0 then return nil end
+  return pattern:format(n, GC.Util.FormatMoney(minimum))
+end
+
+-- The same on the status line, as "N hidden: the live check refused them", whose hold and hand-back
+-- to the readout (GC.Sniper._AgeReadout) it shares. Said when there is news: another tab, another
+-- minimum (SETTINGS), or a count that was 0. A count that only moves (vendor prices loading, a gear
+-- round) stays quiet. Never on a render, never over a full scan, whose own words hold the line.
+-- `fromClock` (the board clock, the gear loop): written only while the line still shows the
+-- readout or the last such note, never over "checking live price...", a quote or a buy's note;
+-- news it could not say is said at the next chance.
+function GC.Sniper._NoteUnderMinimum(fromClock)
+  if not (frame and view == "deals" and isForever() and GC.ForeverDeals and GC.ForeverDeals.UnderMinimum) then return end
+  if GC.ForeverScan and GC.ForeverScan.Running and GC.ForeverScan.Running() then return end
+  local board = GC.Sniper._Board()
+  local n, minimum = GC.ForeverDeals.UnderMinimum(board)
+  local last = GC.Sniper._underSaid
+  local news = n > 0 and not (last and last.board == board and last.minimum == minimum and last.n > 0)
+  if not news then
+    GC.Sniper._underSaid = { board = board, minimum = minimum, n = n }
+    return
+  end
+  if fromClock then
+    local showing = frame.status and frame.status.GetText and frame.status:GetText()
+    if showing == nil or (showing ~= GC.Sniper._readoutShown and showing ~= GC.Sniper._hiddenShown) then return end
+  end
+  GC.Sniper._underSaid = { board = board, minimum = minimum, n = n }
+  local text = GC.Sniper._UnderMinimum(GC.L["%d hidden: under your %s minimum profit"])
+  GC.Sniper._hiddenShown = text
+  setStatus(text, 4)
 end
 
 -- The Items board's look at its whole set that the player is waiting on (owner, retail 2026-10-11:
@@ -3081,8 +3122,14 @@ function GC.Sniper._UpdateEmptyState(shownCount)
   local text
   if GC.ForeverScan and GC.ForeverScan.Enabled and GC.ForeverScan.Enabled() then
     -- WoW: Forever: the rows are the player's own scan's (Core/ForeverDeals.lua), on both boards.
+    -- The items the board's minimum profit keeps off (ClickUp 1an60e0029v): 40s for gear left
+    -- COMMODITIES empty with not a word why (2026-12-01).
+    local under = GC.Sniper._UnderMinimum(GC.L["%d found under your %s minimum profit."])
     if GC.ForeverScan.Fold and GC.ForeverScan.Fold() and refusedLine then
       text = GC.L["No deals passed the safety checks right now."] .. "\n" .. refusedLine
+      if under then text = text .. "\n" .. under end
+    elseif GC.ForeverScan.Fold and GC.ForeverScan.Fold() and under then
+      text = under .. "\n" .. GC.L["Lower it in Settings to see them."]
     elseif GC.ForeverScan.Fold and GC.ForeverScan.Fold() then
       text = GC.L["No deals in your last scan."] .. "\n"
         .. GC.L["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."]
@@ -8818,6 +8865,8 @@ function GC.Sniper.OnSettingsChanged()
   verifyWalkAt = 0
   askHeldPaneAgain(function() return true end)
   if frame and frame:IsShown() then refreshRows() end
+  -- A minimum changed here rebuilds the board in that repaint, not on the clock: said from here.
+  GC.Sniper._NoteUnderMinimum(true)
 end
 
 -- Router functions the Init.lua event frame dispatches into.

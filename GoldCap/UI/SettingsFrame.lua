@@ -732,7 +732,7 @@ local function build(sniperFrame)
   -- could say what "HOT -- min sold/day = 3" meant. What is left is the three numbers that
   -- decide whether a buy happens at all, and the three that decide when the engine stops
   -- trusting the data it is looking at.
-  local whatCounts = card(content, GC.L["WHAT COUNTS AS A DEAL"], 5, true)
+  local whatCounts = card(content, GC.L["WHAT COUNTS AS A DEAL"], isForeverClient() and 6 or 5, true)
   whatCounts:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -7)
   whatCounts:SetPoint("RIGHT", content, "CENTER", -7, 0)
   columns.left[#columns.left + 1] = whatCounts
@@ -882,40 +882,51 @@ local function build(sniperFrame)
       GC.L["Default: %s"]:format(opts.nameOf(d and d[key] or opts.min)))
   end
 
-  -- Task S: Forever's own "Min profit per buy" -- its own key
-  -- (settings.sniper.foreverMinimumProfitCopper), copper units, never fieldRow. Three things
-  -- differ from every other numeric row here: the unit (copper, not gold/percent/hours), the
-  -- storage key (never retail's own minimumProfitCopper -- an edit here must not move retail's
-  -- 5g), and an UNSET value's on-screen figure, which is whatever
-  -- GC.ForeverDeals.MinimumProfit would actually apply right now (the built-in 20c) rather than a
-  -- flat GC.DEFAULTS lookup -- see bindNumberField's opts.defaultValue. Deliberately absent from
-  -- GC.DEFAULTS (Core/Init.lua): ApplyDefaults must never stamp this key into an existing save.
-  -- That also makes the card's own DEFAULTS button (below) do the right thing for free: it writes
+  -- Task S: Forever's own minimum profit, one row a DEALS board (0.43.0): COMMODITIES' per buy
+  -- (settings.sniper.foreverCommodityMinimumProfitCopper), ITEMS' per item
+  -- (foreverMinimumProfitCopper), each its own key, copper units, never fieldRow. One minimum for
+  -- both made 40s for gear empty COMMODITIES (2026-12-01). Three things differ from every other
+  -- numeric row here: the unit (copper, not gold/percent/hours), the storage key (never retail's
+  -- own minimumProfitCopper -- an edit here must not move retail's 5g), and an UNSET value's
+  -- on-screen figure, which is whatever GC.ForeverDeals.MinimumProfit would actually apply to that
+  -- board right now (the built-in 20c) rather than a flat GC.DEFAULTS lookup -- see
+  -- bindNumberField's opts.defaultValue. Deliberately absent from GC.DEFAULTS (Core/Init.lua):
+  -- ApplyDefaults must never stamp either key into an existing save. That also makes the card's
+  -- own DEFAULTS button (below) do the right thing for free: it writes
   -- GC.DEFAULTS.settings.sniper[key] straight into the config, which is nil for a key that isn't
   -- there -- "forget my override", back to the built-in 20c.
-  local function foreverMinProfitRow(cardFrame, i)
+  local function foreverMinProfitRow(cardFrame, i, board, labelText, sentence)
     -- Wide enough for the longest amount it holds, "99g 99s 99c", at the largest font scale.
     local MONEY_W = FIELD_W + 44
     local box = makeEditBox(cardFrame, MONEY_W, ROW_H)
     box:SetPoint("TOPRIGHT", -Theme.pad.m, cardFrame.rowY(i))
 
-    local labelText = GC.L["Min profit per buy"]
     local label = Theme.Label(cardFrame, 12)
     label:SetPoint("TOPLEFT", Theme.pad.m, cardFrame.rowY(i))
     label:SetJustifyH("LEFT")
     label:SetText(labelText)
     addRow(cardFrame, label, box, MONEY_W)
 
-    local KEY = "foreverMinimumProfitCopper"
-    -- Typed as the game says money: "45s", "1g", "1g 50s" (a bare number is gold, as in every
-    -- GoldCap box, GC.Util.ParseMoney), and shown back that way. It took copper alone, "450" for
-    -- 4s 50c (owner, 2026-12-01). "0" stays a valid threshold: no minimum at all.
+    local KEY = GC.ForeverDeals.MINIMUM_KEYS[board]
+    -- Typed as the game says money: "45s", "1g", "1g 50s", and shown back that way. It took copper
+    -- alone, "450" for 4s 50c (owner, 2026-12-01). A bare number is refused here, where every other
+    -- GoldCap box reads it as gold: "50" made a player's minimum 50g and emptied both tabs (owner,
+    -- 2026-12-02). The field keeps what it had and says how to type it. "0" stays a valid
+    -- threshold: no minimum at all.
     local refreshField = bindNumberField(box, KEY, {
       min = 0, max = 999999,
-      defaultValue = function() return GC.ForeverDeals.MinimumProfit(cfg()) end,
+      defaultValue = function() return GC.ForeverDeals.MinimumProfit(cfg(), board) end,
       format = GC.Util.PlainMoney,
       parse = function(text)
-        if text:gsub("%s+", ""):lower():match("^0+[gsc]?$") then return 0 end
+        local typed = text:gsub("%s+", ""):lower()
+        if typed:match("^0+[gsc]?$") then return 0 end
+        if typed:match("^[%d%.,]+$") then
+          local errors = _G.UIErrorsFrame
+          if errors and errors.AddMessage then
+            errors:AddMessage(GC.Util.ClientText(GC.L["Type it with a unit: 50c, 5s or 1g"]), 1, 0.1, 0.1)
+          end
+          return nil
+        end
         return GC.Util.ParseMoney(text)
       end,
     })
@@ -927,9 +938,7 @@ local function build(sniperFrame)
 
     -- Line 3 is the shipped BUILT-IN default (20c), like every other field's tooltip.
     local defaultText = GC.L["Default: %s"]:format(GC.Util.CoinText(GC.ForeverDeals.C.MIN_PROFIT_COPPER))
-    attachExplanation({ label, box }, labelText,
-      GC.L["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."],
-      defaultText)
+    attachExplanation({ label, box }, labelText, sentence, defaultText)
   end
 
   -- WALLET_PCT/GOLD keep their long-standing bounds; ROI is new (minimumRoi wasn't exposed in
@@ -942,14 +951,20 @@ local function build(sniperFrame)
     toUI = function(v) return v / 10000 end,
     toStorage = function(v) return v * 10000 end, unit = "g" }
 
-  -- Task S: WHAT COUNTS AS A DEAL keeps four rows in both clients (each as tall as its text needs,
-  -- flowCard) -- Forever just fills them differently: its own min-profit
-  -- row, Max wallet, a grey note about the vendor-row wallet carve-out (Core/ForeverDeals.lua's
-  -- BuyLimits), then Max units. Min return per buy % (minimumRoi) is retail-Evaluate-only --
+  -- Task S: WHAT COUNTS AS A DEAL (each row as tall as its text needs, flowCard). Forever fills it
+  -- differently, one row more than retail: its own min-profit row a board, Max wallet, a grey note
+  -- about the vendor-row wallet carve-out (Core/ForeverDeals.lua's BuyLimits), then Max units. The
+  -- right column (POSTING, AUTOMATION & ALERTS, DISPLAY) stays the taller, so the window does not
+  -- grow for it. Min return per buy % (minimumRoi) is retail-Evaluate-only --
   -- GC.SniperDecision.EvaluateCeiling/EvaluateCeilingLot (the whole of a Forever Check) never
   -- reference it -- so it is skipped, not merely hidden behind something else.
   if isForeverClient() then
-    foreverMinProfitRow(whatCounts, 1)
+    -- Each named by its DEALS tab, in the tab's own words.
+    local commodities, items = GC.L["COMMODITIES"], GC.L["ITEMS"]
+    foreverMinProfitRow(whatCounts, 1, "commodities", (GC.L["%s: min profit per buy"]):format(commodities),
+      (GC.L["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."]):format(commodities))
+    foreverMinProfitRow(whatCounts, 2, "items", (GC.L["%s: min profit per item"]):format(items),
+      (GC.L["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."]):format(items))
   else
     fieldRow(whatCounts, 1, GC.L["Min profit per buy (gold)"], "minimumProfitCopper", GOLD,
       GC.L["Skip a buy unless it clears at least this much after the AH cut."])
@@ -958,7 +973,7 @@ local function build(sniperFrame)
     fieldRow(whatCounts, 2, GC.L["Min return per buy %"], "minimumRoi", ROI,
       GC.L["Skip a buy unless the profit is at least this share of what you pay."])
   end
-  fieldRow(whatCounts, isForeverClient() and 2 or 3, GC.L["Max wallet per buy %"], "maxCapitalShare", WALLET_PCT,
+  fieldRow(whatCounts, 3, GC.L["Max wallet per buy %"], "maxCapitalShare", WALLET_PCT,
     GC.L["Never spend more than this share of your gold on one purchase."])
   if isForeverClient() then
     -- Core/ForeverDeals.lua's BuyLimits: retail's 5% share left nothing to buy at low level --
@@ -968,7 +983,7 @@ local function build(sniperFrame)
     -- A row of its own: it runs to three lines across the card, and the row under it moves down
     -- for them rather than being drawn over.
     local note = Theme.Num(whatCounts, 9)
-    note:SetPoint("TOPLEFT", Theme.pad.m, whatCounts.rowY(3))
+    note:SetPoint("TOPLEFT", Theme.pad.m, whatCounts.rowY(4))
     note:SetJustifyH("LEFT")
     note:SetTextColor(Theme.color.fgDim[1], Theme.color.fgDim[2], Theme.color.fgDim[3])
     note:SetText(GC.L["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."])
@@ -978,7 +993,7 @@ local function build(sniperFrame)
   -- ROI floor above. A ceiling and not a target: what a buy actually takes is still set by how
   -- fast the item sells, the wallet share above and the profit floors. Untouched by Forever
   -- (Core/ForeverDeals.lua's BuyLimits forwards maxQuantity as-is for both lead kinds).
-  fieldRow(whatCounts, 4, GC.L["Max units per buy"], "maxQuantity",
+  fieldRow(whatCounts, isForeverClient() and 5 or 4, GC.L["Max units per buy"], "maxQuantity",
     { min = 1, max = GC.SniperDecision and GC.SniperDecision.MAX_QUANTITY_CEILING or 200 },
     GC.L["The most units one purchase may take. How fast the item sells can still make it fewer."])
   -- The lowest item quality DEALS finds under the market (GC.DealMath.QualityAdmits), both clients:
@@ -986,7 +1001,7 @@ local function build(sniperFrame)
   -- MenuUtil is not verified on WoW: Forever.
   do
     local NAMES = { [0] = GC.L["Poor"], GC.L["Common"], GC.L["Uncommon"], GC.L["Rare"], GC.L["Epic"] }
-    stepperRow(whatCounts, 5, GC.L["Lowest item quality"], "lowestQuality", {
+    stepperRow(whatCounts, isForeverClient() and 6 or 5, GC.L["Lowest item quality"], "lowestQuality", {
       min = 0, max = GC.DealMath and GC.DealMath.QUALITY_MAX or 4,
       nameOf = function(q) return NAMES[q] or tostring(q) end,
       colorOf = function(q) return Theme.QualityColor and Theme.QualityColor(q, true) or nil end,
