@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.45.0 (unreleased)
+## 0.45.0 (2026-12-02)
 
 - WoW: Forever: ITEMS sees a piece from the Blue and purple gear list within seconds of it going up.
   With AUTO on, GoldCap looks at the blue and purple weapons and armor alone before each part of its
