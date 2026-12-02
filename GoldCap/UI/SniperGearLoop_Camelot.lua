@@ -6,7 +6,11 @@ local _, GC = ...
 -- GC.Sniper._GearOtherKeyFloor). Retail never loads it.
 --
 -- While Auto is on and the Items board is up, where Auto's own pass stands down, weapons and then
--- armor are browsed whole, round after round. A key listed under what a vendor pays becomes a row
+-- armor, in the parts of the client's armor tree (Loop.C.PARTS), are browsed whole, round after
+-- round. While goldcap.gg's gear flips list pieces (GCF1's G), a ring of the blue and purple gear
+-- alone (Loop.C.RING, about a second) goes before each part, and the gear flips are its own: their
+-- keys, the read their Check weighs, and a lot of theirs seen within one part's read rather than
+-- once a round (ClickUp 1an60e00aga). A key listed under what a vendor pays becomes a row
 -- of the Items board at once (GC.ForeverDeals.Live) and is given a live Check on the next turn,
 -- by the key the round saw it under. So does a key far under what its own version sells for on the
 -- house (GC.ForeverDeals.LiveMarket, ClickUp 1an60dzy9nt), and a key of a piece goldcap.gg's gear
@@ -54,7 +58,7 @@ local LIM = {
 
 local G = { on = false, classAt = 1, active = nil, sent = false, outAt = nil, stopping = false,
   sending = false, run = 1, nextAt = 0, pokeAt = 0, ringAt = -LIM.RING_SECONDS, asked = {}, passes = {},
-  round = 0 }
+  round = 0, ringBefore = nil, ringRun = 0, ringFrom = nil }
 S._gear = G
 
 local function trace(tag)
@@ -117,15 +121,17 @@ end
 -- Alone under the post across versions (the site's StrategyBuy `aloneUnderPost`): a gear flip's
 -- Check searches the one key its row was seen under, and WoW: Forever files a random-suffix piece
 -- under one key per suffix, so a cheaper lot of another suffix never reaches that search. The browse
--- reads every key with its cheapest lot: for each item G lists, the loop keeps them here, with the
--- round that read them (G.round, counted at each round's start) and the class:
+-- reads every key with its cheapest lot, and the ring (Loop.C.RING) every key of every blue and
+-- purple piece, which is every piece G lists: for each, the loop keeps them here from the ring, with
+-- the ring that read them (G.ringRun, counted at each ring's start) and the read (RING_SLOT):
 --   flipKeys[itemID]["level:suffix"] = { itemLevel, itemSuffix, floor, round, class }
--- A key counts until a whole read of its class no longer lists it, as a row stands until a whole
--- round no longer sees it. A round given up (a purchase, the player's own search) lets nothing go.
--- And the Check passes only while the item's class (flipClass) was read whole lately, the last
--- whole read of it begun (readFrom) no more than LIM.KEY_SECONDS ago: S._GearMarketFresh. Otherwise
--- it waits (market_unread, the row kept), and the next whole read of the class asks again
--- (waiting). The auction house closing drops them all.
+-- A key counts until a whole ring no longer lists it, as a row stands until a whole round no longer
+-- sees it. A ring given up (a purchase, the player's own search) lets nothing go. And the Check
+-- passes only while the item's keys (flipClass) were read whole lately, the last whole ring begun
+-- (readFrom) no more than LIM.KEY_SECONDS ago: S._GearMarketFresh. Otherwise it waits
+-- (market_unread, the row kept), and the next whole ring asks again (waiting). The auction house
+-- closing drops them all.
+local RING_SLOT = "ring"
 local flipKeys, flipClass, readFrom, waiting = {}, {}, {}, {}
 local function noteFlipKeys(rows)
   local D = GC.Data
@@ -142,17 +148,17 @@ local function noteFlipKeys(rows)
         keys = {}
         flipKeys[itemID] = keys
       end
-      keys[level .. ":" .. suffix] = { itemLevel = level, itemSuffix = suffix, floor = unit, round = G.round,
-        class = G.classAt }
-      flipClass[itemID] = G.classAt
+      keys[level .. ":" .. suffix] = { itemLevel = level, itemSuffix = suffix, floor = unit, round = G.ringRun,
+        class = RING_SLOT }
+      flipClass[itemID] = RING_SLOT
     end
   end
 end
 
-local function dropUnlisted(class)
+local function dropUnlisted(class, run)
   for itemID, keys in pairs(flipKeys) do
     for k, seen in pairs(keys) do
-      if seen.class == class and seen.round ~= G.round then keys[k] = nil end
+      if seen.class == class and seen.round ~= run then keys[k] = nil end
     end
     if next(keys) == nil then flipKeys[itemID] = nil end
   end
@@ -171,7 +177,7 @@ function S._GearOtherKeyFloor(itemID, key)
   return low
 end
 
--- Whether the loop read the item's class whole lately, its read begun LIM.KEY_SECONDS ago at most.
+-- Whether a ring read the item's keys whole lately, begun LIM.KEY_SECONDS ago at most.
 function S._GearMarketFresh(itemID)
   local from = flipClass[itemID] and readFrom[flipClass[itemID]]
   return from ~= nil and GetTime() - from <= LIM.KEY_SECONDS
@@ -271,13 +277,24 @@ local function askAbout(list)
   end
 end
 
+-- The ring's finds (ClickUp 1an60e00aga), for the save's journal (Loop.NoteHit, Loop.NoteRing):
+--   ringTag[itemID]   the unit of a lot the ring saw first, until its Check is written down;
+--   ringFound[itemID] { unit, at, part }: a lot the ring saw first, until the next whole read of its
+--                     part (Loop.C.PARTS) says whether it was still up at that price.
+local ringTag, ringFound = {}, {}
+
 -- A key far under what its version sells for goes to the board as an "Under market" row, and a key
--- in the gear flips' window as a gear flip row.
-local function takeMarket(m, settled)
+-- in the gear flips' window as a gear flip row. `ring`: the ring saw it (its part, or nil).
+local function takeMarket(m, settled, ring)
   local flip = m.market.kind == "gearflip"
   local live = flip and GC.ForeverDeals.LiveGearFlip or GC.ForeverDeals.LiveMarket
   if live(m.itemID, m.unit, m.qty, m.market, time(), settled) ~= "new" then return false end
   rounds:Push(m.itemID, m.unit, GetTime())
+  if ring then
+    ringTag[m.itemID] = m.unit
+    ringFound[m.itemID] = { unit = m.unit, at = GetTime(), part = ring.part }
+    Loop.NoteRing(GC.db, time(), "finds")
+  end
   if flip then
     trace(("gear: %s at %d, gear flip up to %d, usual %d"):format(Loop.KeyText(m.key), m.unit, m.market.buy,
       m.market.usual))
@@ -289,7 +306,6 @@ local function takeMarket(m, settled)
 end
 
 local function onRows(tail)
-  noteFlipKeys(tail)
   local under, ask, market = rounds:Fold(tail)
   local fresh, touched = false, {}
   for i = 1, #under do
@@ -312,6 +328,59 @@ local function onRows(tail)
   if fresh then repaint() end
 end
 
+-- The part of Loop.C.PARTS an item is read in (C_Item.GetItemInfoInstant needs no load), nil when
+-- the client does not say.
+local function partOf(itemID)
+  local info = C_Item and C_Item.GetItemInfoInstant
+  if type(info) ~= "function" then return nil end
+  local ok, _, _, _, _, _, classID, subClassID = pcall(info, itemID)
+  if not ok then return nil end
+  return Loop.PartOf(classID, subClassID)
+end
+
+-- The ring's gear flip sightings, each as the round keeps a key ({ itemLevel, itemSuffix, floor,
+-- qty, market }), by item: `ringNext` while a ring is read, `ringSight` the last whole ring's, begun
+-- at `ringSightAt`. And when this round's whole read of each part began (`partReadAt`, by its index):
+-- the round's end weighs an item by whichever of the two read it later.
+local ringNext, ringSight, ringSightAt, partReadAt = {}, {}, nil, {}
+
+-- A page of the ring: every key of every piece G lists. Their keys are the gear flips' (flipKeys);
+-- a key in a flip's window is a gear flip row at once, as a whole read's would be, with its Check
+-- searching that key. Nothing else is judged here: under the vendor price and under market are the
+-- whole reads', which read these keys too.
+local function ringRows(tail)
+  noteFlipKeys(tail)
+  local D, F = GC.Data, GC.ForeverGearFlips
+  if not (D and D.ForeverGear and F and F.Sighting and type(tail) == "table") then return end
+  local fresh, touched = false, {}
+  for i = 1, #tail do
+    local row = tail[i]
+    local key = type(row) == "table" and row.itemKey or nil
+    local itemID = type(key) == "table" and key.itemID or nil
+    local unit, qty = type(row) == "table" and row.minPrice or nil, type(row) == "table" and row.totalQuantity or nil
+    if type(itemID) == "number" and type(unit) == "number" and unit > 0 and type(qty) == "number" and qty > 0
+        and D.ForeverGear(itemID) then
+      local flip = F.Sighting(itemID, unit, time())
+      if type(flip) == "table" then
+        flip.key = { itemLevel = key.itemLevel or 0, itemSuffix = key.itemSuffix or 0 }
+        local list = ringNext[itemID]
+        if not list then
+          list = { part = partOf(itemID) }
+          ringNext[itemID] = list
+        end
+        list[#list + 1] = { itemLevel = key.itemLevel or 0, itemSuffix = key.itemSuffix or 0, battlePetSpeciesID = 0,
+          floor = unit, qty = qty, market = flip }
+        touched[itemID] = true
+        if takeMarket({ itemID = itemID, key = key, unit = unit, qty = qty, market = flip }, nil, list) then
+          fresh = true
+        end
+      end
+    end
+  end
+  for itemID in pairs(touched) do nameFrom(itemID, ringNext[itemID]) end
+  if fresh then repaint() end
+end
+
 local function endRound()
   local figures = rounds:EndRound(GetTime())
   if not figures then return end
@@ -320,9 +389,19 @@ local function endRound()
   -- Every key of each item is read now: its row settles on the sighting that makes most -- the
   -- cheapest key under the vendor price, a key far under its version's median, or a key in the gear
   -- flips' window -- and a row of an item the round saw none of these ways is of a lot that is gone.
-  local fresh, seen = false, {}
+  -- The last whole ring read a piece G lists after this round's read of its part (or the part's read
+  -- is not known): its gear flip sightings are the latest word on the item, and a lot only the ring
+  -- saw stays on the board rather than leaving it until the next ring puts it back.
+  local fresh, seen, later = false, {}, {}
   for itemID in pairs(figures.under) do seen[itemID] = true end
   for itemID in pairs(figures.market or {}) do seen[itemID] = true end
+  for itemID, list in pairs(ringSight) do
+    local readAt = list.part and partReadAt[list.part]
+    if ringSightAt and (not readAt or ringSightAt > readAt) then
+      seen[itemID] = true
+      later[itemID] = list
+    end
+  end
   for itemID in pairs(seen) do
     local sightings, best = {}, nil
     local under = figures.under[itemID] or {}
@@ -335,6 +414,9 @@ local function endRound()
       sightings[#sightings + 1] = { kind = market[i].market.kind or "market", unit = market[i].floor,
         qty = market[i].qty, info = market[i].market }
     end
+    for _, v in ipairs(later[itemID] or {}) do
+      sightings[#sightings + 1] = { kind = "gearflip", unit = v.floor, qty = v.qty, info = v.market }
+    end
     if GC.ForeverDeals.LiveBest(itemID, sightings, time()) == "new" then
       local row = GC.ForeverDeals.LiveRow(itemID)
       if row then rounds:Push(itemID, row.unitPrice, GetTime()) end
@@ -343,6 +425,7 @@ local function endRound()
     local keys = {}
     for i = 1, #under do keys[#keys + 1] = under[i] end
     for i = 1, #market do keys[#keys + 1] = market[i] end
+    for _, v in ipairs(later[itemID] or {}) do keys[#keys + 1] = v end
     nameFrom(itemID, keys)
   end
   local gone = GC.ForeverDeals.LiveKeep(seen)
@@ -353,25 +436,52 @@ local function endRound()
   if fresh or gone > 0 then repaint() end
 end
 
+-- A lot the ring saw first, against the whole read of its part that began after it: still listed
+-- there at that price or under, or gone, which a loop without the ring would never have seen
+-- (Loop.NoteRing "only"). A lot the player bought is neither (GC.ForeverDeals.Bought, below).
+local function weighRingFinds(part, from)
+  for itemID, find in pairs(ringFound) do
+    if find.part == nil or GetTime() - find.at > 600 then
+      ringFound[itemID] = nil
+    elseif find.part == part and find.at < from then
+      ringFound[itemID] = nil
+      local listed = false
+      for _, v in ipairs(rounds:Variants(itemID) or {}) do
+        if v.floor <= find.unit then listed = true end
+      end
+      if not listed then Loop.NoteRing(GC.db, time(), "only") end
+    end
+  end
+end
+
 local function classDone()
   G.active, G.sent, G.outAt, G.stopping = nil, false, nil, false
-  -- The class is read whole: every key of each of its items the board shows is known, so their
+  -- The part is read whole: every key of each of its items the board shows is known, so their
   -- Checks, the fold's rows' too, search the cheapest key with no browse by name of their own.
   for itemID, variants in pairs(rounds:Tracked()) do nameFrom(itemID, variants) end
-  dropUnlisted(G.classAt)
-  readFrom[G.classAt] = G.classFrom
-  -- A gear flip of the class whose Check waited for this read is asked again on the next turn.
+  partReadAt[G.classAt] = G.classFrom
+  weighRingFinds(G.classAt, G.classFrom)
+  G.classAt = G.classAt + 1
+  if G.classAt > #Loop.C.PARTS then
+    G.classAt = 1
+    endRound()
+  end
+  G.nextAt = GetTime() + LIM.GAP_SECONDS
+end
+
+-- A ring read whole: the gear flips' keys are its, a key it no longer lists is gone, and a gear
+-- flip whose Check waited for a read of its keys is asked again on the next turn.
+local function ringDone()
+  G.active, G.sent, G.outAt, G.stopping = nil, false, nil, false
+  dropUnlisted(RING_SLOT, G.ringRun)
+  readFrom[RING_SLOT] = G.ringFrom
+  ringSight, ringSightAt, ringNext = ringNext, G.ringFrom, {}
   for itemID in pairs(waiting) do
-    if flipClass[itemID] == G.classAt then
+    if flipClass[itemID] == RING_SLOT then
       waiting[itemID] = nil
       local row = GC.ForeverDeals.LiveRow(itemID)
       if row then rounds:Requeue(itemID, row.unitPrice, GetTime()) end
     end
-  end
-  G.classAt = G.classAt + 1
-  if G.classAt > #Loop.C.CLASSES then
-    G.classAt = 1
-    endRound()
   end
   G.nextAt = GetTime() + LIM.GAP_SECONDS
 end
@@ -391,11 +501,12 @@ local function sendOurs(fn, ...)
   if not ok then trace("gear: send failed: " .. tostring(err)) end
 end
 
-local function newPass(classID)
+-- A pass of one part of Loop.C.PARTS, or of the ring (Loop.C.RING), with its rows and its end.
+local function newPass(part, rows, done)
   return GC.BookPass.New({
     now = time,
     sendBrowseQuery = function(query)
-      trace("gear: SendBrowseQuery class " .. classID)
+      trace("gear: SendBrowseQuery " .. part.name)
       G.sent = true
       sendOurs(C_AuctionHouse.SendBrowseQuery, query)
     end,
@@ -404,11 +515,18 @@ local function newPass(classID)
     getBrowseResults = function() return C_AuctionHouse.GetBrowseResults() end,
     triggerFor = function() return nil end,
     onHit = function() end,
-    onRows = onRows,
-    onPassDone = classDone,
-  }, { widePassSeconds = math.huge, itemClassFilters = { { classID = classID } } })
+    onRows = rows,
+    onPassDone = done,
+  }, { widePassSeconds = math.huge, itemClassFilters = part.itemClassFilters, filters = part.filters })
 end
-for i, classID in ipairs(Loop.C.CLASSES) do G.passes[i] = newPass(classID) end
+for i, part in ipairs(Loop.C.PARTS) do G.passes[i] = newPass(part, onRows, classDone) end
+G.ring = newPass(Loop.C.RING, ringRows, ringDone)
+
+-- Whether the ring goes before the next part: while G lists the gear flips' pieces.
+local function ringWanted()
+  local D = GC.Data
+  return GC.ForeverGearFlips ~= nil and D ~= nil and D.ForeverGearRule ~= nil and D.ForeverGearRule() ~= nil
+end
 
 -- Ends the round out: what it read says nothing of the keys it did not reach, so no row leaves
 -- the board for it. The next round starts from the first class.
@@ -420,7 +538,8 @@ function G.Abort(why)
   if pass then pass:Abort() end
   rounds:AbortRound()
   refs = {}
-  G.classAt = 1
+  ringNext = {}
+  G.classAt, G.ringBefore = 1, nil
   G.nextAt = GetTime() + LIM.REST_SECONDS
   trace("gear: round given up (" .. tostring(why) .. ")")
 end
@@ -502,7 +621,9 @@ local function checkNext()
       rounds:Take(hit.itemID)
       G.run = G.run + 1
       local key = named and named.entry and GC.KeyPoll.VariantKeyFor(named.entry, 0) or { itemID = hit.itemID }
-      Loop.NoteHit(GC.db, time(), Loop.KeyText(key), hit.unit, row.refUnit, GetTime() - hit.at, row.forever)
+      local via = ringTag[hit.itemID] == hit.unit and "ring" or nil
+      ringTag[hit.itemID] = nil
+      Loop.NoteHit(GC.db, time(), Loop.KeyText(key), hit.unit, row.refUnit, GetTime() - hit.at, row.forever, via)
       return true
     end
   end
@@ -663,9 +784,18 @@ function G.Tick()
       G.round = G.round + 1
       G.unread = 0
       G.classAt = 1
+      partReadAt = {}
     end
-    G.active, G.sent, G.outAt, G.stopping = G.passes[G.classAt], false, nil, false
-    G.classFrom = now
+    -- The ring goes once before each part while G lists pieces; then the part.
+    if G.ringBefore ~= G.classAt and ringWanted() then
+      G.ringBefore = G.classAt
+      G.active = G.ring
+      G.ringRun, G.ringFrom, ringNext = G.ringRun + 1, now, {}
+    else
+      G.active = G.passes[G.classAt]
+      G.classFrom = now
+    end
+    G.sent, G.outAt, G.stopping = false, nil, false
     G.active:Start("classes")
   end
   -- A class's first query is asked for at once; a page, which nearly always has a readiness event
@@ -734,6 +864,7 @@ function GC.ForeverDeals.Bought(itemID, qty)
   -- A round goes on through the buy window now (G.Hold): what it read of the item before the buy
   -- would put the lot just bought back on the board at the round's end. The next round reads it.
   rounds:Forget(itemID)
+  ringFound[itemID] = nil
   return bought(itemID, qty)
 end
 
@@ -760,7 +891,9 @@ function G.Close()
   G.on = false
   rounds:Clear()
   flipKeys, flipClass, readFrom, waiting = {}, {}, {}, {}
+  ringNext, ringSight, ringSightAt, partReadAt, ringTag, ringFound = {}, {}, nil, {}, {}, {}
   for i = 1, #G.passes do G.passes[i]:Reset() end
+  G.ring:Reset()
   if G.ticker then
     G.ticker:Cancel()
     G.ticker = nil

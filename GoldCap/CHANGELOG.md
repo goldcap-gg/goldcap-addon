@@ -1,5 +1,10 @@
 # GoldCap
 
+## 0.45.0 (2026-12-02)
+
+- WoW: Forever: with AUTO on, ITEMS spots a piece from the Blue and purple gear list within seconds
+  of it going up, instead of a minute or more, so you get to it before others do.
+
 ## 0.44.0 (2026-12-02)
 
 - WoW: Forever: COMMODITIES and ITEMS each have their own minimum profit in the settings, so a

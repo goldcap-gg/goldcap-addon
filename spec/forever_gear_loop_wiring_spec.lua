@@ -32,6 +32,24 @@ describe("Forever gear loop wiring", function()
   end
 
   local function classOf(query) return query.itemClassFilters[1].classID end
+  -- The ring of blue and purple gear (GC.ForeverGearLoop.C.RING) asks for qualities; a part, for none.
+  local function isRing(query) return type(query) == "table" and #query.filters > 0 end
+
+  -- The passes from here to the round's end, each answered whole as soon as it is sent: `rows(query)`
+  -- gives a pass's rows (none when nil). True once the round has ended.
+  local function endRoundWith(rows)
+    local function count()
+      local j = GC.db.foreverGearLoop
+      return j and #j.rounds or 0
+    end
+    local before = count()
+    for _ = 1, 20 do
+      advance(0.75)
+      answer(rows and rows(sent[#sent]) or {}, true, true)
+      if count() > before then return true end
+    end
+    return false
+  end
 
   before_each(function()
     clock, wall = 100, 50000
@@ -136,20 +154,27 @@ describe("Forever gear loop wiring", function()
     assert.is_true(state.cancelled)
   end)
 
-  it("browses weapons, then armor, each class whole, then starts over", function()
+  it("browses weapons, then armor in the four parts of the client's tree, each whole, then starts over", function()
     advance(2.25)
     assert.equal(1, #sent)
-    assert.equal(2, classOf(sent[1]))
+    assert.same({ { classID = 2 } }, sent[1].itemClassFilters)
     assert.equal("", sent[1].searchString)
+    assert.same({}, sent[1].filters)              -- every quality: no G, no ring
     assert.is_true(answer({ row(1, 5, 0, 10, 1) }, false, true))
     assert.is_true(turn())
     assert.equal("more", sent[2])
     assert.is_true(answer({ row(2, 5, 0, 10, 1) }, true))
+    for i, sub in ipairs({ 1, 2, 3 }) do
+      advance(0.75)
+      assert.same({ { classID = 4, subClassID = sub } }, sent[2 + i].itemClassFilters)
+      assert.is_true(answer({ row(10 + i, 5, 0, 10, 1) }, true, true))
+    end
+    assert.equal(0, #(GC.db.foreverGearLoop and GC.db.foreverGearLoop.rounds or {}))
     advance(0.75)
-    assert.equal(4, classOf(sent[3]))
+    assert.equal(9, #sent[6].itemClassFilters)    -- the rest of armor: plate, shields, jewelry, relics
     assert.is_true(answer({ row(3, 5, 0, 10, 1) }, true, true))
     advance(0.75)
-    assert.equal(2, classOf(sent[4]))
+    assert.same({ { classID = 2 } }, sent[7].itemClassFilters)
     assert.equal(1, #GC.db.foreverGearLoop.rounds)
   end)
 
@@ -254,13 +279,13 @@ describe("Forever gear loop wiring", function()
     it("leaves the board when a whole round no longer sees it", function()
       turn(); turn(); turn()
       answer({}, true)                                   -- weapons read whole
-      advance(0.75)
-      answer({ row(6000, 30, 0, 9999, 1) }, true, true)  -- armor read whole: the round ends
+      assert.is_true(endRoundWith(function(q)            -- armor read whole: the round ends
+        return q.itemClassFilters[1].subClassID == 1 and { row(6000, 30, 0, 9999, 1) } or nil
+      end))
       assert.is_not_nil(GC.ForeverDeals.LiveRow(3021))   -- seen this round
-      advance(0.75)
-      answer({ row(2140, 11, 14300, 350, 13) }, true, true)
-      advance(0.75)
-      answer({}, true, true)
+      assert.is_true(endRoundWith(function(q)
+        return classOf(q) == 2 and { row(2140, 11, 14300, 350, 13) } or nil
+      end))
       assert.is_nil(GC.ForeverDeals.LiveRow(3021))
       assert.is_not_nil(GC.ForeverDeals.LiveRow(2140))
     end)
@@ -643,8 +668,7 @@ describe("Forever gear loop wiring", function()
       GC.Data.ForeverSales = function() return { units = 70, sales = 70, median = 9000, perDay = 10, hours = 168 } end
       turn(); turn()                                                                    -- the Check, then the next page
       answer({ row(15210, 16, 14302, 1000, 1), row(15211, 16, 14310, 100, 1) }, true)  -- weapons read whole
-      advance(0.75)
-      answer({}, true, true)                                                            -- armor: the round ends
+      assert.is_true(endRoundWith())                                                    -- armor: the round ends
       assert.equal(1, S._gear.unread)
       assert.matches(" 1 1$", GC.db.foreverGearLoop.rounds[1])                         -- one find, one unread
       assert.is_nil(GC.ForeverDeals.LiveRow(15211))
@@ -699,42 +723,116 @@ describe("Forever gear loop wiring", function()
       advance(2.25)
     end)
 
-    it("is a gear flip row in the window, any suffix, with no version read, and its Check searches that key", function()
-      answer({ row(30001, 60, 14299, 1300000, 1) }, false, true)
-      assert.equal(0, state.versionReads)
-      answer({ row(30001, 60, 14300, 7000, 1) })
+    -- ClickUp 1an60e00aga: while G lists pieces, a ring of the blue and purple gear goes before each
+    -- part, and the gear flips are its own.
+    it("rings the blue and purple gear before each part, then starts over", function()
+      assert.is_true(isRing(sent[1]))
+      assert.same({ 9, 10 }, sent[1].filters)
+      assert.same({ { classID = 2 }, { classID = 4 } }, sent[1].itemClassFilters)
+      answer({}, true, true)
+      local order = {}
+      for _ = 1, 10 do
+        advance(0.75)
+        local q = sent[#sent]
+        order[#order + 1] = isRing(q) and "ring" or (classOf(q) == 2 and "weapons" or tostring(q.itemClassFilters[1].subClassID))
+        answer({}, true, true)
+      end
+      assert.same({ "weapons", "ring", "1", "ring", "2", "ring", "3", "ring", "0", "ring" }, order)
+      assert.equal(1, #GC.db.foreverGearLoop.rounds)
+    end)
+
+    it("is a gear flip row the ring sees in the window, any suffix, with no version read, its Check on that key", function()
+      answer({ row(30001, 60, 14299, 1300000, 1), row(30001, 60, 14300, 7000, 1) }, false, true)
+      assert.equal(0, state.versionReads)   -- the ring judges the gear flips alone
       local r = GC.ForeverDeals.LiveRow(30001)
       assert.same({ "gearflip", 1300000, 1400000, 2000000, 14299 }, { r.forever, r.unitPrice, r.ceiling, r.refUnit, r.keySuffix })
-      -- The 70s key under the floor is cheaper, and the "Under market" rule's (its version read once):
-      -- the Check still searches the key the gear flip was seen under.
-      assert.equal(1, state.versionReads)
       local key = GC.KeyPoll.VariantKeyFor(S._named[30001].entry, 0)
       assert.equal(14299, key.itemSuffix)
       assert.is_true(turn())
-      assert.matches("^50000 30001/60/14299 1300000 g2000000 ", GC.db.foreverGearLoop.hits[1])
+      assert.matches("^50000 30001/60/14299 1300000 g2000000 [%d.]+ ring$", GC.db.foreverGearLoop.hits[1])
+      assert.same({ since = 50000, finds = 1, only = 0 }, GC.db.foreverGearLoop.ring)
     end)
 
-    it("leaves a key outside the window to the item's other rules", function()
-      answer({ row(30001, 60, 14300, 7000, 1) }, false, true)
+    it("is a gear flip row of a whole read too, and leaves a key outside the window to the item's other rules", function()
+      answer({}, true, true)                                     -- the ring, before the lot was up
+      advance(0.75)
+      answer({ row(30001, 60, 14300, 7000, 1) }, false, true)    -- weapons
+      assert.equal("market", GC.ForeverDeals.LiveRow(30001).forever)
+      answer({ row(30001, 60, 14299, 1300000, 1) })
       local r = GC.ForeverDeals.LiveRow(30001)
-      assert.equal("market", r.forever)
+      assert.same({ "gearflip", 1300000, 14299 }, { r.forever, r.unitPrice, r.keySuffix })
+      assert.is_true(turn())
+      assert.matches("^50000 30001/60/14299 1300000 g2000000 [%d.]+$", GC.db.foreverGearLoop.hits[1]) -- not the ring's
+      assert.is_nil(GC.db.foreverGearLoop.ring)
     end)
 
     it("offers nothing of an item while a piece is held, under market or in the window", function()
       held[30001] = 1
+      answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)  -- the ring
+      advance(0.75)
       answer({ row(30001, 60, 14299, 1300000, 1), row(30001, 60, 14300, 7000, 1) }, false, true)
       assert.is_nil(GC.ForeverDeals.LiveRow(30001))
       assert.equal(0, state.versionReads)
     end)
 
     it("settles a round on the gear flip when it makes the most", function()
+      answer({}, true, true)                                     -- the ring
+      advance(0.75)
       answer({ row(30001, 60, 14299, 1300000, 1) }, false, true)
       turn(); turn()                                             -- the Check, then the next page
       answer({ row(30001, 60, 14300, 7000, 1) }, true)           -- weapons read whole
-      advance(0.75)
-      answer({}, true, true)                                     -- armor: the round ends
+      assert.is_true(endRoundWith())
       assert.equal("gearflip", GC.ForeverDeals.LiveRow(30001).forever)
       assert.matches(" 1 0$", GC.db.foreverGearLoop.rounds[1])   -- counted with the finds under market
+    end)
+
+    -- A lot only the ring saw, after the whole read of its part: the round's end keeps it, with no
+    -- second Check, rather than dropping it for the next ring to put back.
+    it("keeps a lot only a later ring saw at the round's end, and checks it once", function()
+      answer({}, true, true)                                     -- the ring before weapons
+      advance(0.75)
+      answer({}, true, true)                                     -- weapons, without it
+      advance(0.75)
+      answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)  -- the ring before cloth sees it
+      assert.is_true(turn())
+      assert.equal(1, #checked)
+      assert.is_true(endRoundWith(function(q)
+        return isRing(q) and { row(30001, 60, 14299, 1300000, 1) } or nil
+      end))
+      assert.equal("gearflip", GC.ForeverDeals.LiveRow(30001).forever)
+      turn(); turn()
+      assert.equal(1, #checked)
+    end)
+
+    it("lets a ring's lot go once a later whole read of its part no longer lists it, and counts it the ring's only", function()
+      _G.C_Item.GetItemInfoInstant = function(id) return id, "Weapon", "Swords", "", 0, 2, 7 end
+      answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)  -- the ring before weapons sees it
+      assert.is_true(turn())                                     -- its Check goes first
+      advance(0.75)
+      assert.same({ { classID = 2 } }, sent[#sent].itemClassFilters)
+      answer({}, true, true)                                     -- weapons read whole: gone
+      assert.same({ since = 50000, finds = 1, only = 1 }, GC.db.foreverGearLoop.ring)
+      assert.is_true(endRoundWith())
+      assert.is_nil(GC.ForeverDeals.LiveRow(30001))
+    end)
+
+    it("does not count a ring's lot the whole read of its part still lists", function()
+      _G.C_Item.GetItemInfoInstant = function(id) return id, "Weapon", "Swords", "", 0, 2, 7 end
+      answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)  -- the ring before weapons
+      assert.is_true(turn())
+      advance(0.75)
+      answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)  -- weapons still list it
+      assert.same({ since = 50000, finds = 1, only = 0 }, GC.db.foreverGearLoop.ring)
+    end)
+
+    it("does not count a ring's lot the player bought", function()
+      _G.C_Item.GetItemInfoInstant = function(id) return id, "Weapon", "Swords", "", 0, 2, 7 end
+      answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)
+      assert.is_true(turn())
+      GC.ForeverDeals.Bought(30001, 1)
+      advance(0.75)
+      answer({}, true, true)
+      assert.equal(0, GC.db.foreverGearLoop.ring.only)
     end)
 
     -- The Check searches one key, and WoW: Forever files a random-suffix piece under one key per

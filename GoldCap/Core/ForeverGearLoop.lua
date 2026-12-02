@@ -11,7 +11,8 @@ local _, GC = ...
 -- day: 2,263 weapon keys in 5 pages and 2.9 s, 11,700 armor keys in 24 pages and 15.5 s, six
 -- rounds back to back with no throttling. A browse row is one item key (item, level, suffix) with
 -- its cheapest price and how many are up, which is all the vendor test needs. The server does not
--- honour the price sort, so a class is read whole.
+-- honour the price sort, so a class is read whole. It does honour subclasses and qualities: armor
+-- is read in parts, and the pieces the gear flips buy have a ring of their own (C.PARTS, C.RING).
 --
 -- Pure: this module judges rows and keeps a round's figures. It sends nothing and reads no clock
 -- but the one it is handed.
@@ -19,8 +20,33 @@ GC.ForeverGearLoop = GC.ForeverGearLoop or {}
 local L = GC.ForeverGearLoop
 
 L.C = {
-  -- Enum.ItemClass.Weapon and .Armor, in the order a round reads them: the short class first.
-  CLASSES = { 2, 4 },
+  -- What a round reads, in this order, each part whole (ClickUp 1an60e00aga; probes on the owner's
+  -- client, 2026-12-02, GoldCapDB.splitBrowseProbe): weapons (3,640 keys in 8 pages), then armor in
+  -- the parts of the client's own armor tree (Camelot Blizzard_AuctionData.lua, where cloaks are
+  -- cloth): cloth 15 pages, leather 11, mail 10, the rest 12. Read in parts, armor gave every key
+  -- read whole gave (10 of 22,530 missed, each relisted while its part was read, none of another
+  -- subclass) in the same 30 s, and the server sent no key outside a part's subclasses. A ring
+  -- (RING) goes between two parts. Enum.ItemClass and Enum.ItemArmorSubclass values: Weapon 2,
+  -- Armor 4; Generic 0, Cloth 1, Leather 2, Mail 3, Plate 4, Cosmetic 5, Shield 6, Libram 7, Idol 8,
+  -- Totem 9, Sigil 10, Relic 11.
+  PARTS = {
+    { name = "weapons", itemClassFilters = { { classID = 2 } } },
+    { name = "cloth", itemClassFilters = { { classID = 4, subClassID = 1 } } },
+    { name = "leather", itemClassFilters = { { classID = 4, subClassID = 2 } } },
+    { name = "mail", itemClassFilters = { { classID = 4, subClassID = 3 } } },
+    { name = "rest", itemClassFilters = { { classID = 4, subClassID = 0 }, { classID = 4, subClassID = 4 },
+      { classID = 4, subClassID = 5 }, { classID = 4, subClassID = 6 }, { classID = 4, subClassID = 7 },
+      { classID = 4, subClassID = 8 }, { classID = 4, subClassID = 9 }, { classID = 4, subClassID = 10 },
+      { classID = 4, subClassID = 11 } } },
+  },
+  -- Blue and purple weapons and armor alone, read before each part while goldcap.gg's gear flips
+  -- list pieces (GCF1's G, Core/ForeverGearFlips.lua). Enum.AuctionHouseFilter.RareQuality and
+  -- EpicQuality, as Blizzard's search bar sends the qualities it ticks; the server sends no other
+  -- quality. Measured 2026-12-02 (GoldCapDB.rareBrowseProbe, splitBrowseProbe): about 690 keys in 2
+  -- pages and a second, every key of every piece G listed that the whole reads saw (473 rows), five
+  -- rings a round adding 4 s to it with no throttling. A lot of a piece the flips buy is seen within
+  -- one part's read, 11 s at most, rather than once a round (60 to 78 s).
+  RING = { name = "ring", itemClassFilters = { { classID = 2 }, { classID = 4 } }, filters = { 9, 10 } },
   -- Items a page may ask the client about when no vendor price is kept for them. Asking is a load
   -- (Core/ForeverValue.lua): thousands at once made 130-200 ms frames (owner's client, 2026-11-13).
   -- At about 0.6 s a page a new install learns the ~4,700 unloaded armor items over a few rounds,
@@ -38,6 +64,17 @@ L.C = {
 
 local function whole(n)
   return type(n) == "number" and n == n and n > 0 and n == math.floor(n)
+end
+
+--- The part of C.PARTS (its index) an item of `classID` and `subClassID` is read in, nil for one no
+--- part reads.
+function L.PartOf(classID, subClassID)
+  for i, part in ipairs(L.C.PARTS) do
+    for _, f in ipairs(part.itemClassFilters) do
+      if f.classID == classID and (f.subClassID == nil or f.subClassID == subClassID) then return i end
+    end
+  end
+  return nil
 end
 
 --- "item/level/suffix", the key as the save and the trace print it.
@@ -228,7 +265,10 @@ end
 ---   { v = 1, rounds = { "at seconds rows pages under unknown market unread" },
 ---     hits = { "at key unit vVendor|mMedian|gUsual checkedAfter [=outcome ...]" } }
 --- A gear flip's find (Core/ForeverGearFlips.lua) is "g" and its usual price; its rounds count it
---- under `market`.
+--- under `market`. A find the ring saw first (C.RING) ends in " ring". `ring` (made by the first ring
+--- find, ClickUp 1an60e00aga) counts the ring's worth: { since, finds, only }: `finds` the lots of a
+--- gear flip the ring saw first, `only` those the next whole read of their part no longer listed
+--- at that price, which a loop without the ring would never have seen.
 --- `unread`: keys cheap enough for their dearest version whose own version the client did not say
 --- (no sample link yet), so a round with no market find can be told from one that could not look.
 --- A round line before 0.33.0 has neither; a find's outcomes (NoteOutcome) follow it.
@@ -259,11 +299,19 @@ end
 -- `ref`: what a vendor pays, for kind "market" the version's median sale, for kind "gearflip" the
 -- usual price.
 local HIT_KIND = { market = "m", gearflip = "g" }
-function L.NoteHit(root, at, keyText, unit, ref, checkedAfter, kind)
+function L.NoteHit(root, at, keyText, unit, ref, checkedAfter, kind, via)
   local j = L.Journal(root, true)
   if not j then return end
   keep(j.hits, ("%d %s %d %s%d %s"):format(at, keyText, unit, HIT_KIND[kind] or "v", ref,
-    checkedAfter and ("%.1f"):format(checkedAfter) or "-"), L.C.KEEP_HITS)
+    checkedAfter and ("%.1f"):format(checkedAfter) or "-") .. (via == "ring" and " ring" or ""), L.C.KEEP_HITS)
+end
+
+--- One more of the ring's counts (`what`: "finds" or "only", above).
+function L.NoteRing(root, at, what)
+  local j = L.Journal(root, true)
+  if not j or (what ~= "finds" and what ~= "only") then return end
+  if type(j.ring) ~= "table" then j.ring = { since = at, finds = 0, only = 0 } end
+  j.ring[what] = (tonumber(j.ring[what]) or 0) + 1
 end
 
 --- What became of the newest find of the item: "gone" (its Check found no lot), "armed" (Buy is

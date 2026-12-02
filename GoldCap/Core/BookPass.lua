@@ -24,6 +24,10 @@ function GC.BookPass.New(driver, opts)
   -- (UI/SniperFrame.lua's LiveFloor). 0 keeps nothing, as before.
   local seenSeconds = opts.seenSeconds or 0
   local classFilters = opts.itemClassFilters or {}
+  -- A classes pass's Enum.AuctionHouseFilter list, as Blizzard's search bar sends the qualities it
+  -- ticks: WoW: Forever's ring of blue and purple gear (UI/SniperGearLoop_Camelot.lua). None
+  -- otherwise, every quality, as every pass has always been sent.
+  local qualityFilters = opts.filters or {}
   -- Which rows are worth carrying over Reset(): driver.keepSeen(itemID, row) when the caller has one
   -- (the tooltip's own test, UI/SniperFrame.lua's _LiveRow), else any row that is not one of its
   -- item's variants. A row nothing would print is a row kept for nothing.
@@ -74,7 +78,7 @@ function GC.BookPass.New(driver, opts)
     if k == "wide" then
       return { searchString = "", sorts = {}, filters = {}, itemClassFilters = {} }
     end
-    return { searchString = "", sorts = {}, filters = {}, itemClassFilters = classFilters }
+    return { searchString = "", sorts = {}, filters = qualityFilters, itemClassFilters = classFilters }
   end
 
   -- Hit = floor < trigger AND (floor changed since the previous pass OR qty grew). The first
