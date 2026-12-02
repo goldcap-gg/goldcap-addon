@@ -3,7 +3,6 @@
 -- because UI/Sell/List.lua sits at the folder's size limit.
 local _, GC = ...
 
-local Theme = GC.Theme
 local S = GC.SellState
 local Walk = GC.SellWalk
 local UI = GC.SellUI
@@ -39,20 +38,13 @@ function List.Estimate(entry)
   return (entry.slots or 1) * UI.rowHeight
 end
 
--- The heights rows measured, for the list's width and the font scale they were measured at. The
--- last two kept: opening a position docks its panel and narrows the list, and shutting it widens
--- the list again.
+-- The heights rows measured, by entry. Kept across a change of width or font scale: a height
+-- measured at another width is nearer the truth than the estimate, and the row measures it again
+-- once it is drawn (List.Place), holding the view still. Wiped with a width, the view would land
+-- on other lots every time a position is opened and its panel narrows the list.
 function List.Heights()
-  local stamp = tostring(INSP.listWidth()) .. "|" .. tostring(Theme.Scale and Theme.Scale() or 1)
-  local now, prior = List.heightsNow, List.heightsPrior
-  if not (now and now.stamp == stamp) then
-    if prior and prior.stamp == stamp then
-      List.heightsNow, List.heightsPrior = prior, now
-    else
-      List.heightsNow, List.heightsPrior = { stamp = stamp, h = {} }, now
-    end
-  end
-  return List.heightsNow.h
+  List.heights = List.heights or {}
+  return List.heights
 end
 
 -- Where every list entry stands (entry.y) and how tall it is (entry.h): measured, else estimated.
@@ -93,6 +85,30 @@ function List.Pin(entries, onListed)
     if n <= 2 then entries[i].pinned = true end
     if current and i > current and after < 2 then entries[i].pinned, after = true, after + 1 end
   end
+end
+
+-- The queue moved without a render (GC.SellCompose.Queue: a price typed in the dock, SKIP, a
+-- level picked in the book): the dock's item and the walk's next ones are pinned again, and a row
+-- bound for any not drawn yet. Never in the click that posts, which reads the rows only.
+function List.Repin()
+  local entries = List.entries
+  if not (entries and List.ctx and List.placedTop) then return end
+  for _, entry in ipairs(entries) do entry.pinned = nil end
+  List.Pin(entries, List.ctx.onListed)
+  local bound = {}
+  for _, row in ipairs(UI.rows) do
+    if row.entryIndex then bound[row.entryIndex] = true end
+  end
+  local missing = false
+  for i, entry in ipairs(entries) do
+    if entry.pinned and not bound[i] then missing = true break end
+  end
+  if not missing or not Walk.Shown() or List.Leaving() then return end
+  if S.postingRow or S.repostingRow or S.removingRow then
+    S.deferredRender = true
+    return
+  end
+  List.Place(false)
 end
 
 -- How tall the view is and how far it is scrolled, the offset held inside this render's list.
@@ -229,6 +245,8 @@ function List.Place(full)
     local scroll = UI.container.scroll
     if was and top > 0 and entries[first].y ~= was and scroll.SetVerticalScroll then
       List.placing = true
+      -- The scroll range follows the new height first, or the offset is held to the old one.
+      if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
       scroll:SetVerticalScroll(math.max(0, top + entries[first].y - was))
       List.placing = false
     end

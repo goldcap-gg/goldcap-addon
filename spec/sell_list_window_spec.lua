@@ -256,6 +256,54 @@ describe("SELL list window", function()
       assertPlaced()
     end)
 
+    it("keeps the same lot at the top of the view when the list narrows, as opening a position does", function()
+      lots(800)
+      scrollThrough()
+      scroll():SetVerticalScroll(20000)
+      local top = scroll():GetVerticalScroll()
+      local at
+      for _, entry in ipairs(entries()) do
+        if entry.y + entry.h > top then at = { key = entry.position.positionKey, off = top - entry.y } break end
+      end
+      GC.SellUI.rowWidth = 900
+      GC.SellUI.List.RenderRows()
+      local entry
+      for _, e in ipairs(entries()) do
+        if e.kind == "position" and e.position.positionKey == at.key then entry = e end
+      end
+      assert.equal(at.off, scroll():GetVerticalScroll() - entry.y)
+      assertPlaced()
+    end)
+
+    it("keeps an open position's row and its panel drawn wherever the list is scrolled", function()
+      lots(800)
+      local open = entries()[400].position
+      GC.SellUI.expanded[open.positionKey] = true
+      GC.SellUI.List.RenderRows()
+      local function panel()
+        local out, card = {}, nil
+        for _, row in ipairs(shown()) do
+          if row.inPanel then out[#out + 1] = { row = row, id = row.renderEntryID }
+          elseif row.kind == "position" and row.position == open then card = row end
+        end
+        return out, card
+      end
+      local before, card = panel()
+      assert.is_true(#before > 0)
+      assert.is_not_nil(card)
+      for _, y in ipairs({ 0, 30000, 0 }) do
+        scroll():SetVerticalScroll(y)
+        local now, still = panel()
+        assert.equal(card, still)
+        assert.equal(#before, #now)
+        for n, was in ipairs(before) do
+          assert.equal(was.row, now[n].row)
+          assert.equal(was.id, now[n].row.renderEntryID)
+        end
+      end
+      assert.is_true(#shown() <= 60 + #before)
+    end)
+
     it("rebinds only the rows that leave the view as it scrolls, not the ones still in it", function()
       lots(800)
       scroll():SetVerticalScroll(3000)
@@ -323,6 +371,47 @@ describe("SELL list window", function()
       assert.equal(entries()[450].y, current.placedY)
       -- The keys go through every item on the deck, not only the rows drawn.
       assert.equal(500, #GC.SellUI.Dock.KeyRows())
+    end)
+
+    -- POST's walk: the dock's item, the item after it, and after a SKIP the next ones, found among
+    -- the rows without a render, however the scroll has shuffled the pool.
+    it("finds the dock's item and the next one off screen, through a scroll and a move on, without a render", function()
+      stock(500)
+      local S = GC.SellState
+      local key = function(i) return entries()[i].position.positionKey end
+      local k100, k300, k450 = key(100), key(300), key(450)
+      S.queueEntries = { { positionKey = k450 }, { positionKey = k100 }, { positionKey = k300 } }
+      S.queueSkipped = {}
+      GC.SellUI.List.RenderRows()
+      local real, renders = GC.SellUI.List.RenderRows, 0
+      GC.SellUI.List.RenderRows = function(...) renders = renders + 1; return real(...) end
+      local function current()
+        local row, nextRow = GC.SellUI.Dock.Current()
+        return row and row.position.positionKey, nextRow and nextRow.position.positionKey
+      end
+      local a, b = current()
+      assert.equal(k100, a); assert.equal(k300, b)
+      scroll():SetVerticalScroll(entries()[250].y)
+      scroll():SetVerticalScroll(0)
+      a, b = current()
+      assert.equal(k100, a); assert.equal(k300, b)
+      -- The dock goes on from the item the player put there.
+      S.dockKey = k100
+      a, b = current()
+      assert.equal(k100, a); assert.equal(k300, b)
+      GC.SellUI.Dock.MoveOn(k100)
+      assert.equal(k300, S.dockKey)
+      a, b = current()
+      assert.equal(k300, a); assert.equal(k450, b)
+      assert.equal(0, renders)
+      GC.SellUI.List.RenderRows = real
+      -- The queue moving without a render (a price typed in the dock, SKIP) pins its rows again.
+      local k200, k350 = key(200), key(350)
+      S.dockKey = nil
+      S.queueEntries = { { positionKey = k350 }, { positionKey = k200 } }
+      GC.SellView.pin()
+      a, b = current()
+      assert.equal(k200, a); assert.equal(k350, b)
     end)
 
     it("keeps an armed post's row and pin through a scroll, and binds the rest once it is let go", function()

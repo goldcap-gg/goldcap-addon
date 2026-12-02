@@ -566,17 +566,7 @@ function Dock.HeldBackHint()
   return table.concat(facts, " · ")
 end
 
--- The item the dock posts: the one a post of ours is out for while it is (its CONFIRM must stay
--- reachable however the queue moves meanwhile -- review), else the one the player put there by
--- clicking its row (S.dockKey), else the first item of the queue in the list's own order, top to
--- bottom -- not the queue's value order: by value a part-posted water stood in front of the linen
--- marked beside it (owner, 2026-10-10).
--- Returns that item's rendered position row, which is what the Post machinery pins (Services/
--- Sell/Post.lua), and the row of the item after it. The list draws only the rows near the view,
--- but always these (UI.List.Pin), so the dock never renders to find one: a render in the click
--- that posts is what WoW: Forever's taint engine refuses (final review C1). `row:IsShown()`,
--- never `row.shown`: a real Frame has no such field (spec/ui_widget_field_spec.lua).
--- The positions POST walks, by key (the list pins their rows from the same set).
+-- The positions POST walks, by key (UI.List.Pin draws their rows from the same set).
 function Dock.Queued()
   local queued = {}
   for _, entry in ipairs(S.queueEntries) do queued[entry.positionKey] = true end
@@ -590,6 +580,16 @@ function Dock.Queued()
   return queued
 end
 
+-- The item the dock posts: the one a post of ours is out for while it is (its CONFIRM must stay
+-- reachable however the queue moves meanwhile -- review), else the one the player put there by
+-- clicking its row (S.dockKey), else the first item of the queue in the list's own order, top to
+-- bottom -- not the queue's value order: by value a part-posted water stood in front of the linen
+-- marked beside it (owner, 2026-10-10).
+-- Returns that item's rendered position row, which is what the Post machinery pins (Services/
+-- Sell/Post.lua), and the row of the item after it. The list draws only the rows near the view,
+-- but always these (UI.List.Pin), so the dock never renders to find one: a render in the click
+-- that posts is what WoW: Forever's taint engine refuses (final review C1). `row:IsShown()`,
+-- never `row.shown`: a real Frame has no such field (spec/ui_widget_field_spec.lua).
 function Dock.Current()
   if S.filterMode == "listed" or S.filterMode == "cancelqueue" then return nil, nil end
   local queued = Dock.Queued()

@@ -820,6 +820,7 @@ end
 List.RenderRows = renderRows
 
 GC.SellView.render = function(...) return UI.List.RenderRows(...) end
+GC.SellView.pin = function(...) return UI.List.Repin(...) end
 
 function List.Build()
   local container = UI.container
