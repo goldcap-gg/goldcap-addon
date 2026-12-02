@@ -18,6 +18,84 @@ end
 -- Forever bids only on a lot its current item results hold (GC.Sniper._bidNeedsItsSearch): the
 -- window armed on a lot keeps the search, and a lot pushed out all the same is searched again.
 GC.Sniper._bidNeedsItsSearch = true
+
+-- BUY in the DEALS list bids at once on a lot a hover has just checked (GC.Sniper._OneClick), and
+-- only while that lot's search is still the client's last: every search that replaces the client's
+-- results is counted here -- an item's, a browse's (a new class or name empties them, /gcprobe pages
+-- 01.12.2026), a keys batch's. A page of the browse already open leaves them, and is not counted.
+-- The player's switch, "Buy from the list in one click", is on until turned off.
+GC.Sniper._oneClickRows = true
+GC.Sniper._searchSeq = 0
+function GC.Sniper._OneClickOn()
+  local s = GC.db and GC.db.settings and GC.db.settings.sniper
+  return not (s and s.oneClickBuy == false)
+end
+function GC.Sniper._PrewarmLatest(prewarm)
+  return type(prewarm) == "table" and prewarm.seq ~= nil and prewarm.seq == GC.Sniper._searchSeq
+end
+if type(hooksecurefunc) == "function" and C_AuctionHouse then
+  for _, name in ipairs({ "SendSearchQuery", "SendSellSearchQuery", "SendBrowseQuery", "SearchForItemKeys",
+      "SearchForFavorites" }) do
+    if type(C_AuctionHouse[name]) == "function" then
+      pcall(hooksecurefunc, C_AuctionHouse, name, function() GC.Sniper._searchSeq = GC.Sniper._searchSeq + 1 end)
+    end
+  end
+end
+
+-- BUY in the list says when one click buys (owner, 2026-12-02: a click after resting on a row bought
+-- at once, a quick one opened the window, and nothing on screen told the two apart). The lot is
+-- asked for when the pointer comes onto the row and the answer takes a moment; until it lands, and
+-- again once it is old or another search has gone, BUY opens the window. A lightning mark at the
+-- button's corner says GC.Sniper._OneClick allows, asked again on a clock of its own (SniperFrame.lua
+-- starts it with the auction house): the answer's age, a search, a window opening and a purchase on
+-- its way each end it without repainting the row. Only the row under the pointer is bought at once,
+-- so one button carries it, and at the corner it stays clear of the label in every language.
+-- A buy takes its row off the board and the next moves up under a pointer that has not moved, or
+-- the same item's next lot takes the bought one's place: no OnEnter fires, nothing asks for the lot
+-- now under the pointer, and BUY opened the window however long the player waited (owner,
+-- 2026-12-02). Asked here once, as a hover asks (GC.Sniper._HoverPrewarm): for an item the hover has
+-- not asked about, or after a buy from the list (GC.Sniper._RowBuyBid), and only when a fresh answer
+-- is all the click lacks -- never while a purchase or a window is on its way. Then the mark.
+function GC.Sniper._TickOneClick()
+  local row = GC.Sniper._PointerRow()
+  local deal = row and row.deal
+  if deal and deal.itemID ~= GC.Sniper._warmItem and row.buy and row.buy:IsShown() then
+    local _, why = GC.Sniper._OneClick(row)
+    if why == "unchecked" or why == "searched since" then GC.Sniper._HoverPrewarm(row) end
+  end
+  GC.Sniper._PaintOneClickMark()
+end
+
+function GC.Sniper._PaintOneClickMark()
+  local row = GC.Sniper._PointerRow()
+  local btn = row and row.buy
+  if btn and not (btn:IsShown() and GC.Sniper._OneClick(row)) then btn = nil end
+  local was = GC.Sniper._markedBuy
+  if was == btn then return end
+  if was then
+    was.oneClickMark:Hide()
+    was.oneClickMark.glyph:Hide()
+  end
+  GC.Sniper._markedBuy = btn
+  if not btn then return end
+  local mark = btn.oneClickMark
+  if not mark then
+    mark = btn:CreateTexture(nil, "OVERLAY", nil, 6)
+    mark:SetSize(18, 18)
+    mark:SetPoint("CENTER", btn, "TOPRIGHT", -3, -1)
+    mark.glyph = btn:CreateTexture(nil, "OVERLAY", nil, 7)
+    mark.glyph:SetSize(13, 13)
+    mark.glyph:SetPoint("CENTER", mark, "CENTER", 0, 0)
+    btn.oneClickMark = mark
+  end
+  -- The skin's chip and colours, read at each showing: a skin applied since keeps the mark in its own.
+  local K = GC.Kit.Tokens.color
+  mark:SetTexture((GC.Theme.Shape("chip")))
+  mark:SetVertexColor(K.raised[1], K.raised[2], K.raised[3], 1)
+  GC.Theme.SetIcon(mark.glyph, "lightning", K.profit)
+  mark:Show()
+  mark.glyph:Show()
+end
 -- Nothing on Forever measures an item's price trend (GCF1 carries no trend; GC.Data.GetItemValue
 -- reads one only from retail's region data), so the board leaves the TREND column out. SELLS takes
 -- its place: units a day and how many lots sell (GC.Sniper._SellsCell).

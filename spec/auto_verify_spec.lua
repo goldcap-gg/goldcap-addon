@@ -1038,7 +1038,7 @@ describe("Deals background verification", function()
     assert.is_truthy(early)
     assert.is_true(leave < early)
 
-    local open = assert(src:find("local function openDialog(row, deal)", 1, true))
+    local open = assert(src:find("local function openDialog(row, deal, bidOn)", 1, true))
     local openBody = src:sub(open, src:find("\nend\n", open, true))
     local openLeave = openBody:find("GC.Sniper._LeavePane(dialog.deal)", 1, true)
     local replace = openBody:find("dialog.deal = deal", 1, true)

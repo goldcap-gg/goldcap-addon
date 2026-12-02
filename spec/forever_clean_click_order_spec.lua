@@ -141,6 +141,33 @@ describe("Clean click ordering (WoW: Forever taint fix)", function()
     end)
   end)
 
+  -- WoW: Forever's BUY in the DEALS list, bidding at once on a lot a hover has just checked: the same
+  -- order as the window's Buy -- only data before PlaceBid, the window and its words after it.
+  describe("SniperFrame.lua BUY in the DEALS list (GC.Sniper._PlanRowBuy)", function()
+    local text = source("GoldCap/UI/SniperFrame.lua")
+    local plan = helper.functionBody(text, "function GC.Sniper._PlanRowBuy(row)")
+    local check = helper.functionBody(text, "function GC.Sniper._OneClick(row)")
+    local SCREEN = { "openDialog", "_ShowRowBid", "SetText", "Disable", "Enable", ":Show", "refreshRows",
+      "refreshQtyRow", "setDialogStatus", "setStatus", "stampVerdict", "FormatMoney" }
+
+    it("writes only data before PlaceBid, and opens the window after it", function()
+      local answerAt = assert(plan:find('return "bid", candidate.auctionID, candidate.buyout, function()', 1, true))
+      local before = plan:sub(1, answerAt - 1)
+      for _, word in ipairs(SCREEN) do
+        assert.is_nil(before:find(word, 1, true), word .. " before the bid")
+      end
+      assert.is_truthy(plan:sub(answerAt):find("GC.Sniper._ShowRowBid(row, deal, data, purchaseDeal, token)", 1, true))
+    end)
+
+    it("decides in GC.Sniper._OneClick, which writes nothing and paints nothing", function()
+      for _, word in ipairs(SCREEN) do
+        assert.is_nil(check:find(word, 1, true), word .. " in the check")
+      end
+      assert.is_nil(check:find("%.[%w_]+%s*=%s*[^=]"), "a field written in the check")
+      assert.is_nil(check:find("%]%s*=%s*[^=]"), "a table written in the check")
+    end)
+  end)
+
   -- Fresh beta evidence (itemlocation-fix-report.md): the block moved on, from GoldCap's own
   -- paint/status reads to Blizzard's own ItemLocation mixin code -- ItemLocation:CreateFromBagAndSlot,
   -- called from onPostClick, tainted execution for the rest of that click even though its own
@@ -177,6 +204,12 @@ describe("Clean click ordering (WoW: Forever taint fix)", function()
       local clickStart = assert(text:find("local function planDialogPrimaryClick()", 1, true))
       local _, clickEndStop = assert(text:find("\nend\n", clickStart, true))
       assertClean(text:sub(clickStart, clickEndStop), "planDialogPrimaryClick")
+    end)
+
+    it("GC.Sniper._PlanRowBuy and GC.Sniper._OneClick (BUY in the DEALS list)", function()
+      local text = source("GoldCap/UI/SniperFrame.lua")
+      assertClean(helper.functionBody(text, "function GC.Sniper._PlanRowBuy(row)"), "GC.Sniper._PlanRowBuy")
+      assertClean(helper.functionBody(text, "function GC.Sniper._OneClick(row)"), "GC.Sniper._OneClick")
     end)
 
     it("planBuyClick (BUY tab)", function()

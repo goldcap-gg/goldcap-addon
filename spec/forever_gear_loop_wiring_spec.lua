@@ -337,6 +337,21 @@ describe("Forever gear loop wiring", function()
       answer({ row(2, 5, 0, 10, 1) })
     end
 
+    it("reads on while a hover's answer holds the other searches for BUY in the list, the Checks wait", function()
+      midClass()
+      state.quiet = true                         -- GC.Sniper._HoldsLotSearch, with no window up
+      advance(1)
+      assert.is_true(isMore(sent[3]))            -- a page goes
+      answer({ row(3021, 20, 0, 2200, 1) })      -- a find
+      advance(1)
+      assert.is_true(isMore(sent[4]))
+      answer({})
+      assert.equal(0, #checked)                  -- its Check waits for the pointer to move on
+      state.quiet = false
+      advance(1)
+      assert.equal(3021, checked[1] and checked[1].itemID)
+    end)
+
     it("holds the class while a purchase is under way, and the next page continues it after", function()
       midClass()
       state.window, state.zone = true, true

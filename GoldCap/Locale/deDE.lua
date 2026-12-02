@@ -577,6 +577,9 @@ GC.Locales.deDE = {
   ["DEALS: previous deal"] = "DEALS: voriges Angebot",
   ["DEALS: hide deal"] = "DEALS: Angebot ausblenden",
   ["Mouse wheel on the buy window"] = "Mausrad im Kauffenster",
+  ["Buy from the list in one click"] = "Mit einem Klick aus der Liste kaufen",
+  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row, and the buy window opens to show it. Without the mark, or when off, BUY opens the buy window, and you buy there."] =
+    "An: KAUFEN in der DEALS-Liste kauft sofort, solange es ein Blitzzeichen trägt, einen Moment nachdem dein Mauszeiger auf die Zeile kommt, und das Kauffenster zeigt den Kauf. Ohne das Zeichen oder wenn aus: KAUFEN öffnet das Kauffenster, und du kaufst dort.",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Jede Drehung des Mausrads über dem Kauffenster drückt dessen Hauptknopf: Prüfen, Kaufen oder Bestätigen, ein Schritt pro Drehung. Für eine Taste stattdessen belege „DEALS: nächster Schritt“ unter GoldCap in der Tastaturbelegung.",
   ["Stress exit unit"] = "Stress-Ausstiegspreis",
