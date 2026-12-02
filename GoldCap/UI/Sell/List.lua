@@ -86,6 +86,9 @@ do
     List.leaveDriver:SetScript("OnUpdate", step)
   end
 
+  -- Whether a posted row is going: the scroll leaves the rows where they are until it has.
+  function List.Leaving() return leaving ~= nil end
+
   -- The posting deck less what went up whole, the row still fading kept on until it has.
   function List.DropPostedOut(filtered)
     for key, qty in pairs(S.postedOut) do
@@ -520,6 +523,14 @@ local function layoutCells(row)
 end
 List.LayoutCells = layoutCells
 
+-- Every cell starts empty, whatever kind takes this pooled row next (List.Bind), so a branch only
+-- has to write what it actually shows. Enumerating the clears per branch is what leaked
+-- YOU GET / PRICE / MARGIN onto lot and batch sub-rows: those lists were written before
+-- the columns existed, and nothing made anybody update them.
+function List.ClearCells(row)
+  for _, column in ipairs(COLUMNS) do row.cells[column.key]:SetText("") end
+end
+
 -- Explanatory tooltip on any frame. Guarded for busted, where no WoW globals exist.
 local function explain(frame, title, body)
   if not frame or not frame.SetScript then return end
@@ -788,83 +799,18 @@ local function renderRows()
   else
     empty:Hide()
   end
-  for i = #UI.rows + 1, #entries do UI.rows[i] = UI.Row.CreateRow(UI.content) end
   -- Known before any row is laid out: a docked panel takes its width out of the list's, and
   -- shownColumns reads that. The heading row and the scroll area follow whenever it changes.
   INSP.sync(openPosition ~= nil)
-  -- Running Y for the loop below, one per surface. Rows are pooled and re-anchored on every
-  -- render, so both are rebuilt from scratch each time rather than remembered.
-  local placedHeight, detailHeight = 0, 0
-  for i, row in ipairs(UI.rows) do
-    local entry = entries[i]
-    if not entry then row.renderEntryID = nil; row:Hide()
-    else
-      -- One pool, two surfaces. A row is re-parented only when its entry moves between them,
-      -- which a position being opened or shut does and a re-price never does -- so the price
-      -- box a seller is typing into is not touched by the renders their typing causes.
-      local surface = entry.panel and UI.detailContent or UI.content
-      row.inPanel = entry.panel == true
-      if surface and row.surface ~= surface then
-        row.surface = surface
-        if row.SetParent then row:SetParent(surface) end
-      end
-      -- Slot-based placement, not a fixed pitch off the index: an entry may claim several
-      -- ROW_HEIGHT slots (entry.slots) so that one row can be a PANEL instead of a line. Every
-      -- entry that does not ask for slots claims exactly one, which is the old arithmetic
-      -- (offset == (i - 1) * ROW_HEIGHT) reproduced exactly -- so nothing but the drawer moves.
-      local slots = entry.slots or 1
-      local offset = entry.panel and detailHeight or placedHeight
-      row:Show(); row:ClearAllPoints()
-      row:SetPoint("TOPLEFT", surface, "TOPLEFT", 0, -offset); row:SetPoint("TOPRIGHT", surface, "TOPRIGHT", 0, -offset)
-      -- Where it was placed, for a closing gap to move it from (List.Leave), and opaque: a pooled
-      -- row may have been the one fading.
-      row.placedY = offset
-      if row.SetAlpha then row:SetAlpha(1) end
-      -- A position in the list is a card at least ROW.H tall; everything else keeps the slot pitch.
-      local card = UI.Sold.CARDED[entry.kind] and not entry.panel
-      row:SetHeight(card and ROW.H or slots * UI.rowHeight)
-      row.kind, row.position, row.batch, row.lot = entry.kind, entry.position, entry.batch, entry.lot
-      -- Read by this row's own OnEnter (Row.CreateRow) to decide whether to add a tooltip line about the
-      -- number this row is showing. Reset for every kind, not just "position": rows are pooled
-      -- and rebound, so a flag left set from an earlier position would otherwise ride along onto
-      -- an unrelated expansion sub-row.
-      row.marketFallback, row.notOnHand, row.groupHint = false, false, nil
-      local p = entry.position
-      local lotID = entry.lot and entry.lot.auctionID or 0
-      row.renderEntryID = table.concat({ renderGeneration, i, entry.kind, p.scopeKey or "", p.positionKey or "", lotID }, ":")
-      -- Every cell starts empty, whatever kind takes this pooled row next, so a branch only
-      -- has to write what it actually shows. Enumerating the clears per branch is what leaked
-      -- YOU GET / PRICE / MARGIN onto lot and batch sub-rows: those lists were written before
-      -- the columns existed, and nothing made anybody update them.
-      for _, column in ipairs(COLUMNS) do row.cells[column.key]:SetText("") end
-      if entry.kind == "position" then
-        UI.Row.PaintPosition(row, entry, ctx)
-      elseif entry.kind == "drawer" then
-        INSP.paintHead(row, p, entry.detail)
-      elseif entry.kind == "fold" or entry.kind == "section" or entry.kind == "waitHead"
-          or entry.kind == "waitItem" then
-        UI.Row.PaintHeading(row, entry)
-      elseif UI.Sold.KINDS[entry.kind] then
-        UI.Sold.Paint(row, entry)
-      elseif entry.kind == "batch" then
-        UI.CostDialog.PaintBatch(row, entry)
-      else
-        UI.Inspector.PaintPanelRow(row, entry, bagSnapshot)
-      end
-      row.fitHeight = nil
-      UI.Row.Style(row, entry)
-      -- Taller when its words wrap: Row.Style measured them (a card's name and stock line, the
-      -- waiting heading's aside).
-      local height = math.max(card and ROW.H or slots * UI.rowHeight, row.fitHeight or 0)
-      row:SetHeight(height)
-      if entry.panel then detailHeight = detailHeight + height else placedHeight = placedHeight + height end
-    end
-  end
+  -- Every entry has its place and height; only those on screen, a screen either side and the
+  -- few the dock and the open position need get a row (List.Place).
+  List.entries, List.ctx, List.bagSnapshot = entries, ctx, bagSnapshot
+  List.generation = renderGeneration
+  List.Pin(entries, onListed)
+  List.Layout()
+  List.Place(true)
+  List.bagSnapshot = nil -- one read of the bags per render, not kept for the scrolls after it
   UI.Inspector.PaintInspector(openPosition)
-  -- Measured from what was actually placed, not from #entries: a multi-slot entry occupies
-  -- more than one row's worth, and a scroll child sized by entry COUNT would clip the drawer.
-  UI.content:SetHeight(math.max(UI.rowHeight, placedHeight))
-  if UI.detailContent then UI.detailContent:SetHeight(math.max(UI.rowHeight, detailHeight)) end
   Walk.ScheduleExpiry()
   if GC.Sniper and GC.Sniper.UpdateSellTabLabel then GC.Sniper.UpdateSellTabLabel() end
   -- The dock's item is read off the rows just placed (UI.Dock.Current), so the dock is painted
@@ -874,6 +820,7 @@ end
 List.RenderRows = renderRows
 
 GC.SellView.render = function(...) return UI.List.RenderRows(...) end
+GC.SellView.pin = function(...) return UI.List.Repin(...) end
 
 function List.Build()
   local container = UI.container
@@ -955,6 +902,11 @@ function List.Build()
   empty:Hide()
   container.empty = empty
   UI.content = CreateFrame("Frame", nil, scroll); UI.content:SetSize(UI.rowWidth, UI.rowHeight); scroll:SetScrollChild(UI.content)
+  -- The wheel, the bar and a resize all move the view; the rows coming into it are bound then.
+  if scroll.HookScript then
+    scroll:HookScript("OnVerticalScroll", function() List.OnScroll() end)
+    scroll:HookScript("OnSizeChanged", function() List.OnScroll() end)
+  end
 end
 
 -- The list's own width follows the panel: docked, it ends where the panel's column begins

@@ -256,6 +256,7 @@ function Compose.Queue()
   end
   GC.Sell._HoldLateInQueue()
   GC.Sell._HoldDoneInQueue()
+  View.pin() -- the list draws the rows the dock reads (UI/Sell/Window.lua)
   View.paintQueue()
 end
 

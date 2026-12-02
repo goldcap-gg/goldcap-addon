@@ -9,6 +9,8 @@
 - WoW: Forever: when its minimum profit hides finds, a DEALS tab says how many and which minimum:
   an empty tab reads like "14 found under your 40s minimum profit", and a tab with rows says it on
   the status line.
+- SELL no longer goes blank with hundreds of lots up: MY LOTS and TO POST draw the rows on your
+  screen, and scroll smoothly however long the list is.
 
 ## 0.43.0 (2026-12-02)
 

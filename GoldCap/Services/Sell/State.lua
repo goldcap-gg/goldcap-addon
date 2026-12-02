@@ -189,6 +189,7 @@ local function nothing() end
 GC.SellView = {
   render = nothing,      -- renderRows: rebuild the rows from the composed positions
   status = nothing,      -- setStatus(text): the status line, and the buttons that carry it
+  pin = nothing,         -- UI.List.Repin: the rows the dock reads drawn again after the queue moved
   paintQueue = nothing,  -- the dock's POST control
   paintCancel = nothing, -- the dock's CANCEL control
   paintDeck = nothing,   -- the deck switch's two counts

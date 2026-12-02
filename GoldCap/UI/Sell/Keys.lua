@@ -81,13 +81,15 @@ end
 function GC.Sell.ReleaseKeys() Dock.ClearKeyed() end
 
 -- The items the dock can hold, in the list's order: a position the player has some of in the bags,
--- on the list itself (not a line inside an open panel), shown.
+-- on the list itself (not a line inside an open panel). The list's entries, not its rows: the
+-- list draws only the rows near the view (UI.List.Place), and the item after the dock's may be a
+-- screen away.
 function Dock.KeyRows()
   local list = {}
-  for _, row in ipairs(UI.rows or {}) do
-    if row.IsShown and row:IsShown() and row.kind == "position" and not row.inPanel and row.position
-        and type(row.position.positionKey) == "string" and (row.position.bagQty or 0) > 0 then
-      list[#list + 1] = row
+  for _, entry in ipairs(UI.List.entries or {}) do
+    if entry.kind == "position" and not entry.panel and entry.position
+        and type(entry.position.positionKey) == "string" and (entry.position.bagQty or 0) > 0 then
+      list[#list + 1] = entry
     end
   end
   return list
