@@ -262,6 +262,7 @@ describe("Forever one-click buy from the DEALS list", function()
   local function withKit(GC)
     GC.Kit = { MEDIA = "", Tokens = { raised = { 0.1, 0.1, 0.1 }, profit = { 0.4, 0.9, 0.6 } } }
     GC.Theme.SetIcon = function() end
+    GC.Theme.Shape = function() return "chip.png" end
   end
 
   it("marks BUY while one click buys the lot under the pointer, and only then", function()

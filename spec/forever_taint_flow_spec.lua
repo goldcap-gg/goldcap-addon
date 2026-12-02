@@ -233,7 +233,8 @@ describe("A tainted auction house ticker never reaches a purchase click", functi
   -- The clocks OnAuctionHouseShow starts, in the order it starts them: the auction house ticker
   -- (`tick`, the one the beta's log caught tainted), then the purchase clock and, in WoW: Forever,
   -- the board clock (`tickers.purchase`, `tickers.board`; absent before the round 1 fix), and the
-  -- once-a-second clock of DEALS' NEW marks (`tickers.newMarks`, both games), told apart by its beat.
+  -- once-a-second clock of DEALS' NEW marks (`tickers.newMarks`, both games), and in WoW: Forever the
+  -- tenth-of-a-second clock of BUY's one-click mark (`tickers.oneClickMark`), told apart by their beats.
   local GC, frame, tick, tickers
 
   -- One quarter-second of every clock: the auction house ticker first, under `taint` if given,
@@ -243,6 +244,7 @@ describe("A tainted auction house ticker never reaches a purchase click", functi
     if tickers.purchase then model.entry(tickers.purchase) end
     if tickers.board then model.entry(tickers.board) end
     if tickers.newMarks then model.entry(tickers.newMarks) end
+    if tickers.oneClickMark then model.entry(tickers.oneClickMark) end
   end
 
   local function loadClient(retail)
@@ -334,7 +336,10 @@ describe("A tainted auction house ticker never reaches a purchase click", functi
     tick = ticks[1]
     tickers = { purchase = ticks[2] }
     for i = 3, #ticks do
-      if everyOf[ticks[i]] == 1 then tickers.newMarks = ticks[i] else tickers.board = ticks[i] end
+      local every = everyOf[ticks[i]]
+      if every == 1 then tickers.newMarks = ticks[i]
+      elseif every == 0.1 then tickers.oneClickMark = ticks[i]
+      else tickers.board = ticks[i] end
     end
 
     -- Watched from here on, beside every frame: the tables the ticker and the clicks share.
@@ -693,6 +698,7 @@ describe("A tainted auction house ticker never reaches a purchase click", functi
       assert.is_function(tickers.purchase)
       assert.is_function(tickers.board)
       assert.is_function(tickers.newMarks)
+      assert.is_function(tickers.oneClickMark)
     end)
 
     -- One build serves both games: retail keeps the purchase clock (caps stop-and-open, the BUY
@@ -702,6 +708,7 @@ describe("A tainted auction house ticker never reaches a purchase click", functi
       assert.is_function(tickers.purchase)
       assert.is_nil(tickers.board)
       assert.is_function(tickers.newMarks)
+      assert.is_nil(tickers.oneClickMark)
     end)
 
     -- A render no longer paints the toolbar (refreshRows); the ticker does, every tick, and the

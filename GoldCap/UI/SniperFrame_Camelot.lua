@@ -67,14 +67,14 @@ function GC.Sniper._PaintOneClickMark()
     mark = btn:CreateTexture(nil, "OVERLAY", nil, 6)
     mark:SetSize(16, 16)
     mark:SetPoint("CENTER", btn, "TOPRIGHT", -3, -1)
-    mark:SetTexture(GC.Kit.MEDIA .. "badge.png")
     mark.glyph = btn:CreateTexture(nil, "OVERLAY", nil, 7)
     mark.glyph:SetSize(11, 11)
     mark.glyph:SetPoint("CENTER", mark, "CENTER", 0, 0)
     btn.oneClickMark = mark
   end
-  -- The skin's colours, read at each showing: a skin applied since keeps the mark in its own.
+  -- The skin's chip and colours, read at each showing: a skin applied since keeps the mark in its own.
   local K = GC.Kit.Tokens
+  mark:SetTexture((GC.Theme.Shape("chip")))
   mark:SetVertexColor(K.raised[1], K.raised[2], K.raised[3], 1)
   GC.Theme.SetIcon(mark.glyph, "lightning", K.profit)
   mark:Show()
