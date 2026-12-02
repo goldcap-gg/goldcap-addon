@@ -73,7 +73,7 @@ function GC.Sniper._PaintOneClickMark()
     btn.oneClickMark = mark
   end
   -- The skin's chip and colours, read at each showing: a skin applied since keeps the mark in its own.
-  local K = GC.Kit.Tokens
+  local K = GC.Kit.Tokens.color
   mark:SetTexture((GC.Theme.Shape("chip")))
   mark:SetVertexColor(K.raised[1], K.raised[2], K.raised[3], 1)
   GC.Theme.SetIcon(mark.glyph, "lightning", K.profit)

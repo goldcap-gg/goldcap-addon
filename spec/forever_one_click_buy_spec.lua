@@ -246,9 +246,10 @@ describe("Forever one-click buy from the DEALS list", function()
     function btn:IsShown() return self.shown end
     function btn:CreateTexture()
       local tex = { visible = true }
-      for _, m in ipairs({ "SetSize", "SetPoint", "SetTexture", "SetTexCoord", "SetVertexColor" }) do
+      for _, m in ipairs({ "SetSize", "SetPoint", "SetTexture", "SetTexCoord" }) do
         tex[m] = function() end
       end
+      function tex:SetVertexColor(r, g, b) self.vertex = { r, g, b } end
       function tex:Show() self.visible = true end
       function tex:Hide() self.visible = false end
       return tex
@@ -259,9 +260,14 @@ describe("Forever one-click buy from the DEALS list", function()
     local mark = btn.oneClickMark
     return mark ~= nil and mark.visible and mark.glyph.visible or false
   end
+  -- The kit's real colours: a fake of them once named a field the kit does not have, and the mark
+  -- went up white and empty in game (02.12.2026).
   local function withKit(GC)
-    GC.Kit = { MEDIA = "", Tokens = { raised = { 0.1, 0.1, 0.1 }, profit = { 0.4, 0.9, 0.6 } } }
-    GC.Theme.SetIcon = function() end
+    helper.loadModule("UI/Kit/Tokens.lua", GC)
+    GC.Theme.SetIcon = function(tex, name, color)
+      tex.icon = name
+      tex:SetVertexColor(color[1], color[2], color[3])
+    end
     GC.Theme.Shape = function() return "chip.png" end
   end
 
@@ -275,6 +281,11 @@ describe("Forever one-click buy from the DEALS list", function()
     setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
     GC.Sniper._PaintOneClickMark()
     assert.is_true(marked(row.buy))
+    -- A dark chip with the profit colour's lightning on it, in the kit's own colours.
+    local K = GC.Kit.Tokens.color
+    assert.same({ K.raised[1], K.raised[2], K.raised[3] }, row.buy.oneClickMark.vertex)
+    assert.equal("lightning", row.buy.oneClickMark.glyph.icon)
+    assert.same({ K.profit[1], K.profit[2], K.profit[3] }, row.buy.oneClickMark.glyph.vertex)
     _G.C_AuctionHouse.SendSearchQuery(key(9966, 45, 14320)) -- another search: the click opens the window
     GC.Sniper._PaintOneClickMark()
     assert.is_false(marked(row.buy))
