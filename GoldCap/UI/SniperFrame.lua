@@ -15008,6 +15008,11 @@ function GC.Sniper.OnAuctionHouseShow()
   GC.Sniper._newTicker = GC.Sniper._newTicker or C_Timer.NewTicker(1, function()
     if GC.Sniper._TickNew() then refreshRows() end
   end)
+  -- WoW: Forever: the mark on BUY in the list while one click buys (UI/SniperFrame_Camelot.lua). It
+  -- only reads what a Buy click reads, and writes nothing a click reads. Nothing on retail.
+  if GC.Sniper._PaintOneClickMark then
+    GC.Sniper._markTicker = GC.Sniper._markTicker or C_Timer.NewTicker(0.1, GC.Sniper._PaintOneClickMark)
+  end
   feedAuto("ahOpened")
   GC.Sniper._ClearStaleMailPause()
   if GC.db.settings.sniper.auto then
@@ -15085,7 +15090,7 @@ function GC.Sniper.OnAuctionHouseClosed()
     autoScanTicker:Cancel()
     autoScanTicker = nil
   end
-  for _, key in ipairs({ "_purchaseTicker", "_boardTicker", "_newTicker" }) do
+  for _, key in ipairs({ "_purchaseTicker", "_boardTicker", "_newTicker", "_markTicker" }) do
     if GC.Sniper[key] then
       GC.Sniper[key]:Cancel()
       GC.Sniper[key] = nil

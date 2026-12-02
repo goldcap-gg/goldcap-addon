@@ -3,9 +3,10 @@
 ## 0.43.0 (unreleased)
 
 - WoW: Forever: BUY in the DEALS list buys in one click. Rest the pointer on a row for a moment and
-  GoldCap checks the lot; click BUY and it is bought at once, and the buy window opens to show it.
-  A click before the check is back, or on a lot past your limits, opens the buy window as before.
-  Turn it off with "Buy from the list in one click" in the settings.
+  GoldCap checks the lot: when BUY shows a lightning mark, a click buys it at once, and the buy
+  window opens to show it. Without the mark (the check is not back yet, or the lot is past your
+  limits) BUY opens the buy window as before. Turn it off with "Buy from the list in one click" in
+  the settings.
 
 ## 0.42.0 (2026-12-01)
 

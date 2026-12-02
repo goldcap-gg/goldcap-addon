@@ -572,8 +572,8 @@ GC.Locales.ukUA = {
   ["DEALS: hide deal"] = "DEALS: сховати угоду",
   ["Mouse wheel on the buy window"] = "Коліщатко миші у вікні купівлі",
   ["Buy from the list in one click"] = "Купівля зі списку в один клік",
-  ["On: BUY in the DEALS list buys at once when GoldCap has just checked the lot under your pointer, and the buy window opens to show it. Off: BUY opens the buy window, and you buy there."] =
-    "Якщо ввімкнено, КУПИТИ у списку DEALS купує одразу, коли GoldCap щойно перевірив лот під курсором, а вікно купівлі відкривається й показує покупку. Якщо вимкнено, КУПИТИ відкриває вікно купівлі, і купівля відбувається там.",
+  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row, and the buy window opens to show it. Without the mark, or when off, BUY opens the buy window, and you buy there."] =
+    "Якщо ввімкнено, КУПИТИ у списку DEALS купує одразу, поки на кнопці значок блискавки (він з'являється за мить після того, як курсор став на рядок), а вікно купівлі відкривається й показує покупку. Без значка або якщо вимкнено, КУПИТИ відкриває вікно купівлі, і купівля відбувається там.",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Кожне клацання коліщатка миші над вікном купівлі натискає його головну кнопку: Перевір, Купити або Підтвердити, один крок за клацання. Щоб натискати клавішею, призначте «DEALS: наступний крок» у розділі GoldCap у призначенні клавіш.",
   ["Stress exit unit"] = "Ціна стрес-виходу",

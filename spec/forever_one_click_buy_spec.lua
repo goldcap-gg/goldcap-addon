@@ -240,6 +240,91 @@ describe("Forever one-click buy from the DEALS list", function()
     assert.same(key(10383, 61, 14333), searched[#searched])
   end)
 
+  -- The kit's button as far as the mark touches it: its two textures, shown or not.
+  local function fakeButton()
+    local btn = { shown = true }
+    function btn:IsShown() return self.shown end
+    function btn:CreateTexture()
+      local tex = { visible = true }
+      for _, m in ipairs({ "SetSize", "SetPoint", "SetTexture", "SetTexCoord", "SetVertexColor" }) do
+        tex[m] = function() end
+      end
+      function tex:Show() self.visible = true end
+      function tex:Hide() self.visible = false end
+      return tex
+    end
+    return btn
+  end
+  local function marked(btn)
+    local mark = btn.oneClickMark
+    return mark ~= nil and mark.visible and mark.glyph.visible or false
+  end
+  local function withKit(GC)
+    GC.Kit = { MEDIA = "", Tokens = { raised = { 0.1, 0.1, 0.1 }, profit = { 0.4, 0.9, 0.6 } } }
+    GC.Theme.SetIcon = function() end
+  end
+
+  it("marks BUY while one click buys the lot under the pointer, and only then", function()
+    local GC = loadSniper(true)
+    withKit(GC)
+    local row = checkedRow(GC)
+    row.buy = fakeButton()
+    GC.Sniper._PaintOneClickMark()
+    assert.is_false(marked(row.buy))                 -- not under the pointer
+    setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
+    GC.Sniper._PaintOneClickMark()
+    assert.is_true(marked(row.buy))
+    _G.C_AuctionHouse.SendSearchQuery(key(9966, 45, 14320)) -- another search: the click opens the window
+    GC.Sniper._PaintOneClickMark()
+    assert.is_false(marked(row.buy))
+
+    row = checkedRow(GC)
+    row.buy = fakeButton()
+    setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
+    GC.Sniper._PaintOneClickMark()
+    assert.is_true(marked(row.buy))
+    clock = clock + 11                               -- the answer grows old
+    GC.Sniper._PaintOneClickMark()
+    assert.is_false(marked(row.buy))
+    clock = clock - 11
+    GC.Sniper._PaintOneClickMark()
+    assert.is_true(marked(row.buy))
+    row.purchaseStage = "buying"                     -- a purchase on its way
+    GC.Sniper._PaintOneClickMark()
+    assert.is_false(marked(row.buy))
+    row.purchaseStage = nil
+    GC.db.settings.sniper.oneClickBuy = false        -- the player's switch
+    GC.Sniper._PaintOneClickMark()
+    assert.is_false(marked(row.buy))
+    GC.db.settings.sniper.oneClickBuy = nil
+    row.buy.shown = false                            -- a row with no BUY to press
+    GC.Sniper._PaintOneClickMark()
+    assert.is_false(marked(row.buy))
+  end)
+
+  it("keeps the mark while the pointer is on BUY itself, and takes it off when the pointer leaves or the row is reused", function()
+    local GC = loadSniper(true)
+    withKit(GC)
+    local row = checkedRow(GC)
+    row.buy = fakeButton()
+    local over = true
+    function row:IsShown() return true end
+    function row:IsMouseOver() return over end
+    GC.Sniper._warmRow = row
+    setUpvalue(GC.Sniper._PointerRow, "hoveredRow", nil) -- BUY took the mouse from the row
+    GC.Sniper._PaintOneClickMark()
+    assert.is_true(marked(row.buy))
+    row.deal = { itemID = 9966, unitPrice = 100 }        -- the pooled row stamped with another deal
+    GC.Sniper._PaintOneClickMark()
+    assert.is_false(marked(row.buy))
+    row.deal = checkedRow(GC).deal
+    GC.Sniper._PaintOneClickMark()
+    assert.is_true(marked(row.buy))
+    over = false
+    GC.Sniper._PaintOneClickMark()
+    assert.is_false(marked(row.buy))
+  end)
+
   it("leaves retail's BUY as it was: it opens the buy window", function()
     local GC = loadSniper(false)
     local row = checkedRow(GC)
@@ -251,5 +336,7 @@ describe("Forever one-click buy from the DEALS list", function()
     setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
     assert.is_false(GC.Sniper._HoldsLotSearch())
     assert.equal(0, #bids)
+    -- No mark and no clock for it.
+    assert.is_nil(GC.Sniper._PaintOneClickMark)
   end)
 end)

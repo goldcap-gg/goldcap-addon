@@ -41,6 +41,45 @@ if type(hooksecurefunc) == "function" and C_AuctionHouse then
     end
   end
 end
+
+-- BUY in the list says when one click buys (owner, 2026-12-02: a click after resting on a row bought
+-- at once, a quick one opened the window, and nothing on screen told the two apart). The lot is
+-- asked for when the pointer comes onto the row and the answer takes a moment; until it lands, and
+-- again once it is old or another search has gone, BUY opens the window. A lightning mark at the
+-- button's corner says GC.Sniper._OneClick allows, asked again on a clock of its own (SniperFrame.lua
+-- starts it with the auction house): the answer's age, a search, a window opening and a purchase on
+-- its way each end it without repainting the row. Only the row under the pointer is bought at once,
+-- so one button carries it, and at the corner it stays clear of the label in every language.
+function GC.Sniper._PaintOneClickMark()
+  local row = GC.Sniper._PointerRow()
+  local btn = row and row.buy
+  if btn and not (btn:IsShown() and GC.Sniper._OneClick(row)) then btn = nil end
+  local was = GC.Sniper._markedBuy
+  if was == btn then return end
+  if was then
+    was.oneClickMark:Hide()
+    was.oneClickMark.glyph:Hide()
+  end
+  GC.Sniper._markedBuy = btn
+  if not btn then return end
+  local mark = btn.oneClickMark
+  if not mark then
+    mark = btn:CreateTexture(nil, "OVERLAY", nil, 6)
+    mark:SetSize(16, 16)
+    mark:SetPoint("CENTER", btn, "TOPRIGHT", -3, -1)
+    mark:SetTexture(GC.Kit.MEDIA .. "badge.png")
+    mark.glyph = btn:CreateTexture(nil, "OVERLAY", nil, 7)
+    mark.glyph:SetSize(11, 11)
+    mark.glyph:SetPoint("CENTER", mark, "CENTER", 0, 0)
+    btn.oneClickMark = mark
+  end
+  -- The skin's colours, read at each showing: a skin applied since keeps the mark in its own.
+  local K = GC.Kit.Tokens
+  mark:SetVertexColor(K.raised[1], K.raised[2], K.raised[3], 1)
+  GC.Theme.SetIcon(mark.glyph, "lightning", K.profit)
+  mark:Show()
+  mark.glyph:Show()
+end
 -- Nothing on Forever measures an item's price trend (GCF1 carries no trend; GC.Data.GetItemValue
 -- reads one only from retail's region data), so the board leaves the TREND column out. SELLS takes
 -- its place: units a day and how many lots sell (GC.Sniper._SellsCell).
