@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.43.0 (unreleased)
+## 0.43.0 (2026-12-02)
 
 - WoW: Forever: BUY in the DEALS list buys in one click. Rest the pointer on a row for a moment and
   GoldCap checks the lot: when BUY shows a lightning mark, a click buys it at once, and the buy
