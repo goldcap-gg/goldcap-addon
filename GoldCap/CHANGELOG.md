@@ -2,10 +2,8 @@
 
 ## 0.45.0 (2026-12-02)
 
-- WoW: Forever: ITEMS sees a piece from the Blue and purple gear list within seconds of it going up.
-  With AUTO on, GoldCap looks at the blue and purple weapons and armor alone before each part of its
-  look at all gear, about every ten seconds instead of once a minute. It reads armor in four parts
-  (cloth, leather, mail, the rest), so the look at all gear takes no longer than before.
+- WoW: Forever: with AUTO on, ITEMS spots a piece from the Blue and purple gear list within seconds
+  of it going up, instead of a minute or more, so you get to it before others do.
 
 ## 0.44.0 (2026-12-02)
 
