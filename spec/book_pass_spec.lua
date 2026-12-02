@@ -55,6 +55,27 @@ describe("BookPass", function()
     assert.same({}, sent.queries[1].itemClassFilters)
   end)
 
+  -- Retail's passes, and WoW: Forever's reads of every quality, ask for every quality, as always.
+  it("sends no quality filter unless the caller names one", function()
+    local bp = newPass({ itemClassFilters = { { classID = 7 } } })
+    bp:Start("classes")
+    bp:OnThrottleReady()
+    assert.same({ searchString = "", sorts = {}, filters = {}, itemClassFilters = { { classID = 7 } } }, sent.queries[1])
+  end)
+
+  -- WoW: Forever's ring of blue and purple gear (Enum.AuctionHouseFilter.RareQuality, EpicQuality).
+  it("sends the caller's quality filter on a classes pass, and none on a wide one", function()
+    local bp = newPass({ itemClassFilters = { { classID = 2 }, { classID = 4 } }, filters = { 9, 10 } })
+    bp:Start("classes")
+    bp:OnThrottleReady()
+    assert.same({ 9, 10 }, sent.queries[1].filters)
+    assert.same({ { classID = 2 }, { classID = 4 } }, sent.queries[1].itemClassFilters)
+    bp:Abort()
+    bp:Start("wide")
+    bp:OnThrottleReady()
+    assert.same({}, sent.queries[2].filters)
+  end)
+
   it("waits for a grant even when the throttle is ready at Start time", function()
     sent.ready = true
     local bp = newPass()

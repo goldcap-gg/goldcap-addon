@@ -238,7 +238,57 @@ describe("ForeverGearLoop", function()
     it("leaves a store of another shape alone", function()
       local root = { foreverGearLoop = { v = 2 } }
       L.NoteRound(root, 1, { seconds = 1 })
+      L.NoteRing(root, 1, "finds")
       assert.same({ v = 2 }, root.foreverGearLoop)
+    end)
+
+    -- ClickUp 1an60e00aga: what the ring of blue and purple gear brings, read off the save.
+    it("marks a find the ring saw first, and counts the ring's finds and those only it saw", function()
+      local root = {}
+      L.NoteHit(root, 2000, "30001/60/14299", 1300000, 2000000, 0.5, "gearflip", "ring")
+      L.NoteOutcome(root, 30001, "armed")
+      assert.equal("2000 30001/60/14299 1300000 g2000000 0.5 ring =armed", root.foreverGearLoop.hits[1])
+      L.NoteRing(root, 2000, "finds")
+      L.NoteRing(root, 2005, "finds")
+      L.NoteRing(root, 2010, "only")
+      L.NoteRing(root, 2010, "other")              -- not a count: nothing
+      assert.same({ since = 2000, finds = 2, only = 1 }, root.foreverGearLoop.ring)
+    end)
+  end)
+
+  -- ClickUp 1an60e00aga: armor read in the parts of the client's own armor tree, every subclass in
+  -- exactly one part, weapons first.
+  describe("the parts a round reads", function()
+    it("reads weapons, then cloth, leather, mail and the rest of armor", function()
+      local names = {}
+      for i, part in ipairs(L.C.PARTS) do names[i] = part.name end
+      assert.same({ "weapons", "cloth", "leather", "mail", "rest" }, names)
+      assert.same({ { classID = 2 } }, L.C.PARTS[1].itemClassFilters)
+    end)
+
+    it("puts every armor subclass of the client in exactly one part, and weapons of any subclass in the first", function()
+      for sub = 0, 11 do
+        local parts = 0
+        for _, part in ipairs(L.C.PARTS) do
+          for _, f in ipairs(part.itemClassFilters) do
+            if f.classID == 4 and f.subClassID == sub then parts = parts + 1 end
+          end
+        end
+        assert.equal(1, parts, "armor subclass " .. sub)
+      end
+      assert.equal(1, L.PartOf(2, 7))
+      assert.equal(2, L.PartOf(4, 1))
+      assert.equal(3, L.PartOf(4, 2))
+      assert.equal(4, L.PartOf(4, 3))
+      assert.equal(5, L.PartOf(4, 4))
+      assert.equal(5, L.PartOf(4, 6))
+      assert.is_nil(L.PartOf(15, 0))
+      assert.is_nil(L.PartOf(4, nil))
+    end)
+
+    it("rings blue and purple weapons and armor in one query", function()
+      assert.same({ { classID = 2 }, { classID = 4 } }, L.C.RING.itemClassFilters)
+      assert.same({ 9, 10 }, L.C.RING.filters)
     end)
   end)
 end)
