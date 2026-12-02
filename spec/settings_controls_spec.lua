@@ -436,7 +436,9 @@ describe("Settings controls", function()
         assert.is_nil(labels["Post above the cheapest"])
 
         -- Reachable in Forever (see SettingsFrame.lua's own comments on each): still built.
-        assert.is_true(labels["Min profit per buy"])
+        assert.is_true(labels["COMMODITIES: min profit per buy"])
+        assert.is_true(labels["ITEMS: min profit per item"])
+        assert.is_nil(labels["Min profit per buy"])
         assert.is_true(labels["Max wallet per buy %"])
         assert.is_true(labels["Max units per buy"])
         assert.is_true(labels["Duration"])
@@ -513,57 +515,82 @@ describe("Settings controls", function()
       assert.is_true(labels["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."])
     end)
 
-    describe("the Forever min-profit field", function()
-      it("shows what GC.ForeverDeals.MinimumProfit would actually apply, not retail's own field",
+    describe("the Forever min-profit fields, one a DEALS board", function()
+      local COMMODITIES, ITEMS = "COMMODITIES: min profit per buy", "ITEMS: min profit per item"
+
+      it("show what GC.ForeverDeals.MinimumProfit would actually apply, not retail's own field",
         function()
-          -- minimumProfitCopper at retail's own shipped default (50000) and
-          -- foreverMinimumProfitCopper never touched: the built-in 20c applies.
+          -- minimumProfitCopper at retail's own shipped default (50000) and neither Forever key
+          -- ever touched: the built-in 20c applies to both.
           GC.db.settings.sniper.minimumProfitCopper = 50000
           GC.db.settings.sniper.foreverMinimumProfitCopper = nil
+          GC.db.settings.sniper.foreverCommodityMinimumProfitCopper = nil
           GC.SettingsUI.Toggle()
-          local box = fieldOf(_G.GoldCapSniperFrame, "Min profit per buy")
-          assert.equal("20c", box.editBox:GetText())
+          assert.equal("20c", fieldOf(_G.GoldCapSniperFrame, COMMODITIES).editBox:GetText())
+          assert.equal("20c", fieldOf(_G.GoldCapSniperFrame, ITEMS).editBox:GetText())
         end)
 
-      it("never shows a changed retail value, and saving the Forever field leaves retail's alone",
-        function()
-          -- Retail's field changed to 3g: a gold figure, never Forever's minimum (review 2026-11-07).
-          GC.db.settings.sniper.minimumProfitCopper = 30000
-          GC.db.settings.sniper.foreverMinimumProfitCopper = nil
-          GC.SettingsUI.Toggle()
-          local box = fieldOf(_G.GoldCapSniperFrame, "Min profit per buy")
-          assert.equal("20c", box.editBox:GetText())
-
-          -- One save of the Forever field, even nominally, and it always wins from here on --
-          -- retail's own field is never written by this box.
-          box.editBox:SetText("5s")
-          box.editBox.scripts.OnEditFocusLost(box.editBox)
-          assert.equal(500, GC.db.settings.sniper.foreverMinimumProfitCopper)
-          assert.equal(30000, GC.db.settings.sniper.minimumProfitCopper)
-        end)
-
-      it("takes the amount as the game says money, and shows it back that way", function()
+      it("each saves its own key, and neither moves the other nor retail's", function()
+        GC.db.settings.sniper.minimumProfitCopper = 30000
         GC.SettingsUI.Toggle()
-        local box = fieldOf(_G.GoldCapSniperFrame, "Min profit per buy")
-        local eb = box.editBox
-        for _, case in ipairs({ { "45s", 4500, "45s" }, { "1g", 10000, "1g" }, { "1g 50s", 15000, "1g 50s" },
-            { "4s50c", 450, "4s 50c" }, { "2", 20000, "2g" }, { "0", 0, "0c" } }) do
-          eb:SetText(case[1])
-          eb.scripts.OnEditFocusLost(eb)
-          assert.equal(case[2], GC.db.settings.sniper.foreverMinimumProfitCopper, case[1])
-          assert.equal(case[3], eb:GetText(), case[1])
-        end
-        -- What it cannot read leaves the saved amount, and shows it again.
-        eb:SetText("lots")
-        eb.scripts.OnEditFocusLost(eb)
-        assert.equal(0, GC.db.settings.sniper.foreverMinimumProfitCopper)
-        assert.equal("0c", eb:GetText())
+        local items = fieldOf(_G.GoldCapSniperFrame, ITEMS)
+        items.editBox:SetText("40s")
+        items.editBox.scripts.OnEditFocusLost(items.editBox)
+        assert.equal(4000, GC.db.settings.sniper.foreverMinimumProfitCopper)
+        assert.is_nil(GC.db.settings.sniper.foreverCommodityMinimumProfitCopper)
+        assert.equal("20c", fieldOf(_G.GoldCapSniperFrame, COMMODITIES).editBox:GetText())
+        local commodities = fieldOf(_G.GoldCapSniperFrame, COMMODITIES)
+        commodities.editBox:SetText("5c")
+        commodities.editBox.scripts.OnEditFocusLost(commodities.editBox)
+        assert.equal(5, GC.db.settings.sniper.foreverCommodityMinimumProfitCopper)
+        assert.equal(4000, GC.db.settings.sniper.foreverMinimumProfitCopper)
+        assert.equal(30000, GC.db.settings.sniper.minimumProfitCopper)
       end)
 
-      it("a card DEFAULTS click un-sets the override rather than hard-resetting to the built-in 20c",
+      it("each takes the amount as the game says money, and shows it back that way", function()
+        GC.SettingsUI.Toggle()
+        for label, key in pairs({ [COMMODITIES] = "foreverCommodityMinimumProfitCopper",
+            [ITEMS] = "foreverMinimumProfitCopper" }) do
+          local eb = fieldOf(_G.GoldCapSniperFrame, label).editBox
+          for _, case in ipairs({ { "45s", 4500, "45s" }, { "1g", 10000, "1g" }, { "1g 50s", 15000, "1g 50s" },
+              { "4s50c", 450, "4s 50c" }, { "2", 20000, "2g" }, { "0", 0, "0c" } }) do
+            eb:SetText(case[1])
+            eb.scripts.OnEditFocusLost(eb)
+            assert.equal(case[2], GC.db.settings.sniper[key], case[1])
+            assert.equal(case[3], eb:GetText(), case[1])
+          end
+          -- What it cannot read leaves the saved amount, and shows it again.
+          eb:SetText("lots")
+          eb.scripts.OnEditFocusLost(eb)
+          assert.equal(0, GC.db.settings.sniper[key])
+          assert.equal("0c", eb:GetText())
+        end
+      end)
+
+      it("name their own DEALS tab in their explanations", function()
+        GC.SettingsUI.Toggle()
+        local function hover(label)
+          local lines = {}
+          _G.GameTooltip = setmetatable({ AddLine = function(_, text) lines[#lines + 1] = text end },
+            { __index = function() return function() end end })
+          local box = fieldOf(_G.GoldCapSniperFrame, label)
+          box.scripts.OnEnter(box)
+          return lines
+        end
+        local c = hover(COMMODITIES)
+        assert.equal(COMMODITIES, c[1])
+        assert.truthy(c[2]:find("On COMMODITIES, skip a buy unless the whole buy", 1, true))
+        assert.equal("Default: " .. GC.Util.CoinText(20), c[3])
+        local i = hover(ITEMS)
+        assert.truthy(i[2]:find("On ITEMS, skip an item unless the one piece", 1, true))
+        assert.equal("Default: " .. GC.Util.CoinText(20), i[3])
+      end)
+
+      it("a card DEFAULTS click un-sets both overrides rather than hard-resetting to the built-in 20c",
         function()
           GC.db.settings.sniper.minimumProfitCopper = 30000 -- retail's own, never Forever's
           GC.db.settings.sniper.foreverMinimumProfitCopper = 777
+          GC.db.settings.sniper.foreverCommodityMinimumProfitCopper = 5
           GC.SettingsUI.Toggle()
 
           local whatCounts = cardByTitle(_G.GoldCapSniperFrame, "WHAT COUNTS AS A DEAL")
@@ -571,9 +598,30 @@ describe("Settings controls", function()
           resetBtn.scripts.OnClick(resetBtn)
 
           assert.is_nil(GC.db.settings.sniper.foreverMinimumProfitCopper)
-          local box = fieldOf(_G.GoldCapSniperFrame, "Min profit per buy")
-          assert.equal("20c", box.editBox:GetText()) -- the built-in 20c, not retail's 3g
+          assert.is_nil(GC.db.settings.sniper.foreverCommodityMinimumProfitCopper)
+          assert.equal("20c", fieldOf(_G.GoldCapSniperFrame, ITEMS).editBox:GetText())
+          assert.equal("20c", fieldOf(_G.GoldCapSniperFrame, COMMODITIES).editBox:GetText())
         end)
+
+      -- One row more than before on the left; the right column (POSTING, AUTOMATION & ALERTS,
+      -- DISPLAY) stays the taller, so the scroll content, and the window the owner keeps at about
+      -- 830 px, is no taller for it.
+      it("leave the left column shorter than the right at the narrowest card", function()
+        GC.SettingsUI.Toggle()
+        local function columnHeight(titles)
+          local h = 0
+          for i, title in ipairs(titles) do
+            local card = cardByTitle(_G.GoldCapSniperFrame, title)
+            card.width = 256
+            card.scripts.OnSizeChanged(card, 256, card.height)
+            h = h + card.height + (i > 1 and 12 or 0)
+          end
+          return h
+        end
+        local left = columnHeight({ "WHAT COUNTS AS A DEAL", "TOOLTIPS" })
+        local right = columnHeight({ "POSTING", "AUTOMATION & ALERTS", "DISPLAY" })
+        assert.is_true(left < right, ("left %s, right %s"):format(left, right))
+      end)
     end)
   end)
 
@@ -641,6 +689,23 @@ describe("Settings controls", function()
     assert.is_not_nil(fieldOf(brakes, "Dump-trend cap %"))
     assert.is_not_nil(fieldOf(brakes, "Spike-trend threshold %"))
     assert.is_not_nil(fieldOf(brakes, "Wall absorb window (hours)"))
+  end)
+
+  -- 0.43.0 split WoW: Forever's minimum profit a board; retail keeps its one gold row and its key.
+  it("retail keeps one Min profit per buy (gold) row, on minimumProfitCopper, and no Forever row", function()
+    GC.SettingsUI.Toggle()
+    local labels = {}
+    walk(_G.GoldCapSniperFrame, function(node)
+      if node.kind == "FontString" and node.textValue then labels[node.textValue] = true end
+    end)
+    assert.is_nil(labels["COMMODITIES: min profit per buy"])
+    assert.is_nil(labels["ITEMS: min profit per item"])
+    local eb = fieldOf(_G.GoldCapSniperFrame, "Min profit per buy (gold)").editBox
+    eb:SetText("7")
+    eb.scripts.OnEditFocusLost(eb)
+    assert.equal(70000, GC.db.settings.sniper.minimumProfitCopper)
+    assert.is_nil(GC.db.settings.sniper.foreverMinimumProfitCopper)
+    assert.is_nil(GC.db.settings.sniper.foreverCommodityMinimumProfitCopper)
   end)
 
   -- Task S: retail's own panel is pinned byte-identical in behaviour -- every row this file

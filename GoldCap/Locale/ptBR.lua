@@ -347,7 +347,15 @@ GC.Locales.ptBR = {
   ["Max units per buy"] = "Máx. de unidades por compra",
   ["Max wallet per buy %"] = "Máx. do seu ouro por compra %",
   ["Min profit per buy (gold)"] = "Lucro mínimo por compra (ouro)",
-  ["Min profit per buy"] = "Lucro mínimo por compra",
+  ["%s: min profit per buy"] = "%s: lucro mínimo por compra",
+  ["%s: min profit per item"] = "%s: lucro mínimo por item",
+  ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
+    "Em %s, ignorar uma compra se a compra inteira não render pelo menos esse valor após a taxa da Casa de Leilões. Digite assim: 20c, 5s ou 1g. 0 significa sem mínimo.",
+  ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
+    "Em %s, ignorar um item se a peça não render pelo menos esse valor após a taxa da Casa de Leilões. Digite assim: 45s, 1g ou 1g 50s. 0 significa sem mínimo.",
+  ["%d found under your %s minimum profit."] = "%d achados abaixo do seu lucro mínimo de %s.",
+  ["Lower it in Settings to see them."] = "Diminua-o nas Configurações para vê-los.",
+  ["%d hidden: under your %s minimum profit"] = "%d ocultos: abaixo do seu lucro mínimo de %s",
   ["To buy"] = "A comprar",
   ["To craft"] = "A fabricar",
   ["Total: %s"] = "Total: %s",
@@ -547,8 +555,6 @@ GC.Locales.ptBR = {
   ["Settings"] = "Configurações",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Ignorar uma compra se ela não render pelo menos esse valor após a taxa da Casa de Leilões.",
-  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
-    "Ignorar uma compra se ela não render pelo menos esse valor após a taxa da Casa de Leilões. Digite assim: 45s, 1g ou 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Ignorar uma compra se o lucro não for pelo menos essa fração do que você paga.",
   ["Snapshot value"] = "Valor do snapshot",

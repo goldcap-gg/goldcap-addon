@@ -204,9 +204,12 @@ local function evaluate(position, opts)
       return "below_deposit"
     end
     -- WoW: Forever only (opts.minimumProfit): what is left after the cut, the vendor and the
-    -- deposit is under the least the player thinks a post worth.
-    if positive(opts.minimumProfit) and vendorTotal
-        and value - math.ceil(value / 20) - vendorTotal - deposit < opts.minimumProfit then
+    -- deposit is under the least the player thinks a post worth. A number, or the position's own
+    -- (a function of it: a commodity and an item each have their own minimum).
+    local minimum = opts.minimumProfit
+    if type(minimum) == "function" then minimum = minimum(position) end
+    if positive(minimum) and vendorTotal
+        and value - math.ceil(value / 20) - vendorTotal - deposit < minimum then
       return "low_profit"
     end
   end

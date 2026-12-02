@@ -396,10 +396,14 @@ function GC.Sell.OnForever()
   return GC.ForeverScan ~= nil and type(GC.ForeverScan.Enabled) == "function" and GC.ForeverScan.Enabled() == true
 end
 
--- WoW: Forever: the least a post must earn, after the cut, the vendor and the deposit, to go up
--- (the Deals board's minimum profit).
-function GC.Sell.MinimumProfit()
-  return GC.ForeverDeals.MinimumProfit(GC.db and GC.db.settings and GC.db.settings.sniper)
+-- WoW: Forever: the least a post of the position (`positionKey`) must earn, after the cut, the
+-- vendor and the deposit, to go up: the minimum of the DEALS board it was bought from. A
+-- commodity's ("commodity:<id>", GC.SellPositions.IsCommodity) is COMMODITIES', an item's is
+-- ITEMS'; a position not known to be either takes COMMODITIES', as a Deals row does.
+function GC.Sell.MinimumProfit(positionKey)
+  local item = type(positionKey) == "string" and positionKey ~= "" and positionKey:find("commodity:", 1, true) ~= 1
+  return GC.ForeverDeals.MinimumProfit(GC.db and GC.db.settings and GC.db.settings.sniper,
+    item and "items" or "commodities")
 end
 
 -- Retail's vendor price for one of an item: C_Item.GetItemInfo's 11th answer, the same figure the
@@ -444,7 +448,7 @@ function GC.Sell._QueueOpts()
   if GC.Sell.OnForever() then
     opts.durationFor = function(p) return (GC.Sell.PostDurationFor(p)) end
     opts.unitFor = function(p) return (effectivePostUnit(p)) end
-    opts.minimumProfit = GC.ForeverDeals and GC.Sell.MinimumProfit() or nil
+    opts.minimumProfit = GC.ForeverDeals and function(p) return GC.Sell.MinimumProfit(p.positionKey) end or nil
     opts.returnHold = GC.ForeverPace and GC.ForeverPace.RETURN_HOLD
   end
   return opts

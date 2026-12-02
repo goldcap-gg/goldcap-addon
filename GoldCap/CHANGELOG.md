@@ -6,6 +6,13 @@
   GoldCap checks the lot; click BUY and it is bought at once, and the buy window opens to show it.
   A click before the check is back, or on a lot past your limits, opens the buy window as before.
   Turn it off with "Buy from the list in one click" in the settings.
+- WoW: Forever: COMMODITIES and ITEMS each have their own minimum profit in the settings, so a
+  minimum raised for gear no longer empties COMMODITIES. COMMODITIES counts the whole buy, ITEMS
+  counts one item. Your old minimum stays on ITEMS, and COMMODITIES takes it too up to 20c. SELL
+  holds a post to the minimum of its own tab. Type the amount like 50c, 5s or 1g; a bare number
+  means gold.
+- WoW: Forever: when its minimum profit hides finds, a DEALS tab says how many and which minimum,
+  such as "14 found under your 40s minimum profit", on the empty tab or on the status line.
 
 ## 0.42.0 (2026-12-01)
 

@@ -335,7 +335,15 @@ GC.Locales.zhTW = {
   ["Max units per buy"] = "單次購買最大數量",
   ["Max wallet per buy %"] = "單次購買最大資金佔比 %",
   ["Min profit per buy (gold)"] = "單次購買最低利潤（金）",
-  ["Min profit per buy"] = "單次購買最低利潤",
+  ["%s: min profit per buy"] = "%s：每次購買最低利潤",
+  ["%s: min profit per item"] = "%s：每件最低利潤",
+  ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
+    "在 %s，扣除拍賣場手續費後整次購買的利潤低於此金額就跳過。像 20c、5s 或 1g 這樣輸入。0 表示不設最低。",
+  ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
+    "在 %s，扣除拍賣場手續費後單件利潤低於此金額就跳過該物品。像 45s、1g 或 1g 50s 這樣輸入。0 表示不設最低。",
+  ["%d found under your %s minimum profit."] = "有 %d 項低於你的最低利潤 %s。",
+  ["Lower it in Settings to see them."] = "在設定中調低它即可看到。",
+  ["%d hidden: under your %s minimum profit"] = "已隱藏 %d 項：低於你的最低利潤 %s",
   ["To buy"] = "待購買",
   ["To craft"] = "待製作",
   ["Total: %s"] = "合計：%s",
@@ -520,8 +528,6 @@ GC.Locales.zhTW = {
   ["Set cost"] = "設定成本",
   ["Settings"] = "設定",
   ["Skip a buy unless it clears at least this much after the AH cut."] = "扣除拍賣場手續費後，若達不到這個金額就跳過這筆購買。",
-  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
-    "扣除拍賣場手續費後，若達不到這個金額就跳過這筆購買。 按 45s、1g 或 1g 50s 這樣輸入。",
   ["Skip a buy unless the profit is at least this share of what you pay."] = "若利潤達不到你支付金額的這個比例，就跳過這筆購買。",
   ["Snapshot value"] = "快照價值",
   ["Sold per day"] = "日銷量",

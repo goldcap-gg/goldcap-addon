@@ -206,11 +206,14 @@ GC.DEFAULTS = {
       -- followed group and a pin are kept whatever the quality. SETTINGS -> WHAT COUNTS AS A DEAL.
       lowestQuality = 1,
       minimumProfitCopper = 50000,
-      -- foreverMinimumProfitCopper: undeclared here on purpose (Task S, UI/SettingsFrame.lua's
-      -- own Forever "Min profit per buy" row, Core/ForeverDeals.lua's MinimumProfit). ApplyDefaults
-      -- must never stamp this into an existing save: ABSENT is what makes the field's own
-      -- DEFAULTS button un-set the override, back to MinimumProfit's built-in 20c.
+      -- foreverMinimumProfitCopper (ITEMS, per item) and foreverCommodityMinimumProfitCopper
+      -- (COMMODITIES, per buy): undeclared here on purpose (Task S, UI/SettingsFrame.lua's own
+      -- Forever min-profit rows, Core/ForeverDeals.lua's MinimumProfit). ApplyDefaults must never
+      -- stamp either into an existing save: ABSENT is what makes the card's DEFAULTS button un-set
+      -- the override, back to MinimumProfit's built-in 20c.
       profitFloorVersion = 1,
+      -- Stamped here for a fresh database; migrateForeverMinimumSplit stamps it for an existing one.
+      foreverMinimumSplitVersion = 1,
       -- Same reason as profitFloorVersion above: stamped here so ApplyDefaults versions a
       -- FRESH database immediately, before migrateSniperWindowWidth ever runs on it -- without
       -- this a brand-new save had no version at all, so the very first resize the player made
@@ -408,6 +411,26 @@ local function migrateSniperProfitFloor(db)
   sniper.profitFloorVersion = 1
 end
 
+-- WoW: Forever's one minimum profit became one a board (0.43.0): the old key stays ITEMS', and
+-- COMMODITIES gets its own, once. One minimum for both made 40s for gear empty COMMODITIES (two
+-- players and the owner, 2026-12-01), so COMMODITIES takes the old minimum up to the built-in 20c
+-- and no higher: a player who lowered it keeps that for both. Written here once, never worked out
+-- from ITEMS' on reading, which would move one field whenever the other was edited. A save with
+-- no old minimum keeps both unset (the built-in 20c). ApplyDefaults stamps the version for a new
+-- database, so this never runs on one.
+-- Core/ForeverDeals.lua loads before this file in both TOCs: its reading of a minimum, its 20c.
+local function migrateForeverMinimumSplit(db)
+  local settings = type(db) == "table" and db.settings or nil
+  local sniper = type(settings) == "table" and settings.sniper or nil
+  local D = GC.ForeverDeals
+  if not D or type(sniper) ~= "table" or sniper.foreverMinimumSplitVersion ~= nil then return end
+  local old = D.ValidMinimum(sniper.foreverMinimumProfitCopper)
+  if old and sniper.foreverCommodityMinimumProfitCopper == nil then
+    sniper.foreverCommodityMinimumProfitCopper = math.min(old, D.C.MIN_PROFIT_COPPER)
+  end
+  sniper.foreverMinimumSplitVersion = 1
+end
+
 -- The tier floors below were sized for a lot of up to 200 units, because that is what discovery
 -- used to propose. Discovery now proposes what SniperDecision.DemandCap would approve, which is
 -- usually single digits, so a floor of 500g per lot became unreachable for everything but
@@ -557,6 +580,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
       damagedAcquisitions = GoldCapDB.acquisitions
     end
     migrateSniperProfitFloor(GoldCapDB)
+    migrateForeverMinimumSplit(GoldCapDB)
     migrateSniperTierProfit(GoldCapDB)
     migrateSniperDumpTrend(GoldCapDB)
     migrateSniperDemandShare(GoldCapDB)

@@ -552,10 +552,46 @@ describe("PostQueue", function()
       helper.loadModule("Core/ForeverDeals.lua", view)
       helper.loadSell(view)
       view.db = { settings = { sniper = {} } }
-      assert.equal(20, view.Sell.MinimumProfit())
+      assert.equal(20, view.Sell.MinimumProfit("commodity:2589"))
       assert.equal("Earns under 20|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t",
-        view.SellUI.fmt.skipText("low_profit")) -- "20c" in the Sell view's coins
-      assert.equal("Keeps coming back", view.SellUI.fmt.skipText("keeps_returning"))
+        view.SellUI.fmt.skipText({ reason = "low_profit", positionKey = "commodity:2589" })) -- "20c" in the Sell view's coins
+      assert.equal("Keeps coming back", view.SellUI.fmt.skipText({ reason = "keeps_returning" }))
+    end)
+
+    -- A commodity is held to COMMODITIES' minimum, an item to ITEMS', in the queue and in the words.
+    it("holds each position to its own board's minimum, and names that minimum", function()
+      local view = { Sell = {} }
+      helper.loadModule("Core/QuoteCache.lua", view)
+      helper.loadModule("Core/ForeverDeals.lua", view)
+      helper.loadSell(view)
+      view.db = { settings = { sniper = {
+        foreverCommodityMinimumProfitCopper = 20, foreverMinimumProfitCopper = 4000 } } }
+      assert.equal(20, view.Sell.MinimumProfit("commodity:2589"))
+      assert.equal(4000, view.Sell.MinimumProfit("item:2589:0:0:0"))
+      -- Not known to be either: COMMODITIES', as a Deals row.
+      assert.equal(20, view.Sell.MinimumProfit(nil))
+      local quotes = {}
+      setQuote(quotes, 2672, 30, 10)
+      setQuote(quotes, 4306, 3000, 10)
+      local positions = build({ bagStock = { stock("commodity:2672", 2672, "Stringy Wolf Meat", 2),
+        stock("item:4306:0:0:0", 4306, "Silk Cloth", 1) }, quotes = quotes })
+      -- Each post earns exactly 10s after the cut and its deposit: over 20c, under 40s.
+      local opts = { minimumProfit = function(p) return view.Sell.MinimumProfit(p.positionKey) end,
+        depositFor = function(p, qty)
+          local value = p.postRecommendation.unit * qty
+          return value - math.ceil(value / 20) - 1000
+        end }
+      local entries, skipped = GC.PostQueue.Build(positions, opts)
+      assert.is_not_nil(findEntry(entries, "commodity:2672"))
+      local held = findSkip(skipped, "item:4306:0:0:0")
+      assert.equal("low_profit", held.reason)
+      assert.equal("Earns under 40|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t",
+        view.SellUI.fmt.skipText(held))
+      -- The queue the Sell tab builds asks the same, position by position.
+      view.ForeverScan = { Enabled = function() return true end }
+      local minimum = view.Sell._QueueOpts().minimumProfit
+      assert.equal(20, minimum({ positionKey = "commodity:2672" }))
+      assert.equal(4000, minimum({ positionKey = "item:4306:0:0:0" }))
     end)
   end)
 

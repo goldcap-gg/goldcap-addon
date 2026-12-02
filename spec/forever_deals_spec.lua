@@ -643,21 +643,37 @@ describe("ForeverDeals", function()
   end)
 
   describe("MinimumProfit", function()
-    it("is 20c unless the player set the Forever field; retail's own field never applies", function()
-      assert.equal(20, D.MinimumProfit({ minimumProfitCopper = 50000 }))
-      assert.equal(20, D.MinimumProfit({}))
-      assert.equal(20, D.MinimumProfit(nil))
-      -- A retail minimum the player changed is a gold figure (1g at least): never Forever's.
-      assert.equal(20, D.MinimumProfit({ minimumProfitCopper = 20000 }))
-      assert.equal(20, D.MinimumProfit({ minimumProfitCopper = 0 }))
+    it("is 20c on either board unless the player set its field; retail's own field never applies", function()
+      for _, board in ipairs({ "commodities", "items" }) do
+        assert.equal(20, D.MinimumProfit({ minimumProfitCopper = 50000 }, board))
+        assert.equal(20, D.MinimumProfit({}, board))
+        assert.equal(20, D.MinimumProfit(nil, board))
+        -- A retail minimum the player changed is a gold figure (1g at least): never Forever's.
+        assert.equal(20, D.MinimumProfit({ minimumProfitCopper = 20000 }, board))
+        assert.equal(20, D.MinimumProfit({ minimumProfitCopper = 0 }, board))
+      end
     end)
 
-    it("takes foreverMinimumProfitCopper once it holds a number", function()
-      assert.equal(500, D.MinimumProfit({ foreverMinimumProfitCopper = 500, minimumProfitCopper = 30000 }))
-      assert.equal(0, D.MinimumProfit({ foreverMinimumProfitCopper = 0, minimumProfitCopper = 30000 }))
-      assert.equal(12, D.MinimumProfit({ foreverMinimumProfitCopper = 12.7 }))
-      assert.equal(20, D.MinimumProfit({ foreverMinimumProfitCopper = -5, minimumProfitCopper = 30000 }))
-      assert.equal(20, D.MinimumProfit({ foreverMinimumProfitCopper = 0 / 0 }))
+    it("takes foreverMinimumProfitCopper for ITEMS once it holds a number, never for COMMODITIES", function()
+      assert.equal(500, D.MinimumProfit({ foreverMinimumProfitCopper = 500, minimumProfitCopper = 30000 }, "items"))
+      assert.equal(0, D.MinimumProfit({ foreverMinimumProfitCopper = 0, minimumProfitCopper = 30000 }, "items"))
+      assert.equal(12, D.MinimumProfit({ foreverMinimumProfitCopper = 12.7 }, "items"))
+      assert.equal(20, D.MinimumProfit({ foreverMinimumProfitCopper = -5, minimumProfitCopper = 30000 }, "items"))
+      assert.equal(20, D.MinimumProfit({ foreverMinimumProfitCopper = 0 / 0 }, "items"))
+      assert.equal(20, D.MinimumProfit({ foreverMinimumProfitCopper = 4000 }, "commodities"))
+    end)
+
+    it("takes foreverCommodityMinimumProfitCopper for COMMODITIES, never for ITEMS", function()
+      local settings = { foreverCommodityMinimumProfitCopper = 7, foreverMinimumProfitCopper = 4000 }
+      assert.equal(7, D.MinimumProfit(settings, "commodities"))
+      assert.equal(4000, D.MinimumProfit(settings, "items"))
+      assert.equal(0, D.MinimumProfit({ foreverCommodityMinimumProfitCopper = 0 }, "commodities"))
+      assert.equal(20, D.MinimumProfit({ foreverCommodityMinimumProfitCopper = -1 }, "commodities"))
+    end)
+
+    it("refuses a call that names no board, rather than hand it either board's minimum", function()
+      assert.has_error(function() D.MinimumProfit({}) end)
+      assert.has_error(function() D.MinimumProfit({}, "deals") end)
     end)
   end)
 

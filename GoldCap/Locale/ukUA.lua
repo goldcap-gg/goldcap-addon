@@ -342,7 +342,15 @@ GC.Locales.ukUA = {
   ["Max units per buy"] = "Макс. штук за одну купівлю",
   ["Max wallet per buy %"] = "Макс. частка гаманця на купівлю %",
   ["Min profit per buy (gold)"] = "Мінімальний прибуток з купівлі (золото)",
-  ["Min profit per buy"] = "Мінімальний прибуток з купівлі",
+  ["%s: min profit per buy"] = "%s: мін. прибуток з купівлі",
+  ["%s: min profit per item"] = "%s: мін. прибуток з предмета",
+  ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
+    "На вкладці %s пропускати купівлю, якщо вся купівля після комісії аукціону дає менше цієї суми. Вводьте так: 20c, 5s або 1g. 0 означає без мінімуму.",
+  ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
+    "На вкладці %s пропускати предмет, якщо одна штука після комісії аукціону дає менше цієї суми. Вводьте так: 45s, 1g або 1g 50s. 0 означає без мінімуму.",
+  ["%d found under your %s minimum profit."] = "Знахідок: %d, усі нижче вашого мінімуму прибутку %s.",
+  ["Lower it in Settings to see them."] = "Знизьте його в налаштуваннях, щоб їх побачити.",
+  ["%d hidden: under your %s minimum profit"] = "%d приховано: нижче вашого мінімуму прибутку %s",
   ["To buy"] = "До купівлі",
   ["To craft"] = "Крафт",
   ["Unknown stat %s. Use one of: %s"] = "Невідома характеристика %s. Використайте одну з: %s",
@@ -544,8 +552,6 @@ GC.Locales.ukUA = {
   ["Settings"] = "Налаштування",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Пропустити купівлю, якщо після комісії аукціону вона дає менше цієї суми.",
-  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
-    "Пропустити купівлю, якщо після комісії аукціону вона дає менше цієї суми. Вводьте так: 45s, 1g або 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Пропустити купівлю, якщо прибуток менший за цю частку від сплаченого.",
   ["Snapshot value"] = "Значення зі знімка",

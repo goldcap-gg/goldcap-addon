@@ -348,7 +348,15 @@ GC.Locales.itIT = {
   ["Max units per buy"] = "Max. unità per acquisto",
   ["Max wallet per buy %"] = "Max. del tuo oro per acquisto %",
   ["Min profit per buy (gold)"] = "Profitto min. per acquisto (oro)",
-  ["Min profit per buy"] = "Profitto min. per acquisto",
+  ["%s: min profit per buy"] = "%s: profitto min. per acquisto",
+  ["%s: min profit per item"] = "%s: profitto min. per oggetto",
+  ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
+    "Su %s, salta un acquisto se l'acquisto intero non frutta almeno questa cifra dopo la commissione della CA. Scrivilo così: 20c, 5s o 1g. 0 vuol dire nessun minimo.",
+  ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
+    "Su %s, salta un oggetto se il singolo pezzo non frutta almeno questa cifra dopo la commissione della CA. Scrivilo così: 45s, 1g o 1g 50s. 0 vuol dire nessun minimo.",
+  ["%d found under your %s minimum profit."] = "%d trovati sotto il tuo profitto minimo di %s.",
+  ["Lower it in Settings to see them."] = "Abbassalo nelle Impostazioni per vederli.",
+  ["%d hidden: under your %s minimum profit"] = "%d nascosti: sotto il tuo profitto minimo di %s",
   ["To buy"] = "Da comprare",
   ["To craft"] = "Da creare",
   ["Total: %s"] = "Totale: %s",
@@ -549,8 +557,6 @@ GC.Locales.itIT = {
   ["Settings"] = "Impostazioni",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Salta un acquisto se non frutta almeno questa cifra dopo la commissione della CA.",
-  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
-    "Salta un acquisto se non frutta almeno questa cifra dopo la commissione della CA. Scrivilo così: 45s, 1g o 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Salta un acquisto se il profitto non è almeno questa quota di quanto paghi.",
   ["Snapshot value"] = "Valore dello snapshot",

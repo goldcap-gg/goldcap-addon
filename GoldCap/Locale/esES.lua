@@ -350,7 +350,15 @@ GC.Locales.esES = {
   ["Max units per buy"] = "Máx. de unidades por compra",
   ["Max wallet per buy %"] = "Máx. de tu oro por compra %",
   ["Min profit per buy (gold)"] = "Beneficio mínimo por compra (oro)",
-  ["Min profit per buy"] = "Beneficio mínimo por compra",
+  ["%s: min profit per buy"] = "%s: beneficio mínimo por compra",
+  ["%s: min profit per item"] = "%s: beneficio mínimo por objeto",
+  ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
+    "En %s, omitir una compra si la compra entera no deja al menos esta cantidad tras la comisión de la Casa de Subastas. Escríbelo así: 20c, 5s o 1g. 0 significa sin mínimo.",
+  ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
+    "En %s, omitir un objeto si la pieza no deja al menos esta cantidad tras la comisión de la Casa de Subastas. Escríbelo así: 45s, 1g o 1g 50s. 0 significa sin mínimo.",
+  ["%d found under your %s minimum profit."] = "%d hallazgos por debajo de tu beneficio mínimo de %s.",
+  ["Lower it in Settings to see them."] = "Bájalo en Ajustes para verlos.",
+  ["%d hidden: under your %s minimum profit"] = "%d ocultos: por debajo de tu beneficio mínimo de %s",
   ["To buy"] = "Por comprar",
   ["To craft"] = "Por fabricar",
   ["Total: %s"] = "Total: %s",
@@ -552,8 +560,6 @@ GC.Locales.esES = {
   ["Settings"] = "Ajustes",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Omitir una compra si no deja al menos esta cantidad tras la comisión de la Casa de Subastas.",
-  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
-    "Omitir una compra si no deja al menos esta cantidad tras la comisión de la Casa de Subastas. Escríbelo así: 45s, 1g o 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Omitir una compra si el beneficio no es al menos esta parte de lo que pagas.",
   ["Snapshot value"] = "Valor del snapshot",

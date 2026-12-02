@@ -178,9 +178,9 @@ describe("one quantity rule", function()
       local view = { Sell = {} }
       helper.loadModule("Core/QuoteCache.lua", view)
       helper.loadSell(view)
-      assert.equal("Enough listed", view.SellUI.fmt.skipText("enough_listed"))
-      assert.equal("would sell at a loss", view.SellUI.fmt.skipText("below_breakeven"))
-      assert.is_nil(view.SellUI.fmt.skipText("no_such_reason"))
+      assert.equal("Enough listed", view.SellUI.fmt.skipText({ reason = "enough_listed" }))
+      assert.equal("would sell at a loss", view.SellUI.fmt.skipText({ reason = "below_breakeven" }))
+      assert.is_nil(view.SellUI.fmt.skipText({ reason = "no_such_reason" }))
     end)
   end)
 

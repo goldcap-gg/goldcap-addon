@@ -401,10 +401,15 @@ UI.SKIP_TEXT = {
   low_profit = "Earns under %s",
 }
 
--- Why a queue held a position back, in the words above; nil for a reason they do not name.
-function fmt.skipText(reason)
+-- Why a queue held a position back (`skip`, a queue's skip record: its reason and positionKey), in
+-- the words above; nil for a reason they do not name. The whole record, not the reason alone:
+-- low_profit names the minimum of that position's own board.
+function fmt.skipText(skip)
+  local reason = skip and skip.reason
   local key = UI.SKIP_TEXT[reason]
-  if key and reason == "low_profit" then return GC.L[key]:format(fmt.cell(GC.Sell.MinimumProfit())) end
+  if key and reason == "low_profit" then
+    return GC.L[key]:format(fmt.cell(GC.Sell.MinimumProfit(skip.positionKey)))
+  end
   return key and GC.L[key] or nil
 end
 

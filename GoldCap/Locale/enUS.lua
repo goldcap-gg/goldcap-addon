@@ -475,7 +475,15 @@ GC.Locales.enUS = {
   ["Market reference"] = "Market reference",
   ["Max wallet per buy %"] = "Max wallet per buy %",
   ["Min profit per buy (gold)"] = "Min profit per buy (gold)",
-  ["Min profit per buy"] = "Min profit per buy",
+  ["%s: min profit per buy"] = "%s: min profit per buy",
+  ["%s: min profit per item"] = "%s: min profit per item",
+  ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
+    "On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum.",
+  ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
+    "On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum.",
+  ["%d found under your %s minimum profit."] = "%d found under your %s minimum profit.",
+  ["Lower it in Settings to see them."] = "Lower it in Settings to see them.",
+  ["%d hidden: under your %s minimum profit"] = "%d hidden: under your %s minimum profit",
   ["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."] =
     "At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger.",
   ["Min return per buy %"] = "Min return per buy %",
@@ -644,8 +652,6 @@ GC.Locales.enUS = {
   ["Settings"] = "Settings",
   ["Skip a buy unless it clears at least this much after the AH cut."] =
     "Skip a buy unless it clears at least this much after the AH cut.",
-  ["Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s."] =
-    "Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s.",
   ["Skip a buy unless the profit is at least this share of what you pay."] =
     "Skip a buy unless the profit is at least this share of what you pay.",
   ["Snapshot value"] = "Snapshot value",

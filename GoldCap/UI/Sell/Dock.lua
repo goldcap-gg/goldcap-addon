@@ -145,7 +145,7 @@ function Dock.HeldBackText(positionKey)
   for _, list in ipairs({ S.queueSkipped or {}, S.notSelling or {} }) do
     for _, skip in ipairs(list) do
       if skip.positionKey == positionKey and skip.reason then
-        return UI.fmt.skipText(skip.reason)
+        return UI.fmt.skipText(skip)
       end
     end
   end
@@ -561,7 +561,7 @@ function Dock.HeldBackHint()
   local facts = { GC.L["Held back from the queue"] }
   for _, skip in ipairs(S.queueSkipped) do
     facts[#facts + 1] = ("%s: %s"):format(skip.itemName or GC.L["Item"],
-      UI.fmt.skipText(skip.reason) or GC.L["not ready to post"])
+      UI.fmt.skipText(skip) or GC.L["not ready to post"])
   end
   return table.concat(facts, " · ")
 end
@@ -899,7 +899,7 @@ function Dock.Build(f)
     else
       for _, skip in ipairs(S.cancelSkipped) do
         GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(("%s: %s"):format(skip.itemName or GC.L["Item"],
-          UI.fmt.skipText(skip.reason) or GC.L["not ready to cancel"]))), GC.Kit.Tokens.blizzard.tipBody[1], GC.Kit.Tokens.blizzard.tipBody[2], GC.Kit.Tokens.blizzard.tipBody[3], true)
+          UI.fmt.skipText(skip) or GC.L["not ready to cancel"]))), GC.Kit.Tokens.blizzard.tipBody[1], GC.Kit.Tokens.blizzard.tipBody[2], GC.Kit.Tokens.blizzard.tipBody[3], true)
       end
     end
     GameTooltip:Show()

@@ -214,9 +214,10 @@ describe("locale layer", function()
       "sure profit: a vendor pays %s each",
       "resale at your scan's AH value, %s each, after the 5%% cut and deposit; speed unknown",
       "Checked against the live auction house a moment ago.",
-      -- Task S: the settings panel's own Forever min-profit row and its vendor-wallet note.
-      "Min profit per buy",
-      "Skip a buy unless it clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s.",
+      -- Task S: the settings panel's own Forever min-profit rows (one a board since 0.43.0) and its
+      -- vendor-wallet note.
+      "%s: min profit per buy",
+      "%s: min profit per item",
       "At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger.",
     }
     for _, code in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "itIT", "koKR", "ptBR", "ruRU",
@@ -730,6 +731,35 @@ describe("locale layer", function()
         assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
         assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)
       end
+    end
+  end)
+
+  -- 0.43.0: WoW: Forever's minimum profit, one a DEALS board, and how many items it keeps off.
+  it("carries the 0.43.0 minimum profit keys in all twelve languages, none cut short and none with a dash", function()
+    local keys = {
+      "%s: min profit per buy",
+      "%s: min profit per item",
+      "On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum.",
+      "On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum.",
+      "%d found under your %s minimum profit.",
+      "Lower it in Settings to see them.",
+      "%d hidden: under your %s minimum profit",
+    }
+    for _, code in ipairs(helper.localeCodes()) do
+      local loc = helper.loadModule("Locale/Core.lua")
+      helper.loadModule("Locale/" .. code .. ".lua", loc)
+      local strings = loc.Locales[code]
+      for _, key in ipairs(keys) do
+        local text = strings[key]
+        assert.is_string(text, code .. " lacks: " .. key)
+        assert.is_true(#text > 0, code .. " is empty: " .. key)
+        if code ~= "enUS" then assert.are_not.equal(key, text, code .. " is English: " .. key) end
+        assert.is_nil(text:find("\226\128\166", 1, true), code .. " cuts short: " .. key)
+        assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
+        assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)
+      end
+      -- The one-row field it replaced is gone from every language.
+      assert.is_nil(strings["Min profit per buy"], code)
     end
   end)
 

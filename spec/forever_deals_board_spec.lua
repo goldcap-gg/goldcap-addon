@@ -233,6 +233,73 @@ describe("WoW: Forever", function()
     assert.is_truthy(api.GC.Sniper._ForeverReadout():find("deals |cfff7cf5a1|r · items 6900", 1, true))
   end)
 
+  -- ClickUp 1an60e0029v (2026-12-01): 40s for gear left COMMODITIES empty with not a word why. The
+  -- board says how many items its own minimum keeps off, and what that minimum is.
+  describe("the items under the board's minimum profit", function()
+    local function underMinimum(api, rows, counts)
+      forever(api, rows, { at = 1, items = {} })
+      api.GC.ForeverScan.Running = function() return false end
+      api.GC.ForeverDeals.UnderMinimum = function(board) return counts[board][1], counts[board][2] end
+      api.GC.Game = { IsForever = function() return true end, Passport = function() return {} end }
+    end
+
+    it("an empty tab says how many and under which minimum, in place of 'no deals'", function()
+      local api = loadSniper()
+      underMinimum(api, {}, { commodities = { 14, 4000 }, items = { 0, 20 } })
+      api.GC.Sniper._UpdateEmptyState(0)
+      -- In the game's coins (GC.Util.FormatMoney): "40" and the silver coin, a stub's "4000c" here.
+      assert.is_truthy(api.emptyText:find("14 found under your 4000c minimum profit.", 1, true))
+      assert.is_truthy(api.emptyText:find("Lower it in Settings to see them.", 1, true))
+      assert.is_nil(api.emptyText:find("No deals in your last scan.", 1, true))
+      -- ITEMS' minimum keeps nothing off: the usual words.
+      api.GC.Sniper._SetBoard("items")
+      api.GC.Sniper._UpdateEmptyState(0)
+      assert.is_truthy(api.emptyText:find("No deals in your last scan.", 1, true))
+      assert.is_nil(api.emptyText:find("minimum profit", 1, true))
+    end)
+
+    it("a tab with rows says it on the status line once, again only when the count, the minimum or the tab changes",
+      function()
+        local api = loadSniper()
+        local counts = { commodities = { 3, 4000 }, items = { 2, 20 } }
+        underMinimum(api, { foreverRow(2589, "commodities") }, counts)
+        api.GC.Sniper.OnForeverFold()
+        assert.equal("3 hidden: under your 4000c minimum profit", api.status)
+        api.status = "checking live price..."
+        api.GC.Sniper.OnForeverFold(true)              -- the clock's rebuild, nothing moved
+        assert.equal("checking live price...", api.status)
+        counts.commodities = { 3, 2000 }               -- the minimum changed in SETTINGS
+        api.GC.Sniper.OnForeverFold(true)
+        assert.equal("3 hidden: under your 2000c minimum profit", api.status)
+        api.GC.Sniper._SetBoard("items")
+        assert.equal("2 hidden: under your 20c minimum profit", api.status)
+      end)
+
+    it("says nothing over a running full scan, nor when the minimum keeps nothing off", function()
+      local api = loadSniper()
+      local counts = { commodities = { 0, 20 }, items = { 0, 20 } }
+      underMinimum(api, { foreverRow(2589, "commodities") }, counts)
+      api.GC.Sniper.OnForeverFold()
+      assert.is_nil(api.status:find("minimum profit", 1, true))
+      local running = true
+      api.GC.ForeverScan.Running = function() return running end
+      counts.commodities = { 5, 4000 }
+      api.GC.Sniper.OnForeverFold()
+      assert.is_nil(api.status:find("minimum profit", 1, true))
+      running = false
+      api.GC.Sniper.OnForeverFold()
+      assert.equal("5 hidden: under your 4000c minimum profit", api.status)
+    end)
+
+    it("says nothing on retail", function()
+      local api = loadSniper()
+      api.GC.ForeverScan = { Enabled = function() return false end }
+      api.GC.ForeverDeals = { UnderMinimum = function() error("read on retail") end }
+      api.GC.Sniper._NoteUnderMinimum()
+      assert.is_nil(api.GC.Sniper._UnderMinimum("%d %s"))
+    end)
+  end)
+
   -- Owner, WoW: Forever 2026-11-06: the readout said "deals 0 · items 615 · filtered 615" over a
   -- board full of rows. It counts the board's own rows there, and the items the scan saw.
   it("reads the board's own rows and the scan's items on Forever, and nothing on retail", function()

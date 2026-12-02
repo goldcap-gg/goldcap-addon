@@ -177,6 +177,62 @@ describe("Ledger event wiring", function()
     assert.equal(1, _G.GoldCapDB.settings.sniper.profitFloorVersion)
   end)
 
+  -- WoW: Forever, 0.43.0: the one minimum profit became one a board. The old key stays ITEMS', and
+  -- COMMODITIES takes it up to the built-in 20c, once (Core/Init.lua's migrateForeverMinimumSplit).
+  describe("splitting Forever's minimum profit", function()
+    local function load(sniper)
+      _G.GoldCapDB = { settings = { sniper = sniper } }
+      onEvent(nil, "ADDON_LOADED", "GoldCap")
+      return _G.GoldCapDB.settings.sniper
+    end
+
+    it("keeps 40s for ITEMS and gives COMMODITIES the built-in 20c", function()
+      local s = load({ foreverMinimumProfitCopper = 4000 })
+      assert.equal(4000, s.foreverMinimumProfitCopper)
+      assert.equal(20, s.foreverCommodityMinimumProfitCopper)
+      assert.equal(GC.ForeverDeals.C.MIN_PROFIT_COPPER, s.foreverCommodityMinimumProfitCopper)
+      assert.equal(1, s.foreverMinimumSplitVersion)
+    end)
+
+    it("keeps a minimum lowered under 20c for both", function()
+      local s = load({ foreverMinimumProfitCopper = 10 })
+      assert.equal(10, s.foreverMinimumProfitCopper)
+      assert.equal(10, s.foreverCommodityMinimumProfitCopper)
+      s = load({ foreverMinimumProfitCopper = 0 })
+      assert.equal(0, s.foreverCommodityMinimumProfitCopper)
+    end)
+
+    it("leaves both unset where none was set: the built-in 20c each", function()
+      local s = load({ minimumProfitCopper = 30000 })
+      assert.is_nil(s.foreverMinimumProfitCopper)
+      assert.is_nil(s.foreverCommodityMinimumProfitCopper)
+      assert.equal(1, s.foreverMinimumSplitVersion)
+      assert.equal(30000, s.minimumProfitCopper)        -- retail's own, untouched
+    end)
+
+    it("runs once: a second load, or a COMMODITIES minimum already there, changes nothing", function()
+      local s = load({ foreverMinimumProfitCopper = 4000 })
+      s.foreverCommodityMinimumProfitCopper = 300       -- the player's own, typed since
+      s.foreverMinimumProfitCopper = 5               -- lowered since
+      onEvent(nil, "ADDON_LOADED", "GoldCap")
+      assert.equal(300, _G.GoldCapDB.settings.sniper.foreverCommodityMinimumProfitCopper)
+      s = load({ foreverMinimumProfitCopper = 4000, foreverCommodityMinimumProfitCopper = 900 })
+      assert.equal(900, s.foreverCommodityMinimumProfitCopper)
+    end)
+
+    it("never migrates a new save, which is stamped at once, and never puts either minimum in DEFAULTS", function()
+      _G.GoldCapDB = {}
+      onEvent(nil, "ADDON_LOADED", "GoldCap")
+      local s = _G.GoldCapDB.settings.sniper
+      assert.equal(1, s.foreverMinimumSplitVersion)
+      s.foreverMinimumProfitCopper = 4000
+      onEvent(nil, "ADDON_LOADED", "GoldCap")
+      assert.is_nil(_G.GoldCapDB.settings.sniper.foreverCommodityMinimumProfitCopper)
+      assert.is_nil(GC.DEFAULTS.settings.sniper.foreverMinimumProfitCopper)
+      assert.is_nil(GC.DEFAULTS.settings.sniper.foreverCommodityMinimumProfitCopper)
+    end)
+  end)
+
   -- The tier floors were sized for a lot of up to 200 units. Discovery now proposes what
   -- SniperDecision.DemandCap would approve, usually single digits, so 500g per lot became
   -- unreachable and the board would have gone uniformly WATCH -- see migrateSniperTierProfit.
