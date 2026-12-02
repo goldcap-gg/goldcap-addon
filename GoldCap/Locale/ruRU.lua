@@ -345,6 +345,7 @@ GC.Locales.ruRU = {
   ["%d found under your %s minimum profit."] = "Находок: %d, все ниже вашего минимума прибыли %s.",
   ["Lower it in Settings to see them."] = "Понизьте его в настройках, чтобы их увидеть.",
   ["%d hidden: under your %s minimum profit"] = "%d скрыто: ниже вашего минимума прибыли %s",
+  ["Type it with a unit: 50c, 5s or 1g"] = "Введите с единицей: 50c, 5s или 1g",
   ["To buy"] = "К покупке",
   ["To craft"] = "Крафт",
   ["Unknown stat %s. Use one of: %s"] = "Неизвестная характеристика %s. Используйте одну из: %s",

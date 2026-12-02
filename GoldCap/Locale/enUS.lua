@@ -484,6 +484,7 @@ GC.Locales.enUS = {
   ["%d found under your %s minimum profit."] = "%d found under your %s minimum profit.",
   ["Lower it in Settings to see them."] = "Lower it in Settings to see them.",
   ["%d hidden: under your %s minimum profit"] = "%d hidden: under your %s minimum profit",
+  ["Type it with a unit: 50c, 5s or 1g"] = "Type it with a unit: 50c, 5s or 1g",
   ["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."] =
     "At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger.",
   ["Min return per buy %"] = "Min return per buy %",

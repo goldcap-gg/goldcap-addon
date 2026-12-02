@@ -170,6 +170,17 @@ describe("Forever's minimum profit, one a board", function()
       assert.equal(1, (D.UnderMinimum("items")))
     end)
 
+    it("stops counting an item whose settled round finds nothing under the minimum", function()
+      saved.items = {}
+      D.Rows(clock)
+      assert.is_nil(D.LiveBest(3021, { { unit = 2200, qty = 1, vendor = 2426 } }, clock))
+      assert.equal(1, (D.UnderMinimum("items")))
+      -- The next round sees the item at or over what a vendor pays: no row, and nothing under.
+      assert.is_nil(D.LiveBest(3021, { { unit = 2500, qty = 1, vendor = 2426 } }, clock))
+      D.LiveKeep({ [3021] = true })
+      assert.equal(0, (D.UnderMinimum("items")))
+    end)
+
     it("shows a sighting the minimum turned away once the minimum comes down, and stops counting it", function()
       saved.items = {}
       D.Rows(clock)

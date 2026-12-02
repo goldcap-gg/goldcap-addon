@@ -346,6 +346,7 @@ GC.Locales.koKR = {
   ["%d found under your %s minimum profit."] = "%d개가 최소 수익 %s 미만입니다.",
   ["Lower it in Settings to see them."] = "설정에서 낮추면 볼 수 있습니다.",
   ["%d hidden: under your %s minimum profit"] = "%d개 숨김. 최소 수익 %s 미만",
+  ["Type it with a unit: 50c, 5s or 1g"] = "단위와 함께 입력하세요: 50c, 5s, 1g",
   ["To buy"] = "구매할 것",
   ["To craft"] = "제작할 것",
   ["Total: %s"] = "합계: %s",

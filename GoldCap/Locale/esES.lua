@@ -359,6 +359,7 @@ GC.Locales.esES = {
   ["%d found under your %s minimum profit."] = "%d hallazgos por debajo de tu beneficio mínimo de %s.",
   ["Lower it in Settings to see them."] = "Bájalo en Ajustes para verlos.",
   ["%d hidden: under your %s minimum profit"] = "%d ocultos: por debajo de tu beneficio mínimo de %s",
+  ["Type it with a unit: 50c, 5s or 1g"] = "Escríbelo con unidad: 50c, 5s o 1g",
   ["To buy"] = "Por comprar",
   ["To craft"] = "Por fabricar",
   ["Total: %s"] = "Total: %s",

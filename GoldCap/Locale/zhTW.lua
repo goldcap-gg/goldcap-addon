@@ -344,6 +344,7 @@ GC.Locales.zhTW = {
   ["%d found under your %s minimum profit."] = "有 %d 項低於你的最低利潤 %s。",
   ["Lower it in Settings to see them."] = "在設定中調低它即可看到。",
   ["%d hidden: under your %s minimum profit"] = "已隱藏 %d 項：低於你的最低利潤 %s",
+  ["Type it with a unit: 50c, 5s or 1g"] = "請帶單位輸入：50c、5s 或 1g",
   ["To buy"] = "待購買",
   ["To craft"] = "待製作",
   ["Total: %s"] = "合計：%s",

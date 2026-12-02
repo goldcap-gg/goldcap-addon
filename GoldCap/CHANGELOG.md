@@ -9,10 +9,10 @@
 - WoW: Forever: COMMODITIES and ITEMS each have their own minimum profit in the settings, so a
   minimum raised for gear no longer empties COMMODITIES. COMMODITIES counts the whole buy, ITEMS
   counts one item. Your old minimum stays on ITEMS, and COMMODITIES takes it too up to 20c. SELL
-  holds a post to the minimum of its own tab. Type the amount like 50c, 5s or 1g; a bare number
-  means gold.
-- WoW: Forever: when its minimum profit hides finds, a DEALS tab says how many and which minimum,
-  such as "14 found under your 40s minimum profit", on the empty tab or on the status line.
+  holds a post to the minimum of its own tab. Type the minimum with its unit: 50c, 5s, 1g.
+- WoW: Forever: when its minimum profit hides finds, a DEALS tab says how many and which minimum:
+  an empty tab reads like "14 found under your 40s minimum profit", and a tab with rows says it on
+  the status line.
 
 ## 0.42.0 (2026-12-01)
 

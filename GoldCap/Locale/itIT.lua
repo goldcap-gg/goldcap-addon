@@ -357,6 +357,7 @@ GC.Locales.itIT = {
   ["%d found under your %s minimum profit."] = "%d trovati sotto il tuo profitto minimo di %s.",
   ["Lower it in Settings to see them."] = "Abbassalo nelle Impostazioni per vederli.",
   ["%d hidden: under your %s minimum profit"] = "%d nascosti: sotto il tuo profitto minimo di %s",
+  ["Type it with a unit: 50c, 5s or 1g"] = "Scrivilo con l'unità: 50c, 5s o 1g",
   ["To buy"] = "Da comprare",
   ["To craft"] = "Da creare",
   ["Total: %s"] = "Totale: %s",

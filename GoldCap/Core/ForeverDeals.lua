@@ -1393,6 +1393,8 @@ function GC.ForeverDeals.LiveBest(itemID, sightings, now)
     if under and not below then below = answer end
   end
   if not best and below and currentFold() then return liveTake(itemID, below, now, true) end
+  -- The round read every key and none is under the minimum any more: the item is not counted.
+  if not best then liveUnder[itemID] = nil end
   if not (best and currentFold()) then return nil end
   return liveTake(itemID, best, now, true)
 end

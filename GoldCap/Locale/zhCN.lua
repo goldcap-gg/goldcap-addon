@@ -343,6 +343,7 @@ GC.Locales.zhCN = {
   ["%d found under your %s minimum profit."] = "有 %d 项低于你的最低利润 %s。",
   ["Lower it in Settings to see them."] = "在设置中调低它即可看到。",
   ["%d hidden: under your %s minimum profit"] = "已隐藏 %d 项：低于你的最低利润 %s",
+  ["Type it with a unit: 50c, 5s or 1g"] = "请带单位输入：50c、5s 或 1g",
   ["To buy"] = "待购买",
   ["To craft"] = "待制作",
   ["Total: %s"] = "合计：%s",

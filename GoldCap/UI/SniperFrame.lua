@@ -2298,7 +2298,7 @@ function GC.Sniper.OnForeverFold(fromClock)
     GC.Sniper._readout = readout
     if not fromClock or stillReadout then GC.Sniper._ShowReadout() end
   end
-  GC.Sniper._NoteUnderMinimum()
+  GC.Sniper._NoteUnderMinimum(fromClock)
 end
 
 -- Writes the readout line (GC.Sniper._ReadoutLine, or `fallback` before the first pass) and
@@ -2739,21 +2739,30 @@ function GC.Sniper._UnderMinimum(pattern)
   return pattern:format(n, GC.Util.FormatMoney(minimum))
 end
 
--- The same on the status line, said once when the board, its count or its minimum changes (a
--- fold, the board clock's rebuild, a minimum changed in SETTINGS, the other tab), never on a
--- render: as "N hidden: the live check refused them", whose hold and hand-back to the readout
--- (GC.Sniper._AgeReadout) it shares. Not over a full scan, whose own words hold the line: said
--- once it ends.
-function GC.Sniper._NoteUnderMinimum()
+-- The same on the status line, as "N hidden: the live check refused them", whose hold and hand-back
+-- to the readout (GC.Sniper._AgeReadout) it shares. Said when there is news: another tab, another
+-- minimum (SETTINGS), or a count that was 0. A count that only moves (vendor prices loading, a gear
+-- round) stays quiet. Never on a render, never over a full scan, whose own words hold the line.
+-- `fromClock` (the board clock, the gear loop): written only while the line still shows the
+-- readout or the last such note, never over "checking live price...", a quote or a buy's note;
+-- news it could not say is said at the next chance.
+function GC.Sniper._NoteUnderMinimum(fromClock)
   if not (frame and view == "deals" and isForever() and GC.ForeverDeals and GC.ForeverDeals.UnderMinimum) then return end
   if GC.ForeverScan and GC.ForeverScan.Running and GC.ForeverScan.Running() then return end
   local board = GC.Sniper._Board()
   local n, minimum = GC.ForeverDeals.UnderMinimum(board)
-  local said = board .. ":" .. n .. ":" .. minimum
-  if said == GC.Sniper._underSaid then return end
-  GC.Sniper._underSaid = said
+  local last = GC.Sniper._underSaid
+  local news = n > 0 and not (last and last.board == board and last.minimum == minimum and last.n > 0)
+  if not news then
+    GC.Sniper._underSaid = { board = board, minimum = minimum, n = n }
+    return
+  end
+  if fromClock then
+    local showing = frame.status and frame.status.GetText and frame.status:GetText()
+    if showing == nil or (showing ~= GC.Sniper._readoutShown and showing ~= GC.Sniper._hiddenShown) then return end
+  end
+  GC.Sniper._underSaid = { board = board, minimum = minimum, n = n }
   local text = GC.Sniper._UnderMinimum(GC.L["%d hidden: under your %s minimum profit"])
-  if not text then return end
   GC.Sniper._hiddenShown = text
   setStatus(text, 4)
 end
@@ -8855,6 +8864,8 @@ function GC.Sniper.OnSettingsChanged()
   verifyWalkAt = 0
   askHeldPaneAgain(function() return true end)
   if frame and frame:IsShown() then refreshRows() end
+  -- A minimum changed here rebuilds the board in that repaint, not on the clock: said from here.
+  GC.Sniper._NoteUnderMinimum(true)
 end
 
 -- Router functions the Init.lua event frame dispatches into.

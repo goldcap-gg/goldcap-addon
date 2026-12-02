@@ -357,6 +357,7 @@ GC.Locales.deDE = {
   ["%d found under your %s minimum profit."] = "%d Funde unter deinem Mindestgewinn von %s.",
   ["Lower it in Settings to see them."] = "Senke ihn in den Einstellungen, um sie zu sehen.",
   ["%d hidden: under your %s minimum profit"] = "%d ausgeblendet: unter deinem Mindestgewinn von %s",
+  ["Type it with a unit: 50c, 5s or 1g"] = "Mit Einheit eingeben: 50c, 5s oder 1g",
   ["To buy"] = "Zu kaufen",
   ["To craft"] = "Herzustellen",
   ["Total: %s"] = "Gesamt: %s",

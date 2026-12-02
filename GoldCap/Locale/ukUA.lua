@@ -351,6 +351,7 @@ GC.Locales.ukUA = {
   ["%d found under your %s minimum profit."] = "Знахідок: %d, усі нижче вашого мінімуму прибутку %s.",
   ["Lower it in Settings to see them."] = "Знизьте його в налаштуваннях, щоб їх побачити.",
   ["%d hidden: under your %s minimum profit"] = "%d приховано: нижче вашого мінімуму прибутку %s",
+  ["Type it with a unit: 50c, 5s or 1g"] = "Введіть з одиницею: 50c, 5s або 1g",
   ["To buy"] = "До купівлі",
   ["To craft"] = "Крафт",
   ["Unknown stat %s. Use one of: %s"] = "Невідома характеристика %s. Використайте одну з: %s",

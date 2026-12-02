@@ -258,22 +258,42 @@ describe("WoW: Forever", function()
       assert.is_nil(api.emptyText:find("minimum profit", 1, true))
     end)
 
-    it("a tab with rows says it on the status line once, again only when the count, the minimum or the tab changes",
+    it("a tab with rows says it on the status line when there is news, never over another message from the clock",
       function()
         local api = loadSniper()
         local counts = { commodities = { 3, 4000 }, items = { 2, 20 } }
         underMinimum(api, { foreverRow(2589, "commodities") }, counts)
         api.GC.Sniper.OnForeverFold()
         assert.equal("3 hidden: under your 4000c minimum profit", api.status)
+        -- A count that only moves is no news (past the note's own hold).
+        _G.GetTime = function() return 200 end
+        counts.commodities = { 4, 4000 }
+        api.GC.Sniper.OnForeverFold()
+        assert.is_nil(api.status:find("minimum profit", 1, true))
+        -- Another minimum is, but the clock never writes over the Check's line...
         api.status = "checking live price..."
-        api.GC.Sniper.OnForeverFold(true)              -- the clock's rebuild, nothing moved
-        assert.equal("checking live price...", api.status)
-        counts.commodities = { 3, 2000 }               -- the minimum changed in SETTINGS
+        counts.commodities = { 4, 2000 }
         api.GC.Sniper.OnForeverFold(true)
-        assert.equal("3 hidden: under your 2000c minimum profit", api.status)
+        assert.equal("checking live price...", api.status)
+        -- ...and says it once the line is the readout's again.
+        api.GC.Sniper.OnForeverFold()
+        assert.equal("4 hidden: under your 2000c minimum profit", api.status)
         api.GC.Sniper._SetBoard("items")
         assert.equal("2 hidden: under your 20c minimum profit", api.status)
       end)
+
+    it("says a changed minimum from SETTINGS, whose repaint rebuilt the board", function()
+      local api = loadSniper()
+      local counts = { commodities = { 3, 4000 }, items = { 0, 20 } }
+      underMinimum(api, { foreverRow(2589, "commodities") }, counts)
+      api.GC.Sniper.OnForeverFold()
+      _G.GetTime = function() return 200 end
+      api.GC.Sniper._ShowReadout("readout")
+      upvalue(api.GC.Sniper.OnAuctionHouseShow, "frame").IsShown = function() return false end
+      counts.commodities = { 1, 6000 }
+      api.GC.Sniper.OnSettingsChanged()
+      assert.equal("1 hidden: under your 6000c minimum profit", api.status)
+    end)
 
     it("says nothing over a running full scan, nor when the minimum keeps nothing off", function()
       local api = loadSniper()

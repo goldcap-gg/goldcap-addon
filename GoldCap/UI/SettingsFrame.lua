@@ -908,15 +908,25 @@ local function build(sniperFrame)
     addRow(cardFrame, label, box, MONEY_W)
 
     local KEY = GC.ForeverDeals.MINIMUM_KEYS[board]
-    -- Typed as the game says money: "45s", "1g", "1g 50s" (a bare number is gold, as in every
-    -- GoldCap box, GC.Util.ParseMoney), and shown back that way. It took copper alone, "450" for
-    -- 4s 50c (owner, 2026-12-01). "0" stays a valid threshold: no minimum at all.
+    -- Typed as the game says money: "45s", "1g", "1g 50s", and shown back that way. It took copper
+    -- alone, "450" for 4s 50c (owner, 2026-12-01). A bare number is refused here, where every other
+    -- GoldCap box reads it as gold: "50" made a player's minimum 50g and emptied both tabs (owner,
+    -- 2026-12-02). The field keeps what it had and says how to type it. "0" stays a valid
+    -- threshold: no minimum at all.
     local refreshField = bindNumberField(box, KEY, {
       min = 0, max = 999999,
       defaultValue = function() return GC.ForeverDeals.MinimumProfit(cfg(), board) end,
       format = GC.Util.PlainMoney,
       parse = function(text)
-        if text:gsub("%s+", ""):lower():match("^0+[gsc]?$") then return 0 end
+        local typed = text:gsub("%s+", ""):lower()
+        if typed:match("^0+[gsc]?$") then return 0 end
+        if typed:match("^[%d%.,]+$") then
+          local errors = _G.UIErrorsFrame
+          if errors and errors.AddMessage then
+            errors:AddMessage(GC.Util.ClientText(GC.L["Type it with a unit: 50c, 5s or 1g"]), 1, 0.1, 0.1)
+          end
+          return nil
+        end
         return GC.Util.ParseMoney(text)
       end,
     })

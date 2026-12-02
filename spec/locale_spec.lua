@@ -744,6 +744,7 @@ describe("locale layer", function()
       "%d found under your %s minimum profit.",
       "Lower it in Settings to see them.",
       "%d hidden: under your %s minimum profit",
+      "Type it with a unit: 50c, 5s or 1g",
     }
     for _, code in ipairs(helper.localeCodes()) do
       local loc = helper.loadModule("Locale/Core.lua")

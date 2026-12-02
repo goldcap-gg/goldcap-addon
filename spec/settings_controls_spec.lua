@@ -553,7 +553,7 @@ describe("Settings controls", function()
             [ITEMS] = "foreverMinimumProfitCopper" }) do
           local eb = fieldOf(_G.GoldCapSniperFrame, label).editBox
           for _, case in ipairs({ { "45s", 4500, "45s" }, { "1g", 10000, "1g" }, { "1g 50s", 15000, "1g 50s" },
-              { "4s50c", 450, "4s 50c" }, { "2", 20000, "2g" }, { "0", 0, "0c" } }) do
+              { "4s50c", 450, "4s 50c" }, { "0g", 0, "0c" }, { "50c", 50, "50c" }, { "0", 0, "0c" } }) do
             eb:SetText(case[1])
             eb.scripts.OnEditFocusLost(eb)
             assert.equal(case[2], GC.db.settings.sniper[key], case[1])
@@ -565,6 +565,34 @@ describe("Settings controls", function()
           assert.equal(0, GC.db.settings.sniper[key])
           assert.equal("0c", eb:GetText())
         end
+      end)
+
+      -- Owner, 2026-12-02: "50" made a player's minimum 50g. A bare number is refused here, and
+      -- the field says how to type it; every other box keeps reading it as gold.
+      it("refuse a bare number, keep what they had and say to type a unit", function()
+        local said = {}
+        _G.UIErrorsFrame = { AddMessage = function(_, text) said[#said + 1] = text end }
+        GC.SettingsUI.Toggle()
+        for label, key in pairs({ [COMMODITIES] = "foreverCommodityMinimumProfitCopper",
+            [ITEMS] = "foreverMinimumProfitCopper" }) do
+          local eb = fieldOf(_G.GoldCapSniperFrame, label).editBox
+          eb:SetText("5s")
+          eb.scripts.OnEditFocusLost(eb)
+          for _, bare in ipairs({ "50", "2", "1.5", " 7 " }) do
+            eb:SetText(bare)
+            eb.scripts.OnEditFocusLost(eb)
+            assert.equal(500, GC.db.settings.sniper[key], bare)
+            assert.equal("5s", eb:GetText(), bare)
+          end
+          for _, case in ipairs({ { "50c", 50 }, { "5s", 500 }, { "1g 50s", 15000 }, { "0c", 0 } }) do
+            eb:SetText(case[1])
+            eb.scripts.OnEditFocusLost(eb)
+            assert.equal(case[2], GC.db.settings.sniper[key], case[1])
+          end
+        end
+        assert.equal(8, #said)
+        assert.equal("Type it with a unit: 50c, 5s or 1g", said[1])
+        _G.UIErrorsFrame = nil
       end)
 
       it("name their own DEALS tab in their explanations", function()
