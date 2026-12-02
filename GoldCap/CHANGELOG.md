@@ -1,5 +1,10 @@
 # GoldCap
 
+## 0.44.0 (unreleased)
+
+- SELL no longer goes blank with hundreds of lots up: MY LOTS and TO POST draw the rows on your
+  screen, and scroll smoothly however long the list is.
+
 ## 0.43.0 (2026-12-02)
 
 - WoW: Forever: BUY in the DEALS list buys in one click. Rest the pointer on a row for a moment and

@@ -572,12 +572,12 @@ end
 -- bottom -- not the queue's value order: by value a part-posted water stood in front of the linen
 -- marked beside it (owner, 2026-10-10).
 -- Returns that item's rendered position row, which is what the Post machinery pins (Services/
--- Sell/Post.lua), and the row of the item after it. Every position on the deck has a row of its
--- own -- the list is not windowed -- so the dock never renders to find one: a render in the
--- click that posts is what WoW: Forever's taint engine refuses (final review C1). `row:IsShown()`,
+-- Sell/Post.lua), and the row of the item after it. The list draws only the rows near the view,
+-- but always these (UI.List.Pin), so the dock never renders to find one: a render in the click
+-- that posts is what WoW: Forever's taint engine refuses (final review C1). `row:IsShown()`,
 -- never `row.shown`: a real Frame has no such field (spec/ui_widget_field_spec.lua).
-function Dock.Current()
-  if S.filterMode == "listed" or S.filterMode == "cancelqueue" then return nil, nil end
+-- The positions POST walks, by key (the list pins their rows from the same set).
+function Dock.Queued()
   local queued = {}
   for _, entry in ipairs(S.queueEntries) do queued[entry.positionKey] = true end
   -- ...and what the queue held back but the player marked: the walk stops at it too, and the dock
@@ -587,10 +587,17 @@ function Dock.Current()
   for _, skip in ipairs(S.queueSkipped) do
     if skip.reason ~= "awaiting_answer" and skip.reason ~= "enough_listed" then queued[skip.positionKey] = true end
   end
+  return queued
+end
+
+function Dock.Current()
+  if S.filterMode == "listed" or S.filterMode == "cancelqueue" then return nil, nil end
+  local queued = Dock.Queued()
   local chosen
   local walk, at = {}, {}
   for index, row in ipairs(UI.rows or {}) do
-    at[row] = index -- rows are bound to the list's entries by index (renderRows)
+    -- The list's order: the scroll binds pooled rows out of it (UI.List.Place).
+    at[row] = row.entryIndex or index
     if row.IsShown and row:IsShown() and row.kind == "position" and row.position
         and type(row.position.positionKey) == "string" and (row.position.bagQty or 0) > 0 then
       local key = row.position.positionKey
@@ -598,6 +605,7 @@ function Dock.Current()
       if queued[key] then walk[#walk + 1] = row end
     end
   end
+  table.sort(walk, function(a, b) return at[a] < at[b] end)
   local out = S.postingRow
   if not (out and out.kind == "position" and out.IsShown and out:IsShown()) then out = nil end
   local current = out or chosen or walk[1]
