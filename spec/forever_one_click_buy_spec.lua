@@ -337,6 +337,73 @@ describe("Forever one-click buy from the DEALS list", function()
     assert.is_false(marked(row.buy))
   end)
 
+  it("asks for the lot a buy moves under a pointer that has not moved, once, as a hover would", function()
+    local GC = loadSniper(true)
+    withKit(GC)
+    local maybeStartPrewarm = upvalue(GC.Sniper._HoverPrewarm, "maybeStartPrewarm")
+    setUpvalue(maybeStartPrewarm, "ahOpen", true)
+    for _, id in ipairs({ 10383, 9966 }) do
+      GC.Sniper._named[id] = { at = clock, entry = { itemID = id,
+        variants = { { itemLevel = 61, itemSuffix = 14333, battlePetSpeciesID = 0, floor = 25900 } } } }
+    end
+    GC.Sniper._ShowRowBid = function() end
+    local row = checkedRow(GC)
+    row.buy = fakeButton()
+    function row:IsShown() return true end
+    function row:IsMouseOver() return true end
+    setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
+    GC.Sniper._HoverPrewarm(row)                       -- the pointer came onto the row
+    local before = #searched
+    GC.Sniper._TickOneClick()
+    GC.Sniper._TickOneClick()
+    assert.equal(before, #searched)                    -- its answer stands: nothing to ask
+    assert.is_true(marked(row.buy))
+
+    -- The buy: the window is on its way, and nothing is asked meanwhile.
+    assert.is_true(GC.Sniper._RowBuyBid(row))
+    GC.Sniper._TickOneClick()
+    assert.equal(before, #searched)
+    assert.is_false(marked(row.buy))
+    -- The purchase lands (its bookkeeping cleared, as the purchase's own event clears it); the board
+    -- moves another item up under the same pointer.
+    local pendingAuction = upvalue(GC.Sniper._OneClick, "pendingAuction")
+    local activeItemID = upvalue(maybeStartPrewarm, "activeItemID")
+    local function landed()
+      row.purchaseStage = nil
+      for k in pairs(pendingAuction) do pendingAuction[k] = nil end
+      for k in pairs(activeItemID) do activeItemID[k] = nil end
+      setUpvalue(maybeStartPrewarm, "prewarmAttempt", nil) -- the last ask has had its answer
+    end
+    landed()
+    row.deal = { itemID = 9966, unitPrice = 25900, stale = true, forever = "vendor" }
+    GC.Sniper._TickOneClick()
+    assert.equal(before + 1, #searched)
+    assert.equal(9966, searched[#searched].itemID)
+    GC.Sniper._TickOneClick()
+    assert.equal(before + 1, #searched)                -- once: the answer is on its way
+
+    -- The same item's next lot after a buy is asked for too.
+    landed()
+    row.deal = checkedRow(GC).deal
+    GC.Sniper._HoverPrewarm(row)                       -- the pointer came onto this item's row
+    assert.equal(10383, GC.Sniper._warmItem)
+    local asked = #searched
+    assert.is_true(GC.Sniper._RowBuyBid(row))
+    landed()
+    row.deal = { itemID = 10383, unitPrice = 25900, stale = true, forever = "vendor" }
+    GC.Sniper._TickOneClick()
+    assert.equal(asked + 1, #searched)
+    assert.equal(10383, searched[#searched].itemID)
+
+    -- Switched off: nothing is asked.
+    GC.db.settings.sniper.oneClickBuy = false
+    GC.Sniper._warmItem = nil
+    row.deal = { itemID = 9966, unitPrice = 25900, stale = true, forever = "vendor" }
+    asked = #searched
+    GC.Sniper._TickOneClick()
+    assert.equal(asked, #searched)
+  end)
+
   it("leaves retail's BUY as it was: it opens the buy window", function()
     local GC = loadSniper(false)
     local row = checkedRow(GC)
@@ -350,5 +417,6 @@ describe("Forever one-click buy from the DEALS list", function()
     assert.equal(0, #bids)
     -- No mark and no clock for it.
     assert.is_nil(GC.Sniper._PaintOneClickMark)
+    assert.is_nil(GC.Sniper._TickOneClick)
   end)
 end)

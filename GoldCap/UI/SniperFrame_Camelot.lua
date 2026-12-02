@@ -50,6 +50,22 @@ end
 -- starts it with the auction house): the answer's age, a search, a window opening and a purchase on
 -- its way each end it without repainting the row. Only the row under the pointer is bought at once,
 -- so one button carries it, and at the corner it stays clear of the label in every language.
+-- A buy takes its row off the board and the next moves up under a pointer that has not moved, or
+-- the same item's next lot takes the bought one's place: no OnEnter fires, nothing asks for the lot
+-- now under the pointer, and BUY opened the window however long the player waited (owner,
+-- 2026-12-02). Asked here once, as a hover asks (GC.Sniper._HoverPrewarm): for an item the hover has
+-- not asked about, or after a buy from the list (GC.Sniper._RowBuyBid), and only when a fresh answer
+-- is all the click lacks -- never while a purchase or a window is on its way. Then the mark.
+function GC.Sniper._TickOneClick()
+  local row = GC.Sniper._PointerRow()
+  local deal = row and row.deal
+  if deal and deal.itemID ~= GC.Sniper._warmItem and row.buy and row.buy:IsShown() then
+    local _, why = GC.Sniper._OneClick(row)
+    if why == "unchecked" or why == "searched since" then GC.Sniper._HoverPrewarm(row) end
+  end
+  GC.Sniper._PaintOneClickMark()
+end
+
 function GC.Sniper._PaintOneClickMark()
   local row = GC.Sniper._PointerRow()
   local btn = row and row.buy
@@ -65,10 +81,10 @@ function GC.Sniper._PaintOneClickMark()
   local mark = btn.oneClickMark
   if not mark then
     mark = btn:CreateTexture(nil, "OVERLAY", nil, 6)
-    mark:SetSize(16, 16)
+    mark:SetSize(18, 18)
     mark:SetPoint("CENTER", btn, "TOPRIGHT", -3, -1)
     mark.glyph = btn:CreateTexture(nil, "OVERLAY", nil, 7)
-    mark.glyph:SetSize(11, 11)
+    mark.glyph:SetSize(13, 13)
     mark.glyph:SetPoint("CENTER", mark, "CENTER", 0, 0)
     btn.oneClickMark = mark
   end
