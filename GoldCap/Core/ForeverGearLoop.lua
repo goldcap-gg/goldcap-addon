@@ -60,6 +60,11 @@ L.C = {
   URGENT_SECONDS = 10,
   KEEP_ROUNDS = 10,
   KEEP_HITS = 30,
+  -- How long the gear flips' count remembers a lot it found (L.GearFind): the longest a lot stands.
+  GEAR_LOT_SECONDS = 48 * 3600,
+  -- How often the time the auction house stands open is added to the count, so a /reload or a
+  -- logout with it open loses no more than this.
+  GEAR_OPEN_EVERY_SECONDS = 30,
 }
 
 local function whole(n)
@@ -211,31 +216,34 @@ function L.New(driver)
     self:Take(itemID)
   end
 
-  --- A lot the board took as a new row waits for its Check.
-  function obj:Push(itemID, unit, now)
+  --- A lot the board took as a new row waits for its Check. `kind`: its row's ("gearflip" for a
+  --- gear flip's, else nil), kept with it for the gear flips' count (L.NoteGear).
+  function obj:Push(itemID, unit, now, kind)
     if round then round.hits = round.hits + 1 end
     if driver.onPush then driver.onPush(itemID) end
     for i = #queue, 1, -1 do
       if queue[i].itemID == itemID then table.remove(queue, i) end
     end
-    queue[#queue + 1] = { itemID = itemID, unit = unit, at = now }
+    queue[#queue + 1] = { itemID = itemID, unit = unit, at = now, kind = kind }
   end
 
   --- A lot already on the board waits for another Check (a gear flip's that waited for a read of
   --- its class): queued as Push queues, and counted as no new find.
-  function obj:Requeue(itemID, unit, now)
+  function obj:Requeue(itemID, unit, now, kind)
     for i = #queue, 1, -1 do
       if queue[i].itemID == itemID then table.remove(queue, i) end
     end
-    queue[#queue + 1] = { itemID = itemID, unit = unit, at = now }
+    queue[#queue + 1] = { itemID = itemID, unit = unit, at = now, kind = kind }
   end
 
-  --- The waiting hits, oldest first, without those past HIT_WAIT_SECONDS.
+  --- The waiting hits, oldest first, without those past HIT_WAIT_SECONDS, which are let go and
+  --- answered second.
   function obj:Waiting(now)
+    local late = {}
     for i = #queue, 1, -1 do
-      if now - queue[i].at > L.C.HIT_WAIT_SECONDS then table.remove(queue, i) end
+      if now - queue[i].at > L.C.HIT_WAIT_SECONDS then late[#late + 1] = table.remove(queue, i) end
     end
-    return queue
+    return queue, late
   end
 
   --- Whether a waiting hit is near HIT_WAIT_SECONDS (URGENT_SECONDS left).
@@ -268,7 +276,8 @@ end
 --- under `market`. A find the ring saw first (C.RING) ends in " ring". `ring` (made by the first ring
 --- find, ClickUp 1an60e00aga) counts the ring's worth: { since, finds, only }: `finds` the lots of a
 --- gear flip the ring saw first, `only` those the next whole read of their part no longer listed
---- at that price, which a loop without the ring would never have seen.
+--- at that price, which a loop without the ring would never have seen. `gear` (L.NoteGear) counts
+--- what became of the gear flips' finds.
 --- `unread`: keys cheap enough for their dearest version whose own version the client did not say
 --- (no sample link yet), so a round with no market find can be told from one that could not look.
 --- A round line before 0.33.0 has neither; a find's outcomes (NoteOutcome) follow it.
@@ -312,6 +321,64 @@ function L.NoteRing(root, at, what)
   if not j or (what ~= "finds" and what ~= "only") then return end
   if type(j.ring) ~= "table" then j.ring = { since = at, finds = 0, only = 0 } end
   j.ring[what] = (tonumber(j.ring[what]) or 0) + 1
+end
+
+--- The gear flips' count (ClickUp 1an60e0083n), made by its first note: where the lots of the pieces
+--- goldcap.gg's gear flips buy are lost between the loop's find and the buy.
+---   gear = { since, open, rings, found, again, checked, left, late, gone, armed, bought,
+---            ["refused:<reason>"] }
+--- `open`: the seconds the auction house stood open while G listed pieces; `rings`: the whole rings
+--- (C.RING) read, so the loop's own running time; `found`: the lots of a piece new on the board, and
+--- `again` those the count had found before (the board starts empty after a /reload and on each
+--- visit to the auction house). The rest count a lot once, whatever the sessions and the Checks:
+--- `checked` its Check went out; `left` it was let go before one, its row gone from the board or
+--- moved (bought by somebody else, or another lot settled the row); `late` it waited
+--- HIT_WAIT_SECONDS for one; and what the Check and the player made of it (NoteOutcome's outcomes).
+--- A lot can count under more than one: refused while its keys were unread, then armed.
+--- `gearLots` keeps the lots found, by "item:unit", for GEAR_LOT_SECONDS: { at, <step> = true }.
+local GEAR_COUNTS = { open = true, rings = true, found = true, again = true, checked = true, left = true,
+  late = true, gone = true, armed = true, bought = true }
+local function gearCount(what)
+  return type(what) == "string" and (GEAR_COUNTS[what] or what:find("^refused:") ~= nil)
+end
+
+--- One more of the counts (`n` of them, 1 when nil; whole seconds for `open`).
+function L.NoteGear(root, at, what, n)
+  if not gearCount(what) then return end
+  local add = n == nil and 1 or (type(n) == "number" and n == n and n >= 0 and math.floor(n)) or nil
+  if not add then return end
+  local j = L.Journal(root, true)
+  if not j then return end
+  if type(j.gear) ~= "table" then j.gear = { since = at } end
+  j.gear[what] = (tonumber(j.gear[what]) or 0) + add
+end
+
+--- A lot of a piece new on the board: `found`, or `again` for one the count already keeps.
+function L.GearFind(root, at, itemID, unit)
+  if not (whole(itemID) and whole(unit)) then return end
+  local j = L.Journal(root, true)
+  if not j then return end
+  if type(j.gearLots) ~= "table" then j.gearLots = {} end
+  for key, lot in pairs(j.gearLots) do
+    if type(lot) ~= "table" or type(lot.at) ~= "number" or at - lot.at > L.C.GEAR_LOT_SECONDS then
+      j.gearLots[key] = nil
+    end
+  end
+  local key = itemID .. ":" .. unit
+  if j.gearLots[key] then return L.NoteGear(root, at, "again") end
+  j.gearLots[key] = { at = at }
+  L.NoteGear(root, at, "found")
+end
+
+--- A step of a lot GearFind keeps (`what`, above), counted once a lot. A lot it does not keep (a
+--- row of the full scan's) counts nothing.
+function L.GearStep(root, at, itemID, unit, what)
+  if not gearCount(what) then return end
+  local j = L.Journal(root, false)
+  local lot = j and type(j.gearLots) == "table" and j.gearLots[tostring(itemID) .. ":" .. tostring(unit)] or nil
+  if type(lot) ~= "table" or lot[what] then return end
+  lot[what] = true
+  L.NoteGear(root, at, what)
 end
 
 --- What became of the newest find of the item: "gone" (its Check found no lot), "armed" (Buy is

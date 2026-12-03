@@ -240,6 +240,18 @@ if type(namedEntry) == "function" and type(namedFresh) == "function" then
   end
 end
 
+-- The gear flips' count (ClickUp 1an60e0083n): each lot of a piece the loop finds, and each step
+-- of it once (Loop.GearFind, Loop.GearStep).
+local function gearStep(itemID, unit, what)
+  Loop.GearStep(GC.db, time(), itemID, unit, what)
+end
+
+-- A lot the board took as a new row waits for its Check; a gear flip's is a find of the count.
+local function push(itemID, unit, kind)
+  rounds:Push(itemID, unit, GetTime(), kind)
+  if kind == "gearflip" then Loop.GearFind(GC.db, time(), itemID, unit) end
+end
+
 -- A lot under the vendor price goes to the board. True when it is a new row there (or its price
 -- moved): that one waits for its Check, which rings when it answers a buy (GC.Sniper._GearRingDue).
 local function take(itemID, variant, settled)
@@ -289,7 +301,7 @@ local function takeMarket(m, settled, ring)
   local flip = m.market.kind == "gearflip"
   local live = flip and GC.ForeverDeals.LiveGearFlip or GC.ForeverDeals.LiveMarket
   if live(m.itemID, m.unit, m.qty, m.market, time(), settled) ~= "new" then return false end
-  rounds:Push(m.itemID, m.unit, GetTime())
+  push(m.itemID, m.unit, flip and "gearflip" or nil)
   if ring then
     ringTag[m.itemID] = m.unit
     ringFound[m.itemID] = { unit = m.unit, at = GetTime(), part = ring.part }
@@ -419,7 +431,7 @@ local function endRound()
     end
     if GC.ForeverDeals.LiveBest(itemID, sightings, time()) == "new" then
       local row = GC.ForeverDeals.LiveRow(itemID)
-      if row then rounds:Push(itemID, row.unitPrice, GetTime()) end
+      if row then push(itemID, row.unitPrice, row.forever) end
       fresh = true
     end
     local keys = {}
@@ -473,6 +485,7 @@ end
 -- flip whose Check waited for a read of its keys is asked again on the next turn.
 local function ringDone()
   G.active, G.sent, G.outAt, G.stopping = nil, false, nil, false
+  Loop.NoteGear(GC.db, time(), "rings")
   dropUnlisted(RING_SLOT, G.ringRun)
   readFrom[RING_SLOT] = G.ringFrom
   ringSight, ringSightAt, ringNext = ringNext, G.ringFrom, {}
@@ -480,7 +493,7 @@ local function ringDone()
     if flipClass[itemID] == RING_SLOT then
       waiting[itemID] = nil
       local row = GC.ForeverDeals.LiveRow(itemID)
-      if row then rounds:Requeue(itemID, row.unitPrice, GetTime()) end
+      if row then rounds:Requeue(itemID, row.unitPrice, GetTime(), row.forever) end
     end
   end
   G.nextAt = GetTime() + LIM.GAP_SECONDS
@@ -597,7 +610,11 @@ local page
 -- another price, has nothing to check and is let go.
 local function liveFinds()
   local list = {}
-  for _, hit in ipairs(rounds:Waiting(GetTime())) do list[#list + 1] = hit end
+  local waitingHits, late = rounds:Waiting(GetTime())
+  for _, hit in ipairs(waitingHits) do list[#list + 1] = hit end
+  for _, hit in ipairs(late) do
+    if hit.kind == "gearflip" then gearStep(hit.itemID, hit.unit, "late") end
+  end
   local live = {}
   for i = 1, #list do
     local row = GC.ForeverDeals.LiveRow(list[i].itemID)
@@ -605,6 +622,7 @@ local function liveFinds()
       live[#live + 1] = { hit = list[i], row = row }
     else
       rounds:Take(list[i].itemID)
+      if list[i].kind == "gearflip" then gearStep(list[i].itemID, list[i].unit, "left") end
     end
   end
   return live
@@ -624,6 +642,7 @@ local function checkNext()
       local via = ringTag[hit.itemID] == hit.unit and "ring" or nil
       ringTag[hit.itemID] = nil
       Loop.NoteHit(GC.db, time(), Loop.KeyText(key), hit.unit, row.refUnit, GetTime() - hit.at, row.forever, via)
+      if row.forever == "gearflip" then gearStep(hit.itemID, hit.unit, "checked") end
       return true
     end
   end
@@ -747,9 +766,20 @@ end
 -- Four times a second while the auction house is open: starts a class when the loop may run,
 -- ends a round that may not go on or whose page never came, and asks for the turn a waiting send
 -- has nothing to ride on (an idle client that is ready already sends no readiness event).
+-- The time the auction house stands open while G lists pieces, added to the count as it goes
+-- (Loop.C.GEAR_OPEN_EVERY_SECONDS) and when it closes: the time the loop had to find them.
+local function addOpen(now, closing)
+  if not G.openAt then return end
+  local seconds = math.floor(now - G.openAt)
+  if seconds < (closing and 1 or Loop.C.GEAR_OPEN_EVERY_SECONDS) then return end
+  G.openAt = G.openAt + seconds
+  if ringWanted() then Loop.NoteGear(GC.db, time(), "open", seconds) end
+end
+
 function G.Tick()
   if not G.on then return end
   local now = GetTime()
+  addOpen(now)
   if G.active then
     local stall = G.resumed and LIM.RESUME_STALL_SECONDS or LIM.STALL_SECONDS
     if G.sent and G.outAt and now - G.outAt > stall then return G.Abort("stall") end
@@ -845,7 +875,8 @@ end
 -- live decision on a lot goes through (UI/SniperFrame.lua's evaluateLiveItemDeal), and the buy.
 -- Written into the find's line of the save's journal, for reading where lots are lost.
 function S._GearOutcome(itemID, decision, lotCount)
-  if not GC.ForeverDeals.LiveRow(itemID) or type(decision) ~= "table" then return end
+  local row = GC.ForeverDeals.LiveRow(itemID)
+  if not row or type(decision) ~= "table" then return end
   local outcome
   if lotCount == 0 then
     outcome = "gone"
@@ -856,11 +887,16 @@ function S._GearOutcome(itemID, decision, lotCount)
   end
   if decision.waiting then waiting[itemID] = true else waiting[itemID] = nil end
   Loop.NoteOutcome(GC.db, itemID, outcome)
+  if row.forever == "gearflip" then gearStep(itemID, row.unitPrice, outcome) end
 end
 
 local bought = GC.ForeverDeals.Bought
 function GC.ForeverDeals.Bought(itemID, qty)
-  if GC.ForeverDeals.LiveRow(itemID) then Loop.NoteOutcome(GC.db, itemID, "bought") end
+  local row = GC.ForeverDeals.LiveRow(itemID)
+  if row then
+    Loop.NoteOutcome(GC.db, itemID, "bought")
+    if row.forever == "gearflip" then gearStep(itemID, row.unitPrice, "bought") end
+  end
   -- A round goes on through the buy window now (G.Hold): what it read of the item before the buy
   -- would put the lot just bought back on the board at the round's end. The next round reads it.
   rounds:Forget(itemID)
@@ -882,6 +918,7 @@ end
 -- (GC.Sniper.OnAuctionHouseShow, OnAuctionHouseClosed) stay as they are.
 function G.Open()
   G.on = true
+  G.openAt = GetTime()
   G.nextAt = GetTime() + LIM.REST_SECONDS
   G.ticker = G.ticker or C_Timer.NewTicker(0.25, G.Tick)
 end
@@ -889,6 +926,8 @@ end
 function G.Close()
   G.Abort("closed")
   G.on = false
+  addOpen(GetTime(), true)
+  G.openAt = nil
   rounds:Clear()
   flipKeys, flipClass, readFrom, waiting = {}, {}, {}, {}
   ringNext, ringSight, ringSightAt, partReadAt, ringTag, ringFound = {}, {}, nil, {}, {}, {}
