@@ -77,6 +77,11 @@ local browseHooked, favouritesHooked, pageHooked, frameHooked = false, false, fa
 -- that came); `full`: whether that answer said the list is all in, `answeredAt` when it came. Auto
 -- waits while it runs, and carries on by itself once it is over (AnotherAddonOwnsBrowseList). nil: none.
 local otherBrowse = nil
+-- Whether the last browse query that was not ours was another addon's, and nothing has replaced the
+-- list since (ours, the player's, the auction house closing): a page it asks for after its hold ran
+-- out brings the hold back. A redraw landing between its query and the answer can end the hold
+-- early, and so can a page held up past OTHER_BROWSE.QUIET.
+local otherLast = false
 -- Seconds after its answer said the list is all in, and after it last asked for anything.
 local OTHER_BROWSE = { SETTLE = 2, QUIET = 20 }
 -- A query that was not ours, until the frame's own method has said whether it was the player's
@@ -326,14 +331,17 @@ end
 -- own favourites search is caught where only the player reaches it (installFavouritesHooks below).
 --
 -- RequestMoreBrowseResults, another addon's next page, keeps its search going and is owed an
--- answer (otherBrowse).
+-- answer (otherBrowse), or brings it back while the list is still theirs (otherLast).
 local function installBrowseHook()
   local api = _G.C_AuctionHouse
   if not (api and type(hooksecurefunc) == "function") then return end
   if not pageHooked and type(api.RequestMoreBrowseResults) == "function" then
     pageHooked = pcall(hooksecurefunc, api, "RequestMoreBrowseResults", function()
-      if otherBrowse and not GC.AuctionHouseTab.addonBrowse then
+      if GC.AuctionHouseTab.addonBrowse then return end
+      if otherBrowse then
         otherBrowse.asked, otherBrowse.owed, otherBrowse.full = time(), "page", false
+      elseif otherLast then
+        otherBrowse = { asked = time(), owed = "page", full = false }
       end
     end) and true or false
   end
@@ -345,7 +353,7 @@ local function installBrowseHook()
       -- pressed, or a pass while our tab was up. Only the closing auction house cleared it, and Auto
       -- stood by for the rest of the visit behind a list that was already ours (owner 2026-10-23).
       playerBrowsed = false
-      otherBrowse, framePending = nil, false
+      otherBrowse, otherLast, framePending = nil, false, false
       GC.AuctionHouseTab.NoteAddonBrowse()
       return
     end
@@ -372,7 +380,7 @@ local function installFrameBrowseHook(ah)
   frameHooked = pcall(hooksecurefunc, ah, "SendBrowseQueryInternal", function()
     if not framePending then return end
     framePending = false
-    otherBrowse = nil
+    otherBrowse, otherLast = nil, false
     playerBrowsed = true
   end) and true or false
 end
@@ -484,7 +492,7 @@ end
 -- list is over: the player's replaced it.
 function GC.AuctionHouseTab.NotePlayerBrowse()
   playerBrowsed = true
-  otherBrowse = nil
+  otherBrowse, otherLast = nil, false
   listOurs = false
   paintVeil()
   local sniper = GC.Sniper
@@ -502,7 +510,7 @@ function GC.AuctionHouseTab.NoteOtherBrowse()
     pcall(_G.C_Timer.After, 0, function() framePending = false end)
   end
   playerBrowsed = false
-  otherBrowse = { asked = time(), owed = "query", full = false }
+  otherBrowse, otherLast = { asked = time(), owed = "query", full = false }, true
   listOurs = false
   paintVeil()
   local sniper = GC.Sniper
@@ -805,7 +813,7 @@ end
 -- for under AUTO · WAITING FOR YOU for up to ten seconds after the search (owner, 2026-10-26).
 function GC.AuctionHouseTab.ReleaseBrowseList()
   playerBrowsed = false
-  otherBrowse = nil
+  otherBrowse, otherLast = nil, false
   if not searchFocused then searchLostFocusAt = nil end
 end
 
@@ -860,7 +868,7 @@ end
 -- window with its saved geometry, hidden, so the next `/goldcap` opens it normally.
 function GC.AuctionHouseTab.OnAuctionHouseClosed()
   playerBrowsed = false
-  otherBrowse, framePending = nil, false
+  otherBrowse, otherLast, framePending = nil, false, false
   listOurs = false
   paintVeil()
   if dock and dock:IsShown() then dock:Hide() end

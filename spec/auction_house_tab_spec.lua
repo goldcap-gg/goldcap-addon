@@ -1023,6 +1023,41 @@ describe("Auction House tab", function()
         assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
       end)
 
+      -- A redraw that lands between their query and its answer is taken for the answer, and one that
+      -- says "full" (the list before theirs) ends the hold early. Their next page brings it back, and
+      -- so does a page of theirs held up past the quiet limit.
+      it("comes back when it asks for another page after the hold ran out", function()
+        otherAddonSearch()
+        answer(true) -- a redraw of the list before theirs, taken for their answer
+        clock = clock + 2
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+        answer(false) -- their real answer, owed nothing now
+        _G.C_AuctionHouse.RequestMoreBrowseResults()
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+        answer(true, true)
+        clock = clock + 2
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+      end)
+
+      it("is not brought back by a page once ours, the player's, or a closing has taken the list", function()
+        otherAddonSearch()
+        GC.AuctionHouseTab.addonBrowse = true
+        _G.C_AuctionHouse.SendBrowseQuery({})
+        GC.AuctionHouseTab.addonBrowse = false
+        _G.C_AuctionHouse.RequestMoreBrowseResults()
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+
+        otherAddonSearch()
+        playerSearch("ore")
+        _G.C_AuctionHouse.RequestMoreBrowseResults()
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+
+        otherAddonSearch()
+        GC.AuctionHouseTab.OnAuctionHouseClosed()
+        _G.C_AuctionHouse.RequestMoreBrowseResults()
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+      end)
+
       -- A post-hook is all there is on the frame's method, so it runs after the query has gone out --
       -- and also when the method returned without sending one, as it does until the sort types have
       -- loaded. Neither the player's own no-op nor another addon's query may be read as the other.
