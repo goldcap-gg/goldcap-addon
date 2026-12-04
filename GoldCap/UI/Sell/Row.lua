@@ -402,7 +402,11 @@ local function createRow(parent)
   -- Wired once on the pooled button; the text is chosen at hover time from the label it
   -- currently carries, so it always describes the action actually on offer.
   if row.action.HookScript then
-    row.action:HookScript("OnEnter", function(self) ROW.actionTooltip(self) end)
+    row.action:HookScript("OnEnter", function(self)
+      ROW.actionTooltip(self)
+      -- On its way to a press of Post: the row's price is asked for now (GC.SellWalk.Hover).
+      if self.helpKey == "Post" and row.kind == "position" then GC.SellWalk.Hover(row.position) end
+    end)
     row.action:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   end
   row:SetScript("OnClick", function(self)
@@ -767,6 +771,8 @@ function Row.PaintPosition(row, entry, ctx)
     end)
   elseif bagQty > 0 and not onListed then
     showRowAction(row, "Post", function() UI.Dock.OnPostClick(row) end)
+    -- Its price is being checked: the press would only wait for it (Post.PreparePost).
+    if GC.SellWalk.Pricing(p) then row.action:SetLabel(GC.L["Pricing…"]) end
   elseif UI.CostDialog.CanSetCost(p) then
     showRowAction(row, GC.L["Set cost"], function() UI.CostDialog.OpenCostDialog(p) end)
   elseif UI.CostDialog.CanRetire(p) then

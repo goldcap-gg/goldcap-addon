@@ -193,7 +193,8 @@ paintQueueButton = function()
     local unmarkedOnly = #S.queueSkipped == 0 and #(S.queueDone or {}) == 0 and #(S.notSelling or {}) > 0
     hint = unmarkedOnly and GC.L["Mark what to sell with the circle"] or GC.L["Nothing queued to post"]
   else
-    button:SetLabel(GC.L["POST"])
+    -- Its price is being checked: a press now would only wait for it (Post.PreparePost).
+    button:SetLabel(GC.SellWalk.Pricing(row.position) and GC.L["PRICING…"] or GC.L["POST"])
     button:Enable()
   end
   UI.PostPanel.Paint(row, nextRow, hint)
@@ -853,7 +854,8 @@ function Dock.Build(f)
   queueButton:SetSize(DOCK.POST_W, DOCK.BUTTON_H)
   -- Measured again at every scale (several of this suite's theme doubles have no OnRescale).
   local function fitPost()
-    queueButton:FitLabels({ GC.L["POST"], GC.L["POSTING…"], GC.L["CONFIRM"] }, DOCK.POST_W, GC.L["POSTING…"])
+    queueButton:FitLabels({ GC.L["POST"], GC.L["POSTING…"], GC.L["CONFIRM"], GC.L["PRICING…"] }, DOCK.POST_W,
+      GC.L["POSTING…"])
   end
   if queueButton.FitLabels and Theme.OnRescale then fitPost(); Theme.OnRescale(fitPost) end
   -- The one glow on the tab (owner, 2026-10-09): POST in gold, CANCEL n in red when it turns to it.

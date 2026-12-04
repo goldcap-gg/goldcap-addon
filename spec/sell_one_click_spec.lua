@@ -1,0 +1,116 @@
+local helper = require("spec.spec_helper")
+
+-- ClickUp 1an60e00rj6. A press of POST on a row with no fresh price only fetches one, and the post
+-- takes a second press: owner, 2026-12-04, two presses in ten (GoldCapDB.sellJournal), each price
+-- a check of about 0.7 s away. The tab now asks ahead of the presses: the rows under a pressed or
+-- posted one, and the row under the pointer; a press while its row is being checked asks nothing
+-- more; the walk does not ask again what a press has just had checked; and an answer of nothing
+-- listed young enough to post on outlives closing and reopening the auction house.
+describe("Sell: one press of POST", function()
+  local GC, S, Walk, now, sent
+
+  local function position(n, extra)
+    local p = { itemID = n, positionKey = "item:" .. n, quoteKey = n, bagQty = 1 }
+    for k, v in pairs(extra or {}) do p[k] = v end
+    return p
+  end
+
+  before_each(function()
+    now = 1000
+    _G.time = function() return now end
+    _G.C_Timer = { After = function() end }
+    _G.C_AuctionHouse = {
+      QueryOwnedAuctions = function() end,
+      GetOwnedAuctions = function() return {} end,
+    }
+    GC = {
+      Sell = {},
+      Sniper = { IsAHOpen = function() return true end, IsBusy = function() return false end },
+      SellPositions = { NormalizeOwnedLots = function() return {} end, Build = function() return {} end },
+    }
+    helper.loadModule("Core/QuoteCache.lua", GC)
+    helper.loadSell(GC)
+    GC.db = {}
+    S, Walk = GC.SellState, GC.SellWalk
+    sent = {}
+    GC.SellQuotes.driver = {
+      isReady = function() return true end,
+      keyInfo = function() return { isCommodity = false } end,
+      send = function(itemID) sent[#sent + 1] = itemID end,
+      item = function() return 100 end, itemLevels = function() return nil end,
+      commodity = function() return 100 end, commodityLevels = function() return nil end,
+    }
+    -- A pass with its own row out, so asks queue behind it rather than going at once.
+    S.refresh.phase = "waiting_result"
+    S.refresh.pending = { itemID = 999, kind = "item", generation = S.refresh.generation, at = now }
+  end)
+
+  after_each(function() _G.time, _G.C_Timer, _G.C_AuctionHouse = os.time, nil, nil end)
+
+  it("asks about the three rows drawn under a pressed one, not those with a fresh price", function()
+    local rows = { position(1), position(2), position(3), position(4), position(5), position(6) }
+    S.positions = rows
+    S.drawnPlaces = { ["item:1"] = 1, ["item:2"] = 2, ["item:3"] = 3, ["item:4"] = 4, ["item:5"] = 5, ["item:6"] = 6 }
+    GC.QuoteCache.Set(S.quotes, 3, 500, now - 5) -- row 3 was checked five seconds ago
+    Walk.Ahead(rows[1])
+    assert.same({ 2, 4 }, S.refresh.priority)
+  end)
+
+  it("does not ask again a row of the pass that a press has had checked since", function()
+    S.refresh.pending, S.refresh.phase = nil, "pricing"
+    S.refresh.queue, S.refresh.index = { 7, 8 }, 0
+    GC.QuoteCache.Set(S.quotes, 7, 500, now - 1)
+    Walk.Advance()
+    assert.same({ 8 }, sent)
+  end)
+
+  it("asks nothing more when POST is pressed while its row is being checked", function()
+    local p = position(4)
+    S.positions = { p }
+    local label
+    local row = { position = p, action = { SetLabel = function(_, text) label = text end } }
+    GC.SellPost.PreparePost(row)
+    assert.same({ 4 }, S.refresh.priority)
+    assert.equal("Pricing…", label)
+    S.pressNote = nil
+    GC.SellPost.PreparePost(row)
+    assert.same({ 4 }, S.refresh.priority)
+    assert.equal("pricing-out", S.pressNote)
+    assert.is_true(Walk.Pricing(p))
+  end)
+
+  it("says Pricing only while a press would wait: a price young enough to post on is posted on", function()
+    local p = position(5)
+    S.refresh.priority = { 5 }
+    assert.is_true(Walk.Pricing(p))
+    GC.QuoteCache.Set(S.quotes, 5, 500, now - 35) -- owed a check (over 30 s), still postable (45 s)
+    assert.is_false(Walk.Pricing(p))
+  end)
+
+  it("asks one hovered row at a time, and keeps a row a press asked for", function()
+    local a, b = position(1), position(2)
+    Walk.Hover(a)
+    assert.same({ 1 }, S.refresh.priority)
+    Walk.Hover(b)
+    assert.same({ 2 }, S.refresh.priority)
+    Walk.RefreshFor(b, "click")
+    Walk.Hover(a)
+    assert.same({ 2, 1 }, S.refresh.priority)
+  end)
+
+  it("asks nothing on hover while a post is armed or on its way", function()
+    S.postingRow = { postStage = "posting" }
+    Walk.Hover(position(3))
+    assert.same({}, S.refresh.priority)
+  end)
+
+  it("keeps an answer of nothing listed young enough to post on when the auction house closes", function()
+    S.emptyAnswers[1] = { at = now - 9, answered = true }
+    S.emptyAnswers[2] = { at = now - 50, answered = true }
+    S.emptyAnswers[3] = { at = now - 2, answered = false }
+    GC.Sell.Reset()
+    assert.is_truthy(S.emptyAnswers[1])
+    assert.is_nil(S.emptyAnswers[2])
+    assert.is_nil(S.emptyAnswers[3])
+  end)
+end)

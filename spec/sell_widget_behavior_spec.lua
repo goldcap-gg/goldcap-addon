@@ -122,7 +122,8 @@ describe("Sell widget geometry and manual cost", function()
     local realViewModel = helper.loadModule("UI/SellViewModel.lua")
     local GC = {
       Sell = {}, Theme = theme,
-      QuoteCache = { Clear = function() end },
+      -- Fresh: the real module's read, which the row's Post button asks of a row being checked.
+      QuoteCache = { Clear = function() end, Fresh = function() return nil end },
       SellViewModel = {
         Filter = function(values) return values end,
         -- Borrowed from the REAL module, never hand-written: Deck decides which rows this tab

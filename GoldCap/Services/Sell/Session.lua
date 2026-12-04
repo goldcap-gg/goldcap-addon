@@ -111,9 +111,19 @@ function GC.Sell.Reset()
   -- sell_refresh_state_spec's [I1], both pin that).
   S.refresh.priority = {}
   S.refresh.awaitingPriority = nil
+  S.refresh.hoverID = nil
   S.refresh.skipped = 0
   S.refresh.waitingNoted = false
-  for key in pairs(S.emptyAnswers) do S.emptyAnswers[key] = nil end
+  -- All but an answer of nothing listed young enough to post on (SELL_QUOTE_ACTION_AGE), as a
+  -- price that young is kept: closing and reopening the auction house a few seconds later made the
+  -- walk ask it again, and a press on it fetch instead of post (owner, 2026-12-04, a "nothing else
+  -- listed" answer 9 s old). A silence (answered = false) never outlives the visit.
+  local now = time()
+  for key, rest in pairs(S.emptyAnswers) do
+    local keep = type(rest) == "table" and rest.answered == true and type(rest.at) == "number"
+      and now - rest.at <= GC.Sell.SELL_QUOTE_ACTION_AGE
+    if not keep then S.emptyAnswers[key] = nil end
+  end
   for key in pairs(S.ownedAwaitingKind) do S.ownedAwaitingKind[key] = nil end
   -- Cached ItemLocations are a live session's own bag snapshot; the next visit's first paint
   -- rebuilds whatever it finds (cacheBagLocation), so nothing here is lost, only stopped from

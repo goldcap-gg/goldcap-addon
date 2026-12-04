@@ -246,19 +246,33 @@ end
 -- so the press finds a quote young enough to post on (SELL_QUOTE_ACTION_AGE) between passes a
 -- minute apart. Not while the player is busy on the auction house, and not an item the walk would
 -- not ask about either: no stock, an answer of nothing listed that still stands, an unresolved item.
+-- Whether a quote id is owed a check: no price, a bulk or bookless one (shown, never posted on),
+-- or one older than QUOTE_REWALK_AGE -- young enough still, that is, for a press to land inside
+-- SELL_QUOTE_ACTION_AGE. A standing answer of nothing listed is not owed one.
+function Walk.Owed(quoteID, now)
+  now = now or time()
+  if Walk.RestedEmptyFresh(quoteID, now) then return false end
+  local held = S.quotes[quoteID]
+  return type(held) ~= "table" or held.bulk == true or held.bookless == true
+    or type(held.at) ~= "number" or now - held.at > QUOTE_REWALK_AGE
+end
+
+-- The quote id of a position the walk may ask about ahead of a press: stock in the bags, an
+-- identity it can search by, the player not busy on the auction house, and a check owed. nil
+-- otherwise.
+local function askable(position)
+  local quoteID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
+  if not quoteID or (position.bagQty or 0) <= 0 then return nil end
+  if GC.AuctionHouseTab and GC.AuctionHouseTab.PlayerIsBusy and GC.AuctionHouseTab.PlayerIsBusy() then return nil end
+  local commodity = type(position.positionKey) == "string" and position.positionKey:find("commodity:", 1, true) == 1
+  if position.unresolved and not commodity then return nil end
+  if not Walk.Owed(quoteID) then return nil end
+  return quoteID
+end
+
 local function keepDockFresh()
   local position = View.dockPosition()
-  local quoteID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
-  if not quoteID or (position.bagQty or 0) <= 0 then return end
-  if GC.AuctionHouseTab and GC.AuctionHouseTab.PlayerIsBusy and GC.AuctionHouseTab.PlayerIsBusy() then return end
-  local commodity = type(position.positionKey) == "string" and position.positionKey:find("commodity:", 1, true) == 1
-  if position.unresolved and not commodity then return end
-  local now = time()
-  if Walk.RestedEmptyFresh(quoteID, now) then return end
-  local held = S.quotes[quoteID]
-  local owed = type(held) ~= "table" or held.bulk == true or held.bookless == true
-    or type(held.at) ~= "number" or now - held.at > QUOTE_REWALK_AGE
-  if owed then Walk.RefreshFor(position, "dock") end
+  if askable(position) then Walk.RefreshFor(position, "dock") end
 end
 
 local function scheduleNextWalk()
@@ -520,6 +534,13 @@ function Walk.Advance()
     itemID, fromPriority = S.refresh.priority[1], true
   else
     itemID, fromPriority = S.refresh.queue[S.refresh.index + 1], false
+    -- A row of the pass that a press, the dock or a hover has had checked since the pass was
+    -- built, and whose answer still stands, is not asked again: the journal showed the walk
+    -- re-asking an item 0.5 s after a press had (owner, 2026-12-04).
+    if itemID ~= nil and not Walk.Owed(itemID) then
+      S.refresh.index = S.refresh.index + 1
+      return Walk.Advance()
+    end
   end
   if playerBusy and not fromPriority then
     -- Let go of a key the pass was waiting on, timeout and all: left armed, it fired under the
@@ -744,28 +765,22 @@ function GC.Sell.OnCommoditySearchResults(itemID) quoteResolved("commodity", ite
 --
 -- One item, one query. If a walk is already running the item is spliced in as
 -- its next step rather than restarting anything.
--- `why`, for the journal only (GC.SellJournal): "click" (a press of POST, Repost or Cancel that found
--- no fresh price), "dock" (the dock's item kept fresh between passes), nil otherwise.
-function Walk.RefreshFor(position, why)
-  local itemID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
-  GC.SellJournal.Note("ask", tostring(itemID), why or "-", "phase=" .. tostring(S.refresh.phase),
-    "out=" .. tostring(S.refresh.pending and S.refresh.pending.itemID or "-"))
-  if not itemID then return GC.Sell.Refresh() end
-  if not (GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then
-    View.status(GC.L["Auction House is not open"])
-    return
-  end
-  -- Held OUTSIDE refresh.queue -- see the refresh table's own comment. Inserting into that
-  -- array dropped the item into a slot the walk stepped over whenever it was waiting on an
-  -- item key, and the queue rebuild that ends the owned phase threw it away outright. On an
-  -- idle tab too: refresh.priority is how Walk.Advance knows a click asked for this, and a
-  -- click is the one request that does not stand aside for the player being busy elsewhere.
+-- Puts a quote id on the asked-for list (refresh.priority), once, and starts a one-item walk when
+-- none is running: what a press (Walk.RefreshFor) and an ask ahead of one (Walk.Prefetch) share.
+--
+-- Held OUTSIDE refresh.queue -- see the refresh table's own comment. Inserting into that array
+-- dropped the item into a slot the walk stepped over whenever it was waiting on an item key, and
+-- the queue rebuild that ends the owned phase threw it away outright. On an idle tab too:
+-- refresh.priority is how Walk.Advance knows a click asked for this, and a click is the one
+-- request that does not stand aside for the player being busy elsewhere.
+local function askFor(itemID)
   local queued = false
   for _, waitingID in ipairs(S.refresh.priority) do
     if waitingID == itemID then queued = true break end
   end
   if not queued then S.refresh.priority[#S.refresh.priority + 1] = itemID end
-  View.status(GC.L["Checking this item's price…"])
+  -- The dock's POST says "PRICING…" while its item's price is on the way (UI/Sell/Dock.lua).
+  View.paintQueue()
   if S.refresh.phase == "idle" or S.refresh.phase == "done" or S.refresh.phase == "error" then
     S.refresh.generation = S.refresh.generation + 1
     S.refresh.queue, S.refresh.index, S.refresh.fullPass = {}, 0, nil
@@ -784,4 +799,94 @@ function Walk.RefreshFor(position, why)
     -- outside the pricing phases, Walk.Advance declines on its own.
     Walk.Advance()
   end
+end
+
+local function noteAsk(itemID, why)
+  GC.SellJournal.Note("ask", tostring(itemID), why or "-", "phase=" .. tostring(S.refresh.phase),
+    "out=" .. tostring(S.refresh.pending and S.refresh.pending.itemID or "-"))
+end
+
+-- `why`, for the journal only (GC.SellJournal): "click" (a press of POST, Repost or Cancel that found
+-- no fresh price), "dock" (the dock's item kept fresh between passes), nil otherwise.
+function Walk.RefreshFor(position, why)
+  local itemID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
+  noteAsk(itemID, why)
+  if not itemID then return GC.Sell.Refresh() end
+  if not (GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then
+    View.status(GC.L["Auction House is not open"])
+    return
+  end
+  -- A press owns the ask now: the pointer leaving the button no longer takes it back (Walk.Hover).
+  if S.refresh.hoverID == itemID then S.refresh.hoverID = nil end
+  View.status(GC.L["Checking this item's price…"])
+  askFor(itemID)
+end
+
+-- Whether a check of this quote id is out, waiting on its item key, or asked for.
+function Walk.Checking(quoteID)
+  if quoteID == nil then return false end
+  if S.refresh.pending and S.refresh.pending.itemID == quoteID then return true end
+  if S.refresh.awaiting == quoteID then return true end
+  for _, waitingID in ipairs(S.refresh.priority) do
+    if waitingID == quoteID then return true end
+  end
+  return false
+end
+
+-- Whether a press of this position's POST would only wait: its price is being checked, and none
+-- it could post on is at hand (Post.PreparePost's postQuote). The row and the dock say "Pricing…".
+function Walk.Pricing(position)
+  local quoteID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
+  if not Walk.Checking(quoteID) then return false end
+  return Quotes.Fresh(position) == nil and not Walk.RestedEmptyFresh(quoteID, time())
+end
+
+-- Asks about a row before it is pressed, so the press finds a price to post on. A press of POST
+-- on a row with no fresh price only fetches one, and the post needs a second press: owner,
+-- 2026-12-04, two presses in ten on rows the walk had not reached, each price a check of about
+-- 0.7 s away (GoldCapDB.sellJournal). Quiet: the status line is the press's. True when asked.
+function Walk.Prefetch(position, why)
+  local quoteID = askable(position)
+  if not quoteID or Walk.Checking(quoteID) then return false end
+  if not (GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then return false end
+  noteAsk(quoteID, why)
+  askFor(quoteID)
+  return true
+end
+
+-- The rows drawn below one the player pressed, this many of them: where the next presses land.
+-- The walk goes top to bottom at about 0.65 s a row, and a player skipping rows outruns it.
+local AHEAD_ROWS = 3
+function Walk.Ahead(position)
+  local places = S.drawnPlaces or S.rowPlaces
+  local from = type(position) == "table" and places and places[position.positionKey]
+  if type(from) ~= "number" then return end
+  local below = {}
+  for _, other in ipairs(S.positions) do
+    local at = places[other.positionKey]
+    if type(at) == "number" and at > from and S.refresh.onDeck(other) then
+      below[#below + 1] = { at = at, position = other }
+    end
+  end
+  table.sort(below, function(left, right) return left.at < right.at end)
+  for i = 1, math.min(AHEAD_ROWS, #below) do Walk.Prefetch(below[i].position, "ahead") end
+end
+
+-- The pointer on a row's POST: its row is asked about, one row at a time. A row the pointer left
+-- before its check went out gives way to the next one's. Not while a post is armed or on its way:
+-- the press that matters then is that post's.
+function Walk.Hover(position)
+  local previous = S.refresh.hoverID
+  S.refresh.hoverID = nil
+  if previous ~= nil and not (S.refresh.pending and S.refresh.pending.itemID == previous)
+      and S.refresh.awaiting ~= previous then
+    for i, waitingID in ipairs(S.refresh.priority) do
+      if waitingID == previous then
+        table.remove(S.refresh.priority, i)
+        break
+      end
+    end
+  end
+  if S.postingRow or type(position) ~= "table" then return end
+  if Walk.Prefetch(position, "hover") then S.refresh.hoverID = position.quoteKey or position.itemID end
 end

@@ -281,7 +281,17 @@ function Post.PreparePost(row)
     -- lands, which is one query away now rather than a whole pass.
     if row.action then row.action:SetLabel(GC.L["Pricing…"]) end
     View.status(GC.L["Fetching a fresh price for this item. Press Post again in a moment"])
-    Walk.RefreshFor(position, "click"); return
+    -- A press while this row's check is already out asks nothing more: the price is on its way,
+    -- and a second ask was the third press (owner, 2026-12-04).
+    local quoteID = position and (position.quoteKey or position.itemID)
+    if Walk.Checking(quoteID) then
+      S.pressNote = "pricing-out"
+      return
+    end
+    Walk.RefreshFor(position, "click")
+    -- The rows under it are where the next presses land.
+    Walk.Ahead(position)
+    return
   end
   if S.postingRow == row and row.postStage ~= "confirm" then
     S.pressNote = "already-armed"
@@ -469,6 +479,12 @@ end
 function Post.Sent(pin)
   pin.sent, pin.clean = true, GC.Sell._Certain()
   GC.SellJournal.Note("post-sent", tostring(pin.variantKey or pin.itemID), pin.queued and "queued" or "-")
+  -- The rows under the one just posted are where the next presses land: asked about now, they
+  -- have a price by the time a press does (Walk.Ahead). Called after the protected call -- this
+  -- whole function is (UI/Sell/Dock.lua's onPostClick) -- and it only queues: the throttle the post
+  -- has just taken holds the search until the next ready event.
+  local row = S.postingRow
+  if row and row.position then Walk.Ahead(row.position) end
 end
 
 -- The "What you paid" affordance for a hand-entered cost: a mistaken "Set cost" entry used to
