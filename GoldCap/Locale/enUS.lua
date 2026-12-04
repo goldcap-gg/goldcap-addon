@@ -116,6 +116,7 @@ GC.Locales.enUS = {
   ["AUTO · FULL SCAN"] = "AUTO · FULL SCAN",
   ["AUTO · WAITING FOR YOU"] = "AUTO · WAITING FOR YOU",
   ["AUTO · WAITING: YOUR AH SEARCH"] = "AUTO · WAITING: YOUR AH SEARCH",
+  ["AUTO · WAITING: ANOTHER ADDON"] = "AUTO · WAITING: ANOTHER ADDON",
   ["AUTOMATION & ALERTS"] = "AUTOMATION & ALERTS",
   ["AVOID"] = "AVOID",
   ["Above this 24-hour rise the resale exit price is treated as spike-inflated and priced down."] =
@@ -267,6 +268,8 @@ GC.Locales.enUS = {
     "Waiting while you post, buy or browse on the auction house's own panes. It starts as soon as you stop.",
   ["Waiting so that a scan does not replace the results of your own search on the auction house's Buy list. Click AUTO or SCAN and it carries on."] =
     "Waiting so that a scan does not replace the results of your own search on the auction house's Buy list. Click AUTO or SCAN and it carries on.",
+  ["Waiting while another addon searches the auction house, such as Auctionator's scan, so as not to break its search. Auto carries on by itself a few seconds after it ends."] =
+    "Waiting while another addon searches the auction house, such as Auctionator's scan, so as not to break its search. Auto carries on by itself a few seconds after it ends.",
   ["YOUR LISTS"] = "YOUR LISTS",
   ["YOUR LOTS"] = "YOUR LOTS",
   ["You can pay for it now."] = "You can pay for it now.",

@@ -1035,8 +1035,11 @@ GC.Locales.esMX = {
   ["Waiting while you post, buy or browse on the auction house's own panes. It starts as soon as you stop."] =
     "Espera mientras publicas, compras o exploras en los paneles de la casa de subastas. Empieza en cuanto paras.",
   ["AUTO · WAITING: YOUR AH SEARCH"] = "AUTO · ESPERA: TU BÚSQUEDA EN SUBASTAS",
+  ["AUTO · WAITING: ANOTHER ADDON"] = "AUTO · ESPERA: OTRO ADDON",
   ["Waiting so that a scan does not replace the results of your own search on the auction house's Buy list. Click AUTO or SCAN and it carries on."] =
     "Espera para que un escaneo no reemplace los resultados de tu propia búsqueda en la lista de compra de la casa de subastas. Haz clic en AUTO o ESCANEAR y sigue.",
+  ["Waiting while another addon searches the auction house, such as Auctionator's scan, so as not to break its search. Auto carries on by itself a few seconds after it ends."] =
+    "Espera mientras otro addon busca en la casa de subastas, como el escaneo de Auctionator, para no romper su búsqueda. Auto sigue solo unos segundos después de que termine.",
   ["Market %s · unverified until a live Check"] =
     "Mercado %s · sin verificar hasta una revisión en vivo",
   ["whole-market data: %d commodities, %d with sale facts, %d realm items (%s old, %d KB)"] =

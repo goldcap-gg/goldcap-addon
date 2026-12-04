@@ -980,8 +980,11 @@ GC.Locales.koKR = {
   ["Waiting while you post, buy or browse on the auction house's own panes. It starts as soon as you stop."] =
     "경매장 자체 창에서 등록, 구매, 둘러보기를 하는 동안 기다립니다. 멈추는 즉시 시작합니다.",
   ["AUTO · WAITING: YOUR AH SEARCH"] = "자동 · 대기: 경매장 내 검색",
+  ["AUTO · WAITING: ANOTHER ADDON"] = "자동 · 대기: 다른 애드온",
   ["Waiting so that a scan does not replace the results of your own search on the auction house's Buy list. Click AUTO or SCAN and it carries on."] =
     "검색하면 경매장 구매 목록의 내 검색 결과를 덮어쓰므로 기다립니다. 자동이나 검색 버튼을 누르면 이어집니다.",
+  ["Waiting while another addon searches the auction house, such as Auctionator's scan, so as not to break its search. Auto carries on by itself a few seconds after it ends."] =
+    "Auctionator의 스캔처럼 다른 애드온이 경매장을 검색하는 동안, 그 검색이 끊기지 않도록 기다립니다. 검색이 끝나고 몇 초 뒤 자동이 스스로 이어집니다.",
   ["Market %s · unverified until a live Check"] = "시세 %s · 실시간 확인 전까지는 미검증",
   ["whole-market data: %d commodities, %d with sale facts, %d realm items (%s old, %d KB)"] =
     "지역 전체 시세: 거래 물품 %d개, 판매 정보 %d개, 서버 아이템 %d개 (경과 %s, %d KB)",

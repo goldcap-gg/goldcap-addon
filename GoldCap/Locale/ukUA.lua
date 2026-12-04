@@ -1010,8 +1010,11 @@ GC.Locales.ukUA = {
   ["Waiting while you post, buy or browse on the auction house's own panes. It starts as soon as you stop."] =
     "Чекає, поки ви виставляєте, купуєте чи переглядаєте у вікнах самого аукціону. Почне, щойно ви закінчите.",
   ["AUTO · WAITING: YOUR AH SEARCH"] = "АВТО · ЧЕКАЄ: ВАШ ПОШУК НА АУКЦІОНІ",
+  ["AUTO · WAITING: ANOTHER ADDON"] = "АВТО · ЧЕКАЄ: ІНШИЙ АДДОН",
   ["Waiting so that a scan does not replace the results of your own search on the auction house's Buy list. Click AUTO or SCAN and it carries on."] =
     "Чекає, щоб скан не замінив результати вашого пошуку в списку купівлі аукціону. Натисніть АВТО або СКАН, і він продовжить.",
+  ["Waiting while another addon searches the auction house, such as Auctionator's scan, so as not to break its search. Auto carries on by itself a few seconds after it ends."] =
+    "Чекає, поки інший аддон шукає на аукціоні, наприклад скан Auctionator, щоб не зламати його пошук. Авто продовжить сам за кілька секунд після його завершення.",
   ["Market %s · unverified until a live Check"] = "Ринок %s · не перевірено до живої перевірки",
   ["whole-market data: %d commodities, %d with sale facts, %d realm items (%s old, %d KB)"] =
     "дані всього ринку: товарів %d, з даними про продажі %d, предметів світу %d (вік %s, %d КБ)",

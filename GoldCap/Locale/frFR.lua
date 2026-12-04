@@ -1030,8 +1030,11 @@ GC.Locales.frFR = {
   ["Waiting while you post, buy or browse on the auction house's own panes. It starts as soon as you stop."] =
     "Attend pendant que tu mets en vente, achètes ou parcours les panneaux de l'hôtel des ventes. Démarre dès que tu t'arrêtes.",
   ["AUTO · WAITING: YOUR AH SEARCH"] = "AUTO · ATTEND : TA RECHERCHE À L'HV",
+  ["AUTO · WAITING: ANOTHER ADDON"] = "AUTO · ATTEND : UN AUTRE ADDON",
   ["Waiting so that a scan does not replace the results of your own search on the auction house's Buy list. Click AUTO or SCAN and it carries on."] =
     "Attend pour qu'un scan ne remplace pas les résultats de ta propre recherche dans la liste d'achat de l'hôtel des ventes. Clique sur AUTO ou SCAN et il reprend.",
+  ["Waiting while another addon searches the auction house, such as Auctionator's scan, so as not to break its search. Auto carries on by itself a few seconds after it ends."] =
+    "Attend pendant qu'un autre addon fouille l'hôtel des ventes, comme le scan d'Auctionator, pour ne pas casser sa recherche. Auto reprend tout seul quelques secondes après la fin.",
   ["Market %s · unverified until a live Check"] =
     "Marché %s · non vérifié avant une vérification en direct",
   ["whole-market data: %d commodities, %d with sale facts, %d realm items (%s old, %d KB)"] =

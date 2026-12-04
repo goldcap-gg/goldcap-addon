@@ -956,8 +956,11 @@ GC.Locales.zhCN = {
   ["Waiting while you post, buy or browse on the auction house's own panes. It starts as soon as you stop."] =
     "你在拍卖行自带的面板里上架、购买或浏览时会等待。你一停下就开始。",
   ["AUTO · WAITING: YOUR AH SEARCH"] = "自动 · 等待：你在拍卖行的搜索",
+  ["AUTO · WAITING: ANOTHER ADDON"] = "自动 · 等待：其他插件",
   ["Waiting so that a scan does not replace the results of your own search on the auction house's Buy list. Click AUTO or SCAN and it carries on."] =
     "等待，以免扫描替换掉拍卖行购买列表里你自己的搜索结果。点击自动或扫描即可继续。",
+  ["Waiting while another addon searches the auction house, such as Auctionator's scan, so as not to break its search. Auto carries on by itself a few seconds after it ends."] =
+    "正在等待其他插件搜索拍卖行（例如 Auctionator 的扫描），以免打断它的搜索。它结束几秒后，自动会自行继续。",
   ["Market %s · unverified until a live Check"] = "市场 %s · 实时核对前未经验证",
   ["whole-market data: %d commodities, %d with sale facts, %d realm items (%s old, %d KB)"] =
     "全市场数据：%d 种商品，%d 种有销售数据，%d 件服务器物品（%s 前，%d KB）",

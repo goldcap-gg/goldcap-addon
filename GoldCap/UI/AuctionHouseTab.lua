@@ -64,13 +64,23 @@ local selectHooked = false
 -- The GoldCap display mode: identity is the contract (Blizzard compares modes with `==`),
 -- and empty is the content (their show loop iterates it and finds nothing to show).
 local DISPLAY_MODE = {}
--- Final review S1 (b): whether a browse query that was not ours has gone out this visit -- the
--- player's own search, a category click, a sort (Blizzard_AuctionHouseFrame.lua's
--- SendBrowseQueryInternal is the one place all of them reach C_AuctionHouse.SendBrowseQuery),
--- another addon's, or the player's own favourites search (installFavouritesHooks). Read by
--- PlayerOwnsBrowseList, cleared when the auction house closes.
+-- Final review S1 (b): whether the player's own browse query has gone out this visit -- their
+-- search, a category click, a sort (Blizzard_AuctionHouseFrame.lua's SendBrowseQueryInternal is
+-- the one place all of them reach C_AuctionHouse.SendBrowseQuery), or their favourites search
+-- (installFavouritesHooks). Read by PlayerOwnsBrowseList, cleared when the auction house closes.
 local playerBrowsed = false
-local browseHooked, favouritesHooked = false, false
+local browseHooked, favouritesHooked, pageHooked, frameHooked = false, false, false, false
+-- Another addon's browse query: one that went out past the auction house's own frame, such as
+-- Auctionator's autoscan, which pages the whole list two seconds after the auction house opens
+-- (Discord, 2026-12-03). `at` is its last sign of life (the query, a page it asked for, an answer)
+-- and `full` whether an answer since its last query or page said the list is all in. Auto waits
+-- while it runs, and carries on by itself once it is over (AnotherAddonOwnsBrowseList). nil: none.
+local otherBrowse = nil
+-- Seconds after an answer said its list is all in, and after its last sign of life at all.
+local OTHER_BROWSE = { SETTLE = 2, QUIET = 20 }
+-- A query that was not ours, until the frame's own method has said whether it was the player's
+-- (installFrameBrowseHook): its post-hook runs inside the same call, so the mark lasts one frame.
+local framePending = false
 -- Set by our own sender for the length of its own SendBrowseQuery call (UI/SniperFrame.lua's book
 -- pass), so the hook below does not count it. A field, so that sender can reach it.
 GC.AuctionHouseTab.addonBrowse = false
@@ -306,17 +316,26 @@ end
 
 -- A post-hook on C_AuctionHouse.SendBrowseQuery, the same kind Core/PurchaseCapture.lua hangs on
 -- the purchase calls: it observes a query and cannot make or change one. Our own sends are told
--- apart by GC.AuctionHouseTab.addonBrowse, which the hook consumes. Deliberately NOT on
--- C_AuctionHouse.SearchForFavorites: the auction house lists the favourites itself every time it
--- opens (Blizzard_AuctionHouseFrame.lua's OnShow -> QueryAll), and counting that as the player's
--- search would hold every browse writer back for the whole of every visit. The player's own
--- favourites search is caught where only the player reaches it (installFavouritesHooks below).
+-- apart by GC.AuctionHouseTab.addonBrowse, which the hook consumes; the player's own by the frame's
+-- method they come through (installFrameBrowseHook), and the rest are another addon's. Where that
+-- method could not be hooked, everything not ours is the player's, as it always was. Deliberately
+-- NOT on C_AuctionHouse.SearchForFavorites: the auction house lists the favourites itself every
+-- time it opens (Blizzard_AuctionHouseFrame.lua's OnShow -> QueryAll), and counting that as the
+-- player's search would hold every browse writer back for the whole of every visit. The player's
+-- own favourites search is caught where only the player reaches it (installFavouritesHooks below).
+--
+-- RequestMoreBrowseResults, another addon's next page, keeps its search going (otherBrowse).
 local function installBrowseHook()
-  if browseHooked then return end
   local api = _G.C_AuctionHouse
-  if not (api and type(api.SendBrowseQuery) == "function" and type(hooksecurefunc) == "function") then
-    return
+  if not (api and type(hooksecurefunc) == "function") then return end
+  if not pageHooked and type(api.RequestMoreBrowseResults) == "function" then
+    pageHooked = pcall(hooksecurefunc, api, "RequestMoreBrowseResults", function()
+      if otherBrowse and not GC.AuctionHouseTab.addonBrowse then
+        otherBrowse.at, otherBrowse.full = time(), false
+      end
+    end) and true or false
   end
+  if browseHooked or type(api.SendBrowseQuery) ~= "function" then return end
   browseHooked = pcall(hooksecurefunc, api, "SendBrowseQuery", function()
     if GC.AuctionHouseTab.addonBrowse then
       GC.AuctionHouseTab.addonBrowse = false
@@ -324,10 +343,35 @@ local function installBrowseHook()
       -- pressed, or a pass while our tab was up. Only the closing auction house cleared it, and Auto
       -- stood by for the rest of the visit behind a list that was already ours (owner 2026-10-23).
       playerBrowsed = false
+      otherBrowse, framePending = nil, false
       GC.AuctionHouseTab.NoteAddonBrowse()
       return
     end
-    GC.AuctionHouseTab.NotePlayerBrowse()
+    if frameHooked then
+      GC.AuctionHouseTab.NoteOtherBrowse()
+    else
+      GC.AuctionHouseTab.NotePlayerBrowse()
+    end
+  end) and true or false
+end
+
+-- The player's own browse query, told from another addon's: Blizzard_AuctionHouseFrame.lua's
+-- SendBrowseQueryInternal is the one place in Blizzard's code that calls
+-- C_AuctionHouse.SendBrowseQuery (the search box through SendBrowseQuery, a category, a sort through
+-- SetSortOrder; live and forever, read verbatim), and another addon calls the API itself. Only a
+-- post-hook can hang there, and it runs after the query has gone out, so the browse hook above takes
+-- every query for another addon's first and this hook, in the same call, makes it the player's. The
+-- method also returns without a query (until the sort types have loaded): then nothing is pending,
+-- and nothing is claimed.
+local function installFrameBrowseHook(ah)
+  if frameHooked or type(hooksecurefunc) ~= "function" or type(ah.SendBrowseQueryInternal) ~= "function" then
+    return
+  end
+  frameHooked = pcall(hooksecurefunc, ah, "SendBrowseQueryInternal", function()
+    if not framePending then return end
+    framePending = false
+    otherBrowse = nil
+    playerBrowsed = true
   end) and true or false
 end
 
@@ -432,14 +476,62 @@ function GC.AuctionHouseTab._VeilShown()
   return veil ~= nil and veil:IsShown() == true
 end
 
--- The player (or another addon) just sent a browse query. The Sniper gives up a keys batch still
--- out under it: that batch's answer went with it, and the answer coming is not the batch's.
+-- The player just sent a browse query (or anything not ours did, on a client where the frame's
+-- method could not be hooked). The Sniper gives up a keys batch still out under it: that batch's
+-- answer went with it, and the answer coming is not the batch's. Another addon's search on the
+-- list is over: the player's replaced it.
 function GC.AuctionHouseTab.NotePlayerBrowse()
   playerBrowsed = true
+  otherBrowse = nil
   listOurs = false
   paintVeil()
   local sniper = GC.Sniper
   if sniper and sniper._OnPlayerBrowse then pcall(sniper._OnPlayerBrowse) end
+end
+
+-- A browse query that was neither ours nor, as far as anything has said yet, the player's: taken for
+-- another addon's (otherBrowse). If it came through the auction house's own frame, the frame's
+-- post-hook straight after makes it the player's (installFrameBrowseHook). Either way its answer
+-- replaces the list: the player's search on it is gone, and so is a keys batch or a pass page of
+-- ours still out.
+function GC.AuctionHouseTab.NoteOtherBrowse()
+  framePending = true
+  if _G.C_Timer and _G.C_Timer.After then
+    pcall(_G.C_Timer.After, 0, function() framePending = false end)
+  end
+  playerBrowsed = false
+  otherBrowse = { at = time(), full = false }
+  listOurs = false
+  paintVeil()
+  local sniper = GC.Sniper
+  if sniper and sniper._OnPlayerBrowse then pcall(sniper._OnPlayerBrowse) end
+end
+
+-- AUCTION_HOUSE_BROWSE_RESULTS_UPDATED and _ADDED, routed by Core/Init.lua: while another addon's
+-- search holds, an answer to it (nothing of ours that writes the list goes out under it). Whether it
+-- says the list is all in is asked now: HasFullBrowseResults reads whatever the list last held, so a
+-- list that was full before their query or their next page never counts.
+function GC.AuctionHouseTab.OnBrowseAnswer()
+  if not otherBrowse then return end
+  local api = _G.C_AuctionHouse
+  local ok, full = false, false
+  if api and type(api.HasFullBrowseResults) == "function" then ok, full = pcall(api.HasFullBrowseResults) end
+  otherBrowse.at, otherBrowse.full = time(), (ok and full) == true
+end
+
+-- True while another addon's browse query is at work (otherBrowse): everything of ours that writes
+-- the list waits for it (UI/SniperFrame.lua's GC.Sniper._BrowseOwned), whichever pane is up, so its
+-- scan is not broken half way. It is over OTHER_BROWSE.SETTLE seconds after an answer said its list
+-- is all in, or OTHER_BROWSE.QUIET seconds after its last sign of life of any kind, and then Auto
+-- carries on by itself: unlike the player's own search, nobody is reading it.
+function GC.AuctionHouseTab.AnotherAddonOwnsBrowseList()
+  if not otherBrowse then return false end
+  local quiet = time() - otherBrowse.at
+  if (otherBrowse.full and quiet >= OTHER_BROWSE.SETTLE) or quiet >= OTHER_BROWSE.QUIET then
+    otherBrowse = nil
+    return false
+  end
+  return true
 end
 
 function GC.AuctionHouseTab.Install()
@@ -448,6 +540,7 @@ function GC.AuctionHouseTab.Install()
   local ah = _G.AuctionHouseFrame
   if not ah or not CreateFrame then return end
   installFavouritesHooks(ah)
+  installFrameBrowseHook(ah)
   if installed then
     -- Every visit, not just the first: the bar can have grown since we were built. See
     -- anchorTab for the collision this exists to get out of. The library owns the position of
@@ -698,12 +791,13 @@ function GC.AuctionHouseTab.PlayerOwnsBrowseList()
 end
 
 -- The player pressed SCAN (UI/SniperFrame.lua's onFullScanClick), or AUTO while it waited for their
--- search: the list on the Buy pane is GoldCap's to replace from now on, until their next search
--- there. The search box's grace ends with it, unless the box still has the cursor: it guards their
+-- search or another addon's: the list on the Buy pane is GoldCap's to replace from now on, until
+-- their next search there. The search box's grace ends with it, unless the box still has the cursor: it guards their
 -- results while they read them, and the press says they are done. Kept, it held the scan they asked
 -- for under AUTO · WAITING FOR YOU for up to ten seconds after the search (owner, 2026-10-26).
 function GC.AuctionHouseTab.ReleaseBrowseList()
   playerBrowsed = false
+  otherBrowse = nil
   if not searchFocused then searchLostFocusAt = nil end
 end
 
@@ -758,6 +852,7 @@ end
 -- window with its saved geometry, hidden, so the next `/goldcap` opens it normally.
 function GC.AuctionHouseTab.OnAuctionHouseClosed()
   playerBrowsed = false
+  otherBrowse, framePending = nil, false
   listOurs = false
   paintVeil()
   if dock and dock:IsShown() then dock:Hide() end

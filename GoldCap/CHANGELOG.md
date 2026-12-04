@@ -2,6 +2,10 @@
 
 ## 0.47.0 (unreleased)
 
+- AUTO no longer stops for good when another addon searches the auction house, such as
+  Auctionator's scan as the auction house opens. The button reads AUTO · WAITING: ANOTHER ADDON
+  while that search runs, and AUTO carries on by itself a few seconds after it ends. Your own
+  search on the Buy list still keeps AUTO waiting until you click AUTO or SCAN.
 - WoW: Forever: DEALS no longer offers Blinding Powder and a few other items as "Below vendor". The
   game gives them a sell price, but no merchant buys them. The tooltip and SELL no longer suggest
   selling them to a vendor either.

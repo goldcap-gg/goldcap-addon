@@ -1088,10 +1088,13 @@ frame:SetScript("OnEvent", function(_, event, ...)
     end
     if GC.PurchaseCapture then GC.PurchaseCapture.OnCommodityPurchaseFailed() end
   elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" then
+    -- First: while another addon's search holds the list, this is its answer (UI/AuctionHouseTab.lua).
+    if GC.AuctionHouseTab and GC.AuctionHouseTab.OnBrowseAnswer then GC.AuctionHouseTab.OnBrowseAnswer() end
     if GC.Sniper.OnBrowseResults then
       GC.Sniper.OnBrowseResults()
     end
   elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
+    if GC.AuctionHouseTab and GC.AuctionHouseTab.OnBrowseAnswer then GC.AuctionHouseTab.OnBrowseAnswer() end
     if GC.Sniper.OnBrowseResultsAdded then
       GC.Sniper.OnBrowseResultsAdded(...)
     end

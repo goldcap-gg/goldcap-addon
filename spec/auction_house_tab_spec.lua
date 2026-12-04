@@ -719,20 +719,38 @@ describe("Auction House tab", function()
   -- that pane is showing THEIR results, and a keys batch or a pass page replaces them. Told apart
   -- from ours by a post-hook on C_AuctionHouse.SendBrowseQuery and a flag our own sender sets.
   describe("PlayerOwnsBrowseList", function()
-    local sent, told
+    local sent, told, full
+    -- The player's own search: the search box, a category, a sort. Each reaches the auction house
+    -- through the frame's SendBrowseQueryInternal (below), never a bare C_AuctionHouse call.
+    local function playerSearch(text)
+      ah:SendBrowseQueryInternal("category", text)
+    end
     before_each(function()
-      sent, told = 0, 0
+      sent, told, full = 0, 0, false
       _G.C_AuctionHouse = {
         SendBrowseQuery = function() sent = sent + 1 end,
         SearchForFavorites = function() end,
+        RequestMoreBrowseResults = function() end,
+        HasFullBrowseResults = function() return full end,
       }
       GC.Sniper._OnPlayerBrowse = function() told = told + 1 end
       -- Blizzard's two player-only ways into SearchForFavorites (follow-up 1, below).
       ah.SearchBar = { StartFavoritesSearch = function() _G.C_AuctionHouse.SearchForFavorites({}) end }
+      -- Blizzard_AuctionHouseFrame.lua's SendBrowseQueryInternal, as far as the module depends on it
+      -- (read verbatim, live and forever): the search box (SearchBar:StartSearch -> SendBrowseQuery),
+      -- a category and a sort all reach C_AuctionHouse.SendBrowseQuery here and nowhere else in
+      -- Blizzard's code, after storing the search in activeSearches. Until the sort types have
+      -- loaded it returns at once and sends nothing.
+      ah.sortTypesLoaded = true
+      ah.SendBrowseQueryInternal = function(self, context, searchString)
+        if not self.sortTypesLoaded then return end
+        self.activeSearches[context] = { context, searchString }
+        _G.C_AuctionHouse.SendBrowseQuery({ searchString = searchString })
+      end
       -- A sort, as far as it reaches the list (Blizzard_AuctionHouseFrame.lua's SetBrowseSortOrder
       -- -> GetBrowseSearchContext -> SetSortOrder, read verbatim): it re-sends the search the list
-      -- holds for its context -- SearchForFavorites for the favourites, SendBrowseQuery for a
-      -- category or a text search -- and sends nothing at all when the list holds none.
+      -- holds for its context -- SearchForFavorites for the favourites, SendBrowseQueryInternal for
+      -- a category or a text search -- and sends nothing at all when the list holds none.
       -- Blizzard never clears activeSearches; the favourites one is written by the open itself.
       ah.activeSearches = {}
       ah.isDisplayingFavorites = false
@@ -741,11 +759,12 @@ describe("Auction House tab", function()
       end
       ah.SetBrowseSortOrder = function(self)
         local context = self.isDisplayingFavorites and "favourites" or "category"
-        if not self.activeSearches[context] then return end
+        local search = self.activeSearches[context]
+        if not search then return end
         if context == "favourites" then
           _G.C_AuctionHouse.SearchForFavorites({})
         else
-          _G.C_AuctionHouse.SendBrowseQuery({})
+          self:SendBrowseQueryInternal(search[1], search[2])
         end
       end
       GC.AuctionHouseTab.Install()
@@ -767,7 +786,7 @@ describe("Auction House tab", function()
     end)
 
     it("is true once the player's own browse query has gone out, while the pane is shown", function()
-      _G.C_AuctionHouse.SendBrowseQuery({ searchString = "ore" })
+      playerSearch("ore")
       assert.equal(1, sent)
       assert.is_true(GC.AuctionHouseTab.PlayerOwnsBrowseList())
       assert.equal(1, told) -- the Sniper gives up a keys batch out under it
@@ -780,25 +799,25 @@ describe("Auction House tab", function()
       assert.is_false(GC.AuctionHouseTab.PlayerOwnsBrowseList())
       assert.equal(0, told)
       -- ...and the player's next one still is.
-      _G.C_AuctionHouse.SendBrowseQuery({})
+      playerSearch("herb")
       assert.is_true(GC.AuctionHouseTab.PlayerOwnsBrowseList())
     end)
 
     -- The player pressed SCAN, or a pass went out while our tab was up: the list is ours again.
     it("is given back once a browse query of ours replaces the player's list", function()
-      _G.C_AuctionHouse.SendBrowseQuery({ searchString = "ore" })
+      playerSearch("ore")
       assert.is_true(GC.AuctionHouseTab.PlayerOwnsBrowseList())
       GC.AuctionHouseTab.addonBrowse = true
       _G.C_AuctionHouse.SendBrowseQuery({})
       GC.AuctionHouseTab.addonBrowse = false
       assert.is_false(GC.AuctionHouseTab.PlayerOwnsBrowseList())
       -- ...and the player's next search holds Auto again.
-      _G.C_AuctionHouse.SendBrowseQuery({ searchString = "herb" })
+      playerSearch("herb")
       assert.is_true(GC.AuctionHouseTab.PlayerOwnsBrowseList())
     end)
 
     it("is given back when the player presses SCAN", function()
-      _G.C_AuctionHouse.SendBrowseQuery({ searchString = "ore" })
+      playerSearch("ore")
       GC.AuctionHouseTab.ReleaseBrowseList()
       assert.is_false(GC.AuctionHouseTab.PlayerOwnsBrowseList())
     end)
@@ -819,7 +838,7 @@ describe("Auction House tab", function()
     end)
 
     it("is false while another pane, or our own dock, is up", function()
-      _G.C_AuctionHouse.SendBrowseQuery({})
+      playerSearch("ore")
       ah:SetDisplayMode(_G.AuctionHouseFrameDisplayMode.CommoditiesSell)
       assert.is_false(GC.AuctionHouseTab.PlayerOwnsBrowseList())
       ah:SetDisplayMode(_G.AuctionHouseFrameDisplayMode.Buy)
@@ -829,7 +848,7 @@ describe("Auction House tab", function()
     end)
 
     it("is reset when the auction house closes", function()
-      _G.C_AuctionHouse.SendBrowseQuery({})
+      playerSearch("ore")
       GC.AuctionHouseTab.OnAuctionHouseClosed()
       ah:SetDisplayMode(_G.AuctionHouseFrameDisplayMode.CommoditiesSell)
       ah:SetDisplayMode(_G.AuctionHouseFrameDisplayMode.Buy)
@@ -889,9 +908,158 @@ describe("Auction House tab", function()
     it("hooks the query once however many times the auction house opens", function()
       GC.AuctionHouseTab.Install()
       GC.AuctionHouseTab.Install()
-      _G.C_AuctionHouse.SendBrowseQuery({})
+      playerSearch("ore")
       assert.equal(1, sent)
       assert.equal(1, told)
+      assert.is_true(GC.AuctionHouseTab.PlayerOwnsBrowseList())
+    end)
+
+    -- Discord, 2026-12-03 (WoW: Forever, Auctionator beside GoldCap): back from the mailbox, the
+    -- auction house reopened, Auto scanned for a few seconds and stopped on AUTO · WAITING: YOUR AH
+    -- SEARCH, the search box empty and no category picked, until the player noticed a minute or
+    -- two later. Auctionator's autoscan (Source_ModernAH/Core/Mixin.lua, version 341, which lists
+    -- Interface 16001) sends C_AuctionHouse.SendBrowseQuery itself two seconds after the auction
+    -- house opens and pages the whole list; every query that was not ours counted as the player's,
+    -- and the player's search holds Auto until a click. Another addon's search goes past the
+    -- auction house's own frame: Auto waits while it runs, so as not to break it, and carries on
+    -- by itself once its results are all in.
+    describe("another addon's search", function()
+      local function otherAddonSearch()
+        _G.C_AuctionHouse.SendBrowseQuery({ searchString = "", sorts = {}, filters = {}, itemClassFilters = {} })
+      end
+      local function answer(isFull)
+        full = isFull
+        GC.AuctionHouseTab.OnBrowseAnswer()
+      end
+
+      it("is told from the player's: Auto waits for it, not for a click", function()
+        otherAddonSearch()
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+        assert.is_false(GC.AuctionHouseTab.PlayerOwnsBrowseList())
+        assert.equal(1, told) -- a keys batch or a pass page out under it is given up all the same
+
+        playerSearch("ore")
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+        assert.is_true(GC.AuctionHouseTab.PlayerOwnsBrowseList())
+      end)
+
+      it("ends a moment after all of its results are in", function()
+        otherAddonSearch()
+        clock = clock + 1
+        answer(false) -- the first page; it asks for the next
+        _G.C_AuctionHouse.RequestMoreBrowseResults()
+        clock = clock + 1
+        answer(true) -- the last
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+        clock = clock + 1
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+        clock = clock + 1
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+        assert.is_false(GC.AuctionHouseTab.PlayerOwnsBrowseList())
+      end)
+
+      -- HasFullBrowseResults answers for whatever the list last held: ours, finished, before their
+      -- query went out. Only an answer to their query, or to a page they asked for, says theirs is in.
+      it("is not ended by a list that was full before its query, or before its next page", function()
+        full = true
+        otherAddonSearch()
+        clock = clock + 5
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+
+        answer(false)
+        _G.C_AuctionHouse.RequestMoreBrowseResults()
+        full = true
+        clock = clock + 5
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+      end)
+
+      it("gives up after a long silence, when no answer comes", function()
+        otherAddonSearch()
+        clock = clock + 19
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+        clock = clock + 1
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+      end)
+
+      it("keeps waiting while it asks for page after page", function()
+        otherAddonSearch()
+        for _ = 1, 6 do
+          clock = clock + 15
+          answer(false)
+          _G.C_AuctionHouse.RequestMoreBrowseResults()
+        end
+        clock = clock + 15
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+      end)
+
+      -- A post-hook is all there is on the frame's method, so it runs after the query has gone out --
+      -- and also when the method returned without sending one, as it does until the sort types have
+      -- loaded. Neither the player's own no-op nor another addon's query may be read as the other.
+      it("does not take a frame call that sent nothing for the player's search", function()
+        ah.sortTypesLoaded = false
+        playerSearch("ore")
+        assert.equal(0, sent)
+        assert.is_false(GC.AuctionHouseTab.PlayerOwnsBrowseList())
+
+        otherAddonSearch()
+        runDeferred() -- the next frame
+        playerSearch("ore") -- sends nothing still
+        assert.is_false(GC.AuctionHouseTab.PlayerOwnsBrowseList())
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+      end)
+
+      -- Their query replaced the player's results: what Auto waited for is gone from the list.
+      it("replaces the player's list, and Auto stops waiting for a click on it", function()
+        playerSearch("ore")
+        otherAddonSearch()
+        assert.is_false(GC.AuctionHouseTab.PlayerOwnsBrowseList())
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+      end)
+
+      it("is ended by a query of ours, by SCAN or AUTO's carry-on, and by the auction house closing", function()
+        otherAddonSearch()
+        GC.AuctionHouseTab.addonBrowse = true
+        _G.C_AuctionHouse.SendBrowseQuery({})
+        GC.AuctionHouseTab.addonBrowse = false
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+
+        otherAddonSearch()
+        GC.AuctionHouseTab.ReleaseBrowseList()
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+
+        otherAddonSearch()
+        GC.AuctionHouseTab.OnAuctionHouseClosed()
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+      end)
+
+      -- Their scan pages through the one list whichever pane is up, our dock's included.
+      it("holds whichever pane is up", function()
+        otherAddonSearch()
+        dockPanel():Show()
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+        ah:SetDisplayMode(_G.AuctionHouseFrameDisplayMode.CommoditiesSell)
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+      end)
+
+      -- Every detector fails open the old way: with no frame method to hook, a query that was not
+      -- ours is still the player's and holds Auto until a click.
+      it("is the player's search, as before, where the frame's method cannot be hooked", function()
+        _G.C_AuctionHouse = {
+          SendBrowseQuery = function() sent = sent + 1 end,
+          SearchForFavorites = function() end,
+          RequestMoreBrowseResults = function() end,
+          HasFullBrowseResults = function() return full end,
+        }
+        ah.SendBrowseQueryInternal = nil
+        helper.loadModule("UI/AuctionHouseTab.lua", GC)
+        GC.AuctionHouseTab.Install()
+        ah:SetDisplayMode(_G.AuctionHouseFrameDisplayMode.CommoditiesSell)
+        ah:SetDisplayMode(_G.AuctionHouseFrameDisplayMode.Buy)
+
+        otherAddonSearch()
+        assert.is_true(GC.AuctionHouseTab.PlayerOwnsBrowseList())
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+      end)
     end)
   end)
 
