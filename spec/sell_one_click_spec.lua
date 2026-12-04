@@ -159,6 +159,32 @@ describe("Sell: one press of POST", function()
     assert.same({ 8 }, sent)
   end)
 
+  -- The journal: a row waiting on its item key was sent once the key came, and the ask taken off
+  -- the list was the front one, the row just hovered and pressed.
+  it("takes the sent row's ask off the list, not the one a press put in front of it", function()
+    local keyed = {}
+    GC.SellQuotes.driver.keyInfo = function(id) if keyed[id] then return { isCommodity = false } end end
+    S.refresh.pending, S.refresh.phase = nil, "pricing"
+    Walk.RefreshFor(position(3), "dock")
+    assert.equal(3, S.refresh.awaiting)
+    keyed[4] = true
+    Walk.Hover(position(4))
+    keyed[3] = true
+    GC.Sell.OnItemKeyInfo(3)
+    assert.same({ 3 }, sent)
+    assert.same({ 4 }, S.refresh.priority)
+  end)
+
+  it("keeps young answers of nothing listed when the auction house opens again, not on REFRESH", function()
+    S.refresh.pending, S.refresh.phase = nil, "done"
+    S.emptyAnswers[1] = { at = now - 12, answered = true }
+    GC.Sell.Refresh(nil, true)
+    assert.is_truthy(S.emptyAnswers[1])
+    S.refresh.pending, S.refresh.phase = nil, "done"
+    GC.Sell.Refresh()
+    assert.is_nil(S.emptyAnswers[1])
+  end)
+
   it("asks nothing on hover while a post is armed or on its way", function()
     S.postingRow = { postStage = "posting" }
     Walk.Hover(position(3))

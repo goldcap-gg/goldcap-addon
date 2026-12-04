@@ -249,6 +249,33 @@ end
 -- Whether a quote id is owed a check: no price, a bulk or bookless one (shown, never posted on),
 -- or one older than QUOTE_REWALK_AGE -- young enough still, that is, for a press to land inside
 -- SELL_QUOTE_ACTION_AGE. A standing answer of nothing listed is not owed one.
+-- Lets go of the answers of nothing listed, all of them or (`keepYoung`) all but those young enough
+-- to post on (SELL_QUOTE_ACTION_AGE), as a price that young is kept. Closing and reopening the
+-- auction house a few seconds later made the walk ask them again, and a press on one fetch
+-- instead of post (owner, 2026-12-04: "nothing else listed" answers 9 and 12 s old). A silence
+-- (answered = false) never outlives the visit.
+function Walk.ForgetRests(keepYoung)
+  local now = time()
+  for key, rest in pairs(S.emptyAnswers) do
+    local keep = keepYoung and type(rest) == "table" and rest.answered == true and type(rest.at) == "number"
+      and now - rest.at <= GC.Sell.SELL_QUOTE_ACTION_AGE
+    if not keep then S.emptyAnswers[key] = nil end
+  end
+end
+
+-- Takes an ask off the asked-for list by its id. Not by its place: a press or the pointer puts its
+-- ask in front (askFor), so the one at the front is not always the one being sent. Taking the
+-- front dropped the row just hovered and pressed, and left the sent one to be asked again
+-- (owner's journal, 2026-12-04).
+local function dropAsk(itemID)
+  for i, waitingID in ipairs(S.refresh.priority) do
+    if waitingID == itemID then
+      table.remove(S.refresh.priority, i)
+      return
+    end
+  end
+end
+
 function Walk.Owed(quoteID, now)
   now = now or time()
   if Walk.RestedEmptyFresh(quoteID, now) then return false end
@@ -428,7 +455,7 @@ local function scheduleKeyTimeout(itemID, fromPriority)
     -- listed" -- see the emptyAnswers comment.
     S.emptyAnswers[itemID] = { at = time(), answered = false }
     S.refresh.awaiting, S.refresh.awaitingPriority = nil, nil
-    if fromPriority then table.remove(S.refresh.priority, 1) else S.refresh.index = S.refresh.index + 1 end
+    if fromPriority then dropAsk(itemID) else S.refresh.index = S.refresh.index + 1 end
     S.refresh.skipped = (S.refresh.skipped or 0) + 1
     S.refresh.phase = "pricing"
     Walk.MarkProgress()
@@ -590,7 +617,7 @@ function Walk.Advance()
       return
     end
     S.refresh.awaiting, S.refresh.awaitingPriority = nil, nil
-    if fromPriority then table.remove(S.refresh.priority, 1) else S.refresh.index = S.refresh.index + 1 end
+    if fromPriority then dropAsk(itemID) else S.refresh.index = S.refresh.index + 1 end
     S.refresh.pending = { itemID = itemID, kind = kind, generation = S.refresh.generation, at = time() }
     S.refresh.phase = "waiting_result"
     GC.SellJournal.Note("check", tostring(itemID), fromPriority and "asked" or "walk", kind)
