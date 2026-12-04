@@ -304,6 +304,36 @@ GC.SellUtil = { exact = exact, safeAdd = safeAdd, safeMultiply = safeMultiply, o
   effectivePostUnit = effectivePostUnit, postQuantity = postQuantity, validIndex = validIndex,
   context = context, activeScope = activeScope, exactRenderEntry = exactRenderEntry, itemName = itemName }
 
+-- The tab's journal, kept in the save (GoldCapDB.sellJournal, the last JOURNAL_KEEP lines): what
+-- each POST press did, when each price check went out and came back and who asked for it, and
+-- what became of each post. /gc board's timeline holds about eight seconds of a busy auction
+-- house, and a posting session needs minutes: owner, 2026-12-04, POST took two or three presses
+-- on rows the walk had not reached, and the first press after reopening the auction house seemed
+-- to do nothing. A line is "<time()> <GetTime()> <what> <fields...>", one string, so the save
+-- holds a line per entry. Never written in a click ahead of its protected call: a press that
+-- posts is noted after the call (UI/Sell/Dock.lua's onPostClick).
+GC.SellJournal = { KEEP = 300 }
+function GC.SellJournal.Note(what, ...)
+  local db = GC.db
+  if type(db) ~= "table" then return end
+  local list = db.sellJournal
+  if type(list) ~= "table" then
+    list = {}
+    db.sellJournal = list
+  end
+  local clock = _G.GetTime and _G.GetTime() or 0
+  local parts = { tostring(time()), ("%.2f"):format(clock), tostring(what) }
+  for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
+  list[#list + 1] = table.concat(parts, " ")
+  while #list > GC.SellJournal.KEEP do table.remove(list, 1) end
+end
+
+-- A position's quote id for the journal: the key the walk searches by.
+function GC.SellJournal.Key(position)
+  if type(position) ~= "table" then return "?" end
+  return tostring(position.quoteKey or position.itemID or "?")
+end
+
 -- What the pricing walk searches for. A quote id is an itemID -- a commodity, or an item priced
 -- by its bare key as the tab always has -- or, for an item-level variant keyed from its bag
 -- slot's own ItemKey (GC.Sell._SlotKey), that variant's position key "item:id:level:suffix:pet":

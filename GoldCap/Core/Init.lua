@@ -963,6 +963,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
     end
   elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED" or event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then
     GC.Util.NoteThrottleEvent(event)
+    -- Into the Sell tab's journal while it is on screen: what a press there waits behind.
+    if GC.SellJournal and GC.Sniper.CurrentView and GC.Sniper.CurrentView() == "sell" then
+      GC.SellJournal.Note(event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" and "throttle-dropped" or "throttle-queued")
+    end
     -- A DROPPED message is the client saying it threw our request away, so the reply it was
     -- going to answer with is never coming. Counting it and doing nothing else meant whatever
     -- was waiting on that reply sat there until its own timeout -- eight seconds of a dead

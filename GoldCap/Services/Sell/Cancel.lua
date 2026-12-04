@@ -109,7 +109,7 @@ function Post.PrepareCancel(row, auctionID, now)
     -- Previously this refreshed the quote and returned in silence, so a first click looked like
     -- a dead button. Say what is happening; the click that follows is the one that arms.
     View.status(GC.L["Fetching a fresh price for this lot. Press Cancel lot again in a moment"])
-    Walk.RefreshFor(position); return
+    Walk.RefreshFor(position, "click"); return
   end
   if row.repostStage == "armed" and not now then
     if not row.repostReady then return end

@@ -295,8 +295,11 @@ local function onPostClick(row)
   Dock.unanswered = nil
   local step = Post.PreparePost(row)
   if not step then
-    -- Refused, so no protected call follows: what it said goes beside the button (Dock.Answer).
+    -- Refused, so no protected call follows: what it said goes beside the button (Dock.Answer),
+    -- and why into the journal (GC.SellJournal).
     if Dock.unanswered then Dock.Answer(Dock.unanswered) end
+    GC.SellJournal.Note("press", GC.SellJournal.Key(row and row.position), S.pressNote or "refused")
+    S.pressNote = nil
     return
   end
   local pin = step.pin
@@ -328,6 +331,9 @@ local function onPostClick(row)
       -- (OnThrottleQueued, same guard the first click's own note now reads).
       GC.Sell._NotePost(pin.queued and GC.L["Waiting for the Auction House…"] or GC.L["Posting…"])
       Post.Sent(pin)
+      GC.SellJournal.Note("press", GC.SellJournal.Key(row.position), "confirm-sent")
+    else
+      GC.SellJournal.Note("press", GC.SellJournal.Key(row.position), "confirm-refused-in-call")
     end
     return
   end
@@ -342,7 +348,10 @@ local function onPostClick(row)
   -- message -- so nothing below must run over it; this guard, already needed to stop the call
   -- from being turned into a Confirm or a watchdog it never asked for, is what protects the busy
   -- look and the note too now that both run after the call instead of before.
-  if S.postingRow ~= row then return end
+  if S.postingRow ~= row then
+    GC.SellJournal.Note("press", GC.SellJournal.Key(row.position), "refused-in-call")
+    return
+  end
   -- The busy look, now that the protected call is behind it: disabled, saying "Posting…", the
   -- client's spinner turning beside the words.
   row.action:Disable(); row.action:SetLabel(GC.L["Posting…"])
@@ -359,6 +368,7 @@ local function onPostClick(row)
   -- over it the instant it was said -- read the same flag _EndPostNote already reads to pick
   -- the right words instead of assuming nothing answered.
   GC.Sell._NotePost(S.postingPin.queued and GC.L["Waiting for the Auction House…"] or GC.L["Posting…"])
+  GC.SellJournal.Note("press", GC.SellJournal.Key(row.position), needsConfirmation and "posted-needs-confirm" or "posted")
   if needsConfirmation then
     row.postStage = "confirm"; row.action:Enable(); row.action:SetLabel(GC.L["Confirm"])
     if row.action.SetBusy then row.action:SetBusy(false) end

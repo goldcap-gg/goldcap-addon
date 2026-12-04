@@ -245,10 +245,14 @@ function Post.PreparePost(row)
   -- and the stale-quote branch just below let go of a post in flight the moment its quote
   -- passed SELL_QUOTE_ACTION_AGE, handing the row back as Post for the next press to post the
   -- same stack again.
-  if S.postingRow == row and (row.postStage == "posting" or row.postStage == "confirming") then return end
+  if S.postingRow == row and (row.postStage == "posting" or row.postStage == "confirming") then
+    S.pressNote = "in-flight"
+    return
+  end
   -- With another post out, that post's answer is the one to wait for -- said at once, before any
   -- hold or any search for a fresh price, and leaving the dock saying what that post is doing.
   if S.postingRow and S.postingRow ~= row then
+    S.pressNote = "other-post-out"
     View.status(GC.L["Finish the pending post first"])
     return
   end
@@ -256,6 +260,7 @@ function Post.PreparePost(row)
   -- GC.Sell._lateAnswers): the stack it would send is the one that post may be taking.
   if row.postStage ~= "confirm" and row.position
       and GC.Sell._LateFor(row.position.positionKey, row.position.scopeKey) then
+    S.pressNote = "late-answer-owed"
     View.notePost(GC.L["Last post may still go up. Wait a minute"], "fg",
       GC.Sell.POST_NOTE_SECONDS.failed)
     return
@@ -263,6 +268,11 @@ function Post.PreparePost(row)
   local position = row.position
   local quote = postQuote(position)
   if not quote then
+    -- For the journal (GC.SellJournal): how old the price it had was, and whether it was the bulk
+    -- fill's, which shows a price but never posts on one.
+    local held = position and S.quotes[position.quoteKey or position.itemID]
+    S.pressNote = type(held) == "table" and type(held.at) == "number"
+      and ("fetch age=%d%s"):format(time() - held.at, held.bulk and " bulk" or "") or "fetch none"
     if S.postingRow == row then Post.DisarmPost() end
     -- Same silent first click as Repost had: without this the button looks
     -- broken. The status line alone is not enough -- it sits in the Sniper's
@@ -271,9 +281,12 @@ function Post.PreparePost(row)
     -- lands, which is one query away now rather than a whole pass.
     if row.action then row.action:SetLabel(GC.L["Pricing…"]) end
     View.status(GC.L["Fetching a fresh price for this item. Press Post again in a moment"])
-    Walk.RefreshFor(position); return
+    Walk.RefreshFor(position, "click"); return
   end
-  if S.postingRow == row and row.postStage ~= "confirm" then return end
+  if S.postingRow == row and row.postStage ~= "confirm" then
+    S.pressNote = "already-armed"
+    return
+  end
   if row.postStage == "confirm" then
     local pin = S.postingPin
     local scope, scopeKey = activeScope(position)
@@ -302,7 +315,8 @@ function Post.PreparePost(row)
         or not sameQuote or not confirmAvailable
         or (pin.duration ~= 1 and pin.duration ~= 2 and pin.duration ~= 3) then
       Post.DisarmPost()
-      if not sameQuote then Walk.RefreshFor(position)
+      S.pressNote = sameQuote and "confirm-expired" or "confirm-price-moved"
+      if not sameQuote then Walk.RefreshFor(position, "click")
       else View.status(GC.L["Post confirmation expired"]) end
       return
     end
@@ -454,6 +468,7 @@ end
 -- creation can only be its own (GC.Sell.OnAuctionCreated books it then, and only then).
 function Post.Sent(pin)
   pin.sent, pin.clean = true, GC.Sell._Certain()
+  GC.SellJournal.Note("post-sent", tostring(pin.variantKey or pin.itemID), pin.queued and "queued" or "-")
 end
 
 -- The "What you paid" affordance for a hand-entered cost: a mistaken "Set cost" entry used to
@@ -654,6 +669,7 @@ function GC.Sell.OnAuctionCreated(auctionID)
       info.itemKey.battlePetSpeciesID or 0 }, ":")
   GC.Sell._createdSeen = ("sell: created %s -> %s"):format(tostring(auctionID), said)
   if GC.Util and GC.Util.Trace then GC.Util.Trace(GC.Sell._createdSeen) end
+  GC.SellJournal.Note("created", tostring(auctionID), said)
   local pin, row = S.postingPin, S.postingRow
   -- Only a post that was SENT: a creation is a server answer, never the answer to a post call
   -- that raised and sent nothing (review NM1).
@@ -732,6 +748,7 @@ end
 -- Sell pane raises it too: with no post of ours out, it keeps the old generic line.
 function GC.Sell.OnPostError()
   local ours = S.postingRow ~= nil
+  GC.SellJournal.Note("post-error", ours and "ours" or "-")
   Post.DisarmPost()
   Post.DisarmRepost()
   if ours then
@@ -804,6 +821,7 @@ end
 function GC.Sell.OnAuctionHouseError(errorCode)
   local row = S.postingRow
   if not (row and (row.postStage == "posting" or row.postStage == "confirming")) then return end
+  GC.SellJournal.Note("ah-error", tostring(errorCode), GC.SellJournal.Key(row.position))
   local kind = GC.Sell._ErrorKind(errorCode)
   if kind == "bid" then return end
   local text = GC.Util and GC.Util.AuctionHouseErrorText and GC.Util.AuctionHouseErrorText(errorCode)
@@ -840,6 +858,7 @@ function GC.Sell.OnThrottleQueued()
   local row = S.postingRow
   if not (row and (row.postStage == "posting" or row.postStage == "confirming")) then return end
   if S.postingPin then S.postingPin.queued = true end
+  GC.SellJournal.Note("post-queued", GC.SellJournal.Key(row.position))
   View.notePost(GC.L["Waiting for the Auction House…"])
 end
 

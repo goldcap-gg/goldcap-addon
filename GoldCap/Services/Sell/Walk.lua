@@ -258,7 +258,7 @@ local function keepDockFresh()
   local held = S.quotes[quoteID]
   local owed = type(held) ~= "table" or held.bulk == true or held.bookless == true
     or type(held.at) ~= "number" or now - held.at > QUOTE_REWALK_AGE
-  if owed then Walk.RefreshFor(position) end
+  if owed then Walk.RefreshFor(position, "dock") end
 end
 
 local function scheduleNextWalk()
@@ -303,6 +303,7 @@ local function finishQuoteWalk()
   S.refresh.phase = "done"
   S.refresh.pending, S.refresh.awaiting = nil, nil
   local skipped = S.refresh.skipped or 0
+  GC.SellJournal.Note("walk-done", "asked=" .. tostring(S.refresh.index), "skipped=" .. skipped)
   View.status(skipped > 0
     and (GC.L["Prices up to date · %d did not answer"]):format(skipped)
     or GC.L["Prices up to date"])
@@ -324,6 +325,7 @@ end
 -- stale quote must go rather than be presented as current.
 function Walk.SkipPending(pending, timedOut)
   if S.refresh.pending ~= pending or pending.generation ~= S.refresh.generation then return end
+  GC.SellJournal.Note("skip", tostring(pending.itemID), timedOut and "timeout" or "empty")
   -- Either way -- an empty answer or no answer at all -- this item earned a rest: re-asking
   -- it on the very next pass is what burned the walk's slots (and, for the silent ones, a
   -- whole request timeout each) on items with nothing to say. See EMPTY_ANSWER_AGE.
@@ -570,6 +572,7 @@ function Walk.Advance()
     if fromPriority then table.remove(S.refresh.priority, 1) else S.refresh.index = S.refresh.index + 1 end
     S.refresh.pending = { itemID = itemID, kind = kind, generation = S.refresh.generation, at = time() }
     S.refresh.phase = "waiting_result"
+    GC.SellJournal.Note("check", tostring(itemID), fromPriority and "asked" or "walk", kind)
     Walk.MarkProgress()
     View.status(fromPriority and GC.L["Checking this item's price…"]
       or (GC.L["Pricing %d/%d…"]):format(S.refresh.index, #S.refresh.queue))
@@ -595,6 +598,7 @@ function Walk.Begin()
   end
   S.refresh.queue, S.refresh.index, S.refresh.phase, S.refresh.pending, S.refresh.awaiting = Walk.Queue(), 0, "pricing", nil, nil
   S.refresh.awaitingPriority = nil
+  GC.SellJournal.Note("walk-begin", "queue=" .. #S.refresh.queue)
   S.refresh.skipped = 0
   S.refresh.waitingNoted = false
   S.refresh.fullPass = true
@@ -645,6 +649,8 @@ function GC.Sell.OnThrottleReady()
 end
 
 local function quoteResolved(kind, itemID, unit, levels)
+  GC.SellJournal.Note("answer", tostring(itemID), kind, (S.refresh.pending and S.refresh.pending.itemID == itemID)
+    and "pending" or "unasked", type(levels) == "table" and ("levels=" .. #levels) or "levels=-")
   local drainKey = kind .. ":" .. itemID
   local tombstone = S.refresh.drain[drainKey]
   if tombstone then
@@ -738,8 +744,12 @@ function GC.Sell.OnCommoditySearchResults(itemID) quoteResolved("commodity", ite
 --
 -- One item, one query. If a walk is already running the item is spliced in as
 -- its next step rather than restarting anything.
-function Walk.RefreshFor(position)
+-- `why`, for the journal only (GC.SellJournal): "click" (a press of POST, Repost or Cancel that found
+-- no fresh price), "dock" (the dock's item kept fresh between passes), nil otherwise.
+function Walk.RefreshFor(position, why)
   local itemID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
+  GC.SellJournal.Note("ask", tostring(itemID), why or "-", "phase=" .. tostring(S.refresh.phase),
+    "out=" .. tostring(S.refresh.pending and S.refresh.pending.itemID or "-"))
   if not itemID then return GC.Sell.Refresh() end
   if not (GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then
     View.status(GC.L["Auction House is not open"])

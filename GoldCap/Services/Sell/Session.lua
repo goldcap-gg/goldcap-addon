@@ -95,6 +95,7 @@ function GC.Sell.Refresh(automatic, visit)
   Walk.ArmWatchdog()
 end
 function GC.Sell.Reset()
+  GC.SellJournal.Note("reset")
   Walk.Abandon()
   S.refresh.generation = S.refresh.generation + 1
   S.refresh.phase, S.refresh.queue, S.refresh.index = "idle", {}, 0
