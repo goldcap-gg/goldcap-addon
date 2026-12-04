@@ -193,8 +193,7 @@ paintQueueButton = function()
     local unmarkedOnly = #S.queueSkipped == 0 and #(S.queueDone or {}) == 0 and #(S.notSelling or {}) > 0
     hint = unmarkedOnly and GC.L["Mark what to sell with the circle"] or GC.L["Nothing queued to post"]
   else
-    -- Its price is being checked: a press now would only wait for it (Post.PreparePost).
-    button:SetLabel(GC.SellWalk.Pricing(row.position) and GC.L["PRICING…"] or GC.L["POST"])
+    button:SetLabel(GC.SellWalk.Pricing(row.position) and GC.L["PRICING…"] or GC.L["POST"]) -- a press would only wait
     button:Enable()
   end
   UI.PostPanel.Paint(row, nextRow, hint)
@@ -620,6 +619,15 @@ function Dock.Current()
   local out = S.postingRow
   if not (out and out.kind == "position" and out.IsShown and out:IsShown()) then out = nil end
   local current = out or chosen or walk[1]
+  -- The conveyor (owner, 2026-12-04): an item whose price is not in yet gives way to the next one
+  -- that has one, so POST and the post-next key post at once instead of waiting on a check. Not the
+  -- one a post is out for, nor one the player put here by key or by opening its row: it waits.
+  local picked = chosen and (S.dockPicked == chosen.position.positionKey or UI.expanded[chosen.position.positionKey])
+  if current and current ~= out and not picked and not Post.Ready(current.position) then
+    for _, row in ipairs(walk) do
+      if at[row] > at[current] and Post.Ready(row.position) then current = row break end
+    end
+  end
   -- After it, the next marked item down the list, then round from the top (owner, 2026-10-11:
   -- the third item in the dock named the first as its next).
   local from, wrap = current and at[current] or 0, nil
@@ -854,8 +862,7 @@ function Dock.Build(f)
   queueButton:SetSize(DOCK.POST_W, DOCK.BUTTON_H)
   -- Measured again at every scale (several of this suite's theme doubles have no OnRescale).
   local function fitPost()
-    queueButton:FitLabels({ GC.L["POST"], GC.L["POSTING…"], GC.L["CONFIRM"], GC.L["PRICING…"] }, DOCK.POST_W,
-      GC.L["POSTING…"])
+    queueButton:FitLabels({ GC.L["POST"], GC.L["POSTING…"], GC.L["CONFIRM"], GC.L["PRICING…"] }, DOCK.POST_W, GC.L["POSTING…"])
   end
   if queueButton.FitLabels and Theme.OnRescale then fitPost(); Theme.OnRescale(fitPost) end
   -- The one glow on the tab (owner, 2026-10-09): POST in gold, CANCEL n in red when it turns to it.

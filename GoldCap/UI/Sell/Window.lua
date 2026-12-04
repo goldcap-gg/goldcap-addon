@@ -61,7 +61,7 @@ function List.Layout()
 end
 
 -- The entries drawn wherever the list is scrolled: the open position's row, and on the posting
--- deck the dock's item, the first two of the walk and the two after the dock's item, so that
+-- deck the dock's item, the first two of the walk and the four after the dock's item, so that
 -- UI.Dock.Current and Dock.MoveOn find their rows without a render (a render in the click that
 -- posts is what WoW: Forever's taint engine refuses).
 function List.Pin(entries, onListed)
@@ -83,7 +83,9 @@ function List.Pin(entries, onListed)
   local after = 0
   for n, i in ipairs(walk) do
     if n <= 2 then entries[i].pinned = true end
-    if current and i > current and after < 2 then entries[i].pinned, after = true, after + 1 end
+    -- Four: the dock passes over items whose price is not in yet (UI.Dock.Current), and the rows
+    -- it may land on have to be drawn for it to find them.
+    if current and i > current and after < 4 then entries[i].pinned, after = true, after + 1 end
   end
 end
 

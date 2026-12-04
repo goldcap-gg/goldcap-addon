@@ -83,7 +83,7 @@ describe("Sell: one press of POST", function()
     local p = position(5)
     S.refresh.priority = { 5 }
     assert.is_true(Walk.Pricing(p))
-    GC.QuoteCache.Set(S.quotes, 5, 500, now - 35) -- owed a check (over 30 s), still postable (45 s)
+    GC.QuoteCache.Set(S.quotes, 5, 500, now - 35) -- owed a check (over 30 s), still postable (2 min)
     assert.is_false(Walk.Pricing(p))
   end)
 
@@ -193,7 +193,7 @@ describe("Sell: one press of POST", function()
 
   it("keeps an answer of nothing listed young enough to post on when the auction house closes", function()
     S.emptyAnswers[1] = { at = now - 9, answered = true }
-    S.emptyAnswers[2] = { at = now - 50, answered = true }
+    S.emptyAnswers[2] = { at = now - GC.Sell.SELL_QUOTE_ACTION_AGE - 5, answered = true }
     S.emptyAnswers[3] = { at = now - 2, answered = false }
     GC.Sell.Reset()
     assert.is_truthy(S.emptyAnswers[1])

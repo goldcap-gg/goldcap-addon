@@ -233,10 +233,16 @@ local function postQuote(position)
   local quote = Quotes.Fresh(position)
   if quote then return quote end
   local quoteID = position.quoteKey or position.itemID
-  if not Walk.RestedEmptyFresh(quoteID, time()) then return nil end
+  if not Walk.RestedEmptyPostable(quoteID, time()) then return nil end
   local rest = S.emptyAnswers[quoteID]
   rest.book = rest.book or { empty = true, at = rest.at }
   return rest.book
+end
+
+-- Whether a press of this position's POST would post rather than fetch a price first: the dock
+-- passes over one that would not (UI.Dock.Current).
+function Post.Ready(position)
+  return type(position) == "table" and postQuote(position) ~= nil
 end
 
 function Post.PreparePost(row)

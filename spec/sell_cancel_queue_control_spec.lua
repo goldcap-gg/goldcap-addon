@@ -193,7 +193,7 @@ describe("Sell tab, the cancel queue control", function()
   -- "NOTHING TO CANCEL" -- as if there were no lot at all.
   it("says the queue is waiting on live prices, not that there is nothing to cancel", function()
     GC.QuoteCache.Set(quotes(), 23427, 19800, 1000)
-    now = 1000 + 46 -- past SELL_QUOTE_ACTION_AGE (45s): the quote is no longer fresh
+    now = 1000 + GC.Sell.SELL_QUOTE_ACTION_AGE + 1 -- past SELL_QUOTE_ACTION_AGE: no longer fresh
     compose()
     assert.equal("NO LIVE PRICE YET", container.cancelButton.label)
   end)

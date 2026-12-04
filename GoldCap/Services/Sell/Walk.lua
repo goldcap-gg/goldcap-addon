@@ -51,6 +51,13 @@ function Walk.RestedEmptyFresh(itemID, now)
   local at = Walk.RestedAt(itemID)
   return at ~= nil and (now - at) <= EMPTY_ANSWER_AGE and rest.answered == true
 end
+-- Did it answer recently enough to post on: the window a price has (SELL_QUOTE_ACTION_AGE), as
+-- "nothing listed" is a price too. The walk asks again sooner (RestedEmptyFresh above).
+function Walk.RestedEmptyPostable(itemID, now)
+  local rest = S.emptyAnswers[itemID]
+  local at = Walk.RestedAt(itemID)
+  return at ~= nil and (now - at) <= SELL_QUOTE_ACTION_AGE and rest.answered == true
+end
 -- How long a drain tombstone may fence off an item. The fence exists so a LATE answer to an
 -- abandoned request cannot be credited to a new request for the same item -- but it used to
 -- be permanent, cleared only by the very event that never comes for a silently-lost request,
@@ -901,7 +908,7 @@ end
 function Walk.Pricing(position)
   local quoteID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
   if not Walk.Checking(quoteID) then return false end
-  return Quotes.Fresh(position) == nil and not Walk.RestedEmptyFresh(quoteID, time())
+  return Quotes.Fresh(position) == nil and not Walk.RestedEmptyPostable(quoteID, time())
 end
 
 -- Asks about a row before it is pressed, so the press finds a price to post on. A press of POST

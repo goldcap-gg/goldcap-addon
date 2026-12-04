@@ -22,11 +22,16 @@ GC.Sell.QUOTE_STALE_SECONDS = (GC.QuoteCache and GC.QuoteCache.MAX_AGE_SECONDS) 
 -- the walk finished the first row's quote had already expired, and clicking Post
 -- only ever started another walk. Wide enough that a click lands, narrow enough
 -- that the price on screen is the price you get.
-GC.Sell.SELL_QUOTE_ACTION_AGE = 45
+--
+-- Two minutes since 2026-12-04 (owner's choice, ClickUp 1an60e00rj6): at 45 s a reopened
+-- auction house, or a row a few presses away, had to be checked again first, one search at a
+-- time, and posting waited on it. A listing undercut in those two minutes is what the walk's
+-- next look at the row, and the cancel suggestions, are for.
+GC.Sell.SELL_QUOTE_ACTION_AGE = 120
 -- A quote younger than this is not re-asked about: it is already fresh enough for every
 -- decision on this screen, and re-pricing it burns one of the walk's throttled server round
 -- trips that a never-priced row further down the list needed. 30 sits under
--- SELL_QUOTE_ACTION_AGE (45) by more than a whole pass takes, so a quote is renewed before
+-- SELL_QUOTE_ACTION_AGE (120) by more than a whole pass takes, so a quote is renewed before
 -- the Post/Repost window on it ever closes. This is what turned the permanent
 -- "PRICING N/24" grind into an empty steady-state pass.
 GC.Sell.QUOTE_REWALK_AGE = 30
@@ -115,6 +120,9 @@ GC.SellState = {
   -- The item the player put in the dock by clicking its row, by positionKey; nil while the dock
   -- shows the walk's next. Once posted or passed it moves to the item after it (UI.Dock.MoveOn).
   dockKey = nil,
+  -- The item the player put in the dock by key (UI/Sell/Keys.lua): the dock waits on its price
+  -- rather than pass it over (UI.Dock.Current).
+  dockPicked = nil,
   -- The followed group the GROUPS row (UI/Sell/Toolbar.lua) narrows the posting deck and POST's
   -- walk to: nil for all of it, "mine" for every followed group's items, else one group's key
   -- (Core/GroupRules.lua's GroupOf), with its name as the chip showed it. Kept until the auction
