@@ -286,6 +286,7 @@ function Post.PreparePost(row)
     local quoteID = position and (position.quoteKey or position.itemID)
     if Walk.Checking(quoteID) then
       S.pressNote = "pricing-out"
+      Walk.Claim(quoteID)
       return
     end
     Walk.RefreshFor(position, "click")
@@ -673,11 +674,15 @@ end
 
 -- The listings again and the screen composed afresh, with the walk left going: what a post asks for
 -- on the tab (above). The listings go once the throttle lets them through when they cannot go now
--- (GC.Sell.Tick), as after a cancel.
+-- (GC.Sell.Tick), as after a cancel. With no walk going, a pass of the rows whose price is due starts
+-- (the self-driven one, GC.Sell.Refresh(true)): a pass ends in under half a minute and the next came
+-- only a minute later, while a press posts only on a price under 45 s old.
 function GC.Sell.RefreshListings()
+  if not S.postingRow and not Owned.Request() then S.refresh.ownedWanted = true end
+  local phase = S.refresh.phase
+  if phase == "idle" or phase == "done" or phase == "error" then return GC.Sell.Refresh(true) end
   Compose.Positions()
   View.render()
-  if not S.postingRow and not Owned.Request() then S.refresh.ownedWanted = true end
 end
 
 --

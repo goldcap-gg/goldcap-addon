@@ -778,6 +778,11 @@ function GC.Sell.OnCommoditySearchResults(itemID) quoteResolved("commodity", ite
 -- a press's own price waiting three seconds behind three rows asked for ahead of it (owner,
 -- 2026-12-04).
 local function askFor(itemID, first)
+  -- Already on the wire, or waiting on its item key: its answer is coming, and a second ask would
+  -- only send the same search again after it.
+  if (S.refresh.pending and S.refresh.pending.itemID == itemID) or S.refresh.awaiting == itemID then
+    itemID = nil
+  end
   for i, waitingID in ipairs(S.refresh.priority) do
     if waitingID == itemID then
       if not first then itemID = nil break end
@@ -832,15 +837,36 @@ function Walk.RefreshFor(position, why)
   askFor(itemID, true)
 end
 
--- Whether a check of this quote id is out, waiting on its item key, or asked for.
+-- Whether a check of this quote id is out, waiting on its item key, or asked for with a walk
+-- running to ask it. A walk the watchdog stopped can leave asks behind; those are not checks, and a
+-- press on such a row asks again (Post.PreparePost) rather than wait on nothing.
 function Walk.Checking(quoteID)
   if quoteID == nil then return false end
+  local phase = S.refresh.phase
+  if phase == "idle" or phase == "done" or phase == "error" then return false end
   if S.refresh.pending and S.refresh.pending.itemID == quoteID then return true end
   if S.refresh.awaiting == quoteID then return true end
   for _, waitingID in ipairs(S.refresh.priority) do
     if waitingID == quoteID then return true end
   end
   return false
+end
+
+-- A press on a row whose check is already asked for owns that ask: first in line, and no longer the
+-- pointer's to give away (Walk.Hover). The journal showed a press on the row just hovered wait
+-- behind three later asks once the pointer moved on (owner, 2026-12-04).
+function Walk.Claim(quoteID)
+  if quoteID == nil then return end
+  if S.refresh.hoverID == quoteID then S.refresh.hoverID = nil end
+  for i, waitingID in ipairs(S.refresh.priority) do
+    if waitingID == quoteID then
+      if i > 1 then
+        table.remove(S.refresh.priority, i)
+        table.insert(S.refresh.priority, 1, quoteID)
+      end
+      return
+    end
+  end
 end
 
 -- Whether a press of this position's POST would only wait: its price is being checked, and none

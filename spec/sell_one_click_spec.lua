@@ -119,6 +119,46 @@ describe("Sell: one press of POST", function()
     assert.same({ 4, 9, 2, 3 }, S.refresh.priority)
   end)
 
+  -- The journal: hovered 9832, pressed it, and its ask waited behind later ones once the pointer
+  -- moved on.
+  it("lets a press take over a hovered row's ask, first in line and kept past the next hover", function()
+    local a, b = position(1), position(2)
+    S.positions = { a, b }
+    S.refresh.priority = { 7 }
+    Walk.Hover(a)
+    assert.same({ 1, 7 }, S.refresh.priority)
+    S.refresh.priority = { 7, 1 }
+    GC.SellPost.PreparePost({ position = a, action = { SetLabel = function() end } })
+    assert.equal("pricing-out", S.pressNote)
+    assert.same({ 1, 7 }, S.refresh.priority)
+    Walk.Hover(b)
+    assert.same({ 2, 1, 7 }, S.refresh.priority)
+  end)
+
+  it("does not ask again a row whose check is on the wire", function()
+    S.refresh.pending.itemID = 5
+    Walk.RefreshFor(position(5), "dock")
+    assert.same({}, S.refresh.priority)
+  end)
+
+  -- The watchdog stops a walk without clearing its asks: a press there must ask, not wait on nothing.
+  it("asks again on a press when the walk that held its ask has stopped", function()
+    local p = position(6)
+    S.positions = { p }
+    S.refresh.pending, S.refresh.phase, S.refresh.priority = nil, "error", { 6 }
+    assert.is_false(Walk.Checking(6))
+    GC.SellPost.PreparePost({ position = p, action = { SetLabel = function() end } })
+    assert.same({ 6 }, sent)
+  end)
+
+  it("starts a pass of the rows whose price is due when a post lands with no walk going", function()
+    local p = position(8)
+    GC.SellPositions.Build = function() return { p } end -- what the tab composes: this one row
+    S.refresh.pending, S.refresh.phase = nil, "done"
+    GC.Sell.RefreshListings()
+    assert.same({ 8 }, sent)
+  end)
+
   it("asks nothing on hover while a post is armed or on its way", function()
     S.postingRow = { postStage = "posting" }
     Walk.Hover(position(3))
