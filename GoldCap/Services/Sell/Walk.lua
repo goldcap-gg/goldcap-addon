@@ -773,12 +773,22 @@ function GC.Sell.OnCommoditySearchResults(itemID) quoteResolved("commodity", ite
 -- the queue rebuild that ends the owned phase threw it away outright. On an idle tab too:
 -- refresh.priority is how Walk.Advance knows a click asked for this, and a click is the one
 -- request that does not stand aside for the player being busy elsewhere.
-local function askFor(itemID)
-  local queued = false
-  for _, waitingID in ipairs(S.refresh.priority) do
-    if waitingID == itemID then queued = true break end
+--
+-- `first`: a press and the pointer go ahead of the asks made ahead of presses -- the journal showed
+-- a press's own price waiting three seconds behind three rows asked for ahead of it (owner,
+-- 2026-12-04).
+local function askFor(itemID, first)
+  for i, waitingID in ipairs(S.refresh.priority) do
+    if waitingID == itemID then
+      if not first then itemID = nil break end
+      table.remove(S.refresh.priority, i)
+      break
+    end
   end
-  if not queued then S.refresh.priority[#S.refresh.priority + 1] = itemID end
+  if itemID ~= nil then
+    if first then table.insert(S.refresh.priority, 1, itemID)
+    else S.refresh.priority[#S.refresh.priority + 1] = itemID end
+  end
   -- The dock's POST says "PRICING…" while its item's price is on the way (UI/Sell/Dock.lua).
   View.paintQueue()
   if S.refresh.phase == "idle" or S.refresh.phase == "done" or S.refresh.phase == "error" then
@@ -819,7 +829,7 @@ function Walk.RefreshFor(position, why)
   -- A press owns the ask now: the pointer leaving the button no longer takes it back (Walk.Hover).
   if S.refresh.hoverID == itemID then S.refresh.hoverID = nil end
   View.status(GC.L["Checking this item's price…"])
-  askFor(itemID)
+  askFor(itemID, true)
 end
 
 -- Whether a check of this quote id is out, waiting on its item key, or asked for.
@@ -872,12 +882,17 @@ function Walk.Ahead(position)
   for i = 1, math.min(AHEAD_ROWS, #below) do Walk.Prefetch(below[i].position, "ahead") end
 end
 
--- The pointer on a row's POST: its row is asked about, one row at a time. A row the pointer left
--- before its check went out gives way to the next one's. Not while a post is armed or on its way:
--- the press that matters then is that post's.
+-- The pointer on a row's POST: its row is asked about, ahead of the asks made ahead of presses, one
+-- row at a time. A hovered row whose check has not gone out yet gives way to the next row the
+-- pointer asks about -- not to one with a price already, which asks nothing: the pointer crosses
+-- such rows on its way back to the first (owner's journal, 2026-12-04). Not while a post is armed
+-- or on its way: the press that matters then is that post's.
 function Walk.Hover(position)
+  if S.postingRow or type(position) ~= "table" then return end
+  local quoteID = askable(position)
+  if not quoteID or Walk.Checking(quoteID) then return end
+  if not (GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then return end
   local previous = S.refresh.hoverID
-  S.refresh.hoverID = nil
   if previous ~= nil and not (S.refresh.pending and S.refresh.pending.itemID == previous)
       and S.refresh.awaiting ~= previous then
     for i, waitingID in ipairs(S.refresh.priority) do
@@ -887,6 +902,7 @@ function Walk.Hover(position)
       end
     end
   end
-  if S.postingRow or type(position) ~= "table" then return end
-  if Walk.Prefetch(position, "hover") then S.refresh.hoverID = position.quoteKey or position.itemID end
+  noteAsk(quoteID, "hover")
+  askFor(quoteID, true)
+  S.refresh.hoverID = quoteID
 end

@@ -656,13 +656,28 @@ end
 -- player can close the auction house from Deals or BUY (review sell-fix4 M2). Not while a post of
 -- ours is on the wire: a "busy" the query drew would be read as that post's; its own creation
 -- asks next.
+--
+-- On the tab it is the listings and the screen composed again, and the walk goes on as it was. It
+-- used to be a press of REFRESH: one batch re-pricing every commodity, which the walk stands still
+-- behind, and a pass started over -- three seconds after every post with no price asked, while the
+-- rows the next presses land on waited for theirs (owner's journal, 2026-12-04). A post moves no
+-- price the walk reads: those are the cheapest somebody else is selling at.
 function GC.Sell._RefreshAfterPost()
   if View.attached() and not View.isShown() then
     Compose.Positions()
     if not S.postingRow then Owned.Request() end
   else
-    GC.Sell.Refresh()
+    GC.Sell.RefreshListings()
   end
+end
+
+-- The listings again and the screen composed afresh, with the walk left going: what a post asks for
+-- on the tab (above). The listings go once the throttle lets them through when they cannot go now
+-- (GC.Sell.Tick), as after a cancel.
+function GC.Sell.RefreshListings()
+  Compose.Positions()
+  View.render()
+  if not S.postingRow and not Owned.Request() then S.refresh.ownedWanted = true end
 end
 
 --

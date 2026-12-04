@@ -97,8 +97,24 @@ describe("Sell refresh button and listings query across a mid-pass refresh", fun
     local GC = load(now, sent)
     GC.Sell.Refresh(true)
     assert.equal(0, sent.owned)
-    GC.Sell.Refresh() -- what GC.Sell._RefreshAfterPost does on the tab
+    GC.Sell._RefreshAfterPost()
     GC.Sell.Tick()
     assert.is_true(sent.owned >= 1)
+  end)
+
+  -- Not a press of REFRESH: no batch of prices the walk would stand still behind, and the pass
+  -- goes on from where it was (owner's journal, 2026-12-04: three seconds with no price asked
+  -- after every post).
+  it("a post's refresh mid-walk leaves the walk going and sends no batch of prices", function()
+    local now, sent = { value = 100 }, { owned = 0, keys = {} }
+    local GC = load(now, sent)
+    GC.Sell.Refresh(true)
+    local refresh = GC.SellState.refresh
+    local phase, generation, queue = refresh.phase, refresh.generation, refresh.queue
+    GC.Sell._RefreshAfterPost()
+    assert.is_falsy(refresh.bulkWanted)
+    assert.equal(phase, refresh.phase)
+    assert.equal(generation, refresh.generation)
+    assert.equal(queue, refresh.queue)
   end)
 end)

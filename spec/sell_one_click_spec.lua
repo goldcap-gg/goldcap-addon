@@ -95,7 +95,28 @@ describe("Sell: one press of POST", function()
     assert.same({ 2 }, S.refresh.priority)
     Walk.RefreshFor(b, "click")
     Walk.Hover(a)
-    assert.same({ 2, 1 }, S.refresh.priority)
+    assert.same({ 1, 2 }, S.refresh.priority)
+  end)
+
+  -- The journal: hovered 6607, pressed 7447 (priced already), came back to 6607 -- no price.
+  it("keeps a hovered row's ask when the pointer crosses a row that has a price", function()
+    local a, priced = position(1), position(2)
+    GC.QuoteCache.Set(S.quotes, 2, 500, now - 3)
+    Walk.Hover(a)
+    Walk.Hover(priced)
+    assert.same({ 1 }, S.refresh.priority)
+  end)
+
+  -- The journal: a press's own price waited three seconds behind three rows asked for ahead of it.
+  it("puts a press and the pointer ahead of the rows asked for ahead of presses", function()
+    S.positions = { position(1), position(2), position(3), position(4) }
+    S.drawnPlaces = { ["item:1"] = 1, ["item:2"] = 2, ["item:3"] = 3, ["item:4"] = 4 }
+    Walk.Ahead(S.positions[1])
+    assert.same({ 2, 3, 4 }, S.refresh.priority)
+    Walk.Hover(position(9))
+    assert.same({ 9, 2, 3, 4 }, S.refresh.priority)
+    Walk.RefreshFor(S.positions[4], "click")
+    assert.same({ 4, 9, 2, 3 }, S.refresh.priority)
   end)
 
   it("asks nothing on hover while a post is armed or on its way", function()
