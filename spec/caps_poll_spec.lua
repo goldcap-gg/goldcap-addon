@@ -1501,6 +1501,25 @@ describe("Caps polling", function()
       assert.is_true(GC.Sniper._TrySendCapBatch())
     end)
 
+    -- Discord, 2026-12-03: another addon's search on the list (Auctionator's autoscan) holds the
+    -- Items board's poll while it runs, as the player's does, and lets it go by itself once it is
+    -- over (UI/AuctionHouseTab.lua's AnotherAddonOwnsBrowseList ends on its own clock): no click.
+    it("sends no keys batch while another addon's search runs, and sends again once it is over", function()
+      local GC = loadSniper()
+      openAH(GC)
+      GC.Sniper._keyPoll:SetTargets({ 5 })
+      local other = true
+      GC.AuctionHouseTab.AnotherAddonOwnsBrowseList = function() return other end
+
+      GC.Sniper.OnThrottleReady()
+      assert.is_false(GC.Sniper._TrySendKeysBatch())
+      assert.same({}, keysSent)
+
+      other = false
+      assert.is_true(GC.Sniper._TrySendKeysBatch())
+      assert.equal(1, #keysSent)
+    end)
+
     it("pages no pass over them either", function()
       local GC = loadSniper()
       openAH(GC)
