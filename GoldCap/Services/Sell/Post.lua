@@ -240,9 +240,12 @@ local function postQuote(position)
 end
 
 -- Whether a press of this position's POST would post rather than fetch a price first: the dock
--- passes over one that would not (UI.Dock.Current).
+-- passes over one that would not (UI.Dock.Current). postQuote's test, writing nothing: the dock
+-- asks it in the press, ahead of the protected call.
 function Post.Ready(position)
-  return type(position) == "table" and postQuote(position) ~= nil
+  if type(position) ~= "table" then return false end
+  if Quotes.Fresh(position) then return true end
+  return Walk.RestedEmptyPostable(position.quoteKey or position.itemID, time())
 end
 
 function Post.PreparePost(row)

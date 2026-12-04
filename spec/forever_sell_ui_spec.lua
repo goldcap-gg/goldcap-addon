@@ -446,6 +446,23 @@ describe("SELL's pace view on WoW: Forever", function()
         assert.equal("commodity:10", GC.SellUI.Dock.Current().position.positionKey)
       end)
 
+      -- A price runs out with the clock and nothing is drawn: the dock would now post another item.
+      it("posts nothing but redraws when the item the panel shows is no longer the one it would post", function()
+        two()
+        GC.QuoteCache.Set(GC.SellState.quotes, 10, 12000, time() - 110)
+        GC.QuoteCache.Set(GC.SellState.quotes, 11, 5000, time())
+        GC.SellCompose.Positions()
+        GC.SellUI.List.RenderRows()
+        assert.equal("commodity:10", GC.SellUI.PostPanel.position.positionKey)
+        _G.time = function() return 1015 end -- Herb's price is now 125 s old
+        post()
+        assert.equal(0, #posted)
+        assert.equal("commodity:11", GC.SellUI.PostPanel.position.positionKey)
+        post()
+        assert.equal(1, #posted)
+        assert.equal(5000, posted[1].unit)
+      end)
+
       it("posts on a price up to two minutes old", function()
         two()
         GC.QuoteCache.Set(GC.SellState.quotes, 10, 12000, time() - 110)

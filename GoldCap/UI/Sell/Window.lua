@@ -8,6 +8,7 @@ local Walk = GC.SellWalk
 local UI = GC.SellUI
 local List = UI.List
 local ROW, INSP = UI.ROW, UI.INSP
+local Dock, Post = UI.Dock, GC.SellPost
 
 -- The list draws the rows on screen and no more. A row of MY LOTS is some fifty textures and
 -- strings, and with hundreds of lots shown at once the client stopped drawing the list at all:
@@ -275,4 +276,76 @@ function List.OnScroll()
   List.Place(false)
   -- The dock's gold edge and the keys' frame are painted on the rows (UI/Sell/PostPanel.lua).
   UI.Dock.PaintQueueButton()
+end
+
+-- The dock's item, moved here from UI/Sell/Dock.lua, which sits at the folder's size limit: the
+-- rows it reads are the ones List.Pin above keeps drawn.
+-- The positions POST walks, by key (UI.List.Pin draws their rows from the same set).
+function Dock.Queued()
+  local queued = {}
+  for _, entry in ipairs(S.queueEntries) do queued[entry.positionKey] = true end
+  -- ...and what the queue held back but the player marked: the walk stops at it too, and the dock
+  -- says in red why GoldCap would not list it (owner, 2026-10-10: two items held back below what
+  -- they cost, and SKIP on the first left the second unoffered). Not one whose last post may
+  -- still go up: that one waits.
+  for _, skip in ipairs(S.queueSkipped) do
+    if skip.reason ~= "awaiting_answer" and skip.reason ~= "enough_listed" then queued[skip.positionKey] = true end
+  end
+  return queued
+end
+
+-- The item the dock posts: the one a post of ours is out for while it is (its CONFIRM must stay
+-- reachable however the queue moves meanwhile -- review), else the one the player put there by
+-- clicking its row (S.dockKey), else the first item of the queue in the list's own order, top to
+-- bottom -- not the queue's value order: by value a part-posted water stood in front of the linen
+-- marked beside it (owner, 2026-10-10).
+-- Returns that item's rendered position row, which is what the Post machinery pins (Services/
+-- Sell/Post.lua), and the row of the item after it. The list draws only the rows near the view,
+-- but always these (UI.List.Pin), so the dock never renders to find one: a render in the click
+-- that posts is what WoW: Forever's taint engine refuses (final review C1). `row:IsShown()`,
+-- never `row.shown`: a real Frame has no such field (spec/ui_widget_field_spec.lua).
+function Dock.Current()
+  if S.filterMode == "listed" or S.filterMode == "cancelqueue" then return nil, nil end
+  local queued = Dock.Queued()
+  local chosen
+  local walk, at = {}, {}
+  for index, row in ipairs(UI.rows or {}) do
+    -- The list's order: the scroll binds pooled rows out of it (UI.List.Place).
+    at[row] = row.entryIndex or index
+    if row.IsShown and row:IsShown() and row.kind == "position" and row.position
+        and type(row.position.positionKey) == "string" and (row.position.bagQty or 0) > 0 then
+      local key = row.position.positionKey
+      if key == S.dockKey then chosen = row end
+      if queued[key] then walk[#walk + 1] = row end
+    end
+  end
+  table.sort(walk, function(a, b) return at[a] < at[b] end)
+  local out = S.postingRow
+  if not (out and out.kind == "position" and out.IsShown and out:IsShown()) then out = nil end
+  local current = out or chosen or walk[1]
+  -- The conveyor (owner, 2026-12-04): an item whose price is not in yet gives way to the next one
+  -- that has one, so POST and the post-next key post at once instead of waiting on a check. Not the
+  -- one a post is out for, nor one the player put here by key or by opening its row: it waits.
+  local picked = chosen and (S.dockPicked == chosen.position.positionKey or UI.expanded[chosen.position.positionKey])
+  if current and current ~= out and not picked and not Post.Ready(current.position) then
+    for _, row in ipairs(walk) do
+      if at[row] > at[current] and Post.Ready(row.position) then current = row break end
+    end
+  end
+  -- After it, the next marked item down the list, then round from the top (owner, 2026-10-11:
+  -- the third item in the dock named the first as its next).
+  local from, wrap = current and at[current] or 0, nil
+  for _, row in ipairs(walk) do
+    if row ~= current then
+      if at[row] > from then return current, row end
+      wrap = wrap or row
+    end
+  end
+  return current, wrap
+end
+
+-- What the pricing walk keeps fresh between its passes (Services/Sell/Walk.lua).
+GC.SellView.dockPosition = function()
+  local current = Dock.Current()
+  return current and current.position or nil
 end

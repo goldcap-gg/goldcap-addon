@@ -320,7 +320,7 @@ GC.SellUtil = { exact = exact, safeAdd = safeAdd, safeMultiply = safeMultiply, o
 -- to do nothing. A line is "<time()> <GetTime()> <what> <fields...>", one string, so the save
 -- holds a line per entry. Never written in a click ahead of its protected call: a press that
 -- posts is noted after the call (UI/Sell/Dock.lua's onPostClick).
-GC.SellJournal = { KEEP = 300 }
+GC.SellJournal = { KEEP = 2000 }
 function GC.SellJournal.Note(what, ...)
   local db = GC.db
   if type(db) ~= "table" then return end
