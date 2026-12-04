@@ -72,11 +72,12 @@ local playerBrowsed = false
 local browseHooked, favouritesHooked, pageHooked, frameHooked = false, false, false, false
 -- Another addon's browse query: one that went out past the auction house's own frame, such as
 -- Auctionator's autoscan, which pages the whole list two seconds after the auction house opens
--- (Discord, 2026-12-03). `at` is its last sign of life (the query, a page it asked for, an answer)
--- and `full` whether an answer since its last query or page said the list is all in. Auto waits
--- while it runs, and carries on by itself once it is over (AnotherAddonOwnsBrowseList). nil: none.
+-- (Discord, 2026-12-03). `asked`: when it last asked (its query, or a page); `owed`: the answer it
+-- waits for ("query", the list's AUCTION_HOUSE_BROWSE_RESULTS_UPDATED; "page", its _ADDED; nil when
+-- that came); `full`: whether that answer said the list is all in, `answeredAt` when it came. Auto
+-- waits while it runs, and carries on by itself once it is over (AnotherAddonOwnsBrowseList). nil: none.
 local otherBrowse = nil
--- Seconds after an answer said its list is all in, and after its last sign of life at all.
+-- Seconds after its answer said the list is all in, and after it last asked for anything.
 local OTHER_BROWSE = { SETTLE = 2, QUIET = 20 }
 -- A query that was not ours, until the frame's own method has said whether it was the player's
 -- (installFrameBrowseHook): its post-hook runs inside the same call, so the mark lasts one frame.
@@ -324,14 +325,15 @@ end
 -- player's search would hold every browse writer back for the whole of every visit. The player's
 -- own favourites search is caught where only the player reaches it (installFavouritesHooks below).
 --
--- RequestMoreBrowseResults, another addon's next page, keeps its search going (otherBrowse).
+-- RequestMoreBrowseResults, another addon's next page, keeps its search going and is owed an
+-- answer (otherBrowse).
 local function installBrowseHook()
   local api = _G.C_AuctionHouse
   if not (api and type(hooksecurefunc) == "function") then return end
   if not pageHooked and type(api.RequestMoreBrowseResults) == "function" then
     pageHooked = pcall(hooksecurefunc, api, "RequestMoreBrowseResults", function()
       if otherBrowse and not GC.AuctionHouseTab.addonBrowse then
-        otherBrowse.at, otherBrowse.full = time(), false
+        otherBrowse.asked, otherBrowse.owed, otherBrowse.full = time(), "page", false
       end
     end) and true or false
   end
@@ -500,34 +502,40 @@ function GC.AuctionHouseTab.NoteOtherBrowse()
     pcall(_G.C_Timer.After, 0, function() framePending = false end)
   end
   playerBrowsed = false
-  otherBrowse = { at = time(), full = false }
+  otherBrowse = { asked = time(), owed = "query", full = false }
   listOurs = false
   paintVeil()
   local sniper = GC.Sniper
   if sniper and sniper._OnPlayerBrowse then pcall(sniper._OnPlayerBrowse) end
 end
 
--- AUCTION_HOUSE_BROWSE_RESULTS_UPDATED and _ADDED, routed by Core/Init.lua: while another addon's
--- search holds, an answer to it (nothing of ours that writes the list goes out under it). Whether it
--- says the list is all in is asked now: HasFullBrowseResults reads whatever the list last held, so a
--- list that was full before their query or their next page never counts.
-function GC.AuctionHouseTab.OnBrowseAnswer()
-  if not otherBrowse then return end
+-- AUCTION_HOUSE_BROWSE_RESULTS_UPDATED, or _ADDED when `added`, routed by Core/Init.lua: while
+-- another addon's search holds, the answer it is owed (nothing of ours that writes the list goes out
+-- under it). Only that one: the client also redraws the list with nothing asked (_UPDATED, the list
+-- as it was, a moment after a search for one item: 30 times on the owner's client,
+-- GoldCapDB.browseBidTrace 01.12.2026), and a redraw taken for theirs kept a search that had stopped
+-- asking at work, Auto with it. Whether it says the list is all in is asked now: HasFullBrowseResults
+-- reads whatever the list last held, so a list that was full before their query or their next page
+-- never counts.
+function GC.AuctionHouseTab.OnBrowseAnswer(added)
+  if not otherBrowse or not otherBrowse.owed then return end
+  if (otherBrowse.owed == "page") ~= (added == true) then return end
   local api = _G.C_AuctionHouse
   local ok, full = false, false
   if api and type(api.HasFullBrowseResults) == "function" then ok, full = pcall(api.HasFullBrowseResults) end
-  otherBrowse.at, otherBrowse.full = time(), (ok and full) == true
+  otherBrowse.owed, otherBrowse.full, otherBrowse.answeredAt = nil, (ok and full) == true, time()
 end
 
 -- True while another addon's browse query is at work (otherBrowse): everything of ours that writes
 -- the list waits for it (UI/SniperFrame.lua's GC.Sniper._BrowseOwned), whichever pane is up, so its
--- scan is not broken half way. It is over OTHER_BROWSE.SETTLE seconds after an answer said its list
--- is all in, or OTHER_BROWSE.QUIET seconds after its last sign of life of any kind, and then Auto
--- carries on by itself: unlike the player's own search, nobody is reading it.
+-- scan is not broken half way. It is over OTHER_BROWSE.SETTLE seconds after its answer said the list
+-- is all in, or OTHER_BROWSE.QUIET seconds after it last asked for anything, and then Auto carries
+-- on by itself: unlike the player's own search, nobody is reading it.
 function GC.AuctionHouseTab.AnotherAddonOwnsBrowseList()
   if not otherBrowse then return false end
-  local quiet = time() - otherBrowse.at
-  if (otherBrowse.full and quiet >= OTHER_BROWSE.SETTLE) or quiet >= OTHER_BROWSE.QUIET then
+  local now = time()
+  if (otherBrowse.full and now - otherBrowse.answeredAt >= OTHER_BROWSE.SETTLE)
+      or now - otherBrowse.asked >= OTHER_BROWSE.QUIET then
     otherBrowse = nil
     return false
   end

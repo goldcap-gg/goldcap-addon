@@ -927,9 +927,10 @@ describe("Auction House tab", function()
       local function otherAddonSearch()
         _G.C_AuctionHouse.SendBrowseQuery({ searchString = "", sorts = {}, filters = {}, itemClassFilters = {} })
       end
-      local function answer(isFull)
+      -- An answer: AUCTION_HOUSE_BROWSE_RESULTS_UPDATED, or _ADDED when `added` (Core/Init.lua).
+      local function answer(isFull, added)
         full = isFull
-        GC.AuctionHouseTab.OnBrowseAnswer()
+        GC.AuctionHouseTab.OnBrowseAnswer(added == true)
       end
 
       it("is told from the player's: Auto waits for it, not for a click", function()
@@ -949,7 +950,7 @@ describe("Auction House tab", function()
         answer(false) -- the first page; it asks for the next
         _G.C_AuctionHouse.RequestMoreBrowseResults()
         clock = clock + 1
-        answer(true) -- the last
+        answer(true, true) -- the last
         assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
         clock = clock + 1
         assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
@@ -983,13 +984,43 @@ describe("Auction House tab", function()
 
       it("keeps waiting while it asks for page after page", function()
         otherAddonSearch()
-        for _ = 1, 6 do
+        for i = 1, 6 do
           clock = clock + 15
-          answer(false)
+          answer(false, i > 1)
           _G.C_AuctionHouse.RequestMoreBrowseResults()
         end
         clock = clock + 15
         assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+      end)
+
+      -- The client redraws the list with nothing asked: AUCTION_HOUSE_BROWSE_RESULTS_UPDATED, the list
+      -- as it was, came a moment after a search for one item 30 times on the owner's client
+      -- (GoldCapDB.browseBidTrace, 01.12.2026). Taken for answers to them, those kept a search that had
+      -- stopped asking at work for as long as anything searched an item, and Auto with it.
+      it("is not kept at work by answers it never asked for", function()
+        otherAddonSearch()
+        clock = clock + 1
+        answer(false) -- its query's answer; it asks for nothing more
+        for _ = 1, 10 do
+          clock = clock + 3
+          answer(false) -- a redraw after an item's search
+        end
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+      end)
+
+      -- A page it asked for is answered by _ADDED; a redraw that says the list is full while the page
+      -- is still out is the list before the page, not its end.
+      it("waits for the page it asked for, past a redraw that says the list is full", function()
+        otherAddonSearch()
+        clock = clock + 1
+        answer(false)
+        _G.C_AuctionHouse.RequestMoreBrowseResults()
+        answer(true) -- a redraw
+        clock = clock + 5
+        assert.is_true(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
+        answer(true, true) -- the page: the last
+        clock = clock + 2
+        assert.is_false(GC.AuctionHouseTab.AnotherAddonOwnsBrowseList())
       end)
 
       -- A post-hook is all there is on the frame's method, so it runs after the query has gone out --
