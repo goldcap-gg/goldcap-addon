@@ -291,6 +291,13 @@ function Walk.Owed(quoteID, now)
     or type(held.at) ~= "number" or now - held.at > QUOTE_REWALK_AGE
 end
 
+-- Whether a post of ours is sent and not yet answered. This tab sends nothing on the auction house
+-- meanwhile (Walk.Advance, Owned.Request).
+function Walk.PostOut()
+  local row = S.postingRow
+  return row ~= nil and (row.postStage == "posting" or row.postStage == "confirming")
+end
+
 -- The quote id of a position the walk may ask about ahead of a press: stock in the bags, an
 -- identity it can search by, the player not busy on the auction house, and a check owed. nil
 -- otherwise.
@@ -512,6 +519,15 @@ function Walk.Advance()
       if token ~= S.refresh.retryToken or generation ~= S.refresh.generation then return end
       Walk.Advance()
     end)
+  end
+  -- Nothing goes out while a post of ours waits for its answer, an asked-for row's check included.
+  -- The client holds one message back behind the throttle, and the next one sent meanwhile throws
+  -- it away: the owner's journal (2026-12-05) has a post queued, a check of the row below sent in
+  -- the same click, the check answered and the post never created.
+  if Walk.PostOut() then
+    Walk.MarkProgress()
+    retryLater()
+    return
   end
   if blocking and blocking() then
     -- Yielding is the walk working correctly, not stalling, so the watchdog must

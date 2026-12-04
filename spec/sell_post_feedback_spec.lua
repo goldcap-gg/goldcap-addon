@@ -709,11 +709,12 @@ describe("Sell tab, a Post says what it is doing", function()
       assert.equal("posting", row.postStage)
     end)
 
-    -- The client names nothing (GetAuctionInfoByID is nilable, and nothing in Blizzard's UI looks
-    -- up an auction it just created -- the likely path in game). Answers come in the order the
-    -- posts went out, so the OLDEST post still out owns a creation; the one on the wire stays
-    -- armed for its own answer (review P1).
-    it("credits an unnamed creation to the oldest post out and keeps the one on the wire", function()
+    -- The client names nothing (GetAuctionInfoByID is nilable, and WoW: Forever names no auction it
+    -- has just created). A post the client threw away is never answered, and when the oldest post
+    -- out owned the next creation, the post after it waited out its own eight seconds and took the
+    -- creation after that, and so on for every post (owner's journal, 2026-12-05). The post on the
+    -- wire owns it; the late one is still listened for, its item held, for the rest of its minute.
+    it("credits an unnamed creation to the post on the wire and keeps listening for the late one", function()
       local recorded = recordedPosts()
       bags = TWO_ITEMS
       readyTwo()
@@ -721,15 +722,28 @@ describe("Sell tab, a Post says what it is doing", function()
       fire(8)
       local myco = pressRowPost(210796)
       GC.Sell.OnAuctionCreated(601) -- the client knows nothing of 601
-      assert.matches("Posted · Eternium Ore ×246", container.dockStatus.text, 1, true)
-      assert.equal("posting", myco.postStage)
-      assert.is_true(myco.action.busy)
-      pressRowPost(210796)
-      assert.equal(2, posts) -- never a second post of Mycobloom's pool
-      GC.Sell.OnAuctionCreated(602)
       assert.matches("Posted · Mycobloom ×80", container.dockStatus.text, 1, true)
       assert.is_nil(myco.postStage)
-      assert.equal(0, #recorded)
+      assert.equal(1, #GC.Sell._LiveLate())
+      pressRowPost(23427)
+      assert.equal(2, posts) -- never a second post of the ore while its first may still go up
+      GC.Sell.OnAuctionCreated(602)
+      assert.matches("Posted · Eternium Ore ×246", container.dockStatus.text, 1, true)
+      assert.equal(0, #GC.Sell._LiveLate())
+      assert.equal(0, #recorded) -- both guesses: the owned list records them
+    end)
+
+    -- ...so one post the auction house never answers holds up no post after it.
+    it("frees each post after a lost one at its own creation", function()
+      bags = TWO_ITEMS
+      readyTwo()
+      pressRowPost(23427)
+      fire(8) -- the ore's post was thrown away: no creation ever comes for it
+      local myco = pressRowPost(210796)
+      GC.Sell.OnAuctionCreated(605)
+      assert.is_nil(myco.postStage)
+      fire(8)
+      assert.equal(1, #GC.Sell._LiveLate()) -- the ore's alone: Mycobloom's wait ended with its answer
     end)
 
     -- ...and once every post of ours is answered, a creation is somebody else's -- Blizzard's
@@ -741,11 +755,12 @@ describe("Sell tab, a Post says what it is doing", function()
       pressRowPost(23427)
       fire(8)
       local myco = pressRowPost(210796)
-      GC.Sell.OnAuctionCreated(601)
-      GC.Sell.OnAuctionHouseError(AH_ERROR.NotEnoughItems) -- Mycobloom refused: a post's own code
+      GC.Sell.OnAuctionHouseError(AH_ERROR.NotEnoughItems) -- the late ore refused: a post's own code
+      GC.Sell.OnAuctionCreated(601) -- the post on the wire's, Mycobloom's
       assert.is_nil(myco.postStage)
+      assert.equal(0, #GC.Sell._LiveLate())
       GC.Sell.OnAuctionCreated(603)
-      assert.equal("You don't have enough of that item.", container.dockStatus.text) -- nobody's Posted
+      assert.matches("Posted · Mycobloom ×80", container.dockStatus.text, 1, true) -- nobody else's Posted
       assert.equal(0, #recorded)
     end)
 
@@ -1061,9 +1076,9 @@ describe("Sell tab, a Post says what it is doing", function()
         assert.equal(0, #recorded)
       end)
 
-      -- ...nor once an older answer is taken while it is out (the late window only shrinks during a
-      -- post's flight, so this is the belt to the check at send).
-      it("stops counting the wire as certain once a late answer is taken while it is out", function()
+      -- ...nor of a creation an older post could own: crediting it either way is a guess (the late
+      -- window only shrinks during a post's flight, so this is the belt to the check at send).
+      it("does not count the wire as certain of a creation an older post could own", function()
         local recorded = recordedPosts()
         bags = TWO_ITEMS
         readyTwo()
@@ -1071,8 +1086,25 @@ describe("Sell tab, a Post says what it is doing", function()
         fire(8)
         local myco = pressRowPost(210796)
         GC.SellState.postingPin.clean = true -- as if nothing had been open
-        GC.Sell.OnAuctionCreated(611) -- unnamed: the ore's, the oldest
-        GC.Sell.OnAuctionCreated(612) -- Mycobloom's
+        GC.Sell.OnAuctionCreated(611) -- unnamed: the ore's or Mycobloom's
+        assert.is_nil(myco.postStage)
+        GC.Sell.OnAuctionCreated(612)
+        assert.equal(0, #recorded)
+      end)
+
+      -- ...and the same when the client names the late post's item, the wire out meanwhile.
+      it("stops counting the wire as certain once a named creation is a late answer's", function()
+        local recorded = recordedPosts()
+        bags = TWO_ITEMS
+        readyTwo()
+        pressRowPost(23427)
+        fire(8)
+        local myco = pressRowPost(210796)
+        GC.SellState.postingPin.clean = true -- as if nothing had been open
+        auctions[613] = 23427
+        GC.Sell.OnAuctionCreated(613)
+        assert.equal("posting", myco.postStage)
+        GC.Sell.OnAuctionCreated(614) -- Mycobloom's, unnamed
         assert.is_nil(myco.postStage)
         assert.equal(0, #recorded)
       end)

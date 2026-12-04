@@ -191,6 +191,39 @@ describe("Sell: one press of POST", function()
     assert.same({}, S.refresh.priority)
   end)
 
+  -- The journal (2026-12-05): a post queued behind the throttle, the check of the row below it sent
+  -- in the same click, the check answered and the post never created. The client holds one
+  -- message back, and the next one sent throws it away.
+  it("sends no check while a post of ours waits for its answer, and asks once it is answered", function()
+    local rows = { position(1), position(2) }
+    S.positions = rows
+    S.drawnPlaces = { ["item:1"] = 1, ["item:2"] = 2 }
+    S.refresh.pending, S.refresh.phase = nil, "pricing"
+    S.postingRow = { postStage = "posting", position = rows[1] }
+    Walk.Ahead(rows[1])
+    Walk.RefreshFor(position(3), "dock")
+    assert.same({}, sent)
+    assert.same({ 3, 2 }, S.refresh.priority)
+    S.postingRow = nil
+    Walk.Advance()
+    assert.same({ 3 }, sent)
+  end)
+
+  it("asks nothing for the player's own auctions while a post of ours waits for its answer", function()
+    local asked = 0
+    _G.C_AuctionHouse.QueryOwnedAuctions = function() asked = asked + 1 end
+    S.postingRow = { postStage = "posting" }
+    local went, waiting = GC.SellOwned.Request()
+    assert.is_false(went)
+    assert.is_true(waiting)
+    S.refresh.ownedWanted = true
+    GC.Sell.Tick()
+    assert.equal(0, asked)
+    S.postingRow = nil
+    GC.Sell.Tick()
+    assert.equal(1, asked)
+  end)
+
   it("keeps an answer of nothing listed young enough to post on when the auction house closes", function()
     S.emptyAnswers[1] = { at = now - 9, answered = true }
     S.emptyAnswers[2] = { at = now - GC.Sell.SELL_QUOTE_ACTION_AGE - 5, answered = true }

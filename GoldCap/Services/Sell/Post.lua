@@ -202,6 +202,7 @@ local function schedulePostTimeout(row)
         and (stage == "posting" or stage == "confirm" or stage == "confirming") then
       -- A post that was sent can still go up after this; keep listening for it.
       local sent = S.postingPin and S.postingPin.sent
+      GC.SellJournal.Note("post-timeout", GC.SellJournal.Key(row.position), stage)
       GC.Sell._AwaitLate(S.postingPin)
       -- Held while it may still go up (Compose's awaiting_answer): the dock moves on meanwhile,
       -- whether the item came to it by the walk or by a click on its row.
@@ -612,15 +613,25 @@ end
 
 -- Which of our SENT posts a creation belongs to, or nil for one that is none of ours. The
 -- candidates are the late answers (sent, and older) and `wire`, the post still on the wire --
--- never a post waiting for its Confirm, which has sent nothing. Answers come in the order the
--- posts went out, so the oldest candidate owns it; where the client names the item, only posts
--- of that item are candidates, and between two of them the named variant decides. A late
--- answer that is chosen is taken out of the window: one creation is one post -- and the post on
--- the wire, if any, is no longer certain of the next creation (`clean`).
+-- never a post waiting for its Confirm, which has sent nothing. Where the client names the item,
+-- only posts of that item are candidates and the oldest owns it, answers coming in the order the
+-- posts went out; between two of them the named variant decides. Where it names nothing (WoW:
+-- Forever names no creation) the post on the wire owns it. A late answer that is chosen is taken
+-- out of the window: one creation is one post. When another post could have owned it, the choice
+-- is a guess, and the post on the wire is no longer certain of the next creation (`clean`).
 --
--- It used to go to the post on the wire whenever the client named nothing: that freed a post
--- still out (the next press sent its stack again), booked it as posted when it was refused, and
--- took a pending Confirm for an answer (review I1).
+-- Unnamed, it went to the oldest late answer until 2026-12-05. A late answer is a post not
+-- answered in POST_TIMEOUT_SECONDS, and one the client threw away is never answered: the owner's
+-- journal has the next post's creation credited to such a post, that post left armed to its own
+-- timeout and late in its turn, and so on for every post after it, eight seconds of POSTING…
+-- each. A wrong guess the other way frees the post on the wire before its own answer comes: a
+-- "Posted" line on the other item, and a press of the wire's item in that gap can send its stack
+-- again.
+--
+-- Before that it went to the post on the wire whenever the client named nothing, and nothing was
+-- listened for late: that freed a post still out (the next press sent its stack again), booked it
+-- as posted when it was refused, and took a pending Confirm for an answer (review I1). A guess is
+-- never booked now (`clean`), and `wire` is only a post that was sent.
 --
 -- `info` is what the client said besides the key, GetAuctionInfoByID's AuctionInfo: a quantity
 -- it names must be the post's; for gear, a buyout it names must be the post's total -- two posts
@@ -644,13 +655,14 @@ function GC.Sell._CreationOwner(named, wire, info)
   for index, late in ipairs(live) do
     if fits(late.pin) then candidates[#candidates + 1] = { pin = late.pin, index = index } end
   end
-  if wire and fits(wire) then candidates[#candidates + 1] = { pin = wire } end
+  if wire and fits(wire) then table.insert(candidates, named and #candidates + 1 or 1, { pin = wire }) end
   local chosen = candidates[1]
   if named and #candidates > 1 then
     for _, candidate in ipairs(candidates) do
       if GC.Sell._SameVariant(candidate.pin, named) then chosen = candidate break end
     end
   end
+  if chosen and chosen.pin == wire and #candidates > 1 then wire.clean = false end
   if chosen and chosen.index then
     local late = table.remove(live, chosen.index)
     if wire then wire.clean = false end
