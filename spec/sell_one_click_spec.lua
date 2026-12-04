@@ -194,19 +194,40 @@ describe("Sell: one press of POST", function()
   -- The journal (2026-12-05): a post queued behind the throttle, the check of the row below it sent
   -- in the same click, the check answered and the post never created. The client holds one
   -- message back, and the next one sent throws it away.
-  it("sends no check while a post of ours waits for its answer, and asks once it is answered", function()
+  it("sends no check while a post of ours waits for its answer, and asks the moment it is answered", function()
+    local asked = 0
+    _G.C_AuctionHouse.QueryOwnedAuctions = function() asked = asked + 1 end
+    _G.C_AuctionHouse.GetAuctionInfoByID = function() return nil end -- WoW: Forever names nothing
     local rows = { position(1), position(2) }
     S.positions = rows
     S.drawnPlaces = { ["item:1"] = 1, ["item:2"] = 2 }
     S.refresh.pending, S.refresh.phase = nil, "pricing"
     S.postingRow = { postStage = "posting", position = rows[1] }
+    S.postingPin = { sent = true, positionKey = "item:1", itemID = 1, quantity = 1 }
     Walk.Ahead(rows[1])
     Walk.RefreshFor(position(3), "dock")
     assert.same({}, sent)
     assert.same({ 3, 2 }, S.refresh.priority)
-    S.postingRow = nil
-    Walk.Advance()
+    GC.Sell.OnAuctionCreated(700)
+    assert.is_nil(S.postingRow)
     assert.same({ 3 }, sent)
+    -- One message at the post's end: the listings wait for the Tick, not behind the check.
+    assert.equal(0, asked)
+    assert.is_true(S.refresh.ownedWanted)
+  end)
+
+  it("sends no listings query and no bulk batch from the Tick over a post of ours", function()
+    local batches = 0
+    GC.SellView.isShown = function() return true end
+    GC.Sniper.CurrentView = function() return "sell" end
+    GC.Sniper._TrySendKeysBatchFor = function() batches = batches + 1 return true end
+    S.refresh.bulkWanted = true
+    S.postingRow = { postStage = "confirming" }
+    GC.Sell.Tick()
+    assert.equal(0, batches)
+    S.postingRow = nil
+    GC.Sell.Tick()
+    assert.equal(1, batches)
   end)
 
   it("asks nothing for the player's own auctions while a post of ours waits for its answer", function()

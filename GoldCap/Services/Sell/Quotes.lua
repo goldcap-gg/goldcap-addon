@@ -243,7 +243,8 @@ function GC.Sell.SearchPending()
 end
 
 function GC.Sell.TrySendBulk(playerBusy)
-  if not S.refresh.bulkWanted or not Walk.Live() then return false end
+  -- Not over a post of ours waiting for its answer (Walk.Advance): the Tick asks every second.
+  if not S.refresh.bulkWanted or not Walk.Live() or Walk.PostOut() then return false end
   if not (GC.Sniper and GC.Sniper._TrySendKeysBatchFor and GC.Sniper.CurrentView
       and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then return false end
   local sent = GC.Sniper._TrySendKeysBatchFor({

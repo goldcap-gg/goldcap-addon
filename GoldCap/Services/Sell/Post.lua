@@ -216,6 +216,7 @@ local function schedulePostTimeout(row)
       View.notePost(stage == "confirm" and GC.L["Post confirmation expired"]
         or sent and GC.L["No answer yet, listening for a minute"]
         or GC.L["The auction house did not answer. Try again"], "red", GC.Sell.POST_NOTE_SECONDS.failed)
+      Walk.Advance() -- the checks that waited out the post go now (a creation's go in RefreshListings)
     end
   end)
 end
@@ -698,12 +699,20 @@ end
 -- (GC.Sell.Tick), as after a cancel. With no walk going, a pass of the rows whose price is due starts
 -- (the self-driven one, GC.Sell.Refresh(true)): a pass ends in under half a minute and the next came
 -- only a minute later, while a press posts only on a price under 45 s old.
+--
+-- One message at a post's end: the walk's next check, which waited out the post (Walk.Advance), else
+-- the listings. Whatever does not go now goes from the Tick. Sent together, the second waits behind
+-- the throttle, and the next press throws it away (owner's journal, 2026-12-05).
 function GC.Sell.RefreshListings()
-  if not S.postingRow and not Owned.Request() then S.refresh.ownedWanted = true end
   local phase = S.refresh.phase
-  if phase == "idle" or phase == "done" or phase == "error" then return GC.Sell.Refresh(true) end
-  Compose.Positions()
-  View.render()
+  if phase == "idle" or phase == "done" or phase == "error" then
+    GC.Sell.Refresh(true)
+  else
+    Compose.Positions()
+    View.render()
+    Walk.Advance()
+  end
+  if S.postingRow or S.refresh.pending or not Owned.Request() then S.refresh.ownedWanted = true end
 end
 
 --
@@ -905,6 +914,7 @@ function GC.Sell.OnAuctionHouseError(errorCode)
   if kind == "shared" and sent and GC.Sell._OtherRequestOut() then GC.Sell._AwaitLate(S.postingPin) end
   Post.DisarmPost()
   View.notePost(text, "red", GC.Sell.POST_NOTE_SECONDS.failed)
+  Walk.Advance() -- the checks that waited out the post go now
 end
 
 -- AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED: the client is holding a message back until the
