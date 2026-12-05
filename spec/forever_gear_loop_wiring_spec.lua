@@ -684,6 +684,7 @@ describe("Forever gear loop wiring", function()
       GC.ForeverDeals.Bought(15210, 1)
       assert.matches(" =armed =bought$", GC.db.foreverGearLoop.hits[1])
       assert.is_nil(GC.ForeverDeals.LiveRow(15210))
+      assert.is_nil(GC.db.foreverGearLoop.gear)                    -- the gear flips' count alone
     end)
   end)
 
@@ -823,6 +824,98 @@ describe("Forever gear loop wiring", function()
       advance(0.75)
       answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)  -- weapons still list it
       assert.same({ since = 50000, finds = 1, only = 0 }, GC.db.foreverGearLoop.ring)
+    end)
+
+    -- ClickUp 1an60e0083n: where the gear flips' lots are lost (Loop.NoteGear).
+    describe("the gear flips' count", function()
+      local function gear() return GC.db.foreverGearLoop and GC.db.foreverGearLoop.gear or {} end
+
+      it("counts a find, its Check and what came of it, each once however often it comes", function()
+        answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)  -- the ring sees it
+        assert.same({ since = 50000, rings = 1, found = 1 }, gear())
+        assert.is_true(turn())
+        S._GearOutcome(30001, { reasons = { "cheaper_lots_up" } }, 1)
+        S._GearOutcome(30001, { reasons = { "cheaper_lots_up" } }, 1)   -- the player's own Check of it
+        S._GearOutcome(30001, { candidate = { auctionID = 1 } }, 1)
+        S._GearOutcome(30001, { candidate = { auctionID = 1 } }, 1)
+        GC.ForeverDeals.Bought(30001, 1)
+        assert.same({ since = 50000, rings = 1, found = 1, checked = 1, ["refused:cheaper_lots_up"] = 1, armed = 1,
+          bought = 1 }, gear())
+      end)
+
+      it("counts a find whose Check found no lot", function()
+        answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)
+        assert.is_true(turn())
+        S._GearOutcome(30001, { reasons = { "book_exhausted" } }, 0)
+        assert.equal(1, gear().gone)
+      end)
+
+      it("counts a find let go before its Check: its row left the board", function()
+        local checkNow = S._CheckNow
+        S._CheckNow = function() return false end                  -- no Check can go out meanwhile
+        answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)  -- the ring sees it
+        assert.is_true(endRoundWith())                             -- a round with no word of it
+        assert.is_nil(GC.ForeverDeals.LiveRow(30001))
+        S._CheckNow = checkNow
+        turn()
+        assert.equal(0, #checked)
+        assert.same({ 1, 1 }, { gear().found, gear().left })
+        assert.is_nil(gear().checked)
+      end)
+
+      it("counts a find let go before its Check: it waited too long", function()
+        answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)
+        state.scanBusy = true                                      -- the loop stands down
+        advance(GC.ForeverGearLoop.C.HIT_WAIT_SECONDS + 1)
+        state.scanBusy = false
+        turn()
+        assert.equal(0, #checked)
+        assert.equal(1, gear().late)
+      end)
+
+      it("counts nothing of a gear flip row the loop did not find", function()
+        local flip = GC.ForeverGearFlips.Sighting(30001, 1300000, wall)
+        assert.equal("new", GC.ForeverDeals.LiveGearFlip(30001, 1300000, 1, flip, wall))
+        S._GearOutcome(30001, { candidate = { auctionID = 1 } }, 1)
+        assert.is_nil(gear().armed)
+      end)
+
+      -- A /reload empties the board (Loop.GearFind's own spec); here the row leaves it and comes back.
+      it("counts a lot found again as again, and its steps once", function()
+        answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)
+        assert.is_true(turn())
+        S._GearOutcome(30001, { reasons = { "cheaper_lots_up" } }, 1)
+        assert.is_true(endRoundWith())                             -- a round with no word of it
+        assert.is_nil(GC.ForeverDeals.LiveRow(30001))
+        advance(0.75)
+        answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)  -- the next ring sees it again
+        turn()
+        assert.equal(2, #checked)
+        S._GearOutcome(30001, { reasons = { "cheaper_lots_up" } }, 1)
+        local g = gear()
+        assert.same({ 1, 1, 1, 1 }, { g.found, g.again, g.checked, g["refused:cheaper_lots_up"] })
+        assert.is_nil(g.left)
+      end)
+
+      -- Added as it goes, so a /reload or a logout with the auction house open loses little.
+      it("counts the time the auction house stood open while G listed pieces", function()
+        advance(20)
+        assert.is_nil(gear().open)
+        advance(40)
+        assert.equal(62, gear().open)                              -- opened at the clock's 100
+        advance(5.5)
+        state.onEvent(nil, "AUCTION_HOUSE_CLOSED")
+        assert.equal(67, gear().open)
+        state.onEvent(nil, "AUCTION_HOUSE_CLOSED")                 -- closed twice: counted once
+        assert.equal(67, gear().open)
+      end)
+
+      it("counts no time without G", function()
+        GC.Data.ForeverGearRule = function() return nil end
+        advance(60)
+        state.onEvent(nil, "AUCTION_HOUSE_CLOSED")
+        assert.is_nil(gear().open)
+      end)
     end)
 
     it("does not count a ring's lot the player bought", function()

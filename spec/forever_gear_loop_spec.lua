@@ -201,6 +201,23 @@ describe("ForeverGearLoop", function()
       assert.equal(1, loop:Take(1).itemID)
       assert.equal(0, #loop:Waiting(15))
     end)
+
+    -- ClickUp 1an60e0083n: a gear flip's lot let go unchecked is counted (L.NoteGear), so the queue
+    -- says which went and keeps each lot's kind.
+    it("answer the lots let go for their age second, each with its kind", function()
+      local loop = new()
+      loop:Push(1, 100, 10, "gearflip")
+      loop:Push(2, 200, 20)
+      loop:Requeue(3, 300, 25, "gearflip")
+      local waiting, late = loop:Waiting(10 + L.C.HIT_WAIT_SECONDS + 1)
+      assert.same({ 2, 3 }, { waiting[1].itemID, waiting[2].itemID })
+      assert.is_nil(waiting[1].kind)
+      assert.equal("gearflip", waiting[2].kind)
+      assert.equal(1, #late)
+      assert.same({ 1, 100, "gearflip" }, { late[1].itemID, late[1].unit, late[1].kind })
+      local _, none = loop:Waiting(10 + L.C.HIT_WAIT_SECONDS + 1)
+      assert.same({}, none)
+    end)
   end)
 
   describe("the save's journal", function()
@@ -253,6 +270,74 @@ describe("ForeverGearLoop", function()
       L.NoteRing(root, 2010, "only")
       L.NoteRing(root, 2010, "other")              -- not a count: nothing
       assert.same({ since = 2000, finds = 2, only = 1 }, root.foreverGearLoop.ring)
+    end)
+
+    -- ClickUp 1an60e0083n: where the gear flips' lots are lost, read off the save.
+    it("counts the gear flips' finds by what became of them, made by the first count", function()
+      local root = {}
+      L.NoteGear(root, 3000, "found")
+      L.NoteGear(root, 3001, "found")
+      L.NoteGear(root, 3002, "checked")
+      L.NoteGear(root, 3003, "refused:cheaper_lots_up")
+      L.NoteGear(root, 3004, "refused:cheaper_lots_up")
+      L.NoteGear(root, 3005, "open", 61.8)            -- whole seconds
+      L.NoteGear(root, 3006, "open", 30)
+      L.NoteGear(root, 3007, "other")                 -- not a count: nothing
+      L.NoteGear(root, 3008, "found", -1)             -- nor a negative one
+      L.NoteGear(root, 3009, "found", 0 / 0)
+      assert.same({ since = 3000, found = 2, checked = 1, ["refused:cheaper_lots_up"] = 2, open = 91 },
+        root.foreverGearLoop.gear)
+      for _, what in ipairs({ "rings", "left", "late", "gone", "armed", "bought" }) do
+        L.NoteGear(root, 3010, what)
+        assert.equal(1, root.foreverGearLoop.gear[what], what)
+      end
+      assert.equal(3000, root.foreverGearLoop.gear.since)
+    end)
+
+    -- The board starts empty after a /reload and on each visit to the auction house: a lot found
+    -- before is found again, and its steps were counted already.
+    it("counts a lot once whatever the sessions: found, then again, each step once", function()
+      local root = {}
+      L.GearFind(root, 4000, 30001, 1300000)
+      L.GearStep(root, 4001, 30001, 1300000, "checked")
+      L.GearStep(root, 4002, 30001, 1300000, "refused:cheaper_lots_up")
+      L.GearFind(root, 4100, 30001, 1300000)          -- after a /reload
+      L.GearStep(root, 4101, 30001, 1300000, "checked")
+      L.GearStep(root, 4102, 30001, 1300000, "refused:cheaper_lots_up")
+      L.GearStep(root, 4103, 30001, 1300000, "armed") -- its cheaper neighbour gone
+      L.GearFind(root, 4200, 30001, 1250000)          -- another lot of the piece
+      L.GearStep(root, 4201, 30001, 999, "armed")     -- a lot it never found: nothing
+      L.GearStep(root, 4202, 30001, 1250000, "other") -- not a count: nothing, and not marked
+      assert.same({ since = 4000, found = 2, again = 1, checked = 1, ["refused:cheaper_lots_up"] = 1, armed = 1 },
+        root.foreverGearLoop.gear)
+      assert.same({ at = 4000, checked = true, ["refused:cheaper_lots_up"] = true, armed = true },
+        root.foreverGearLoop.gearLots["30001:1300000"])
+      assert.same({ at = 4200 }, root.foreverGearLoop.gearLots["30001:1250000"])
+    end)
+
+    it("forgets a lot after the longest a lot stands", function()
+      local root = {}
+      L.GearFind(root, 4000, 30001, 1300000)
+      L.GearFind(root, 4000 + L.C.GEAR_LOT_SECONDS, 30002, 500000)
+      assert.is_not_nil(root.foreverGearLoop.gearLots["30001:1300000"])
+      L.GearFind(root, 4001 + L.C.GEAR_LOT_SECONDS, 30001, 1300000)
+      assert.equal(3, root.foreverGearLoop.gear.found)
+      assert.is_nil(root.foreverGearLoop.gear.again)
+      root.foreverGearLoop.gearLots.junk = "x"        -- a hand-edited save
+      L.GearFind(root, 4002 + L.C.GEAR_LOT_SECONDS, 30003, 1)
+      assert.is_nil(root.foreverGearLoop.gearLots.junk)
+      L.GearFind(root, 4003 + L.C.GEAR_LOT_SECONDS, nil, 1)
+      L.GearFind(root, 4003 + L.C.GEAR_LOT_SECONDS, 30004, 0)
+      assert.equal(4, root.foreverGearLoop.gear.found)
+    end)
+
+    it("makes no count of nothing, and leaves a store of another shape alone", function()
+      local root = {}
+      L.NoteGear(root, 1, "other")
+      assert.is_nil(root.foreverGearLoop)
+      root = { foreverGearLoop = { v = 2 } }
+      L.NoteGear(root, 1, "found")
+      assert.same({ v = 2 }, root.foreverGearLoop)
     end)
   end)
 
