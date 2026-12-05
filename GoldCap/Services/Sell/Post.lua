@@ -698,7 +698,10 @@ function GC.Sell.OnAuctionCreated(auctionID)
   -- put up, for the day it expires or is cancelled. Only when it is certainly this post's: a guess
   -- records nothing, and a lot with no record later costs only what can be quoted again.
   if certain and GC.ForeverDeposits then
-    GC.ForeverDeposits.RecordPost(auctionID, owner, GC.Ledger.Context(), time())
+    -- Posted at Blackwater or at the faction house: each lists its own lots (OnOwnedRoster).
+    local scope = GC.Ledger.Context()
+    scope.neutral = GC.ForeverScan and GC.ForeverScan.Neutral and GC.ForeverScan.Neutral()
+    GC.ForeverDeposits.RecordPost(auctionID, owner, scope, time())
   end
   GC.Sell._SpendPrice(owner)
   if owner ~= wire then

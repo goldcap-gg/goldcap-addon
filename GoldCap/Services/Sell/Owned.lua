@@ -236,7 +236,11 @@ function GC.Sell.OnOwnedAuctions(answered)
   if answered and GC.ForeverDeposits then
     local full = C_AuctionHouse.HasFullOwnedAuctionResults
     if not (type(full) == "function" and full() == false) then
-      GC.ForeverDeposits.OnOwnedRoster(auctions, context(), time(), GC.Sell.cancelledLots)
+      -- The list is the open house's: Blackwater's lots at the neutral auction house, never the
+      -- faction house's (Core/ForeverScan.lua's Neutral).
+      local scope = context()
+      if scope then scope.neutral = GC.ForeverScan and GC.ForeverScan.Neutral and GC.ForeverScan.Neutral() end
+      GC.ForeverDeposits.OnOwnedRoster(auctions, scope, time(), GC.Sell.cancelledLots)
     end
   end
   do

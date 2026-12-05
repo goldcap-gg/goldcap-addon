@@ -186,6 +186,14 @@ describe("lost deposits on WoW: Forever, wired", function()
       assert.same({ "Owner-Dentarg", "eu", true }, { record.char, record.region, record.commodity })
     end)
 
+    it("a creation at Blackwater records the post as Blackwater's", function()
+      GC.ForeverScan.Neutral = function() return true end
+      ready(12000)
+      post()
+      GC.Sell.OnAuctionCreated(501)
+      assert.is_true(GC.db.foreverDeposits.posts[501].neutral)
+    end)
+
     it("a guessed creation records nothing", function()
       ready(12000)
       post()
@@ -568,6 +576,19 @@ describe("lost deposits on WoW: Forever, wired", function()
         buyoutAmount = 1, timeLeftSeconds = 0 } }
       rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
       assert.equal(5000, posts[503].goneAt)
+    end)
+
+    -- Quickcoin's auction house is Blackwater, known by its deposit (Core/ForeverScan.lua): its
+    -- owned list holds none of the faction house's lots, and marks none of them gone.
+    it("a read of Blackwater's owned list marks no faction lot gone", function()
+      GC.ForeverDeposits.RecordPost(501, { itemID = 190316, quantity = 20, duration = 2, isCommodity = true },
+        GC.Ledger.Context(), 4000)
+      -- The rig quotes 7c a unit at duration 1: 1400 for 200 Linen Cloth, 54% of their 13c.
+      GC.ForeverScan.OnAuctionHouseShow()   -- Core/Init.lua's, as the auctioneer's window opens
+      assert.is_true(GC.ForeverScan.Neutral())
+      rig.owned = {}
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      assert.is_nil(_G.GoldCapDB.foreverDeposits.posts[501].goneAt)
     end)
 
     -- The client may hand the owned list over in parts (HasFullOwnedAuctionResults false): a part

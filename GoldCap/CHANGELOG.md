@@ -1,5 +1,11 @@
 # GoldCap
 
+## 0.46.0 (2026-12-05)
+
+- WoW: Forever: GoldCap recognises the neutral Blackwater auction house at any auctioneer, not only
+  in Booty Bay, Gadgetzan and Everlook, and says so in chat the first time you open it. It does not
+  scan there, and your faction's auctions no longer look gone after you visit one.
+
 ## 0.45.0 (2026-12-02)
 
 - WoW: Forever: with AUTO on, ITEMS spots a piece from the Blue and purple gear list within seconds
