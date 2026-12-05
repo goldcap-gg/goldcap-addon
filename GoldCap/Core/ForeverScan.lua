@@ -105,14 +105,37 @@ function GC.ForeverScan.IsNeutralMap(mapID, parentOf)
   return false
 end
 
+-- Blackwater is not only in its zones: the Azeroth Commerce Authority's auctioneers open it too,
+-- Quickcoin at the Crossroads (NPC 258878) among them. The deposit tells the houses apart. The
+-- client's AuctionHouse.db2 (Forever 1.60.1.71309) gives every faction house DepositRate 5 and every
+-- Blackwater house (116, 117, 118, 121, 125) DepositRate 25, and the client quotes with the open
+-- house's rate: C_AuctionHouse.CalculateCommodityDeposit(2589, 1, 200), Linen Cloth at 13 copper
+-- x200, answered 650 at Quickcoin and 130 at Undercity (owner, 2026-12-05). Duration index 1 has
+-- factor 1. The line sits at 15%, between the two.
+GC.ForeverScan.NEUTRAL_DEPOSIT_RATE = 0.15
+
+local function positive(v)
+  return type(v) == "number" and v > 0 and v ~= math.huge
+end
+
+--- Whether a deposit of `deposit` for `quantity` of an item a vendor buys at `vendorPrice` is
+--- Blackwater's: true at 15% of the vendor value or more, false below; nil when any input is not a
+--- positive finite number.
+function GC.ForeverScan.IsNeutralDeposit(deposit, vendorPrice, quantity)
+  if not (positive(deposit) and positive(vendorPrice) and positive(quantity)) then return nil end
+  return deposit / (vendorPrice * quantity) >= GC.ForeverScan.NEUTRAL_DEPOSIT_RATE
+end
+
 function GC.ForeverScan.New(driver)
   local obj = {}
   local state = "idle" -- idle | waiting | reading | browsing | saving
   local token = 0
   local ahOpen = false
   -- The auction house open is Blackwater (driver.neutral, asked as it opens): nothing read there is
-  -- scanned, folded or saved.
-  local neutral = false
+  -- scanned, folded, saved or boarded. `unsettled`: the client quoted no deposit at the open, so the
+  -- zone answered alone and the question is asked again before anything of the visit is kept
+  -- (settle).
+  local neutral, unsettled = false, false
   local acc, total, readIndex
   -- The dump this scanner last read: its row count and when. The client can fire
   -- REPLICATE_ITEM_LIST_UPDATE again for a dump already read (another addon's request inside the
@@ -157,6 +180,52 @@ function GC.ForeverScan.New(driver)
   local function reset()
     state, acc, total, readIndex = "idle", nil, nil, nil
     token = token + 1
+  end
+
+  -- The save under way ("saving"): the scan it writes, how far the freeze got, and whether a dump
+  -- came in the meantime (OnReplicateUpdate).
+  local saving
+
+  -- The pass this scan waits for, or one an earlier stage of its list armed, ends with the scan's
+  -- need of it (driver.stopBrowse, UI/SniperFrame.lua's GC.Sniper.StopBrowsePass). Left out, a pass
+  -- that could not start held SCAN on SCANNING with nothing running, and every press of it
+  -- answered "full scan already in progress" until the auction house closed (a player,
+  -- 2026-11-17). A pass that was out answers through OnBrowsePassAbandoned.
+  local function endBrowse()
+    if driver.stopBrowse then driver.stopBrowse() end
+  end
+
+  -- driver.neutral answers the verdict and the deposit that decided it. With no deposit, the
+  -- verdict is the zone's, and a false one is asked again (settle). Returns what the journal keeps:
+  -- the deposit, else what the client answered instead.
+  local function ask()
+    if driver.neutral == nil then
+      neutral, unsettled = false, false
+      return nil
+    end
+    local verdict, deposit, instead = driver.neutral()
+    neutral = verdict == true
+    unsettled = not neutral and deposit == nil
+    if deposit ~= nil then return deposit end
+    return instead
+  end
+
+  -- The open's answer, asked again while it was unsettled. Blackwater found now ends whatever the
+  -- visit was scanning, unsaved, and says so, once. Returns whether it did.
+  local function settle()
+    if not (unsettled and ahOpen) then return false end
+    local answer = ask()
+    note("house again", neutral and "neutral" or "faction", answer)
+    if not neutral then return false end
+    if state ~= "idle" then
+      if state == "browsing" then endBrowse() end
+      saving = nil
+      reset()
+      fullSince = nil
+      note("dropped", "neutral")
+    end
+    driver.notify("neutral")
+    return true
   end
 
   -- The rule (final review I3, widened for the partial-replicate case): neither a browse-only
@@ -371,10 +440,6 @@ function GC.ForeverScan.New(driver)
     driver.after(1, function() lateStep(l, C.READ_BATCH) end)
   end
 
-  -- The save under way ("saving"): the scan it writes, how far the freeze got, and whether a dump
-  -- came in the meantime (OnReplicateUpdate).
-  local saving
-
   -- Freezes the scan a slice a frame, within the read's own budget, and saves it once all of it
   -- is frozen. In one go it was one frame of 76 ms in the game for the owner's 5800 items, on top
   -- of the board's refresh that "done" sets off: the scan's end was its one long stall. `unbounded`
@@ -411,6 +476,15 @@ function GC.ForeverScan.New(driver)
   end
 
   local function commit()
+    -- Nothing of a Blackwater visit is saved, however late the house is known.
+    settle()
+    if neutral then
+      if state ~= "idle" then
+        reset()
+        note("dropped", "neutral")
+      end
+      return
+    end
     local a = acc
     if a then dropCutDump(a) end
     if not a or next(a.items) == nil then
@@ -423,15 +497,6 @@ function GC.ForeverScan.New(driver)
     token = token + 1
     saving = { a = a }
     saveStep()
-  end
-
-  -- The pass this scan waits for, or one an earlier stage of its list armed, ends with the scan's
-  -- need of it (driver.stopBrowse, UI/SniperFrame.lua's GC.Sniper.StopBrowsePass). Left out, a pass
-  -- that could not start held SCAN on SCANNING with nothing running, and every press of it
-  -- answered "full scan already in progress" until the auction house closed (a player,
-  -- 2026-11-17). A pass that was out answers through OnBrowsePassAbandoned.
-  local function endBrowse()
-    if driver.stopBrowse then driver.stopBrowse() end
   end
 
   local function toBrowse(kind)
@@ -600,9 +665,10 @@ function GC.ForeverScan.New(driver)
       if reason == "button" then driver.notify("closed") end
       return "closed"
     end
+    local told = settle()
     if neutral then
       note("refused", "neutral")
-      if reason == "button" then driver.notify("neutral") end
+      if reason == "button" and not told then driver.notify("neutral") end
       return "neutral"
     end
     local s = driver.store() or {}
@@ -690,13 +756,19 @@ function GC.ForeverScan.New(driver)
 
   function obj:OnAuctionHouseShow()
     ahOpen = true
-    neutral = driver.neutral ~= nil and driver.neutral() == true
-    note("opened", neutral and "neutral" or nil)
+    -- The verdict and the deposit the client quoted, in the journal: whether the client quotes it
+    -- inside AUCTION_HOUSE_SHOW is not known yet. No deposit means the zone answered alone.
+    local answer = ask()
+    note("opened", neutral and "neutral" or "faction", answer)
     return self:Request("auto")
   end
 
   function obj:OnAuctionHouseClosed()
-    ahOpen, neutral = false, false
+    -- The visit's last chance to be known as Blackwater, while the house still quotes: what it read
+    -- is dropped then, not saved under this faction (commit).
+    settle()
+    local wasNeutral = neutral
+    ahOpen, neutral, unsettled = false, false, false
     -- Closing drops what the client was still handing over.
     fullSince = nil
     note("closed", state)
@@ -704,7 +776,7 @@ function GC.ForeverScan.New(driver)
     if late then finishLate(late) end
     -- A scan that is saving saw all it was going to: closing changes nothing it writes.
     if state == "idle" or state == "saving" then return end
-    if state == "waiting" then reset(); return end
+    if state == "waiting" or wasNeutral then reset(); return end
     acc.partial = true
     if state == "reading" then acc.cut = true end
     commit()
@@ -718,8 +790,12 @@ function GC.ForeverScan.New(driver)
   end
 
   function obj:IsBusy() return state ~= "idle" end
-  -- Whether the auction house open is Blackwater: nothing read there is this house's.
-  function obj:Neutral() return neutral end
+  -- Whether the auction house open is Blackwater: nothing read there is this house's. Asked again
+  -- while the open's answer is unsettled: the Deals board and the lost deposits read it.
+  function obj:Neutral()
+    settle()
+    return neutral
+  end
   -- Whether a full list may be asked for now: no scan running, the home auction house open, and
   -- the account's throttle spent (Auto asks then, GC.Sniper's startScan).
   function obj:Due()
@@ -918,12 +994,16 @@ local function notify(kind, a, b)
   end
   -- The toolbar's SCAN button and AUTO chip follow the scanner's own state; repainted on every
   -- edge of it rather than left to a clock that other work in the same tick can starve.
-  if (kind == "done" or kind == "noanswer") and GC.Sniper and GC.Sniper.RepaintScanState then
+  -- "neutral" too: a scan dropped when Blackwater is known late ends there, from a timer as often.
+  if (kind == "done" or kind == "noanswer" or kind == "neutral") and GC.Sniper and GC.Sniper.RepaintScanState then
     GC.Sniper.RepaintScanState()
   end
 end
 
 GC.ForeverScan._Notify = notify
+
+-- Linen Cloth and what a vendor pays for one: the deposit's yardstick (IsNeutralDeposit).
+local LINEN, LINEN_VENDOR_PRICE = 2589, 13
 
 -- The client, for New. Every call is guarded: a missing API reads as "nothing there", never an
 -- error inside an event handler.
@@ -988,15 +1068,31 @@ local function realDriver()
       return GC.Sniper ~= nil and GC.Sniper.BrowseHeld ~= nil and GC.Sniper.BrowseHeld() == true
     end,
     store = function() return GC.ForeverScan.Store() end,
-    -- Blackwater's zones (GC.ForeverScan.IsNeutralMap), from where the player stands.
+    -- Whether the open house is Blackwater, and the deposit that said so: Blackwater's zones
+    -- (GC.ForeverScan.IsNeutralMap) from where the player stands, else the deposit the client quotes
+    -- for 200 Linen Cloth (GC.ForeverScan.IsNeutralDeposit). No deposit to judge by: the zone's
+    -- answer, nil for the deposit, and what the client answered instead, for the journal.
     neutral = function()
       local map = _G.C_Map
-      if type(map) ~= "table" or type(map.GetBestMapForUnit) ~= "function" then return false end
-      local ok, id = pcall(map.GetBestMapForUnit, "player")
-      return GC.ForeverScan.IsNeutralMap(ok and id or nil, function(m)
-        local okI, info = pcall(map.GetMapInfo, m)
-        return okI and type(info) == "table" and info.parentMapID or nil
-      end)
+      if type(map) == "table" and type(map.GetBestMapForUnit) == "function" then
+        local ok, id = pcall(map.GetBestMapForUnit, "player")
+        if GC.ForeverScan.IsNeutralMap(ok and id or nil, function(m)
+          local okI, info = pcall(map.GetMapInfo, m)
+          return okI and type(info) == "table" and info.parentMapID or nil
+        end) then
+          return true, nil, "zone"
+        end
+      end
+      local okD, deposit = pcall(ah.CalculateCommodityDeposit, LINEN, 1, 200)
+      if not okD then return false, nil, "no quote" end
+      local item = _G.C_Item
+      local info = type(item) == "table" and item.GetItemInfo or _G.GetItemInfo
+      local okI, sellPrice = false, nil
+      if type(info) == "function" then okI, sellPrice = pcall(function() return select(11, info(LINEN)) end) end
+      local vendor = okI and type(sellPrice) == "number" and sellPrice > 0 and sellPrice or LINEN_VENDOR_PRICE
+      local verdict = GC.ForeverScan.IsNeutralDeposit(deposit, vendor, 200)
+      if verdict == nil then return false, nil, "quote " .. tostring(deposit) end
+      return verdict, deposit
     end,
     passport = function()
       local p = GC.Game and GC.Game.Passport and GC.Game.Passport() or {}
@@ -1334,6 +1430,8 @@ function GC.ForeverScan.Running()
   if s:FullListOn() then return "waiting", s:Since() end
   return nil
 end
+-- Whether the open auction house is Blackwater (the scanner's Neutral): false away from Forever.
+function GC.ForeverScan.Neutral() local s = scanner(); return s ~= nil and s:Neutral() end
 function GC.ForeverScan.FullListOn() local s = scanner(); return s ~= nil and s:FullListOn() end
 function GC.ForeverScan.IsBusy() local s = scanner(); return s ~= nil and (s:IsBusy() or sayHeld) end
 function GC.ForeverScan.Due() local s = scanner(); return s ~= nil and not sayHeld and s:Due() end

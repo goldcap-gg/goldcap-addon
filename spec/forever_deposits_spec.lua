@@ -324,6 +324,38 @@ describe("ForeverDeposits", function()
       assert.same({ "deposit\1" .. 501, 40 }, { rows[1].key, rows[1].deposit })
     end)
 
+    -- Blackwater's owned list holds Blackwater's lots alone, a faction house's its own (owner,
+    -- 2026-12-05: opening Quickcoin's auction house marked a Horde lot gone).
+    it("reads only the records of the house it is of, by the table", function()
+      local BW = { char = CTX.char, region = CTX.region, faction = CTX.faction, neutral = true }
+      local cases = {
+        -- name, the house read, the lots it lists -> goneAt of 501 (faction), 502 (Blackwater), 503 (neutral false)
+        { "an empty Blackwater list", BW, {}, { nil, T + 60, nil } },
+        { "an empty faction list", CTX, {}, { T + 60, nil, T + 60 } },
+        { "Blackwater lists its lot", BW, { { auctionID = 502, status = 0 } }, { nil, nil, nil } },
+        { "Blackwater lists its lot sold", BW, { { auctionID = 502, status = 1 } }, { nil, T + 60, nil } },
+        { "the faction house lists its lots", CTX, { { auctionID = 501, status = 0 }, { auctionID = 503, status = 0 } },
+          { nil, nil, nil } },
+      }
+      for _, c in ipairs(cases) do
+        db.foreverDeposits = nil
+        D.RecordPost(501, pin(), CTX, T)
+        D.RecordPost(502, pin(), BW, T)
+        D.RecordPost(503, pin(), { char = CTX.char, region = CTX.region, neutral = false }, T)
+        D.OnOwnedRoster(c[3], c[2], T + 60, {})
+        assert.same(c[4], { posts()[501].goneAt, posts()[502].goneAt, posts()[503].goneAt }, c[1])
+      end
+      assert.same({ nil, true, nil }, { posts()[501].neutral, posts()[502].neutral, posts()[503].neutral })
+    end)
+
+    it("keeps a gone mark a list of the other house does not hold", function()
+      D.RecordPost(501, pin(), CTX, T)
+      posts()[501].goneAt = T + 30
+      D.OnOwnedRoster({ { auctionID = 501, status = 0 } }, { char = CTX.char, region = CTX.region, neutral = true },
+        T + 60, {})
+      assert.equal(T + 30, posts()[501].goneAt)
+    end)
+
     it("still listed, it stays a record to join", function()
       D.RecordPost(501, pin(), CTX, T)
       D.OnOwnedRoster({ { auctionID = 501, status = 0 } }, CTX, T + 60, {})

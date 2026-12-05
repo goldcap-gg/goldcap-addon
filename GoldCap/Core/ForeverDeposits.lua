@@ -11,7 +11,7 @@ local _, GC = ...
 -- first write (no DEFAULTS entry, no Init), so a retail save never gains the key:
 --   { v = 1,
 --     posts = { [auctionID] = { auctionID, itemID, itemName, quantity, duration, deposit, postedAt,
---       endsAt, char, region, faction, commodity, joinedAt, cancelledAt, goneAt } },
+--       endsAt, char, region, faction, neutral, commodity, joinedAt, cancelledAt, goneAt } },
 --     streaks = { [char .. "\1" .. region] = { [itemID] = { soldAt,
 --       rounds = { { at, last, duration }, ... } } } } }
 -- A post is recorded only for a creation certain to be GoldCap's (GC.Sell.OnAuctionCreated) and
@@ -19,7 +19,10 @@ local _, GC = ...
 -- asked at creation, an item's is the one the post panel quoted at paint, copied into the pin; nil
 -- when there was none. `goneAt`: a whole owned-list read showed the lot sold, or gone before its
 -- end (OnOwnedRoster), so no mail will bring it back; a later whole read that lists it takes it
--- back. A save with a newer `v` is a shape this build does not know: nothing reads it and nothing
+-- back. `neutral`: posted at Blackwater, the neutral auction house (the context's `neutral`, from
+-- GC.ForeverScan.Neutral); absent for a faction house's lot, and in every record saved before it.
+-- An owned list is the open house's alone, so a read reconciles only that house's records. A save
+-- with a newer `v` is a shape this build does not know: nothing reads it and nothing
 -- writes to it.
 --
 -- The rows (GC.Ledger.Append) carry the lost copper in `deposit`, with `total` 0, `cut` 0 and
@@ -209,7 +212,7 @@ function M.RecordPost(auctionID, pin, context, now)
     itemName = type(pin.position) == "table" and pin.position.itemName or nil,
     quantity = pin.quantity, duration = pin.duration, deposit = copper(deposit) and deposit or nil,
     postedAt = now, endsAt = now + hours * 3600, char = context.char, region = context.region,
-    faction = context.faction, commodity = pin.isCommodity == true }
+    faction = context.faction, neutral = context.neutral == true or nil, commodity = pin.isCommodity == true }
   s.posts[auctionID] = record
   return record
 end
@@ -222,7 +225,8 @@ end
 --- no returned lot. A record marked gone that the read lists is not gone, and the mark goes: a
 --- part of the list read as the whole of it made such marks before 0.41.0. `pending` holds the
 --- cancels still on their way, by auctionID: one of those the read does not hold is a cancel, and
---- AUCTION_CANCELED writes it.
+--- AUCTION_CANCELED writes it. Only the records of the house the read is of (`context.neutral`:
+--- Blackwater's, else the faction house's) are read: each house lists its own lots alone.
 function M.OnOwnedRoster(auctions, context, now, pending)
   if type(auctions) ~= "table" or not named(context) or not finite(now) then return end
   local s = store(false)
@@ -244,6 +248,7 @@ function M.OnOwnedRoster(auctions, context, now, pending)
   pending = type(pending) == "table" and pending or {}
   for auctionID, record in pairs(s.posts) do
     if type(record) == "table" and record.char == context.char and record.region == context.region
+        and (record.neutral == true) == (context.neutral == true)
         and not record.cancelledAt and not record.joinedAt then
       local seen = listed[auctionID]
       if record.goneAt then
