@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.47.0 (unreleased)
+## 0.47.0 (2026-12-05)
 
 - AUTO no longer stops for good when another addon searches the auction house, such as
   Auctionator's scan as the auction house opens. The button reads AUTO · WAITING: ANOTHER ADDON
