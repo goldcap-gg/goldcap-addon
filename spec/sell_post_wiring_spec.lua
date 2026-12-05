@@ -136,6 +136,27 @@ describe("Sell posting wiring", function()
     assert.is_truthy(created:find("GC.Sell.OnAuctionCreated((...))", 1, true))
   end)
 
+  -- A creation, a cancellation and a new visit each start the throttle's stuck clock over
+  -- (GC.Util.RestartThrottleClock): a run of posts holds the flag false and is not a stuck client.
+  -- The creation's comes before the Sell tab's, whose walk reads the clock. And a message the
+  -- client throws out of its queue may be the Sell tab's own check (GC.Sell.OnThrottleDropped).
+  it("starts the stuck clock over on a creation, a cancellation and a visit, and tells Sell of a drop", function()
+    local f = assert(io.open("GoldCap/Core/Init.lua", "r"))
+    local init = f:read("*a")
+    f:close()
+    local created = assert(init:match('event == "AUCTION_HOUSE_AUCTION_CREATED" then(.-)\n  elseif'))
+    local restart = created:find("GC.Util.RestartThrottleClock(", 1, true)
+    assert.is_truthy(restart)
+    assert.is_true(restart < created:find("GC.Sell.OnAuctionCreated(", 1, true))
+    local cancelled = assert(init:match('event == "AUCTION_CANCELED" then(.-)\n  elseif'))
+    assert.is_truthy(cancelled:find("GC.Util.RestartThrottleClock(", 1, true))
+    local show = assert(init:match('event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then(.-)\n  elseif'))
+    assert.is_truthy(show:find("GC.Util.RestartThrottleClock(", 1, true))
+    local dropped = assert(init:match('event == "AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED" or event == '
+      .. '"AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then(.-)\n  elseif'))
+    assert.is_truthy(dropped:find("GC.Sell.OnThrottleDropped()", 1, true))
+  end)
+
   -- The addon-wide rule, restated at the module boundary this spec owns: no protected AH call
   -- anywhere in this file may sit inside a function whose own name suggests it runs off a
   -- timer or an event (helper.loadModule's own tests already cover the individual timers by

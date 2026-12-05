@@ -445,7 +445,7 @@ describe("Sell protected action state", function()
     }, Acquisitions = { RecordPost = function(...) records[#records + 1] = { ... } end },
       Ledger = { Context = function() return { char = "A-R", region = "eu" } end } }
     helper.loadSell(GC)
-    GC.Sell.Refresh = function() refreshes = refreshes + 1 end
+    GC.Sell.RefreshListings = function() refreshes = refreshes + 1 end
     local post = handlers(GC)
     setLiveBagState(GC, function() return { bag = 0, slot = 1, stackQty = 1, exactQty = 1, itemID = 42, positionKey = "commodity:42" } end)
     GC.SellQuotes.driver = { keyInfo = function() return { isCommodity = true } end }
@@ -471,7 +471,7 @@ describe("Sell protected action state", function()
     }, Acquisitions = { RecordPost = function(...) records[#records + 1] = { ... } end },
       Ledger = { Context = function() return scope end } }
     helper.loadSell(GC)
-    GC.Sell.Refresh = function() end
+    GC.Sell.RefreshListings = function() end
     local post = handlers(GC)
     setLiveBagState(GC, function() return { bag = 0, slot = 1, stackQty = 1, exactQty = 1, itemID = 42, positionKey = "commodity:42" } end)
     GC.SellQuotes.driver = { keyInfo = function() return { isCommodity = true } end }
@@ -898,7 +898,7 @@ describe("Sell protected action state", function()
       },
     }
     helper.loadSell(GC)
-    GC.Sell.Refresh = function() refreshes = refreshes + 1 end
+    GC.Sell.RefreshListings = function() refreshes = refreshes + 1 end
     local _, repost = handlers(GC)
     local p = position()
     p.scopeKey = "eu\1A-R\1commodity:42"
@@ -959,7 +959,7 @@ describe("Sell protected action state", function()
     assert.equal("Post", row.action.label)
     assert.is_true(row.action.enabled)
     local refreshes = 0
-    GC.Sell.Refresh = function() refreshes = refreshes + 1 end
+    GC.Sell.RefreshListings = function() refreshes = refreshes + 1 end
     assert.equal(1, #GC.Sell._LiveLate())
     GC.Sell.OnAuctionCreated()
     assert.equal(1, calls)
@@ -994,7 +994,7 @@ describe("Sell protected action state", function()
       },
     }
     helper.loadSell(GC)
-    GC.Sell.Refresh = function() refreshes = refreshes + 1 end
+    GC.Sell.RefreshListings = function() refreshes = refreshes + 1 end
     local post = handlers(GC)
     setLiveBagState(GC, function()
       return { bag = 0, slot = 1, stackQty = 1, exactQty = 1, itemID = 42, positionKey = "commodity:42" }
@@ -1383,7 +1383,7 @@ describe("Sell protected action state", function()
     }, Acquisitions = { RecordPost = function(...) records[#records + 1] = { ... } end },
       Ledger = { Context = function() return { char = "A-R", region = "eu" } end } }
     helper.loadSell(GC)
-    GC.Sell.Refresh = function() refreshes = refreshes + 1 end
+    GC.Sell.RefreshListings = function() refreshes = refreshes + 1 end
     local post = handlers(GC)
     setLiveBagState(GC, function()
       return { bag = 0, slot = 1, stackQty = 1, exactQty = 1, itemID = 42, positionKey = "commodity:42" }

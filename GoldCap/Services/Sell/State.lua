@@ -22,11 +22,16 @@ GC.Sell.QUOTE_STALE_SECONDS = (GC.QuoteCache and GC.QuoteCache.MAX_AGE_SECONDS) 
 -- the walk finished the first row's quote had already expired, and clicking Post
 -- only ever started another walk. Wide enough that a click lands, narrow enough
 -- that the price on screen is the price you get.
-GC.Sell.SELL_QUOTE_ACTION_AGE = 45
+--
+-- Two minutes since 2026-12-04 (owner's choice, ClickUp 1an60e00rj6): at 45 s a reopened
+-- auction house, or a row a few presses away, had to be checked again first, one search at a
+-- time, and posting waited on it. A listing undercut in those two minutes is what the walk's
+-- next look at the row, and the cancel suggestions, are for.
+GC.Sell.SELL_QUOTE_ACTION_AGE = 120
 -- A quote younger than this is not re-asked about: it is already fresh enough for every
 -- decision on this screen, and re-pricing it burns one of the walk's throttled server round
 -- trips that a never-priced row further down the list needed. 30 sits under
--- SELL_QUOTE_ACTION_AGE (45) by more than a whole pass takes, so a quote is renewed before
+-- SELL_QUOTE_ACTION_AGE (120) by more than a whole pass takes, so a quote is renewed before
 -- the Post/Repost window on it ever closes. This is what turned the permanent
 -- "PRICING N/24" grind into an empty steady-state pass.
 GC.Sell.QUOTE_REWALK_AGE = 30
@@ -115,6 +120,9 @@ GC.SellState = {
   -- The item the player put in the dock by clicking its row, by positionKey; nil while the dock
   -- shows the walk's next. Once posted or passed it moves to the item after it (UI.Dock.MoveOn).
   dockKey = nil,
+  -- The item the player put in the dock by key (UI/Sell/Keys.lua): the dock waits on its price
+  -- rather than pass it over (UI.Dock.Current).
+  dockPicked = nil,
   -- The followed group the GROUPS row (UI/Sell/Toolbar.lua) narrows the posting deck and POST's
   -- walk to: nil for all of it, "mine" for every followed group's items, else one group's key
   -- (Core/GroupRules.lua's GroupOf), with its name as the chip showed it. Kept until the auction
@@ -303,6 +311,36 @@ end
 GC.SellUtil = { exact = exact, safeAdd = safeAdd, safeMultiply = safeMultiply, overrideKey = overrideKey,
   effectivePostUnit = effectivePostUnit, postQuantity = postQuantity, validIndex = validIndex,
   context = context, activeScope = activeScope, exactRenderEntry = exactRenderEntry, itemName = itemName }
+
+-- The tab's journal, kept in the save (GoldCapDB.sellJournal, the last JOURNAL_KEEP lines): what
+-- each POST press did, when each price check went out and came back and who asked for it, and
+-- what became of each post. /gc board's timeline holds about eight seconds of a busy auction
+-- house, and a posting session needs minutes: owner, 2026-12-04, POST took two or three presses
+-- on rows the walk had not reached, and the first press after reopening the auction house seemed
+-- to do nothing. A line is "<time()> <GetTime()> <what> <fields...>", one string, so the save
+-- holds a line per entry. Never written in a click ahead of its protected call: a press that
+-- posts is noted after the call (UI/Sell/Dock.lua's onPostClick).
+GC.SellJournal = { KEEP = 2000 }
+function GC.SellJournal.Note(what, ...)
+  local db = GC.db
+  if type(db) ~= "table" then return end
+  local list = db.sellJournal
+  if type(list) ~= "table" then
+    list = {}
+    db.sellJournal = list
+  end
+  local clock = _G.GetTime and _G.GetTime() or 0
+  local parts = { tostring(time()), ("%.2f"):format(clock), tostring(what) }
+  for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
+  list[#list + 1] = table.concat(parts, " ")
+  while #list > GC.SellJournal.KEEP do table.remove(list, 1) end
+end
+
+-- A position's quote id for the journal: the key the walk searches by.
+function GC.SellJournal.Key(position)
+  if type(position) ~= "table" then return "?" end
+  return tostring(position.quoteKey or position.itemID or "?")
+end
 
 -- What the pricing walk searches for. A quote id is an itemID -- a commodity, or an item priced
 -- by its bare key as the tab always has -- or, for an item-level variant keyed from its bag

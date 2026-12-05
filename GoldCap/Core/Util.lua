@@ -412,7 +412,8 @@ end
 -- So the flag is honoured for as long as a real request could still be pending, and no longer:
 -- once it has been false for THROTTLE_STUCK_SECONDS the addon stops trusting it and paces
 -- itself instead. A true flag clears the clock, so the ordinary beat-after-a-query case is
--- untouched.
+-- untouched, and so does the auction house answering anybody (RestartThrottleClock): a run of
+-- posts is the flag false for seconds on end with nothing stuck.
 --
 -- ASKING and SPENDING are two calls, and that split is the fix for what shipped first. The
 -- permit used to be handed out by ThrottleReady() itself, which meant it was spent by whoever
@@ -509,6 +510,28 @@ function GC.Util.NoteThrottleEvent(event)
   elseif event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then stats.ready = stats.ready + 1; notReadySince = nil
   end
   GC.Util.Trace("event: " .. tostring(event):gsub("AUCTION_HOUSE_THROTTLED_", ""))
+end
+
+-- The stuck clock starts over whenever the auction house shows it is working, not stuck: a post or
+-- a cancel sent (the Sell tab, after its call), an auction created or cancelled, whoever's (Core/Init.lua),
+-- and the auction house opened. A run of posts holds the flag false for as long as the run lasts,
+-- each press queued behind the one before, and the clock ran straight through it: the owner's
+-- journal (2026-12-05) has a price check forced out 5.1 s into a run, at a creation, into the
+-- client's queue, which holds one message, and the next press throwing it away. Twice. The clock
+-- also ran on across closing and reopening the auction house, so a visit's first queries went out
+-- forced, into the queue, over Blizzard's own.
+function GC.Util.RestartThrottleClock(why)
+  if notReadySince then GC.Util.Trace("throttle: stuck clock restarted, " .. tostring(why)) end
+  notReadySince = nil
+end
+
+-- For the Sell journal: "1" while the flag is true, otherwise "0/" and how long it has read false
+-- ("0/-" before anything has read it false). A pure read, like ThrottleReady.
+function GC.Util.ThrottleState()
+  if not (C_AuctionHouse and C_AuctionHouse.IsThrottledMessageSystemReady) then return "-" end
+  if C_AuctionHouse.IsThrottledMessageSystemReady() then return "1" end
+  if not notReadySince then return "0/-" end
+  return ("0/%.1f"):format((GetTime or time)() - notReadySince)
 end
 
 -- One count of every auction-house query the addon sends, whoever sends it: the searches (drills,

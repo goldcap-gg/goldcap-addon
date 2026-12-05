@@ -193,7 +193,7 @@ paintQueueButton = function()
     local unmarkedOnly = #S.queueSkipped == 0 and #(S.queueDone or {}) == 0 and #(S.notSelling or {}) > 0
     hint = unmarkedOnly and GC.L["Mark what to sell with the circle"] or GC.L["Nothing queued to post"]
   else
-    button:SetLabel(GC.L["POST"])
+    button:SetLabel(GC.SellWalk.Pricing(row.position) and GC.L["PRICING…"] or GC.L["POST"]) -- a press would only wait
     button:Enable()
   end
   UI.PostPanel.Paint(row, nextRow, hint)
@@ -295,8 +295,11 @@ local function onPostClick(row)
   Dock.unanswered = nil
   local step = Post.PreparePost(row)
   if not step then
-    -- Refused, so no protected call follows: what it said goes beside the button (Dock.Answer).
+    -- Refused, so no protected call follows: what it said goes beside the button (Dock.Answer),
+    -- and why into the journal (GC.SellJournal).
     if Dock.unanswered then Dock.Answer(Dock.unanswered) end
+    GC.SellJournal.Note("press", GC.SellJournal.Key(row and row.position), S.pressNote or "refused")
+    S.pressNote = nil
     return
   end
   local pin = step.pin
@@ -328,6 +331,9 @@ local function onPostClick(row)
       -- (OnThrottleQueued, same guard the first click's own note now reads).
       GC.Sell._NotePost(pin.queued and GC.L["Waiting for the Auction House…"] or GC.L["Posting…"])
       Post.Sent(pin)
+      GC.SellJournal.Note("press", GC.SellJournal.Key(row.position), "confirm-sent")
+    else
+      GC.SellJournal.Note("press", GC.SellJournal.Key(row.position), "confirm-refused-in-call")
     end
     return
   end
@@ -342,7 +348,10 @@ local function onPostClick(row)
   -- message -- so nothing below must run over it; this guard, already needed to stop the call
   -- from being turned into a Confirm or a watchdog it never asked for, is what protects the busy
   -- look and the note too now that both run after the call instead of before.
-  if S.postingRow ~= row then return end
+  if S.postingRow ~= row then
+    GC.SellJournal.Note("press", GC.SellJournal.Key(row.position), "refused-in-call")
+    return
+  end
   -- The busy look, now that the protected call is behind it: disabled, saying "Posting…", the
   -- client's spinner turning beside the words.
   row.action:Disable(); row.action:SetLabel(GC.L["Posting…"])
@@ -359,6 +368,7 @@ local function onPostClick(row)
   -- over it the instant it was said -- read the same flag _EndPostNote already reads to pick
   -- the right words instead of assuming nothing answered.
   GC.Sell._NotePost(S.postingPin.queued and GC.L["Waiting for the Auction House…"] or GC.L["Posting…"])
+  GC.SellJournal.Note("press", GC.SellJournal.Key(row.position), needsConfirmation and "posted-needs-confirm" or "posted")
   if needsConfirmation then
     row.postStage = "confirm"; row.action:Enable(); row.action:SetLabel(GC.L["Confirm"])
     if row.action.SetBusy then row.action:SetBusy(false) end
@@ -566,66 +576,8 @@ function Dock.HeldBackHint()
   return table.concat(facts, " · ")
 end
 
--- The positions POST walks, by key (UI.List.Pin draws their rows from the same set).
-function Dock.Queued()
-  local queued = {}
-  for _, entry in ipairs(S.queueEntries) do queued[entry.positionKey] = true end
-  -- ...and what the queue held back but the player marked: the walk stops at it too, and the dock
-  -- says in red why GoldCap would not list it (owner, 2026-10-10: two items held back below what
-  -- they cost, and SKIP on the first left the second unoffered). Not one whose last post may
-  -- still go up: that one waits.
-  for _, skip in ipairs(S.queueSkipped) do
-    if skip.reason ~= "awaiting_answer" and skip.reason ~= "enough_listed" then queued[skip.positionKey] = true end
-  end
-  return queued
-end
-
--- The item the dock posts: the one a post of ours is out for while it is (its CONFIRM must stay
--- reachable however the queue moves meanwhile -- review), else the one the player put there by
--- clicking its row (S.dockKey), else the first item of the queue in the list's own order, top to
--- bottom -- not the queue's value order: by value a part-posted water stood in front of the linen
--- marked beside it (owner, 2026-10-10).
--- Returns that item's rendered position row, which is what the Post machinery pins (Services/
--- Sell/Post.lua), and the row of the item after it. The list draws only the rows near the view,
--- but always these (UI.List.Pin), so the dock never renders to find one: a render in the click
--- that posts is what WoW: Forever's taint engine refuses (final review C1). `row:IsShown()`,
--- never `row.shown`: a real Frame has no such field (spec/ui_widget_field_spec.lua).
-function Dock.Current()
-  if S.filterMode == "listed" or S.filterMode == "cancelqueue" then return nil, nil end
-  local queued = Dock.Queued()
-  local chosen
-  local walk, at = {}, {}
-  for index, row in ipairs(UI.rows or {}) do
-    -- The list's order: the scroll binds pooled rows out of it (UI.List.Place).
-    at[row] = row.entryIndex or index
-    if row.IsShown and row:IsShown() and row.kind == "position" and row.position
-        and type(row.position.positionKey) == "string" and (row.position.bagQty or 0) > 0 then
-      local key = row.position.positionKey
-      if key == S.dockKey then chosen = row end
-      if queued[key] then walk[#walk + 1] = row end
-    end
-  end
-  table.sort(walk, function(a, b) return at[a] < at[b] end)
-  local out = S.postingRow
-  if not (out and out.kind == "position" and out.IsShown and out:IsShown()) then out = nil end
-  local current = out or chosen or walk[1]
-  -- After it, the next marked item down the list, then round from the top (owner, 2026-10-11:
-  -- the third item in the dock named the first as its next).
-  local from, wrap = current and at[current] or 0, nil
-  for _, row in ipairs(walk) do
-    if row ~= current then
-      if at[row] > from then return current, row end
-      wrap = wrap or row
-    end
-  end
-  return current, wrap
-end
-
--- What the pricing walk keeps fresh between its passes (Services/Sell/Walk.lua).
-GC.SellView.dockPosition = function()
-  local current = Dock.Current()
-  return current and current.position or nil
-end
+-- Dock.Queued and Dock.Current, the item POST posts, live in UI/Sell/Window.lua beside List.Pin,
+-- which keeps their rows drawn.
 
 -- The dock leaving its item, posted or passed over (Services/Sell/Post.lua, Compose.lua): it goes
 -- on to the item after it, not back to the top, and the item's panel, if open, goes along with it
@@ -668,7 +620,17 @@ local function onQueueClick()
     onPostClick(armed)
     return
   end
+  -- A price runs out with the clock, with nothing drawn, and the dock then passes over its item
+  -- (Dock.Current): a press posts the item the panel shows or nothing, and the panel is redrawn.
+  local shown = UI.PostPanel.position
+  if shown and shown.positionKey ~= row.position.positionKey then
+    paintQueueButton()
+    GC.SellJournal.Note("press", GC.SellJournal.Key(row.position), "dock-moved dock")
+    return
+  end
   onPostClick(row)
+  -- For the journal only, after the press has done all it does: which control it came from.
+  GC.SellJournal.Note("press-from", "dock")
 end
 
 -- The cancel control's click. Same discipline as onQueueClick, plus the destructive-action
@@ -843,7 +805,7 @@ function Dock.Build(f)
   queueButton:SetSize(DOCK.POST_W, DOCK.BUTTON_H)
   -- Measured again at every scale (several of this suite's theme doubles have no OnRescale).
   local function fitPost()
-    queueButton:FitLabels({ GC.L["POST"], GC.L["POSTING…"], GC.L["CONFIRM"] }, DOCK.POST_W, GC.L["POSTING…"])
+    queueButton:FitLabels({ GC.L["POST"], GC.L["POSTING…"], GC.L["CONFIRM"], GC.L["PRICING…"] }, DOCK.POST_W, GC.L["POSTING…"])
   end
   if queueButton.FitLabels and Theme.OnRescale then fitPost(); Theme.OnRescale(fitPost) end
   -- The one glow on the tab (owner, 2026-10-09): POST in gold, CANCEL n in red when it turns to it.

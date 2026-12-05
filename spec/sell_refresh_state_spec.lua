@@ -1106,6 +1106,8 @@ describe("Sell refresh state fence", function()
     assert.is_nil(auctions[3].isCommodity) -- nobody can key it yet: left alone, never guessed
   end)
 
+  -- All but an answer of nothing listed young enough to post on: closing and reopening the auction
+  -- house a few seconds later used to make the walk ask it again (owner, 2026-12-04).
   it("[S18] Reset forgets the rested items, the skip count and a click's pending request", function()
     local now, sent, cache = { value = 100 }, { owned = 0, keys = {} }, {}
     local GC = load(now, sent, cache, function() return { isCommodity = true } end)
@@ -1117,8 +1119,11 @@ describe("Sell refresh state fence", function()
     assert.is_table(GC.SellState.emptyAnswers[42])
     assert.equal(1, state.skipped)
     GC.Sell.Reset()
-    assert.is_nil(GC.SellState.emptyAnswers[42])
+    assert.is_table(GC.SellState.emptyAnswers[42]) -- answered this very second: kept
     assert.same({}, state.priority)
     assert.equal(0, state.skipped)
+    now.value = now.value + GC.Sell.SELL_QUOTE_ACTION_AGE + 1
+    GC.Sell.Reset()
+    assert.is_nil(GC.SellState.emptyAnswers[42])
   end)
 end)

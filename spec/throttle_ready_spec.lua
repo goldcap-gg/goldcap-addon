@@ -100,4 +100,31 @@ describe("GC.Util.ThrottleReady: the ready flag, with an expiry", function()
     clock = 108
     assert.is_false(GC.Util.ThrottleReady())
   end)
+
+  -- The owner's journal (2026-12-05): a run of posts kept the flag false, each press queued behind
+  -- the one before, and 5.1 s into the run a price check went out as a forced send, into the
+  -- client's queue, where the next press threw it away.
+  it("starts the clock over each time the auction house answers, so a run of posts is not stuck", function()
+    flag = false
+    assert.is_false(GC.Util.ThrottleReady())
+    for t = 100.7, 106, 0.7 do
+      clock = t
+      GC.Util.RestartThrottleClock("created")
+      assert.is_false(GC.Util.ThrottleReady())
+      assert.is_false(GC.Util.ClaimThrottleSend("sell"))
+    end
+    -- The run is over and nothing answers: a flag false for the whole window is stuck again.
+    clock = clock + GC.Util.THROTTLE_STUCK_SECONDS
+    assert.is_true(GC.Util.ThrottleReady())
+  end)
+
+  it("says the flag and how long it has read false, for the Sell journal, spending nothing", function()
+    assert.equal("1", GC.Util.ThrottleState())
+    flag = false
+    assert.equal("0/-", GC.Util.ThrottleState())
+    GC.Util.ThrottleReady()
+    clock = 103.5
+    assert.equal("0/3.5", GC.Util.ThrottleState())
+    assert.equal(0, GC.Util.throttleStats.forced)
+  end)
 end)

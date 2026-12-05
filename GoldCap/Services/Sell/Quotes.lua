@@ -89,8 +89,10 @@ local function quoteDriver()
       local info = C_AuctionHouse.GetItemKeyInfo(key)
       -- Blizzard's pane may open this item's buy page in answer; that page is ours, not a buy.
       if GC.AuctionHouseTab and GC.AuctionHouseTab.NoteAddonSearch then GC.AuctionHouseTab.NoteAddonSearch() end
+      -- Every search, a commodity's and an item's: /gc board's timeline showed the auction house
+      -- busy with nothing of ours in it while the walk read gear (2026-12-04).
+      if GC.Util and GC.Util.Trace then GC.Util.Trace("sell: search") end
       if info and info.isCommodity then
-        if GC.Util and GC.Util.Trace then GC.Util.Trace("sell: search") end
         C_AuctionHouse.SendSearchQuery(key, {}, false)
       else
         C_AuctionHouse.SendSearchQuery(key, { { sortOrder = Enum.AuctionHouseSortOrder.Buyout, reverseSort = false } }, false)
@@ -241,7 +243,8 @@ function GC.Sell.SearchPending()
 end
 
 function GC.Sell.TrySendBulk(playerBusy)
-  if not S.refresh.bulkWanted or not Walk.Live() then return false end
+  -- Not over a post of ours waiting for its answer (Walk.Advance): the Tick asks every second.
+  if not S.refresh.bulkWanted or not Walk.Live() or Walk.PostOrCancelOut() then return false end
   if not (GC.Sniper and GC.Sniper._TrySendKeysBatchFor and GC.Sniper.CurrentView
       and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then return false end
   local sent = GC.Sniper._TrySendKeysBatchFor({

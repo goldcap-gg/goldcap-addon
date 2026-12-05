@@ -109,7 +109,7 @@ function Post.PrepareCancel(row, auctionID, now)
     -- Previously this refreshed the quote and returned in silence, so a first click looked like
     -- a dead button. Say what is happening; the click that follows is the one that arms.
     View.status(GC.L["Fetching a fresh price for this lot. Press Cancel lot again in a moment"])
-    Walk.RefreshFor(position); return
+    Walk.RefreshFor(position, "click"); return
   end
   if row.repostStage == "armed" and not now then
     if not row.repostReady then return end
@@ -226,6 +226,8 @@ end
 -- What a sent cancel owes the tab, run by onRepostClick straight after the call, once the
 -- button is disabled.
 function Post.Cancelling(row, pin, scope)
+  -- ...nor over this cancel, held back behind the throttle like a post (GC.Util.RestartThrottleClock).
+  if GC.Util and GC.Util.RestartThrottleClock then GC.Util.RestartThrottleClock("cancel sent") end
   -- Full recompose and its paints, now that the protected call is behind us: rebuilds
   -- `positions` from the fresh ownedLots already set above (and a fresh bag scan, safe here --
   -- no protected call follows in this click), and repaints the deck switch, queue and cancel

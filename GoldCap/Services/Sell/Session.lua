@@ -56,8 +56,9 @@ function GC.Sell.Refresh(automatic, visit)
   Walk.MarkProgress()
   if not automatic then
     -- A manual press means "ask for real": remembered no-listing answers are wiped so every
-    -- row gets a genuine re-ask instead of being gagged by a minute-old empty result.
-    for key in pairs(S.emptyAnswers) do S.emptyAnswers[key] = nil end
+    -- row gets a genuine re-ask instead of being gagged by a minute-old empty result. A visit
+    -- (the auction house opened again, the tab shown) keeps what a price that young would keep.
+    Walk.ForgetRests(visit == true)
   end
   -- Draw what is already known before asking the server anything. Bag contents
   -- need no auction house at all, and every path below can fail -- the auction
@@ -95,6 +96,7 @@ function GC.Sell.Refresh(automatic, visit)
   Walk.ArmWatchdog()
 end
 function GC.Sell.Reset()
+  GC.SellJournal.Note("reset")
   Walk.Abandon()
   S.refresh.generation = S.refresh.generation + 1
   S.refresh.phase, S.refresh.queue, S.refresh.index = "idle", {}, 0
@@ -110,9 +112,10 @@ function GC.Sell.Reset()
   -- sell_refresh_state_spec's [I1], both pin that).
   S.refresh.priority = {}
   S.refresh.awaitingPriority = nil
+  S.refresh.hoverID = nil
   S.refresh.skipped = 0
   S.refresh.waitingNoted = false
-  for key in pairs(S.emptyAnswers) do S.emptyAnswers[key] = nil end
+  Walk.ForgetRests(true)
   for key in pairs(S.ownedAwaitingKind) do S.ownedAwaitingKind[key] = nil end
   -- Cached ItemLocations are a live session's own bag snapshot; the next visit's first paint
   -- rebuilds whatever it finds (cacheBagLocation), so nothing here is lost, only stopped from

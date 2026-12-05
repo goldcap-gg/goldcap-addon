@@ -404,6 +404,79 @@ describe("SELL's pace view on WoW: Forever", function()
   describe("on retail", function()
     before_each(function() setup(RETAIL) end)
 
+    -- The conveyor (owner, 2026-12-04, ClickUp 1an60e00rj6): POST and the post-next key post at
+    -- once. An item whose price is not in yet gives way to the next one that has a price; one the
+    -- player put in the dock themselves waits for its own.
+    describe("the dock's conveyor", function()
+      local function two()
+        BAGS = { [0] = { { itemID = 10, stackCount = 20, itemName = "Herb" },
+          { itemID = 11, stackCount = 5, itemName = "Moss" } } }
+        GC.db.sellMarks = { ["commodity:10"] = true, ["commodity:11"] = true }
+        GC.SellCompose.Positions()
+        GC.SellUI.List.RenderRows()
+      end
+
+      it("passes over an item with no price yet to the next one that has one, and comes back for it", function()
+        two()
+        GC.QuoteCache.Set(GC.SellState.quotes, 11, 5000, time())
+        GC.SellCompose.Positions()
+        GC.SellUI.List.RenderRows()
+        assert.equal("commodity:11", GC.SellUI.Dock.Current().position.positionKey)
+        assert.equal("POST", container.queueButton.label)
+        ready(12000)
+        assert.equal("commodity:10", GC.SellUI.Dock.Current().position.positionKey)
+      end)
+
+      it("posts the item it passed on to, at that item's price, on the first press", function()
+        two()
+        GC.QuoteCache.Set(GC.SellState.quotes, 11, 5000, time())
+        GC.SellCompose.Positions()
+        GC.SellUI.List.RenderRows()
+        post()
+        assert.equal(1, #posted)
+        assert.equal(5000, posted[1].unit)
+      end)
+
+      it("waits on the price of an item the player put in the dock by key", function()
+        two()
+        GC.QuoteCache.Set(GC.SellState.quotes, 11, 5000, time())
+        GC.SellState.dockKey, GC.SellState.dockPicked = "commodity:10", "commodity:10"
+        GC.SellCompose.Positions()
+        GC.SellUI.List.RenderRows()
+        assert.equal("commodity:10", GC.SellUI.Dock.Current().position.positionKey)
+      end)
+
+      -- A price runs out with the clock and nothing is drawn: the dock would now post another item.
+      it("posts nothing but redraws when the item the panel shows is no longer the one it would post", function()
+        two()
+        GC.QuoteCache.Set(GC.SellState.quotes, 10, 12000, time() - 110)
+        GC.QuoteCache.Set(GC.SellState.quotes, 11, 5000, time())
+        GC.SellCompose.Positions()
+        GC.SellUI.List.RenderRows()
+        assert.equal("commodity:10", GC.SellUI.PostPanel.position.positionKey)
+        _G.time = function() return 1015 end -- Herb's price is now 125 s old
+        post()
+        assert.equal(0, #posted)
+        assert.equal("commodity:11", GC.SellUI.PostPanel.position.positionKey)
+        post()
+        assert.equal(1, #posted)
+        assert.equal(5000, posted[1].unit)
+      end)
+
+      it("posts on a price up to two minutes old", function()
+        two()
+        GC.QuoteCache.Set(GC.SellState.quotes, 10, 12000, time() - 110)
+        GC.QuoteCache.Set(GC.SellState.quotes, 11, 5000, time() - 130)
+        GC.SellCompose.Positions()
+        GC.SellUI.List.RenderRows()
+        assert.equal("commodity:10", GC.SellUI.Dock.Current().position.positionKey)
+        assert.is_true(GC.SellPost.Ready(GC.SellUI.Dock.Current().position))
+        local moss
+        for _, p in ipairs(GC.SellState.positions) do if p.itemID == 11 then moss = p end end
+        assert.is_false(GC.SellPost.Ready(moss))
+      end)
+    end)
+
     it("retail SELL is unchanged", function()
       ready(12000)
       assert.is_nil(GC.SellUI.PostPanel.Forever)

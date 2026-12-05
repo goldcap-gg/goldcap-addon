@@ -5,6 +5,13 @@
 - WoW: Forever: DEALS no longer offers Blinding Powder and a few other items as "Below vendor". The
   game gives them a sell price, but no merchant buys them. The tooltip and SELL no longer suggest
   selling them to a vendor either.
+- SELL posts as fast as you press POST. GoldCap prices the rows under the one you post and the row
+  under your pointer before you get to them, so one press puts an item up instead of two, and a run
+  of posts no longer stops for seconds on a price check.
+- POST at the bottom of SELL moves past an item whose price is still coming to the next one that
+  has a price, and comes back to it once it has. It always posts the item its panel shows.
+- A price GoldCap checked in the last two minutes is good to post at, instead of 45 seconds, so
+  reopening the auction house no longer means checking every row again.
 
 ## 0.46.0 (2026-12-05)
 

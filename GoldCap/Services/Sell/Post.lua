@@ -202,6 +202,7 @@ local function schedulePostTimeout(row)
         and (stage == "posting" or stage == "confirm" or stage == "confirming") then
       -- A post that was sent can still go up after this; keep listening for it.
       local sent = S.postingPin and S.postingPin.sent
+      GC.SellJournal.Note("post-timeout", GC.SellJournal.Key(row.position), stage)
       GC.Sell._AwaitLate(S.postingPin)
       -- Held while it may still go up (Compose's awaiting_answer): the dock moves on meanwhile,
       -- whether the item came to it by the walk or by a click on its row.
@@ -215,6 +216,7 @@ local function schedulePostTimeout(row)
       View.notePost(stage == "confirm" and GC.L["Post confirmation expired"]
         or sent and GC.L["No answer yet, listening for a minute"]
         or GC.L["The auction house did not answer. Try again"], "red", GC.Sell.POST_NOTE_SECONDS.failed)
+      Walk.Advance() -- the checks that waited out the post go now (a creation's go in RefreshListings)
     end
   end)
 end
@@ -233,10 +235,19 @@ local function postQuote(position)
   local quote = Quotes.Fresh(position)
   if quote then return quote end
   local quoteID = position.quoteKey or position.itemID
-  if not Walk.RestedEmptyFresh(quoteID, time()) then return nil end
+  if not Walk.RestedEmptyPostable(quoteID, time()) then return nil end
   local rest = S.emptyAnswers[quoteID]
   rest.book = rest.book or { empty = true, at = rest.at }
   return rest.book
+end
+
+-- Whether a press of this position's POST would post rather than fetch a price first: the dock
+-- passes over one that would not (UI.Dock.Current). postQuote's test, writing nothing: the dock
+-- asks it in the press, ahead of the protected call.
+function Post.Ready(position)
+  if type(position) ~= "table" then return false end
+  if Quotes.Fresh(position) then return true end
+  return Walk.RestedEmptyPostable(position.quoteKey or position.itemID, time())
 end
 
 function Post.PreparePost(row)
@@ -245,10 +256,14 @@ function Post.PreparePost(row)
   -- and the stale-quote branch just below let go of a post in flight the moment its quote
   -- passed SELL_QUOTE_ACTION_AGE, handing the row back as Post for the next press to post the
   -- same stack again.
-  if S.postingRow == row and (row.postStage == "posting" or row.postStage == "confirming") then return end
+  if S.postingRow == row and (row.postStage == "posting" or row.postStage == "confirming") then
+    S.pressNote = "in-flight"
+    return
+  end
   -- With another post out, that post's answer is the one to wait for -- said at once, before any
   -- hold or any search for a fresh price, and leaving the dock saying what that post is doing.
   if S.postingRow and S.postingRow ~= row then
+    S.pressNote = "other-post-out"
     View.status(GC.L["Finish the pending post first"])
     return
   end
@@ -256,6 +271,7 @@ function Post.PreparePost(row)
   -- GC.Sell._lateAnswers): the stack it would send is the one that post may be taking.
   if row.postStage ~= "confirm" and row.position
       and GC.Sell._LateFor(row.position.positionKey, row.position.scopeKey) then
+    S.pressNote = "late-answer-owed"
     View.notePost(GC.L["Last post may still go up. Wait a minute"], "fg",
       GC.Sell.POST_NOTE_SECONDS.failed)
     return
@@ -263,6 +279,11 @@ function Post.PreparePost(row)
   local position = row.position
   local quote = postQuote(position)
   if not quote then
+    -- For the journal (GC.SellJournal): how old the price it had was, and whether it was the bulk
+    -- fill's, which shows a price but never posts on one.
+    local held = position and S.quotes[position.quoteKey or position.itemID]
+    S.pressNote = type(held) == "table" and type(held.at) == "number"
+      and ("fetch age=%d%s"):format(time() - held.at, held.bulk and " bulk" or "") or "fetch none"
     if S.postingRow == row then Post.DisarmPost() end
     -- Same silent first click as Repost had: without this the button looks
     -- broken. The status line alone is not enough -- it sits in the Sniper's
@@ -271,9 +292,23 @@ function Post.PreparePost(row)
     -- lands, which is one query away now rather than a whole pass.
     if row.action then row.action:SetLabel(GC.L["Pricing…"]) end
     View.status(GC.L["Fetching a fresh price for this item. Press Post again in a moment"])
-    Walk.RefreshFor(position); return
+    -- A press while this row's check is already out asks nothing more: the price is on its way,
+    -- and a second ask was the third press (owner, 2026-12-04).
+    local quoteID = position and (position.quoteKey or position.itemID)
+    if Walk.Checking(quoteID) then
+      S.pressNote = "pricing-out"
+      Walk.Claim(quoteID)
+      return
+    end
+    Walk.RefreshFor(position, "click")
+    -- The rows under it are where the next presses land.
+    Walk.Ahead(position)
+    return
   end
-  if S.postingRow == row and row.postStage ~= "confirm" then return end
+  if S.postingRow == row and row.postStage ~= "confirm" then
+    S.pressNote = "already-armed"
+    return
+  end
   if row.postStage == "confirm" then
     local pin = S.postingPin
     local scope, scopeKey = activeScope(position)
@@ -302,7 +337,8 @@ function Post.PreparePost(row)
         or not sameQuote or not confirmAvailable
         or (pin.duration ~= 1 and pin.duration ~= 2 and pin.duration ~= 3) then
       Post.DisarmPost()
-      if not sameQuote then Walk.RefreshFor(position)
+      S.pressNote = sameQuote and "confirm-expired" or "confirm-price-moved"
+      if not sameQuote then Walk.RefreshFor(position, "click")
       else View.status(GC.L["Post confirmation expired"]) end
       return
     end
@@ -454,6 +490,16 @@ end
 -- creation can only be its own (GC.Sell.OnAuctionCreated books it then, and only then).
 function Post.Sent(pin)
   pin.sent, pin.clean = true, GC.Sell._Certain()
+  GC.SellJournal.Note("post-sent", tostring(pin.variantKey or pin.itemID), pin.queued and "queued" or "-")
+  -- A run of posts holds the throttle flag false, and is not a stuck client: nothing goes out forced
+  -- over this post (GC.Util.RestartThrottleClock).
+  if GC.Util and GC.Util.RestartThrottleClock then GC.Util.RestartThrottleClock("post sent") end
+  -- The rows under the one just posted are where the next presses land: asked about now, they
+  -- have a price by the time a press does (Walk.Ahead). Called after the protected call -- this
+  -- whole function is (UI/Sell/Dock.lua's onPostClick) -- and it only queues: the throttle the post
+  -- has just taken holds the search until the next ready event.
+  local row = S.postingRow
+  if row and row.position then Walk.Ahead(row.position) end
 end
 
 -- The "What you paid" affordance for a hand-entered cost: a mistaken "Set cost" entry used to
@@ -571,15 +617,25 @@ end
 
 -- Which of our SENT posts a creation belongs to, or nil for one that is none of ours. The
 -- candidates are the late answers (sent, and older) and `wire`, the post still on the wire --
--- never a post waiting for its Confirm, which has sent nothing. Answers come in the order the
--- posts went out, so the oldest candidate owns it; where the client names the item, only posts
--- of that item are candidates, and between two of them the named variant decides. A late
--- answer that is chosen is taken out of the window: one creation is one post -- and the post on
--- the wire, if any, is no longer certain of the next creation (`clean`).
+-- never a post waiting for its Confirm, which has sent nothing. Where the client names the item,
+-- only posts of that item are candidates and the oldest owns it, answers coming in the order the
+-- posts went out; between two of them the named variant decides. Where it names nothing (WoW:
+-- Forever names no creation) the post on the wire owns it. A late answer that is chosen is taken
+-- out of the window: one creation is one post. When another post could have owned it, the choice
+-- is a guess, and the post on the wire is no longer certain of the next creation (`clean`).
 --
--- It used to go to the post on the wire whenever the client named nothing: that freed a post
--- still out (the next press sent its stack again), booked it as posted when it was refused, and
--- took a pending Confirm for an answer (review I1).
+-- Unnamed, it went to the oldest late answer until 2026-12-05. A late answer is a post not
+-- answered in POST_TIMEOUT_SECONDS, and one the client threw away is never answered: the owner's
+-- journal has the next post's creation credited to such a post, that post left armed to its own
+-- timeout and late in its turn, and so on for every post after it, eight seconds of POSTING…
+-- each. A wrong guess the other way frees the post on the wire before its own answer comes: a
+-- "Posted" line on the other item, and a press of the wire's item in that gap can send its stack
+-- again.
+--
+-- Before that it went to the post on the wire whenever the client named nothing, and nothing was
+-- listened for late: that freed a post still out (the next press sent its stack again), booked it
+-- as posted when it was refused, and took a pending Confirm for an answer (review I1). A guess is
+-- never booked now (`clean`), and `wire` is only a post that was sent.
 --
 -- `info` is what the client said besides the key, GetAuctionInfoByID's AuctionInfo: a quantity
 -- it names must be the post's; for gear, a buyout it names must be the post's total -- two posts
@@ -603,13 +659,14 @@ function GC.Sell._CreationOwner(named, wire, info)
   for index, late in ipairs(live) do
     if fits(late.pin) then candidates[#candidates + 1] = { pin = late.pin, index = index } end
   end
-  if wire and fits(wire) then candidates[#candidates + 1] = { pin = wire } end
+  if wire and fits(wire) then table.insert(candidates, named and #candidates + 1 or 1, { pin = wire }) end
   local chosen = candidates[1]
   if named and #candidates > 1 then
     for _, candidate in ipairs(candidates) do
       if GC.Sell._SameVariant(candidate.pin, named) then chosen = candidate break end
     end
   end
+  if chosen and chosen.pin == wire and #candidates > 1 then wire.clean = false end
   if chosen and chosen.index then
     local late = table.remove(live, chosen.index)
     if wire then wire.clean = false end
@@ -625,13 +682,40 @@ end
 -- player can close the auction house from Deals or BUY (review sell-fix4 M2). Not while a post of
 -- ours is on the wire: a "busy" the query drew would be read as that post's; its own creation
 -- asks next.
+--
+-- On the tab it is the listings and the screen composed again, and the walk goes on as it was. It
+-- used to be a press of REFRESH: one batch re-pricing every commodity, which the walk stands still
+-- behind, and a pass started over -- three seconds after every post with no price asked, while the
+-- rows the next presses land on waited for theirs (owner's journal, 2026-12-04). A post moves no
+-- price the walk reads: those are the cheapest somebody else is selling at.
 function GC.Sell._RefreshAfterPost()
   if View.attached() and not View.isShown() then
     Compose.Positions()
     if not S.postingRow then Owned.Request() end
   else
-    GC.Sell.Refresh()
+    GC.Sell.RefreshListings()
   end
+end
+
+-- The listings again and the screen composed afresh, with the walk left going: what a post asks for
+-- on the tab (above). The listings go once the throttle lets them through when they cannot go now
+-- (GC.Sell.Tick), as after a cancel. With no walk going, a pass of the rows whose price is due starts
+-- (the self-driven one, GC.Sell.Refresh(true)): a pass ends in under half a minute and the next came
+-- only a minute later, while a press posts only on a price under 45 s old.
+--
+-- One message at a post's end: the walk's next check, which waited out the post (Walk.Advance), else
+-- the listings. Whatever does not go now goes from the Tick. Sent together, the second waits behind
+-- the throttle, and the next press throws it away (owner's journal, 2026-12-05).
+function GC.Sell.RefreshListings()
+  local phase = S.refresh.phase
+  if phase == "idle" or phase == "done" or phase == "error" then
+    GC.Sell.Refresh(true)
+  else
+    Compose.Positions()
+    View.render()
+    Walk.Advance()
+  end
+  if S.postingRow or S.refresh.pending or not Owned.Request() then S.refresh.ownedWanted = true end
 end
 
 --
@@ -654,6 +738,7 @@ function GC.Sell.OnAuctionCreated(auctionID)
       info.itemKey.battlePetSpeciesID or 0 }, ":")
   GC.Sell._createdSeen = ("sell: created %s -> %s"):format(tostring(auctionID), said)
   if GC.Util and GC.Util.Trace then GC.Util.Trace(GC.Sell._createdSeen) end
+  GC.SellJournal.Note("created", tostring(auctionID), said)
   local pin, row = S.postingPin, S.postingRow
   -- Only a post that was SENT: a creation is a server answer, never the answer to a post call
   -- that raised and sent nothing (review NM1).
@@ -732,6 +817,7 @@ end
 -- Sell pane raises it too: with no post of ours out, it keeps the old generic line.
 function GC.Sell.OnPostError()
   local ours = S.postingRow ~= nil
+  GC.SellJournal.Note("post-error", ours and "ours" or "-")
   Post.DisarmPost()
   Post.DisarmRepost()
   if ours then
@@ -804,6 +890,7 @@ end
 function GC.Sell.OnAuctionHouseError(errorCode)
   local row = S.postingRow
   if not (row and (row.postStage == "posting" or row.postStage == "confirming")) then return end
+  GC.SellJournal.Note("ah-error", tostring(errorCode), GC.SellJournal.Key(row.position))
   local kind = GC.Sell._ErrorKind(errorCode)
   if kind == "bid" then return end
   local text = GC.Util and GC.Util.AuctionHouseErrorText and GC.Util.AuctionHouseErrorText(errorCode)
@@ -830,6 +917,7 @@ function GC.Sell.OnAuctionHouseError(errorCode)
   if kind == "shared" and sent and GC.Sell._OtherRequestOut() then GC.Sell._AwaitLate(S.postingPin) end
   Post.DisarmPost()
   View.notePost(text, "red", GC.Sell.POST_NOTE_SECONDS.failed)
+  Walk.Advance() -- the checks that waited out the post go now
 end
 
 -- AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED: the client is holding a message back until the
@@ -837,10 +925,41 @@ end
 -- the dock says what the wait is rather than a bare "Posting…". The row keeps turning; the post
 -- goes out on its own when the slot frees, and the watchdog still bounds the wait.
 function GC.Sell.OnThrottleQueued()
+  -- This tab's own price check, held back inside its own send (Walk.Advance): marked, for a drop
+  -- to know it threw that check out (GC.Sell.OnThrottleDropped).
+  if S.refresh.sending and S.refresh.pending then
+    S.refresh.pending.queued = true
+    return
+  end
   local row = S.postingRow
   if not (row and (row.postStage == "posting" or row.postStage == "confirming")) then return end
   if S.postingPin then S.postingPin.queued = true end
+  GC.SellJournal.Note("post-queued", GC.SellJournal.Key(row.position))
   View.notePost(GC.L["Waiting for the Auction House…"])
+end
+
+-- AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED (Core/Init.lua). The client holds one message back
+-- behind the throttle and throws it away when another is sent. The owner's journal (2026-12-05)
+-- has the check of the row a press waited on held back at a creation and the next press of POST
+-- throwing it out; nothing told the walk, which waited out the check's ten seconds and then the
+-- fifteen of the fence a timeout puts up, the press saying "Pricing…" all along. A check that never
+-- reached the server can have no late answer, so it takes no fence and no rest: it goes back to the
+-- front of the asks for the walk's next turn, the post's answer or the next ready event. The event
+-- names nothing, so a check that has left the queue since could be let go by somebody else's drop,
+-- which costs one search asked twice. Nothing is sent from here: the event fires inside the call
+-- that threw the check out, a press of POST's own.
+function GC.Sell.OnThrottleDropped()
+  local pending = S.refresh.pending
+  if not (pending and pending.queued) then return end
+  GC.SellJournal.Note("check-dropped", tostring(pending.itemID))
+  S.refresh.pending = nil
+  S.refresh.phase = "pricing"
+  local asks = S.refresh.priority
+  for i = #asks, 1, -1 do
+    if asks[i] == pending.itemID then table.remove(asks, i) end
+  end
+  table.insert(asks, 1, pending.itemID)
+  Walk.MarkProgress()
 end
 
 -- An arm that is still a QUESTION -- a post awaiting Confirm, a cancel or a removal awaiting

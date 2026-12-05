@@ -142,7 +142,7 @@ function Dock.MoveKey(delta)
   Dock.keyed, Dock.keyedCursor = true, GC.Util.CursorMark()
   if key ~= currentKey then
     Post.WalkAway()
-    S.dockKey = key
+    S.dockKey, S.dockPicked = key, key
     if next(UI.expanded) then
       for other in pairs(UI.expanded) do UI.expanded[other] = nil end
       UI.expanded[key] = true

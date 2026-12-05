@@ -51,6 +51,13 @@ function Walk.RestedEmptyFresh(itemID, now)
   local at = Walk.RestedAt(itemID)
   return at ~= nil and (now - at) <= EMPTY_ANSWER_AGE and rest.answered == true
 end
+-- Did it answer recently enough to post on: the window a price has (SELL_QUOTE_ACTION_AGE), as
+-- "nothing listed" is a price too. The walk asks again sooner (RestedEmptyFresh above).
+function Walk.RestedEmptyPostable(itemID, now)
+  local rest = S.emptyAnswers[itemID]
+  local at = Walk.RestedAt(itemID)
+  return at ~= nil and (now - at) <= SELL_QUOTE_ACTION_AGE and rest.answered == true
+end
 -- How long a drain tombstone may fence off an item. The fence exists so a LATE answer to an
 -- abandoned request cannot be credited to a new request for the same item -- but it used to
 -- be permanent, cleared only by the very event that never comes for a silently-lost request,
@@ -246,19 +253,70 @@ end
 -- so the press finds a quote young enough to post on (SELL_QUOTE_ACTION_AGE) between passes a
 -- minute apart. Not while the player is busy on the auction house, and not an item the walk would
 -- not ask about either: no stock, an answer of nothing listed that still stands, an unresolved item.
+-- Whether a quote id is owed a check: no price, a bulk or bookless one (shown, never posted on),
+-- or one older than QUOTE_REWALK_AGE -- young enough still, that is, for a press to land inside
+-- SELL_QUOTE_ACTION_AGE. A standing answer of nothing listed is not owed one.
+-- Lets go of the answers of nothing listed, all of them or (`keepYoung`) all but those young enough
+-- to post on (SELL_QUOTE_ACTION_AGE), as a price that young is kept. Closing and reopening the
+-- auction house a few seconds later made the walk ask them again, and a press on one fetch
+-- instead of post (owner, 2026-12-04: "nothing else listed" answers 9 and 12 s old). A silence
+-- (answered = false) never outlives the visit.
+function Walk.ForgetRests(keepYoung)
+  local now = time()
+  for key, rest in pairs(S.emptyAnswers) do
+    local keep = keepYoung and type(rest) == "table" and rest.answered == true and type(rest.at) == "number"
+      and now - rest.at <= GC.Sell.SELL_QUOTE_ACTION_AGE
+    if not keep then S.emptyAnswers[key] = nil end
+  end
+end
+
+-- Takes an ask off the asked-for list by its id. Not by its place: a press or the pointer puts its
+-- ask in front (askFor), so the one at the front is not always the one being sent. Taking the
+-- front dropped the row just hovered and pressed, and left the sent one to be asked again
+-- (owner's journal, 2026-12-04).
+local function dropAsk(itemID)
+  for i, waitingID in ipairs(S.refresh.priority) do
+    if waitingID == itemID then
+      table.remove(S.refresh.priority, i)
+      return
+    end
+  end
+end
+
+function Walk.Owed(quoteID, now)
+  now = now or time()
+  if Walk.RestedEmptyFresh(quoteID, now) then return false end
+  local held = S.quotes[quoteID]
+  return type(held) ~= "table" or held.bulk == true or held.bookless == true
+    or type(held.at) ~= "number" or now - held.at > QUOTE_REWALK_AGE
+end
+
+-- Whether a post or a cancel of ours is sent and not yet answered. This tab sends nothing on the
+-- auction house meanwhile (Walk.Advance, Owned.Request, GC.Sell.TrySendBulk): the client holds one
+-- message back behind the throttle, and the next one sent throws it away. A cancel waits behind
+-- the throttle just as a post does.
+function Walk.PostOrCancelOut()
+  local row = S.postingRow
+  if row ~= nil and (row.postStage == "posting" or row.postStage == "confirming") then return true end
+  return S.repostingRow ~= nil and S.repostingRow.repostStage == "cancelling"
+end
+
+-- The quote id of a position the walk may ask about ahead of a press: stock in the bags, an
+-- identity it can search by, the player not busy on the auction house, and a check owed. nil
+-- otherwise.
+local function askable(position)
+  local quoteID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
+  if not quoteID or (position.bagQty or 0) <= 0 then return nil end
+  if GC.AuctionHouseTab and GC.AuctionHouseTab.PlayerIsBusy and GC.AuctionHouseTab.PlayerIsBusy() then return nil end
+  local commodity = type(position.positionKey) == "string" and position.positionKey:find("commodity:", 1, true) == 1
+  if position.unresolved and not commodity then return nil end
+  if not Walk.Owed(quoteID) then return nil end
+  return quoteID
+end
+
 local function keepDockFresh()
   local position = View.dockPosition()
-  local quoteID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
-  if not quoteID or (position.bagQty or 0) <= 0 then return end
-  if GC.AuctionHouseTab and GC.AuctionHouseTab.PlayerIsBusy and GC.AuctionHouseTab.PlayerIsBusy() then return end
-  local commodity = type(position.positionKey) == "string" and position.positionKey:find("commodity:", 1, true) == 1
-  if position.unresolved and not commodity then return end
-  local now = time()
-  if Walk.RestedEmptyFresh(quoteID, now) then return end
-  local held = S.quotes[quoteID]
-  local owed = type(held) ~= "table" or held.bulk == true or held.bookless == true
-    or type(held.at) ~= "number" or now - held.at > QUOTE_REWALK_AGE
-  if owed then Walk.RefreshFor(position) end
+  if askable(position) then Walk.RefreshFor(position, "dock") end
 end
 
 local function scheduleNextWalk()
@@ -303,6 +361,7 @@ local function finishQuoteWalk()
   S.refresh.phase = "done"
   S.refresh.pending, S.refresh.awaiting = nil, nil
   local skipped = S.refresh.skipped or 0
+  GC.SellJournal.Note("walk-done", "asked=" .. tostring(S.refresh.index), "skipped=" .. skipped)
   View.status(skipped > 0
     and (GC.L["Prices up to date · %d did not answer"]):format(skipped)
     or GC.L["Prices up to date"])
@@ -324,6 +383,7 @@ end
 -- stale quote must go rather than be presented as current.
 function Walk.SkipPending(pending, timedOut)
   if S.refresh.pending ~= pending or pending.generation ~= S.refresh.generation then return end
+  GC.SellJournal.Note("skip", tostring(pending.itemID), timedOut and "timeout" or "empty")
   -- Either way -- an empty answer or no answer at all -- this item earned a rest: re-asking
   -- it on the very next pass is what burned the walk's slots (and, for the silent ones, a
   -- whole request timeout each) on items with nothing to say. See EMPTY_ANSWER_AGE.
@@ -412,7 +472,7 @@ local function scheduleKeyTimeout(itemID, fromPriority)
     -- listed" -- see the emptyAnswers comment.
     S.emptyAnswers[itemID] = { at = time(), answered = false }
     S.refresh.awaiting, S.refresh.awaitingPriority = nil, nil
-    if fromPriority then table.remove(S.refresh.priority, 1) else S.refresh.index = S.refresh.index + 1 end
+    if fromPriority then dropAsk(itemID) else S.refresh.index = S.refresh.index + 1 end
     S.refresh.skipped = (S.refresh.skipped or 0) + 1
     S.refresh.phase = "pricing"
     Walk.MarkProgress()
@@ -462,6 +522,16 @@ function Walk.Advance()
       if token ~= S.refresh.retryToken or generation ~= S.refresh.generation then return end
       Walk.Advance()
     end)
+  end
+  -- Nothing goes out while a post or a cancel of ours waits for its answer, an asked-for row's check
+  -- included.
+  -- The client holds one message back behind the throttle, and the next one sent meanwhile throws
+  -- it away: the owner's journal (2026-12-05) has a post queued, a check of the row below sent in
+  -- the same click, the check answered and the post never created.
+  if Walk.PostOrCancelOut() then
+    Walk.MarkProgress()
+    retryLater()
+    return
   end
   if blocking and blocking() then
     -- Yielding is the walk working correctly, not stalling, so the watchdog must
@@ -518,6 +588,13 @@ function Walk.Advance()
     itemID, fromPriority = S.refresh.priority[1], true
   else
     itemID, fromPriority = S.refresh.queue[S.refresh.index + 1], false
+    -- A row of the pass that a press, the dock or a hover has had checked since the pass was
+    -- built, and whose answer still stands, is not asked again: the journal showed the walk
+    -- re-asking an item 0.5 s after a press had (owner, 2026-12-04).
+    if itemID ~= nil and not Walk.Owed(itemID) then
+      S.refresh.index = S.refresh.index + 1
+      return Walk.Advance()
+    end
   end
   if playerBusy and not fromPriority then
     -- Let go of a key the pass was waiting on, timeout and all: left armed, it fired under the
@@ -567,13 +644,20 @@ function Walk.Advance()
       return
     end
     S.refresh.awaiting, S.refresh.awaitingPriority = nil, nil
-    if fromPriority then table.remove(S.refresh.priority, 1) else S.refresh.index = S.refresh.index + 1 end
+    if fromPriority then dropAsk(itemID) else S.refresh.index = S.refresh.index + 1 end
     S.refresh.pending = { itemID = itemID, kind = kind, generation = S.refresh.generation, at = time() }
     S.refresh.phase = "waiting_result"
+    -- With the throttle flag and how long it has read false: a forced send shows as "0/5.0" or more.
+    GC.SellJournal.Note("check", tostring(itemID), fromPriority and "asked" or "walk", kind,
+      "flag=" .. (GC.Util and GC.Util.ThrottleState and GC.Util.ThrottleState() or "?"))
     Walk.MarkProgress()
     View.status(fromPriority and GC.L["Checking this item's price…"]
       or (GC.L["Pricing %d/%d…"]):format(S.refresh.index, #S.refresh.queue))
+    -- The client says inside the call whether it held the check back (GC.Sell.OnThrottleQueued),
+    -- and a check held back is the one a drop throws out (GC.Sell.OnThrottleDropped).
+    S.refresh.sending = true
     Quotes.driver.send(itemID)
+    S.refresh.sending = nil
     scheduleQuoteTimeout(S.refresh.pending)
   else
     -- Armed once per item, not once per poke: OnThrottleReady drives this function again while
@@ -595,6 +679,7 @@ function Walk.Begin()
   end
   S.refresh.queue, S.refresh.index, S.refresh.phase, S.refresh.pending, S.refresh.awaiting = Walk.Queue(), 0, "pricing", nil, nil
   S.refresh.awaitingPriority = nil
+  GC.SellJournal.Note("walk-begin", "queue=" .. #S.refresh.queue)
   S.refresh.skipped = 0
   S.refresh.waitingNoted = false
   S.refresh.fullPass = true
@@ -645,6 +730,8 @@ function GC.Sell.OnThrottleReady()
 end
 
 local function quoteResolved(kind, itemID, unit, levels)
+  GC.SellJournal.Note("answer", tostring(itemID), kind, (S.refresh.pending and S.refresh.pending.itemID == itemID)
+    and "pending" or "unasked", type(levels) == "table" and ("levels=" .. #levels) or "levels=-")
   local drainKey = kind .. ":" .. itemID
   local tombstone = S.refresh.drain[drainKey]
   if tombstone then
@@ -738,24 +825,37 @@ function GC.Sell.OnCommoditySearchResults(itemID) quoteResolved("commodity", ite
 --
 -- One item, one query. If a walk is already running the item is spliced in as
 -- its next step rather than restarting anything.
-function Walk.RefreshFor(position)
-  local itemID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
-  if not itemID then return GC.Sell.Refresh() end
-  if not (GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then
-    View.status(GC.L["Auction House is not open"])
-    return
+-- Puts a quote id on the asked-for list (refresh.priority), once, and starts a one-item walk when
+-- none is running: what a press (Walk.RefreshFor) and an ask ahead of one (Walk.Prefetch) share.
+--
+-- Held OUTSIDE refresh.queue -- see the refresh table's own comment. Inserting into that array
+-- dropped the item into a slot the walk stepped over whenever it was waiting on an item key, and
+-- the queue rebuild that ends the owned phase threw it away outright. On an idle tab too:
+-- refresh.priority is how Walk.Advance knows a click asked for this, and a click is the one
+-- request that does not stand aside for the player being busy elsewhere.
+--
+-- `first`: a press and the pointer go ahead of the asks made ahead of presses -- the journal showed
+-- a press's own price waiting three seconds behind three rows asked for ahead of it (owner,
+-- 2026-12-04).
+local function askFor(itemID, first)
+  -- Already on the wire, or waiting on its item key: its answer is coming, and a second ask would
+  -- only send the same search again after it.
+  if (S.refresh.pending and S.refresh.pending.itemID == itemID) or S.refresh.awaiting == itemID then
+    itemID = nil
   end
-  -- Held OUTSIDE refresh.queue -- see the refresh table's own comment. Inserting into that
-  -- array dropped the item into a slot the walk stepped over whenever it was waiting on an
-  -- item key, and the queue rebuild that ends the owned phase threw it away outright. On an
-  -- idle tab too: refresh.priority is how Walk.Advance knows a click asked for this, and a
-  -- click is the one request that does not stand aside for the player being busy elsewhere.
-  local queued = false
-  for _, waitingID in ipairs(S.refresh.priority) do
-    if waitingID == itemID then queued = true break end
+  for i, waitingID in ipairs(S.refresh.priority) do
+    if waitingID == itemID then
+      if not first then itemID = nil break end
+      table.remove(S.refresh.priority, i)
+      break
+    end
   end
-  if not queued then S.refresh.priority[#S.refresh.priority + 1] = itemID end
-  View.status(GC.L["Checking this item's price…"])
+  if itemID ~= nil then
+    if first then table.insert(S.refresh.priority, 1, itemID)
+    else S.refresh.priority[#S.refresh.priority + 1] = itemID end
+  end
+  -- The dock's POST says "PRICING…" while its item's price is on the way (UI/Sell/Dock.lua).
+  View.paintQueue()
   if S.refresh.phase == "idle" or S.refresh.phase == "done" or S.refresh.phase == "error" then
     S.refresh.generation = S.refresh.generation + 1
     S.refresh.queue, S.refresh.index, S.refresh.fullPass = {}, 0, nil
@@ -774,4 +874,121 @@ function Walk.RefreshFor(position)
     -- outside the pricing phases, Walk.Advance declines on its own.
     Walk.Advance()
   end
+end
+
+local function noteAsk(itemID, why)
+  GC.SellJournal.Note("ask", tostring(itemID), why or "-", "phase=" .. tostring(S.refresh.phase),
+    "out=" .. tostring(S.refresh.pending and S.refresh.pending.itemID or "-"))
+end
+
+-- `why`, for the journal only (GC.SellJournal): "click" (a press of POST, Repost or Cancel that found
+-- no fresh price), "dock" (the dock's item kept fresh between passes), nil otherwise.
+function Walk.RefreshFor(position, why)
+  local itemID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
+  noteAsk(itemID, why)
+  if not itemID then return GC.Sell.Refresh() end
+  if not (GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then
+    View.status(GC.L["Auction House is not open"])
+    return
+  end
+  -- A press owns the ask now: the pointer leaving the button no longer takes it back (Walk.Hover).
+  if S.refresh.hoverID == itemID then S.refresh.hoverID = nil end
+  View.status(GC.L["Checking this item's price…"])
+  askFor(itemID, true)
+end
+
+-- Whether a check of this quote id is out, waiting on its item key, or asked for with a walk
+-- running to ask it. A walk the watchdog stopped can leave asks behind; those are not checks, and a
+-- press on such a row asks again (Post.PreparePost) rather than wait on nothing.
+function Walk.Checking(quoteID)
+  if quoteID == nil then return false end
+  local phase = S.refresh.phase
+  if phase == "idle" or phase == "done" or phase == "error" then return false end
+  if S.refresh.pending and S.refresh.pending.itemID == quoteID then return true end
+  if S.refresh.awaiting == quoteID then return true end
+  for _, waitingID in ipairs(S.refresh.priority) do
+    if waitingID == quoteID then return true end
+  end
+  return false
+end
+
+-- A press on a row whose check is already asked for owns that ask: first in line, and no longer the
+-- pointer's to give away (Walk.Hover). The journal showed a press on the row just hovered wait
+-- behind three later asks once the pointer moved on (owner, 2026-12-04).
+function Walk.Claim(quoteID)
+  if quoteID == nil then return end
+  if S.refresh.hoverID == quoteID then S.refresh.hoverID = nil end
+  for i, waitingID in ipairs(S.refresh.priority) do
+    if waitingID == quoteID then
+      if i > 1 then
+        table.remove(S.refresh.priority, i)
+        table.insert(S.refresh.priority, 1, quoteID)
+      end
+      return
+    end
+  end
+end
+
+-- Whether a press of this position's POST would only wait: its price is being checked, and none
+-- it could post on is at hand (Post.PreparePost's postQuote). The row and the dock say "Pricing…".
+function Walk.Pricing(position)
+  local quoteID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
+  if not Walk.Checking(quoteID) then return false end
+  return Quotes.Fresh(position) == nil and not Walk.RestedEmptyPostable(quoteID, time())
+end
+
+-- Asks about a row before it is pressed, so the press finds a price to post on. A press of POST
+-- on a row with no fresh price only fetches one, and the post needs a second press: owner,
+-- 2026-12-04, two presses in ten on rows the walk had not reached, each price a check of about
+-- 0.7 s away (GoldCapDB.sellJournal). Quiet: the status line is the press's. True when asked.
+function Walk.Prefetch(position, why)
+  local quoteID = askable(position)
+  if not quoteID or Walk.Checking(quoteID) then return false end
+  if not (GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then return false end
+  noteAsk(quoteID, why)
+  askFor(quoteID)
+  return true
+end
+
+-- The rows drawn below one the player pressed, this many of them: where the next presses land.
+-- The walk goes top to bottom at about 0.65 s a row, and a player skipping rows outruns it.
+local AHEAD_ROWS = 3
+function Walk.Ahead(position)
+  local places = S.drawnPlaces or S.rowPlaces
+  local from = type(position) == "table" and places and places[position.positionKey]
+  if type(from) ~= "number" then return end
+  local below = {}
+  for _, other in ipairs(S.positions) do
+    local at = places[other.positionKey]
+    if type(at) == "number" and at > from and S.refresh.onDeck(other) then
+      below[#below + 1] = { at = at, position = other }
+    end
+  end
+  table.sort(below, function(left, right) return left.at < right.at end)
+  for i = 1, math.min(AHEAD_ROWS, #below) do Walk.Prefetch(below[i].position, "ahead") end
+end
+
+-- The pointer on a row's POST: its row is asked about, ahead of the asks made ahead of presses, one
+-- row at a time. A hovered row whose check has not gone out yet gives way to the next row the
+-- pointer asks about -- not to one with a price already, which asks nothing: the pointer crosses
+-- such rows on its way back to the first (owner's journal, 2026-12-04). Not while a post is armed
+-- or on its way: the press that matters then is that post's.
+function Walk.Hover(position)
+  if S.postingRow or type(position) ~= "table" then return end
+  local quoteID = askable(position)
+  if not quoteID or Walk.Checking(quoteID) then return end
+  if not (GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then return end
+  local previous = S.refresh.hoverID
+  if previous ~= nil and not (S.refresh.pending and S.refresh.pending.itemID == previous)
+      and S.refresh.awaiting ~= previous then
+    for i, waitingID in ipairs(S.refresh.priority) do
+      if waitingID == previous then
+        table.remove(S.refresh.priority, i)
+        break
+      end
+    end
+  end
+  noteAsk(quoteID, "hover")
+  askFor(quoteID, true)
+  S.refresh.hoverID = quoteID
 end

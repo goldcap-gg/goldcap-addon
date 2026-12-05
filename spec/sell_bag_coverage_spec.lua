@@ -145,8 +145,11 @@ describe("Sell tab, every tradeable bag item gets a row", function()
 
   -- The item goes in the dock (what a click on its row does, UI/Sell/Row.lua) and the dock's POST
   -- is pressed: the one place the posting deck posts from.
+  -- The row put in the dock and painted there, as a click on it or the dock keys do: a press posts
+  -- only the item the dock's panel shows (UI/Sell/Dock.lua's onQueueClick).
   local function postFromDock(row)
     GC.SellState.dockKey = row.position.positionKey
+    GC.SellUI.Dock.PaintQueueButton()
     container.queueButton.scripts.OnClick(container.queueButton)
   end
 

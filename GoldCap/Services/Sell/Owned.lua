@@ -11,8 +11,12 @@ local exact, context, activeScope, itemName = GC.SellUtil.exact, GC.SellUtil.con
 
 function Owned.Request()
   if C_AuctionHouse and C_AuctionHouse.QueryOwnedAuctions and GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen() then
-    if not Quotes.driver.isReady() then return false, true end
+    -- Nor while a post or a cancel of ours waits for its answer: from behind the throttle the query
+    -- throws it away (Walk.Advance). The once-a-second Tick sent one 0.2 s after a press (owner's
+    -- journal, 2026-12-05).
+    if Walk.PostOrCancelOut() or not Quotes.driver.isReady() then return false, true end
     if GC.Util and GC.Util.Trace then GC.Util.Trace("sell: QueryOwnedAuctions") end
+    GC.SellJournal.Note("owned-asked", "flag=" .. (GC.Util and GC.Util.ThrottleState and GC.Util.ThrottleState() or "?"))
     C_AuctionHouse.QueryOwnedAuctions({})
     if GC.Util and GC.Util.NoteSend then GC.Util.NoteSend("owned") end
     return true, false
@@ -211,6 +215,7 @@ end
 -- re-read the client's cache, which a query alone refreshes, so a lot posted since may be missing.
 function GC.Sell.OnOwnedAuctions(answered)
   local auctions = C_AuctionHouse and C_AuctionHouse.GetOwnedAuctions and C_AuctionHouse.GetOwnedAuctions() or {}
+  GC.SellJournal.Note("owned", answered and "answered" or "read", "lots=" .. #auctions)
   -- The rows as the client gave them, for the holdings record below: `auctions` loses the lots
   -- whose cancel is on its way, which are still the player's until they come back.
   local roster = auctions

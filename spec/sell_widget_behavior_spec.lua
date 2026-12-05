@@ -122,7 +122,8 @@ describe("Sell widget geometry and manual cost", function()
     local realViewModel = helper.loadModule("UI/SellViewModel.lua")
     local GC = {
       Sell = {}, Theme = theme,
-      QuoteCache = { Clear = function() end },
+      -- Fresh: the real module's read, which the row's Post button asks of a row being checked.
+      QuoteCache = { Clear = function() end, Fresh = function() return nil end },
       SellViewModel = {
         Filter = function(values) return values end,
         -- Borrowed from the REAL module, never hand-written: Deck decides which rows this tab
@@ -2885,10 +2886,11 @@ describe("Sell widget geometry and manual cost", function()
     assert.equal("150", unlisted.cells.market.text)
     assert.equal(1, #timers)
     -- Wakes when the quote actually expires. The Sell tab treats a quote as good
-    -- for SELL_QUOTE_ACTION_AGE (45s), not the Sniper's 10s: a listing competes
+    -- for SELL_QUOTE_ACTION_AGE (two minutes), not the Sniper's 10s: a listing competes
     -- over hours, and a 10s window made Post unclickable because pricing the tab
     -- took longer than the quote lasted.
-    assert.equal(46, timers[1].seconds)
+    local ACTION = GC.Sell.SELL_QUOTE_ACTION_AGE
+    assert.equal(ACTION + 1, timers[1].seconds)
     unlisted.scripts.OnClick(unlisted)
     local rows = GC.SellUI.rows
     local freshDetail
@@ -2899,14 +2901,15 @@ describe("Sell widget geometry and manual cost", function()
     assert.equal("fresh · age 0s", freshDetail.drawerQuote.text)
     assert.same({ .5, .5, .5, 1 }, freshDetail.drawerQuote.color)
 
-    now.value = 151
+    local staleAge = ACTION + 6
+    now.value = 100 + staleAge
     assert.equal(2, #timers) -- the expansion render fences the older expiry callback
     timers[#timers].callback()
     rows = GC.SellUI.rows
     local byItem = {}
     for _, row in ipairs(rows) do if row.kind == "position" then byItem[row.position.itemID] = row end end
-    assert.equal(51, byItem[42].position.quoteAge)
-    assert.equal("150 · stale 51s", byItem[42].cells.market.text)
+    assert.equal(staleAge, byItem[42].position.quoteAge)
+    assert.equal(("150 · stale %ds"):format(staleAge), byItem[42].cells.market.text)
     assert.equal("Unknown", byItem[42].cells.profit.text)
     assert.same({ .5, .5, .5, 1 }, byItem[42].cells.market.color)
     local staleDetail
@@ -2914,7 +2917,7 @@ describe("Sell widget geometry and manual cost", function()
       if row.kind == "drawer" and row.position.itemID == 42 then staleDetail = row end
     end
     -- The last live quote's age, dim, not a red "stale" (WoW: Forever, 2026-09-26).
-    assert.equal("last live price 51s ago", staleDetail.drawerQuote.text)
+    assert.equal("last live price 2m ago", staleDetail.drawerQuote.text)
     assert.same({ .5, .5, .5, 1 }, staleDetail.drawerQuote.color)
 
     -- Item 42 is unlisted and item 43 is a live lot, so they sit on opposite decks: everything
