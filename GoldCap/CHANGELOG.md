@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.48.0 (unreleased)
+## 0.48.0 (2026-12-06)
 
 - GoldCap is up to date for patch 12.1.7, so it loads without ticking "Load out of date AddOns".
 - DEALS finds more commodity deals in retail WoW, and buys more of a deal at once when the cheap
