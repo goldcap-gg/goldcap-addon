@@ -6,7 +6,8 @@
 - DEALS finds more commodity deals in retail WoW, and buys more of a deal at once when the cheap
   units are there, so a buy makes more.
 - DEALS no longer shows a followed group's commodity that hardly sells as a deal, however far under
-  the group's price it is listed.
+  the group's price it is listed. A followed group's row now also needs your Min profit per buy,
+  like every other deal.
 - DEALS in retail WoW: the ITEMS tab is now called FLIPS. It lists the same gear, pets and recipes
   as before. WoW: Forever keeps ITEMS.
 

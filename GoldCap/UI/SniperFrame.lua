@@ -7687,8 +7687,12 @@ evaluateLiveCommodityDeal = function(itemID, levels)
   local cap = GC.Caps and GC.Caps.For(itemID)
   if cap then
     local capDecision = GC.Sniper._DecideCap(cap, levels)
-    if capDecision then
-      local capDeal = buildCapDeal(itemID, true, capDecision, cap)
+    local capDeal = capDecision and buildCapDeal(itemID, true, capDecision, cap)
+    -- A followed group's row under the player's Min profit is no row (GC.DealMath.GroupRowAdmits):
+    -- the units under the cap are still there, so below nothing is forgotten, the cap row comes
+    -- down and the market judges the item as any other.
+    if capDeal and GC.DealMath and not GC.DealMath.GroupRowAdmits(capDeal, GC.db.settings.sniper) then capDeal = nil end
+    if capDeal then
       GC.Sniper._PutCapRow(itemID, capDeal)
       -- Addon task 6: queued for the board-ring (drained by refreshRows(), see pendingCapPings)
       -- only while it is news by GC.Caps' own dedup -- an unchanged or worse floor on a re-poll
@@ -10112,8 +10116,10 @@ local function evaluateLiveItemDeal(itemID)
     if capDecision and cap.followed and GC.Sniper._GearPastReach(itemID, capDecision.unit, cap.usual) then
       capDecision = nil
     end
-    if capDecision then
-      local capDeal = buildCapDeal(itemID, false, capDecision, cap)
+    local capDeal = capDecision and buildCapDeal(itemID, false, capDecision, cap)
+    -- Under the player's Min profit, as on the commodity side (GC.DealMath.GroupRowAdmits).
+    if capDeal and GC.DealMath and not GC.DealMath.GroupRowAdmits(capDeal, GC.db.settings.sniper) then capDeal = nil end
+    if capDeal then
       GC.Sniper._realmDeals[itemID] = capDeal
       GC.FullScan.CapDeals(GC.Sniper._realmDeals, WIN.ROW_CAP)
       -- Addon task 6: queued for the board-ring while it is news by GC.Caps' own dedup -- a
