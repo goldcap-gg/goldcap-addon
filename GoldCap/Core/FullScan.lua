@@ -290,12 +290,9 @@ function GC.FullScan.RowsFromBrowse(results, getValue, cfg)
       -- applies, so a row can never advertise a quantity the engine would refuse to approve
       -- (the old sold/day-only cap could suggest 200 units of something the engine would
       -- approve one unit of). There is no live order book at scan time, so the cap's
-      -- `visible` argument (a live book's summed quantity) is passed as 0 here -- the
-      -- import's own currentQty fact stands in for stock instead, falling back to this
-      -- browse result's own totalQuantity when the import carries no verification block
-      -- (no realm import yet, or bundled data). That substitution is the one place discovery
-      -- and the live decision are allowed to legitimately disagree: Evaluate always has a
-      -- real book to measure stock from, discovery never does. Items and unknown-liquidity
+      -- `visible` argument (a live book's summed quantity) is passed as 0 here; the cap reads
+      -- the item's sales alone (since 0.48.0), so discovery and the Check size it alike, and
+      -- the browse result's totalQuantity bounds it below. Items and unknown-liquidity
       -- entries carry no sold figure at all, so DemandCap returns 0 for them and they
       -- naturally collapse to a qty of 1 -- a single-unit flip, same as a one-off item
       -- auction always was. The ceiling on all of it is DemandCap's own -- the player's
@@ -304,7 +301,6 @@ function GC.FullScan.RowsFromBrowse(results, getValue, cfg)
       local estQty, held, full = 1, nil, false
       if GC.SniperDecision and GC.SniperDecision.DemandCap and cfg then
         local market = GC.SniperDecision.MarketFromValue(value)
-        market.currentQty = market.currentQty or result.totalQuantity
         local cap = GC.SniperDecision.DemandCap(market, cfg, 0)
         if cap and cap > 0 and GC.Holdings then
           heldOf = heldOf or GC.Holdings.Reader()

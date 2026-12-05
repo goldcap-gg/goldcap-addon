@@ -312,7 +312,7 @@ describe("FullScan.RowsFromBrowse (engine demand cap)", function()
   -- Field names match GC.Data.GetItemValue's verification-block shape (Core/Data.lua), which
   -- MarketFromValue reads from directly.
   local values = {
-    -- sold=5000/currentQty=5000/madBps=250 -> DemandCap = 42 (matches the measured-gap table's
+    -- sold=5000 at the 2% share -> DemandCap = 100, whatever the stock and spread (matches the
     -- 5000/5000 row in SniperDecision.DemandCap's own spec).
     [400] = { mv = 1000000, sold = 5000, currentQty = 5000, madBps = 250,
       listings = 5, sellThroughBps = 7000, liquidityConfidence = 70, stressUnit = 1000000 },
@@ -335,7 +335,7 @@ describe("FullScan.RowsFromBrowse (engine demand cap)", function()
       { itemKey = { itemID = 400 }, totalQuantity = 10000, minPrice = 500000 },
     }, getValue, cfg)
     assert.equal(1, #rows)
-    assert.equal(42, rows[1].count)
+    assert.equal(100, rows[1].count)
   end)
 
   it("still yields 1 for an item with no velocity data at all", function()
@@ -350,11 +350,11 @@ describe("FullScan.RowsFromBrowse (engine demand cap)", function()
       { itemKey = { itemID = 400 }, totalQuantity = 10000, minPrice = 500000 },
     }, getValue, cfg)
     assert.equal(10000, rows[1].avail)
-    assert.equal(42, rows[1].count)
+    assert.equal(100, rows[1].count)
   end)
 
   it("falls back to totalQuantity when it is smaller than the demand cap", function()
-    -- Item 500's demand cap alone would be 42 (same market facts as item 400), but only 30
+    -- Item 500's demand cap alone would be 100 (same market facts as item 400), but only 30
     -- units are actually listed -- can't flip more than what's on the board.
     local rows = GC.FullScan.RowsFromBrowse({
       { itemKey = { itemID = 500 }, totalQuantity = 30, minPrice = 500 },
@@ -383,12 +383,10 @@ describe("FullScan.RowsFromBrowse (engine demand cap)", function()
       GC.SniperDecision.MarketFromValue(getValue(600)), raised, 0), atRaised)
   end)
 
-  it("falls back to the browse result's totalQuantity for stock when currentQty is absent", function()
-    -- Item 800 carries no currentQty (no verification block), so the substitution documented
-    -- in RowsFromBrowse's comment applies: totalQuantity stands in for stock. A shallow board
-    -- (30, supplyFactor near 1) yields a demand cap immediately clipped back down to the board
-    -- itself; a deep board (100000, supplyFactor near 0) yields a much smaller demand cap --
-    -- proving the fallback value is actually reaching the formula, not just being ignored.
+  it("sizes from sales alone, however deep the board, and never past what it lists", function()
+    -- Item 800 carries no currentQty. Since 0.48.0 the stock listed does not shrink the cap
+    -- (SniperDecision.DemandCap): a shallow board (30) is clipped to the board itself, and a deep
+    -- one (100000) gets the same cap of 2% of 5000 a day as any other.
     local shallow = GC.FullScan.RowsFromBrowse({
       { itemKey = { itemID = 800 }, totalQuantity = 30, minPrice = 500 },
     }, getValue, cfg)
@@ -396,7 +394,7 @@ describe("FullScan.RowsFromBrowse (engine demand cap)", function()
       { itemKey = { itemID = 800 }, totalQuantity = 100000, minPrice = 500 },
     }, getValue, cfg)
     assert.equal(30, shallow[1].count)
-    assert.equal(4, deep[1].count)
+    assert.equal(100, deep[1].count)
   end)
 
   -- The whole point of the fix: a row's profit is the per-unit margin times a quantity the
@@ -407,9 +405,9 @@ describe("FullScan.RowsFromBrowse (engine demand cap)", function()
     }, getValue, cfg)
     local deals = GC.FullScan.Evaluate(rows, getValue, cfg, 100)
     assert.equal(1, #deals)
-    assert.equal(42, deals[1].qty)
+    assert.equal(100, deals[1].qty)
     local expectedUnitMargin = math.floor(1000000 * 0.95) - 500000
-    assert.equal(expectedUnitMargin * 42, deals[1].profit)
+    assert.equal(expectedUnitMargin * 100, deals[1].profit)
     assert.equal("HOT", deals[1].tier)
   end)
 end)

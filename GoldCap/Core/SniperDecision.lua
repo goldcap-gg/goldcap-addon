@@ -36,13 +36,15 @@ GC.SniperDecision.SPIKE_TREND_PCT = 30
 -- about a fifth of the buys that would have passed, for nothing.
 GC.SniperDecision.DUMP_TREND_PCT = 30
 
--- The most of an item's daily sales one buy may take, before the stock listed and the stress
--- discount shrink it further (DemandCap). 2% until 0.27.1. Measured on the week to 2026-11-09
--- against the lots that really sold at the exit price or more in the next 24 hours (the site's
--- scripts/analytics/sniper-exit-backtest.sql, 1,269 buys): 2% of a day's sales resold inside a day
--- in 78-83 buys of 100, 5% in 73-78, 10% in 67-71, and half the buys could have resold a quarter of
--- a day. A buy two and a half times the size gives up five of those hundred, and what does not
--- resell inside the day is still stock bought under the exit.
+-- The most of an item's daily sales one buy may take (DemandCap). 2% until 0.27.1. Measured on the
+-- week to 2026-11-09 against the lots that really sold at the exit price or more in the next 24
+-- hours (the site's scripts/analytics/sniper-exit-backtest.sql, 1,269 buys): 2% of a day's sales
+-- resold inside a day in 78-83 buys of 100, 5% in 73-78, 10% in 67-71, and half the buys could
+-- have resold a quarter of a day. A buy two and a half times the size gives up five of those
+-- hundred, and what does not resell inside the day is still stock bought under the exit.
+-- The stock listed and the stress discount shrank it further until 0.48.0. Kept at 5% then: on
+-- the real order book (DemandCap's comment), 10% of a day added nothing on EU's walls and 9% on
+-- US's. A day's sales were read there as the last 24 hours, where DemandCap reads the typical day.
 GC.SniperDecision.MAX_DAILY_DEMAND_SHARE = 0.05
 
 -- The fewest units a day an item must sell to be bought for resale. 10, where it was 3: over the
@@ -327,10 +329,20 @@ end
 -- Evaluate for exactly this reason. FullScan.RowsFromBrowse calls this too, at discovery time,
 -- so the deals list can never advertise a quantity larger than a live Check could approve.
 --
--- `visible` is the live order book's summed quantity (Evaluate's own preflightLevels total).
--- Discovery has no live book, so it calls this with visible = 0 and stands its own stock
--- estimate in `market.currentQty` instead -- see RowsFromBrowse's comment for why that is the
--- one place discovery and the live decision are allowed to disagree.
+-- The cap is a share of a day's sales, and nothing more: the stock listed and the stress
+-- discount no longer shrink it (0.48.0). Both did, on top of the share, and left a buy at about a
+-- third of the units a dip had under its buy line. The order book, the exit and the wall release
+-- in Evaluate already decide how many of those units pay; the cap only bounds them by the pace
+-- of the market. Measured on the real order book (wow-auction's commodity_listings, retail, five
+-- days to 2026-12-05, EU and US apart, every other gate as here), on the walls the addon lets
+-- through: the total made rose by 31% (EU) and 46% (US), the median buy a board at 10g showed
+-- from 32g to 47g (EU) and 41g to 62g (US), the share of buys that lost stayed at 9-10% and
+-- 5-6%, and buys clearing 10g rose by a fifth. A lone cheap lot gained 15-29%. A larger share
+-- than 5% added little there (none in EU, 9% in US): see MAX_DAILY_DEMAND_SHARE.
+--
+-- `visible` is the live order book's summed quantity (Evaluate's own preflightLevels total);
+-- discovery, with no live book, passes 0. Only a missing book refuses: the cap no longer
+-- depends on how much is listed.
 -- The two config fields are clamped to the SAME bounds normalizeConfig applies, and clamped
 -- here rather than trusted, because the two callers arrive with differently-trusted tables:
 -- Evaluate has already run its input through normalizeConfig (so this is a no-op for it --
@@ -361,12 +373,7 @@ function GC.SniperDecision.DemandCap(market, config, visible, held)
   if not (isFinite(perDay) and perDay >= GC.SniperDecision.MIN_SOLD_PER_DAY and visible) then return 0 end
   local demandShare = clamp(config.maxDailyDemandShare, 0, GC.SniperDecision.MAX_DAILY_DEMAND_SHARE)
   local maxQuantity = clamp(config.maxQuantity, 1, GC.SniperDecision.MAX_QUANTITY_CEILING)
-  local mad = market.madBps or 0
-  local stressDiscount = clamp(0.10 + 2 * mad / 10000, 0.10, 0.30)
-  local stock = math.max(market.currentQty or 0, visible)
-  local supplyFactor = perDay / (perDay + stock)
-  local demandCap = math.max(1, math.floor(perDay * demandShare
-    * supplyFactor * (1 - stressDiscount)))
+  local demandCap = math.max(1, math.floor(perDay * demandShare))
   local cap = math.min(demandCap, maxQuantity)
   if held ~= nil and GC.Holdings then return GC.Holdings.Limit(cap, held) end
   return cap

@@ -2,7 +2,8 @@
 
 ## 0.48.0 (unreleased)
 
-- DEALS finds more commodity deals in retail WoW.
+- DEALS finds more commodity deals in retail WoW, and buys more of a deal at once when the cheap
+  units are there, so a buy makes more.
 - DEALS in retail WoW: the ITEMS tab is now called FLIPS. It lists the same gear, pets and recipes
   as before. WoW: Forever keeps ITEMS.
 
