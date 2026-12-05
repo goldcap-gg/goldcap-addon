@@ -167,7 +167,7 @@ describe("CheckVerdict", function()
       local through = factById(v, "sellThrough")
       assert.equal(4100, through.bps)
       assert.is_near(0.41, through.meter.at, 0.001)
-      assert.is_near(0.70, through.meter.gate, 0.001)
+      assert.is_near(0.60, through.meter.gate, 0.001)
     end)
 
     -- In versus out, on one ceiling, so the shortfall is visible before either number is

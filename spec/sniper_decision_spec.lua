@@ -136,10 +136,11 @@ describe("SniperDecision", function()
     assert.equal("SAFE", evaluate(input).computedStatus)
   end)
 
-  it("avoids sell-through below 7000 bps and accepts its exact floor", function()
-    local low = validInput(); low.market.sellThroughBps = 6999
+  it("avoids sell-through below 6000 bps and accepts its exact floor", function()
+    local low = validInput(); low.market.sellThroughBps = 5999
     assert.equal("AVOID", evaluate(low).status)
-    assert.equal("SAFE", evaluate(validInput()).computedStatus)
+    local floor = validInput(); floor.market.sellThroughBps = 6000
+    assert.equal("SAFE", evaluate(floor).computedStatus)
   end)
 
   it("avoids confidence below 70 and accepts its exact floor", function()
@@ -738,7 +739,8 @@ describe("SniperDecision", function()
       assert.same({ "velocity_too_low" }, screen({ soldPerDay = 9 }))
       local noVelocity = screenable(); noVelocity.soldPerDay = nil
       assert.same({ "velocity_missing" }, GC.SniperDecision.PreScreen(noVelocity, config))
-      assert.same({ "sell_through_too_low" }, screen({ sellThroughBps = 6999 }))
+      assert.same({ "sell_through_too_low" }, screen({ sellThroughBps = 5999 }))
+      assert.same({}, screen({ sellThroughBps = 6000 }))
       assert.same({ "liquidity_confidence_low" }, screen({ liquidityConfidence = 69 }))
       assert.same({ "market_falling" }, screen({ trend24hPct = -30 }))
       assert.same({}, screen({ trend24hPct = -29 }))

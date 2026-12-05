@@ -50,6 +50,24 @@ GC.SniperDecision.MAX_DAILY_DEMAND_SHARE = 0.05
 -- one selling 10-49 a day 89-92%.
 GC.SniperDecision.MIN_SOLD_PER_DAY = 10
 
+-- The least share of an item's listings that must have sold (of those that sold or expired over the
+-- last day, the site's sellThroughBps) for it to be bought for resale. 60%, where it was 70%. The
+-- site's exit backtest (scripts/analytics/sniper-exit-backtest.sql's resale rule) on retail, the week
+-- to 2026-12-04, one cheap lot over an untouched floor, every other gate as here:
+--   under 50%: 1,983 buys, 82% resold at the exit, 13% lost, median return 26%, worst tenth -5%
+--   50-60%:      546 buys, 88%, 10%, 24%, worst tenth +10%; 2% of a day resold at the exit in 67
+--   60-70%:      524 buys, 94%,  4%, 29%, +12%; 2% of a day in 76
+--   70-85%:      662 buys, 96%,  3%, 30%, +12%; 2% of a day in 80
+-- and the week to 2026-11-27, the same way:
+--   50-60%:      535 buys, 91%,  5%, 31%, +12%
+--   60-70%:      501 buys, 91%,  6%, 27%, +11%
+--   70-85%:      737 buys, 96%,  2%, 30%, +12%
+-- Items at 60-70% paid as those over 70% did in both weeks, a few more of their buys lost a little,
+-- and the worst tenth stayed well over cost. 50-60% lost one buy in ten in one of the two weeks, so
+-- the bar stops at 60. It had cost deals as the market slowed: of the items DEALS had bought, the share of days at 70% or more
+-- fell from about 68% in August to 47% in December (liquidity_snapshots).
+GC.SniperDecision.MIN_SELL_THROUGH_BPS = 6000
+
 -- The most units one purchase may hold, whatever settings.sniper.maxQuantity says -- the bound
 -- the settings panel's field, discovery's flip size and Evaluate's own config all clamp to.
 -- It was a bare 200 in three places, with no setting behind it: a wall of cheap cloth the
@@ -564,7 +582,7 @@ local function evaluate(input, probing)
   elseif market.soldPerDay < GC.SniperDecision.MIN_SOLD_PER_DAY then
     add("velocity_too_low", 2)
   end
-  if market.sellThroughBps == nil or market.sellThroughBps < 7000 then
+  if market.sellThroughBps == nil or market.sellThroughBps < GC.SniperDecision.MIN_SELL_THROUGH_BPS then
     add("sell_through_too_low", 2)
   end
   if market.liquidityConfidence == nil or market.liquidityConfidence < 70 then
@@ -1356,7 +1374,7 @@ end
 -- spent a click discovering it.
 --
 -- Deliberately mirrors Evaluate's own thresholds and reason names by living in this file --
--- a second copy of "70% sell-through" somewhere else would drift the day one of them moves.
+-- a second copy of the sell-through bar somewhere else would drift the day one of them moves.
 --
 -- Only HARD (severity 2) gates are screened. Staleness and an estimated market value also
 -- block SAFE, but they apply to every row at once and clear on the next sync, so screening on
@@ -1377,7 +1395,9 @@ function GC.SniperDecision.PreScreen(market, config)
       and market.soldPerDay >= GC.SniperDecision.MIN_SOLD_PER_DAY then
     add("demand_limit")
   end
-  if market.sellThroughBps == nil or market.sellThroughBps < 7000 then add("sell_through_too_low") end
+  if market.sellThroughBps == nil or market.sellThroughBps < GC.SniperDecision.MIN_SELL_THROUGH_BPS then
+    add("sell_through_too_low")
+  end
   if market.liquidityConfidence == nil or market.liquidityConfidence < 70 then add("liquidity_confidence_low") end
   -- Clamped here rather than trusted, for the same reason DemandCap above clamps its own two
   -- fields: this one is handed GC.db.settings.sniper raw, while Evaluate's copy has already

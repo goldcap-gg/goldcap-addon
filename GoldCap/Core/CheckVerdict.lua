@@ -16,10 +16,10 @@ GC.CheckVerdict = {}
 
 -- The engine's own gates, so a meter's tick is where the refusal actually happens rather
 -- than a number picked to look right. Keep these equal to SniperDecision's thresholds --
--- spec/check_verdict_spec.lua pins the behaviour, not the constants.
+-- spec/check_verdict_spec.lua pins the behaviour, not the constants. Sell-through's bar is read
+-- from GC.SniperDecision.MIN_SELL_THROUGH_BPS itself, where it is measured.
 local MIN_LISTINGS = 3
 local MIN_SOLD_PER_DAY = 3
-local MIN_SELL_THROUGH_BPS = 7000
 local MIN_CONFIDENCE = 70
 
 -- A meter needs a ceiling to be honest, and these two have none of their own -- a seller
@@ -243,8 +243,8 @@ local function sellThroughFact(market)
   if not number(market.sellThroughBps) then return nil end
   return {
     id = "sellThrough", bps = market.sellThroughBps,
-    tone = market.sellThroughBps < MIN_SELL_THROUGH_BPS and "bad" or "plain",
-    meter = meter(market.sellThroughBps / 10000, MIN_SELL_THROUGH_BPS / 10000),
+    tone = market.sellThroughBps < GC.SniperDecision.MIN_SELL_THROUGH_BPS and "bad" or "plain",
+    meter = meter(market.sellThroughBps / 10000, GC.SniperDecision.MIN_SELL_THROUGH_BPS / 10000),
   }
 end
 

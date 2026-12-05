@@ -1,5 +1,9 @@
 # GoldCap
 
+## 0.48.0 (unreleased)
+
+- DEALS finds more commodity deals in retail WoW.
+
 ## 0.47.0 (2026-12-05)
 
 - AUTO no longer stops for good when another addon searches the auction house, such as
