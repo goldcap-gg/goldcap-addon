@@ -1,5 +1,11 @@
 # GoldCap
 
+## 0.47.0 (unreleased)
+
+- WoW: Forever: DEALS no longer offers Blinding Powder and a few other items as "Below vendor". The
+  game gives them a sell price, but no merchant buys them. The tooltip and SELL no longer suggest
+  selling them to a vendor either.
+
 ## 0.46.0 (2026-12-05)
 
 - WoW: Forever: GoldCap recognises the neutral Blackwater auction house at any auctioneer, not only

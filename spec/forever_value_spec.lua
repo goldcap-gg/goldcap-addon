@@ -233,6 +233,45 @@ describe("ForeverValue", function()
     assert.is_nil(GC.ForeverValue.VendorUnit(7))
     assert.equal(2, GC.ForeverValue.Quality(7))
   end)
+
+  -- A player and the owner, 2026-12-05: the client answers 125 for Blinding Powder (the owner's
+  -- saved data kept 1001 = 125 * 8 + 1), the game flags it NO_VENDOR_VALUE, and a merchant refuses
+  -- it. Whether the answer is fresh or was kept before this build, no vendor price; the item stays
+  -- known and keeps its quality, so the board does not ask the client about it again.
+  describe("an item the game says no merchant buys", function()
+    local cases = {
+      { "a fresh answer", nil },
+      { "an answer kept before this build", { [5530] = 125 * 8 + 1 } },
+    }
+    for _, case in ipairs(cases) do
+      it("has no vendor price from " .. case[1], function()
+        helper.loadModule("Data/ForeverNoVendor.lua", GC)
+        GC.db = { foreverItemInfo = case[2] }
+        _G.C_Item = { GetItemInfo = function(id)
+          if id == 5530 then return "Blinding Powder", nil, 1, 34, 0, "Miscellaneous", "Junk", 20, "", 1, 125 end
+          if id == 2589 then return "Linen Cloth", nil, 1, 5, 0, "Trade Goods", "Cloth", 20, "", 1, 13 end
+          return nil
+        end }
+        assert.is_nil(GC.ForeverValue.VendorUnit(5530))
+        assert.is_nil(GC.ForeverValue.VendorUnit(5530, false))
+        assert.is_true(GC.ForeverValue.Known(5530))
+        assert.equal(1, GC.ForeverValue.Quality(5530))
+        assert.equal(13, GC.ForeverValue.VendorUnit(2589))
+      end)
+    end
+
+    it("is in the list shipped with the addon, read from the game's own data", function()
+      helper.loadModule("Data/ForeverNoVendor.lua", GC)
+      local data = GC.ForeverNoVendor
+      local ids = {}
+      for _, id in ipairs(data.ids) do ids[id] = true end
+      assert.equal(data.count, #data.ids)
+      assert.is_true(ids[5530])    -- Blinding Powder
+      assert.is_true(ids[17771])   -- Elementium Bar, 10g by the client's answer
+      assert.is_nil(ids[2589])     -- Linen Cloth sells
+      assert.is_nil(ids[5140])     -- Flash Powder sells
+    end)
+  end)
 end)
 
 describe("ForeverValue bags", function()

@@ -93,6 +93,9 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
   -- WoW: Forever's own files, each loaded right after the file whose functions it replaces where
   -- Forever differs (or, for a pure module, beside the files that use it). Retail never loads them.
   local FOREVER_ONLY = {
+    -- The items no merchant buys though the client gives them a sell price: beside the vendor
+    -- price that reads it.
+    ["Data/ForeverNoVendor.lua"] = "Core/ForeverValue.lua",
     ["Core/ForeverVendorPrices.lua"] = "Core/CraftQueue.lua",
     ["Services/CraftClient_Camelot.lua"] = "Services/CraftClient.lua",
     ["UI/CraftPanel_Camelot.lua"] = "UI/CraftQueueView.lua",

@@ -70,10 +70,28 @@ function GC.ForeverValue.Known(itemID)
   return answers ~= nil and type(answers[itemID]) == "number"
 end
 
+-- Items no merchant buys though the client answers a sell price for them (Data/ForeverNoVendor.lua,
+-- the game's own NO_VENDOR_VALUE flag). Blinding Powder answers 125 and a merchant refuses it: the
+-- "Below vendor" board offered stacks of it under 1s25 that nobody could sell back (a player and
+-- the owner, 2026-12-05). Filtered here, where the price is read, and not in the kept answers: those
+-- were already saved with 125, and an item without one would be asked about again at every build.
+-- Retail loads no such file, and nothing there changes.
+local noVendor
+local function vendorRefuses(itemID)
+  if not noVendor then
+    noVendor = {}
+    local data = GC.ForeverNoVendor
+    if type(data) == "table" and type(data.ids) == "table" then
+      for _, id in ipairs(data.ids) do noVendor[id] = true end
+    end
+  end
+  return noVendor[itemID] == true
+end
+
 -- `ask` (optional): false reads only a kept answer and never asks the client.
 function GC.ForeverValue.VendorUnit(itemID, ask)
   local _, sellPrice = itemInfo(itemID, ask)
-  if type(sellPrice) == "number" and sellPrice > 0 then return sellPrice end
+  if type(sellPrice) == "number" and sellPrice > 0 and not vendorRefuses(itemID) then return sellPrice end
   return nil
 end
 

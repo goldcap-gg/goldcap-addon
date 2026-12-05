@@ -55,6 +55,25 @@ describe("ForeverDeals", function()
     end)
   end)
 
+  -- A player and the owner, 2026-12-05: "Below vendor" offered Blinding Powder under the 1s25 the
+  -- client answers for it, and no merchant would take a stack. The board's vendor price is
+  -- GC.ForeverValue.VendorUnit, here with the client's answer kept as the owner's saved data kept
+  -- it; the same answer for an item merchants do buy still makes its row.
+  describe("an item no merchant buys", function()
+    it("is never a Below vendor row, whatever the client answers for it", function()
+      helper.loadModule("Core/ForeverValue.lua", GC)
+      helper.loadModule("Data/ForeverNoVendor.lua", GC)
+      GC.db = { foreverItemInfo = { [5530] = 125 * 8 + 1, [1081] = 125 * 8 + 1 } }
+      commodity[5530], commodity[1081] = true, true
+      local book = "49,727,50,;0x32 1x695|0,1,2"
+      local function vendorFor(id) return GC.ForeverValue.VendorUnit(id, false) end
+      assert.same({}, D.Build(fold({ [5530] = book }), ctx({ vendorFor = vendorFor })))
+      local rows = D.Build(fold({ [1081] = book }), ctx({ vendorFor = vendorFor }))
+      assert.equal(1, #rows)
+      assert.equal("vendor", rows[1].forever)
+    end)
+  end)
+
   -- ClickUp 869fpab6a: once goldcap.gg reads what the house sold, a market row is measured against
   -- the price lots sold at, only for what sells, and takes no more than two days of it.
   describe("Build, measured against what sold", function()
