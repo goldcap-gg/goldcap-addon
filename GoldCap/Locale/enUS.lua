@@ -434,6 +434,7 @@ GC.Locales.enUS = {
   ["IN THE LOT"] = "IN THE LOT",
   ["ITEM"] = "ITEM",
   ["ITEMS"] = "ITEMS",
+  ["FLIPS"] = "FLIPS",
   ["If it clears"] = "If it clears",
   ["Import"] = "Import",
   ["Import failed:"] = "Import failed:",
@@ -450,6 +451,8 @@ GC.Locales.enUS = {
     "Item level %d, below the %d your price is for",
   ["Items: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."] =
     "Items: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open.",
+  ["Flips: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."] =
+    "Flips: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open.",
   ["LISTED"] = "LISTED",
   ["LISTED AS"] = "LISTED AS",
   ["Language"] = "Language",
@@ -1765,8 +1768,8 @@ GC.Locales.enUS = {
   ["GoldCap is checking prices here"] = "GoldCap is checking prices here",
   ["The auction house shows GoldCap's searches in this list, so it changes on its own. To use the list yourself, search, pick a category or click the star. GoldCap then leaves it to you until you click AUTO or SCAN."] =
     "The auction house shows GoldCap's searches in this list, so it changes on its own. To use the list yourself, search, pick a category or click the star. GoldCap then leaves it to you until you click AUTO or SCAN.",
-  ["On the Items board, Auto keeps checking the items this board watches, round after round. Switch to Commodities and it scans the commodity market again."] =
-    "On the Items board, Auto keeps checking the items this board watches, round after round. Switch to Commodities and it scans the commodity market again.",
+  ["On this board, Auto keeps checking the items it watches, round after round. Switch to Commodities and it scans the commodity market again."] =
+    "On this board, Auto keeps checking the items it watches, round after round. Switch to Commodities and it scans the commodity market again.",
   ["Craft %d"] = "Craft %d",
   ["Crafting"] = "Crafting",
   ["Crafting %s now. Wait for it to finish."] = "Crafting %s now. Wait for it to finish.",

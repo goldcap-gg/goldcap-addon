@@ -307,6 +307,8 @@ GC.Locales.koKR = {
   ["Item level %d, below the %d your price is for"] = "아이템 레벨 %d. 내 가격의 기준 %d보다 낮음",
   ["Items: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."] =
     "아이템: 장비, 펫, 제작법을 가져온 지역 기준가와 비교해 가격을 매깁니다. 판매 속도는 절대 측정되지 않으므로 안전 판정을 받는 일이 없습니다. 구매는 당신 몫이며, GoldCap은 이 목록이 열려 있는 동안만 확인합니다.",
+  ["Flips: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."] =
+    "되팔기: 장비, 펫, 제작법을 가져온 지역 기준가와 비교해 가격을 매깁니다. 판매 속도는 절대 측정되지 않으므로 안전 판정을 받는 일이 없습니다. 구매는 당신 몫이며, GoldCap은 이 목록이 열려 있는 동안만 확인합니다.",
   ["LISTED"] = "등록됨",
   ["Language"] = "언어",
   ["Language changed. Type /reload to apply it everywhere."] =
@@ -1713,8 +1715,8 @@ GC.Locales.koKR = {
   ["GoldCap is checking prices here"] = "GoldCap이 여기서 가격을 확인하는 중입니다",
   ["The auction house shows GoldCap's searches in this list, so it changes on its own. To use the list yourself, search, pick a category or click the star. GoldCap then leaves it to you until you click AUTO or SCAN."] =
     "경매장이 GoldCap의 검색 결과를 이 목록에 보여 주므로 목록이 저절로 바뀝니다. 직접 쓰려면 검색하거나, 분류를 고르거나, 별을 누르세요. 그러면 자동이나 검색 버튼을 누를 때까지 GoldCap이 목록을 건드리지 않습니다.",
-  ["On the Items board, Auto keeps checking the items this board watches, round after round. Switch to Commodities and it scans the commodity market again."] =
-    "아이템 목록에서는 자동이 이 목록이 지켜보는 아이템을 계속 차례로 확인합니다. 재료로 전환하면 다시 재료 시장을 검색합니다.",
+  ["On this board, Auto keeps checking the items it watches, round after round. Switch to Commodities and it scans the commodity market again."] =
+    "이 목록에서는 자동이 지켜보는 아이템을 계속 차례로 확인합니다. 재료로 전환하면 다시 재료 시장을 검색합니다.",
   ["Craft %d"] = "%d개 제작",
   ["Crafting"] = "제작 중",
   ["Crafting %s now. Wait for it to finish."] = "%s 제작 중입니다. 끝날 때까지 기다리세요.",

@@ -2553,6 +2553,15 @@ local function onHeaderSortClick(key)
   refreshRows()
 end
 
+-- The second board's tab: its name, the line under it and its tooltip. In retail it is FLIPS (owner,
+-- 2026-12-05): gear, pets and recipes to buy under the region's price and sell again, here or on
+-- another of the player's realms (GC.SellRoute), none of them sure enough of its sale speed for
+-- SAFE. WoW: Forever keeps ITEMS (UI/SniperFrame_Camelot.lua).
+function GC.Sniper._ItemsBoardWords()
+  return GC.L["FLIPS"], GC.L["gear, pets, recipes"],
+    GC.L["Flips: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."]
+end
+
 -- Re-derives both board chips from the setting and from the Items store's own size. Same
 -- contract as refreshAutoButton/refreshScanButton/refreshVerifyButton: driven off refreshRows
 -- and the 0.25s ticker through it, rather than hooked into every place a realm row can land,
@@ -5218,7 +5227,7 @@ local AUTO_PAUSE_LABEL = {
     "Paused while the Sell tab is open: it prices your bags through the same search. Go back to Deals and Auto carries on." },
   -- Not a pause the player sees: see itemsBoardHold below.
   items = { "AUTO · SCANNING",
-    "On the Items board, Auto keeps checking the items this board watches, round after round. Switch to Commodities and it scans the commodity market again." },
+    "On this board, Auto keeps checking the items it watches, round after round. Switch to Commodities and it scans the commodity market again." },
   buy = { "AUTO · PAUSED: BUY TAB",
     "Paused while the BUY tab is open: it looks up prices through the same search. Go back to Deals and Auto carries on." },
   aside = { "AUTO · PAUSED: OTHER TAB",
@@ -14437,9 +14446,10 @@ local function createFrame()
   -- As tall as a tab or the AUTO readout's two lines, whichever is taller (WIN.READOUT_ROW_H).
   f.boardY, f.boardRowH = boardY, math.max(Theme.BOARD_TAB.H, WIN.READOUT_ROW_H) -- for GC.Sniper._LayoutBoardRow
   f.boardChips = {}
+  local itemsName, itemsSub, itemsTip = GC.Sniper._ItemsBoardWords()
   local tabWords = {
     commodities = { GC.L["COMMODITIES"], GC.L["herbs, ore, potions"] },
-    items = { GC.L["ITEMS"], GC.L["gear, pets, recipes"] },
+    items = { itemsName, itemsSub },
   }
   local chipPrevious
   for _, tab in ipairs(CH.BOARD_TABS) do
@@ -14456,8 +14466,7 @@ local function createFrame()
   end
   setPlainTooltip(f.boardChips.commodities,
     GC.L["Commodities: reagents, consumables, gems and enchants the scan found under their region price. These are the rows a live check can approve for buying."])
-  setPlainTooltip(f.boardChips.items,
-    GC.L["Items: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."])
+  setPlainTooltip(f.boardChips.items, itemsTip)
   GC.Sniper._PaintBoardChips(f)
   -- The line that says the character cannot pay for anything on the board (see
   -- GC.Sniper._PaintGoldLine), in the room the two chips leave in their row: at the top of the

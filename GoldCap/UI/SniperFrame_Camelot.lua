@@ -15,6 +15,13 @@ function GC.Sniper._VariantsOwed(itemID)
   return GC.Sniper._NameOf(itemID) ~= nil
 end
 
+-- The second board keeps its name here, ITEMS: on Forever it holds what sells under the item's own
+-- market, which retail's FLIPS does not (GC.Sniper._ItemsBoardWords in UI/SniperFrame.lua).
+function GC.Sniper._ItemsBoardWords()
+  return GC.L["ITEMS"], GC.L["gear, pets, recipes"],
+    GC.L["Items: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."]
+end
+
 -- Forever bids only on a lot its current item results hold (GC.Sniper._bidNeedsItsSearch): the
 -- window armed on a lot keeps the search, and a lot pushed out all the same is searched again.
 GC.Sniper._bidNeedsItsSearch = true

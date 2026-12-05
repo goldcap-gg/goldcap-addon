@@ -305,6 +305,8 @@ GC.Locales.zhTW = {
   ["Item level %d, below the %d your price is for"] = "物品等級 %d，低於你的價格所要求的 %d",
   ["Items: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."] =
     "道具：裝備、寵物和配方依你匯入的區域參考價定價。售出速度從未被測量，因此它們永遠無法判定為安全。是否購買由你決定，GoldCap 只在此面板開啟時才會檢查它們。",
+  ["Flips: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."] =
+    "倒賣：裝備、寵物和配方依你匯入的區域參考價定價。售出速度從未被測量，因此它們永遠無法判定為安全。是否購買由你決定，GoldCap 只在此面板開啟時才會檢查它們。",
   ["LISTED"] = "已上架",
   ["Language"] = "語言",
   ["Language changed. Type /reload to apply it everywhere."] =
@@ -1682,8 +1684,8 @@ GC.Locales.zhTW = {
   ["GoldCap is checking prices here"] = "GoldCap 正在這裡查價",
   ["The auction house shows GoldCap's searches in this list, so it changes on its own. To use the list yourself, search, pick a category or click the star. GoldCap then leaves it to you until you click AUTO or SCAN."] =
     "拍賣場會把 GoldCap 的搜尋結果顯示在這個列表裡，所以它會自己變動。想自己使用這個列表，就搜尋、選擇一個分類或點擊星號。之後在你點擊自動或掃描之前，GoldCap 都不會再動它。",
-  ["On the Items board, Auto keeps checking the items this board watches, round after round. Switch to Commodities and it scans the commodity market again."] =
-    "在物品面板上，自動會一輪又一輪地檢查這個面板關注的物品。切換到商品，它會重新掃描商品市場。",
+  ["On this board, Auto keeps checking the items it watches, round after round. Switch to Commodities and it scans the commodity market again."] =
+    "在這個面板上，自動會一輪又一輪地檢查它關注的物品。切換到商品，它會重新掃描商品市場。",
   ["Craft %d"] = "製造 %d",
   ["Crafting"] = "製造中",
   ["Crafting %s now. Wait for it to finish."] = "正在製造 %s。請等它完成。",

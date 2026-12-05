@@ -320,6 +320,8 @@ GC.Locales.esMX = {
     "Nivel de objeto %d, por debajo del %d para el que es tu precio",
   ["Items: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."] =
     "Items: equipo, mascotas y recetas valorados frente a la referencia de región de tu importación. La velocidad de venta nunca se mide, así que nunca llegan a SEGURO. Esta la decides tú, y GoldCap solo los revisa mientras este tablero está abierto.",
+  ["Flips: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."] =
+    "Flips: equipo, mascotas y recetas valorados frente a la referencia de región de tu importación. La velocidad de venta nunca se mide, así que nunca llegan a SEGURO. Esta la decides tú, y GoldCap solo los revisa mientras este tablero está abierto.",
   ["LISTED"] = "PUBLICADO",
   ["Language"] = "Idioma",
   ["Language changed. Type /reload to apply it everywhere."] =
@@ -1782,8 +1784,8 @@ GC.Locales.esMX = {
   ["GoldCap is checking prices here"] = "GoldCap está revisando precios aquí",
   ["The auction house shows GoldCap's searches in this list, so it changes on its own. To use the list yourself, search, pick a category or click the star. GoldCap then leaves it to you until you click AUTO or SCAN."] =
     "La casa de subastas muestra las búsquedas de GoldCap en esta lista, así que cambia sola. Para usarla tú, busca, elige una categoría o haz clic en la estrella. GoldCap te la deja hasta que hagas clic en AUTO o ESCANEAR.",
-  ["On the Items board, Auto keeps checking the items this board watches, round after round. Switch to Commodities and it scans the commodity market again."] =
-    "En la lista de objetos, Auto sigue revisando los objetos que vigila, ronda tras ronda. Cambia a Materiales y vuelve a escanear el mercado de materiales.",
+  ["On this board, Auto keeps checking the items it watches, round after round. Switch to Commodities and it scans the commodity market again."] =
+    "En esta lista, Auto sigue revisando los objetos que vigila, ronda tras ronda. Cambia a Materiales y vuelve a escanear el mercado de materiales.",
   ["Craft %d"] = "Fabricar %d",
   ["Crafting"] = "Fabricando",
   ["Crafting %s now. Wait for it to finish."] = "Se está fabricando %s. Espera a que termine.",

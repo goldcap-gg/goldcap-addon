@@ -64,7 +64,7 @@ describe("AUTO readout in the tabs' row", function()
     load(code)
     GC.Theme.Scale = function() return scale end
     local chips = { commodities = tab("COMMODITIES", "herbs, ore, potions", scale),
-      items = tab("ITEMS", "gear, pets, recipes", scale) }
+      items = tab(layout.forever and "ITEMS" or "FLIPS", "gear, pets, recipes", scale) }
     if layout.forever then chips.blackwater = tab("BLACKWATER", "buy there, sell here", scale) end
     local lackW = math.max(96, math.ceil(HEAD:width(GC.L["Only what I lack"]:upper(), 10 * scale) + 24))
     local owner = { boardChips = chips, boardY = -64, boardRowH = 36, _readoutOn = true,

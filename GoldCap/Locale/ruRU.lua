@@ -304,6 +304,8 @@ GC.Locales.ruRU = {
     "Ур. предмета %d, ниже %d, на который рассчитана ваша цена",
   ["Items: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."] =
     "Предметы: снаряжение, питомцы и рецепты, оценённые по эталону региона из вашего импорта. Скорость продажи не измеряется, поэтому они никогда не получают статус БЕЗОПАСНО. Покупать или нет, решать вам, а GoldCap проверяет их только пока эта доска открыта.",
+  ["Flips: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."] =
+    "Перепродажа: снаряжение, питомцы и рецепты, оценённые по эталону региона из вашего импорта. Скорость продажи не измеряется, поэтому они никогда не получают статус БЕЗОПАСНО. Покупать или нет, решать вам, а GoldCap проверяет их только пока эта доска открыта.",
   ["LISTED"] = "ВЫСТАВЛЕНО",
   ["Language"] = "Язык",
   ["Language changed. Type /reload to apply it everywhere."] =
@@ -1218,6 +1220,7 @@ GC.Locales.ruRU = {
   ["HIDDEN %d"] = "СКРЫТО %d",
   ["IN THE LOT"] = "В ЛОТЕ",
   ["ITEMS"] = "ПРЕДМЕТЫ",
+  ["FLIPS"] = "ПЕРЕПРОДАЖА",
   ["LISTED AS"] = "ВЫСТАВЛЕНО",
   ["MY LOTS %d"] = "МОИ ЛОТЫ %d",
   ["NEED"] = "НУЖНО",
@@ -1842,8 +1845,8 @@ GC.Locales.ruRU = {
   ["GoldCap is checking prices here"] = "GoldCap проверяет здесь цены",
   ["The auction house shows GoldCap's searches in this list, so it changes on its own. To use the list yourself, search, pick a category or click the star. GoldCap then leaves it to you until you click AUTO or SCAN."] =
     "Аукцион показывает в этом списке поиски GoldCap, поэтому список меняется сам. Чтобы пользоваться им самому, введите поиск, выберите категорию или нажмите звёздочку. Тогда GoldCap не тронет список, пока вы не нажмёте АВТО или СКАН.",
-  ["On the Items board, Auto keeps checking the items this board watches, round after round. Switch to Commodities and it scans the commodity market again."] =
-    "На доске предметов Авто раз за разом проверяет предметы, за которыми следит эта доска. Переключитесь на товары, и оно снова будет сканировать рынок товаров.",
+  ["On this board, Auto keeps checking the items it watches, round after round. Switch to Commodities and it scans the commodity market again."] =
+    "На этой доске Авто раз за разом проверяет предметы, за которыми следит. Переключитесь на товары, и оно снова будет сканировать рынок товаров.",
   ["Craft %d"] = "Скрафтить %d",
   ["Crafting"] = "Идёт крафт",
   ["Crafting %s now. Wait for it to finish."] = "Идёт крафт: %s. Дождитесь, пока он закончится.",
