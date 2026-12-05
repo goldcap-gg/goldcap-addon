@@ -291,11 +291,14 @@ function Walk.Owed(quoteID, now)
     or type(held.at) ~= "number" or now - held.at > QUOTE_REWALK_AGE
 end
 
--- Whether a post of ours is sent and not yet answered. This tab sends nothing on the auction house
--- meanwhile (Walk.Advance, Owned.Request).
-function Walk.PostOut()
+-- Whether a post or a cancel of ours is sent and not yet answered. This tab sends nothing on the
+-- auction house meanwhile (Walk.Advance, Owned.Request, GC.Sell.TrySendBulk): the client holds one
+-- message back behind the throttle, and the next one sent throws it away. A cancel waits behind
+-- the throttle just as a post does.
+function Walk.PostOrCancelOut()
   local row = S.postingRow
-  return row ~= nil and (row.postStage == "posting" or row.postStage == "confirming")
+  if row ~= nil and (row.postStage == "posting" or row.postStage == "confirming") then return true end
+  return S.repostingRow ~= nil and S.repostingRow.repostStage == "cancelling"
 end
 
 -- The quote id of a position the walk may ask about ahead of a press: stock in the bags, an
@@ -520,11 +523,12 @@ function Walk.Advance()
       Walk.Advance()
     end)
   end
-  -- Nothing goes out while a post of ours waits for its answer, an asked-for row's check included.
+  -- Nothing goes out while a post or a cancel of ours waits for its answer, an asked-for row's check
+  -- included.
   -- The client holds one message back behind the throttle, and the next one sent meanwhile throws
   -- it away: the owner's journal (2026-12-05) has a post queued, a check of the row below sent in
   -- the same click, the check answered and the post never created.
-  if Walk.PostOut() then
+  if Walk.PostOrCancelOut() then
     Walk.MarkProgress()
     retryLater()
     return
@@ -643,11 +647,17 @@ function Walk.Advance()
     if fromPriority then dropAsk(itemID) else S.refresh.index = S.refresh.index + 1 end
     S.refresh.pending = { itemID = itemID, kind = kind, generation = S.refresh.generation, at = time() }
     S.refresh.phase = "waiting_result"
-    GC.SellJournal.Note("check", tostring(itemID), fromPriority and "asked" or "walk", kind)
+    -- With the throttle flag and how long it has read false: a forced send shows as "0/5.0" or more.
+    GC.SellJournal.Note("check", tostring(itemID), fromPriority and "asked" or "walk", kind,
+      "flag=" .. (GC.Util and GC.Util.ThrottleState and GC.Util.ThrottleState() or "?"))
     Walk.MarkProgress()
     View.status(fromPriority and GC.L["Checking this item's price…"]
       or (GC.L["Pricing %d/%d…"]):format(S.refresh.index, #S.refresh.queue))
+    -- The client says inside the call whether it held the check back (GC.Sell.OnThrottleQueued),
+    -- and a check held back is the one a drop throws out (GC.Sell.OnThrottleDropped).
+    S.refresh.sending = true
     Quotes.driver.send(itemID)
+    S.refresh.sending = nil
     scheduleQuoteTimeout(S.refresh.pending)
   else
     -- Armed once per item, not once per poke: OnThrottleReady drives this function again while

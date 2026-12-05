@@ -45,7 +45,7 @@ describe("Sell: one press of POST", function()
     S.refresh.pending = { itemID = 999, kind = "item", generation = S.refresh.generation, at = now }
   end)
 
-  after_each(function() _G.time, _G.C_Timer, _G.C_AuctionHouse = os.time, nil, nil end)
+  after_each(function() _G.time, _G.C_Timer, _G.C_AuctionHouse, _G.GetTime = os.time, nil, nil, nil end)
 
   it("asks about the three rows drawn under a pressed one, not those with a fresh price", function()
     local rows = { position(1), position(2), position(3), position(4), position(5), position(6) }
@@ -243,6 +243,78 @@ describe("Sell: one press of POST", function()
     S.postingRow = nil
     GC.Sell.Tick()
     assert.equal(1, asked)
+  end)
+
+  -- The journal (2026-12-05), twice: a run of posts held the throttle flag false, each press queued
+  -- behind the one before, and 5.1 s into the run the check of the row below went out at a
+  -- creation as a forced send (GC.Util.ThrottleReady's stuck clock), into the client's queue.
+  it("forces no check into the auction house's queue while a run of posts keeps it busy", function()
+    local flag, clock = false, 100
+    _G.GetTime = function() return clock end
+    _G.C_AuctionHouse.IsThrottledMessageSystemReady = function() return flag end
+    GC.L = setmetatable({}, { __index = function(_, k) return k end })
+    helper.loadModule("Core/Util.lua", GC)
+    GC.SellQuotes.driver.isReady = function() return GC.Util.ThrottleReady() end
+    GC.SellQuotes.driver.claimSend = function() return GC.Util.ClaimThrottleSend("sell") end
+    S.refresh.pending, S.refresh.phase, S.refresh.priority = nil, "pricing", { 7 }
+    Walk.Advance()
+    for t = 100.7, 106, 0.7 do
+      clock = t
+      GC.SellPost.Sent({}) -- the press, after its post call
+      clock = t + 0.3
+      GC.Util.RestartThrottleClock("created") -- Core/Init.lua, on each creation
+      Walk.Advance()
+    end
+    assert.same({}, sent)
+    flag = true
+    Walk.Advance()
+    assert.same({ 7 }, sent)
+  end)
+
+  -- ...and the next press threw it out. Nothing told the walk: it waited out the check's ten
+  -- seconds, then the fifteen of the fence a timeout puts up, with the press on that row saying
+  -- "Pricing..." the whole time.
+  it("asks again at once a check of its own the client threw out of its queue, with no fence", function()
+    local queue = true
+    GC.SellQuotes.driver.send = function(itemID)
+      sent[#sent + 1] = itemID
+      if queue then GC.Sell.OnThrottleQueued() end -- the client fires it inside the call
+    end
+    S.refresh.pending, S.refresh.phase, S.refresh.priority = nil, "pricing", { 7, 8 }
+    Walk.Advance()
+    assert.same({ 7 }, sent)
+    S.postingRow = { postStage = "posting" } -- the press: its post queued, the check thrown out
+    GC.Sell.OnThrottleDropped()
+    assert.is_nil(S.refresh.pending)
+    assert.same({ 7, 8 }, S.refresh.priority)
+    assert.is_nil(S.emptyAnswers[7])
+    assert.is_nil(S.refresh.drain["item:7"])
+    assert.same({ 7 }, sent) -- nothing from inside the press
+    S.postingRow, queue = nil, false
+    Walk.Advance()
+    assert.same({ 7, 7 }, sent)
+  end)
+
+  it("lets a drop go by when its own check went out on the wire", function()
+    S.refresh.pending, S.refresh.phase, S.refresh.priority = nil, "pricing", { 7 }
+    Walk.Advance()
+    local out = S.refresh.pending
+    GC.Sell.OnThrottleDropped()
+    assert.equal(out, S.refresh.pending)
+  end)
+
+  it("sends no check and asks for no listings while a cancel of ours waits for its answer", function()
+    local asked = 0
+    _G.C_AuctionHouse.QueryOwnedAuctions = function() asked = asked + 1 end
+    S.refresh.pending, S.refresh.phase, S.refresh.priority = nil, "pricing", { 7 }
+    S.repostingRow = { repostStage = "cancelling" }
+    Walk.Advance()
+    assert.same({}, sent)
+    assert.is_false((GC.SellOwned.Request()))
+    assert.equal(0, asked)
+    S.repostingRow = nil
+    Walk.Advance()
+    assert.same({ 7 }, sent)
   end)
 
   it("keeps an answer of nothing listed young enough to post on when the auction house closes", function()

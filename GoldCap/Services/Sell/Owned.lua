@@ -11,12 +11,12 @@ local exact, context, activeScope, itemName = GC.SellUtil.exact, GC.SellUtil.con
 
 function Owned.Request()
   if C_AuctionHouse and C_AuctionHouse.QueryOwnedAuctions and GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen() then
-    -- Nor while a post of ours waits for its answer: from behind the throttle the query throws the
-    -- post away (Walk.Advance). The once-a-second Tick sent one 0.2 s after a press (owner's
+    -- Nor while a post or a cancel of ours waits for its answer: from behind the throttle the query
+    -- throws it away (Walk.Advance). The once-a-second Tick sent one 0.2 s after a press (owner's
     -- journal, 2026-12-05).
-    if Walk.PostOut() or not Quotes.driver.isReady() then return false, true end
+    if Walk.PostOrCancelOut() or not Quotes.driver.isReady() then return false, true end
     if GC.Util and GC.Util.Trace then GC.Util.Trace("sell: QueryOwnedAuctions") end
-    GC.SellJournal.Note("owned-asked")
+    GC.SellJournal.Note("owned-asked", "flag=" .. (GC.Util and GC.Util.ThrottleState and GC.Util.ThrottleState() or "?"))
     C_AuctionHouse.QueryOwnedAuctions({})
     if GC.Util and GC.Util.NoteSend then GC.Util.NoteSend("owned") end
     return true, false

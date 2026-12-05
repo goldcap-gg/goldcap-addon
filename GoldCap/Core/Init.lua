@@ -912,6 +912,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
     local interactionType = ...
     if interactionType == Enum.PlayerInteractionType.Auctioneer then
       GC.Util.Trace("ah: show")
+      -- A visit's first queries wait for the flag like any others: the stuck clock had run on from
+      -- the last visit and sent them forced, into the queue (GC.Util.RestartThrottleClock).
+      GC.Util.RestartThrottleClock("show")
       -- Buy runs: re-adopt `GoldCap_AppRuns` here (see the ADDON_LOADED handler above for the
       -- full contract) so a /reload the player did mid-session picks up a run the companion
       -- wrote in between, by the next time the board that shows it actually matters.
@@ -976,6 +979,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
     end
     -- ...and the BUY search's browse request out may be the one thrown away.
     if event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" and GC.BuySearch then GC.BuySearch.OnDropped() end
+    -- ...and the Sell tab's price check, held back behind a post and thrown out by the next press.
+    if event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" and GC.Sell.OnThrottleDropped then
+      GC.Sell.OnThrottleDropped()
+    end
     -- A post the client holds back until the throttle frees a slot: the Sell tab says it is
     -- waiting for the auction house instead of a bare "Posting…" (GC.Sell.OnThrottleQueued).
     if event == "AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED" and GC.Sell.OnThrottleQueued then
@@ -1124,6 +1131,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if GC.BuySearch then GC.BuySearch.OnAuctionHouseClosed() end
     if GC.PurchaseCapture then GC.PurchaseCapture.Reset() end
   elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
+    -- The auction house answering: the throttle's stuck clock starts over before the Sell tab's walk
+    -- reads it (GC.Util.RestartThrottleClock).
+    GC.Util.RestartThrottleClock("created")
     -- The new auction's id: the Sell tab asks the client which item it is, so a post that went
     -- up late is not credited to the one on the wire (GC.Sell.OnAuctionCreated).
     if GC.Sell.OnAuctionCreated then
@@ -1138,6 +1148,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
       GC.Sell.OnOwnedAuctions(true)
     end
   elseif event == "AUCTION_CANCELED" then
+    GC.Util.RestartThrottleClock("cancelled") -- a run of cancels is not a stuck flag either
     -- The lot the event names goes to the Sell tab FIRST: the owned-auctions list it re-reads
     -- next is a cache that still holds that lot (see GC.Sell.OnAuctionCanceled). A cancel GoldCap
     -- sent is booked now (its deposit on WoW: Forever, the stamp on the saved owned list); one it

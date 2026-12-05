@@ -491,6 +491,9 @@ end
 function Post.Sent(pin)
   pin.sent, pin.clean = true, GC.Sell._Certain()
   GC.SellJournal.Note("post-sent", tostring(pin.variantKey or pin.itemID), pin.queued and "queued" or "-")
+  -- A run of posts holds the throttle flag false, and is not a stuck client: nothing goes out forced
+  -- over this post (GC.Util.RestartThrottleClock).
+  if GC.Util and GC.Util.RestartThrottleClock then GC.Util.RestartThrottleClock("post sent") end
   -- The rows under the one just posted are where the next presses land: asked about now, they
   -- have a price by the time a press does (Walk.Ahead). Called after the protected call -- this
   -- whole function is (UI/Sell/Dock.lua's onPostClick) -- and it only queues: the throttle the post
@@ -922,11 +925,41 @@ end
 -- the dock says what the wait is rather than a bare "Posting…". The row keeps turning; the post
 -- goes out on its own when the slot frees, and the watchdog still bounds the wait.
 function GC.Sell.OnThrottleQueued()
+  -- This tab's own price check, held back inside its own send (Walk.Advance): marked, for a drop
+  -- to know it threw that check out (GC.Sell.OnThrottleDropped).
+  if S.refresh.sending and S.refresh.pending then
+    S.refresh.pending.queued = true
+    return
+  end
   local row = S.postingRow
   if not (row and (row.postStage == "posting" or row.postStage == "confirming")) then return end
   if S.postingPin then S.postingPin.queued = true end
   GC.SellJournal.Note("post-queued", GC.SellJournal.Key(row.position))
   View.notePost(GC.L["Waiting for the Auction House…"])
+end
+
+-- AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED (Core/Init.lua). The client holds one message back
+-- behind the throttle and throws it away when another is sent. The owner's journal (2026-12-05)
+-- has the check of the row a press waited on held back at a creation and the next press of POST
+-- throwing it out; nothing told the walk, which waited out the check's ten seconds and then the
+-- fifteen of the fence a timeout puts up, the press saying "Pricing…" all along. A check that never
+-- reached the server can have no late answer, so it takes no fence and no rest: it goes back to the
+-- front of the asks for the walk's next turn, the post's answer or the next ready event. The event
+-- names nothing, so a check that has left the queue since could be let go by somebody else's drop,
+-- which costs one search asked twice. Nothing is sent from here: the event fires inside the call
+-- that threw the check out, a press of POST's own.
+function GC.Sell.OnThrottleDropped()
+  local pending = S.refresh.pending
+  if not (pending and pending.queued) then return end
+  GC.SellJournal.Note("check-dropped", tostring(pending.itemID))
+  S.refresh.pending = nil
+  S.refresh.phase = "pricing"
+  local asks = S.refresh.priority
+  for i = #asks, 1, -1 do
+    if asks[i] == pending.itemID then table.remove(asks, i) end
+  end
+  table.insert(asks, 1, pending.itemID)
+  Walk.MarkProgress()
 end
 
 -- An arm that is still a QUESTION -- a post awaiting Confirm, a cancel or a removal awaiting
