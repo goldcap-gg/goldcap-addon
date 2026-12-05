@@ -126,7 +126,30 @@ end
 function GC.Caps.Count() return #order end
 -- How many entries the last Adopt dropped: unreadable ones, then repeats of an item already held.
 function GC.Caps.Dropped() return dropped.malformed, dropped.duplicate end
-function GC.Caps.For(itemID) return caps[itemID] end
+-- A followed group's commodity that hardly sells is no deal, however far under the group's price
+-- it lists (owner, 2026-12-06: Mana Thistle Leaf, nothing sold in a week and two lots asking
+-- 1,989g, came up as GROUP +12,505g on 9 units at 500g). Its market value is then only what those
+-- few lots ask, and its usual price no better. It is held to the sales any commodity bought for
+-- resale needs (GC.SniperDecision.MIN_SOLD_PER_DAY, read through CapPerDay as the demand cap
+-- reads them), at the call, since the market moves with every sync. A commodity is what the
+-- region payload or the import prices as one (kind "region_commodity"); a realm item's sales are
+-- measured elsewhere and keeps its row, as does an item the addon has no figure for at all. The
+-- player's own caps are their rule and are never held to the market.
+local function dormant(itemID, cap)
+  if not cap.followed then return false end
+  local value = GC.Data and GC.Data.GetItemValue and GC.Data.GetItemValue(itemID)
+  if type(value) ~= "table" or value.kind ~= "region_commodity" then return false end
+  local SD = GC.SniperDecision
+  if not (SD and SD.CapPerDay and SD.MarketFromValue and SD.MIN_SOLD_PER_DAY) then return false end
+  local perDay = SD.CapPerDay(SD.MarketFromValue(value))
+  return not (type(perDay) == "number" and perDay >= SD.MIN_SOLD_PER_DAY)
+end
+local function live(itemID)
+  local cap = caps[itemID]
+  if cap and dormant(itemID, cap) then return nil end
+  return cap
+end
+function GC.Caps.For(itemID) return live(itemID) end
 -- Item ids in DELIVERY order, which is the site's own order and nothing more. Final review M1:
 -- position here is not priority -- Core/KeyPoll.lua's SetTargets sorts what it is handed. This is
 -- the whole target set of the caps' own poll (UI/SniperFrame.lua's GC.Sniper._capPoll), realm items
@@ -145,7 +168,7 @@ end
 function GC.Caps.GeneratedAt() return generatedAt end
 -- KeyPoll fires on floor < trigger, so "at or under the cap" is trigger = cap + 1.
 function GC.Caps.TriggerFor(itemID)
-  local cap = caps[itemID]
+  local cap = live(itemID)
   return cap and (cap.c + 1) or nil
 end
 
@@ -175,7 +198,7 @@ function GC.Caps.BookHits(book, isCommodity)
   for i = 1, #order do
     local itemID = order[i]
     if isCommodity(itemID) then
-      local cap = caps[itemID]
+      local cap = live(itemID)
       local booked = book[itemID]
       if cap and booked and booked.floor and booked.floor > cap.c then
         GC.Caps.Forget(itemID)

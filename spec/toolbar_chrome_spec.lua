@@ -542,14 +542,15 @@ describe("Auto toggle click: sell pause survives an off->on cycle while Sell is 
   -- tabs (Theme.BoardTab): the count sits on the tab's icon, and the name stays the name.
   it("carries the Items store's count on its tab, and no number when it is empty", function()
     local frame, GC = buildFrame()
-    assert.equal("ITEMS", frame.boardChips.items.label)
+    -- Retail names the board FLIPS; WoW: Forever keeps ITEMS (UI/SniperFrame_Camelot.lua).
+    assert.equal("FLIPS", frame.boardChips.items.label)
     assert.equal("COMMODITIES", frame.boardChips.commodities.label)
     assert.is_nil(frame.boardChips.items.countValue)
 
     GC.Sniper._realmDeals[900] = { itemID = 900 }
     GC.Sniper._realmDeals[901] = { itemID = 901 }
     GC.Sniper._PaintBoardChips()
-    assert.equal("ITEMS", frame.boardChips.items.label)
+    assert.equal("FLIPS", frame.boardChips.items.label)
     assert.equal(2, frame.boardChips.items.countValue)
 
     GC.Sniper._realmDeals[900] = nil

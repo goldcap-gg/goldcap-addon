@@ -147,6 +147,17 @@ function GC.DealMath.BoardAdmits(deal, cfg)
   return type(deal.estProfit) ~= "number" or deal.estProfit >= minimum
 end
 
+-- A followed group's row is a deal (owner, 2026-10-25: "DEALS is for deals"), so it is held to
+-- the player's Min profit per buy as any deal is (owner, 2026-12-06: GROUP rows at +1g to +8g on a
+-- 10g setting). On the whole buy, after the cut: buildCapDeal's estProfit, measured against the
+-- lower of the group's usual price and the market. A row with no yardstick (`mv` nil) has no
+-- profit to hold and stays, as does a pinned item; the player's own price (a cap not followed) is
+-- their rule and never held to it.
+function GC.DealMath.GroupRowAdmits(deal, cfg)
+  if not deal.capFollowed or deal.mv == nil then return true end
+  return GC.DealMath.BoardAdmits({ itemID = deal.itemID, estProfit = deal.estProfit }, cfg)
+end
+
 -- Whether discovery keeps a market row the live Check could still pass: at the best exit the
 -- Check could use, its buy reaches the Check's own profit floor, minimum profit and minimum return
 -- alike (GC.SniperDecision.ExitCanClear). The board showed rows from 10% under the market while

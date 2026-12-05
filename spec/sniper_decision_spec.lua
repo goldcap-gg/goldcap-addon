@@ -136,10 +136,11 @@ describe("SniperDecision", function()
     assert.equal("SAFE", evaluate(input).computedStatus)
   end)
 
-  it("avoids sell-through below 7000 bps and accepts its exact floor", function()
-    local low = validInput(); low.market.sellThroughBps = 6999
+  it("avoids sell-through below 6000 bps and accepts its exact floor", function()
+    local low = validInput(); low.market.sellThroughBps = 5999
     assert.equal("AVOID", evaluate(low).status)
-    assert.equal("SAFE", evaluate(validInput()).computedStatus)
+    local floor = validInput(); floor.market.sellThroughBps = 6000
+    assert.equal("SAFE", evaluate(floor).computedStatus)
   end)
 
   it("avoids confidence below 70 and accepts its exact floor", function()
@@ -643,12 +644,12 @@ describe("SniperDecision", function()
 
   it("never lets a fixed quantity exceed the computed demand cap", function()
     local input = validInput()
-    input.market.soldPerDay = 100
-    input.live.fixedQuantity = 2
-    input.live.levels = { { unitPrice = 1000000, quantity = 2 }, { unitPrice = 3000001, quantity = 1 } }
+    input.market.soldPerDay = 100 -- 2% of a day: 2 units
+    input.live.fixedQuantity = 3
+    input.live.levels = { { unitPrice = 1000000, quantity = 3 }, { unitPrice = 3000001, quantity = 1 } }
     local result = evaluate(input)
     assert.equal("AVOID", result.status)
-    assert.equal(2, result.quantity)
+    assert.equal(3, result.quantity)
     assertReason(result, "demand_limit")
     assert.equal("requote_broke_safety", result.reasons[#result.reasons])
   end)
@@ -738,7 +739,8 @@ describe("SniperDecision", function()
       assert.same({ "velocity_too_low" }, screen({ soldPerDay = 9 }))
       local noVelocity = screenable(); noVelocity.soldPerDay = nil
       assert.same({ "velocity_missing" }, GC.SniperDecision.PreScreen(noVelocity, config))
-      assert.same({ "sell_through_too_low" }, screen({ sellThroughBps = 6999 }))
+      assert.same({ "sell_through_too_low" }, screen({ sellThroughBps = 5999 }))
+      assert.same({}, screen({ sellThroughBps = 6000 }))
       assert.same({ "liquidity_confidence_low" }, screen({ liquidityConfidence = 69 }))
       assert.same({ "market_falling" }, screen({ trend24hPct = -30 }))
       assert.same({}, screen({ trend24hPct = -29 }))
@@ -795,12 +797,14 @@ describe("SniperDecision", function()
         { soldPerDay = soldPerDay, currentQty = currentQty, madBps = madBps }, config, 0)
     end
 
-    it("reproduces the measured engine-vs-list gap", function()
-      assert.equal(1, cap(500, 5000, 0))
-      assert.equal(3, cap(500, 500, 1000))
-      assert.equal(10, cap(2000, 4000, 500))
-      assert.equal(42, cap(5000, 5000, 250))
-      assert.equal(1, cap(200, 2000, 0))
+    -- Since 0.48.0 the share of a day's sales alone: the stock listed and the spread no longer
+    -- shrink it (DemandCap's comment has the measurement).
+    it("takes the share of a day's sales, whatever the stock listed or the spread", function()
+      assert.equal(10, cap(500, 5000, 0))
+      assert.equal(10, cap(500, 0, 1000))
+      assert.equal(40, cap(2000, 4000, 500))
+      assert.equal(100, cap(5000, 5000, 250))
+      assert.equal(4, cap(200, 2000, 0))
     end)
 
     it("buys up to 5% of a day's sales, and no more however the setting reads", function()
@@ -808,8 +812,8 @@ describe("SniperDecision", function()
         return GC.SniperDecision.DemandCap({ soldPerDay = 5000, currentQty = 5000, madBps = 250 },
           { maxDailyDemandShare = share, maxQuantity = 5000 }, 0)
       end
-      assert.equal(106, at(0.05))
-      assert.equal(106, at(0.5))
+      assert.equal(250, at(0.05))
+      assert.equal(250, at(0.5))
     end)
 
     it("floors at 1 rather than reaching zero", function()
@@ -836,16 +840,16 @@ describe("SniperDecision", function()
     end)
 
     it("agrees with Evaluate's own computed cap for the same inputs", function()
-      -- Same fixture as the "uses the two-percent demand share and the 200 hard cap" test
-      -- above: soldPerDay=100, a two-level book totalling visible=2, currentQty=0. Evaluate
-      -- selects quantity 1 there; DemandCap must return the identical number for the identical
-      -- market/config/visible -- it is the exact code Evaluate now calls internally.
+      -- soldPerDay=100 at the two-percent share: a cap of 2, under the 5 units the book offers
+      -- below its next ask, so the cap is what stops the buy. Evaluate selects 2; DemandCap must
+      -- return the identical number for the identical market/config/visible -- it is the exact
+      -- code Evaluate calls internally.
       local input = validInput(); input.market.soldPerDay = 100
-      input.live.levels = { { unitPrice = 1000000, quantity = 1 }, { unitPrice = 3000001, quantity = 1 } }
+      input.live.levels = { { unitPrice = 1000000, quantity = 5 }, { unitPrice = 3000001, quantity = 1 } }
       local viaEvaluate = evaluate(input)
       local viaDemandCap = GC.SniperDecision.DemandCap(
-        { soldPerDay = 100, currentQty = 0, madBps = 0 }, input.config, 2)
-      assert.equal(1, viaEvaluate.quantity)
+        { soldPerDay = 100, currentQty = 0, madBps = 0 }, input.config, 6)
+      assert.equal(2, viaEvaluate.quantity)
       assert.equal(viaDemandCap, viaEvaluate.quantity)
     end)
   end)

@@ -97,8 +97,8 @@ describe("the buy limit counts what is held", function()
     local market = { soldPerDay = 5000, currentQty = 5000, madBps = 250 }
 
     it("takes what is held off the cap, and nothing without it", function()
-      assert.equal(106, GC.SniperDecision.DemandCap(market, config, 0))
-      assert.equal(100, GC.SniperDecision.DemandCap(market, config, 0, 6))
+      assert.equal(200, GC.SniperDecision.DemandCap(market, config, 0))
+      assert.equal(194, GC.SniperDecision.DemandCap(market, config, 0, 6))
       assert.equal(0, GC.SniperDecision.DemandCap(market, config, 0, 500))
       assert.equal(0, GC.SniperDecision.DemandCap({ soldPerDay = 1 }, config, 0, 3))
     end)
@@ -139,15 +139,15 @@ describe("the buy limit counts what is held", function()
 
     it("offers what is left of the cap and says what is held", function()
       local plain = GC.FullScan.RowsFromBrowse({ browse(10) }, getValue, cfg)[1]
-      assert.same({ 106 }, { plain.count })
+      assert.same({ 200 }, { plain.count })
       assert.is_nil(plain.held)
       counts[10] = 6
       local row = GC.FullScan.RowsFromBrowse({ browse(10) }, getValue, cfg)[1]
-      assert.same({ 100, 6 }, { row.count, row.held })
+      assert.same({ 194, 6 }, { row.count, row.held })
     end)
 
     it("is no row once the holdings fill the cap", function()
-      counts[10] = 106
+      counts[10] = 200
       assert.same({}, GC.FullScan.RowsFromBrowse({ browse(10) }, getValue, cfg))
     end)
 

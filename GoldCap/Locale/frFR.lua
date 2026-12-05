@@ -316,6 +316,8 @@ GC.Locales.frFR = {
     "Niveau d'objet %d, sous le %d visé par ton prix",
   ["Items: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."] =
     "Items : équipement, mascottes et recettes évalués par rapport à la référence régionale de ton import. La vitesse de vente n'est jamais mesurée, donc ils ne passent jamais SÛR. L'achat, c'est à toi de décider, et GoldCap ne les vérifie que tant que ce tableau est ouvert.",
+  ["Flips: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."] =
+    "Flips : équipement, mascottes et recettes évalués par rapport à la référence régionale de ton import. La vitesse de vente n'est jamais mesurée, donc ils ne passent jamais SÛR. L'achat, c'est à toi de décider, et GoldCap ne les vérifie que tant que ce tableau est ouvert.",
   ["LISTED"] = "EN VENTE",
   ["Language"] = "Langue",
   ["Language changed. Type /reload to apply it everywhere."] =
@@ -1778,8 +1780,8 @@ GC.Locales.frFR = {
   ["GoldCap is checking prices here"] = "GoldCap vérifie les prix ici",
   ["The auction house shows GoldCap's searches in this list, so it changes on its own. To use the list yourself, search, pick a category or click the star. GoldCap then leaves it to you until you click AUTO or SCAN."] =
     "L'hôtel des ventes affiche les recherches de GoldCap dans cette liste, elle change donc toute seule. Pour t'en servir, fais une recherche, choisis une catégorie ou clique sur l'étoile. GoldCap te la laisse ensuite jusqu'à ce que tu cliques sur AUTO ou SCAN.",
-  ["On the Items board, Auto keeps checking the items this board watches, round after round. Switch to Commodities and it scans the commodity market again."] =
-    "Sur le tableau Objets, Auto vérifie les objets que ce tableau suit, tour après tour. Passe aux Marchandises et il scanne de nouveau le marché des marchandises.",
+  ["On this board, Auto keeps checking the items it watches, round after round. Switch to Commodities and it scans the commodity market again."] =
+    "Sur ce tableau, Auto vérifie les objets qu'il suit, tour après tour. Passe aux Marchandises et il scanne de nouveau le marché des marchandises.",
   ["Craft %d"] = "Fabriquer %d",
   ["Crafting"] = "Fabrication",
   ["Crafting %s now. Wait for it to finish."] = "Fabrication en cours : %s. Attends que ce soit fini.",

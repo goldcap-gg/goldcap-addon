@@ -266,6 +266,21 @@ describe("Forever Deals: an item's variant keys learnt by its name", function()
     assert.is_true(GC.Sniper._NamingBusy())
   end)
 
+  -- The second board is FLIPS in retail (owner, 2026-12-05) and stays ITEMS on Forever, where it
+  -- holds what sells under the item's own market.
+  it("names the second board FLIPS on retail and keeps ITEMS on Forever", function()
+    local retail = loadSniper(false)
+    local name, sub, tip = retail.Sniper._ItemsBoardWords()
+    assert.equal("FLIPS", name)
+    assert.equal("gear, pets, recipes", sub)
+    assert.truthy(tip:find("^Flips: "))
+    local forever = loadSniper(true)
+    name, sub, tip = forever.Sniper._ItemsBoardWords()
+    assert.equal("ITEMS", name)
+    assert.equal("gear, pets, recipes", sub)
+    assert.truthy(tip:find("^Items: "))
+  end)
+
   it("on retail searches the bare key at once, as before", function()
     local GC = loadSniper(false)
     check(GC, 2140)

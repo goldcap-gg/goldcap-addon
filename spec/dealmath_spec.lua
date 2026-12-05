@@ -312,6 +312,19 @@ describe("DealMath", function()
       assert.is_true(GC.DealMath.BoardAdmits({ itemID = 42, cap = 1000, estProfit = -5000 }, floor))
     end)
 
+    -- Owner 2026-12-06: GROUP rows at +1g to +8g on a 10g setting.
+    it("holds a followed group's row to the minimum, and nothing else a cap shows", function()
+      local tenGold = { minimumProfitCopper = 100000, watchPins = {} }
+      local group = { itemID = 42, cap = 1000, capFollowed = true, mv = 3000, estProfit = 12400 }
+      assert.is_false(GC.DealMath.GroupRowAdmits(group, tenGold))
+      group.estProfit = 100000
+      assert.is_true(GC.DealMath.GroupRowAdmits(group, tenGold))
+      assert.is_true(GC.DealMath.GroupRowAdmits({ itemID = 42, cap = 1000, capFollowed = true, estProfit = -5000 }, tenGold))
+      assert.is_true(GC.DealMath.GroupRowAdmits({ itemID = 42, cap = 1000, mv = 3000, estProfit = 100 }, tenGold))
+      assert.is_true(GC.DealMath.GroupRowAdmits({ itemID = 7, cap = 1000, capFollowed = true, mv = 3000, estProfit = 100 },
+        { minimumProfitCopper = 100000, watchPins = { 7 } }))
+    end)
+
     it("admits everything when no minimum is set", function()
       local d = GC.DealMath.Evaluate(live(300, 1), { mv = 10000, stressUnit = 591 }, cfg)
       assert.is_true(GC.DealMath.BoardAdmits(d, {}))

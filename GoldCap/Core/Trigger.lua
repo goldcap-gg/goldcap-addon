@@ -11,15 +11,13 @@ GC.Trigger = {}
 
 -- How many units the buy this trigger arms would take: the demand cap the board row and the live
 -- Check plan by (GC.SniperDecision.DemandCap), held to the units listed when the caller knows them
--- (`listedQty`, a browse row's totalQuantity, which also stands in for stock the value does not
--- carry, as Core/FullScan.lua's RowsFromBrowse has it). One unit for anything the cap does not
--- answer for: no measured sales, a realm item, a reference alone.
+-- (`listedQty`, a browse row's totalQuantity). One unit for anything the cap does not answer for:
+-- no measured sales, a realm item, a reference alone.
 local function plannedUnits(value, settings, listedQty)
   local decision = GC.SniperDecision
   if not (decision and decision.DemandCap and decision.MarketFromValue) then return 1 end
   local listed = type(listedQty) == "number" and listedQty >= 1 and listedQty or nil
   local market = decision.MarketFromValue(value)
-  market.currentQty = market.currentQty or listed
   local units = decision.DemandCap(market, settings, 0)
   if type(units) ~= "number" or units ~= units or units < 1 then return 1 end
   if listed and listed < units then units = math.floor(listed) end

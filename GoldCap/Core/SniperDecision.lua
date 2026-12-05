@@ -36,19 +36,39 @@ GC.SniperDecision.SPIKE_TREND_PCT = 30
 -- about a fifth of the buys that would have passed, for nothing.
 GC.SniperDecision.DUMP_TREND_PCT = 30
 
--- The most of an item's daily sales one buy may take, before the stock listed and the stress
--- discount shrink it further (DemandCap). 2% until 0.27.1. Measured on the week to 2026-11-09
--- against the lots that really sold at the exit price or more in the next 24 hours (the site's
--- scripts/analytics/sniper-exit-backtest.sql, 1,269 buys): 2% of a day's sales resold inside a day
--- in 78-83 buys of 100, 5% in 73-78, 10% in 67-71, and half the buys could have resold a quarter of
--- a day. A buy two and a half times the size gives up five of those hundred, and what does not
--- resell inside the day is still stock bought under the exit.
+-- The most of an item's daily sales one buy may take (DemandCap). 2% until 0.27.1. Measured on the
+-- week to 2026-11-09 against the lots that really sold at the exit price or more in the next 24
+-- hours (the site's scripts/analytics/sniper-exit-backtest.sql, 1,269 buys): 2% of a day's sales
+-- resold inside a day in 78-83 buys of 100, 5% in 73-78, 10% in 67-71, and half the buys could
+-- have resold a quarter of a day. A buy two and a half times the size gives up five of those
+-- hundred, and what does not resell inside the day is still stock bought under the exit.
+-- The stock listed and the stress discount shrank it further until 0.48.0. Kept at 5% then: on
+-- the real order book (DemandCap's comment), 10% of a day added nothing on EU's walls and 9% on
+-- US's. A day's sales were read there as the last 24 hours, where DemandCap reads the typical day.
 GC.SniperDecision.MAX_DAILY_DEMAND_SHARE = 0.05
 
 -- The fewest units a day an item must sell to be bought for resale. 10, where it was 3: over the
 -- same three weeks an item selling 3-9 a day reached its exit within a day 36-44% of the time,
 -- one selling 10-49 a day 89-92%.
 GC.SniperDecision.MIN_SOLD_PER_DAY = 10
+
+-- The least share of an item's listings that must have sold (of those that sold or expired over the
+-- last day, the site's sellThroughBps) for it to be bought for resale. 60%, where it was 70%. The
+-- site's exit backtest (scripts/analytics/sniper-exit-backtest.sql's resale rule) on retail, the week
+-- to 2026-12-04, one cheap lot over an untouched floor, every other gate as here:
+--   under 50%: 1,983 buys, 82% resold at the exit, 13% lost, median return 26%, worst tenth -5%
+--   50-60%:      546 buys, 88%, 10%, 24%, worst tenth +10%; 2% of a day resold at the exit in 67
+--   60-70%:      524 buys, 94%,  4%, 29%, +12%; 2% of a day in 76
+--   70-85%:      662 buys, 96%,  3%, 30%, +12%; 2% of a day in 80
+-- and the week to 2026-11-27, the same way:
+--   50-60%:      535 buys, 91%,  5%, 31%, +12%
+--   60-70%:      501 buys, 91%,  6%, 27%, +11%
+--   70-85%:      737 buys, 96%,  2%, 30%, +12%
+-- Items at 60-70% paid as those over 70% did in both weeks, a few more of their buys lost a little,
+-- and the worst tenth stayed well over cost. 50-60% lost one buy in ten in one of the two weeks, so
+-- the bar stops at 60. It had cost deals as the market slowed: of the items DEALS had bought, the share of days at 70% or more
+-- fell from about 68% in August to 47% in December (liquidity_snapshots).
+GC.SniperDecision.MIN_SELL_THROUGH_BPS = 6000
 
 -- The most units one purchase may hold, whatever settings.sniper.maxQuantity says -- the bound
 -- the settings panel's field, discovery's flip size and Evaluate's own config all clamp to.
@@ -309,10 +329,20 @@ end
 -- Evaluate for exactly this reason. FullScan.RowsFromBrowse calls this too, at discovery time,
 -- so the deals list can never advertise a quantity larger than a live Check could approve.
 --
--- `visible` is the live order book's summed quantity (Evaluate's own preflightLevels total).
--- Discovery has no live book, so it calls this with visible = 0 and stands its own stock
--- estimate in `market.currentQty` instead -- see RowsFromBrowse's comment for why that is the
--- one place discovery and the live decision are allowed to disagree.
+-- The cap is a share of a day's sales, and nothing more: the stock listed and the stress
+-- discount no longer shrink it (0.48.0). Both did, on top of the share, and left a buy at about a
+-- third of the units a dip had under its buy line. The order book, the exit and the wall release
+-- in Evaluate already decide how many of those units pay; the cap only bounds them by the pace
+-- of the market. Measured on the real order book (wow-auction's commodity_listings, retail, five
+-- days to 2026-12-05, EU and US apart, every other gate as here), on the walls the addon lets
+-- through: the total made rose by 31% (EU) and 46% (US), the median buy a board at 10g showed
+-- from 32g to 47g (EU) and 41g to 62g (US), the share of buys that lost stayed at 9-10% and
+-- 5-6%, and buys clearing 10g rose by a fifth. A lone cheap lot gained 15-29%. A larger share
+-- than 5% added little there (none in EU, 9% in US): see MAX_DAILY_DEMAND_SHARE.
+--
+-- `visible` is the live order book's summed quantity (Evaluate's own preflightLevels total);
+-- discovery, with no live book, passes 0. Only a missing book refuses: the cap no longer
+-- depends on how much is listed.
 -- The two config fields are clamped to the SAME bounds normalizeConfig applies, and clamped
 -- here rather than trusted, because the two callers arrive with differently-trusted tables:
 -- Evaluate has already run its input through normalizeConfig (so this is a no-op for it --
@@ -343,12 +373,7 @@ function GC.SniperDecision.DemandCap(market, config, visible, held)
   if not (isFinite(perDay) and perDay >= GC.SniperDecision.MIN_SOLD_PER_DAY and visible) then return 0 end
   local demandShare = clamp(config.maxDailyDemandShare, 0, GC.SniperDecision.MAX_DAILY_DEMAND_SHARE)
   local maxQuantity = clamp(config.maxQuantity, 1, GC.SniperDecision.MAX_QUANTITY_CEILING)
-  local mad = market.madBps or 0
-  local stressDiscount = clamp(0.10 + 2 * mad / 10000, 0.10, 0.30)
-  local stock = math.max(market.currentQty or 0, visible)
-  local supplyFactor = perDay / (perDay + stock)
-  local demandCap = math.max(1, math.floor(perDay * demandShare
-    * supplyFactor * (1 - stressDiscount)))
+  local demandCap = math.max(1, math.floor(perDay * demandShare))
   local cap = math.min(demandCap, maxQuantity)
   if held ~= nil and GC.Holdings then return GC.Holdings.Limit(cap, held) end
   return cap
@@ -564,7 +589,7 @@ local function evaluate(input, probing)
   elseif market.soldPerDay < GC.SniperDecision.MIN_SOLD_PER_DAY then
     add("velocity_too_low", 2)
   end
-  if market.sellThroughBps == nil or market.sellThroughBps < 7000 then
+  if market.sellThroughBps == nil or market.sellThroughBps < GC.SniperDecision.MIN_SELL_THROUGH_BPS then
     add("sell_through_too_low", 2)
   end
   if market.liquidityConfidence == nil or market.liquidityConfidence < 70 then
@@ -1356,7 +1381,7 @@ end
 -- spent a click discovering it.
 --
 -- Deliberately mirrors Evaluate's own thresholds and reason names by living in this file --
--- a second copy of "70% sell-through" somewhere else would drift the day one of them moves.
+-- a second copy of the sell-through bar somewhere else would drift the day one of them moves.
 --
 -- Only HARD (severity 2) gates are screened. Staleness and an estimated market value also
 -- block SAFE, but they apply to every row at once and clear on the next sync, so screening on
@@ -1377,7 +1402,9 @@ function GC.SniperDecision.PreScreen(market, config)
       and market.soldPerDay >= GC.SniperDecision.MIN_SOLD_PER_DAY then
     add("demand_limit")
   end
-  if market.sellThroughBps == nil or market.sellThroughBps < 7000 then add("sell_through_too_low") end
+  if market.sellThroughBps == nil or market.sellThroughBps < GC.SniperDecision.MIN_SELL_THROUGH_BPS then
+    add("sell_through_too_low")
+  end
   if market.liquidityConfidence == nil or market.liquidityConfidence < 70 then add("liquidity_confidence_low") end
   -- Clamped here rather than trusted, for the same reason DemandCap above clamps its own two
   -- fields: this one is handed GC.db.settings.sniper raw, while Evaluate's copy has already

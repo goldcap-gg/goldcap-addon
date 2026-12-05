@@ -118,6 +118,32 @@ describe("Caps.Adopt", function()
     assert.equal(474, GC.Caps.DealLimit(800, nil, 500))
   end)
 
+  -- Owner 2026-12-06: Mana Thistle Leaf, nothing sold in a week and two lots asking 1,989g, came
+  -- up as GROUP +12,505g on 9 units at 500g.
+  it("holds a followed group's commodity to the sales a resale needs, and nothing else", function()
+    helper.loadModule("Core/DealMath.lua", GC)
+    helper.loadModule("Core/SniperDecision.lua", GC)
+    local values = {
+      [5] = { kind = "region_commodity", mv = 19890000, sold = 0, typical = 0 },
+      [6] = { kind = "region_commodity", mv = 1000, sold = 40, typical = 25 },
+      [7] = { kind = "region_commodity", mv = 1000, sold = 0 },
+      [8] = { kind = "realm_item", mv = 1000 },
+    }
+    GC.Data = { GetItemValue = function(itemID) return values[itemID] end }
+    _G.GoldCap_AppRuns = { v = 3, generatedAt = 1, runs = {}, groups = { "Herbs" },
+      caps = { { i = 5, c = 5000000, g = 1, k = true, u = 19890000 }, { i = 6, c = 800, g = 1, k = true, u = 1000 },
+        { i = 7, c = 800, g = 1 }, { i = 8, c = 800, g = 1, k = true, u = 1000 } } }
+    GC.Caps.Adopt()
+    assert.is_nil(GC.Caps.For(5))
+    assert.is_nil(GC.Caps.TriggerFor(5))
+    assert.same({}, GC.Caps.BookHits({ [5] = { floor = 5000000 } }, function() return true end))
+    assert.truthy(GC.Caps.For(6))
+    assert.truthy(GC.Caps.For(7)) -- the player's own price is theirs
+    assert.truthy(GC.Caps.For(8)) -- a realm item's sales are not the region's
+    values[5].typical = 12 -- it sells again, and its row comes back
+    assert.truthy(GC.Caps.For(5))
+  end)
+
   it("Adopt holds a followed cap to the market the addon knows, and an alert cap to nothing", function()
     helper.loadModule("Core/DealMath.lua", GC)
     GC.Data = { GetItemValue = function(itemID) return ({ [5] = { mv = 700 }, [7] = { mv = 100 } })[itemID] end }

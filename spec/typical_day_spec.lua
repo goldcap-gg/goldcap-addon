@@ -129,15 +129,15 @@ describe("a commodity's typical day of sales", function()
     end
 
     it("sizes from the typical day on a spike day, not from the spike", function()
-      assert.equal(1821, cap(43280, nil))
-      assert.equal(9, cap(43280, 900))
+      assert.equal(2164, cap(43280, nil))
+      assert.equal(45, cap(43280, 900))
     end)
 
     it("sizes from the typical day on a quiet day, where today alone buys next to nothing", function()
-      assert.equal(1, cap(75, nil))
-      assert.equal(9, cap(75, 900))
+      assert.equal(3, cap(75, nil))
+      assert.equal(45, cap(75, 900))
       assert.equal(0, cap(5, nil))
-      assert.equal(9, cap(5, 900))
+      assert.equal(45, cap(5, 900))
     end)
 
     it("reads a typical day of 0 as one, and today's figure where there is none", function()

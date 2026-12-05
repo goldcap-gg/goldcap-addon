@@ -79,12 +79,12 @@ describe("DealMath.ExitAdmits", function()
         end
       end
     end
-    -- 2880 cases; the old rule showed a row in 1472 of them, the Check passes 504 (each one still
-    -- shown), and 528 of the rows shown are now left off, every one of them a row the Check refuses.
+    -- 2880 cases; the old rule showed a row in 1512 of them, the Check passes 504 (each one still
+    -- shown), and 554 of the rows shown are now left off, every one of them a row the Check refuses.
     assert.equal(2880, cases)
     assert.equal(504, passed)
-    assert.equal(1472, shown)
-    assert.equal(528, removed)
+    assert.equal(1512, shown)
+    assert.equal(554, removed)
   end)
 
   it("drops the row of the measured shape: 10% off a market whose stress exit is 95% of it", function()

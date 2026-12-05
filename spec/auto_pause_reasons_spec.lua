@@ -220,7 +220,7 @@ describe("Auto says why it is not scanning", function()
       assert.equal("AUTO · SCANNING", text)
       assert.is_false(held)
       assert.is_true(working)
-      assert.same({ GC.L["On the Items board, Auto keeps checking the items this board watches, round after round. Switch to Commodities and it scans the commodity market again."] },
+      assert.same({ GC.L["On this board, Auto keeps checking the items it watches, round after round. Switch to Commodities and it scans the commodity market again."] },
         GC.Sniper._AutoHelp())
     end)
 
