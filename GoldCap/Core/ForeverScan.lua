@@ -136,6 +136,10 @@ function GC.ForeverScan.New(driver)
   -- zone answered alone and the question is asked again before anything of the visit is kept
   -- (settle).
   local neutral, unsettled = false, false
+  -- Said at an open, once a session: the visit's first Blackwater house is named in chat without
+  -- SCAN being pressed, since an open there scans nothing and was silent (owner at Quickcoin,
+  -- 2026-12-05: "nothing was written").
+  local toldAtOpen = false
   local acc, total, readIndex
   -- The dump this scanner last read: its row count and when. The client can fire
   -- REPLICATE_ITEM_LIST_UPDATE again for a dump already read (another addon's request inside the
@@ -760,6 +764,10 @@ function GC.ForeverScan.New(driver)
     -- inside AUCTION_HOUSE_SHOW is not known yet. No deposit means the zone answered alone.
     local answer = ask()
     note("opened", neutral and "neutral" or "faction", answer)
+    if neutral and not toldAtOpen then
+      toldAtOpen = true
+      driver.notify("neutral")
+    end
     return self:Request("auto")
   end
 

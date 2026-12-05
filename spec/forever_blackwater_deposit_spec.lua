@@ -156,11 +156,28 @@ describe("Blackwater by its deposit", function()
       assert.is_true(GC.ForeverScan.Neutral())
     end)
 
-    it("scans nothing at Quickcoin, and says why when SCAN is pressed", function()
+    it("scans nothing at Quickcoin, says so at the open, and again when SCAN is pressed", function()
       deposits = { 650 }
       assert.equal("neutral", GC.ForeverScan.OnAuctionHouseShow())
       assert.is_nil(db.foreverScan.requestedAt)
+      assert.equal(1, told())
       assert.equal("neutral", GC.ForeverScan.Request("button"))
+      assert.equal(2, told())
+    end)
+
+    it("names Blackwater at the open once a session, and never at a faction house", function()
+      deposits = { 130 }
+      GC.ForeverScan.OnAuctionHouseShow()
+      GC.ForeverScan.OnAuctionHouseClosed()
+      assert.equal(0, told())
+      deposits = { 650 }
+      GC.ForeverScan.OnAuctionHouseShow()
+      GC.ForeverScan.OnAuctionHouseClosed()
+      GC.ForeverScan.OnAuctionHouseShow()
+      GC.ForeverScan.OnAuctionHouseClosed()
+      assert.equal(1, told())
+      map, deposits = 1434, { 130 }     -- Booty Bay, by its zone: already said this session
+      GC.ForeverScan.OnAuctionHouseShow()
       assert.equal(1, told())
     end)
 
