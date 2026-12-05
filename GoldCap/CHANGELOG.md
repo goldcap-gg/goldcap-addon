@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.46.0 (unreleased)
+## 0.46.0 (2026-12-05)
 
 - WoW: Forever: GoldCap recognises the neutral Blackwater auction house at any auctioneer, not only
   in Booty Bay, Gadgetzan and Everlook, and says so in chat the first time you open it. It does not
