@@ -1029,8 +1029,11 @@ GC.Locales.itIT = {
   ["Waiting while you post, buy or browse on the auction house's own panes. It starts as soon as you stop."] =
     "Aspetta mentre metti all'asta, compri o sfogli nei pannelli della casa d'aste. Parte appena smetti.",
   ["AUTO · WAITING: YOUR AH SEARCH"] = "AUTO · ATTESA: LA TUA RICERCA ALL'ASTA",
+  ["AUTO · WAITING: ANOTHER ADDON"] = "AUTO · ATTESA: UN ALTRO ADDON",
   ["Waiting so that a scan does not replace the results of your own search on the auction house's Buy list. Click AUTO or SCAN and it carries on."] =
     "Attende perché una scansione non sostituisca i risultati della tua ricerca nell'elenco d'acquisto della casa d'aste. Clicca AUTO o SCANSIONA e riprende.",
+  ["Waiting while another addon searches the auction house, such as Auctionator's scan, so as not to break its search. Auto carries on by itself a few seconds after it ends."] =
+    "Attende mentre un altro addon cerca nella casa d'aste, come la scansione di Auctionator, per non interrompere la sua ricerca. Auto riprende da solo pochi secondi dopo la fine.",
   ["Market %s · unverified until a live Check"] =
     "Mercato %s · non verificato fino a un controllo dal vivo",
   ["whole-market data: %d commodities, %d with sale facts, %d realm items (%s old, %d KB)"] =

@@ -1031,8 +1031,11 @@ GC.Locales.deDE = {
   ["Waiting while you post, buy or browse on the auction house's own panes. It starts as soon as you stop."] =
     "Wartet, während du in den Fenstern des Auktionshauses einstellst, kaufst oder stöberst. Startet, sobald du aufhörst.",
   ["AUTO · WAITING: YOUR AH SEARCH"] = "AUTO · WARTET: DEINE SUCHE IM AH",
+  ["AUTO · WAITING: ANOTHER ADDON"] = "AUTO · WARTET: ANDERES ADDON",
   ["Waiting so that a scan does not replace the results of your own search on the auction house's Buy list. Click AUTO or SCAN and it carries on."] =
     "Wartet, damit ein Scan die Ergebnisse deiner eigenen Suche in der Kaufliste des Auktionshauses nicht ersetzt. Klick auf AUTO oder SCAN, dann läuft es weiter.",
+  ["Waiting while another addon searches the auction house, such as Auctionator's scan, so as not to break its search. Auto carries on by itself a few seconds after it ends."] =
+    "Wartet, während ein anderes Addon das Auktionshaus durchsucht, etwa der Scan von Auctionator, damit dessen Suche nicht abbricht. Auto läuft ein paar Sekunden nach dem Ende von selbst weiter.",
   ["Market %s · unverified until a live Check"] = "Markt %s · ungeprüft bis zu einer Live-Prüfung",
   ["whole-market data: %d commodities, %d with sale facts, %d realm items (%s old, %d KB)"] =
     "Marktdaten der Region: %d Handelswaren, %d mit Verkaufsdaten, %d Realm-Gegenstände (%s alt, %d KB)",

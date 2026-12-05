@@ -5130,9 +5130,10 @@ autoScan = GC.AutoScan.New({}, {
       GC.Sniper._autoHeld = "busy"
       return false
     end
-    -- ...or reading their own search on Blizzard's Buy pane, which a pass page replaces.
+    -- ...or reading their own search on Blizzard's Buy pane, which a pass page replaces; or another
+    -- addon's search is at work on the list, and a pass page would break it.
     if GC.Sniper._BrowseOwned and GC.Sniper._BrowseOwned() then
-      GC.Sniper._autoHeld = "browse"
+      GC.Sniper._autoHeld = GC.Sniper._BrowseHeldBy() == "other" and "other" or "browse"
       return false
     end
     -- A keys batch is out: its answer is the next browse event, and a page sent now would be
@@ -5226,6 +5227,8 @@ local AUTO_PAUSE_LABEL = {
     "Waiting while you post, buy or browse on the auction house's own panes. It starts as soon as you stop." },
   browse = { "AUTO · WAITING: YOUR AH SEARCH",
     "Waiting so that a scan does not replace the results of your own search on the auction house's Buy list. Click AUTO or SCAN and it carries on." },
+  other = { "AUTO · WAITING: ANOTHER ADDON",
+    "Waiting while another addon searches the auction house, such as Auctionator's scan, so as not to break its search. Auto carries on by itself a few seconds after it ends." },
 }
 -- Display priority when more than one pause reason is set at once (e.g. a buy dialog opened
 -- while the player's own search was already live) -- "buying" wins because it's the most
@@ -5247,7 +5250,9 @@ local function itemsBoardHold(reasons)
   for _, reason in ipairs(AUTO_PAUSE_ORDER) do
     if reasons[reason] then return nil end
   end
-  if GC.Sniper._BrowseOwned and GC.Sniper._BrowseOwned() then return "browse" end
+  if GC.Sniper._BrowseOwned and GC.Sniper._BrowseOwned() then
+    return GC.Sniper._BrowseHeldBy() == "other" and "other" or "browse"
+  end
   local tab = GC.AuctionHouseTab
   if tab and tab.PlayerIsBusy and tab.PlayerIsBusy() then return "busy" end
   return "items"
@@ -5495,15 +5500,17 @@ end
 -- Auto off: the Buy list goes back to GoldCap, as SCAN gives it back, and the search box keeps
 -- what the player typed. Before, that click switched Auto off, a second one back on behind the
 -- same search, and the owner found no way to start it again short of closing the auction house
--- (2026-10-26). Returns whether the click was that.
+-- (2026-10-26). Returns whether the click was that. So does a click while it reads AUTO · WAITING:
+-- ANOTHER ADDON: the player would rather scan now than wait out that addon's search.
 function GC.Sniper._CarryOnPastPlayerSearch()
   local state = autoScan:State()
-  local waits
+  local held
   if state == "PAUSED" then
-    waits = itemsBoardHold(autoScan:PauseReasons()) == "browse"
-  else
-    waits = (state == "WAITING" or state == "IDLE") and GC.Sniper._autoHeld == "browse"
+    held = itemsBoardHold(autoScan:PauseReasons())
+  elseif state == "WAITING" or state == "IDLE" then
+    held = GC.Sniper._autoHeld
   end
+  local waits = held == "browse" or held == "other"
   if not waits then return false end
   local tab = GC.AuctionHouseTab
   if tab and tab.ReleaseBrowseList then tab.ReleaseBrowseList() end
@@ -9020,15 +9027,23 @@ function GC.Sniper._DeferTurn()
 end
 
 -- Final review S1 (b): whether Blizzard's Buy pane is showing results of the player's own search
--- (UI/AuctionHouseTab.lua's PlayerOwnsBrowseList). Asked by everything that writes the browse
--- buffer -- every keys batch, the book pass, Auto's next pass -- beside PlayerIsBusy, and by
--- nothing else. Fails open.
-function GC.Sniper._BrowseOwned()
+-- (UI/AuctionHouseTab.lua's PlayerOwnsBrowseList), or another addon's search is at work on the list
+-- (AnotherAddonOwnsBrowseList). Asked by everything that writes the browse buffer -- every keys
+-- batch, the book pass, Auto's next pass -- beside PlayerIsBusy, and by nothing else. Fails open.
+-- Whose it is, for the Auto chip: "browse" for the player's own, "other" for another addon's, nil.
+function GC.Sniper._BrowseHeldBy()
   -- The player's own search in the BUY tab (UI/BuySearch.lua): from the moment it may go until its
   -- answer has landed, or its late answer stopped being owed.
-  if GC.BuySearch and GC.BuySearch.OwnsBrowse() then return true end
+  if GC.BuySearch and GC.BuySearch.OwnsBrowse() then return "browse" end
   local tab = GC.AuctionHouseTab
-  return (tab and tab.PlayerOwnsBrowseList and tab.PlayerOwnsBrowseList()) and true or false
+  if not tab then return nil end
+  if tab.PlayerOwnsBrowseList and tab.PlayerOwnsBrowseList() then return "browse" end
+  if tab.AnotherAddonOwnsBrowseList and tab.AnotherAddonOwnsBrowseList() then return "other" end
+  return nil
+end
+
+function GC.Sniper._BrowseOwned()
+  return GC.Sniper._BrowseHeldBy() ~= nil
 end
 
 -- The player's own browse query just went out (UI/AuctionHouseTab.lua's hooks). A keys batch still
@@ -15439,6 +15454,7 @@ function GC.Sniper.DebugBoard()
   -- batch already out.
   local tab = GC.AuctionHouseTab or {}
   local paused = GC.Sniper._CapPollPause()
+    or (GC.Sniper._BrowseHeldBy() == "other" and "another addon's search on the auction house")
     or (GC.Sniper._BrowseOwned() and "player's own search on Blizzard's Buy tab")
     or (tab.PlayerIsBusy and tab.PlayerIsBusy() and "player busy on the auction house")
     or (GC.Sniper._KeysOutstanding() and "a keys batch is out")
@@ -15475,11 +15491,12 @@ function GC.Sniper.DebugBoard()
   end
   local reasons = {}
   for r in pairs(autoScan:PauseReasons()) do reasons[#reasons + 1] = r end
-  GC.Print(("auto: state=%s reasons=[%s] pendingStart=%s busy: posting=%s buying=%s otherTab=%s searching=%s browsing=%s ownSearchShown=%s"):format(
+  GC.Print(("auto: state=%s reasons=[%s] pendingStart=%s busy: posting=%s buying=%s otherTab=%s searching=%s browsing=%s ownSearchShown=%s otherAddonSearch=%s"):format(
     autoScan:State(), table.concat(reasons, ","), s(pass:PendingStart()),
     s(tab.PlayerIsPosting and tab.PlayerIsPosting()), s(tab.PlayerIsBuying and tab.PlayerIsBuying()),
     s(tab.PlayerIsUsingAnotherTab and tab.PlayerIsUsingAnotherTab()), s(tab.PlayerIsSearching and tab.PlayerIsSearching()),
-    s(tab.PlayerIsBrowsing and tab.PlayerIsBrowsing()), s(GC.Sniper._BrowseOwned())))
+    s(tab.PlayerIsBrowsing and tab.PlayerIsBrowsing()), s(GC.Sniper._BrowseHeldBy() == "browse"),
+    s(GC.Sniper._BrowseHeldBy() == "other")))
   if GC.Util and GC.Util.TraceDump then
     local t = GC.Util.throttleStats
     GC.Print(("throttle events: queued=%d dropped=%d ready=%d forcedSends=%d"):format(t.queued, t.dropped, t.ready, t.forced))

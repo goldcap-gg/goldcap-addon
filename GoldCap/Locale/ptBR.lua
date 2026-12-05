@@ -1025,8 +1025,11 @@ GC.Locales.ptBR = {
   ["Waiting while you post, buy or browse on the auction house's own panes. It starts as soon as you stop."] =
     "Espera enquanto você anuncia, compra ou navega nos painéis da casa de leilões. Começa assim que você parar.",
   ["AUTO · WAITING: YOUR AH SEARCH"] = "AUTO · ESPERA: SUA BUSCA NO LEILÃO",
+  ["AUTO · WAITING: ANOTHER ADDON"] = "AUTO · ESPERA: OUTRO ADDON",
   ["Waiting so that a scan does not replace the results of your own search on the auction house's Buy list. Click AUTO or SCAN and it carries on."] =
     "Espera para que uma varredura não substitua os resultados da sua própria busca na lista de compra da casa de leilões. Clique em AUTO ou VARRER e ele continua.",
+  ["Waiting while another addon searches the auction house, such as Auctionator's scan, so as not to break its search. Auto carries on by itself a few seconds after it ends."] =
+    "Espera enquanto outro addon pesquisa a casa de leilões, como a varredura do Auctionator, para não interromper a busca dele. O Auto continua sozinho alguns segundos depois que ela termina.",
   ["Market %s · unverified until a live Check"] =
     "Mercado %s · não verificado até uma checagem ao vivo",
   ["whole-market data: %d commodities, %d with sale facts, %d realm items (%s old, %d KB)"] =

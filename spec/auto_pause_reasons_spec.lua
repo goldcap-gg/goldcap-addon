@@ -151,6 +151,56 @@ describe("Auto says why it is not scanning", function()
     assert.equal("AUTO · WAITING: YOUR AH SEARCH", autoButtonText(autoScan:State(), autoScan:PauseReasons()))
   end)
 
+  -- Discord, 2026-12-03: Auctionator's autoscan read as the player's search, and Auto stood behind
+  -- it until a click, long after the scan was over (UI/AuctionHouseTab.lua's
+  -- AnotherAddonOwnsBrowseList). Another addon's search is named as such, and Auto carries on by
+  -- itself once it is over.
+  describe("while another addon searches the auction house", function()
+    local GC, feedAuto, autoScan, autoButtonText, other, released
+    before_each(function()
+      GC, feedAuto, autoScan, autoButtonText = loadSniper()
+      other, released = true, 0
+      GC.AuctionHouseTab = {
+        PlayerIsBusy = function() return false end,
+        PlayerOwnsBrowseList = function() return false end,
+        AnotherAddonOwnsBrowseList = function() return other end,
+        ReleaseBrowseList = function() released = released + 1; other = false end,
+      }
+      feedAuto("toggleOn")
+    end)
+
+    it("names it on the button and says it carries on by itself", function()
+      autoScan:Tick(101)
+      assert.equal("WAITING", autoScan:State())
+      assert.equal("other", GC.Sniper._autoHeld)
+      assert.equal("AUTO · WAITING: ANOTHER ADDON", autoButtonText(autoScan:State(), autoScan:PauseReasons()))
+      assert.equal(GC.L["Waiting while another addon searches the auction house, such as Auctionator's scan, so as not to break its search. Auto carries on by itself a few seconds after it ends."],
+        GC.Sniper._AutoHelp()[1])
+
+      other = false
+      autoScan:Tick(200)
+      assert.is_nil(GC.Sniper._autoHeld)
+    end)
+
+    it("names it on the Items board too", function()
+      feedAuto("pause:items")
+      assert.equal("AUTO · WAITING: ANOTHER ADDON", (autoButtonText(autoScan:State(), autoScan:PauseReasons())))
+    end)
+
+    it("names the player's own search first when both are on the list", function()
+      GC.AuctionHouseTab.PlayerOwnsBrowseList = function() return true end
+      autoScan:Tick(101)
+      assert.equal("browse", GC.Sniper._autoHeld)
+    end)
+
+    it("carries on at a click on AUTO, as it does past the player's own search", function()
+      autoScan:Tick(101)
+      assert.is_true(GC.Sniper._CarryOnPastPlayerSearch())
+      assert.equal(1, released)
+      assert.is_not.equal("OFF", autoScan:State())
+    end)
+  end)
+
   -- Owner 2026-10-26: "AUTO · PAUSED: ITEMS BOARD" in amber while the Items board kept searching,
   -- and the Buy list beside it changed every few seconds. On that board Auto's pass stands aside
   -- and the board's own poll does the asking, so the chip says Auto is at work, or what holds the
