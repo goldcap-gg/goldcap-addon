@@ -680,7 +680,10 @@ describe("locale layer", function()
       -- The hover's card.
       "Replaces %s",
       "Empty slot",
-      "Hold Shift for the full tooltips",
+      "Best set",
+      "Click the row for other choices",
+      "Shift: full tooltips",
+      "%d more",
       -- A slot's other choices under its row.
       "Show all %d",
       "Your choice for this slot.",

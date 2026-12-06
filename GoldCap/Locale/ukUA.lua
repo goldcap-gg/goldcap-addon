@@ -2519,7 +2519,10 @@ GC.Locales.ukUA = {
   -- HERO's card for a hovered piece.
   ["Replaces %s"] = "Замінює %s",
   ["Empty slot"] = "Порожній слот",
-  ["Hold Shift for the full tooltips"] = "Утримуйте Shift: повні підказки",
+  ["Best set"] = "Найкращий набір",
+  ["Click the row for other choices"] = "Клацніть рядок: інші варіанти",
+  ["Shift: full tooltips"] = "Shift: повні підказки",
+  ["%d more"] = "ще %d",
   -- HERO: a slot's other choices under its row.
   ["Show all %d"] = "Показати всі (%d)",
   ["Your choice for this slot."] = "Ваш вибір для цього слота.",

@@ -62,9 +62,9 @@ local HD = {
   -- columns and panels.
   NARROW = 560,
   TYPE_S = 0.4, -- a typed weight weighs again once the typing stops this long
-  -- The hover's card: at most this many characters a line, about a row's name column wide at the
-  -- least window (640) and the default (720); its gap from the window.
-  CARD_CHARS = 34, TIP_GAP = 8,
+  -- The hover's card: its width at the window's scale, padding, the piece's icon and what is worn's,
+  -- the gap between its parts; its gap from the window.
+  CARD_W = 300, CARD_PAD = 12, CARD_ICON = 32, CARD_SMALL = 18, CARD_GAP = 8, TIP_GAP = 8,
   -- The service's answers are painted at most this often (seconds); the player's own clicks at once.
   PACE_S = 1,
 }
@@ -366,23 +366,23 @@ function Hero.IsShown() return shown() end
 
 -- Tooltips -------------------------------------------------------------------------------------
 --
--- A piece under the cursor (a row, its slot in the strip, a choice under an opened row) shows one
--- small card of GoldCap's own beside the window: the piece, what it replaces, what it changes,
--- what it adds and costs, and why it is there (cardLines). Holding Shift swaps the card for the
--- whole pair: the piece's own item tooltip and what is worn in its slot beside it (fillPair), and
--- letting go brings the card back, on MODIFIER_STATE_CHANGED while the hover lasts. The three are
--- GoldCap's own tooltips made from GameTooltipTemplate, which, unlike GameTooltip, does not carry
--- supportsItemComparison: the game never compares them (TooltipDataRules.FinalizeItemTooltip), so
--- neither Shift nor the alwaysCompareItems setting opens its comparison over the list (owner's
--- screenshot, 06.12). None is one of UI/Tooltip.lua's carriers: no price lines of GoldCap's on
--- them. The card is written line by line only, so nothing but its own lines is on it. Each is
--- drawn once a hover and placed once (placeHover); only the client's item data arriving fills
--- one in again, in place. GameTooltip keeps the text tips (a reason, Equip in a fight).
+-- A piece under the cursor (a row, its slot in the strip, a choice under an opened row) shows a
+-- card of GoldCap's own beside the window, a frame in the window's look (paintCard, below): the
+-- piece, what it adds and costs, what it replaces, each stat it changes and why it is there.
+-- Holding Shift swaps it for the whole pair: the piece's own item tooltip and what is worn in its
+-- slot beside it (fillPair), and letting go brings the card back, on MODIFIER_STATE_CHANGED while
+-- the hover lasts. The pair are GoldCap's own tooltips made from GameTooltipTemplate, which, unlike
+-- GameTooltip, does not carry supportsItemComparison: the game never compares them
+-- (TooltipDataRules.FinalizeItemTooltip), so neither Shift nor the alwaysCompareItems setting
+-- opens its comparison over the list (owner's screenshot, 06.12); neither is one of UI/Tooltip.lua's
+-- carriers. Each is drawn once a hover and placed once (placeHover); only the client's item data
+-- arriving fills one in again, in place. GameTooltip keeps the text tips (a reason, Equip in a fight).
 
 -- What is under the cursor: { owner, row, full (the pair is up), waits (item ids the card waits
 -- on) }, or nil.
 local function hideHover()
-  for _, key in ipairs({ "cardTip", "itemTip", "wornTip" }) do
+  if view.card then view.card.frame:Hide() end
+  for _, key in ipairs({ "itemTip", "wornTip" }) do
     if view[key] then view[key]:Hide() end
   end
   view.hover = nil
@@ -458,90 +458,311 @@ local function textTip(owner, text, title)
   GameTooltip:Show()
 end
 
--- A weapon's damage per second as the client's stats give it (C_Item.GetItemStats), or nil.
-local function weaponDps(link)
+-- The card ---------------------------------------------------------------------------------------
+--
+-- What a hovered piece is, in a frame of the window's own look (the side panels' surface, the
+-- kit's icon edge, chip and glyphs, the client's faces through Theme.Label, Theme.Num and
+-- Theme.Heading): never a GameTooltip, so nothing but its own parts is on it. Top to bottom:
+--   the piece    its icon in its quality's edge, its name in the quality's colour (two lines, a
+--                smaller face where two do not hold it, never cut), and under it where it goes and
+--                its kind, or for a weapon its kind and damage per second;
+--   the figure   what it adds, large and green, its unit under it; on the right its price in coins
+--                and under that a chip: "Best set" for the set's pick, "Over budget" over it;
+--   replaces     what is worn there, its small icon and name, or an empty slot;
+--   the stats    one a line: the client's name for it, what is worn and what it brings where the
+--                client has both (C_Item.GetItemStats), and the change right-aligned with the kit's
+--                arrow, green up or red down; a weapon's damage per second first, then the gains
+--                by size, then the losses;
+--   the foot     why it is in the list, and two hints: a click on the row for its other choices
+--                (only a row that has any) and Shift for the whole tooltips.
+-- Fixed width at the window's own scale, as tall as what it holds; TOOLTIP strata, no mouse.
+
+-- The card's frame and its parts, made once.
+local function newCard()
+  local f = CreateFrame("Frame", "GoldCapHeroCard", UIParent)
+  f:SetFrameStrata("TOOLTIP")
+  f:EnableMouse(false)
+  f:SetClampedToScreen(true)
+  f:Hide()
+  local clientPanel = Theme.ClientPanel and Theme.ClientPanel(f)
+  if clientPanel then
+    clientPanel:SetAllPoints(f)
+  else
+    local ipc = Theme.color.panelHi or Theme.color.panel
+    Theme.ShapeTexture(f, "BACKGROUND", "panel", { ipc[1], ipc[2], ipc[3], 1 }):SetAllPoints(f)
+    local bevel = Theme.PanelBevel and Theme.PanelBevel(f, "panel", f)
+    if not bevel then
+      local ibc = Theme.color.border
+      Theme.ShapeTexture(f, "BORDER", "panel", GC.Kit.Tokens.ink((ibc[4] or 0.06) * 2), true):SetAllPoints(f)
+    end
+  end
+  local c = { frame = f, stats = {}, rects = {} }
+  c.icon = KP.NewIcon(f, HD.CARD_ICON)
+  c.name = Theme.Label(f, 14)
+  c.nameSmall = Theme.Label(f, 12)
+  c.sub = Theme.Label(f, 11)
+  setColor(c.sub, Theme.color.fgDim)
+  local hr = Theme.color.border
+  c.rules = {}
+  for i = 1, 3 do
+    c.rules[i] = f:CreateTexture(nil, "ARTWORK")
+    c.rules[i]:SetColorTexture(hr[1], hr[2], hr[3], (hr[4] or 0.06) * 1.5)
+  end
+  c.big = Theme.Num(f, 22, true)
+  setColor(c.big, Theme.color.green)
+  c.unit = Theme.Label(f, 10)
+  setColor(c.unit, Theme.color.fgDim)
+  c.price = Theme.Num(f, 13)
+  setColor(c.price, Theme.color.fg)
+  c.chip = Theme.Chip(f)
+  c.worn = KP.NewIcon(f, HD.CARD_SMALL)
+  c.replaces = Theme.Label(f, 11)
+  setColor(c.replaces, Theme.color.fgDim)
+  c.why = Theme.Label(f, 11)
+  setColor(c.why, Theme.color.fgDim)
+  c.hints = { Theme.Label(f, 10), Theme.Label(f, 10) }
+  for _, h in ipairs(c.hints) do setColor(h, GC.Kit.Tokens.color.text4) end
+  return c
+end
+
+-- A stat line of the card: its name, what is worn and what it brings, and the change.
+local function statLine(c, i)
+  local s = c.stats[i]
+  if s then return s end
+  local f = c.frame
+  s = { name = Theme.Label(f, 11), mid = Theme.Num(f, 10), change = Theme.Num(f, 11, true) }
+  setColor(s.name, Theme.color.fgMuted)
+  setColor(s.mid, Theme.color.fgDim)
+  c.stats[i] = s
+  return s
+end
+
+-- A number as a stat line writes it: whole where it is, else one decimal.
+local function statNumber(v)
+  v = math.abs(tonumber(v) or 0)
+  if math.abs(v - math.floor(v + 0.5)) < 0.05 then return tostring(math.floor(v + 0.5)) end
+  return ("%.1f"):format(v)
+end
+
+-- An item's stats as the client gives them (C_Item.GetItemStats), or nil.
+local function itemStats(link)
   local item = _G.C_Item
   local get = (item and item.GetItemStats) or _G.GetItemStats
   if type(get) ~= "function" or type(link) ~= "string" then return nil end
   local ok, stats = pcall(get, link)
-  return ok and type(stats) == "table" and tonumber(stats.ITEM_MOD_DAMAGE_PER_SECOND_SHORT) or nil
+  return ok and type(stats) == "table" and stats or nil
 end
 
--- The card's lines for `row` (an offer, a bag piece or a choice) in `tip`, and the items it still
--- waits on (an id the client has no name or quality for yet), asked for. In this order: the
--- piece's icon and name in its quality's colour; where it goes and its kind, and a weapon's damage
--- per second, what is worn there's first; what it replaces, or an empty slot; what it changes, in
--- the client's stat names, gains green and losses red; what it adds and what it costs, over the
--- budget said; why it is in the list; and that Shift shows the whole pair. Every line at most
--- CARD_CHARS wide, so the card is about as wide as a row's name column.
-local function cardLines(tip, row)
-  local B = GC.Kit.Tokens.blizzard
-  local V = GC.HeroView
+-- The stats a piece changes over what is worn (GC.ForeverUpgrades.DiffParts: the client's names),
+-- in the card's order: damage per second first, then the gains by size, then the losses.
+local function statsInOrder(diffs)
+  local parts = GC.ForeverUpgrades.DiffParts(diffs)
+  table.sort(parts, function(a, b)
+    if (a.token == "DPS") ~= (b.token == "DPS") then return a.token == "DPS" end
+    if a.loss ~= b.loss then return not a.loss end
+    local x, y = math.abs(a.value or 0), math.abs(b.value or 0)
+    if x ~= y then return x > y end
+    return (a.key or "") < (b.key or "")
+  end)
+  return parts
+end
+
+-- The card filled for `row` and laid out, as tall as its parts; the items it still waits on (an id
+-- the client has no name or quality for yet), asked for.
+local function paintCard(c, row)
+  local f, P, W = c.frame, HD.CARD_PAD, HD.CARD_W
   local o = row.offer
   local link, id = o.link or o.itemString, o.itemID
   local waits = {}
-  local item = _G.C_Item
-  local quality = Theme.QualityColor(id, nil, true)
+  c.rects = {}
+  local function place(region, name, x, y, w, h)
+    at(region, f, x, y)
+    c.rects[name] = { x = x, y = y, w = w, h = h }
+  end
+  local inner = W - 2 * P
+
+  -- The piece: its icon, its name (two lines, a smaller face before a third), where and what.
+  KP.PaintIcon(c.icon, id, itemIcon(id))
+  place(c.icon.edge, "icon", P, P, HD.CARD_ICON, HD.CARD_ICON)
   local name = nameOf(link, id)
-  if not quality or name == GC.L["Unknown item"] then waits[id] = true end
-  local q = quality and { quality.r, quality.g, quality.b } or B.tipWhite
-  local icon = itemIcon(id) or 134400
-  local head = ("|T%s:16:16:0:0:64:64:5:59:5:59|t %s"):format(tostring(icon), GC.Util.WrapText(name, HD.CARD_CHARS - 3))
-  tip:AddLine(GC.Util.ClientText(head), q[1], q[2], q[3])
+  if name == GC.L["Unknown item"] or not Theme.QualityColor(id) then waits[id] = true end
+  local nx = P + HD.CARD_ICON + HD.CARD_GAP
+  local nw = W - nx - P
+  local nameFs, other = c.name, c.nameSmall
+  put(c.name, name)
+  hug(c.name)
+  local oneH = heightOf(c.name)
+  local nh = wrapTo(c.name, nw)
+  if nh > 2 * oneH + 1 then
+    nameFs, other = c.nameSmall, c.name
+    put(c.nameSmall, name)
+    nh = wrapTo(c.nameSmall, nw)
+  end
+  other:Hide()
+  setColor(nameFs, qualityOf(id))
+  place(nameFs, "name", nx, P, nw, nh)
+  local item = _G.C_Item
   local okI, _, _, subType, equipLoc, _, classID = pcall(item and item.GetItemInfoInstant or error, link)
+  local kindWords
   if okI then
-    local d = B.tipBody
-    tip:AddDoubleLine(GC.Util.ClientText(_G[equipLoc or ""] or ""), GC.Util.ClientText(subType or ""), d[1], d[2], d[3],
-      d[1], d[2], d[3])
-    local new = classID == 2 and weaponDps(link) or nil
-    if new then
-      local was = row.worn and weaponDps(row.worn) or nil
-      local words = was and ("%.1f → %.1f"):format(was, new) or ("%.1f"):format(new)
-      local tw = B.tipWhite
-      tip:AddDoubleLine(GC.Util.ClientText(_G.ITEM_MOD_DAMAGE_PER_SECOND_SHORT or "DPS"), GC.Util.ClientText(words),
-        d[1], d[2], d[3], tw[1], tw[2], tw[3])
+    local dps = classID == 2 and tonumber((itemStats(link) or {}).ITEM_MOD_DAMAGE_PER_SECOND_SHORT) or nil
+    if dps then
+      kindWords = ("%s · %s"):format(subType or "", GC.L["%s DPS"]:format(("%.1f"):format(dps)))
+    else
+      local where = _G[equipLoc or ""]
+      kindWords = where and subType and subType ~= "" and ("%s · %s"):format(where, subType) or where or subType
     end
   end
-  local w = B.tipWhite
+  local sh = 0
+  if kindWords and kindWords ~= "" then
+    put(c.sub, kindWords)
+    sh = wrapTo(c.sub, nw)
+    place(c.sub, "sub", nx, P + nh + 2, nw, sh)
+  else
+    c.sub:Hide()
+  end
+  local y = P + math.max(HD.CARD_ICON, nh + (sh > 0 and 2 + sh or 0)) + HD.CARD_GAP
+
+  -- The figure, and the price with its chip.
+  local function rule(i)
+    place(c.rules[i], "rule" .. i, P, y, inner, 1)
+    c.rules[i]:SetSize(inner, 1)
+    c.rules[i]:Show()
+    y = y + 1 + HD.CARD_GAP
+  end
+  rule(1)
+  local kind = ((state.vm or {}).figure or {}).kind
+  put(c.big, GC.HeroView.FigureText(row.figure or 0))
+  put(c.unit, GC.HeroView.FigureUnit(kind))
+  local rightW = 0
+  local priceH, chipH = 0, 0
+  if row.kind ~= "bag" and o.price then
+    put(c.price, coins(o.price))
+    rightW = hug(c.price)
+    priceH = heightOf(c.price)
+  else
+    c.price:Hide()
+  end
+  local chipWord, chipColour
+  if row.star then
+    chipWord, chipColour = GC.L["Best set"], Theme.color.goldHi
+  elseif row.over then
+    chipWord, chipColour = GC.L["Over budget"], Theme.color.amber
+  end
+  if chipWord then
+    c.chip:SetLabel(chipWord, chipColour)
+    c.chip.text:SetWordWrap(false)
+    local cw = math.ceil((c.chip.text.GetUnboundedStringWidth and c.chip.text:GetUnboundedStringWidth()
+      or c.chip.text:GetStringWidth() or 0)) + 14
+    c.chip:SetWidth(cw)
+    c.chip:Show()
+    rightW = math.max(rightW, cw)
+    chipH = c.chip:GetHeight() or 20
+  else
+    c.chip:Hide()
+  end
+  local leftW = math.max(1, inner - rightW - HD.CARD_GAP)
+  local bw, bh = fitTo(c.big, leftW)
+  place(c.big, "big", P, y, bw, bh)
+  local uw, uh = fitTo(c.unit, leftW)
+  place(c.unit, "unit", P, y + bh + 1, uw, uh)
+  if priceH > 0 then place(c.price, "price", W - P - hug(c.price), y, hug(c.price), priceH) end
+  if chipWord then
+    local cw = c.chip:GetWidth()
+    place(c.chip, "chip", W - P - cw, y + priceH + (priceH > 0 and 3 or 0), cw, chipH)
+  end
+  y = y + math.max(bh + 1 + uh, priceH + (priceH > 0 and chipH > 0 and 3 or 0) + chipH) + HD.CARD_GAP
+
+  -- What it replaces.
+  rule(2)
   local wornID = itemIdOf(row.worn)
+  local textX = P
   if row.worn then
+    KP.PaintIcon(c.worn, wornID, itemIcon(wornID))
+    KP.DimIcon(c.worn, 0.8)
+    place(c.worn.edge, "wornIcon", P, y, HD.CARD_SMALL, HD.CARD_SMALL)
+    textX = P + HD.CARD_SMALL + HD.CARD_GAP
     local wornName = nameOf(row.worn, wornID)
     if wornID and wornName == GC.L["Unknown item"] then waits[wornID] = true end
-    tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["Replaces %s"]:format(wornName)), HD.CARD_CHARS), w[1], w[2], w[3])
+    put(c.replaces, GC.L["Replaces %s"]:format(wornName))
   else
-    tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["Empty slot"]), HD.CARD_CHARS), w[1], w[2], w[3])
+    KP.HideIcon(c.worn)
+    put(c.replaces, GC.L["Empty slot"])
   end
-  local parts = {}
-  for _, part in ipairs(GC.ForeverUpgrades.DiffParts(o.diffs)) do
-    parts[#parts + 1] = GC.Util.Colored(part.loss and B.loss or B.profit, part.text)
-  end
-  if #parts > 0 then tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(table.concat(parts, ", ")), HD.CARD_CHARS)) end
-  local vm = state.vm or {}
-  local gainText = GC.Util.ClientText(V.FigureWords((vm.figure or {}).kind, row.figure or 0))
-  local g = B.profit
-  if row.kind == "bag" then
-    tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(gainText), HD.CARD_CHARS), g[1], g[2], g[3])
-  else
-    local price = GC.Util.CoinText(math.max(0, math.floor(tonumber(o.price) or 0)))
-    local function chars(s) return #(s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "  ")) end
-    if chars(gainText) + 2 + chars(price) <= HD.CARD_CHARS then
-      tip:AddDoubleLine(gainText, price, g[1], g[2], g[3], w[1], w[2], w[3])
+  local rh = wrapTo(c.replaces, W - P - textX)
+  local lineH = math.max(rh, row.worn and HD.CARD_SMALL or 0)
+  place(c.replaces, "replaces", textX, y + math.floor((lineH - rh) / 2), W - P - textX, rh)
+  y = y + lineH + HD.CARD_GAP
+
+  -- The stats, one a line.
+  local newStats, wornStats = itemStats(link), row.worn and itemStats(row.worn) or nil
+  local B = Theme.color
+  local n = 0
+  for _, part in ipairs(statsInOrder(o.diffs)) do
+    n = n + 1
+    local s = statLine(c, n)
+    local up = not part.loss
+    put(s.name, part.name or "")
+    local colour = up and B.green or B.red
+    put(s.change, glyph(up and "arrowUp" or "arrowDown", 10, colour) .. " " .. statNumber(part.value))
+    setColor(s.change, colour)
+    -- What is worn and what it brings, where something is worn and the client's numbers add up to
+    -- the change (a pair of rings, both hands, a suffix the link does not carry: the engine's diff
+    -- is the truth). Over an empty slot the change says it all.
+    local was, now = wornStats and tonumber(wornStats[part.key]), newStats and tonumber(newStats[part.key])
+    local both = newStats ~= nil and wornStats ~= nil and (was ~= nil or now ~= nil)
+      and math.abs((now or 0) - (was or 0) - (tonumber(part.value) or 0)) < 0.05
+    local cw = hug(s.change)
+    local mw = 0
+    if both then
+      put(s.mid, ("%s %s %s"):format(statNumber(was or 0), glyph("caretRight", 9, B.fgDim), statNumber(now or 0)))
+      mw = hug(s.mid)
     else
-      tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(gainText), HD.CARD_CHARS), g[1], g[2], g[3])
-      tip:AddLine(price, w[1], w[2], w[3])
+      s.mid:Hide()
     end
-    if row.over then
-      local a = B.warn
-      tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["Over budget"]), HD.CARD_CHARS), a[1], a[2], a[3])
+    local nameW = math.max(1, inner - cw - (mw > 0 and mw + HD.CARD_GAP or 0) - HD.CARD_GAP)
+    local nw2, nh2 = fitTo(s.name, nameW)
+    local h = math.max(nh2, heightOf(s.change))
+    place(s.name, "stat" .. n .. ".name", P, y, nw2, nh2)
+    place(s.change, "stat" .. n .. ".change", W - P - cw, y, cw, heightOf(s.change))
+    if mw > 0 then place(s.mid, "stat" .. n .. ".mid", W - P - cw - HD.CARD_GAP - mw, y, mw, heightOf(s.mid)) end
+    y = y + h + 2
+  end
+  for i = n + 1, #c.stats do
+    local s = c.stats[i]
+    s.name:Hide()
+    s.mid:Hide()
+    s.change:Hide()
+  end
+  if n > 0 then y = y + HD.CARD_GAP - 2 end
+
+  -- The foot: why, and what the player can do.
+  rule(3)
+  local why = GC.HeroView.WhyText(row)
+  if why then
+    put(c.why, why)
+    local wh = wrapTo(c.why, inner)
+    place(c.why, "why", P, y, inner, wh)
+    y = y + wh + HD.CARD_GAP
+  else
+    c.why:Hide()
+  end
+  local hints = {}
+  if row.kind ~= "choice" and (row.others or 0) > 0 then hints[#hints + 1] = GC.L["Click the row for other choices"] end
+  hints[#hints + 1] = GC.L["Shift: full tooltips"]
+  for i, fs in ipairs(c.hints) do
+    if hints[i] then
+      put(fs, hints[i])
+      local hh = wrapTo(fs, inner)
+      place(fs, "hint" .. i, P, y, inner, hh)
+      y = y + hh + 1
+    else
+      fs:Hide()
     end
   end
-  local why = V.WhyText(row)
-  local n = B.tipNote
-  if why then tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(why), HD.CARD_CHARS), n[1], n[2], n[3]) end
-  local h = B.tipHint
-  tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["Hold Shift for the full tooltips"]), HD.CARD_CHARS), h[1], h[2], h[3])
-  for wanted in pairs(waits) do
-    if item and item.RequestLoadItemDataByID then pcall(item.RequestLoadItemDataByID, wanted) end
+  f:SetSize(W, y + P - 1)
+  for item2 in pairs(waits) do
+    if item and item.RequestLoadItemDataByID then pcall(item.RequestLoadItemDataByID, item2) end
   end
   return waits
 end
@@ -602,7 +823,10 @@ local function placeHover(owner, tips)
   if not first then return end
   local mode, top = "fallback", nil
   if g.screen and g.left and g.right and g.top and g.bottom and g.main then mode, top = GC.HeroView.Place(g) end
-  local function onScreen(point, x, y) first:SetPoint(point, ui, "BOTTOMLEFT", x / uiScale, y / uiScale) end
+  -- Offsets are in the frame's own scale (the card follows the window's).
+  local own = first.GetEffectiveScale and first:GetEffectiveScale() or uiScale
+  if type(own) ~= "number" or own <= 0 then own = uiScale end
+  local function onScreen(point, x, y) first:SetPoint(point, ui, "BOTTOMLEFT", x / own, y / own) end
   local gap = HD.TIP_GAP
   if mode == "right" or mode == "stackRight" then
     onScreen("TOPLEFT", g.right + gap, g.top)
@@ -629,7 +853,8 @@ end
 local function drawHover()
   local h = view.hover
   if not h then return end
-  for _, key in ipairs({ "cardTip", "itemTip", "wornTip" }) do
+  if view.card then view.card.frame:Hide() end
+  for _, key in ipairs({ "itemTip", "wornTip" }) do
     if view[key] then view[key]:Hide() end
   end
   h.full, h.waits = comparing(), nil
@@ -639,11 +864,16 @@ local function drawHover()
   elseif h.full then
     tips = fillPair(h.owner, h.row)
   else
-    local tip = tipFrame("cardTip", "GoldCapHeroCard")
-    tip:SetOwner(h.owner, "ANCHOR_NONE")
-    h.waits = cardLines(tip, h.row)
-    tip:Show()
-    tips = { tip }
+    view.card = view.card or newCard()
+    local f = view.card.frame
+    -- At the window's own scale (Theme.SetScale), wherever it stands.
+    local window = view.container:GetParent()
+    local ws = window and window.GetEffectiveScale and window:GetEffectiveScale()
+    local us = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+    if f.SetScale and type(ws) == "number" and type(us) == "number" and us > 0 then f:SetScale(ws / us) end
+    h.waits = paintCard(view.card, h.row)
+    f:Show()
+    tips = { f }
   end
   placeHover(h.owner, tips)
 end
@@ -670,11 +900,9 @@ end
 -- still shows the card.
 local function refillCard(itemID)
   local h = view.hover
-  if not (h and not h.full and h.waits and h.waits[itemID] and view.cardTip and view.cardTip:IsShown()) then return end
-  local tip = view.cardTip
-  tip:ClearLines()
-  h.waits = cardLines(tip, h.row)
-  tip:Show()
+  local card = view.card
+  if not (h and not h.full and h.waits and h.waits[itemID] and card and card.frame:IsShown()) then return end
+  h.waits = paintCard(card, h.row)
 end
 
 local paint -- forward: the whole tab from the last result (below)
@@ -1523,6 +1751,10 @@ local function newRow(parent)
   row.bag:SetSize(18, 18)
   row.slot = Theme.Label(row, 12)
   setColor(row.slot, Theme.color.fgMuted)
+  -- Under the slot's word, when the slot has other choices: the kit's caret (down while they are
+  -- open) and how many; a click on the row opens them.
+  row.opener = Theme.Label(row, 10)
+  setColor(row.opener, Theme.color.goldHi)
   row.worn = KP.NewIcon(row, HD.WORN_ICON)
   row.arrow = row:CreateTexture(nil, "ARTWORK")
   row.arrow:SetSize(HD.ARROW, HD.ARROW)
@@ -1621,6 +1853,12 @@ local function paintRow(row, data)
   row.light:Hide()
   local show = not skel
   for _, part in ipairs({ row.arrow, row.name }) do part:SetShown(show) end
+  if (data.others or 0) > 0 and (data.kind == "offer" or data.kind == "bag") then
+    put(row.opener, glyph(data.open and "caretDown" or "caretRight", 10, Theme.color.goldHi) .. " "
+      .. GC.L["%d more"]:format(data.others))
+  else
+    row.opener:Hide()
+  end
   if skel or data.kind == "more" then
     for _, part in ipairs({ row.box, row.bag, row.star, row.diffs, row.gain, row.price, row.over, row.equip }) do
       part:Hide()
@@ -1715,12 +1953,19 @@ local function layoutRow(row, cols)
   else
     priceH = heightOf(row.price) + (row.over:IsShown() and 2 + heightOf(row.over) or 0)
   end
+  local openerH = 0
+  if row.opener:IsShown() then
+    hug(row.opener)
+    openerH = heightOf(row.opener)
+  end
+  local slotColH = slotH + (openerH > 0 and 2 + openerH or 0)
   local h = math.max(data.kind == "choice" and HD.SUB_MIN or HD.ROW_MIN,
-    2 * HD.ROW_PY + math.max(textH, slotH, HD.NEW_ICON, priceH))
+    2 * HD.ROW_PY + math.max(textH, slotColH, HD.NEW_ICON, priceH))
   local mid = math.floor(h / 2)
   at(row.box, row, cols.checkX + math.floor((HD.CHECK - HD.BOX) / 2), mid - math.floor(HD.BOX / 2))
   at(row.bag, row, cols.checkX + math.floor((HD.CHECK - 18) / 2), mid - 9)
-  at(row.slot, row, cols.slotX, mid - math.floor(slotH / 2))
+  at(row.slot, row, cols.slotX, mid - math.floor(slotColH / 2))
+  if openerH > 0 then at(row.opener, row, cols.slotX, mid - math.floor(slotColH / 2) + slotH + 2) end
   local x = cols.mainX
   at(row.worn.edge, row, x, mid - math.floor(HD.WORN_ICON / 2))
   x = x + HD.WORN_ICON + HD.PIECE_GAP
@@ -1787,6 +2032,7 @@ local function columns(width, rows, n)
     local row = rows[i]
     if row.data.kind ~= "skeleton" and row.data.kind ~= "more" then
       gainW = math.max(gainW, hug(row.gain))
+      if row.opener:IsShown() then cols.slotW = math.max(cols.slotW, hug(row.opener)) end
       if row.price:IsShown() then priceW = math.max(priceW, hug(row.price)) end
       if row.over:IsShown() then priceW = math.max(priceW, hug(row.over)) end
       if row.equip:IsShown() then priceW = math.max(priceW, row.equip:GetWidth() or 0) end

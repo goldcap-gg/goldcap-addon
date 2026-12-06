@@ -2329,7 +2329,10 @@ GC.Locales.zhCN = {
   -- HERO's card for a hovered piece.
   ["Replaces %s"] = "替换%s",
   ["Empty slot"] = "空栏位",
-  ["Hold Shift for the full tooltips"] = "按住 Shift 查看完整提示",
+  ["Best set"] = "最佳套装",
+  ["Click the row for other choices"] = "点击该行查看其他选择",
+  ["Shift: full tooltips"] = "Shift：完整提示",
+  ["%d more"] = "还有 %d 件",
   -- HERO: a slot's other choices under its row.
   ["Show all %d"] = "显示全部 %d 件",
   ["Your choice for this slot."] = "你为这个部位选的装备。",

@@ -598,21 +598,42 @@ describe("HERO tab", function()
     local function slotOf(inv)
       for _, b in ipairs(strip().slots) do if b.cell.slot == inv then return b end end
     end
-    local function card() return H._view.cardTip end
+    local function card() return H._view.card and H._view.card.frame end
     local function cardShown() return card() ~= nil and shown(card()) end
     local function itemTip() return H._view.itemTip end
     local function worn() return H._view.wornTip end
     local function isShown(tip) return tip ~= nil and shown(tip) end
-    -- The card's lines as the player reads them: a line, or "left | right" for a double one, each
-    -- line of a wrapped one on its own.
-    local function cardLines()
+    local function owner() return H._view.hover and H._view.hover.owner end
+    -- What the card says, top to bottom and left to right: "part: text", its rules and icons left out.
+    local function say()
+      local c = H._view.card
+      local order = {}
+      for name, r in pairs(c.rects) do
+        if not name:find("^rule") and name ~= "icon" and name ~= "wornIcon" then order[#order + 1] = { name = name, r = r } end
+      end
+      table.sort(order, function(a, b)
+        if a.r.y ~= b.r.y then return a.r.y < b.r.y end
+        return a.r.x < b.r.x
+      end)
       local out = {}
-      for _, line in ipairs(W.state(card()).lines) do
-        local text = type(line) == "table" and (plain(line[1]) .. " | " .. plain(line[2])) or plain(line)
-        text = text:gsub("|T.-|t ", "")
-        for part in (text .. "\n"):gmatch("(.-)\n") do out[#out + 1] = part end
+      local function regionOf(name)
+        if name == "chip" then return c.chip.text end
+        local i, field = name:match("^stat(%d+)%.(%a+)$")
+        if i then return c.stats[tonumber(i)][field] end
+        if name == "hint1" or name == "hint2" then return c.hints[tonumber(name:sub(5))] end
+        if name == "name" then return shown(c.name) and c.name or c.nameSmall end
+        return c[name]
+      end
+      for _, e in ipairs(order) do
+        out[#out + 1] = e.name .. ": " .. plain(W.state(regionOf(e.name)).text or ""):gsub("|T.-|t ?", "")
       end
       return out
+    end
+    local function said(part)
+      for _, line in ipairs(say()) do
+        local name, text = line:match("^(.-): (.*)$")
+        if name == part then return text end
+      end
     end
     local function shift(down)
       compareKey = down
@@ -630,7 +651,7 @@ describe("HERO tab", function()
     local uncached, requested
     before_each(function()
       uncached, requested = {}, {}
-      _G.INVTYPE_WEAPON = "One-Hand"
+      _G.INVTYPE_WEAPON, _G.INVTYPE_CLOAK = "One-Hand", "Back"
       _G.C_Item.GetItemInfoInstant = function(item)
         local id = tonumber(tostring(item):match("item:(%d+)"))
         local i = INSTANT[id]
@@ -645,24 +666,32 @@ describe("HERO tab", function()
       _G.C_Item.GetItemNameByID = function(id) if not uncached[id] then return NAMES[id] or (id == 555 and "Old Pick") end end
       _G.C_Item.RequestLoadItemDataByID = function(id) requested[#requested + 1] = id end
     end)
-    after_each(function() _G.INVTYPE_WEAPON = nil end)
+    after_each(function() _G.INVTYPE_WEAPON, _G.INVTYPE_CLOAK = nil, nil end)
 
-    it("shows the piece in GoldCap's own card beside the window, with no item set on it and none of GoldCap's price lines", function()
+    it("shows the piece on GoldCap's own card beside the window: its parts in order, and no GameTooltip", function()
       GC.Tooltip = { Carriers = {} }
       local made = {}
       local create = _G.CreateFrame
       _G.CreateFrame = function(kind, name, parent, template)
-        if kind == "GameTooltip" then made[#made + 1] = { name = name, template = template } end
+        made[#made + 1] = { kind = kind, name = name, template = template }
         return create(kind, name, parent, template)
       end
       H.Show()
       local cloak = rowOf("Webwing Cloak")
+      made = {}
       enter(cloak)
+      _G.CreateFrame = create
       assert.is_true(cardShown())
-      assert.equal(cloak, card():GetOwner())
-      assert.is_nil(W.state(card()).item)                           -- written line by line only
-      assert.same({ { name = "GoldCapHeroCard", template = "GameTooltipTemplate" } }, made)
-      assert.is_nil(card().supportsItemComparison)
+      local own
+      for _, m in ipairs(made) do
+        assert.are_not.equal("GameTooltip", m.kind)
+        assert.is_nil(m.template)                                   -- no tooltip template either
+        if m.name == "GoldCapHeroCard" then own = m end
+      end
+      assert.equal("Frame", own.kind)
+      assert.equal("TOOLTIP", W.state(card()).strata)
+      assert.is_false(card():IsMouseEnabled())
+      assert.equal(H.C.CARD_W, card():GetWidth())
       assert.is_nil(GC.Tooltip.Carriers[card()])
       -- GameTooltip is not used for the piece, and the game compares nothing.
       assert.is_false(tipShown)
@@ -670,12 +699,35 @@ describe("HERO tab", function()
       assert.equal(0, compared)
       assert.is_false(isShown(itemTip()))
       assert.is_false(isShown(worn()))
-      local icon = W.state(card()).lines[1]:match("^|T(%d+):")
-      assert.equal(tostring(100000 + 101), icon)
-      assert.same({ "Webwing Cloak", "Back | Cloth", "Replaces Old Cloak", "+5 Agility", "+0.5 DPS | 1000c",
-        "In the best set for your gold.", "Hold Shift for the full tooltips" }, cardLines())
-      -- The stat changes in the client's names, gains green and losses red.
-      assert.truthy(W.state(card()).lines[4]:find("|cff", 1, true))
+      assert.equal(100000 + 101, W.state(H._view.card.icon.icon).file)
+      assert.equal(100000 + 9015, W.state(H._view.card.worn.icon).file)
+      -- Each part, top to bottom: the piece, the figure and the price, what it replaces, the stats,
+      -- why and the hint.
+      assert.equal("Webwing Cloak", said("name"))
+      assert.equal("Back \194\183 Cloth", said("sub"))
+      assert.equal("+0.5", said("big"))
+      assert.equal("DPS", said("unit"))
+      assert.equal(GC.Util.CoinText(1000), said("price"))
+      assert.equal("Best set", said("chip"))
+      assert.equal("Replaces Old Cloak", said("replaces"))
+      assert.equal("Agility", said("stat1.name"))
+      assert.equal("5", said("stat1.change"))
+      assert.equal("In the best set for your gold.", said("why"))
+      assert.equal("Shift: full tooltips", said("hint1"))
+      assert.is_nil(said("hint2"))
+      local r = H._view.card.rects
+      local down = { "name", "sub", "big", "unit", "replaces", "stat1.name", "why", "hint1" }
+      for i = 2, #down do
+        assert.is_true(r[down[i]].y > r[down[i - 1]].y, down[i] .. " under " .. down[i - 1])
+      end
+      assert.is_true(r.icon.x < r.name.x)
+      assert.equal(r.big.y, r.price.y)                              -- the price beside the figure,
+      assert.is_true(r.price.x > r.big.x + r.big.w)                 -- on the right,
+      assert.is_true(r.chip.y > r.price.y)                          -- its chip under it
+      assert.is_true(r.chip.x + r.chip.w <= card():GetWidth())
+      assert.same(rgb(GC.Theme.color.green), colourOf(H._view.card.big))
+      assert.same(rgb(GC.Theme.color.goldHi), rgb(W.state(H._view.card.chip.text).color))
+      assert.is_true(card():GetHeight() > 100)
       assert.is_true(W.state(H._view.keys).events.MODIFIER_STATE_CHANGED)
       leave(cloak)
       assert.is_false(cardShown())
@@ -683,30 +735,70 @@ describe("HERO tab", function()
       assert.is_nil(W.state(H._view.keys).events.MODIFIER_STATE_CHANGED)
     end)
 
-    it("says an empty slot, a bag piece's gain with no price, a piece over the budget, and a weapon's damage", function()
+    -- The kit's arrows, never a character the client's faces lack: up green, down red.
+    local function coordsOf(name)
+      local l, r, t, b = GC.Theme.IconCoords(name)
+      local n = GC.Kit.Icons.size
+      return (":%d:%d:%d:%d:"):format(math.floor(l * n + 0.5), math.floor(r * n + 0.5), math.floor(t * n + 0.5),
+        math.floor(b * n + 0.5))
+    end
+
+    it("lists each stat on its own line: damage first, then gains by size, then losses, coloured and arrowed by sign", function()
       H.Show()
-      enter(rowOf("Demon Band"))
-      assert.equal("Empty slot", cardLines()[3])
-      assert.equal("+0.4 DPS | 1500c", cardLines()[5])
-      enter(rowOf("Forest Leather Bracers"))
-      assert.same({ "Forest Leather Bracers", "Wrist | Leather", "Replaces Old Bracers", "+5 Agility", "+0.6 DPS",
-        "Already yours: equip it, it costs", "nothing.", "Hold Shift for the full tooltips" }, cardLines())
-      enter(rowOf("Feet of the Lynx"))
-      assert.equal("Empty slot", cardLines()[3])
-      assert.equal("Over budget", cardLines()[6])
-      assert.equal("Costs more than your budget.", cardLines()[7])
-      -- A dagger over a dagger: what it does a second, worn and new.
       ov.slots[13].worn = "|cff1eff00|Hitem:9016::::|h[Old Dagger]|h|r"
-      ov.slots[13].offer = offer(201, "Assassin's Blade", 2200, 6, "set")
+      ov.slots[13].offer = offer(201, "Assassin's Blade", 2200, 6, "budget", { diffs = {
+        ITEM_MOD_STRENGTH_SHORT = -2, ITEM_MOD_AGILITY_SHORT = 3, ITEM_MOD_STAMINA_SHORT = 1, RESISTANCE0_NAME = 9,
+        ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 5.5 } })
       H.Render(result, NOW)
       enter(rowOf("Assassin's Blade"))
-      assert.same({ "Assassin's Blade", "One-Hand | Daggers", "Damage Per Second | 10.0 -> 15.5", "Replaces Old Dagger" },
-        { cardLines()[1], cardLines()[2], cardLines()[3], cardLines()[4] })
+      assert.equal("Daggers \194\183 15.5 DPS", said("sub"))
+      local c = H._view.card
+      local names, changes = {}, {}
+      for i = 1, 5 do
+        names[i] = textOf(c.stats[i].name)
+        changes[i] = plain(W.state(c.stats[i].change).text):gsub("|T.-|t ", "")
+      end
+      assert.same({ "Damage Per Second", "Armor", "Agility", "Stamina", "Strength" }, names)
+      assert.same({ "5.5", "9", "3", "1", "2" }, changes)
+      for i = 1, 4 do
+        assert.truthy(W.state(c.stats[i].change).text:find(coordsOf("arrowUp"), 1, true))
+        assert.same(rgb(GC.Theme.color.green), colourOf(c.stats[i].change))
+      end
+      assert.truthy(W.state(c.stats[5].change).text:find(coordsOf("arrowDown"), 1, true))
+      assert.same(rgb(GC.Theme.color.red), colourOf(c.stats[5].change))
+      -- The damage, worn and new, where the client has both.
+      assert.equal("10 15.5", (plain(W.state(c.stats[1].mid).text):gsub("|T.-|t ", "")))
+      assert.truthy(W.state(c.stats[1].mid).text:find(coordsOf("caretRight"), 1, true))
+      for _, part in ipairs(say()) do assert.is_nil(part:find("\226\134", 1, true)) end -- no Unicode arrow
+      -- Only where the client's numbers add up to the change: what the engine says wins.
+      DPS[9016] = 12
+      leave(rowOf("Assassin's Blade"))
+      enter(rowOf("Assassin's Blade"))
+      assert.is_false(shown(H._view.card.stats[1].mid))
+      assert.equal("5.5", (plain(W.state(H._view.card.stats[1].change).text):gsub("|T.-|t ", "")))
+      DPS[9016] = 10
     end)
 
-    -- About a row's name column wide: CARD_CHARS characters a line, in the longest languages too.
-    for _, code in ipairs({ "enUS", "deDE", "ruRU" }) do
-      it("keeps every line of the card within CARD_CHARS in " .. code, function()
+    it("says an empty slot, a bag piece's gain with no price, and a piece over the budget", function()
+      H.Show()
+      enter(rowOf("Demon Band"))
+      assert.equal("Empty slot", said("replaces"))
+      assert.equal("Best set", said("chip"))
+      enter(rowOf("Forest Leather Bracers"))
+      assert.equal("Replaces Old Bracers", said("replaces"))
+      assert.is_nil(said("price"))
+      assert.is_nil(said("chip"))
+      assert.equal("Already yours: equip it, it costs nothing.", said("why"))
+      enter(rowOf("Feet of the Lynx"))
+      assert.equal("Over budget", said("chip"))
+      assert.same(rgb(GC.Theme.color.amber), rgb(W.state(H._view.card.chip.text).color))
+      assert.equal("Costs more than your budget.", said("why"))
+    end)
+
+    -- Nothing cut or past the card's edge, in the longest languages, at the least window and the
+    -- default: every part inside the card, the name in at most three lines of the smaller face.
+    for _, code in ipairs({ "enUS", "deDE", "ruRU", "frFR" }) do
+      it("lays every part of the card inside it in " .. code .. ", at both sizes", function()
         if code ~= "enUS" then
           local loc = helper.loadModule("Locale/Core.lua")
           helper.loadModule("Locale/" .. code .. ".lua", loc)
@@ -715,26 +807,30 @@ describe("HERO tab", function()
         end
         ov.slots[1].worn = "|cff1eff00|Hitem:9001::::|h[Helm of the Exceedingly Long Named Order of Valor]|h|r"
         ov.slots[1].offer = offer(107, "Crown of the Uncommonly Verbose Archmagus of the Falcon", 99990000, 4, "over")
-        H.Show()
         local n = 0
-        for _, row in ipairs(list().rows) do
-          if shown(row) and row.data.kind ~= "skeleton" then
-            enter(row)
-            -- As drawn: a double line's two ends with room between them, an icon two characters wide.
-            for _, raw in ipairs(W.state(card()).lines) do
-              local text = type(raw) == "table" and (plain(raw[1]) .. "  " .. plain(raw[2])) or plain(raw)
-              text = text:gsub("|T.-|t", "  ")
-              for line in (text .. "\n"):gmatch("(.-)\n") do
-                local len = 0
-                for _ in line:gmatch("[^\128-\191]") do len = len + 1 end
-                assert.is_true(len <= H.C.CARD_CHARS, ("%s: %q is %d long"):format(code, line, len))
+        for _, width in ipairs({ 520, 600 }) do
+          W.state(H._view.container).width = width
+          H.Show()
+          for _, row in ipairs(list().rows) do
+            if shown(row) and row.data.kind ~= "skeleton" then
+              enter(row)
+              local c, w, h = H._view.card, card():GetWidth(), card():GetHeight()
+              for name, r in pairs(c.rects) do
+                assert.is_true(r.x >= 0 and r.x + r.w <= w + 0.001, ("%s %s: %s ends at %.1f, past %d"):format(code, width, name, r.x + r.w, w))
+                assert.is_true(r.y >= 0 and r.y + r.h <= h + 0.001, ("%s %s: %s under the card"):format(code, width, name))
                 n = n + 1
               end
+              -- Every one-line part as wide as its words, none cut; the name in two lines at most.
+              for _, fs in ipairs({ c.big, c.price }) do
+                if shown(fs) then assert.is_true(W.state(fs).width + 0.001 >= fs:GetStringWidth()) end
+              end
+              local nameFs = shown(c.name) and c.name or c.nameSmall
+              assert.is_true(c.rects.name.h <= 2 * nameFs:GetLineHeight() + 1, code .. ": the name in more than two lines")
+              leave(row)
             end
-            leave(row)
           end
         end
-        assert.is_true(n > 20)
+        assert.is_true(n > 60)
       end)
     end
 
@@ -744,6 +840,7 @@ describe("HERO tab", function()
       local cloak = rowOf("Webwing Cloak")
       alwaysCompare = true                                          -- read nowhere
       enter(cloak)
+      assert.equal(cloak, owner())
       assert.is_true(cardShown())
       shift(true)
       assert.is_false(cardShown())
@@ -778,8 +875,8 @@ describe("HERO tab", function()
       local back = slotOf(15)
       enter(back)
       assert.is_true(cardShown())
-      assert.equal(back, card():GetOwner())
-      assert.equal("Webwing Cloak", cardLines()[1])
+      assert.equal(back, owner())
+      assert.equal("Webwing Cloak", said("name"))
       assert.is_true(lit(rowOf("Webwing Cloak")))
       assert.is_nil(back.UpdateTooltip)
       leave(back)
@@ -798,7 +895,7 @@ describe("HERO tab", function()
         assert.is_false(cardShown())
       end
       enter(slotOf(8))                                              -- over the budget: its row
-      assert.equal("Feet of the Lynx", cardLines()[1])
+      assert.equal("Feet of the Lynx", said("name"))
       -- No reason and nothing to buy: what it wears, in the worn tooltip alone.
       wornLinks[1] = "|cff1eff00|Hitem:9001::::|h[Old Cap]|h|r"
       ov.slots[1].reason = nil
@@ -816,30 +913,39 @@ describe("HERO tab", function()
       H.Show()
       local mask = rowOf("Unknown item")
       enter(mask)
-      assert.equal("Unknown item", cardLines()[1])
-      assert.equal("Replaces Unknown item", cardLines()[3])
+      assert.equal("Unknown item", said("name"))
+      assert.equal("Replaces Unknown item", said("replaces"))
       table.sort(requested)
       assert.same({ 777, 9015 }, requested)
-      local before = card():GetOwner()
+      local before = owner()
+      local function where() return W.state(card()).points[1] end
+      local placed = where()
       uncached[777] = nil
       H.OnItemInfo(777)
-      assert.equal("Smoke Mask", cardLines()[1])
-      assert.equal("Replaces Unknown item", cardLines()[3])
+      assert.equal("Smoke Mask", said("name"))
+      assert.equal("Replaces Unknown item", said("replaces"))
       uncached[9015] = nil
       H.OnItemInfo(4242)                                            -- an item it does not wait on: nothing
-      assert.equal("Replaces Unknown item", cardLines()[3])
+      assert.equal("Replaces Unknown item", said("replaces"))
       H.OnItemInfo(9015)
-      assert.equal("Replaces Old Cloak", cardLines()[3])
-      assert.equal(before, card():GetOwner())
+      assert.equal("Replaces Old Cloak", said("replaces"))
+      assert.equal(before, owner())
+      assert.same(placed, where())                                  -- filled in where it stands
+      assert.equal(1, #W.state(card()).points)
       -- Gone with the cursor: nothing drawn after.
       leave(mask)
       uncached[777] = true
       enter(mask)
       leave(mask)
-      local lines = cardLines()
+      local lines = say()
       uncached[777] = nil
       H.OnItemInfo(777)
-      assert.same(lines, cardLines())
+      assert.same(lines, say())
+      assert.is_false(cardShown())
+      -- Gone with the tab.
+      enter(mask)
+      assert.is_true(cardShown())
+      H.Hide()
       assert.is_false(cardShown())
     end)
 
@@ -1012,8 +1118,8 @@ describe("HERO tab", function()
       local gloves = rowOf("Bristlebark Gloves")
       W.state(gloves).scripts.OnEnter(gloves)
       press(gloves.box)
-      assert.is_true(shown(H._view.cardTip))
-      assert.equal(gloves, H._view.cardTip:GetOwner())
+      assert.is_true(shown(H._view.card.frame))
+      assert.equal(gloves, H._view.hover.owner)
     end)
   end)
 
@@ -1120,15 +1226,65 @@ describe("HERO tab", function()
       click(rowOf("Webwing Cloak"))
       local c2 = rowNamed("Cloak 2")
       W.state(c2).scripts.OnEnter(c2)
-      assert.is_true(shown(H._view.cardTip))
-      assert.equal(c2, H._view.cardTip:GetOwner())
-      local first = W.state(H._view.cardTip).lines[1]
-      assert.truthy(first:find("Cloak 2", 1, true))
-      local replaces = false
-      for _, line in ipairs(W.state(H._view.cardTip).lines) do
-        if type(line) == "string" and line:find("Replaces Old Cloak", 1, true) then replaces = true end
+      local card = H._view.card
+      assert.is_true(shown(card.frame))
+      assert.equal(c2, H._view.hover.owner)
+      assert.equal("Cloak 2", textOf(shown(card.name) and card.name or card.nameSmall))
+      assert.equal("Replaces Old Cloak", textOf(card.replaces))
+    end)
+
+    -- The card's hints: the row's other choices only on a row that has any, never on a choice.
+    it("hints at a slot's other choices on its row's card, not on a choice's or a row without any", function()
+      withChoices(3)
+      H.Show()
+      local function hints(row)
+        W.state(row).scripts.OnEnter(row)
+        local out = {}
+        for _, fs in ipairs(H._view.card.hints) do
+          if shown(fs) then out[#out + 1] = textOf(fs) end
+        end
+        W.state(row).scripts.OnLeave(row)
+        return out
       end
-      assert.is_true(replaces)
+      assert.same({ "Click the row for other choices", "Shift: full tooltips" }, hints(rowOf("Webwing Cloak")))
+      assert.same({ "Shift: full tooltips" }, hints(rowOf("Prospector's Chestpiece")))
+      click(rowOf("Webwing Cloak"))
+      assert.same({ "Shift: full tooltips" }, hints(rowNamed("Cloak 2")))
+      assert.same({ "Click the row for other choices", "Shift: full tooltips" }, hints(rowOf("Webwing Cloak")))
+    end)
+
+    -- The row says it opens: the kit's caret and how many, only where the slot has other choices.
+    it("marks a row with other choices by a caret and their count, turned while open, and no other row", function()
+      local caret = function(name)
+        local l, r, t, b = GC.Theme.IconCoords(name)
+        local n = GC.Kit.Icons.size
+        return (":%d:%d:%d:%d:"):format(math.floor(l * n + 0.5), math.floor(r * n + 0.5), math.floor(t * n + 0.5),
+          math.floor(b * n + 0.5))
+      end
+      withChoices(3)
+      H.Show()
+      local cloak = rowOf("Webwing Cloak")
+      assert.is_true(shown(cloak.opener))
+      assert.equal("3 more", (plain(W.state(cloak.opener).text):gsub("|T.-|t ", "")))
+      assert.truthy(W.state(cloak.opener).text:find(caret("caretRight"), 1, true))
+      for _, row in ipairs(list().rows) do
+        if shown(row) and row ~= cloak then assert.is_false(shown(row.opener), textOf(row.name)) end
+      end
+      click(cloak)
+      assert.truthy(W.state(cloak.opener).text:find(caret("caretDown"), 1, true))
+      assert.equal("3 more", (plain(W.state(cloak.opener).text):gsub("|T.-|t ", "")))
+      for _, row in ipairs(list().rows) do
+        if shown(row) and row.data.kind == "choice" then assert.is_false(shown(row.opener)) end
+      end
+      -- A choice ticked: the row shows it, and counts the others beside it, GoldCap's pick among them.
+      press(rowNamed("Cloak 2").box)
+      click(rowOf("Cloak 2"))
+      assert.equal("3 more", (plain(W.state(rowOf("Cloak 2").opener).text):gsub("|T.-|t ", "")))
+      assert.truthy(W.state(rowOf("Cloak 2").opener).text:find(caret("caretRight"), 1, true))
+      -- One choice fewer: the count follows.
+      withChoices(1)
+      H.Render(result, NOW)
+      assert.equal("1 more", (plain(W.state(rowOf("Webwing Cloak").opener).text):gsub("|T.-|t ", "")))
     end)
   end)
 
@@ -1256,6 +1412,44 @@ describe("HERO tab", function()
         fits(520, 422)
         H.TogglePanel("mount")
         fits(600, 552)
+      end)
+    end
+
+    -- A row's opener (a caret and "3 more") under its slot's word: one line, inside the slot column,
+    -- and the whole tab still inside its bounds.
+    for _, code in ipairs({ "enUS", "deDE", "ruRU", "frFR" }) do
+      it("fits a row's opener in its slot column in " .. code .. ", at both sizes", function()
+        if code ~= "enUS" then
+          local loc = helper.loadModule("Locale/Core.lua")
+          helper.loadModule("Locale/" .. code .. ".lua", loc)
+          local words = loc.Locales[code]
+          GC.L = setmetatable({}, { __index = function(_, k) return words[k] or k end })
+        end
+        local function cand(id, unit, gain, inSet)
+          return { group = "BACK", itemID = id, itemString = "item:" .. id, unit = unit, gain = gain, inSet = inSet,
+            link = "|cff1eff00|Hitem:" .. id .. "::::|h[Cloak " .. id .. "]|h|r", diffs = {}, version = "0", twoHand = false }
+        end
+        local pick = cand(101, 1000, 5, true)
+        result.slots = { { group = "BACK", best = pick, alts = { cand(111, 900, 4), cand(112, 800, 3), cand(113, 700, 2) },
+          invSlot = 15 } }
+        result.set = { picks = { BACK = pick } }
+        H.Show()
+        for _, size in ipairs({ { 520, 422 }, { 600, 552 } }) do
+          fits(size[1], size[2])
+          local cols, seen = list().cols, 0
+          for _, row in ipairs(list().rows) do
+            if shown(row) and shown(row.opener) then
+              seen = seen + 1
+              local x = W.state(row.opener).points[1][4]
+              assert.equal(cols.slotX, x)
+              assert.is_true(W.state(row.opener).width <= cols.slotW + 0.001)
+              assert.is_true(cols.slotX + cols.slotW < cols.mainX)
+              assert.is_true(W.state(row.opener).width + 0.001 >= row.opener:GetStringWidth(), code .. ": the opener cut")
+              assert.equal(row.opener:GetLineHeight(), row.opener:GetStringHeight())
+            end
+          end
+          assert.equal(1, seen)
+        end
       end)
     end
 

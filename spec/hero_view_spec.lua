@@ -392,6 +392,14 @@ describe("HeroView", function()
       assert.same({}, subRows(V.Build(world(), { r = answer(3), lines = {}, bought = {} })))
     end)
 
+    it("counts a row's other choices shut as open, beside the piece it shows; none for a slot without", function()
+      local shut = V.Build(world(), { r = answer(3), lines = {}, bought = {} })
+      assert.is_nil(shut.rows[2].open)
+      assert.equal(3, shut.rows[2].others)
+      assert.equal(0, shut.rows[3].others or 0)                     -- the chest: the engine gave it nothing
+      assert.equal(0, V.Build(world(), { r = answer(0), lines = {}, bought = {} }).rows[2].others)
+    end)
+
     it("lists five, then a line to show the rest, and all of them on asking", function()
       assert.same({ "111", "112", "113", "114", "115", "more:7" },
         subRows(V.Build(world(), { r = answer(7), lines = {}, bought = {}, open = 15 })))

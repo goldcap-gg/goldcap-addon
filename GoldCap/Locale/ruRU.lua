@@ -2515,7 +2515,10 @@ GC.Locales.ruRU = {
   -- HERO's card for a hovered piece.
   ["Replaces %s"] = "Заменяет %s",
   ["Empty slot"] = "Пустой слот",
-  ["Hold Shift for the full tooltips"] = "Удерживайте Shift: полные подсказки",
+  ["Best set"] = "Лучший набор",
+  ["Click the row for other choices"] = "Щёлкните строку: другие варианты",
+  ["Shift: full tooltips"] = "Shift: полные подсказки",
+  ["%d more"] = "ещё %d",
   -- HERO: a slot's other choices under its row.
   ["Show all %d"] = "Показать все (%d)",
   ["Your choice for this slot."] = "Ваш выбор для этого слота.",

@@ -350,7 +350,9 @@ local function signed(v)
 end
 
 -- A diff in words, part by part in TOKEN_ORDER: { text = "+3 Strength", loss = the stat goes down,
--- token }, for a caller that colours a loss or leaves some tokens out (the HERO tab, the tooltip).
+-- token, key (the stat's client key), value (the change), name (the client's word for it) }, for a
+-- caller that colours a loss, leaves some tokens out or lays the parts out itself (the HERO tab and
+-- its card, the tooltip).
 -- A key two stats count (spell power) is said once, under the first.
 function GC.ForeverUpgrades.DiffParts(diffs)
   local parts, said = {}, {}
@@ -359,7 +361,8 @@ function GC.ForeverUpgrades.DiffParts(diffs)
       local v = (diffs or {})[key]
       if v and not said[key] then
         said[key] = true
-        parts[#parts + 1] = { text = ("%s %s"):format(signed(v), _G[key] or token), loss = v < 0, token = token }
+        parts[#parts + 1] = { text = ("%s %s"):format(signed(v), _G[key] or token), loss = v < 0, token = token,
+          key = key, value = v, name = _G[key] or token }
       end
     end
   end

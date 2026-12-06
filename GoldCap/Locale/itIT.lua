@@ -2447,7 +2447,10 @@ GC.Locales.itIT = {
   -- HERO's card for a hovered piece.
   ["Replaces %s"] = "Sostituisce %s",
   ["Empty slot"] = "Slot vuoto",
-  ["Hold Shift for the full tooltips"] = "Tieni Maiusc: i tooltip completi",
+  ["Best set"] = "Set migliore",
+  ["Click the row for other choices"] = "Clicca la riga per altre scelte",
+  ["Shift: full tooltips"] = "Maiusc: tooltip completi",
+  ["%d more"] = "altri %d",
   -- HERO: a slot's other choices under its row.
   ["Show all %d"] = "Mostra tutti (%d)",
   ["Your choice for this slot."] = "La tua scelta per questo slot.",

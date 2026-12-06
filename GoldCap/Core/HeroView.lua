@@ -80,6 +80,12 @@ function V.FigureWords(kind, v)
   return GC.L["%s points"]:format(text)
 end
 
+-- The figure's unit alone, from the same words without the number (the card's line under it).
+function V.FigureUnit(kind)
+  local key = kind == "dps" and "%s DPS" or (kind == "flbis" and "%s Forever Leveling BiS score" or "%s points")
+  return (GC.L[key]:gsub("%%s", ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
 -- The character's DPS now by the DPS model (its base, each hit's crit counted), or nil.
 function V.DpsNow(model)
   if type(model) ~= "table" or model.kind == "role" then return nil end
@@ -295,6 +301,17 @@ function V.Build(ov, opts)
       end
     end
   end
+  -- How many other choices each row's slot has, beside the piece the row shows: its opener's count.
+  for i = 1, #V.STRIP do
+    local row = rowFor[i]
+    if row and row.choices then
+      local n = 0
+      for _, o in ipairs(row.choices) do
+        if not (row.offer and o.itemString == row.offer.itemString) then n = n + 1 end
+      end
+      row.others = n
+    end
+  end
   for _, line in ipairs(lines) do
     local id = tonumber(line.i)
     if id and (open[id] or 0) > 0 then
@@ -326,7 +343,7 @@ function V.Build(ov, opts)
     for _, o in ipairs(row.choices or {}) do
       if not (row.offer and o.itemString == row.offer.itemString) then subs[#subs + 1] = o end
     end
-    row.open, row.others = true, #subs
+    row.open = true
     local shownN = opts.all and #subs or math.min(#subs, V.SUB_ROWS)
     for i = 1, shownN do
       local o = subs[i]

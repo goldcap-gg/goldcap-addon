@@ -2453,7 +2453,10 @@ GC.Locales.esES = {
   -- HERO's card for a hovered piece.
   ["Replaces %s"] = "Sustituye a %s",
   ["Empty slot"] = "Ranura vacía",
-  ["Hold Shift for the full tooltips"] = "Mantén Mayús: los tooltips completos",
+  ["Best set"] = "Mejor conjunto",
+  ["Click the row for other choices"] = "Haz clic en la fila para ver otras opciones",
+  ["Shift: full tooltips"] = "Mayús: tooltips completos",
+  ["%d more"] = "%d más",
   -- HERO: a slot's other choices under its row.
   ["Show all %d"] = "Mostrar las %d",
   ["Your choice for this slot."] = "Tu elección para esta ranura.",

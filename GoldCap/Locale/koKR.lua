@@ -2371,7 +2371,10 @@ GC.Locales.koKR = {
   -- HERO's card for a hovered piece.
   ["Replaces %s"] = "%s 대체",
   ["Empty slot"] = "빈 슬롯",
-  ["Hold Shift for the full tooltips"] = "Shift를 누르고 있으면 전체 툴팁",
+  ["Best set"] = "최고 세트",
+  ["Click the row for other choices"] = "행을 클릭하면 다른 선택지",
+  ["Shift: full tooltips"] = "Shift: 전체 툴팁",
+  ["%d more"] = "%d개 더",
   -- HERO: a slot's other choices under its row.
   ["Show all %d"] = "모두 보기 (%d)",
   ["Your choice for this slot."] = "이 슬롯에 고른 장비입니다.",

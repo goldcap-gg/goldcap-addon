@@ -2444,7 +2444,10 @@ GC.Locales.ptBR = {
   -- HERO's card for a hovered piece.
   ["Replaces %s"] = "Substitui %s",
   ["Empty slot"] = "Espaço vazio",
-  ["Hold Shift for the full tooltips"] = "Segure Shift: as dicas completas",
+  ["Best set"] = "Melhor conjunto",
+  ["Click the row for other choices"] = "Clique na linha para outras opções",
+  ["Shift: full tooltips"] = "Shift: dicas completas",
+  ["%d more"] = "mais %d",
   -- HERO: a slot's other choices under its row.
   ["Show all %d"] = "Mostrar todos (%d)",
   ["Your choice for this slot."] = "Sua escolha para este espaço.",

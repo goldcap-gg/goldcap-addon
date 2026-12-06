@@ -2435,7 +2435,10 @@ GC.Locales.enUS = {
   -- HERO's card for a hovered piece.
   ["Replaces %s"] = "Replaces %s",
   ["Empty slot"] = "Empty slot",
-  ["Hold Shift for the full tooltips"] = "Hold Shift for the full tooltips",
+  ["Best set"] = "Best set",
+  ["Click the row for other choices"] = "Click the row for other choices",
+  ["Shift: full tooltips"] = "Shift: full tooltips",
+  ["%d more"] = "%d more",
   -- HERO: a slot's other choices under its row.
   ["Show all %d"] = "Show all %d",
   ["Your choice for this slot."] = "Your choice for this slot.",

@@ -1284,8 +1284,11 @@ describe("ForeverUpgrades", function()
     local diffs = U.Diff({ ITEM_MOD_STRENGTH_SHORT = 4, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 5.5 },
       { ITEM_MOD_STRENGTH_SHORT = 1, ITEM_MOD_STAMINA_SHORT = 1, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 4 })
     assert.same({ ITEM_MOD_STRENGTH_SHORT = 3, ITEM_MOD_STAMINA_SHORT = -1, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 1.5 }, diffs)
-    assert.same({ { text = "+3 Strength", loss = false, token = "STR" }, { text = "-1 Stamina", loss = true, token = "STA" },
-      { text = "+1.5 DPS", loss = false, token = "DPS" } }, U.DiffParts(diffs))   -- no client name: the token
+    assert.same({
+      { text = "+3 Strength", loss = false, token = "STR", key = "ITEM_MOD_STRENGTH_SHORT", value = 3, name = "Strength" },
+      { text = "-1 Stamina", loss = true, token = "STA", key = "ITEM_MOD_STAMINA_SHORT", value = -1, name = "Stamina" },
+      { text = "+1.5 DPS", loss = false, token = "DPS", key = "ITEM_MOD_DAMAGE_PER_SECOND_SHORT", value = 1.5, name = "DPS" },
+    }, U.DiffParts(diffs))   -- no client name: the token
     _G.ITEM_MOD_STRENGTH_SHORT, _G.ITEM_MOD_STAMINA_SHORT, _G.ITEM_MOD_DAMAGE_PER_SECOND_SHORT = was[1], was[2], was[3]
   end)
 
