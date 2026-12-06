@@ -423,20 +423,28 @@ function V.Build(ov, opts)
     v.strip[#v.strip + 1] = cell
   end
 
-  -- The plate: the engine's set, its gain in the figure, and the picks the list still lacks.
+  -- The plate: the set as the list makes it now, each slot once wherever it is drawn: the piece the
+  -- list holds for the slot (GoldCap's pick or the player's own), else GoldCap's pick. Its count, gain
+  -- and cost add up those pieces, the rows the player sees (owner, 06.12: it summed GoldCap's picks,
+  -- "13 upgrades for 35g", while the list held his own pieces for 10g). `yours`: a slot holds a
+  -- piece that is not GoldCap's pick, so the set is no longer GoldCap's. A slot the list holds any
+  -- piece for is done; Add counts GoldCap's picks for the rest.
   local set = ov.set
   local plate = { count = 0, cost = 0, left = 0, gain = 0, missing = 0, held = 0 }
-  -- Each slot's pick counts once, wherever it is drawn; a slot the list holds any piece for is done.
   for _, row in ipairs(v.slotRows) do
     if row.ticked then plate.held = plate.held + 1 end
     local p = row.setPick
-    if p then
+    if row.kind == "offer" and (row.ticked or p) then
       plate.count = plate.count + 1
-      plate.gain = plate.gain + p.figure
-      if not row.ticked and Up.ListState(lines, bought, p.piece) ~= "bought" then plate.missing = plate.missing + 1 end
+      plate.gain = plate.gain + (row.figure or 0)
+      plate.cost = plate.cost + (tonumber(row.offer.price) or 0)
+      if not (p and row.offer.itemString == p.itemString) then plate.yours = true end
     end
+    if p and not row.ticked and Up.ListState(lines, bought, p.piece) ~= "bought" then plate.missing = plate.missing + 1 end
   end
-  if set then plate.cost, plate.left = tonumber(set.cost) or 0, tonumber(set.left) or 0 end
+  if set then
+    plate.left = (tonumber(v.budget) or (tonumber(set.cost) or 0) + (tonumber(set.left) or 0)) - plate.cost
+  end
   plate.nothing = not set or plate.count == 0
   if kind == "dps" then
     plate.now = V.DpsNow(r.model)

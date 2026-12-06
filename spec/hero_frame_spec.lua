@@ -386,6 +386,25 @@ describe("HERO tab", function()
       assert.is_false(enabled(p.open))                              -- nothing on the list yet
     end)
 
+    it("adds up the pieces the list makes, names the set the player's, and says what runs over the budget", function()
+      H.Show()
+      press(rowOf("Bristlebark Gloves").box)                       -- gloves beyond GoldCap's set
+      local p = plate()
+      assert.equal("YOUR SET", textOf(p.label))
+      assert.equal("4 upgrades for 8500c", textOf(p.count))
+      assert.equal("1500c left of the budget", textOf(p.left))
+      assert.same(rgb(GC.Theme.color.fgMuted), colourOf(p.left))
+      assert.equal("+2.0 DPS", textOf(p.big))
+      ov.budget = 8000
+      H.Render(result, NOW)
+      assert.equal("500c over the budget", textOf(plate().left))
+      assert.same(rgb(GC.Theme.color.amber), colourOf(plate().left))
+      press(rowOf("Bristlebark Gloves").box)
+      assert.equal("BEST SET FOR YOUR GOLD", textOf(plate().label))
+      assert.equal("3 upgrades for 6500c", textOf(plate().count))
+      assert.equal("1500c left of the budget", textOf(plate().left))
+    end)
+
     it("puts the set on the Upgrades list, each line capped, and then says it is there", function()
       H.Show()
       press(plate().add)
@@ -739,13 +758,6 @@ describe("HERO tab", function()
     end)
 
     -- The kit's arrows, never a character the client's faces lack: up green, down red.
-    local function coordsOf(name)
-      local l, r, t, b = GC.Theme.IconCoords(name)
-      local n = GC.Kit.Icons.size
-      return (":%d:%d:%d:%d:"):format(math.floor(l * n + 0.5), math.floor(r * n + 0.5), math.floor(t * n + 0.5),
-        math.floor(b * n + 0.5))
-    end
-
     it("lists each stat on its own line: damage first, then gains by size, then losses, coloured and arrowed by sign", function()
       H.Show()
       ov.slots[13].worn = "|cff1eff00|Hitem:9016::::|h[Old Dagger]|h|r"
@@ -763,23 +775,83 @@ describe("HERO tab", function()
       end
       assert.same({ "Damage Per Second", "Armor", "Agility", "Stamina", "Strength" }, names)
       assert.same({ "5.5", "9", "3", "1", "2" }, changes)
+      local function tint(tex) local v = W.state(tex).vertex; return { v[1], v[2], v[3] } end
+      local function coordsAre(tex, name)
+        local l, r, t, b = GC.Theme.IconCoords(name)
+        assert.same({ l, r, t, b }, W.state(tex).texCoord)
+        assert.equal(GC.Kit.Icons.file, W.state(tex).file)
+      end
       for i = 1, 4 do
-        assert.truthy(W.state(c.stats[i].change).text:find(coordsOf("arrowUp"), 1, true))
+        coordsAre(c.stats[i].arrow, "arrowUp")
+        assert.same(rgb(GC.Theme.color.green), tint(c.stats[i].arrow))
         assert.same(rgb(GC.Theme.color.green), colourOf(c.stats[i].change))
       end
-      assert.truthy(W.state(c.stats[5].change).text:find(coordsOf("arrowDown"), 1, true))
+      coordsAre(c.stats[5].arrow, "arrowDown")
+      assert.same(rgb(GC.Theme.color.red), tint(c.stats[5].arrow))
       assert.same(rgb(GC.Theme.color.red), colourOf(c.stats[5].change))
-      -- The damage, worn and new, where the client has both.
-      assert.equal("10 15.5", (plain(W.state(c.stats[1].mid).text):gsub("|T.-|t ", "")))
-      assert.truthy(W.state(c.stats[1].mid).text:find(coordsOf("caretRight"), 1, true))
+      -- The damage, worn and new, where the client has both, the kit's caret between them.
+      assert.equal("10", textOf(c.stats[1].was))
+      assert.equal("15.5", textOf(c.stats[1].now))
+      assert.is_true(shown(c.stats[1].caret))
+      coordsAre(c.stats[1].caret, "caretRight")
       for _, part in ipairs(say()) do assert.is_nil(part:find("\226\134", 1, true)) end -- no Unicode arrow
       -- Only where the client's numbers add up to the change: what the engine says wins.
       DPS[9016] = 12
       leave(rowOf("Assassin's Blade"))
       enter(rowOf("Assassin's Blade"))
-      assert.is_false(shown(H._view.card.stats[1].mid))
-      assert.equal("5.5", (plain(W.state(H._view.card.stats[1].change).text):gsub("|T.-|t ", "")))
+      assert.is_false(shown(H._view.card.stats[1].was))
+      assert.is_false(shown(H._view.card.stats[1].caret))
+      assert.is_false(shown(H._view.card.stats[1].now))
+      assert.equal("5.5", textOf(H._view.card.stats[1].change))
       DPS[9016] = 10
+    end)
+
+    it("lays the stat lines out in columns, every number under its own kind, the lines a little apart", function()
+      H.Show()
+      local stats = { [9016] = { ITEM_MOD_AGILITY_SHORT = 1, ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10 },
+        [201] = { ITEM_MOD_AGILITY_SHORT = 4, ITEM_MOD_STRENGTH_SHORT = 8, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 15.5 } }
+      _G.C_Item.GetItemStats = function(link) return stats[tonumber(tostring(link):match("item:(%d+)"))] end
+      ov.slots[13].worn = "|cff1eff00|Hitem:9016::::|h[Old Dagger]|h|r"
+      ov.slots[13].offer = offer(201, "Assassin's Blade", 2200, 6, "budget", { diffs = {
+        ITEM_MOD_STRENGTH_SHORT = -2, ITEM_MOD_AGILITY_SHORT = 3, ITEM_MOD_STAMINA_SHORT = 1, RESISTANCE0_NAME = 9,
+        ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 5.5 } })
+      H.Render(result, NOW)
+      enter(rowOf("Assassin's Blade"))
+      local c, r = H._view.card, H._view.card.rects
+      local edge = H.C.CARD_W - H.C.CARD_PAD
+      local wasRight, nowRight, caretX, arrowX
+      local withBoth = 0
+      for i = 1, 5 do
+        local k = "stat" .. i .. "."
+        -- The change right-aligned at the edge, the arrow in one column before the widest.
+        assert.equal(edge, r[k .. "change"].x + r[k .. "change"].w)
+        arrowX = arrowX or r[k .. "arrow"].x
+        assert.equal(arrowX, r[k .. "arrow"].x)
+        assert.is_true(r[k .. "arrow"].x + r[k .. "arrow"].w <= r[k .. "change"].x)
+        assert.is_true(r[k .. "name"].x + r[k .. "name"].w < arrowX)
+        if r[k .. "was"] then
+          withBoth = withBoth + 1
+          wasRight = wasRight or r[k .. "was"].x + r[k .. "was"].w
+          nowRight = nowRight or r[k .. "now"].x + r[k .. "now"].w
+          caretX = caretX or r[k .. "caret"].x
+          assert.equal(wasRight, r[k .. "was"].x + r[k .. "was"].w)
+          assert.equal(nowRight, r[k .. "now"].x + r[k .. "now"].w)
+          assert.equal(caretX, r[k .. "caret"].x)
+          assert.is_true(r[k .. "name"].x + r[k .. "name"].w < r[k .. "was"].x)
+          assert.is_true(wasRight < caretX and caretX + r[k .. "caret"].w < r[k .. "now"].x)
+          assert.is_true(nowRight < arrowX)
+        end
+        if i > 1 then
+          local above = "stat" .. (i - 1) .. ".name"
+          assert.is_true(r[k .. "name"].y >= r[above].y + r[above].h + H.C.CARD_LINE_GAP, k .. " apart")
+        end
+      end
+      assert.equal(3, withBoth)                     -- damage, Agility and Strength; Armor and Stamina not
+      assert.is_false(shown(c.stats[2].was))
+      _G.C_Item.GetItemStats = function(link)
+        local id = tonumber(tostring(link):match("item:(%d+)"))
+        return { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = DPS[id] }
+      end
     end)
 
     it("says an empty slot, a bag piece's gain with no price, and a piece over the budget", function()

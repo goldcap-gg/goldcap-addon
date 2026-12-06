@@ -65,8 +65,10 @@ local HD = {
   NARROW = 560,
   TYPE_S = 0.4, -- a typed weight weighs again once the typing stops this long
   -- The hover's card: its width at the window's scale, padding, the piece's icon and what is worn's,
-  -- the gap between its parts; its gap from the window.
-  CARD_W = 300, CARD_PAD = 12, CARD_ICON = 32, CARD_SMALL = 18, CARD_GAP = 8, TIP_GAP = 8,
+  -- the gap between its parts; its gap from the window. A stat line's arrow and caret, and the room
+  -- between two stat lines.
+  CARD_W = 320, CARD_PAD = 12, CARD_ICON = 36, CARD_SMALL = 20, CARD_GAP = 8, TIP_GAP = 8,
+  CARD_ARROW = 11, CARD_CARET = 9, CARD_LINE_GAP = 6,
   -- The service's answers are painted at most this often (seconds); the player's own clicks at once.
   PACE_S = 1,
 }
@@ -548,9 +550,9 @@ local function newCard()
   end
   local c = { frame = f, stats = {}, rects = {} }
   c.icon = KP.NewIcon(f, HD.CARD_ICON)
-  c.name = Theme.Label(f, 14)
-  c.nameSmall = Theme.Label(f, 12)
-  c.sub = Theme.Label(f, 11)
+  c.name = Theme.Semibold(f, 16)
+  c.nameSmall = Theme.Semibold(f, 14)
+  c.sub = Theme.Label(f, 12)
   setColor(c.sub, Theme.color.fgDim)
   local hr = Theme.color.border
   c.rules = {}
@@ -558,31 +560,37 @@ local function newCard()
     c.rules[i] = f:CreateTexture(nil, "ARTWORK")
     c.rules[i]:SetColorTexture(hr[1], hr[2], hr[3], (hr[4] or 0.06) * 1.5)
   end
-  c.big = Theme.Num(f, 22, true)
+  c.big = Theme.Num(f, 26, true)
   setColor(c.big, Theme.color.green)
-  c.unit = Theme.Label(f, 10)
+  c.unit = Theme.Label(f, 12)
   setColor(c.unit, Theme.color.fgDim)
-  c.price = Theme.Num(f, 13)
+  c.price = Theme.Num(f, 15)
   setColor(c.price, Theme.color.fg)
   c.chip = Theme.Chip(f)
   c.worn = KP.NewIcon(f, HD.CARD_SMALL)
-  c.replaces = Theme.Label(f, 11)
-  setColor(c.replaces, Theme.color.fgDim)
-  c.why = Theme.Label(f, 11)
-  setColor(c.why, Theme.color.fgDim)
-  c.hints = { Theme.Label(f, 10), Theme.Label(f, 10) }
-  for _, h in ipairs(c.hints) do setColor(h, GC.Kit.Tokens.color.text4) end
+  c.replaces = Theme.Label(f, 13)
+  setColor(c.replaces, Theme.color.fgMuted)
+  c.why = Theme.Label(f, 13)
+  setColor(c.why, Theme.color.fgMuted)
+  c.hints = { Theme.Label(f, 12), Theme.Label(f, 12) }
+  for _, h in ipairs(c.hints) do setColor(h, Theme.color.fgDim) end
   return c
 end
 
--- A stat line of the card: its name, what is worn and what it brings, and the change.
+-- A stat line of the card: its name; what is worn, the kit's caret and what it brings; the kit's
+-- arrow and the change.
 local function statLine(c, i)
   local s = c.stats[i]
   if s then return s end
   local f = c.frame
-  s = { name = Theme.Label(f, 11), mid = Theme.Num(f, 10), change = Theme.Num(f, 11, true) }
+  s = { name = Theme.Label(f, 13), was = Theme.Num(f, 12), now = Theme.Num(f, 12), change = Theme.Num(f, 13, true),
+    caret = f:CreateTexture(nil, "ARTWORK"), arrow = f:CreateTexture(nil, "ARTWORK") }
   setColor(s.name, Theme.color.fgMuted)
-  setColor(s.mid, Theme.color.fgDim)
+  setColor(s.was, Theme.color.fgDim)
+  setColor(s.now, Theme.color.fgMuted)
+  s.caret:SetSize(HD.CARD_CARET, HD.CARD_CARET)
+  Theme.SetIcon(s.caret, "caretRight", Theme.color.fgDim)
+  s.arrow:SetSize(HD.CARD_ARROW, HD.CARD_ARROW)
   c.stats[i] = s
   return s
 end
@@ -749,47 +757,76 @@ local function paintCard(c, row)
   place(c.replaces, "replaces", textX, y + math.floor((lineH - rh) / 2), W - P - textX, rh)
   y = y + lineH + HD.CARD_GAP
 
-  -- The stats, one a line.
+  -- The stats, one a line, in columns: the client's name for it on the left; what is worn, the caret
+  -- and what it brings, each number right-aligned in its own column; the arrow, and the change
+  -- right-aligned at the edge. Every line centred on its first line's height, a little apart.
   local newStats, wornStats = itemStats(link), row.worn and itemStats(row.worn) or nil
   local B = Theme.color
-  local n = 0
-  for _, part in ipairs(statsInOrder(o.diffs)) do
-    n = n + 1
-    local s = statLine(c, n)
+  local lines = {}
+  local wasCol, nowCol, changeCol = 0, 0, 0
+  for i, part in ipairs(statsInOrder(o.diffs)) do
+    local s = statLine(c, i)
     local up = not part.loss
-    put(s.name, part.name or "")
     local colour = up and B.green or B.red
-    put(s.change, glyph(up and "arrowUp" or "arrowDown", 10, colour) .. " " .. statNumber(part.value))
+    put(s.name, part.name or "")
+    put(s.change, statNumber(part.value))
     setColor(s.change, colour)
+    Theme.SetIcon(s.arrow, up and "arrowUp" or "arrowDown", colour)
+    s.arrow:Show()
+    local l = { s = s, change = hug(s.change) }
+    changeCol = math.max(changeCol, l.change)
     -- What is worn and what it brings, where something is worn and the client's numbers add up to
     -- the change (a pair of rings, both hands, a suffix the link does not carry: the engine's diff
     -- is the truth). Over an empty slot the change says it all.
     local was, now = wornStats and tonumber(wornStats[part.key]), newStats and tonumber(newStats[part.key])
     local both = newStats ~= nil and wornStats ~= nil and (was ~= nil or now ~= nil)
       and math.abs((now or 0) - (was or 0) - (tonumber(part.value) or 0)) < 0.05
-    local cw = hug(s.change)
-    local mw = 0
     if both then
-      put(s.mid, ("%s %s %s"):format(statNumber(was or 0), glyph("caretRight", 9, B.fgDim), statNumber(now or 0)))
-      mw = hug(s.mid)
+      put(s.was, statNumber(was or 0))
+      put(s.now, statNumber(now or 0))
+      l.was, l.now = hug(s.was), hug(s.now)
+      wasCol, nowCol = math.max(wasCol, l.was), math.max(nowCol, l.now)
+      s.caret:Show()
     else
-      s.mid:Hide()
+      s.was:Hide()
+      s.now:Hide()
+      s.caret:Hide()
     end
-    local nameW = math.max(1, inner - cw - (mw > 0 and mw + HD.CARD_GAP or 0) - HD.CARD_GAP)
-    local nw2, nh2 = fitTo(s.name, nameW)
-    local h = math.max(nh2, heightOf(s.change))
-    place(s.name, "stat" .. n .. ".name", P, y, nw2, nh2)
-    place(s.change, "stat" .. n .. ".change", W - P - cw, y, cw, heightOf(s.change))
-    if mw > 0 then place(s.mid, "stat" .. n .. ".mid", W - P - cw - HD.CARD_GAP - mw, y, mw, heightOf(s.mid)) end
-    y = y + h + 2
+    lines[i] = l
+  end
+  local n = #lines
+  -- The columns, from the right edge: the changes, the arrow, what it brings, the caret, what is worn.
+  local A, K = HD.CARD_ARROW, HD.CARD_CARET
+  local arrowX = W - P - changeCol - 3 - A
+  local nowRight = arrowX - 2 * HD.CARD_GAP
+  local caretX = nowRight - nowCol - 4 - K
+  local wasRight = caretX - 4
+  local nameRoom = math.max(1, (wasCol > 0 and wasRight - wasCol or arrowX) - HD.CARD_GAP - P)
+  for i, l in ipairs(lines) do
+    local s = l.s
+    local key = "stat" .. i .. "."
+    hug(s.name)
+    local nameOne = heightOf(s.name)
+    local nw2, nh2 = fitTo(s.name, nameRoom)
+    local numH = heightOf(s.change)
+    local tall = math.max(nameOne, numH, A)
+    local function mid(h) return y + math.floor((tall - h) / 2) end
+    place(s.name, key .. "name", P, mid(nameOne), nw2, nh2)
+    place(s.change, key .. "change", W - P - l.change, mid(numH), l.change, numH)
+    place(s.arrow, key .. "arrow", arrowX, mid(A), A, A)
+    if l.was then
+      local wh, mh = heightOf(s.was), heightOf(s.now)
+      place(s.was, key .. "was", wasRight - l.was, mid(wh), l.was, wh)
+      place(s.caret, key .. "caret", caretX, mid(K), K, K)
+      place(s.now, key .. "now", nowRight - l.now, mid(mh), l.now, mh)
+    end
+    y = y + math.max(tall, mid(nameOne) - y + nh2) + HD.CARD_LINE_GAP
   end
   for i = n + 1, #c.stats do
     local s = c.stats[i]
-    s.name:Hide()
-    s.mid:Hide()
-    s.change:Hide()
+    for _, part in ipairs({ s.name, s.was, s.caret, s.now, s.arrow, s.change }) do part:Hide() end
   end
-  if n > 0 then y = y + HD.CARD_GAP - 2 end
+  if n > 0 then y = y + HD.CARD_GAP - HD.CARD_LINE_GAP end
 
   -- The foot: why, and what the player can do.
   rule(3)
@@ -1380,7 +1417,7 @@ end
 local function layoutPlate(vm, width, y)
   local p, f, V = view.plate, view.plate.frame, GC.HeroView
   local pl = vm.plate
-  put(p.label, GC.Util.Upper(GC.L["Best set for your gold"]))
+  put(p.label, GC.Util.Upper(pl.yours and GC.L["Your set"] or GC.L["Best set for your gold"]))
   local inner = width - 2 * HD.PLATE_PX
   -- The buttons, as wide as the wider of their words.
   if pl.nothing then
@@ -1434,7 +1471,13 @@ local function layoutPlate(vm, width, y)
   if mid then
     put(p.count, (pl.count == 1 and GC.L["One upgrade for %s"]:format(GC.Util.Colored(Theme.color.fg, coins(pl.cost)))
       or GC.L["%d upgrades for %s"]:format(pl.count, GC.Util.Colored(Theme.color.fg, coins(pl.cost)))))
-    put(p.left, GC.L["%s left of the budget"]:format(coins(pl.left)))
+    if pl.left < 0 then
+      put(p.left, GC.L["%s over the budget"]:format(coins(-pl.left)))
+      setColor(p.left, Theme.color.amber)
+    else
+      put(p.left, GC.L["%s left of the budget"]:format(coins(pl.left)))
+      setColor(p.left, Theme.color.fgMuted)
+    end
     midW = inner - leftW - btnW - 3 * HD.PLATE_GAP - 1
     local ch, lh = wrapTo(p.count, midW), wrapTo(p.left, midW)
     midH = ch + 5 + lh

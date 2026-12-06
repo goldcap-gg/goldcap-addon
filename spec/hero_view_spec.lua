@@ -501,6 +501,25 @@ describe("HeroView", function()
       end
       assert.same(shut.plate, v.plate)
       for i, cell in ipairs(shut.strip) do assert.same(cell.badge, v.strip[i].badge) end
+      -- The plate adds up what the list makes: the player's cloak (900, 0.4 DPS) in GoldCap's
+      -- (1000, 0.5) place, beside the chest and the ring; the set is the player's now.
+      assert.same({ 6400, 3600, true }, { shut.plate.cost, shut.plate.left, shut.plate.yours })
+      assert.near(1.6, shut.plate.gain, 1e-9)
+      local own = V.Build(world(), { r = answer(3), lines = {}, bought = {} }).plate
+      assert.same({ 3, 6500, 3500 }, { own.count, own.cost, own.left })
+      assert.is_nil(own.yours)
+    end)
+
+    it("adds a slot's piece the list holds beyond GoldCap's set, and goes below nothing left over the budget", function()
+      -- The gloves the budget buys alone, on the list: a fourth piece, the set the player's.
+      local gloves = V.Build(world(), { r = answer(0), lines = { { i = 103, q = 1, ver = "0" } }, bought = {} }).plate
+      assert.same({ 4, 8500, 1500, true, 1 }, { gloves.count, gloves.cost, gloves.left, gloves.yours, gloves.held })
+      assert.near(2.0, gloves.gain, 1e-9)
+      -- A dearer budget: the gloves now make the set cost more than it may spend.
+      local ov = world()
+      ov.budget = 8000
+      local over = V.Build(ov, { r = answer(0), lines = { { i = 103, q = 1, ver = "0" } }, bought = {} }).plate
+      assert.equal(-500, over.left)
     end)
   end)
 

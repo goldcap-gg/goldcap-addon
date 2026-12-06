@@ -643,10 +643,12 @@ describe("locale layer", function()
       -- HERO's window, variant 2 (06.12): the header, the plate, the strip, the list and the guide.
       "up to %s of %s",
       "Best set for your gold",
+      "Your set",
       "Your DPS %s → %s (+%d%%)",
       "%d upgrades for %s",
       "One upgrade for %s",
       "%s left of the budget",
+      "%s over the budget",
       "%s points",
       "Add %d to BUY list",
       "On your BUY list",
