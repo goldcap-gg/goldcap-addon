@@ -186,11 +186,11 @@ local function build()
 end
 
 -- Sizes a kit button to its label in the player's language and puts it at (x, y) from the top
--- right; answers its width.
-local function fitButton(btn, text, right, y)
+-- right; answers its width. `busy`: the label also shows beside the spinner, which takes room.
+local function fitButton(btn, text, right, y, busy)
   btn:SetLabel(text)
   btn:SetWidth(G.BTN_MIN)
-  btn:FitLabels({ text }, G.BTN_MIN)
+  btn:FitLabels({ text }, G.BTN_MIN, busy and text or nil)
   btn:ClearAllPoints()
   btn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -right, -y)
   btn:Show()
@@ -296,7 +296,7 @@ local function layout()
   -- The foot: Close always, and the button that moves while there is something to move.
   local closeW = fitButton(f.done, GC.L["Close"], G.PAD, y)
   if showPlan and not view.result then
-    fitButton(f.go, GC.L["Make BUY lists"], G.PAD + closeW + GC.Theme.pad.s, y)
+    fitButton(f.go, GC.L["Make BUY lists"], G.PAD + closeW + GC.Theme.pad.s, y, true)
     if f.go.SetBusy then f.go:SetBusy(running) end
     if running then f.go:Disable() else f.go:Enable() end
   else
@@ -305,7 +305,6 @@ local function layout()
   y = y + G.BTN_H + G.PAD
   f:SetHeight(y)
 end
-GC.TsmMoveUI._Layout = layout
 
 -- Reads TSM again for the profile on screen, and starts over from the preview.
 local function refresh()
@@ -318,13 +317,14 @@ end
 -- first of them on the BUY tab.
 local function finished(result)
   view.progress, view.result = nil, result
+  -- The window first: the lists exist now, and nothing after this may leave it saying otherwise.
+  if frame and frame:IsShown() then layout() end
   local said = statusText()
   for line in (said or ""):gmatch("[^\n]+") do GC.Print(line) end
   if result.first and GC.Buy and GC.Buy.SelectRun then
     GC.Buy.SelectRun(result.first)
     if GC.Buy.RefreshIfShown then GC.Buy.RefreshIfShown() end
   end
-  if frame and frame:IsShown() then layout() end
 end
 
 function GC.TsmMoveUI._Go()

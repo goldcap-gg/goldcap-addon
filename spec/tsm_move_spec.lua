@@ -118,14 +118,14 @@ describe("TsmMove", function()
       local result, progress, frames = move(M.Preview())
       assert.same({ "25/30", "30/30" }, progress)
       assert.equal(2, frames)
-      assert.same({ made = 1, updated = 0, items = 30, noPrice = 0, first = "game-1" }, result)
+      assert.same({ made = 1, updated = 0, items = 30, noPrice = 1, first = "game-1" }, result)
       local run = GC.db.runs["game-1"]
       assert.equal("Herbs", run.name)
       assert.equal("game", run.origin)
-      -- No market value for the first item: its Sniper price.
-      assert.same({ i = 1001, q = 1, cc = 2000 }, { i = run.lines[1].i, q = run.lines[1].q, cc = run.lines[1].cc })
+      -- No market value for the first item (TSM answers nil for zero): no ceiling, BUY's own applies.
+      assert.same({ i = 1001, q = 1 }, { i = run.lines[1].i, q = run.lines[1].q, cc = run.lines[1].cc })
       assert.equal(5000, run.lines[2].cc)
-      assert.is_true(#calls >= 31)
+      assert.equal(30, #calls)
       local kept = GC.db.tsmMove
       assert.equal(1, kept.v)
       assert.equal("retail", kept.game)
@@ -155,6 +155,7 @@ describe("TsmMove", function()
       move(M.Preview())
       local herbsCode, oreCode = GC.db.tsmMove.lists.Herbs, GC.db.tsmMove.lists.Ore
       GC.db.buyProgress = { me = { [herbsCode] = { [2589] = { bought = 1, spent = 90 } } } }
+      GC.AppRuns.SetArchived(herbsCode, true)
       GC.AppRuns.Remove(oreCode)
       profile.operations.Shopping["#Default"].maxPrice = "80% dbmarket"
       tsm.install({ Default = profile }, { prices = { ["80% dbmarket"] = 80 } })
@@ -166,6 +167,8 @@ describe("TsmMove", function()
       assert.equal(herbsCode, GC.db.tsmMove.lists.Herbs)
       assert.equal(80, GC.db.runs[herbsCode].lines[1].cc)
       assert.equal(1, GC.db.buyProgress.me[herbsCode][2589].bought)
+      -- Put away in Archived, it is back where BUY shows it.
+      assert.is_false(GC.AppRuns.IsArchived(herbsCode))
       assert.is_not_equal(oreCode, GC.db.tsmMove.lists.Ore)
       assert.equal("Ore", GC.AppRuns.Get(GC.db.tsmMove.lists.Ore).name)
     end)

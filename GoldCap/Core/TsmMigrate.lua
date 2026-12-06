@@ -22,10 +22,13 @@ local _, GC = ...
 --
 -- What comes across:
 --   BUY lists   one per group that holds items, named after its path ("Herbs: Midnight"). A line per
---               item: `q` the Shopping operation's restock quantity (1 without one), `cc` its max
---               price for one unit, or the Sniper operation's price when there is no Shopping one or
---               it has no value, `minIlvl` the level TSM keeps the item at. A price TSM cannot work
---               out is no `cc`: the BUY tab's own limit applies, never a ceiling of nothing.
+--               item: `q` the Shopping operation's restock quantity (1 without one), `cc` its maximum
+--               price for one unit, or the Sniper operation's for a group with no Shopping operation,
+--               `minIlvl` the level TSM keeps the item at. A price TSM cannot work out is no `cc`: the
+--               BUY tab's own limit applies, never a ceiling of nothing. A Shopping price with no
+--               value does not fall back to the Sniper's: TSM's max() skips a missing source, so
+--               without TSM's price data the default Sniper price is the vendor price
+--               (CustomString CodeGen.lua's min/max template), a ceiling nothing on sale is under.
 --   Snapshot    per group: its path, its items ("2589,190395:610", an id or id:level), and the
 --               first Auctioning operation as a rule: `d` the duration index (1 to 3, the same index
 --               on both games, whose hours differ), `pc` the post cap and `q = 1` when it is one,
@@ -321,12 +324,14 @@ end
 local function lineFor(group, item, eval)
   local q, cc = 1, nil
   for _, itemString in ipairs(item.strings) do
+    local ceiling
     if group.shopping then
       local restock = quantity(setting(group.shopping, "restockQuantity"), itemString, eval)
       if restock and restock > q then q = restock end
+      ceiling = price(setting(group.shopping, "maxPrice"), itemString, eval)
+    elseif group.sniper then
+      ceiling = price(setting(group.sniper, "belowPrice"), itemString, eval)
     end
-    local ceiling = group.shopping and price(setting(group.shopping, "maxPrice"), itemString, eval) or nil
-    if not ceiling and group.sniper then ceiling = price(setting(group.sniper, "belowPrice"), itemString, eval) end
     if ceiling and (not cc or ceiling < cc) then cc = ceiling end
   end
   return { i = item.id, q = q, cc = cc, minIlvl = item.minIlvl }

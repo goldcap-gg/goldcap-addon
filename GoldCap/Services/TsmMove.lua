@@ -149,7 +149,8 @@ end
 
 --- Makes or updates the BUY lists of a finished move and keeps the snapshot: one list per group
 --- with items, the one an earlier move made for that path when it is still there (its bought counts
---- stay), a new one otherwise. Answers { made, updated, items, noPrice, first = the first list's code }.
+--- stay; put away in Archived, it comes back, as a list added to does), a new one otherwise. Answers
+--- { made, updated, items, noPrice, first = the first list's code }.
 function M.Apply(plan, result)
   local db = GC.db
   local lists = recorded()
@@ -164,6 +165,7 @@ function M.Apply(plan, result)
       done.made = done.made + 1
     end
     if run then
+      GC.AppRuns.SetArchived(run.code, false)
       lists[list.path] = run.code
       done.first = done.first or run.code
       done.items = done.items + #list.lines

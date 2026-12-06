@@ -295,12 +295,26 @@ describe("TsmMigrate", function()
       assert.same({ { i = 2589, q = 10, cc = 100 }, { i = 2592, q = 1, cc = 100 } }, lines)
     end)
 
-    it("falls back to the Sniper price, and leaves an item with neither without a ceiling", function()
-      local eval = evaluator({ dbmarket = { ["i:2589"] = 500 }, [DEFAULT_SNIPE] = { ["i:2592"] = 50 } })
+    -- Without TSM's price data its default Sniper price is the vendor price (max() skips the missing
+    -- source): a Shopping price with no value must not fall back to it.
+    it("leaves an item whose Shopping price has no value without a ceiling, never on the Sniper price", function()
+      local eval, calls = evaluator({ dbmarket = { ["i:2589"] = 500 }, [DEFAULT_SNIPE] = 7 })
       local result = runAll(M.Plan(tsm()), eval)
-      assert.same({ { i = 2589, q = 1, cc = 500 }, { i = 2592, q = 1, cc = 50 } }, result.lists[2].lines)
+      assert.same({ { i = 2589, q = 1, cc = 500 }, { i = 2592, q = 1 } }, result.lists[2].lines)
       assert.same({ { i = 236761, q = 1 } }, result.lists[3].lines)
-      assert.equal(2, result.noPrice)
+      assert.equal(3, result.noPrice)
+      for _, call in ipairs(calls) do assert.is_nil(call:find(DEFAULT_SNIPE, 1, true)) end
+    end)
+
+    it("takes the Sniper price for a group with no Shopping operation", function()
+      local snap = tsm()
+      snap.groups.Herbs.Shopping = { override = true }
+      local eval = evaluator({ dbmarket = 500, [DEFAULT_SNIPE] = { ["i:2589"] = 50 } })
+      local result = runAll(M.Plan(snap), eval)
+      assert.same({ { i = 2589, q = 1, cc = 50 }, { i = 2592, q = 1 } }, result.lists[2].lines)
+      -- Its subgroup runs the same (no Shopping), the other group the root's Shopping.
+      assert.same({ { i = 236761, q = 1 } }, result.lists[3].lines)
+      assert.same({ { i = 190395, q = 1, cc = 500, minIlvl = 610 } }, result.lists[1].lines)
     end)
 
     it("never makes a ceiling of nothing", function()
