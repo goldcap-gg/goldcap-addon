@@ -836,14 +836,20 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
   -- score, or with weights set from the model its worth on the gain's scale (offOf). Review, 14.11:
   -- 5% of the score, which does not count a pair's missed white hits, asked a dual-wielder's weapon
   -- for 6.25%.
-  local function beats(score, b, gain)
-    gain = gain or score - b.score
-    local worth = b.score
+  -- What b (base()'s answer, or a piece worn) is worth on the scale of a gain: its score (by the
+  -- weights, or Forever Leveling BiS's), or with weights set from the model K times the DPS it adds
+  -- now and the other stats' worth (offOf).
+  local function worth(b)
     if rest then
       offOf(b)
-      worth = b.worth
+      return b.worth
     end
-    local bar = math.max(C.MIN_GAIN_SHARE * worth, minGain)
+    return b.score
+  end
+
+  local function beats(score, b, gain)
+    gain = gain or score - b.score
+    local bar = math.max(C.MIN_GAIN_SHARE * worth(b), minGain)
     if score > 0 and gain > 0 and gain >= bar then return gain end
     return nil
   end
@@ -878,7 +884,7 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
   end
 
   bench.wornAt, bench.base, bench.wanted, bench.beats, bench.dps = wornAt, base, wanted, beats, dps
-  bench.over = over
+  bench.over, bench.worth = over, worth
   bench.twoHandWorn = twoHandWorn
   return bench
 end

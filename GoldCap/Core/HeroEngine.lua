@@ -12,9 +12,60 @@
 --   e:Result()                                -- Build's answer
 --   e:OnItemInfo(itemID), e:Repoll()          -- an item arrived; ask again for what it waits on
 --   e:Unsure()                                -- a verdict the tooltip could not give waits
+--   e:SetBags(links)                          -- what the bags hold, weighed beside the auction house
+--   e:Overview()                              -- every slot's offer, or why it has none (below)
 --
 -- A unit's lots share item strings, and no other unit's do, so a unit weighed alone reads what a
 -- whole build reads for it: the tooltip checks per slot and the frontier's, in the same order.
+--
+-- e:Overview(), for HERO's window: pure, over what the engine holds (settle it first; a unit not
+-- weighed yet reads "loading"), no client call. The budget is the engine's own: the share of the
+-- gold carried (opts.share) the set may spend (GC.ForeverUpgrades.Budget).
+--   { budget, money, share, loading, set, slots, noScan?, noWeights? }
+--   budget     copper the set may spend; nil without a money read (then every price is in reach
+--              and there is no set)
+--   money      the gold carried, copper, or nil; share: the percent of it (100 when not chosen)
+--   loading    Result's loading: items not read or weighed yet
+--   set        { cost, gain, left, count }: the set's offers shown (why "set") together, and what
+--              is left of the budget (not of the gold carried); a set piece a bag piece matches is
+--              not shown, and the set is not weighed again for the gold that frees. nil without a
+--              budget
+--   slots[i]   in GROUPS order (head, neck, shoulder, back, chest, wrist, hands, waist, legs, feet,
+--              both fingers, main hand, off hand, ranged), then the slots not compared (4 shirt,
+--              13 and 14 trinkets, 19 tabard):
+--     slot       the inventory slot; group: the GROUPS key (nil for one not compared); labelKey
+--     worn       the link of the piece worn there (its item string where the slot had nothing to
+--                weigh), or nil; wornWorth: what it is worth on the scale of a gain (bench.worth):
+--                its score by the weights, with weights set from the DPS model K times the DPS it
+--                adds now (with it worn against the slot empty) plus the other stats at their
+--                weights, by Forever Leveling BiS its ScoreItem; 0 for nothing worn; nil where the
+--                slot had nothing to weigh
+--     offer      the best offer within the budget, or nil:
+--       itemID, itemString, link, version (the lot's bonus), price (copper, one lot), twoHand
+--       gain       over what it replaces (a two-hander: both hands), on the same scale as wornWorth
+--       worth      what it replaces is worth (both hands for a two-hander over a pair); gainPct:
+--                  gain as a percent of that, nil when that is 0
+--       perGold    gain per gold (10000 copper) of its price, nil at no price
+--       diffs      { [stat key] = change } over what it replaces; dps: the DPS it adds by the model,
+--                  or nil
+--       why        "set": in the strongest mix the budget buys; "budget": the strongest piece the
+--                  budget buys alone (the set spent it elsewhere, or there is no set). Never the
+--                  item the set put in the other slot of a pair (both hands, both fingers)
+--       strongest  also the slot's strongest usable piece at any price
+--     reason     why there is no offer, else nil, the first that holds:
+--       "not_compared"  a shirt, a trinket or a tabard: GoldCap does not weigh their effects
+--       "loading"       the slot is not weighed yet, or what is worn there has not answered
+--       "two_hand"      off hand only: the main hand's offer is a two-hander, or one is worn and
+--                       the main hand has no offer; with: that two-hander's link
+--       "in_bags"       a piece in the bags gains at least as much as the offer would (or there is
+--                       none): bag = { link, itemID, gain, gainPct }
+--       "over_budget"   usable pieces beat what is worn, all dearer than the budget: cheapest
+--       "needs_level"   only pieces a level or two ahead beat it: level, the lowest they need
+--       "loading"       nothing beats it yet, and items of the slot are still loading
+--       "none"          nothing on the auction house beats what is worn
+-- Bag pieces (SetBags) are weighed on the same bench as the auction house's, in a budgeted step of
+-- their own, and only Overview reads them: never Result, its loading or loadingIds. One the client
+-- has not answered for yet is left out until it does (OnItemInfo).
 local _, GC = ...
 
 GC.HeroEngine = GC.HeroEngine or {}
@@ -151,7 +202,7 @@ function Engine:Sync(gear, weights, skipUsable, opts)
   else
     for slot, sig in pairs(ctx.worn) do
       if old.worn[slot] ~= sig then
-        self.bench = nil
+        self.bench, self.bagsDirty = nil, true
         if ctx.model or (ctx.flb and ctx.flbKey == nil) then
           self:dirtyAll()
           break
@@ -170,17 +221,19 @@ function Engine:dirtyAll()
     local us = self.us[unit.key]
     us.dirty, us.job = true, nil
   end
-  self.setDirty = true
+  self.setDirty, self.bagsDirty = true, true
 end
 
 -- An item's information arrived (GET_ITEM_INFO_RECEIVED): marks it, and only when the last answer
 -- waits on it. True when it did.
 function Engine:OnItemInfo(itemID)
+  local bag = self.bagWait ~= nil and self.bagWait[itemID] == true
+  if bag then self.bagsDirty = true end
   if self.loadingIds and self.loadingIds[itemID] then
     self.arrived[itemID] = true
     return true
   end
-  return false
+  return bag
 end
 
 -- Asks again for everything the last answer waits on: the items still loading, the main hand's
@@ -195,6 +248,7 @@ function Engine:Repoll()
     if (us.speedPending or 0) > 0 then us.dirty, any = true, true end
     if us.unsure and not self.clock then us.pick, any = true, true end
   end
+  if self.bagWait and next(self.bagWait) ~= nil then self.bagsDirty, any = true, true end
   return any
 end
 
@@ -254,7 +308,7 @@ function Engine:consider(us, rec, e, group, speed)
       gain = gain, diffs = GC.ForeverUpgrades.Diff(parts, b.parts),
       later = e.minLevel > ctx.level and e.minLevel or nil, version = e.lot.bonus,
       twoHand = e.equipLoc == "INVTYPE_2HWEAPON", dps = bench.dps(e.stats, group, e.equipLoc, speed, b),
-      known = rec.known }
+      known = rec.known, worth = bench.worth(b) }
     rec.cand = rec.cand or {}
     rec.cand[group] = c
     us.cands[group][e] = c
@@ -310,9 +364,11 @@ end
 -- The worn piece of each group weighed since `touched` was cleared: read already, never again.
 function Engine:wornOf(us)
   local slotOf = GC.ForeverUpgrades.SLOT_OF
+  us.wornWorth = us.wornWorth or {}
   for g in pairs(us.touched) do
     local w = self.bench.wornAt(slotOf[g])
     us.worn[g] = w and w.link or nil
+    us.wornWorth[g] = w and self.bench.worth(w) or nil
   end
   us.touched = {}
 end
@@ -427,7 +483,10 @@ function Engine:score(unit, stop)
   us.flb = { bench.scored - s0, bench.waited - w0, bench.unscored - u0 }
   self.sinkTo = nil
   self:wornOf(us)
+  if unit.key == "MAINHAND" then us.twoHandWorn = bench.twoHandWorn end
   us.dirty, us.pick, us.job = false, true, nil
+  -- The bag pieces are weighed again on this bench.
+  self.bagsDirty = true
   return true
 end
 
@@ -591,7 +650,8 @@ end
 
 -- Whether anything is left to do.
 function Engine:hasWork()
-  if not self.out or not self.idx:Done() or next(self.arrived) ~= nil or self.setDirty or self.setPending then
+  if not self.out or not self.idx:Done() or next(self.arrived) ~= nil or self.setDirty or self.setPending
+      or (self.bags and self.bagsDirty) then
     return true
   end
   for _, unit in ipairs(units()) do
@@ -758,6 +818,11 @@ function Engine:Advance(budgetMs)
         if stop and spent() then return cut() end
       end
     end
+    -- The bag pieces, on the same bench: Overview's alone.
+    if self.bags and self.bagsDirty then
+      self:weighBags()
+      if stop and spent() then return cut() end
+    end
     if Prof.on then Prof.Pop() end
     if next(self.arrived) == nil then break end
     if stop then
@@ -852,4 +917,209 @@ end
 function Engine:Result()
   if not self.ctx then return { slots = {}, loading = 0 } end
   return self.out or self:publish()
+end
+
+-- The bags ----------------------------------------------------------------------------------------
+
+-- What the bags hold (links, bags 0 to 4), filed by item string: weighed again (Advance's bag step)
+-- only when they change. True when they did.
+function Engine:SetBags(links)
+  local list, strs = {}, {}
+  for _, link in ipairs(type(links) == "table" and links or {}) do
+    local str = type(link) == "string" and link:match("item:[%-%d:]+") or nil
+    local id = str and tonumber(str:match("^item:(%d+)")) or nil
+    if id then
+      list[#list + 1] = { link = link, str = str, id = id }
+      strs[#strs + 1] = str
+    end
+  end
+  table.sort(strs)
+  local key = table.concat(strs, ",")
+  if self.bags and key == self.bagsKey then return false end
+  self.bags, self.bagsKey, self.bagsDirty = list, key, true
+  return true
+end
+
+-- Each group's strongest bag piece that beats what is worn there, by the auction house's own rules
+-- on the same bench (wanted, base, over, beats: a two-hander against both hands, a one-hander and a
+-- ring in either slot), one the character can wear now. The tooltip is read only for a piece that
+-- would lead its group. self.bagBest[group] = { link, itemID, itemString, gain, worth };
+-- self.bagWait: the items the client (or Forever Leveling BiS) has not answered for yet, the worn
+-- ones they wait on included.
+function Engine:weighBags()
+  local bench, ctx, d, U = self:benchOf(), self.ctx, self.driver, GC.ForeverUpgrades
+  local best, wait = {}, {}
+  self.sinkTo = wait
+  for _, b in ipairs(self.bags) do
+    local equipLoc, classID, subclassID = d.instant(b.id)
+    for _, g in ipairs({ U.GROUP_OF[equipLoc] or false, U.SECOND_OF[equipLoc] or false }) do
+      if g and bench.wanted(g, equipLoc, classID, subclassID) then
+        local minLevel = d.info(b.str)
+        local allowed = U.ClassAllows(ctx.class, classID, subclassID, ctx.level)
+        if minLevel == nil then
+          wait[b.id] = true
+        elseif minLevel <= ctx.level and allowed ~= false then
+          local stats = d.stats(b.str)
+          local base = stats and bench.base(g, equipLoc)
+          if stats == nil then wait[b.id] = true end
+          if base then
+            local speed = g == "MAINHAND" and self:speedOf(b.id) or nil
+            local score, _, raw = bench.over(stats, g, equipLoc, speed, base, b.link, b.id)
+            local gain = score ~= nil and bench.beats(score, base, raw) or nil
+            local top = best[g]
+            if gain and (not top or gain > top.gain or (gain == top.gain and b.str < top.itemString)) then
+              local usable = allowed == true
+              if not ctx.skipUsable then
+                self.reads = self.reads + 1
+                local u = d.usable(b.str)
+                usable = u == true or (u == nil and allowed == true)
+              end
+              if usable then
+                best[g] = { link = b.link, itemID = b.id, itemString = b.str, gain = gain, worth = bench.worth(base) }
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  self.sinkTo = nil
+  self.bagBest, self.bagWait, self.bagsDirty = best, wait, false
+end
+
+-- The window's overview --------------------------------------------------------------------------
+
+-- The slots not compared, after GROUPS: their worth is mostly effects GetItemStats does not list.
+local NOT_COMPARED = { { 4, "INVTYPE_BODY" }, { 13, "INVTYPE_TRINKET" }, { 14, "INVTYPE_TRINKET" },
+  { 19, "INVTYPE_TABARD" } }
+
+-- An offer from a candidate (Overview's fields).
+local function offerOf(c, why, best)
+  local worth = c.worth
+  return { itemID = c.itemID, itemString = c.itemString, link = c.link, version = c.version, price = c.unit,
+    twoHand = c.twoHand, gain = c.gain, worth = worth,
+    gainPct = type(worth) == "number" and worth > 0 and 100 * c.gain / worth or nil,
+    perGold = c.unit > 0 and c.gain * 10000 / c.unit or nil, diffs = c.diffs, dps = c.dps, why = why,
+    strongest = best ~= nil and c == best }
+end
+
+-- The tooltip's verdict on a candidate as the unit holds it: true, false, or nil (not asked).
+function Engine:verdict(us, c)
+  if self.ctx.skipUsable then return c.known == true end
+  return us.usable and us.usable[c.itemString]
+end
+
+-- One group's line of the overview (see the header). offers: the groups' offers so far, in GROUPS
+-- order (the off hand reads the main hand's).
+function Engine:slotView(g, budget, setPicks, offers)
+  local U = GC.ForeverUpgrades
+  local us = self.us[GC.HeroIndex.UnitOf(g.key)]
+  local slot = U.SLOT_OF[g.key]
+  local s = { slot = slot, group = g.key, labelKey = g.labelKey,
+    worn = us.worn and us.worn[g.key] or self.ctx.worn[slot] or nil,
+    wornWorth = us.wornWorth and us.wornWorth[g.key] or nil }
+  local p = us.picked and us.picked[g.key] or nil
+  if us.dirty or us.pick or not self.idx:Done() or (not p and us.waitN and (us.waitN[g.key] or 0) > 0) then
+    s.reason = "loading"
+    return s
+  end
+  local setPick, other = setPicks[g.key], setPicks[U.PAIR_OF[g.key] or false]
+  if g.key == "OFFHAND" and not setPick then
+    local main, mainUs = offers.MAINHAND, self.us.MAINHAND
+    if main and main.twoHand then
+      s.reason, s.with = "two_hand", main.link
+      return s
+    end
+    if not main and mainUs.twoHandWorn then
+      s.reason, s.with = "two_hand", mainUs.worn and mainUs.worn.MAINHAND or self.ctx.worn[16] or nil
+      return s
+    end
+  end
+  -- Never the set's piece of the other slot, nor a two-hander beside the set's off hand.
+  local function apart(c)
+    return not (other and (other.itemID == c.itemID or (c.twoHand and g.key == "MAINHAND")))
+  end
+  local offer
+  if setPick then
+    offer = offerOf(setPick, "set", p and p.best)
+  elseif p then
+    for _, c in ipairs(p.now) do
+      if (budget == nil or c.unit <= budget) and self:verdict(us, c) == true and apart(c) then
+        offer = offerOf(c, "budget", p.best)
+        break
+      end
+    end
+  end
+  local bag = self.bagBest and self.bagBest[g.key]
+  if bag and (not offer or bag.gain >= offer.gain) then
+    s.reason = "in_bags"
+    s.bag = { link = bag.link, itemID = bag.itemID, gain = bag.gain,
+      gainPct = type(bag.worth) == "number" and bag.worth > 0 and 100 * bag.gain / bag.worth or nil }
+    return s
+  end
+  if offer then
+    s.offer = offer
+    return s
+  end
+  if p then
+    local cheapest, level
+    for _, c in ipairs(p.now) do
+      if self:verdict(us, c) ~= false and apart(c) and (not cheapest or c.unit < cheapest) then cheapest = c.unit end
+    end
+    if cheapest and budget and cheapest > budget then
+      s.reason, s.cheapest = "over_budget", cheapest
+      return s
+    end
+    if not cheapest then
+      for _, c in ipairs(p.later) do
+        if self:verdict(us, c) ~= false and (not level or c.later < level) then level = c.later end
+      end
+      if level then
+        s.reason, s.level = "needs_level", level
+        return s
+      end
+    end
+  end
+  local loading = us.sinkLoad ~= nil and next(us.sinkLoad) ~= nil
+  for _, n in pairs(us.loadN or {}) do
+    if n > 0 then loading = true end
+  end
+  s.reason = loading and "loading" or "none"
+  return s
+end
+
+-- Every slot's offer within the budget, or why it has none, and the set's totals: see the header.
+function Engine:Overview()
+  local U, ctx = GC.ForeverUpgrades, self.ctx
+  local out = { slots = {}, loading = 0 }
+  if not ctx or ctx.noScan then
+    out.noScan = true
+    return out
+  end
+  if ctx.noWeights then
+    out.noWeights = true
+    return out
+  end
+  out.loading = self:Result().loading
+  out.money, out.share = ctx.money, tonumber(ctx.share) or 100
+  local budget = U.Budget(ctx.money, ctx.share)
+  out.budget = budget
+  local setPicks = self.set and self.set.picks or {}
+  local set = budget and self.set and { cost = 0, gain = 0, count = 0 } or nil
+  local offers = {}
+  for _, g in ipairs(U.GROUPS) do
+    local s = self.idx and self:slotView(g, budget, setPicks, offers) or { slot = U.SLOT_OF[g.key], group = g.key,
+      labelKey = g.labelKey, reason = "loading" }
+    out.slots[#out.slots + 1] = s
+    offers[g.key] = s.offer
+    if set and s.offer and s.offer.why == "set" then
+      set.cost, set.gain, set.count = set.cost + s.offer.price, set.gain + s.offer.gain, set.count + 1
+    end
+  end
+  for _, n in ipairs(NOT_COMPARED) do
+    out.slots[#out.slots + 1] = { slot = n[1], labelKey = n[2], reason = "not_compared" }
+  end
+  if set then set.left = budget - set.cost end
+  out.set = set
+  return out
 end

@@ -1,5 +1,9 @@
 # GoldCap
 
+## 0.49.0 (unreleased)
+
+- WoW: Forever: HERO opens and updates much faster.
+
 ## 0.48.0 (2026-12-06)
 
 - GoldCap is up to date for patch 12.1.7, so it loads without ticking "Load out of date AddOns".

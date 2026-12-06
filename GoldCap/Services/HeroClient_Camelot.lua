@@ -581,12 +581,35 @@ local shown = false
 local job = nil    -- the plan the schedule's job weighs (plan above)
 local last = nil   -- the last answer handed out
 
--- BAG_UPDATE_DELAYED while the tab is up: its gold toward a mount counts the bags.
+-- The links of what the bags hold (bags 0 to 4), for the engine's bag pieces (its Overview's
+-- "in_bags"). Read on an Open and on BAG_UPDATE_DELAYED while the tab is up, never on a paint.
+local function bagLinks()
+  local c = _G.C_Container
+  if type(c) ~= "table" or type(c.GetContainerNumSlots) ~= "function" or type(c.GetContainerItemLink) ~= "function" then
+    return {}
+  end
+  if Prof.on then Prof.Push("bags") end
+  local out = {}
+  for bag = 0, 4 do
+    local ok, n = pcall(c.GetContainerNumSlots, bag)
+    for slot = 1, ok and tonumber(n) or 0 do
+      local okL, link = pcall(c.GetContainerItemLink, bag, slot)
+      if okL and type(link) == "string" then out[#out + 1] = link end
+    end
+  end
+  if Prof.on then Prof.Pop() end
+  return out
+end
+
+-- BAG_UPDATE_DELAYED while the tab is up: its gold toward a mount counts the bags, and the engine
+-- weighs what they hold again when that changed.
 local events = nil
 if type(CreateFrame) == "function" then
   events = CreateFrame("Frame")
   events:SetScript("OnEvent", function(_, event)
-    if event == "BAG_UPDATE_DELAYED" and shown and GC.Hero and GC.Hero.OnBags then GC.Hero.OnBags() end
+    if event ~= "BAG_UPDATE_DELAYED" or not shown then return end
+    if GC.Hero and GC.Hero.OnBags then GC.Hero.OnBags() end
+    if engine and engine:SetBags(bagLinks()) and live then live:Request("bags") end
   end)
   HC._events = events
 end
@@ -658,6 +681,7 @@ function HC.Open()
   end
   shown = true
   if events then pcall(events.RegisterEvent, events, "BAG_UPDATE_DELAYED") end
+  sessionEngine():SetBags(bagLinks())
   live = live or GC.HeroSchedule.New(host())
   live:Show()
   return stamped(answer())
@@ -671,6 +695,16 @@ end
 
 -- What the tab shows now, as last weighed.
 function HC.Result() return stamped(answer()) end
+
+-- The window's overview (Core/HeroEngine.lua's Overview: every slot's offer within the budget, or
+-- why it has none, and the set's totals) as the session's engine holds it now, with the source it
+-- weighed by and Forever Leveling BiS's spec; nil before the first job, and where no engine weighed.
+function HC.Overview()
+  if not (engine and job) or job.r then return nil end
+  local ov = engine:Overview()
+  ov.source, ov.flbInfo = job.source, job.spec and flbSpec or nil
+  return ov
+end
 
 -- Something HERO weighs by moved. Hidden: marked, nothing weighed.
 function HC.Request(why)

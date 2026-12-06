@@ -474,4 +474,246 @@ describe("HeroEngine", function()
       assert.equal(case[3], n > before, case[1])
     end
   end)
+
+  -- The window's overview (HeroEngine's Overview), on a world of its own: a warrior at 20 weighing
+  -- strength alone (W's STA counts for nothing here), each piece a kind, its strength, its price on
+  -- the auction house (none: not listed) and the level it needs.
+  describe("Overview", function()
+    local KIND = {
+      HEAD = { "INVTYPE_HEAD", 4, 2 }, CHEST = { "INVTYPE_CHEST", 4, 2 }, FEET = { "INVTYPE_FEET", 4, 2 },
+      HANDS = { "INVTYPE_HAND", 4, 2 }, WRIST = { "INVTYPE_WRIST", 4, 2 }, BACK = { "INVTYPE_CLOAK", 4, 1 },
+      SHOULDER = { "INVTYPE_SHOULDER", 4, 2 }, RING = { "INVTYPE_FINGER", 4, 0 }, ONEHAND = { "INVTYPE_WEAPON", 2, 7 },
+      TWOHAND = { "INVTYPE_2HWEAPON", 2, 8 }, SHIELD = { "INVTYPE_SHIELD", 4, 6 },
+    }
+    local function world(money, pieces, worn)
+      local w = { items = {}, stats = {}, usable = {}, worn = {}, kept = {}, speedOf = {}, scores = {}, level = 20,
+        class = "WARRIOR", money = money, calls = { usable = 0, speed = 0 }, gear = { v = 2, at = 100, items = {} } }
+      for id, p in pairs(pieces) do
+        local k = KIND[p[1]]
+        w.items[id] = { loc = k[1], class = k[2], sub = k[3], minLevel = p.level, loading = p.loading }
+        w.stats[id] = not p.noStats and { ITEM_MOD_STRENGTH_SHORT = p[2] } or nil
+        w.scores[id] = p[2]
+        if p[3] then w.gear.items[id] = p[3] .. ":0:0:0" end
+      end
+      for slot, id in pairs(worn or {}) do w.worn[slot] = "item:" .. id end
+      return w
+    end
+    local function overview(w, bags, opts)
+      local e = H.New(driverOf(w))
+      if bags then e:SetBags(bags) end
+      e:Sync(w.gear, W, false, opts or {})
+      settle(e)
+      return e:Overview(), e
+    end
+    local function slotOf(ov, key)
+      for _, s in ipairs(ov.slots) do
+        if s.group == key or s.slot == key then return s end
+      end
+    end
+
+    it("offers each slot the set's piece or the one the budget buys alone, and adds up the set", function()
+      local w = world(1000, {
+        [901] = { "HEAD", 2 }, [101] = { "HEAD", 10, 600 }, [102] = { "HEAD", 6, 300 },
+        [902] = { "CHEST", 2 }, [201] = { "CHEST", 10, 600 }, [202] = { "CHEST", 5, 300 },
+      }, { [1] = 901, [5] = 902 })
+      local ov, e = overview(w)
+      assert.equal(1000, ov.budget)
+      assert.equal(1000, ov.money)
+      assert.equal(100, ov.share)
+      -- 102 and 201 gain 12 for 900: more than 101 and 202 (11), or either strongest alone (8).
+      local head, chest = slotOf(ov, "HEAD"), slotOf(ov, "CHEST")
+      assert.same({ itemID = 102, itemString = head.offer.itemString, link = head.offer.link, version = "0", price = 300,
+        twoHand = false, gain = 4, worth = 2, gainPct = 200, perGold = 4 * 10000 / 300,
+        diffs = { ITEM_MOD_STRENGTH_SHORT = 4 }, why = "set", strongest = false }, head.offer)
+      assert.equal(1, head.slot)
+      assert.equal("item:901", head.worn)
+      assert.equal(2, head.wornWorth)
+      assert.is_nil(head.reason)
+      assert.equal(201, chest.offer.itemID)
+      assert.equal("set", chest.offer.why)
+      assert.is_true(chest.offer.strongest)
+      assert.same({ cost = 900, gain = 12, count = 2, left = 100 }, ov.set)
+      local r = e:Result()
+      assert.equal(r.set.cost, ov.set.cost)
+      assert.equal(r.set.gain, ov.set.gain)
+      assert.equal(r.set.left, ov.set.left)
+      -- Every slot in GROUPS order, then the four not compared.
+      local order = {}
+      for _, s in ipairs(ov.slots) do order[#order + 1] = s.group or s.slot end
+      assert.same({ "HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET",
+        "FINGER1", "FINGER2", "MAINHAND", "OFFHAND", "RANGED", 4, 13, 14, 19 }, order)
+      for _, slot in ipairs({ 4, 13, 14, 19 }) do assert.equal("not_compared", slotOf(ov, slot).reason) end
+      assert.equal("INVTYPE_TRINKET", slotOf(ov, 13).labelKey)
+      assert.equal("none", slotOf(ov, "NECK").reason)                -- nothing listed beats what is worn
+      assert.equal(0, ov.loading)
+    end)
+
+    it("offers what the budget buys alone where the set spent it elsewhere, within the share", function()
+      local w = world(1000, {
+        [901] = { "HEAD", 2 }, [101] = { "HEAD", 20, 900 }, [902] = { "CHEST", 2 }, [201] = { "CHEST", 6, 300 },
+      }, { [1] = 901, [5] = 902 })
+      local ov = overview(w)
+      assert.equal("set", slotOf(ov, "HEAD").offer.why)
+      local chest = slotOf(ov, "CHEST").offer
+      assert.equal(201, chest.itemID)
+      assert.equal("budget", chest.why)
+      assert.is_true(chest.strongest)
+      assert.same({ cost = 900, gain = 18, count = 1, left = 100 }, ov.set)
+      -- Half the gold: 500 to spend, the head over it.
+      ov = overview(w, nil, { share = 50 })
+      assert.equal(500, ov.budget)
+      assert.equal(50, ov.share)
+      assert.same({ reason = "over_budget", cheapest = 900 }, { reason = slotOf(ov, "HEAD").reason,
+        cheapest = slotOf(ov, "HEAD").cheapest })
+      assert.equal("set", slotOf(ov, "CHEST").offer.why)
+      assert.same({ cost = 300, gain = 4, count = 1, left = 200 }, ov.set)
+    end)
+
+    it("says over_budget with the cheapest price, and needs_level with the lowest level", function()
+      local w = world(1000, {
+        [908] = { "FEET", 2 }, [801] = { "FEET", 9, 5000 }, [802] = { "FEET", 7, 3000 },
+        [910] = { "HANDS", 2 }, [1001] = { "HANDS", 9, 100, level = 22 }, [1002] = { "HANDS", 6, 100, level = 21 },
+      }, { [8] = 908, [10] = 910 })
+      local ov = overview(w)
+      local feet, hands = slotOf(ov, "FEET"), slotOf(ov, "HANDS")
+      assert.is_nil(feet.offer)
+      assert.equal("over_budget", feet.reason)
+      assert.equal(3000, feet.cheapest)
+      assert.is_nil(hands.offer)
+      assert.equal("needs_level", hands.reason)
+      assert.equal(21, hands.level)
+      -- No money read: no budget, no set, every price in reach.
+      w.money = nil
+      ov = overview(w)
+      assert.is_nil(ov.budget)
+      assert.is_nil(ov.set)
+      assert.equal(801, slotOf(ov, "FEET").offer.itemID)
+      assert.equal("budget", slotOf(ov, "FEET").offer.why)
+    end)
+
+    it("says in_bags for a piece in the bags that gains as much, and leaves the bags out of the build", function()
+      local w = world(1000, {
+        [909] = { "WRIST", 2 }, [1101] = { "WRIST", 5, 100 }, [1199] = { "WRIST", 8 },
+        [901] = { "HEAD", 2 }, [101] = { "HEAD", 9, 100 }, [199] = { "HEAD", 4 },
+        [1198] = { "WRIST", 30, nil, level = 25 },                 -- in the bags, not wearable yet
+        [1197] = { "WRIST", 40, nil, loading = true },             -- in the bags, not answered yet
+      }, { [9] = 909, [1] = 901 })
+      local bags = { "|Hitem:1199|h[Bracers]|h", "|Hitem:199|h[Cap]|h", "|Hitem:1198|h[Later]|h", "|Hitem:1197|h[?]|h" }
+      local ov, e = overview(w, bags)
+      local wrist = slotOf(ov, "WRIST")
+      assert.is_nil(wrist.offer)
+      assert.equal("in_bags", wrist.reason)
+      assert.same({ link = "|Hitem:1199|h[Bracers]|h", itemID = 1199, gain = 6, gainPct = 300 }, wrist.bag)
+      -- The head's bag piece gains less than the auction house's: the offer stands.
+      assert.equal(101, slotOf(ov, "HEAD").offer.itemID)
+      -- The set bought both: the wrist's piece is not shown, nor counted.
+      assert.equal(200, e:Result().set.cost)
+      assert.same({ cost = 100, gain = 7, count = 1, left = 900 }, ov.set)
+      -- The build is a fresh Build's, the bag piece still loading counts nowhere in it.
+      assert.same(fresh(w, W, false, {}), e:Result())
+      assert.equal(0, e:Result().loading)
+      -- It answers: weighed again, and it leads.
+      w.items[1197].loading = nil
+      assert.is_true(e:OnItemInfo(1197))
+      settle(e, 3)
+      assert.equal(1197, slotOf(e:Overview(), "WRIST").bag.itemID)
+      -- Other bags: weighed again; the same bags: nothing to do.
+      assert.is_false(e:SetBags(bags))
+      assert.is_true(e:Advance(3))
+      assert.is_true(e:SetBags({}))
+      settle(e, 3)
+      assert.equal(1101, slotOf(e:Overview(), "WRIST").offer.itemID)
+    end)
+
+    it("weighs a two-hander in the bags against both hands, and a one-hander in either", function()
+      local w = world(1000, {
+        [990] = { "ONEHAND", 4 }, [991] = { "SHIELD", 3 }, [1399] = { "TWOHAND", 9 }, [1398] = { "ONEHAND", 6 },
+      }, { [16] = 990, [17] = 991 })
+      local ov = overview(w, { "item:1399" })
+      assert.same({ link = "item:1399", itemID = 1399, gain = 2, gainPct = 100 * 2 / 7 }, slotOf(ov, "MAINHAND").bag)
+      ov = overview(w, { "item:1398" })
+      assert.equal(2, slotOf(ov, "MAINHAND").bag.gain)
+      assert.equal(3, slotOf(ov, "OFFHAND").bag.gain)
+    end)
+
+    it("says two_hand for the off hand under a two-hander, and keeps a pair's slots apart", function()
+      local w = world(1000, {
+        [990] = { "ONEHAND", 2 }, [1301] = { "TWOHAND", 30, 400 }, [1302] = { "SHIELD", 5, 100 },
+        [911] = { "RING", 2 }, [912] = { "RING", 2 }, [1401] = { "RING", 9, 300 },
+      }, { [16] = 990, [11] = 911, [12] = 912 })
+      local ov = overview(w)
+      local main, off = slotOf(ov, "MAINHAND"), slotOf(ov, "OFFHAND")
+      assert.equal(1301, main.offer.itemID)
+      assert.is_true(main.offer.twoHand)
+      assert.equal("set", main.offer.why)
+      assert.equal(28, main.offer.gain)
+      assert.is_nil(off.offer)
+      assert.equal("two_hand", off.reason)
+      assert.equal(main.offer.link, off.with)
+      -- One ring on the market: the set puts it on the first finger, and the second is not offered it.
+      assert.equal(1401, slotOf(ov, "FINGER1").offer.itemID)
+      assert.is_nil(slotOf(ov, "FINGER2").offer)
+      assert.equal("none", slotOf(ov, "FINGER2").reason)
+      -- A two-hander worn and no offer for the main hand: the off hand says so too.
+      w = world(1000, { [1301] = { "TWOHAND", 30 }, [1302] = { "SHIELD", 5, 100 } }, { [16] = 1301 })
+      ov = overview(w)
+      assert.equal("none", slotOf(ov, "MAINHAND").reason)
+      assert.equal("two_hand", slotOf(ov, "OFFHAND").reason)
+      assert.equal("item:1301", slotOf(ov, "OFFHAND").with)
+    end)
+
+    it("says loading for a slot not weighed yet, one whose worn piece has not answered, and items still loading", function()
+      local w = world(1000, {
+        [903] = { "SHOULDER", 2, noStats = true }, [301] = { "SHOULDER", 9, 100 },
+        [1201] = { "BACK", 9, 100, loading = true },
+        [901] = { "HEAD", 2 }, [101] = { "HEAD", 9, 100 },
+      }, { [3] = 903, [1] = 901 })
+      local e = H.New(driverOf(w))
+      e:Sync(w.gear, W, false, {})
+      for _, s in ipairs(e:Overview().slots) do
+        if s.group then assert.equal("loading", s.reason, s.group) end
+      end
+      settle(e)
+      local ov = e:Overview()
+      assert.equal("loading", slotOf(ov, "SHOULDER").reason)       -- the shoulders worn have no stats yet
+      assert.equal("loading", slotOf(ov, "BACK").reason)           -- the cloak listed has not answered
+      assert.equal(101, slotOf(ov, "HEAD").offer.itemID)
+      assert.equal(2, ov.loading)
+    end)
+
+    it("measures the gain by the DPS model's worth, and by Forever Leveling BiS's score", function()
+      local w = world(1000, { [901] = { "HEAD", 2 }, [101] = { "HEAD", 10, 600 } }, { [1] = 901 })
+      -- The model: what the worn cap adds to the character's DPS over the slot empty, on the gain's
+      -- scale, as the bench itself says it.
+      local m = U.DpsModel("WARRIOR", { ap = 200, rap = 20, crit = 0.05, apPer = { STR = 2, AGI = 0 },
+        rapPer = { AGI = 1 }, critPer = { AGI = 0.0004 } }, { MAINHAND = { dps = 10, speed = 3.3 } })
+      local weights = U.WeightsFor({}, "WARRIOR", m)
+      local e = H.New(driverOf(w))
+      e:Sync(w.gear, weights, false, { model = m })
+      settle(e)
+      local cap = slotOf(e:Overview(), "HEAD")
+      local bench = U.Bench(driverOf(w), weights, "WARRIOR", 20, nil, nil, {}, m, false)
+      local worth = bench.worth(bench.base("HEAD", "INVTYPE_HEAD"))
+      assert.is_true(worth > 0)
+      assert.near(worth, cap.wornWorth, 1e-9)
+      assert.near(worth, cap.offer.worth, 1e-9)
+      assert.near(100 * cap.offer.gain / worth, cap.offer.gainPct, 1e-9)
+      assert.is_true(cap.offer.dps > 0)
+      -- Forever Leveling BiS: its score of the cap worn.
+      w.scores[901], w.scores[101] = 40, 50
+      local head = slotOf(overview(w, nil, { flb = true, flbKey = 1 }), "HEAD")
+      assert.equal(40, head.wornWorth)
+      assert.equal(10, head.offer.gain)
+      assert.equal(25, head.offer.gainPct)
+    end)
+
+    it("answers nothing but its state without a scan or weights", function()
+      local e = H.New(driverOf(world(1000, {})))
+      assert.is_true(e:Overview().noScan)
+      e:Sync(nil, W, false, {})
+      assert.is_true(e:Overview().noScan)
+      e:Sync(world(1000, {}).gear, {}, false, {})
+      assert.is_true(e:Overview().noWeights)
+    end)
+  end)
 end)

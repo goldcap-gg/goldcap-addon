@@ -10,7 +10,8 @@ describe("HERO's live service", function()
   local KEYS = { "C_Item", "UnitLevel", "UnitClass", "GetInventoryItemLink", "C_TooltipInfo", "GetItemStats",
     "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_STAMINA_SHORT", "GetMoney", "ForeverLevelingBiS_API", "C_Timer",
     "debugprofilestop", "GetTime", "CreateFrame", "GetCritChance", "UnitAttackPower", "UnitRangedAttackPower",
-    "UnitStat", "GetAttackPowerForStat", "GetRangedAttackPowerForStat", "GetCritChanceFromStat", "issecretvalue" }
+    "UnitStat", "GetAttackPowerForStat", "GetRangedAttackPowerForStat", "GetCritChanceFromStat", "issecretvalue",
+    "C_Container" }
   -- Forty heads, the strongest 1040, and ten chest pieces, the strongest 2010; a ring worn for the
   -- tooltip's cases.
   local INFO = {}
@@ -181,6 +182,47 @@ describe("HERO's live service", function()
     assert.is_nil(f.events.BAG_UPDATE_DELAYED)
     f.OnEvent(f, "BAG_UPDATE_DELAYED")
     assert.equal(1, bags)
+  end)
+
+  -- The window's overview: what the bags hold is read as the tab opens and when they change
+  -- (BAG_UPDATE_DELAYED), never on a paint, and weighed beside the auction house's pieces.
+  it("reads the bags on an open and when they change, and names a better piece there", function()
+    INFO[1099] = { loc = "INVTYPE_HEAD", class = 4, sub = 2, stats = { ITEM_MOD_STRENGTH_SHORT = 60 } }
+    finally(function() INFO[1099] = nil end)
+    local walks, held = 0, {}
+    _G.C_Container = {
+      GetContainerNumSlots = function(bag)
+        if bag == 0 then walks = walks + 1 end
+        return bag == 0 and 2 or 0
+      end,
+      GetContainerItemLink = function(_, slot) return held[slot] end,
+    }
+    assert.is_nil(HC.Overview())                          -- no job yet
+    HC.Open()
+    advance(10)
+    assert.equal(1, walks)
+    local function head() return HC.Overview().slots[1] end
+    assert.equal(1040, head().offer.itemID)
+    assert.equal("goldcap", HC.Overview().source)
+    HC.Result()
+    assert.equal(1, walks)                                -- an answer read is no walk
+    held[1] = "|Hitem:1099|h[Helm]|h"
+    local f = HC._events
+    f.OnEvent(f, "BAG_UPDATE_DELAYED")
+    assert.equal(2, walks)
+    advance(10)
+    assert.equal("in_bags", head().reason)
+    assert.equal(1099, head().bag.itemID)
+    assert.same({ HEAD = 1040, CHEST = 2010 }, bestOf(last()))   -- the tab's answer is the auction house's
+    -- The same bags: no job.
+    local painted = #renders
+    f.OnEvent(f, "BAG_UPDATE_DELAYED")
+    advance(10)
+    assert.equal(painted, #renders)
+    -- Hidden: not read.
+    HC.Close()
+    f.OnEvent(f, "BAG_UPDATE_DELAYED")
+    assert.equal(3, walks)
   end)
 
   it("weighs again for an item the last answer waits on, and gives up on one that never answers", function()
