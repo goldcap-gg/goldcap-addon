@@ -216,11 +216,12 @@ describe("HeroEngine", function()
 
   -- The melee answer as 7e535a10 gave it: every slot's strongest piece, its gain and its DPS, the
   -- choices beside it, and the set. Whatever changes around the DPS model, a melee character whose
-  -- numbers stay gets these rows.
+  -- numbers stay gets these rows. Since 06.12 no choice beside a piece adds no DPS: the chest's 201,
+  -- worth its Stamina but -0.12 DPS, is no longer offered.
   local MELEE_PIN = {
     "HEAD 103@210:4.180000:0.454286 [102@140:2.560000:0.151429 105@350:7.420000:1.060000]",
     "NECK 603@210:4.180000:0.454286 [605@350:7.420000:1.060000 602@140:2.560000:0.151429]",
-    "CHEST 203@210:4.180000:0.454286 [205@350:7.420000:1.060000 202@140:2.560000:0.151429 201@70:1.170000:-0.118571]",
+    "CHEST 203@210:4.180000:0.454286 [205@350:7.420000:1.060000 202@140:2.560000:0.151429]",
     "HANDS 403@210:4.180000:0.454286 [405@350:7.420000:1.060000 402@140:2.560000:0.151429]",
     "FEET 302@140:8.920000:1.060000 [303@210:4.180000:0.454286]",
     "FINGER1 503@210:4.180000:0.454286 [505@350:7.420000:1.060000 502@140:2.560000:0.151429]",
@@ -779,6 +780,41 @@ describe("HeroEngine", function()
       assert.equal("loading", slotOf(ov, "BACK").reason)           -- the cloak listed has not answered
       assert.equal(101, slotOf(ov, "HEAD").offer.itemID)
       assert.equal(2, ov.loading)
+    end)
+
+    it("offers beside a piece no other choice that adds no DPS when the DPS model weighs, and keeps it on points", function()
+      -- A bare cap worn; the strongest cap, a cheaper one, and a cheaper Stamina cap still (owner,
+      -- 06.12: a rogue was offered a Stamina and Arcane Resistance ring at 0.0 DPS).
+      local function choices(model)
+        local w = world(1000, { [901] = { "HEAD", 0 }, [101] = { "HEAD", 10, 600 }, [102] = { "HEAD", 6, 300 },
+          [103] = { "HEAD", 0, 100 } }, { [1] = 901 })
+        w.stats[103], w.scores[103] = { ITEM_MOD_STAMINA_SHORT = 10 }, 5
+        local e = H.New(driverOf(w))
+        e:Sync(w.gear, model and U.WeightsFor({}, "WARRIOR", model) or W, false, { model = model })
+        settle(e)
+        for _, s in ipairs(e:Result().slots) do
+          if s.group == "HEAD" then
+            local ids = { s.best.itemID }
+            for _, c in ipairs(s.alts) do ids[#ids + 1] = c.itemID end
+            return ids, e
+          end
+        end
+      end
+      assert.same({ 101, 102, 103 }, (choices(nil)))
+      local m = U.DpsModel("WARRIOR", { ap = 200, rap = 20, crit = 0.05, apPer = { STR = 2, AGI = 0 },
+        rapPer = { AGI = 1 }, critPer = { AGI = 0.0004 } }, { MAINHAND = { dps = 10, speed = 3.3 } })
+      local ids, e = choices(m)
+      assert.same({ 101, 102 }, ids)
+      -- Still an upgrade by its Stamina: weighed, only not offered.
+      local found
+      for _, list in pairs(e.us) do
+        for _, c in pairs(list.cands and list.cands.HEAD or {}) do
+          if c.itemID == 103 then found = c end
+        end
+      end
+      assert.truthy(found)
+      assert.is_true(found.gain > 0)
+      assert.equal("0.0", (U.DpsFigure(found.dps)))
     end)
 
     it("measures the gain by the DPS model's worth, and by Forever Leveling BiS's score", function()

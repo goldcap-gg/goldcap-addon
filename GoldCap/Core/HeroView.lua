@@ -53,10 +53,7 @@ local function U() return GC.ForeverUpgrades end
 function V.FigureKind(r)
   r = type(r) == "table" and r or {}
   if r.source == "flbis" then return "flbis" end
-  local m = r.model
-  if type(m) == "table" and m.kind ~= "role" and type(m.base) == "number" and type(m.crit) == "number" then
-    return "dps"
-  end
+  if U().IsDpsModel(r.model) then return "dps" end
   return "points"
 end
 

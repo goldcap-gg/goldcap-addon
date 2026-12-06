@@ -600,10 +600,16 @@ end
 --   4. when that frontier finds nothing (the strongest is also the cheapest), the next strongest
 --      usable-now items whatever they cost, one version of each and none already shown, so a
 --      slot with thirty pieces never shows one. Their reads share the frontier's FRONTIER_CHECKS.
+-- With a DPS model the window writes each piece's figure as the DPS it adds: 2 to 4 take none that
+-- adds nothing it would write (a rogue offered a Stamina and Arcane Resistance ring at 0.0 DPS:
+-- owner, 06.12). Its gain counts the other stats, so such a piece can still be the strongest or
+-- the set's.
 -- noSet: without the set, for a unit shown before the set is made again.
 function Engine:alts(unit, noSet)
   local us, C, skip = self.us[unit.key], GC.ForeverUpgrades.C, self.ctx.skipUsable
   local setPick = not noSet and self.set and self.set.picks or {}
+  local dpsRun = GC.ForeverUpgrades.IsDpsModel(self.ctx.model)
+  local function adds(c) return not dpsRun or select(2, GC.ForeverUpgrades.DpsFigure(c.dps)) == 1 end
   us.usable, us.slots = copy(us.after2 or us.after1), {}
   for _, g in ipairs(unit.groups) do
     local p = us.picked[g.key]
@@ -619,14 +625,14 @@ function Engine:alts(unit, noSet)
       if not best.later then
         local stronger = {}
         for _, c in ipairs(p.later) do
-          if c.gain > best.gain then stronger[#stronger + 1] = c end
+          if c.gain > best.gain and adds(c) then stronger[#stronger + 1] = c end
         end
         add(self:strongest(us, stronger))
       end
       local limit, reads, found = C.ALT_PRICE_STEP * best.unit, 0, false
       for _, c in ipairs(p.now) do
         if #alts >= C.ALTS then break end
-        if c.unit <= limit then
+        if c.unit <= limit and adds(c) then
           if not skip and us.usable[c.itemString] == nil then
             if reads >= C.FRONTIER_CHECKS then break end
             reads = reads + 1
@@ -643,7 +649,7 @@ function Engine:alts(unit, noSet)
         items[best.itemID] = true
         for _, c in ipairs(p.now) do
           if #alts >= C.ALTS then break end
-          if not items[c.itemID] then
+          if not items[c.itemID] and adds(c) then
             if not skip and us.usable[c.itemString] == nil then
               if reads >= C.FRONTIER_CHECKS then break end
               reads = reads + 1

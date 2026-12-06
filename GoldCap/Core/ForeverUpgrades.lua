@@ -639,6 +639,12 @@ function GC.ForeverUpgrades.DpsFigure(v)
   return ("%+.1f"):format(v), v > 0 and 1 or -1
 end
 
+-- Whether `m` is a DPS model (DpsModel's), by which HERO writes a piece's figure as the DPS it adds;
+-- nil and a role's model (a caster, a healer, a tank, a cat) are not.
+function GC.ForeverUpgrades.IsDpsModel(m)
+  return type(m) == "table" and m.kind ~= "role" and type(m.base) == "number" and type(m.crit) == "number"
+end
+
 -- The model from a driver: its char() and the weapons it wears, the main hand's speed (for a class
 -- whose main hand counts it) as the driver keeps it; `read`: one tooltip read when it keeps none,
 -- never inside a tooltip. nil without char(), for a class with no model, or when char() says nil.
