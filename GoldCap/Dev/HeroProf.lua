@@ -481,6 +481,8 @@ events:SetScript("OnEvent", function(_, event)
     if P.on then
       P.Close()
       census()
+      -- The stat keys of every piece the session weighed, the whole session's.
+      pcall(readCensus)
     end
   elseif P.on then
     pcall(readTalents)
