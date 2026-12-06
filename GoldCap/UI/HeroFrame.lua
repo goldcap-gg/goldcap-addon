@@ -1,27 +1,29 @@
 local _, GC = ...
 
--- WoW: Forever's HERO tab, read like the character sheet (the HERO plan's Task 8b, the board the
--- owner approved, "6. v2", 2026-11-13, and the shopping list of 14.11): the player's own paper doll,
--- each slot showing the piece on the player's list there or what is worn; a panel listing the
--- selected slot's choices from Core/ForeverUpgrades.lua, each with a "+" that puts it on the list
--- (its check takes it off), GoldCap's own pick starred and framed gold; and a bar that counts what
--- the list holds, with "Best for my gold", which puts GoldCap's whole set on the list for the player
--- to look over, and "Open BUY". The list is the
--- player's Upgrades list in BUY (prefs.heroList), never a copy: what it holds is what the tab shows.
--- The stat weights and the gold toward a mount open over the slot panel, and so does a guide to the
--- tab, by itself until the player has read it and from "?" after. Only GoldCap_Camelot.toc loads
--- this file, and it adds its own rail entry as it loads (with its tooltip), so retail's rail keeps
--- its four tabs.
+-- WoW: Forever's HERO tab: the best buys for the player's gold on one screen (the owner's
+-- "variant 2", 06.12). Top to bottom: who looks (the class, its spec and the stat weights), the gold
+-- toward a mount and the share of the gold the set may spend; the plate, which says what GoldCap's
+-- set for that budget adds and costs and puts it on the Upgrades list; the strip, every slot as the
+-- character sheet reads it with what it wears and a word under it; and the list, a row per slot
+-- with something to buy or a piece in the bags to put on, ticked while the Upgrades list holds it.
+-- The list is the player's Upgrades list in BUY (prefs.heroList), never a copy: what it holds is
+-- what the ticks show, and a line no row holds is listed under the rows so the list hides nothing.
+-- The stat weights, the gold toward a mount and a guide to the tab open over its right side. Only
+-- GoldCap_Camelot.toc loads this file, and it adds its own rail entry as it loads (with its
+-- tooltip), so retail's rail keeps its four tabs.
+--
+-- What it shows comes from Core/HeroView.lua, worked out from the engine's overview
+-- (Services/HeroClient_Camelot.lua's Overview, Core/HeroEngine.lua's): this file only paints it and
+-- writes the list. The live service weighs a few milliseconds a frame and hands each answer to
+-- Render as it comes; a paint reads the overview once, and nothing here runs while the tab is
+-- hidden. Every widget is made once and kept (the rows in a pool); nothing is cut: names, reasons
+-- and words wrap and their row or card grows, buttons are as wide as their words.
 --
 -- A tab of the GoldCap window as Sold is (UI/SoldFrame.lua): Attach builds its container over the
 -- same region, Show and Hide follow the rail, RefreshIfShown repaints it while it is on screen, and
--- a re-show writes every string again (docs/addon/AGENTS.md "Text"). Built from the kit: cards,
--- buttons, chips and item icons (Theme.Parts). Nothing is cut: names, gains, notes and headings wrap
--- and their row, the panel or the bar grows; buttons and tags are as wide as their words, measured
--- at each paint. The tab scores nothing itself: it reads Build's slots and set.
---
--- It never bids and makes no auction-house call: "+" writes a line of a BUY list, and BUY's own
--- press buys. It reads only saved data and the character, so it works away from the auction house.
+-- a re-show writes every string again (docs/addon/AGENTS.md "Text"). It never bids and makes no
+-- auction-house call: a tick writes a line of a BUY list, and BUY's own press buys. Its one client
+-- action is Equip, the player's own click putting on a piece from the bags.
 GC.Hero = GC.Hero or {}
 local Hero = GC.Hero
 
@@ -31,55 +33,66 @@ GC.Theme.RAIL_ORDER[#GC.Theme.RAIL_ORDER + 1] = { key = "hero", icon = "hero", l
 GC.Theme.CLASSIC.icons.hero = "Interface\\Icons\\INV_Sword_04"
 
 local HD = {
-  GAP = 10, SMALL = 6,     -- between the tab's blocks; between the parts of one
-  WHO_ICON = 34, WHO_MIN = 150, CHIP_H = 34, CHIP_PAD = 9, CHIP_ICON = 20, -- the top line
-  -- The doll: a slot's frame (RING) and the selected one's glow (GLOW) stay inside the gap between it
-  -- and the next, and its check and price inside its own square. SLOT_MAX is the most DOLL_W holds
-  -- with the three hands between the two columns: (DOLL_W - 2 DOLL_PAD - 2 MODEL_GAP - 2 HAND_GAP) / 5.
-  DOLL_W = 260, DOLL_PAD = 8, SLOT_GAP = 6, SLOT_MIN = 20, SLOT_MAX = 42, HAND_GAP = 6, MODEL_GAP = 9,
-  RING = 2, GLOW = 3, BADGE = 14, BADGE_GLYPH = 10, PORTRAIT = 64,
-  -- GoldCap's pick: the auction house's favourite star (20 by 18 in its own template) before the
-  -- name of its option, and inside the top right of its doll slot while the list lacks it.
-  STAR_W = 16, STAR_H = 14, STAR_GAP = 4, DOLL_STAR_W = 14, DOLL_STAR_H = 13,
-  PAD = 12, HEAD_ICON = 34, LIST_GUTTER = 22, -- the slot panel
-  OPT_PAD_X = 8, OPT_PAD_Y = 6, OPT_GAP = 4, BOX = 16, BOX_GLYPH = 12, OPT_ICON = 28, TEXT_MIN = 110,
-  BAR_PAD = 8, BAR_TEXT_MIN = 120, BAR_BTN_H = 32, BAR_BTN_W = 96,
-  GUIDE_ICON = 30, GUIDE_COL = 44, GUIDE_PAD = 8, GUIDE_GLYPH = 22, -- the guide's steps: picture, words
-  BTN_H = 26, -- plaque's 12px caps stay under half the height
-  PANEL_W = 336, PANEL_PAD = 12, PANEL_HEAD_H = 58, PANEL_FOOT_H = 48, PANEL_GUTTER = 22, BOX_W = 62,
-  COST_W = 92, PANEL_ICON = 26, LINE_ICON = 22,
-  HEIGHT = 480, -- the tab's height until the client has laid the container out
-  STALE_LIMIT = 6, REPAINT_S = 0.5, SPEED_S = 0.2, TYPE_S = 0.4,
-  SELF_S = 1, SELF_MAX = 15, -- the tab's own rebuild while items load: once a second, so many a Show
-  SELF_FLAT = 3,             -- ...and no more after this many in a row that loaded nothing
-  HOLD_S = 15,               -- the longest a Show holds its picks back while items load (settling)
+  GAP = 10, SMALL = 6, TINY = 3,
+  -- The header: the class's icon, the name and level, the spec line; the mount chip; the budget.
+  WHO_ICON = 38, WHO_GAP = 10, HELP = 18, CARET = 12,
+  CHIP_ICON = 30, CHIP_PAD = 4, CHIP_TEXT = 8, CHIP_RIGHT = 9, CHIP_BAR = 4, CHIP_TEXT_MIN = 86,
+  SEG_H = 24, SEG_PAD = 2, SEG_GAP = 2, SEG_MIN = 34,
+  -- The plate.
+  PLATE_PX = 14, PLATE_PY = 9, PLATE_GAP = 14, BIG = 24, PRIMARY_H = 30, SECOND_H = 26, BTN_MIN = 120, MID_MIN = 110,
+  BAR_H = 6,
+  -- The strip: a slot's square, its badge under it.
+  SLOT = 32, SLOT_MIN_GAP = 2, BADGE = 10, BADGE_GAP = 3, BADGE_H = 13, RING = 2,
+  -- The list: its heading row, a row's least height, its columns.
+  HEAD_H = 27, ROW_MIN = 42, ROW_PX = 10, ROW_PY = 5, COL_GAP = 8, CHECK = 22, BOX = 20, BOX_GLYPH = 13,
+  SLOT_COL = 66, SLOT_COL_NARROW = 58, GAIN_COL = 46, PRICE_COL = 86, PRICE_COL_NARROW = 78,
+  WORN_ICON = 22, NEW_ICON = 28, ARROW = 11, PIECE_GAP = 7, STAR_W = 16, STAR_H = 14, STAR_GAP = 4,
+  -- An open slot's group: an option's least height, the foot's, the radio and its dot, the gold edge,
+  -- how far the rest of the list fades, and a tag's padding (Best set, Your pick).
+  OPTION_MIN = 38, DONE_H = 34, RADIO = 14, RADIO_RING = 1.5, RADIO_DOT = 6, EDGE_W = 3, RING_W = 1, FADE = 0.4,
+  TAG_PAD = 7,
+  EQUIP_H = 24, STALE_ICON = 22,
+  -- The panels over the tab's right side.
+  PANEL_W = 340, PANEL_W_NARROW = 318, PANEL_PAD = 12, PANEL_HEAD_H = 58, PANEL_FOOT_H = 48, PANEL_GUTTER = 22,
+  BOX_W = 62, COST_W = 92, PANEL_ICON = 26, LINE_ICON = 22, BTN_H = 26, TREE_ICON = 24, TREE_H = 58,
+  GUIDE_ICON = 30, GUIDE_COL = 44, GUIDE_PAD = 8, GUIDE_GLYPH = 22,
+  -- The container at the default window (720 x 600) until the client has laid it out: 720 less
+  -- the rail and the left margin (88) and the scrollbar's gutter (32), 600 less the title bar
+  -- and its gap (36) and the bottom margin (12). UI/SniperFrame.lua passes that geometry to Attach.
+  WIDTH = 600, HEIGHT = 552,
+  -- A tab narrower than this (the window at its least, 640 wide, leaves 520) takes the narrow
+  -- columns and panels.
+  NARROW = 560,
+  TYPE_S = 0.4, -- a typed weight weighs again once the typing stops this long
+  -- The hover's card: its width at the window's scale, padding, the piece's icon and what is worn's,
+  -- the gap between its parts; its gap from the window. A stat line's arrow and caret, and the room
+  -- between two stat lines.
+  CARD_W = 320, CARD_PAD = 12, CARD_ICON = 36, CARD_SMALL = 20, CARD_GAP = 8, TIP_GAP = 8,
+  CARD_ARROW = 11, CARD_CARET = 9, CARD_LINE_GAP = 6,
+  -- The service's answers are painted at most this often (seconds); the player's own clicks at once.
+  PACE_S = 1,
 }
 Hero.C = HD
 
 -- Every widget the tab owns, and what it last painted: fields on GC.Hero so the module's own spec
--- reads them without reaching into upvalues; nothing else reads them.
-local view = {}
+-- reads them without reaching into upvalues; nothing else reads them. rects: where the last paint
+-- put each block and part, from the container's top left (x right, y down), for the layout spec.
+local view = { rects = {} }
 Hero._view = view
--- The result painted (r), when (now), the panel open ("weights", "mount" or nil), the road to a
--- mount read this paint, the doll slot selected (sel, an inventory slot; selByHand once the player
--- clicked one), whether the guide is up (guide), and the list read this paint: lines (the Upgrades list's own) and bought (what this
--- character bought on it), options[group] each slot's choices as listed, picks[group] GoldCap's pick
--- among them, inList[group] the piece the list holds for that slot, listed those in the result's slot
--- order. placed[item string] is the slot the player last put a piece in, this session's: a ring on
--- the list shows on that finger. settling: this Show still waits for the client to answer for items
--- (Hero.Show), and the doll, the slot panel and "Best for my gold" hold GoldCap's picks back until
--- it has, since each partial build moved them between slots (owner, 14.11).
-local state = { placed = {}, lines = {}, bought = {} }
+-- The result painted (r), when (now), the view worked out from it (vm), the panel open ("weights",
+-- "mount" or nil), whether the guide is up (guide), the list read this paint (lines, bought), the
+-- road to a mount, and roadDirty: the gold toward a mount is read again at the next paint (a Show,
+-- the bags, the gold, gear or a riding cost moved), never on every paint: it walks the bags.
+local state = { lines = {}, bought = {} }
 Hero._state = state
--- The repaint rules, moved over from the old window unchanged (Hero.OnItemInfo and below), and the
--- tab's own rebuild while items load (selfRefresh): gen is bumped by every Show and Hide, so a tick
--- of an older chain does nothing; selfCount counts this Show's ticks, selfFlat those in a row that
--- loaded nothing, selfFrom the count the last build had as a tick starts its own rebuild; selfDue,
--- one on its way.
-local repaint = { stale = 0, gen = 0, selfCount = 0, selfFlat = 0 }
-Hero._repaint = repaint
 
 local Theme, KP
+
+-- The HERO profiler's hooks (a dev build's GoldCap/Dev/HeroProf.lua): what asked, and what the
+-- paint and the bag walk cost; why each build ran is the live service's. Off in a release: one
+-- field read.
+GC.HeroProf = GC.HeroProf or { on = false }
+local Prof = GC.HeroProf
 
 -- Real WoW icons for what the panels count: items and spells both clients have.
 local ICON = {
@@ -91,23 +104,16 @@ local STAT_ICON = {
   STA = "Interface\\Icons\\Spell_Holy_WordFortitude", INT = "Interface\\Icons\\Spell_Holy_MagicalSentry",
   SPI = "Interface\\Icons\\Spell_Holy_DivineSpirit", ARMOR = "Interface\\Icons\\INV_Shield_06",
   DPS = "Interface\\Icons\\Ability_MeleeDamage", AP = "Interface\\Icons\\Ability_Warrior_BattleShout",
-  SP = "Interface\\Icons\\Spell_Fire_FlameBolt",
-}
--- The paper doll's slots in the client's own order (Forever's Camelot/PaperDollFrame.xml): eight
--- down the left, eight down the right, the three hands under the character. Each: the inventory
--- slot, its name for C_PaperDollInfo.GetInventorySlotInfo (whose texture is the empty slot's art),
--- the client's own name for it (an INVTYPE_* global), and its column.
-local DOLL = {
-  { 1, "HeadSlot", "INVTYPE_HEAD", "L" }, { 2, "NeckSlot", "INVTYPE_NECK", "L" },
-  { 3, "ShoulderSlot", "INVTYPE_SHOULDER", "L" }, { 15, "BackSlot", "INVTYPE_CLOAK", "L" },
-  { 5, "ChestSlot", "INVTYPE_CHEST", "L" }, { 4, "ShirtSlot", "INVTYPE_BODY", "L" },
-  { 19, "TabardSlot", "INVTYPE_TABARD", "L" }, { 9, "WristSlot", "INVTYPE_WRIST", "L" },
-  { 10, "HandsSlot", "INVTYPE_HAND", "R" }, { 6, "WaistSlot", "INVTYPE_WAIST", "R" },
-  { 7, "LegsSlot", "INVTYPE_LEGS", "R" }, { 8, "FeetSlot", "INVTYPE_FEET", "R" },
-  { 11, "Finger0Slot", "INVTYPE_FINGER", "R" }, { 12, "Finger1Slot", "INVTYPE_FINGER", "R" },
-  { 13, "Trinket0Slot", "INVTYPE_TRINKET", "R" }, { 14, "Trinket1Slot", "INVTYPE_TRINKET", "R" },
-  { 16, "MainHandSlot", "INVTYPE_WEAPONMAINHAND", "H" }, { 17, "SecondaryHandSlot", "INVTYPE_WEAPONOFFHAND", "H" },
-  { 18, "RangedSlot", "INVTYPE_RANGED", "H" },
+  SP = "Interface\\Icons\\Spell_Fire_FlameBolt", HEAL = "Interface\\Icons\\Spell_Holy_FlashHeal",
+  RAP = "Interface\\Icons\\INV_Weapon_Bow_07", FERALAP = "Interface\\Icons\\Ability_Druid_CatForm",
+  CRIT = "Interface\\Icons\\Ability_CriticalStrike", HIT = "Interface\\Icons\\Ability_Marksmanship",
+  SPELLCRIT = "Interface\\Icons\\Spell_Fire_Fireball02", SPELLHIT = "Interface\\Icons\\Spell_Arcane_StarFire",
+  MP5 = "Interface\\Icons\\Spell_Nature_ManaRegenTotem", DEF = "Interface\\Icons\\Ability_Defend",
+  DODGE = "Interface\\Icons\\Ability_Rogue_Feint", PARRY = "Interface\\Icons\\Ability_Parry",
+  BLOCK = "Interface\\Icons\\INV_Shield_05", BLOCKVALUE = "Interface\\Icons\\INV_Shield_04",
+  HOLY = "Interface\\Icons\\Spell_Holy_HolySmite", FIRE = "Interface\\Icons\\Spell_Fire_FireBolt02",
+  NATURE = "Interface\\Icons\\Spell_Nature_Lightning", FROST = "Interface\\Icons\\Spell_Frost_FrostBolt02",
+  SHADOW = "Interface\\Icons\\Spell_Shadow_ShadowBolt", ARCANE = "Interface\\Icons\\Spell_Nature_StarFall",
 }
 
 -- @localised-keys: literals in these tables ARE GC.L keys, looked up where they are read. Each table
@@ -117,6 +123,16 @@ local STAT_HINT = {
   STR = "Attack power", AGI = "Attack power, crit and dodge", STA = "Health while you level",
   INT = "Mana and spell crit", SPI = "Health and mana back between fights", ARMOR = "Less damage from hits",
   AP = "From Equip lines", SP = "Spell damage and healing", DPS = "The weapon's damage per second",
+  HEAL = "Healing done by your spells", RAP = "Ranged attack power from Equip lines",
+  FERALAP = "Attack power in cat and bear forms", CRIT = "Chance to crit with melee and ranged attacks",
+  HIT = "Chance to hit with melee and ranged attacks", SPELLCRIT = "Chance to crit with spells",
+  SPELLHIT = "Chance to hit with spells", MP5 = "Mana every 5 seconds, even while casting",
+  DEF = "Fewer hits and crits taken, more dodges, parries and blocks", DODGE = "Chance to dodge an attack",
+  PARRY = "Chance to parry an attack", BLOCK = "Chance to block with a shield",
+  BLOCKVALUE = "Damage a shield block stops", HOLY = "Damage of spells of this school only",
+  FIRE = "Damage of spells of this school only", NATURE = "Damage of spells of this school only",
+  FROST = "Damage of spells of this school only", SHADOW = "Damage of spells of this school only",
+  ARCANE = "Damage of spells of this school only",
 }
 -- @localised-keys: what weapon DPS is to each class, weighed per hand (GC.ForeverUpgrades.HANDS),
 -- under DPS in place of STAT_HINT's.
@@ -183,29 +199,48 @@ local function hug(fs)
   return w
 end
 
+-- Words that wrap inside `room` when they are wider, else one line as wide as they are: the width
+-- they take and their height.
+local function fitTo(fs, room)
+  local w = hug(fs)
+  if w <= room then return w, heightOf(fs) end
+  return room, wrapTo(fs, room)
+end
+
 local function setColor(fs, c)
   if fs and c then fs:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
 end
 
 local function coins(copper) return GC.Util.CoinText(math.max(0, math.floor(tonumber(copper) or 0))) end
 
--- What a piece adds, in the client's own stat names (GC.ForeverUpgrades.DiffParts), each part green
--- or, where it gives something up, red. With `dps` (Build's, or the list's sum), what it adds to the
--- character's DPS comes first, and after it only the stats that figure does not stand for.
-local function gainText(diffs, dps)
-  local U = GC.ForeverUpgrades
-  local parts = {}
-  if dps then
-    local figure, sign = U.DpsFigure(dps)
-    local c = sign > 0 and Theme.color.green or sign < 0 and Theme.color.red or Theme.color.fgMuted
-    parts[1] = GC.Util.Colored(c, GC.L["%s DPS"]:format(figure))
-  end
-  for _, part in ipairs(U.DiffParts(diffs)) do
-    if not (dps and U.MODELLED[part.token]) then
-      parts[#parts + 1] = GC.Util.Colored(part.loss and Theme.color.red or Theme.color.green, part.text)
-    end
-  end
-  return table.concat(parts, ", ")
+-- Money without its copper (the budget line, the chip), or without its silver too (`gold`): the
+-- line says how much, the list says what each piece costs to the copper.
+local function coinsShort(copper, gold)
+  copper = math.max(0, math.floor(tonumber(copper) or 0))
+  local unit = gold and copper >= 10000 and 10000 or (copper >= 100 and 100 or 1)
+  return coins(math.floor(copper / unit) * unit)
+end
+
+-- One of the kit's glyphs (UI/Kit/Icons.lua) inside a line of text, `size` high, in `c`.
+local function glyph(name, size, c)
+  local icons = GC.Kit.Icons
+  local l, r, t, b = Theme.IconCoords(name)
+  local n = icons.size
+  return ("|T%s:%d:%d:0:0:%d:%d:%d:%d:%d:%d:%d:%d:%d|t"):format(icons.file, size, size, n, n,
+    math.floor(l * n + 0.5), math.floor(r * n + 0.5), math.floor(t * n + 0.5), math.floor(b * n + 0.5),
+    math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
+end
+
+-- Where the last paint put something, from the container's top left: the layout spec reads it.
+local function record(name, x, y, w, h)
+  view.rects[name] = { x = x, y = y, w = w, h = h }
+end
+
+-- `region` at `x`, `y` (down) from `parent`'s top left, `w` by `h` when given.
+local function at(region, parent, x, y, w, h)
+  region:ClearAllPoints()
+  region:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
+  if w and h then region:SetSize(w, h) elseif w then region:SetWidth(w) end
 end
 
 -- The client ------------------------------------------------------------------------------
@@ -244,18 +279,66 @@ end
 
 -- A piece's name as the auction house lists it, its suffix included ("... of the Monkey"): read off
 -- its link; the client's name for the item while the link has none.
-local function nameOf(c)
-  local name = type(c.link) == "string" and c.link:match("|h%[(.-)%]|h") or nil
-  if not name and _G.C_Item and _G.C_Item.GetItemNameByID then
-    local ok, n = pcall(_G.C_Item.GetItemNameByID, c.itemID)
+local function nameOf(link, itemID)
+  local name = type(link) == "string" and link:match("|h%[(.-)%]|h") or nil
+  if (not name or name == "") and _G.C_Item and _G.C_Item.GetItemNameByID and itemID then
+    local ok, n = pcall(_G.C_Item.GetItemNameByID, itemID)
     if ok and type(n) == "string" and n ~= "" then name = n end
   end
-  return name or GC.L["Unknown item"]
+  return (name and name ~= "") and name or GC.L["Unknown item"]
 end
 
-local function qualityOf(itemID)
-  local q = Theme.QualityColor(itemID)
-  return q and { q.r, q.g, q.b } or Theme.color.fg
+
+-- Whether the client has `itemID`'s data (its quality with it): a piece's name and icon edge take
+-- their colour from it. One it has not (never seen, or dropped from its cache since the engine read
+-- it) is asked for (C_Item.RequestLoadItemDataByID, both games) once until it comes, and
+-- GET_ITEM_INFO_RECEIVED paints it again (Hero.OnItemInfo), which forgets the ask once the item is
+-- in: one the cache drops again later is asked for again; one that never comes is not asked over
+-- and over. Not "no colour": a common piece is loaded and white. Without IsItemDataCachedByID, no
+-- quality at all is the client's "not yet".
+local function cached(itemID)
+  local item = _G.C_Item
+  if not (itemID and item) then return true end
+  local ok, yes
+  if type(item.IsItemDataCachedByID) == "function" then
+    ok, yes = pcall(item.IsItemDataCachedByID, itemID)
+  elseif type(item.GetItemQualityByID) == "function" then
+    local okQ, q = pcall(item.GetItemQualityByID, itemID)
+    ok, yes = okQ, q ~= nil
+  else
+    return true
+  end
+  return not ok or yes == true
+end
+
+local function loaded(itemID)
+  if cached(itemID) then return true end
+  local item = _G.C_Item
+  view.asked = view.asked or {}
+  if not view.asked[itemID] and type(item.RequestLoadItemDataByID) == "function" then
+    view.asked[itemID] = true
+    pcall(item.RequestLoadItemDataByID, itemID)
+  end
+  return false
+end
+
+-- A piece's colour by its quality, from the first that knows it: the quality HERO already holds
+-- (its link's, GC.HeroView's `quality`), the session's memo (Theme.KnownQuality), the client's
+-- cache (Theme.QualityColor asks it); and whether one did. Only when none does is the item asked
+-- for (loaded) and its row painted again when it comes. What a link says goes into the memo, so
+-- the icon's edge (KP.PaintIcon) and every later paint read it while the client has dropped the
+-- item (owner's probe, 2026-12-06: three of four pieces HERO had just drawn were out of the cache).
+local function pieceColour(itemID, q)
+  if itemID and q then Theme.KnowQuality(itemID, q) end
+  q = q or Theme.KnownQuality(itemID)
+  if q == nil then
+    local c = Theme.QualityColor(itemID)
+    if c then return { c.r, c.g, c.b }, true end
+    q = Theme.KnownQuality(itemID)
+    if q == nil then return Theme.color.fg, loaded(itemID) end
+  end
+  local c = q >= 2 and Theme.QualityColor(q, true) or nil
+  return c and { c.r, c.g, c.b } or Theme.color.fg, true
 end
 
 -- The paper doll's empty-slot art for a slot, by its name ("HeadSlot"), or nil.
@@ -265,6 +348,12 @@ local function slotArt(name)
   if type(call) ~= "function" or not name then return nil end
   local ok, _, texture = pcall(call, name)
   return ok and texture or nil
+end
+
+-- What is worn in a slot, where the overview did not say (no scan yet: the strip still shows it).
+local function wornLink(slot)
+  local ok, link = pcall(_G.GetInventoryItemLink, "player", slot)
+  return ok and type(link) == "string" and link or nil
 end
 
 -- GoldCap's pick marked as the auction house marks a favourite: its own star atlas (Forever's
@@ -280,111 +369,648 @@ local function paintStar(tex)
   end
 end
 
--- What the character wears in each of the doll's slots (view.worn[inventory slot], a link), read
--- once a paint, and a line of them all that changes when any of them does (view.wornSig). The line
--- holds item ids, not links: right after a login a worn piece's link is missing or changes while its
--- name loads, and every such change dressed the character again (SetUnit starts its animation over)
--- paint after paint. What the model wears changes with the item, not with its name.
-local function wornId(slot, link)
-  local ok, id = pcall(_G.GetInventoryItemID, "player", slot)
-  if ok and tonumber(id) then return tostring(id) end
-  return link and link:match("item:(%d+)") or "-"
+-- The class's own icon (GetClassAtlas, the atlas Forever's character creation draws), or nil where
+-- the client has no such atlas.
+local function classAtlas(file)
+  if not file then return nil end
+  local get = _G.GetClassAtlas
+  local atlas = type(get) == "function" and get(file:lower()) or ("classicon-" .. file:lower())
+  local tex = _G.C_Texture
+  if tex and tex.GetAtlasInfo and not tex.GetAtlasInfo(atlas) then return nil end
+  return atlas
 end
 
-local function readWorn()
-  local worn, parts = {}, {}
-  for i, e in ipairs(DOLL) do
-    local ok, link = pcall(_G.GetInventoryItemLink, "player", e[1])
-    worn[e[1]] = ok and type(link) == "string" and link or nil
-    parts[i] = wornId(e[1], worn[e[1]])
-  end
-  view.worn, view.wornSig = worn, table.concat(parts, "\n")
+local function classColour(file)
+  local rc = file and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[file] or nil
+  return rc and { rc.r, rc.g, rc.b } or Theme.color.goldHi
 end
 
--- The gold toward a mount (GC.ForeverRoad.Snapshot), read as the tab is built from a new result or
--- the riding cost changes, not on every paint: it walks the bags.
+local function ageWords(r, now)
+  local stamp = tonumber(r.at)
+  if not stamp then return nil end
+  return GC.Util.FormatElapsedWords(math.max(0, (now or stamp) - stamp))
+end
+
+-- The gold toward a mount (GC.ForeverRoad.Snapshot), read at a paint once state.roadDirty says
+-- something it counts moved, not on every paint: it walks the bags.
 local function readRoad()
+  if Prof.on then Prof.Push("bags") end
   state.road = GC.ForeverRoad and GC.ForeverRoad.Snapshot and GC.ForeverRoad.Snapshot() or nil
+  if Prof.on then Prof.Pop() end
+  state.roadDirty = false
 end
+
+-- The live service (Services/HeroClient_Camelot.lua), which weighs what the tab shows.
+local function service() return GC.HeroClient end
 
 local function current()
-  local U = GC.ForeverUpgrades
-  local r = U and U.Current and U.Current() or nil
+  local L = service()
+  local r = L and L.Result and L.Result() or nil
   return r or { slots = {}, loading = 0, noScan = true }
 end
 
 local function shown()
-  return view.container ~= nil and view.doll ~= nil and view.container:IsVisible() == true
+  return view.container ~= nil and view.top ~= nil and view.container:IsVisible() == true
 end
 
--- Whether the tab is on screen: Core/ForeverScan.lua's post-scan update builds with the tooltip
--- pass only then, and hands this tab its result.
+-- Whether the tab is on screen.
 function Hero.IsShown() return shown() end
 
-local function carried()
-  return state.road and state.road.money or moneyOf()
-end
+-- Tooltips -------------------------------------------------------------------------------------
+--
+-- A piece under the cursor (a row, its slot in the strip, an option of an open group) shows a
+-- card of GoldCap's own beside the window, a frame in the window's look (paintCard, below): the
+-- piece, what it adds and costs, what it replaces, each stat it changes and why it is there.
+-- Holding Shift swaps it for the whole pair: the piece's own item tooltip and what is worn in its
+-- slot beside it (fillPair), and letting go brings the card back, on MODIFIER_STATE_CHANGED while
+-- the hover lasts. The pair are GoldCap's own tooltips made from GameTooltipTemplate, which, unlike
+-- GameTooltip, does not carry supportsItemComparison: the game never compares them
+-- (TooltipDataRules.FinalizeItemTooltip), so neither Shift nor the alwaysCompareItems setting
+-- opens its comparison over the list (owner's screenshot, 06.12); neither is one of UI/Tooltip.lua's
+-- carriers. Each is drawn once a hover and placed once (placeHover); only the client's item data
+-- arriving fills one in again, in place. GameTooltip keeps the text tips (a reason, Equip in a fight).
 
--- The tooltip of the piece under the cursor (self.tipLink, a doll slot's or an option's): the item's
--- own, beside the window rather than over what it describes (Theme.ItemTooltipOutside), with
--- GoldCap's own lines under it (UI/Tooltip.lua).
-local function pieceTip(self)
-  if not (self.tipLink and GameTooltip and view.container) then return end
-  Theme.ItemTooltipOutside(self, view.container:GetParent())
-  GameTooltip:SetHyperlink(self.tipLink)
-  GameTooltip:Show()
+-- What is under the cursor: { owner, row, full (the pair is up), waits (item ids the card waits
+-- on) }, or nil.
+local function hideHover()
+  if view.card then view.card.frame:Hide() end
+  for _, key in ipairs({ "itemTip", "wornTip" }) do
+    if view[key] then view[key]:Hide() end
+  end
+  view.hover = nil
+  local keys = view.keys
+  if keys then pcall(keys.UnregisterEvent, keys, "MODIFIER_STATE_CHANGED") end
 end
 
 local function hideTip()
   if GameTooltip then GameTooltip:Hide() end
+  hideHover()
 end
 
--- A line of words for what `owner` is, wrapping, on the side of it the screen has room on.
-local function textTip(owner, text)
+-- Whether the compare modifier is held (Shift unless the player bound it elsewhere), as
+-- DisenchantFrame.lua's comparing asks it. The alwaysCompareItems setting is not read: the pair
+-- comes only while the player holds the key.
+local function comparing()
+  local click = _G.IsModifiedClick
+  return type(click) == "function" and click("COMPAREITEMS") == true
+end
+
+-- One of the hover's tooltips, made once: `name`, clamped to the screen. The piece's and the worn
+-- one fill themselves from the client's item data (TooltipDataHandler's accessors), and
+-- GameTooltipTemplate only marks such a tooltip to be built again when that data arrives
+-- (GameTooltipDataMixin:OnEvent on TOOLTIP_DATA_UPDATE, RefreshDataNextUpdate); the build happens
+-- in GameTooltip_OnUpdate, which GameTooltip itself runs and the template does not. They run it
+-- too, so "Retrieving item information" fills in while they are up; no owner of theirs has an
+-- UpdateTooltip, so it only does that. The card is the hover's own lines: Hero.OnItemInfo writes it
+-- again.
+local function tipFrame(key, name, data)
+  if view[key] then return view[key] end
+  local tip = CreateFrame("GameTooltip", name, UIParent, "GameTooltipTemplate")
+  tip:SetClampedToScreen(true)
+  if data and type(_G.GameTooltip_OnUpdate) == "function" then tip:SetScript("OnUpdate", _G.GameTooltip_OnUpdate) end
+  view[key] = tip
+  return tip
+end
+
+-- What is worn, under a label over its top edge saying so: SetInventoryItem clears every line
+-- before it fills the tooltip, so a header line would not survive it. The game's own comparison
+-- marks the worn piece the same way (ShoppingTooltipTemplate's CompareHeader, Forever's
+-- GameTooltip.xml:111-127: the same atlas, face and colour, 30 px wider than its words); the
+-- template keeps room above the tooltip for it on the screen (SharedTooltip_OnLoad's clamp insets).
+local function wornFrame()
+  if view.wornTip then return view.wornTip end
+  local tip = tipFrame("wornTip", "GoldCapHeroWornTooltip", true)
+  local head = CreateFrame("Frame", nil, tip)
+  head:SetSize(100, 22)
+  head:SetPoint("BOTTOMLEFT", tip, "TOPLEFT", 0, -1)
+  local ground = head:CreateTexture(nil, "BACKGROUND")
+  ground:SetAllPoints()
+  ground:SetAtlas("tooltip-compare-label")
+  local words = Theme.ClientFont(head:CreateFontString(nil, "ARTWORK", "GameTooltipText"))
+  words:SetPoint("CENTER")
+  local c = GC.Kit.Tokens.blizzard.tipTitle
+  words:SetTextColor(c[1], c[2], c[3], 1)
+  view.wornHead, view.wornWords = head, words
+  return tip
+end
+
+-- A line of words for what `owner` is, wrapping, on the side of it the screen has room on; with a
+-- title over them when given.
+local function textTip(owner, text, title)
   if not GameTooltip then return end
+  hideHover()
   GameTooltip:SetOwner(owner, Theme.TooltipAnchor(owner))
-  GameTooltip:SetText(GC.Util.ClientText(text), 1, 1, 1, 1, true)
+  if title then
+    GameTooltip:SetText(GC.Util.ClientText(title), 1, 1, 1, 1, true)
+    local m = GC.Kit.Tokens.blizzard.tipBody
+    GameTooltip:AddLine(GC.Util.ClientText(text), m[1], m[2], m[3], true)
+  else
+    GameTooltip:SetText(GC.Util.ClientText(text), 1, 1, 1, 1, true)
+  end
   GameTooltip:Show()
+end
+
+-- The card ---------------------------------------------------------------------------------------
+--
+-- What a hovered piece is, in a frame of the window's own look (the side panels' surface, the
+-- kit's icon edge, chip and glyphs, the client's faces through Theme.Label, Theme.Num and
+-- Theme.Heading): never a GameTooltip, so nothing but its own parts is on it. Top to bottom:
+--   the piece    its icon in its quality's edge, its name in the quality's colour (two lines, a
+--                smaller face where two do not hold it, never cut), and under it where it goes and
+--                its kind, or for a weapon its kind and damage per second;
+--   the figure   what it adds, large and green, its unit under it; on the right its price in coins
+--                and under that a chip: "Best set" for the set's pick, "Over budget" over it;
+--   replaces     what is worn there, its small icon and name, or an empty slot;
+--   the stats    one a line: the client's name for it, what is worn and what it brings where the
+--                client has both (C_Item.GetItemStats), and the change right-aligned with the kit's
+--                arrow, green up or red down; a weapon's damage per second first, then the gains
+--                by size, then the losses;
+--   the foot     why it is in the list, and two hints: a click on the row for its other choices
+--                (only a row that has any) and Shift for the whole tooltips.
+-- Fixed width at the window's own scale, as tall as what it holds; TOOLTIP strata, no mouse.
+
+-- The card's frame and its parts, made once.
+local function newCard()
+  local f = CreateFrame("Frame", "GoldCapHeroCard", UIParent)
+  f:SetFrameStrata("TOOLTIP")
+  f:EnableMouse(false)
+  f:SetClampedToScreen(true)
+  f:Hide()
+  local clientPanel = Theme.ClientPanel and Theme.ClientPanel(f)
+  if clientPanel then
+    clientPanel:SetAllPoints(f)
+  else
+    local ipc = Theme.color.panelHi or Theme.color.panel
+    Theme.ShapeTexture(f, "BACKGROUND", "panel", { ipc[1], ipc[2], ipc[3], 1 }):SetAllPoints(f)
+    local bevel = Theme.PanelBevel and Theme.PanelBevel(f, "panel", f)
+    if not bevel then
+      local ibc = Theme.color.border
+      Theme.ShapeTexture(f, "BORDER", "panel", GC.Kit.Tokens.ink((ibc[4] or 0.06) * 2), true):SetAllPoints(f)
+    end
+  end
+  local c = { frame = f, stats = {}, rects = {} }
+  c.icon = KP.NewIcon(f, HD.CARD_ICON)
+  c.name = Theme.Semibold(f, 16)
+  c.nameSmall = Theme.Semibold(f, 14)
+  c.sub = Theme.Label(f, 12)
+  setColor(c.sub, Theme.color.fgDim)
+  -- The level a piece for later asks for, in the game's words and red, as its own tooltip says it.
+  c.req = Theme.Label(f, 12)
+  setColor(c.req, Theme.color.red)
+  local hr = Theme.color.border
+  c.rules = {}
+  for i = 1, 3 do
+    c.rules[i] = f:CreateTexture(nil, "ARTWORK")
+    c.rules[i]:SetColorTexture(hr[1], hr[2], hr[3], (hr[4] or 0.06) * 1.5)
+  end
+  c.big = Theme.Num(f, 26, true)
+  setColor(c.big, Theme.color.green)
+  c.unit = Theme.Label(f, 12)
+  setColor(c.unit, Theme.color.fgDim)
+  c.price = Theme.Num(f, 15)
+  setColor(c.price, Theme.color.fg)
+  c.chip = Theme.Chip(f)
+  c.worn = KP.NewIcon(f, HD.CARD_SMALL)
+  c.replaces = Theme.Label(f, 13)
+  setColor(c.replaces, Theme.color.fgMuted)
+  c.why = Theme.Label(f, 13)
+  setColor(c.why, Theme.color.fgMuted)
+  c.hints = { Theme.Label(f, 12), Theme.Label(f, 12) }
+  for _, h in ipairs(c.hints) do setColor(h, Theme.color.fgDim) end
+  return c
+end
+
+-- A stat line of the card: its name; what is worn, the kit's caret and what it brings; the kit's
+-- arrow and the change.
+local function statLine(c, i)
+  local s = c.stats[i]
+  if s then return s end
+  local f = c.frame
+  s = { name = Theme.Label(f, 13), was = Theme.Num(f, 12), now = Theme.Num(f, 12), change = Theme.Num(f, 13, true),
+    caret = f:CreateTexture(nil, "ARTWORK"), arrow = f:CreateTexture(nil, "ARTWORK") }
+  setColor(s.name, Theme.color.fgMuted)
+  setColor(s.was, Theme.color.fgDim)
+  setColor(s.now, Theme.color.fgMuted)
+  s.caret:SetSize(HD.CARD_CARET, HD.CARD_CARET)
+  Theme.SetIcon(s.caret, "caretRight", Theme.color.fgDim)
+  s.arrow:SetSize(HD.CARD_ARROW, HD.CARD_ARROW)
+  c.stats[i] = s
+  return s
+end
+
+-- A number as a stat line writes it: whole where it is, else one decimal.
+local function statNumber(v)
+  v = math.abs(tonumber(v) or 0)
+  if math.abs(v - math.floor(v + 0.5)) < 0.05 then return tostring(math.floor(v + 0.5)) end
+  return ("%.1f"):format(v)
+end
+
+-- An item's stats as the client gives them (C_Item.GetItemStats), or nil.
+local function itemStats(link)
+  local item = _G.C_Item
+  local get = (item and item.GetItemStats) or _G.GetItemStats
+  if type(get) ~= "function" or type(link) ~= "string" then return nil end
+  local ok, stats = pcall(get, link)
+  return ok and type(stats) == "table" and stats or nil
+end
+
+-- The stats a piece changes over what is worn (GC.ForeverUpgrades.DiffParts: the client's names),
+-- in the card's order: damage per second first, then the gains by size, then the losses.
+local function statsInOrder(diffs)
+  local parts = GC.ForeverUpgrades.DiffParts(diffs)
+  table.sort(parts, function(a, b)
+    if (a.token == "DPS") ~= (b.token == "DPS") then return a.token == "DPS" end
+    if a.loss ~= b.loss then return not a.loss end
+    local x, y = math.abs(a.value or 0), math.abs(b.value or 0)
+    if x ~= y then return x > y end
+    return (a.key or "") < (b.key or "")
+  end)
+  return parts
+end
+
+-- The card filled for `row` and laid out, as tall as its parts; the items it still waits on (an id
+-- the client has no name or quality for yet), asked for.
+local function paintCard(c, row)
+  local f, P, W = c.frame, HD.CARD_PAD, HD.CARD_W
+  local o = row.offer
+  local link, id = o.link or o.itemString, o.itemID
+  local waits = {}
+  c.rects = {}
+  local function place(region, name, x, y, w, h)
+    at(region, f, x, y)
+    c.rects[name] = { x = x, y = y, w = w, h = h }
+  end
+  local inner = W - 2 * P
+
+  -- The piece: its icon, its name (two lines, a smaller face before a third), where and what.
+  local nameColour, known = pieceColour(id, row.quality)
+  KP.PaintIcon(c.icon, id, itemIcon(id))
+  place(c.icon.edge, "icon", P, P, HD.CARD_ICON, HD.CARD_ICON)
+  local name = nameOf(link, id)
+  if not known or (name == GC.L["Unknown item"] and not loaded(id)) then waits[id] = true end
+  local nx = P + HD.CARD_ICON + HD.CARD_GAP
+  local nw = W - nx - P
+  local nameFs, other = c.name, c.nameSmall
+  put(c.name, name)
+  hug(c.name)
+  local oneH = heightOf(c.name)
+  local nh = wrapTo(c.name, nw)
+  if nh > 2 * oneH + 1 then
+    nameFs, other = c.nameSmall, c.name
+    put(c.nameSmall, name)
+    nh = wrapTo(c.nameSmall, nw)
+  end
+  other:Hide()
+  setColor(nameFs, nameColour)
+  place(nameFs, "name", nx, P, nw, nh)
+  local item = _G.C_Item
+  local okI, _, _, subType, equipLoc, _, classID = pcall(item and item.GetItemInfoInstant or error, link)
+  local kindWords
+  if okI then
+    local dps = classID == 2 and tonumber((itemStats(link) or {}).ITEM_MOD_DAMAGE_PER_SECOND_SHORT) or nil
+    if dps then
+      kindWords = ("%s · %s"):format(subType or "", GC.L["%s DPS"]:format(("%.1f"):format(dps)))
+    else
+      local where = _G[equipLoc or ""]
+      kindWords = where and subType and subType ~= "" and ("%s · %s"):format(where, subType) or where or subType
+    end
+  end
+  local sh = 0
+  if kindWords and kindWords ~= "" then
+    put(c.sub, kindWords)
+    sh = wrapTo(c.sub, nw)
+    place(c.sub, "sub", nx, P + nh + 2, nw, sh)
+  else
+    c.sub:Hide()
+  end
+  local reqH = 0
+  local later = row.kind ~= "bag" and tonumber(o.later) or nil
+  if later then
+    local words = type(_G.ITEM_MIN_LEVEL) == "string" and _G.ITEM_MIN_LEVEL or GC.L["Level %d"]
+    put(c.req, words:format(later))
+    reqH = wrapTo(c.req, nw)
+    place(c.req, "req", nx, P + nh + 2 + (sh > 0 and sh + 2 or 0), nw, reqH)
+  else
+    c.req:Hide()
+  end
+  local textH = nh + (sh > 0 and 2 + sh or 0) + (reqH > 0 and 2 + reqH or 0)
+  local y = P + math.max(HD.CARD_ICON, textH) + HD.CARD_GAP
+
+  -- The figure, and the price with its chip.
+  local function rule(i)
+    place(c.rules[i], "rule" .. i, P, y, inner, 1)
+    c.rules[i]:SetSize(inner, 1)
+    c.rules[i]:Show()
+    y = y + 1 + HD.CARD_GAP
+  end
+  rule(1)
+  local kind = ((state.vm or {}).figure or {}).kind
+  put(c.big, GC.HeroView.FigureText(row.figure or 0))
+  put(c.unit, GC.HeroView.FigureUnit(kind))
+  local rightW = 0
+  local priceH, chipH = 0, 0
+  if row.kind ~= "bag" and o.price then
+    put(c.price, coins(o.price))
+    rightW = hug(c.price)
+    priceH = heightOf(c.price)
+  else
+    c.price:Hide()
+  end
+  local chipWord, chipColour
+  if row.star then
+    chipWord, chipColour = GC.L["Best set"], Theme.color.goldHi
+  elseif row.over then
+    chipWord, chipColour = GC.L["Over budget"], Theme.color.amber
+  end
+  if chipWord then
+    c.chip:SetLabel(chipWord, chipColour)
+    put(c.chip.text, chipWord)
+    c.chip.text:SetWordWrap(false)
+    local cw = math.ceil((c.chip.text.GetUnboundedStringWidth and c.chip.text:GetUnboundedStringWidth()
+      or c.chip.text:GetStringWidth() or 0)) + 14
+    c.chip:SetWidth(cw)
+    c.chip:Show()
+    rightW = math.max(rightW, cw)
+    chipH = c.chip:GetHeight() or 20
+  else
+    c.chip:Hide()
+  end
+  local leftW = math.max(1, inner - rightW - HD.CARD_GAP)
+  local bw, bh = fitTo(c.big, leftW)
+  place(c.big, "big", P, y, bw, bh)
+  local uw, uh = fitTo(c.unit, leftW)
+  place(c.unit, "unit", P, y + bh + 1, uw, uh)
+  if priceH > 0 then place(c.price, "price", W - P - hug(c.price), y, hug(c.price), priceH) end
+  if chipWord then
+    local cw = c.chip:GetWidth()
+    place(c.chip, "chip", W - P - cw, y + priceH + (priceH > 0 and 3 or 0), cw, chipH)
+  end
+  y = y + math.max(bh + 1 + uh, priceH + (priceH > 0 and chipH > 0 and 3 or 0) + chipH) + HD.CARD_GAP
+
+  -- What it replaces.
+  rule(2)
+  local wornID = itemIdOf(row.worn)
+  local textX = P
+  if row.worn then
+    local _, wornKnown = pieceColour(wornID, row.wornQuality)
+    KP.PaintIcon(c.worn, wornID, itemIcon(wornID))
+    KP.DimIcon(c.worn, 0.8)
+    place(c.worn.edge, "wornIcon", P, y, HD.CARD_SMALL, HD.CARD_SMALL)
+    textX = P + HD.CARD_SMALL + HD.CARD_GAP
+    local wornName = nameOf(row.worn, wornID)
+    if wornID and (not wornKnown or (wornName == GC.L["Unknown item"] and not loaded(wornID))) then
+      waits[wornID] = true
+    end
+    put(c.replaces, GC.L["Replaces %s"]:format(wornName))
+  else
+    KP.HideIcon(c.worn)
+    put(c.replaces, GC.L["Empty slot"])
+  end
+  local rh = wrapTo(c.replaces, W - P - textX)
+  local lineH = math.max(rh, row.worn and HD.CARD_SMALL or 0)
+  place(c.replaces, "replaces", textX, y + math.floor((lineH - rh) / 2), W - P - textX, rh)
+  y = y + lineH + HD.CARD_GAP
+
+  -- The stats, one a line, in columns: the client's name for it on the left; what is worn, the caret
+  -- and what it brings, each number right-aligned in its own column; the arrow, and the change
+  -- right-aligned at the edge. Every line centred on its first line's height, a little apart.
+  local newStats, wornStats = itemStats(link), row.worn and itemStats(row.worn) or nil
+  local B = Theme.color
+  local lines = {}
+  local wasCol, nowCol, changeCol = 0, 0, 0
+  for i, part in ipairs(statsInOrder(o.diffs)) do
+    local s = statLine(c, i)
+    local up = not part.loss
+    local colour = up and B.green or B.red
+    put(s.name, part.name or "")
+    put(s.change, statNumber(part.value))
+    setColor(s.change, colour)
+    Theme.SetIcon(s.arrow, up and "arrowUp" or "arrowDown", colour)
+    s.arrow:Show()
+    local l = { s = s, change = hug(s.change) }
+    changeCol = math.max(changeCol, l.change)
+    -- What is worn and what it brings, where something is worn and the client's numbers add up to
+    -- the change (a pair of rings, both hands, a suffix the link does not carry: the engine's diff
+    -- is the truth). Over an empty slot the change says it all.
+    local was, now = wornStats and tonumber(wornStats[part.key]), newStats and tonumber(newStats[part.key])
+    local both = newStats ~= nil and wornStats ~= nil and (was ~= nil or now ~= nil)
+      and math.abs((now or 0) - (was or 0) - (tonumber(part.value) or 0)) < 0.05
+    if both then
+      put(s.was, statNumber(was or 0))
+      put(s.now, statNumber(now or 0))
+      l.was, l.now = hug(s.was), hug(s.now)
+      wasCol, nowCol = math.max(wasCol, l.was), math.max(nowCol, l.now)
+      s.caret:Show()
+    else
+      s.was:Hide()
+      s.now:Hide()
+      s.caret:Hide()
+    end
+    lines[i] = l
+  end
+  local n = #lines
+  -- The columns, from the right edge: the changes, the arrow, what it brings, the caret, what is worn.
+  local A, K = HD.CARD_ARROW, HD.CARD_CARET
+  local arrowX = W - P - changeCol - 3 - A
+  local nowRight = arrowX - 2 * HD.CARD_GAP
+  local caretX = nowRight - nowCol - 4 - K
+  local wasRight = caretX - 4
+  local nameRoom = math.max(1, (wasCol > 0 and wasRight - wasCol or arrowX) - HD.CARD_GAP - P)
+  for i, l in ipairs(lines) do
+    local s = l.s
+    local key = "stat" .. i .. "."
+    hug(s.name)
+    local nameOne = heightOf(s.name)
+    local nw2, nh2 = fitTo(s.name, nameRoom)
+    local numH = heightOf(s.change)
+    local tall = math.max(nameOne, numH, A)
+    local function mid(h) return y + math.floor((tall - h) / 2) end
+    place(s.name, key .. "name", P, mid(nameOne), nw2, nh2)
+    place(s.change, key .. "change", W - P - l.change, mid(numH), l.change, numH)
+    place(s.arrow, key .. "arrow", arrowX, mid(A), A, A)
+    if l.was then
+      local wh, mh = heightOf(s.was), heightOf(s.now)
+      place(s.was, key .. "was", wasRight - l.was, mid(wh), l.was, wh)
+      place(s.caret, key .. "caret", caretX, mid(K), K, K)
+      place(s.now, key .. "now", nowRight - l.now, mid(mh), l.now, mh)
+    end
+    y = y + math.max(tall, mid(nameOne) - y + nh2) + HD.CARD_LINE_GAP
+  end
+  for i = n + 1, #c.stats do
+    local s = c.stats[i]
+    for _, part in ipairs({ s.name, s.was, s.caret, s.now, s.arrow, s.change }) do part:Hide() end
+  end
+  if n > 0 then y = y + HD.CARD_GAP - HD.CARD_LINE_GAP end
+
+  -- The foot: why, and what the player can do.
+  rule(3)
+  local why = GC.HeroView.WhyText(row)
+  if why then
+    put(c.why, why)
+    local wh = wrapTo(c.why, inner)
+    place(c.why, "why", P, y, inner, wh)
+    y = y + wh + HD.CARD_GAP
+  else
+    c.why:Hide()
+  end
+  local hints = {}
+  if row.kind == "offer" and (row.others or 0) > 0 then hints[#hints + 1] = GC.L["Click the row for other choices"] end
+  hints[#hints + 1] = GC.L["Shift: full tooltips"]
+  for i, fs in ipairs(c.hints) do
+    if hints[i] then
+      put(fs, hints[i])
+      local hh = wrapTo(fs, inner)
+      place(fs, "hint" .. i, P, y, inner, hh)
+      y = y + hh + 1
+    else
+      fs:Hide()
+    end
+  end
+  f:SetSize(W, y + P - 1)
+  return waits
+end
+
+-- The pair under Shift: the piece in its own item tooltip, and what is worn in its slot beside it
+-- (the client's own call, as its equipment flyout makes it: Forever's
+-- Camelot/EquipmentFlyout.lua:389), none for an empty slot. GoldCap's lines stay on the card: a
+-- data refresh builds an item tooltip again from the client's data and would drop them.
+local function fillPair(owner, row)
+  local tips = {}
+  local o = row.offer
+  local link = o and (o.link or o.itemString)
+  if link then
+    local tip = tipFrame("itemTip", "GoldCapHeroItemTooltip", true)
+    tip:SetOwner(owner, "ANCHOR_NONE")
+    tip:SetHyperlink(link)
+    tips[#tips + 1] = tip
+  end
+  if row.worn and type(row.slot) == "number" then
+    local tip = wornFrame()
+    tip:SetOwner(owner, "ANCHOR_NONE")
+    view.wornWords:SetText(GC.L["You wear"])
+    view.wornHead:SetWidth(view.wornWords:GetStringWidth() + 30)
+    tip:SetInventoryItem("player", row.slot)
+    tips[#tips + 1] = tip
+  end
+  return tips
+end
+
+-- A frame's edge in screen pixels (its own scale), or nil where the client has no geometry for it.
+local function px(f, edge)
+  local get = f and f["Get" .. edge]
+  local v = type(get) == "function" and get(f) or nil
+  if type(v) ~= "number" then return nil end
+  local scale = f.GetEffectiveScale and f:GetEffectiveScale() or 1
+  return v * (type(scale) == "number" and scale or 1)
+end
+
+-- `tips` (nearest the window first) placed for `owner` by GC.HeroView.Place's rule, measured as
+-- they are now filled: outside the window, beside the row, tops level, the second beside the first
+-- or under it; over the window only from its left and clear of the row and the piece column. The
+-- client clamps them to the screen. Where a frame has no geometry yet, right of the window.
+local function placeHover(owner, tips)
+  local window = view.container and view.container:GetParent()
+  local ui = UIParent
+  local uiScale = ui and ui.GetEffectiveScale and ui:GetEffectiveScale() or 1
+  local g = { screen = px(ui, "Right"), left = px(window, "Left"), right = px(window, "Right"), top = px(owner, "Top"),
+    bottom = px(owner, "Bottom"), widths = {}, heights = {}, gap = HD.TIP_GAP }
+  local list, cols = view.list, view.list and view.list.cols
+  local listLeft = list and px(list.frame, "Left")
+  g.main = listLeft and cols and listLeft + cols.mainX * ((list.frame.GetEffectiveScale and list.frame:GetEffectiveScale()) or 1)
+    or g.left
+  for i, tip in ipairs(tips) do
+    tip:ClearAllPoints()
+    g.widths[i], g.heights[i] = px(tip, "Width") or 0, px(tip, "Height") or 0
+  end
+  local first, second = tips[1], tips[2]
+  if not first then return end
+  local mode, top = "fallback", nil
+  if g.screen and g.left and g.right and g.top and g.bottom and g.main then mode, top = GC.HeroView.Place(g) end
+  -- Offsets are in the frame's own scale (the card follows the window's).
+  local own = first.GetEffectiveScale and first:GetEffectiveScale() or uiScale
+  if type(own) ~= "number" or own <= 0 then own = uiScale end
+  local function onScreen(point, x, y) first:SetPoint(point, ui, "BOTTOMLEFT", x / own, y / own) end
+  local gap = HD.TIP_GAP
+  if mode == "right" or mode == "stackRight" then
+    onScreen("TOPLEFT", g.right + gap, g.top)
+  elseif mode == "left" or mode == "stackLeft" then
+    onScreen("TOPRIGHT", g.left - gap, g.top)
+  elseif mode == "over" then
+    onScreen("TOPRIGHT", g.main - gap, top)
+  else
+    first:SetPoint("TOPLEFT", window, "TOPRIGHT", gap, 0)
+  end
+  if not second then return end
+  if mode == "left" then
+    second:SetPoint("TOPRIGHT", first, "TOPLEFT", 0, 0)
+  elseif mode == "stackRight" then
+    second:SetPoint("TOPLEFT", first, "BOTTOMLEFT", 0, 0)
+  elseif mode == "stackLeft" or mode == "over" then
+    second:SetPoint("TOPRIGHT", first, "BOTTOMRIGHT", 0, 0)
+  else
+    second:SetPoint("TOPLEFT", first, "TOPRIGHT", 0, 0)
+  end
+end
+
+-- The hover drawn as it is now: the pair while Shift is held, else the card; placed once.
+local function drawHover()
+  local h = view.hover
+  if not h then return end
+  if view.card then view.card.frame:Hide() end
+  for _, key in ipairs({ "itemTip", "wornTip" }) do
+    if view[key] then view[key]:Hide() end
+  end
+  h.full, h.waits = comparing(), nil
+  local tips
+  if h.row.kind == "worn" then
+    tips = fillPair(h.owner, { worn = h.row.worn, slot = h.row.slot })
+  elseif h.full then
+    tips = fillPair(h.owner, h.row)
+  else
+    view.card = view.card or newCard()
+    local f = view.card.frame
+    -- At the window's own scale (Theme.SetScale), wherever it stands.
+    local window = view.container:GetParent()
+    local ws = window and window.GetEffectiveScale and window:GetEffectiveScale()
+    local us = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+    if f.SetScale and type(ws) == "number" and type(us) == "number" and us > 0 then f:SetScale(ws / us) end
+    h.waits = paintCard(view.card, h.row)
+    f:Show()
+    tips = { f }
+  end
+  placeHover(h.owner, tips)
+end
+
+-- `row` (a piece: an offer, a bag piece, an option; or { kind = "worn", worn, slot } for a slot of
+-- the strip with nothing to buy) under the cursor, from `owner`.
+local function hoverPiece(owner, row)
+  if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == owner then GameTooltip:Hide() end
+  hideHover()
+  if not (row and view.container and (row.offer or row.kind == "worn")) then return end
+  view.hover = { owner = owner, row = row }
+  if not view.keys then
+    view.keys = CreateFrame("Frame")
+    view.keys:SetScript("OnEvent", function()
+      local h = view.hover
+      if h and h.row.kind ~= "worn" and comparing() ~= h.full then drawHover() end
+    end)
+  end
+  pcall(view.keys.RegisterEvent, view.keys, "MODIFIER_STATE_CHANGED")
+  drawHover()
+end
+
+-- The card again, in place, once the client has an item it waited on: only while the same hover
+-- still shows the card.
+local function refillCard(itemID)
+  local h = view.hover
+  local card = view.card
+  if not (h and not h.full and h.waits and h.waits[itemID] and card and card.frame:IsShown()) then return end
+  h.waits = paintCard(card, h.row)
 end
 
 local paint -- forward: the whole tab from the last result (below)
 
 -- The list -----------------------------------------------------------------------------------
-
--- The slot's candidate the set picked (r.set.picks, by item string), or nil.
-local function setPickOf(r, s)
-  local p = r.set and r.set.picks and r.set.picks[s.group]
-  if not p then return nil end
-  if s.best and s.best.itemString == p.itemString then return s.best end
-  for _, a in ipairs(s.alts or {}) do
-    if a.itemString == p.itemString then return a end
-  end
-  return nil
-end
-
--- A slot's choices as its panel lists them: the set's pick, the strongest, then the other choices
--- by what they add (ties to the lower price, then the item string, as Build orders them).
-local function optionsOf(s, pick)
-  local out, seen, rest = {}, {}, {}
-  local function add(c)
-    if c and not seen[c.itemString] then
-      seen[c.itemString] = true
-      out[#out + 1] = c
-    end
-  end
-  add(pick)
-  add(s.best)
-  for _, a in ipairs(s.alts or {}) do
-    if not seen[a.itemString] then rest[#rest + 1] = a end
-  end
-  table.sort(rest, function(a, b)
-    if a.gain ~= b.gain then return a.gain > b.gain end
-    if a.unit ~= b.unit then return a.unit < b.unit end
-    return a.itemString < b.itemString
-  end)
-  for _, a in ipairs(rest) do add(a) end
-  return out
-end
 
 -- The player's Upgrades list (prefs.heroList) while it is still one of their own made in the game,
 -- or nil: one deleted in BUY, or a code a site's list holds, is not the tab's to write.
@@ -417,124 +1043,106 @@ local function readList()
   state.bought = boughtOn(run and run.code)
 end
 
--- What the list still buys, whatever slot it is for: how many pieces, what those the doll shows add
--- (diffs, none zero, and dps, their DPS figures summed, or nil without one), and what they all
--- cost, a piece the doll shows at its lot's price and any other at the most BUY pays for it (its
--- line cap, GC.db.runLineCaps).
-local function listTotals()
-  local n, cost, diffs, open, dps = 0, 0, {}, {}, nil
-  for _, line in ipairs(state.lines) do
-    local left = math.max(0, (tonumber(line.q) or 0) - (tonumber(state.bought[line.i]) or 0))
-    open[line.i] = (open[line.i] or 0) + left
-    n = n + left
-  end
-  for _, c in ipairs(state.listed or {}) do
-    cost = cost + (tonumber(c.unit) or 0)
-    open[c.itemID] = (open[c.itemID] or 0) - 1
-    for k, v in pairs(c.diffs or {}) do diffs[k] = (diffs[k] or 0) + v end
-    if c.dps then dps = (dps or 0) + c.dps end
-  end
-  local run = heroRun()
-  local caps = run and GC.db and type(GC.db.runLineCaps) == "table" and GC.db.runLineCaps[run.code] or nil
-  for itemID, left in pairs(open) do
-    if left > 0 then cost = cost + left * (type(caps) == "table" and tonumber(caps[itemID]) or 0) end
-  end
-  for k, v in pairs(diffs) do
-    if v == 0 then diffs[k] = nil end
-  end
-  return n, cost, diffs, dps
-end
-
--- Each slot's choices, and the piece the list holds for each slot. Per item, the units the list
--- still buys go first to the slot the player put the piece in this session (state.placed), then to
--- the slot GoldCap's set puts it in, then to the first slot listing it, one a slot: a ring on the
--- list once is on one finger, twice on both, and after a reload where the set has it.
-local function resolve(r)
-  local U = GC.ForeverUpgrades
-  local options, picks, inList, open = {}, {}, {}, {}
-  for _, line in ipairs(state.lines) do
-    open[line.i] = math.max(0, (tonumber(line.q) or 0) - (tonumber(state.bought[line.i]) or 0))
-  end
-  for _, s in ipairs(r.slots or {}) do
-    picks[s.group] = setPickOf(r, s)
-    options[s.group] = optionsOf(s, picks[s.group])
-  end
-  local function fits(pass, s, c)
-    if pass == 1 then return state.placed[c.itemString] == s.invSlot end
-    return pass == 3 or c == picks[s.group]
-  end
-  for pass = 1, 3 do
-    for _, s in ipairs(r.slots or {}) do
-      if not inList[s.group] then
-        for _, c in ipairs(options[s.group]) do
-          if (open[c.itemID] or 0) > 0 and fits(pass, s, c)
-              and U.ListState(state.lines, state.bought, c) == "listed" then
-            inList[s.group], open[c.itemID] = c, open[c.itemID] - 1
-            break
-          end
-        end
-      end
-    end
-  end
-  local listed = {}
-  for _, s in ipairs(r.slots or {}) do
-    if inList[s.group] then listed[#listed + 1] = inList[s.group] end
-  end
-  state.options, state.picks, state.inList, state.listed = options, picks, inList, listed
-end
-
--- Slot `group` lets its piece `c` go: a unit of it the list still holds for another slot stays there.
-local function letGo(group, c)
-  state.inList[group], state.placed[c.itemString] = nil, nil
-  for g, other in pairs(state.inList) do
-    if other.itemString == c.itemString then
-      for _, o in ipairs(state.r and state.r.slots or {}) do
-        if o.group == g then state.placed[c.itemString] = o.invSlot end
-      end
-    end
-  end
-end
-
--- `c` on the list for slot `s` (GC.ForeverUpgrades.ListAdd), one piece a slot: what the slot had
--- there comes off first; a two-hander takes the off hand's piece off too, and an off-hand piece a
--- two-hander. The line keeps what was bought on it (GC.AppRuns.SetLines' keepBought) and is capped
--- at the lot's price and 5%, or at the cap a piece of its version already wanted had when higher.
-local function addPiece(s, c)
+-- `piece` (GC.HeroView.Piece: an offer as the list writes it) on the list
+-- (GC.ForeverUpgrades.ListAdd). The line keeps what was bought on it (GC.AppRuns.SetLines'
+-- keepBought) and is capped at the lot's price and 5%, or at the cap a piece of its version already
+-- wanted had when higher.
+local function listAdd(piece)
   local U, run = GC.ForeverUpgrades, ensureRun()
-  if not run then return end
-  local lines, bought = run.lines, boughtOn(run.code)
-  local function drop(group)
-    local was = state.inList[group]
-    if was and was ~= c then
-      lines = U.ListRemove(lines, bought, was)
-      letGo(group, was)
-    end
-  end
-  drop(s.group)
-  local main = state.inList.MAINHAND
-  if (s.group == "MAINHAND" and c.twoHand) or (s.group == "OFFHAND" and main and main.twoHand) then
-    drop(s.group == "MAINHAND" and "OFFHAND" or "MAINHAND")
-  end
-  local joined
-  lines, joined = U.ListAdd(lines, bought, c)
+  if not (run and piece) then return end
+  local lines, joined = U.ListAdd(run.lines, boughtOn(run.code), piece)
   if not GC.AppRuns.SetLines(run.code, lines, true) then return end
   local B = GC.Buy
   if B and B._SetLineCap then
     local own = GC.db and type(GC.db.runLineCaps) == "table" and GC.db.runLineCaps[run.code] or nil
-    local had = joined and type(own) == "table" and tonumber(own[c.itemID]) or nil
-    B._SetLineCap(run.code, c.itemID, math.max(U.LineCap(c), had or 0))
+    local had = joined and type(own) == "table" and tonumber(own[piece.itemID]) or nil
+    B._SetLineCap(run.code, piece.itemID, math.max(U.LineCap(piece), had or 0))
   end
   GC.AppRuns.SetArchived(run.code, false)
-  state.placed[c.itemString] = s.invSlot
 end
 
--- `c` off the list for slot `s` (GC.ForeverUpgrades.ListRemove): its line asks for one fewer, never
--- below what was bought.
-local function removePiece(s, c)
+-- `piece` off the list `times` times (GC.ForeverUpgrades.ListRemove): its line asks for fewer,
+-- never below what was bought.
+local function listRemove(piece, times)
   local run = heroRun()
-  if not run then return end
-  GC.AppRuns.SetLines(run.code, GC.ForeverUpgrades.ListRemove(run.lines, boughtOn(run.code), c), true)
-  letGo(s.group, c)
+  if not (run and piece) then return end
+  local U, bought, lines = GC.ForeverUpgrades, boughtOn(run.code), run.lines
+  for _ = 1, times or 1 do lines = U.ListRemove(lines, bought, piece) end
+  GC.AppRuns.SetLines(run.code, lines, true)
+end
+
+-- The slot's own row (its offer or bag piece), open or shut, from the last paint; or nil.
+local function slotRow(slot)
+  return state.vm and state.vm.bySlot and state.vm.bySlot[slot] or nil
+end
+
+-- The slot each piece the player put on the list by hand is for, { [slot] = itemString }: a list
+-- line says no slot, and a ring or a one-hander can be the choice of either of its pair
+-- (GC.HeroView.Build's opts.chosen). Kept beside the Upgrades list (GoldCapDB.forever).
+local function chosenSlots()
+  local p = prefs()
+  if p then
+    if type(p.heroChosen) ~= "table" then p.heroChosen = {} end
+    return p.heroChosen
+  end
+  state.chosen = state.chosen or {}
+  return state.chosen
+end
+
+-- A row's box: its piece on the list, or off it.
+local function toggleRow(row)
+  if not (row and row.piece) then return end
+  if row.ticked then
+    listRemove(row.piece, 1)
+    chosenSlots()[row.slot] = nil
+  else
+    listAdd(row.piece)
+    chosenSlots()[row.slot] = row.offer and row.offer.itemString or nil
+  end
+  paint()
+end
+
+-- An option's radio: the slot holds one piece on the list, so an empty one takes the slot's piece
+-- off first (GoldCap's pick or another) and puts its own on; the filled one takes the slot off the
+-- list. A ring or a one-hander comes off one unit, the other finger or hand keeping its own.
+local function pickOption(data)
+  if not (data and data.piece) then return end
+  if data.ticked then
+    listRemove(data.piece, 1)
+    chosenSlots()[data.slot] = nil
+  else
+    local holder = slotRow(data.slot)
+    if holder and holder.ticked and holder.piece then listRemove(holder.piece, 1) end
+    listAdd(data.piece)
+    chosenSlots()[data.slot] = data.offer and data.offer.itemString or nil
+  end
+  paint()
+end
+
+-- A slot opened as its group in its row's place, or shut again; one at a time, so opening another
+-- moves it. Opening brings the whole group into sight (layoutList).
+local function toggleOpen(slot)
+  if state.open == slot then slot = nil end
+  state.open = slot
+  state.scrollGroup = slot ~= nil
+  paint()
+end
+
+-- GoldCap's set on the list: each pick the list lacks and has not bought. The tab stays: the
+-- player looks it over, takes off what they do not want, and opens BUY.
+local function addSet()
+  local vm = state.vm
+  if not vm then return end
+  local U = GC.ForeverUpgrades
+  -- Each slot's pick once (GC.HeroView's setPick), never over a piece the player chose for it.
+  for _, row in ipairs(vm.slotRows) do
+    local p = row.setPick
+    if p and not row.ticked and U.ListState(state.lines, state.bought, p.piece) ~= "bought" then
+      listAdd(p.piece)
+      readList()
+    end
+  end
+  paint()
 end
 
 -- BUY, on the list.
@@ -545,101 +1153,50 @@ local function openBuy()
   if GC.Sniper and GC.Sniper.ShowView then GC.Sniper.ShowView("buy") end
 end
 
--- Whether GoldCap's pick `c` still waits to go on the list: the list holds nothing of it for its
--- slot and has not bought it either (a pick bought and not worn yet is not wanted again; its row's
--- own "+" still buys one more).
-local function pickWaits(c)
-  return c ~= nil and state.inList[c.group] ~= c
-    and GC.ForeverUpgrades.ListState(state.lines, state.bought, c) ~= "bought"
-end
-
--- How many of GoldCap's picks still wait to go on the list.
-local function picksOff(r)
-  local n = 0
-  for _, c in ipairs(r and r.set and r.set.list or {}) do
-    if pickWaits(c) then n = n + 1 end
+-- What the list still buys, whatever slot it is for: how many pieces, and what they cost, a piece a
+-- row holds at its lot's price and any other at the most BUY pays for it (its line cap,
+-- GC.db.runLineCaps).
+local function listTotals()
+  local vm = state.vm or { rows = {}, stale = {} }
+  local n, cost = 0, 0
+  for _, row in ipairs(vm.rows) do
+    if row.ticked then n, cost = n + 1, cost + (tonumber(row.piece and row.piece.unit) or 0) end
   end
-  return n
-end
-
--- GoldCap's picks still waiting, on the list, each in its own slot in place of what the slot had.
--- The tab stays: the player looks it over, takes off what they do not want, and opens BUY from the
--- bar.
-local function addSet()
-  local r = state.r
-  for _, c in ipairs(r and r.set and r.set.list or {}) do
-    for _, s in ipairs(r.slots or {}) do
-      if s.group == c.group and pickWaits(c) then
-        addPiece(s, c)
-        readList()
-        resolve(r)
-      end
-    end
+  local run = heroRun()
+  local caps = run and GC.db and type(GC.db.runLineCaps) == "table" and GC.db.runLineCaps[run.code] or nil
+  for _, line in ipairs(vm.stale) do
+    n = n + line.left
+    cost = cost + line.left * (type(caps) == "table" and tonumber(caps[line.itemID]) or 0)
   end
-  paint()
+  return n, cost
 end
 
--- The group a doll slot's choices come from (GC.ForeverUpgrades.GROUPS' slots), or nil for one
--- that has none: the shirt, the tabard, the trinkets.
-local function groupAt(inv)
-  for _, g in ipairs(GC.ForeverUpgrades and GC.ForeverUpgrades.GROUPS or {}) do
-    for _, slot in ipairs(g.slots) do
-      if slot == inv then return g.key end
-    end
-  end
-  return nil
+-- The share ---------------------------------------------------------------------------------------
+
+-- The share of the gold carried GoldCap's set may spend (GC.ForeverUpgrades.Share, prefs.heroShare;
+-- Discord, 2026-11-30): each of SHARES, lowest first, a segment of the budget switch. Choosing one
+-- weighs the set again at once. 100 is saved as no choice at all.
+local function shareOf() return GC.ForeverUpgrades.Share(prefs()) end
+
+local function chooseShare(pct)
+  local p = prefs()
+  if not p then return end
+  p.heroShare = pct ~= 100 and pct or nil
+  Hero.RefreshIfShown(true, "share")
 end
 
--- The doll slot selected: the one the player clicked; else, at each paint, the first slot with
--- choices in the doll's order, or the first slot.
-local function pickSelection()
-  if state.selByHand and state.sel then return end
-  state.sel = DOLL[1][1]
-  if state.settling then return end
-  for _, e in ipairs(DOLL) do
-    if view.at[e[1]] then
-      state.sel = e[1]
-      return
-    end
-  end
+local function sharesLowFirst()
+  local out = {}
+  for _, pct in ipairs(GC.ForeverUpgrades.SHARES) do out[#out + 1] = pct end
+  table.sort(out)
+  return out
 end
 
--- The class --------------------------------------------------------------------------------
+-- The header ------------------------------------------------------------------------------------
 
--- The class's own icon (GetClassAtlas, the atlas Forever's character creation draws), or nil where
--- the client has no such atlas.
-local function classAtlas(file)
-  if not file then return nil end
-  local get = _G.GetClassAtlas
-  local atlas = type(get) == "function" and get(file:lower()) or ("classicon-" .. file:lower())
-  local tex = _G.C_Texture
-  if tex and tex.GetAtlasInfo and not tex.GetAtlasInfo(atlas) then return nil end
-  return atlas
-end
-
--- The class's icon at the head of the top line, in its colour's frame; hidden without an atlas.
-local function paintClassIcon(s, file, colour)
-  local atlas = classAtlas(file)
-  if atlas then
-    s.classIcon:SetAtlas(atlas)
-    s.classEdge:SetColorTexture(colour[1], colour[2], colour[3], 1)
-  end
-  s.classIcon:SetShown(atlas ~= nil)
-  s.classEdge:SetShown(atlas ~= nil)
-  return atlas ~= nil
-end
-
-local function ageWords(r, now)
-  local at = tonumber(r.at)
-  if not at then return nil end
-  return GC.Util.FormatElapsedWords(math.max(0, (now or at) - at))
-end
-
--- The top line ------------------------------------------------------------------------------
-
--- Who looks (the class's icon, its name and level, the scan's age and any note about the scan),
--- and at the right the gold toward a mount, a chip that opens its panel, "?", which shows how the
--- tab works, and the button that opens the stat weights.
+-- Who looks (the class's icon in its colour's frame, its name and level, its spec and the points
+-- per tree, "Stat weights" and "?"), and at the right the gold toward a mount, a chip that opens its
+-- panel, and the budget: the share of the gold the set may spend, and what that comes to.
 local function createTop(container)
   local t = {}
   t.classEdge = container:CreateTexture(nil, "BORDER")
@@ -648,15 +1205,21 @@ local function createTop(container)
   t.classIcon:SetPoint("TOPLEFT", t.classEdge, "TOPLEFT", 1, -1)
   t.classIcon:SetPoint("BOTTOMRIGHT", t.classEdge, "BOTTOMRIGHT", -1, 1)
   t.name = Theme.Label(container, 15)
-  t.name:SetJustifyH("LEFT")
-  setColor(t.name, Theme.color.fg)
-  t.sub = Theme.Num(container, 10)
-  t.sub:SetJustifyH("LEFT")
-  setColor(t.sub, Theme.color.fgDim)
-  t.note = Theme.Label(container, 10)
-  t.note:SetJustifyH("LEFT")
-  setColor(t.note, Theme.tier.SUSPECT)
-  -- The mount chip: a quiet plate (the engine's wash under the cursor), its fill under it.
+  setColor(t.name, Theme.color.fgMuted)
+  t.spec = Theme.Label(container, 12)
+  setColor(t.spec, Theme.color.fgMuted)
+  -- "Stat weights" with the kit's caret after it: a quiet plate the whole words click.
+  t.weights = KP.plate(container, nil, "badge")
+  t.weights.text = Theme.Label(t.weights, 12)
+  t.weights.text:SetPoint("LEFT", t.weights, "LEFT", 0, 0)
+  setColor(t.weights.text, Theme.color.goldHi)
+  t.weights:SetScript("OnClick", function() Hero.TogglePanel("weights") end)
+  t.help = Theme.Button(container, "ghost", "badge")
+  t.help:SetScript("OnClick", function() Hero.ToggleGuide() end)
+  t.help:HookScript("OnEnter", function(self) textTip(self, GC.L["How HERO works"]) end)
+  t.help:HookScript("OnLeave", hideTip)
+  -- The mount chip: a quiet plate (the engine's wash under the cursor), its fill under it, the
+  -- gold carried and in the bags of the riding cost, and a bar of the two.
   local m = { frame = KP.plate(container, Theme.color.border, "plaque") }
   local ph = Theme.color.panelHi or Theme.color.panel
   Theme.ShapeTexture(m.frame, "BACKGROUND", "control", { ph[1], ph[2], ph[3], 1 }):SetAllPoints(m.frame)
@@ -668,816 +1231,1349 @@ local function createTop(container)
   m.value = Theme.Num(m.frame, 12, true)
   m.value:SetJustifyH("LEFT")
   setColor(m.value, Theme.color.fg)
+  m.bar = CreateFrame("Frame", nil, m.frame)
+  Theme.SlicedTexture(m.bar, "BACKGROUND", Theme.MEDIA .. "bar.png", GC.Kit.Tokens.ink(0.09), 2):SetAllPoints()
+  local gold = Theme.color.gold
+  m.bar.gold = Theme.SlicedTexture(m.bar, "ARTWORK", Theme.MEDIA .. "bar.png", gold, 2)
+  m.bar.gold:SetPoint("TOPLEFT")
+  m.bar.gold:SetPoint("BOTTOMLEFT")
+  m.bar.bags = Theme.SlicedTexture(m.bar, "ARTWORK", Theme.MEDIA .. "bar.png", { gold[1], gold[2], gold[3], 0.4 }, 2)
+  m.bar.bags:SetPoint("TOPLEFT", m.bar.gold, "TOPRIGHT")
+  m.bar.bags:SetPoint("BOTTOMLEFT", m.bar.gold, "BOTTOMRIGHT")
   m.frame:SetScript("OnClick", function() Hero.TogglePanel("mount") end)
   t.mount = m
-  t.help = Theme.Button(container, "ghost", "plaque")
-  t.help:SetScript("OnClick", function() Hero.ToggleGuide() end)
-  t.help:HookScript("OnEnter", function(self) textTip(self, GC.L["How HERO works"]) end)
-  t.help:HookScript("OnLeave", hideTip)
-  t.weights = Theme.Button(container, "ghost", "plaque")
-  t.weights:SetScript("OnClick", function() Hero.TogglePanel("weights") end)
+  -- The budget: a segment per share in a sunken track, the one in force filled gold, and under it
+  -- what it comes to of the gold carried.
+  t.budget = CreateFrame("Frame", nil, container)
+  KP.sunkenTrack(t.budget)
+  t.shares = {}
+  for i, pct in ipairs(sharesLowFirst()) do
+    local b = Theme.Button(t.budget, "segment", "badge")
+    if b.SetGlow then b:SetGlow(false) end
+    b:SetHeight(HD.SEG_H)
+    b.pct = pct
+    b:SetScript("OnClick", function(self) chooseShare(self.pct) end)
+    t.shares[i] = b
+  end
+  t.upto = Theme.Label(container, 11)
+  setColor(t.upto, Theme.color.fgDim)
   return t
 end
 
--- The chip's words and its width: the gold carried and in the bags, of the riding cost.
-local function paintChip(m)
+-- The chip's words, at full length or without the silver (`short`): its width and height.
+local function paintChip(m, short)
   local road = state.road
   local have = road and (road.money or 0) + (road.bags or 0) or moneyOf()
   local cost = road and tonumber(road.cost) or nil
   KP.PaintIcon(m.icon, nil, ICON.mount)
   put(m.label, GC.Util.Upper(GC.L["Mount at 40"]))
-  put(m.value, cost and cost > 0 and GC.L["%s of %s"]:format(coins(have), coins(cost)) or coins(have))
-  local textW = math.max(hug(m.label), hug(m.value))
-  local textX = HD.CHIP_PAD + HD.CHIP_ICON + 7
-  local textH = heightOf(m.label) + 1 + heightOf(m.value)
-  local h = math.max(HD.CHIP_H, textH + 8)
-  m.label:ClearAllPoints()
-  m.label:SetPoint("TOPLEFT", m.frame, "TOPLEFT", textX, -math.floor((h - textH) / 2))
-  m.value:ClearAllPoints()
-  m.value:SetPoint("TOPLEFT", m.label, "BOTTOMLEFT", 0, -1)
+  local haveText = short and coinsShort(have, true) or coinsShort(have)
+  put(m.value, cost and cost > 0 and GC.L["%s of %s"]:format(haveText, coinsShort(cost, true)) or haveText)
+  local textW = math.max(hug(m.label), hug(m.value), HD.CHIP_TEXT_MIN)
+  local textX = HD.CHIP_PAD + HD.CHIP_ICON + HD.CHIP_TEXT
+  local textH = heightOf(m.label) + 2 + heightOf(m.value) + 3 + HD.CHIP_BAR
+  local h = math.max(HD.CHIP_ICON + 2 * HD.CHIP_PAD, textH + 2 * HD.CHIP_PAD)
+  local top = math.floor((h - textH) / 2)
+  at(m.label, m.frame, textX, top)
+  at(m.value, m.frame, textX, top + heightOf(m.label) + 2)
+  at(m.bar, m.frame, textX, top + textH - HD.CHIP_BAR, textW, HD.CHIP_BAR)
+  local share = cost and cost > 0 and math.min(1, (road and road.money or moneyOf()) / cost) or 0
+  local bagShare = cost and cost > 0 and math.min(1 - share, (road and road.bags or 0) / cost) or 0
+  m.bar.gold:SetWidth(math.max(1, textW * share))
+  m.bar.gold:SetShown(share > 0)
+  m.bar.bags:SetWidth(math.max(1, textW * bagShare))
+  m.bar.bags:SetShown(bagShare > 0)
   local gold = Theme.color.gold
   local ring = state.panel == "mount" and { gold[1], gold[2], gold[3], 0.6 } or Theme.color.border
   m.frame.ring:SetVertexColor(ring[1], ring[2], ring[3], ring[4] or 1)
-  local w = textX + textW + HD.CHIP_PAD
+  local w = textX + textW + HD.CHIP_RIGHT
   m.frame:SetSize(w, h)
   return w, h
 end
 
--- The top line at `width`: who looks at the left, the chip, "?" and the button at the right; on one
--- line while the name keeps WHO_MIN beside them, else those on a line under it. "?" is square, and
--- lit while the guide is up. Answers its height.
-local function layoutTop(r, width)
+-- The budget switch and the line under it: their width and height.
+local function paintBudget(vm)
+  local t = view.top
+  local now = shareOf()
+  local x = HD.SEG_PAD
+  for _, b in ipairs(t.shares) do
+    label(b, b.pct == 100 and GC.L["All"] or ("%d%%"):format(b.pct), HD.SEG_MIN)
+    b:SetVariant(b.pct == now and "primary" or "segment")
+    at(b, t.budget, x, HD.SEG_PAD)
+    x = x + (b:GetWidth() or HD.SEG_MIN) + HD.SEG_GAP
+  end
+  local trackW, trackH = x - HD.SEG_GAP + HD.SEG_PAD, HD.SEG_H + 2 * HD.SEG_PAD
+  t.budget:SetSize(trackW, trackH)
+  local money = vm.money or moneyOf()
+  local budget = vm.budget or GC.ForeverUpgrades.Budget(money, now) or money
+  put(t.upto, GC.L["up to %s of %s"]:format(GC.Util.Colored(Theme.color.fg, coinsShort(budget)), coinsShort(money)))
+  local uptoW = hug(t.upto)
+  return math.max(trackW, uptoW), trackH + HD.TINY + heightOf(t.upto), trackW, uptoW
+end
+
+-- The header at `width`. Its right side keeps the budget and the mount chip; the left side what is
+-- left: on one line each while they fit, the chip's silver and the points per tree dropped where
+-- they do not (measured, in the player's language), the words wrapping after that. Answers its
+-- height.
+local function layoutTop(vm, r, width)
   local t = view.top
   local className, file = classOf()
-  local rc = file and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[file] or nil
-  local colour = rc and { rc.r, rc.g, rc.b } or Theme.color.goldHi
-  local withIcon = paintClassIcon(t, file, colour)
+  local colour = classColour(file)
+  local atlas = classAtlas(file)
+  if atlas then
+    t.classIcon:SetAtlas(atlas)
+    t.classEdge:SetColorTexture(colour[1], colour[2], colour[3], 1)
+  end
+  t.classIcon:SetShown(atlas ~= nil)
+  t.classEdge:SetShown(atlas ~= nil)
   local level = levelOf()
   local who = className and GC.Util.Colored(colour, className) or ""
   put(t.name, level and GC.L["%s · level %d"]:format(who, level) or who)
-  local age = ageWords(r, state.now)
-  if age then put(t.sub, GC.L["Scan %s ago"]:format(age)) else t.sub:Hide() end
-  local notes = {}
-  if r.stale then notes[#notes + 1] = GC.L["Scan again to read each version's own stats."] end
-  if (r.loading or 0) > 0 then
-    notes[#notes + 1] = state.settling and GC.L["Reading the auction house's items: %d left."]:format(r.loading)
-      or GC.L["Items still loading: %d. Open this again in a moment."]:format(r.loading)
-  end
-  if #notes > 0 then put(t.note, table.concat(notes, " ")) else t.note:Hide() end
-
-  local chipW, chipH = paintChip(t.mount)
-  label(t.weights, GC.L["Stat weights"], 0)
-  t.weights:SetVariant(state.panel == "weights" and "active" or "ghost")
-  t.weights:SetHeight(chipH)
+  put(t.weights.text, GC.L["Stat weights"] .. " " .. glyph("caretRight", HD.CARET, Theme.color.goldHi))
   label(t.help, "?", 0)
+  t.help:SetSize(HD.HELP, HD.HELP)
   t.help:SetVariant(state.guide and "active" or "ghost")
-  t.help:SetSize(chipH, chipH)
-  local partsW = chipW + HD.SMALL + chipH + HD.SMALL + (t.weights:GetWidth() or 0)
-  local whoRoom = width - partsW - HD.GAP
-  local oneLine = whoRoom >= HD.WHO_MIN
-  local whoW = oneLine and whoRoom or width
-  local textX = withIcon and HD.WHO_ICON + 9 or 0
-  local nameH = wrapTo(t.name, whoW - textX)
-  local subH = t.sub:IsShown() and wrapTo(t.sub, whoW - textX) or 0
-  local noteH = t.note:IsShown() and wrapTo(t.note, whoW - textX) or 0
-  local textH = nameH + (subH > 0 and 2 + subH or 0) + (noteH > 0 and 2 + noteH or 0)
-  local whoH = math.max(withIcon and HD.WHO_ICON or 0, textH)
-  local band = oneLine and math.max(whoH, chipH) or whoH
-  local whoTop = math.floor((band - whoH) / 2)
-  t.classEdge:ClearAllPoints()
-  t.classEdge:SetPoint("TOPLEFT", view.container, "TOPLEFT", 0, -(whoTop + math.floor((whoH - HD.WHO_ICON) / 2)))
-  t.name:ClearAllPoints()
-  t.name:SetPoint("TOPLEFT", view.container, "TOPLEFT", textX, -(whoTop + math.floor((whoH - textH) / 2)))
-  t.sub:ClearAllPoints()
-  t.sub:SetPoint("TOPLEFT", t.name, "BOTTOMLEFT", 0, -2)
-  t.note:ClearAllPoints()
-  t.note:SetPoint("TOPLEFT", subH > 0 and t.sub or t.name, "BOTTOMLEFT", 0, -2)
-  -- The chip, "?" and the button, right to left, centred in the band; under it when the line is short.
-  local y = oneLine and math.floor((band - chipH) / 2) or whoH + HD.SMALL
-  local x = oneLine and width - partsW or 0
-  t.mount.frame:ClearAllPoints()
-  t.mount.frame:SetPoint("TOPLEFT", view.container, "TOPLEFT", x, -y)
-  t.help:ClearAllPoints()
-  t.help:SetPoint("TOPLEFT", view.container, "TOPLEFT", x + chipW + HD.SMALL, -y)
-  t.weights:ClearAllPoints()
-  t.weights:SetPoint("TOPLEFT", view.container, "TOPLEFT", x + chipW + HD.SMALL + chipH + HD.SMALL, -y)
-  return oneLine and band or y + chipH
+  local budgetW, budgetH, trackW = paintBudget(vm)
+  local textX = atlas and HD.WHO_ICON + HD.WHO_GAP or 0
+  local function need(short)
+    local spec = GC.HeroView.SpecLine(r.heroSpec, short)
+    if spec then put(t.spec, spec) else t.spec:Hide() end
+    local chipW, chipH = paintChip(t.mount, short)
+    local line2 = (spec and hug(t.spec) + HD.SMALL or 0) + hug(t.weights.text) + HD.SMALL + HD.HELP
+    return textX + math.max(hug(t.name), line2) + HD.GAP + chipW + HD.GAP + budgetW, chipW, chipH
+  end
+  local want, chipW, chipH = need(false)
+  local short = want > width
+  if short then _, chipW, chipH = need(true) end
+  t.short = short
+  local room = math.max(1, width - budgetW - HD.GAP - chipW - HD.GAP - textX)
+  -- The words: the name, then the spec, "Stat weights" and "?" on one line while they fit.
+  local nameW, nameH = fitTo(t.name, room)
+  local specW, specH = 0, 0
+  if t.spec:IsShown() then specW, specH = fitTo(t.spec, room) end
+  local linkW, linkH = hug(t.weights.text), heightOf(t.weights.text)
+  t.weights:SetSize(linkW, math.max(linkH, HD.HELP))
+  local beside = specW == 0 or specW + HD.SMALL + linkW + HD.SMALL + HD.HELP <= room
+  local line2H = math.max(linkH, HD.HELP)
+  local textH = nameH + 2 + (beside and math.max(specH, line2H) or specH + 2 + line2H)
+  local band = math.max(atlas and HD.WHO_ICON or 0, textH, chipH, budgetH)
+  local top = math.floor((band - textH) / 2)
+  at(t.classEdge, view.container, 0, math.floor((band - HD.WHO_ICON) / 2))
+  record("top.icon", 0, math.floor((band - HD.WHO_ICON) / 2), atlas and HD.WHO_ICON or 0, HD.WHO_ICON)
+  at(t.name, view.container, textX, top)
+  record("top.name", textX, top, nameW, nameH)
+  local y2 = top + nameH + 2
+  local x2 = textX
+  if t.spec:IsShown() then
+    at(t.spec, view.container, textX, y2 + (beside and math.floor((line2H - specH) / 2) or 0))
+    record("top.spec", textX, y2, specW, specH)
+    if beside then x2 = textX + specW + HD.SMALL else y2 = y2 + specH + 2 end
+  end
+  local linkY = y2 + math.floor((line2H - math.max(linkH, HD.HELP)) / 2)
+  at(t.weights, view.container, x2, linkY)
+  record("top.weights", x2, linkY, linkW, math.max(linkH, HD.HELP))
+  at(t.help, view.container, x2 + linkW + HD.SMALL, y2 + math.floor((line2H - HD.HELP) / 2))
+  record("top.help", x2 + linkW + HD.SMALL, y2, HD.HELP, HD.HELP)
+  -- The right side: the budget at the edge, the chip before it.
+  local bx = width - budgetW
+  at(t.budget, view.container, width - trackW, math.floor((band - budgetH) / 2))
+  record("top.budget", width - trackW, math.floor((band - budgetH) / 2), trackW, HD.SEG_H + 2 * HD.SEG_PAD)
+  local uptoW = hug(t.upto)
+  local uptoY = math.floor((band - budgetH) / 2) + HD.SEG_H + 2 * HD.SEG_PAD + HD.TINY
+  at(t.upto, view.container, width - uptoW, uptoY)
+  record("top.upto", width - uptoW, uptoY, uptoW, heightOf(t.upto))
+  local cx = bx - HD.GAP - chipW
+  at(t.mount.frame, view.container, cx, math.floor((band - chipH) / 2))
+  record("top.chip", cx, math.floor((band - chipH) / 2), chipW, chipH)
+  record("top", 0, 0, width, band)
+  return band
 end
 
--- The doll ---------------------------------------------------------------------------------
+-- The plate ---------------------------------------------------------------------------------------
 
--- A slot of the doll: the piece on the list there or what is worn, in a frame that says which
--- (green: on the list; thin gold: choices, none on the list), a check and the price over a listed piece,
--- both inside the slot's own square, and a gold glow while it is the slot the panel lists. Hover is
--- the engine's HIGHLIGHT layer (docs: "Buttons and hover"); the glow is state.
-local function newSlot(parent, e)
+-- The engine's set for the budget, in a gold frame: what it adds (in the figure), the character's
+-- DPS before and after with the DPS model, how many pieces and what they cost, how many of them the
+-- BUY list holds and what those cost, what is left of the budget; "Add N to BUY list" (its picks
+-- the list lacks) and "Open BUY".
+local function createPlate(container)
+  local gold = Theme.color.gold
+  local p = { frame = Theme.Card(container, { gold[1], gold[2], gold[3], 0.07 }, { gold[1], gold[2], gold[3], 0.55 }) }
+  local f = p.frame
+  f:EnableMouse(true)
+  p.label = Theme.Num(f, 9, true)
+  p.label:SetJustifyH("LEFT")
+  setColor(p.label, Theme.color.goldHi)
+  p.big = Theme.Heading(f, HD.BIG)
+  p.big:SetJustifyH("LEFT")
+  setColor(p.big, Theme.color.green)
+  p.your = Theme.Label(f, 12)
+  setColor(p.your, Theme.color.fgMuted)
+  p.rule = f:CreateTexture(nil, "ARTWORK")
+  p.rule:SetColorTexture(gold[1], gold[2], gold[3], 0.25)
+  p.count = Theme.Label(f, 12)
+  setColor(p.count, Theme.color.fgMuted)
+  p.left = Theme.Label(f, 12)
+  p.held = Theme.Label(f, 12)
+  setColor(p.held, Theme.color.fgMuted)
+  setColor(p.left, Theme.color.fgMuted)
+  p.note = Theme.Label(f, 11)
+  setColor(p.note, Theme.color.amber)
+  p.add = Theme.Button(f, "primary", "plaque")
+  p.add:SetHeight(HD.PRIMARY_H)
+  p.add:SetScript("OnClick", function() addSet() end)
+  p.open = Theme.Button(f, "ghost", "plaque")
+  p.open:SetHeight(HD.SECOND_H)
+  p.open:SetScript("OnClick", function() openBuy() end)
+  return p
+end
+
+-- The plate at `y`, `width` wide: three columns, the words in the first two wrapping where the tab
+-- is narrow, the notes under them across the width. Answers its height.
+local function layoutPlate(vm, width, y)
+  local p, f, V = view.plate, view.plate.frame, GC.HeroView
+  local pl = vm.plate
+  put(p.label, GC.Util.Upper(pl.yours and GC.L["Your set"] or GC.L["Best set for your gold"]))
+  local inner = width - 2 * HD.PLATE_PX
+  -- The buttons, as wide as the wider of their words.
+  if pl.nothing then
+    p.add:Hide()
+  else
+    p.add:Show()
+    if pl.missing > 0 then
+      p.add:SetVariant("primary")
+      label(p.add, GC.L["Add %d to BUY list"]:format(pl.missing), HD.BTN_MIN)
+      p.add:Enable()
+    else
+      p.add:SetVariant("active")
+      label(p.add, glyph("check", 14, Theme.color.green) .. " " .. GC.L["On your BUY list"], HD.BTN_MIN)
+      p.add:Disable()
+    end
+  end
+  label(p.open, GC.L["Open BUY"], HD.BTN_MIN)
+  local n = listTotals()
+  if n > 0 then p.open:Enable() else p.open:Disable() end
+  local btnW = math.max(p.add:IsShown() and p.add:GetWidth() or 0, p.open:GetWidth() or 0)
+  p.add:SetWidth(btnW)
+  p.open:SetWidth(btnW)
+  local btnH = (p.add:IsShown() and HD.PRIMARY_H + HD.SMALL or 0) + HD.SECOND_H
+  -- The first column: the label, the gain, the DPS before and after.
+  local kind = vm.figure.kind
+  if pl.nothing then
+    p.big:Hide()
+    local share = vm.share or shareOf()
+    put(p.your, share < 100 and GC.L["Nothing on the auction house fits %d%% of your gold yet."]:format(share)
+      or GC.L["Nothing on the auction house fits the gold you carry yet."])
+  else
+    put(p.big, V.FigureWords(kind, pl.gain))
+    if pl.now and pl.pct then
+      put(p.your, GC.L["Your DPS %s → %s (+%d%%)"]:format(("%.1f"):format(pl.now), ("%.1f"):format(pl.after), pl.pct))
+    else
+      p.your:Hide()
+    end
+  end
+  local mid = not pl.nothing
+  local leftMax = inner - btnW - HD.PLATE_GAP - (mid and (2 * HD.PLATE_GAP + 1 + HD.MID_MIN) or 0)
+  local labelW, labelH = fitTo(p.label, leftMax)
+  local bigW, bigH = 0, 0
+  if p.big:IsShown() then bigW, bigH = fitTo(p.big, leftMax) end
+  local yourW, yourH = 0, 0
+  if p.your:IsShown() then yourW, yourH = fitTo(p.your, leftMax) end
+  local leftW = math.max(labelW, bigW, yourW)
+  local leftH = labelH + (bigH > 0 and 1 + bigH or 0) + (yourH > 0 and 2 + yourH or 0)
+  -- The middle: how many pieces for what, how many of them the list holds for what (what the
+  -- player has chosen to spend: owner, 06.12), and what is left.
+  local midW, midH = 0, 0
+  p.rule:SetShown(mid)
+  if mid then
+    put(p.count, (pl.count == 1 and GC.L["One upgrade for %s"]:format(GC.Util.Colored(Theme.color.fg, coins(pl.cost)))
+      or GC.L["%d upgrades for %s"]:format(pl.count, GC.Util.Colored(Theme.color.fg, coins(pl.cost)))))
+    if pl.left < 0 then
+      put(p.left, GC.L["%s over the budget"]:format(coins(-pl.left)))
+      setColor(p.left, Theme.color.amber)
+    else
+      put(p.left, GC.L["%s left of the budget"]:format(coins(pl.left)))
+      setColor(p.left, Theme.color.fgMuted)
+    end
+    midW = inner - leftW - btnW - 3 * HD.PLATE_GAP - 1
+    midH = wrapTo(p.count, midW) + 5 + wrapTo(p.left, midW)
+    -- The slots the list already holds a piece for, GoldCap's or the player's, and what they cost;
+    -- all of them: the line above already says what.
+    local held = pl.held or 0
+    if held > 0 then
+      local spent = GC.Util.Colored(Theme.color.fg, coins(pl.heldCost or 0))
+      put(p.held, held >= pl.count and GC.L["All of them on your BUY list"]
+        or held == 1 and GC.L["One of them on your BUY list for %s"]:format(spent)
+        or GC.L["%d of them on your BUY list for %s"]:format(held, spent))
+      midH = midH + 5 + wrapTo(p.held, midW)
+    else
+      p.held:Hide()
+    end
+  else
+    p.count:Hide()
+    p.left:Hide()
+    p.held:Hide()
+  end
+  -- The notes: a stale scan, items the service stopped asking for.
+  local noteH = 0
+  if #vm.notes > 0 then
+    put(p.note, table.concat(vm.notes, " "))
+    noteH = wrapTo(p.note, inner) + HD.SMALL
+  else
+    p.note:Hide()
+  end
+  local bodyH = math.max(leftH, midH, btnH)
+  local h = 2 * HD.PLATE_PY + bodyH + noteH
+  at(f, view.container, 0, y, width, h)
+  record("plate", 0, y, width, h)
+  local x = HD.PLATE_PX
+  local ly = HD.PLATE_PY + math.floor((bodyH - leftH) / 2)
+  at(p.label, f, x, ly)
+  record("plate.label", x, y + ly, labelW, labelH)
+  ly = ly + labelH + 1
+  if p.big:IsShown() then
+    at(p.big, f, x, ly)
+    record("plate.big", x, y + ly, bigW, bigH)
+    ly = ly + bigH + 2
+  end
+  if p.your:IsShown() then
+    at(p.your, f, x, ly)
+    record("plate.your", x, y + ly, yourW, yourH)
+  end
+  if mid then
+    local rx = x + leftW + HD.PLATE_GAP
+    at(p.rule, f, rx, HD.PLATE_PY, 1, bodyH)
+    local mx = rx + 1 + HD.PLATE_GAP
+    local my = HD.PLATE_PY + math.floor((bodyH - midH) / 2)
+    at(p.count, f, mx, my)
+    record("plate.count", mx, y + my, midW, heightOf(p.count))
+    my = my + heightOf(p.count) + 5
+    if p.held:IsShown() then
+      at(p.held, f, mx, my)
+      record("plate.held", mx, y + my, midW, heightOf(p.held))
+      my = my + heightOf(p.held) + 5
+    end
+    at(p.left, f, mx, my)
+    record("plate.left", mx, y + my, midW, heightOf(p.left))
+  end
+  local bx = width - HD.PLATE_PX - btnW
+  local by = HD.PLATE_PY + math.floor((bodyH - btnH) / 2)
+  if p.add:IsShown() then
+    at(p.add, f, bx, by)
+    record("plate.add", bx, y + by, btnW, HD.PRIMARY_H)
+    by = by + HD.PRIMARY_H + HD.SMALL
+  end
+  at(p.open, f, bx, by)
+  record("plate.open", bx, y + by, btnW, HD.SECOND_H)
+  if p.note:IsShown() then
+    at(p.note, f, x, HD.PLATE_PY + bodyH + HD.SMALL)
+    record("plate.note", x, y + HD.PLATE_PY + bodyH + HD.SMALL, inner, noteH - HD.SMALL)
+  end
+  f:Show()
+  return h
+end
+
+-- While the service weighs: in the plate's place, how many slots are weighed, the scan's age and
+-- size, a gold bar, and what is going on.
+local function createWeigh(container)
+  local w = { frame = Theme.Card(container, GC.Kit.Tokens.ink(0.03), GC.Kit.Tokens.ink(0.10)) }
+  local f = w.frame
+  w.title = Theme.Num(f, 9, true)
+  w.title:SetJustifyH("LEFT")
+  setColor(w.title, Theme.color.goldHi)
+  w.count = Theme.Label(f, 12)
+  setColor(w.count, Theme.color.fg)
+  w.age = Theme.Label(f, 11)
+  setColor(w.age, Theme.color.fgDim)
+  w.bar = CreateFrame("Frame", nil, f)
+  Theme.SlicedTexture(w.bar, "BACKGROUND", Theme.MEDIA .. "bar.png", GC.Kit.Tokens.ink(0.08), 2):SetAllPoints()
+  w.bar.fill = Theme.SlicedTexture(w.bar, "ARTWORK", Theme.MEDIA .. "bar.png", Theme.color.gold, 2)
+  w.bar.fill:SetPoint("TOPLEFT")
+  w.bar.fill:SetPoint("BOTTOMLEFT")
+  w.text = Theme.Label(f, 12)
+  setColor(w.text, Theme.color.fgMuted)
+  return w
+end
+
+local function layoutWeigh(vm, r, width, y)
+  local w, f = view.weigh, view.weigh.frame
+  local inner = width - 2 * HD.PLATE_PX
+  local pr = vm.progress
+  put(w.title, GC.Util.Upper(GC.L["Weighing the auction house"]))
+  put(w.count, GC.L["%d of %d slots"]:format(pr.done, pr.total))
+  local parts = {}
+  local age = ageWords(r, state.now)
+  if age then parts[#parts + 1] = GC.L["Scan %s ago"]:format(age) end
+  if pr.items then parts[#parts + 1] = GC.L["%s items"]:format(GC.Util.Grouped(pr.items)) end
+  if #parts > 0 then put(w.age, table.concat(parts, " · ")) else w.age:Hide() end
+  put(w.text, GC.L["Each slot fills in as its group is weighed, a few milliseconds a frame. Keep playing: nothing freezes, and closing HERO stops it."])
+  local titleW, countW = hug(w.title), hug(w.count)
+  local ageW, ageH = 0, 0
+  if w.age:IsShown() then ageW, ageH = fitTo(w.age, inner) end
+  local lineH = math.max(heightOf(w.title), heightOf(w.count))
+  local beside = titleW + HD.GAP + countW + HD.GAP + ageW <= inner
+  local headH = beside and math.max(lineH, ageH) or lineH + (ageH > 0 and 2 + ageH or 0)
+  local textH = wrapTo(w.text, inner)
+  local h = 2 * HD.PLATE_PY + headH + 8 + HD.BAR_H + 8 + textH
+  at(f, view.container, 0, y, width, h)
+  record("weigh", 0, y, width, h)
+  local ty = HD.PLATE_PY
+  at(w.title, f, HD.PLATE_PX, ty + math.floor((lineH - heightOf(w.title)) / 2))
+  at(w.count, f, HD.PLATE_PX + titleW + HD.GAP, ty + math.floor((lineH - heightOf(w.count)) / 2))
+  record("weigh.count", HD.PLATE_PX + titleW + HD.GAP, y + ty, countW, heightOf(w.count))
+  if w.age:IsShown() then
+    local ax = beside and width - HD.PLATE_PX - ageW or HD.PLATE_PX
+    local ay = beside and ty or ty + lineH + 2
+    at(w.age, f, ax, ay)
+    record("weigh.age", ax, y + ay, ageW, ageH)
+  end
+  ty = ty + headH + 8
+  at(w.bar, f, HD.PLATE_PX, ty, inner, HD.BAR_H)
+  local share = pr.total > 0 and pr.done / pr.total or 0
+  w.bar.fill:SetWidth(math.max(1, inner * share))
+  w.bar.fill:SetShown(share > 0)
+  ty = ty + HD.BAR_H + 8
+  at(w.text, f, HD.PLATE_PX, ty)
+  record("weigh.text", HD.PLATE_PX, y + ty, inner, textH)
+  f:Show()
+  return h
+end
+
+-- Why there is nothing to weigh: no scan, no stats call, no weights; in the plate's place.
+local function createMessage(container)
+  local m = { frame = Theme.Card(container, GC.Kit.Tokens.ink(0.03), GC.Kit.Tokens.ink(0.10)) }
+  m.text = Theme.Label(m.frame, 12)
+  m.text:SetJustifyH("CENTER")
+  setColor(m.text, Theme.color.fgMuted)
+  return m
+end
+
+-- @localised-keys: why there is nothing to weigh, by the view's state.
+local MESSAGE = {
+  noScan = "No scan with gear in it yet. Open the auction house and let GoldCap scan it.",
+  noStats = "This client does not report item stats, so GoldCap cannot compare gear.",
+  noWeights = "No stat weights for your class yet. Set them like this: /gc weights STR 1 STA 0.5",
+}
+
+local function layoutMessage(vm, width, y)
+  local m = view.message
+  put(m.text, GC.L[MESSAGE[vm.state]])
+  local th = wrapTo(m.text, width - 2 * HD.PLATE_PX)
+  local h = th + 2 * HD.PLATE_PY + 8
+  at(m.frame, view.container, 0, y, width, h)
+  at(m.text, m.frame, HD.PLATE_PX, HD.PLATE_PY + 4)
+  record("message", 0, y, width, h)
+  m.frame:Show()
+  return h
+end
+
+-- The strip --------------------------------------------------------------------------------------
+
+-- Lights a slot of the strip or a row of the list while the cursor is over the other: a ring of its
+-- own, shown and hidden here (never the hovered thing's own look, which is the engine's HIGHLIGHT).
+-- Every ring goes at each paint and with the tab.
+local function lightOff()
+  for _, b in ipairs(view.strip and view.strip.slots or {}) do b.light:Hide() end
+  for _, row in ipairs(view.list and view.list.rows or {}) do row.light:Hide() end
+end
+
+local function lightSlot(slot)
+  for _, b in ipairs(view.strip.slots) do
+    if b.cell and b.cell.slot == slot then b.light:Show() end
+  end
+end
+
+-- The list's row that stands for `slot` (its offer or bag piece, or its open group's head), as the
+-- list shows it now, and its index; nil when the slot has no row there. Found by slot: a list held
+-- under the cursor keeps the rows it shows while the strip already paints the newest answer.
+local function listRowOf(slot)
+  for i, row in ipairs(view.list and view.list.rows or {}) do
+    local d = row:IsShown() and row.data or nil
+    if d and d.slot == slot and (d.kind == "offer" or d.kind == "bag" or d.kind == "head") then return row, i end
+  end
+  return nil
+end
+
+-- The list's row `i` into sight, when the list scrolls.
+local function scrollTo(i)
+  local l = view.list
+  local row = l.rows[i]
+  if not (row and row:IsShown() and row.y) then return end
+  local range = l.scroll.GetVerticalScrollRange and l.scroll:GetVerticalScrollRange() or 0
+  l.scroll:SetVerticalScroll(math.max(0, math.min(range, row.y)))
+end
+
+-- A slot of the strip: what is worn there in its quality's edge (the client's own empty-slot art
+-- when nothing is), a ring when its row is on the list, and its badge under it. Hover is the
+-- engine's HIGHLIGHT; its tooltip compares its row's piece, or says why it has none; a click shows
+-- its row, and a modified one is the client's (shift links what is worn, ctrl tries it on).
+local function newSlot(parent)
   local b = CreateFrame("Button", nil, parent)
   b:RegisterForClicks("LeftButtonUp")
   b:EnableMouse(true)
   b.isHeroPiece = true
-  b.invSlot, b.art, b.labelKey = e[1], e[2], e[3]
-  local gold = Theme.color.gold
-  b.glow = Theme.Solid(b, "BACKGROUND", { gold[1], gold[2], gold[3], 0.45 })
-  b.glow:SetPoint("TOPLEFT", b, "TOPLEFT", -HD.GLOW, HD.GLOW)
-  b.glow:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", HD.GLOW, -HD.GLOW)
-  b.frameRing = b:CreateTexture(nil, "BORDER", nil, -2)
-  b.frameRing:SetPoint("TOPLEFT", b, "TOPLEFT", -HD.RING, HD.RING)
-  b.frameRing:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", HD.RING, -HD.RING)
-  b.icon = KP.NewIcon(b, HD.SLOT_MAX)
+  b.ring = b:CreateTexture(nil, "BACKGROUND")
+  b.ring:SetPoint("TOPLEFT", b, "TOPLEFT", -1, 1)
+  b.ring:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 1, -1)
+  local gold = Theme.color.goldHi
+  b.light = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+  b.light:SetColorTexture(gold[1], gold[2], gold[3], 0.85)
+  b.light:SetPoint("TOPLEFT", b, "TOPLEFT", -HD.RING, HD.RING)
+  b.light:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", HD.RING, -HD.RING)
+  b.light:Hide()
+  -- The slot whose group is open, for as long as it is.
+  b.open = b:CreateTexture(nil, "BACKGROUND", nil, -2)
+  b.open:SetColorTexture(gold[1], gold[2], gold[3], 0.85)
+  b.open:SetPoint("TOPLEFT", b, "TOPLEFT", -HD.RING, HD.RING)
+  b.open:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", HD.RING, -HD.RING)
+  b.open:Hide()
+  b.icon = KP.NewIcon(b, HD.SLOT)
   b.icon.edge:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
   local hc = Theme.color.hover
   b.hover = b:CreateTexture(nil, "HIGHLIGHT")
   b.hover:SetAllPoints()
   b.hover:SetColorTexture(hc[1], hc[2], hc[3], hc[4] or 0.16)
-  b.badge = Theme.ShapeTexture(b, "OVERLAY", "chip", Theme.color.green)
-  b.badge:SetSize(HD.BADGE, HD.BADGE)
-  b.badge:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
-  b.glyph = b:CreateTexture(nil, "OVERLAY", nil, 3)
-  b.glyph:SetSize(HD.BADGE_GLYPH, HD.BADGE_GLYPH)
-  b.glyph:SetPoint("CENTER", b.badge, "CENTER", 0, 0)
-  Theme.SetIcon(b.glyph, "check", GC.Kit.Tokens.color.onGold)
-  b.star = b:CreateTexture(nil, "OVERLAY", nil, 3)
-  b.star:SetSize(HD.DOLL_STAR_W, HD.DOLL_STAR_H)
-  b.star:SetPoint("TOPRIGHT", b, "TOPRIGHT", -1, -1)
-  paintStar(b.star)
-  -- The price as the game writes a stack's count over its slot: the condensed heavy face, outlined.
-  b.price = b:CreateFontString(nil, "OVERLAY")
-  b.price:SetFont(Theme.FONT_HEAD_HEAVY, 10 * Theme.Scale(), "OUTLINE")
-  if Theme.TrackFont then
-    Theme.TrackFont(b.price, { role = "count", path = Theme.FONT_HEAD_HEAVY, size = 10, flags = "OUTLINE" })
-  end
-  b.price:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
-  b.price:SetJustifyH("RIGHT")
-  b:SetScript("OnEnter", pieceTip)
-  b:SetScript("OnLeave", hideTip)
-  -- A modified click is the client's (shift links the piece shown, ctrl tries it on); a plain one
-  -- lists the slot's choices, the guide put away if it is up. While the tab settles there are no
-  -- choices to list yet, and the guide stays.
+  b.badge = Theme.Num(parent, HD.BADGE, true)
+  b.badge:SetJustifyH("CENTER")
+  b:SetScript("OnEnter", function(self)
+    local cell = self.cell
+    if not cell then return end
+    -- The slot's own piece (the one its row shows shut, whether or not its group is open).
+    local data = state.vm and state.vm.bySlot and state.vm.bySlot[cell.slot]
+    if data then
+      hoverPiece(self, data)
+      local row = listRowOf(cell.slot)
+      if row then row.light:Show() end
+    elseif cell.tip then
+      textTip(self, cell.tip, _G[cell.labelKey or ""] or nil)
+    elseif self.tipLink then
+      hoverPiece(self, { kind = "worn", worn = self.tipLink, slot = cell.slot })
+    end
+  end)
+  b:SetScript("OnLeave", function()
+    hideTip()
+    lightOff()
+  end)
   b:SetScript("OnClick", function(self)
     local handle = _G.HandleModifiedItemClick
     if self.tipLink and type(handle) == "function" and handle(self.tipLink) then return end
-    state.sel, state.selByHand = self.invSlot, true
-    if not state.settling then state.guide = false end
-    paint()
+    if not (self.cell and self.cell.row) then return end
+    -- A slot with other choices opens its group (or shuts it), brought into sight; any other shows
+    -- its row.
+    local data = slotRow(self.cell.slot)
+    if data and data.kind == "offer" and (data.others or 0) > 0 then return toggleOpen(self.cell.slot) end
+    local _, i = listRowOf(self.cell.slot)
+    if i then scrollTo(i) end
   end)
   return b
 end
 
--- The doll's frame, its hint, the character, and a slot per entry of DOLL.
-local function createDoll(container)
-  local d = { frame = Theme.Card(container, Theme.color.bg, Theme.color.border), slots = {}, order = {} }
-  d.hint = Theme.Label(d.frame, 11)
-  d.hint:SetJustifyH("CENTER")
-  setColor(d.hint, Theme.color.fgMuted)
-  -- The character: a PlayerModel, a frame type WoW: Forever's own UI builds (Blizzard_FrameXML's
-  -- TalkingHeadUI.xml, loaded on the mainline family Forever belongs to), dressed with SetUnit
-  -- (FrameAPICharacterModelBase). Made in a pcall: a client without it shows the class's icon, and
-  -- the tab works either way. It takes no clicks.
-  local ok, model = pcall(CreateFrame, "PlayerModel", nil, d.frame)
-  if ok and type(model) == "table" and type(model.SetUnit) == "function" then
-    d.model = model
-  elseif ok and type(model) == "table" and model.Hide then
-    model:Hide()
-  end
-  d.portrait = d.frame:CreateTexture(nil, "ARTWORK")
-  d.portrait:Hide()
-  for _, e in ipairs(DOLL) do
-    d.slots[e[1]] = newSlot(d.frame, e)
-    d.order[#d.order + 1] = e[1]
-  end
-  return d
+local function createStrip(container)
+  local s = { slots = {} }
+  for i = 1, #GC.HeroView.STRIP do s.slots[i] = newSlot(container) end
+  return s
 end
 
--- Dresses the character as it stands now (SetUnit answers whether it took); the class's icon where
--- there is no model or it did not.
-local function dress()
-  local d = view.doll
-  local live = false
-  if d.model then
-    local ok, took = pcall(d.model.SetUnit, d.model, "player")
-    live = ok and took ~= false
-    d.model:SetShown(live)
-  end
-  local atlas = classAtlas(select(2, classOf()))
-  if atlas and not live then d.portrait:SetAtlas(atlas) end
-  d.portrait:SetShown(not live and atlas ~= nil)
+-- The badge's colour: green on the list, grey off it, gold for the bags, amber for a level ahead.
+local function badgeColour(kind)
+  if kind == "on" then return Theme.color.green end
+  if kind == "bags" then return Theme.color.goldHi end
+  if kind == "level" then return Theme.color.amber end
+  return Theme.color.fgMuted
 end
 
--- One slot as this paint sees it: what it shows, its frame, its marks. Its icon wears no quality
--- edge (KP.PaintIcon without the item's id draws the untinted one): on the doll, green means the
--- piece is on the list, gold that the slot has choices, and the star that GoldCap picks one the list
--- does not hold yet: the whole mix GoldCap suggests reads on the doll. While the tab settles, only
--- what is worn, framed as a slot with nothing of note.
-local function paintSlot(b)
-  local s = not state.settling and view.at[b.invSlot] or nil
-  local c = s and state.inList[s.group] or nil
-  local worn = view.worn[b.invSlot]
-  b.tipLink = c and (c.link or c.itemString) or worn
-  if c then
-    KP.PaintIcon(b.icon, nil, itemIcon(c.itemID))
-  elseif worn then
-    KP.PaintIcon(b.icon, nil, itemIcon(itemIdOf(worn)))
-  else
-    KP.PaintIcon(b.icon, nil, slotArt(b.art))
-  end
-  b.icon.icon:SetAlpha((c or worn) and 1 or 0.55)
-  local ring = c and Theme.color.green or s and Theme.color.gold or GC.Kit.Tokens.ink(0.14)
-  b.frameRing:SetColorTexture(ring[1], ring[2], ring[3], ring[4] or 1)
-  b.badge:SetShown(c ~= nil)
-  b.glyph:SetShown(c ~= nil)
-  b.star:SetShown(s ~= nil and c == nil and pickWaits(state.picks[s.group]))
-  if c then put(b.price, GC.Util.FormatGoldCeil(c.unit)) else b.price:Hide() end
-  b.glow:SetShown(b.invSlot == state.sel and not state.guide)
-end
-
--- The doll at the tab's left, `midTop` down and `midH` tall: the hint over it; eight slots down
--- each side, as large as the height lets them be; the character between them; the three hands in
--- a row under it.
-local function layoutDoll(midTop, midH)
-  local d = view.doll
-  d.frame:ClearAllPoints()
-  d.frame:SetPoint("TOPLEFT", view.container, "TOPLEFT", 0, -midTop)
-  d.frame:SetSize(HD.DOLL_W, midH)
-  put(d.hint, GC.L["Click a slot to see what you can buy for it."])
-  local hintH = wrapTo(d.hint, HD.DOLL_W - 2 * HD.DOLL_PAD)
-  d.hint:ClearAllPoints()
-  d.hint:SetPoint("TOP", d.frame, "TOP", 0, -HD.DOLL_PAD)
-  local top = HD.DOLL_PAD + hintH + HD.SMALL
-  local size = math.floor((midH - top - HD.DOLL_PAD - 7 * HD.SLOT_GAP) / 8)
-  size = math.max(HD.SLOT_MIN, math.min(HD.SLOT_MAX, size))
-  -- The two columns stand centred in the height left under the hint; the hands in a row level with
-  -- their last slots, the character between them all.
-  local block = 8 * size + 7 * HD.SLOT_GAP
-  local colTop = top + math.max(0, math.floor((midH - top - HD.DOLL_PAD - block) / 2))
-  local rightX = HD.DOLL_W - HD.DOLL_PAD - size
-  local handsW = 3 * size + 2 * HD.HAND_GAP
-  local handX, handY = math.floor((HD.DOLL_W - handsW) / 2), colTop + block - size
-  local row = { L = 0, R = 0, H = 0 }
-  for _, e in ipairs(DOLL) do
-    local b, col = d.slots[e[1]], e[4]
-    local x, y
-    if col == "H" then
-      x, y = handX + row.H * (size + HD.HAND_GAP), handY
-    else
-      x, y = col == "L" and HD.DOLL_PAD or rightX, colTop + row[col] * (size + HD.SLOT_GAP)
-    end
-    row[col] = row[col] + 1
-    b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", d.frame, "TOPLEFT", x, -y)
-    b:SetSize(size, size)
+-- The strip at `y`, `width` wide: the slots spread edge to edge, as large as SLOT while 17 of them
+-- fit with SLOT_MIN_GAP between; each badge centred under its slot, wrapping in the slot's pitch.
+-- Answers its height.
+local function layoutStrip(vm, width, y)
+  local s = view.strip
+  local n = #s.slots
+  local size = math.max(16, math.min(HD.SLOT, math.floor((width - (n - 1) * HD.SLOT_MIN_GAP) / n)))
+  local pitch = (width - size) / (n - 1)
+  local badgeH = HD.BADGE_H
+  for i, b in ipairs(s.slots) do
+    local cell = vm.strip[i]
+    b.cell = cell
+    local worn = cell.worn or wornLink(cell.slot)
+    local id = itemIdOf(worn)
+    b.tipLink = worn
     b.icon.edge:SetSize(size, size)
-    paintSlot(b)
+    KP.PaintIcon(b.icon, id, id and itemIcon(id) or slotArt(cell.art))
+    KP.DimIcon(b.icon, cell.dim and 0.4 or (id and 1 or 0.7))
+    local on = cell.badge and cell.badge.kind == "on"
+    local ring = on and Theme.color.green or GC.Kit.Tokens.ink(0.14)
+    b.ring:SetColorTexture(ring[1], ring[2], ring[3], on and 0.8 or (ring[4] or 1))
+    b.ring:SetShown(on or not id)
+    local opened = vm.open ~= nil and vm.open.slot == cell.slot
+    b.open:SetShown(opened)
+    if cell.badge then
+      put(b.badge, cell.badge.text)
+      setColor(b.badge, opened and Theme.color.goldHi or badgeColour(cell.badge.kind))
+      local w = hug(b.badge)
+      if w > pitch then
+        wrapTo(b.badge, math.floor(pitch))
+      end
+      badgeH = math.max(badgeH, heightOf(b.badge))
+    else
+      b.badge:Hide()
+    end
+  end
+  for i, b in ipairs(s.slots) do
+    local x = math.floor((i - 1) * pitch + 0.5)
+    at(b, view.container, x, y, size, size)
+    record("strip." .. i, x, y, size, size)
+    if b.badge:IsShown() then
+      local w = math.min(math.ceil(b.badge:GetWidth() or 0), math.floor(pitch))
+      local bx = math.max(0, math.min(width - w, x + math.floor((size - w) / 2)))
+      at(b.badge, view.container, bx, y + size + HD.BADGE_GAP)
+      record("strip.badge." .. i, bx, y + size + HD.BADGE_GAP, w, heightOf(b.badge))
+    end
     b:Show()
   end
-  local side = HD.DOLL_PAD + size + HD.MODEL_GAP
-  local modelH = math.max(1, handY - HD.HAND_GAP - colTop)
-  if d.model then
-    d.model:ClearAllPoints()
-    d.model:SetPoint("TOPLEFT", d.frame, "TOPLEFT", side, -colTop)
-    d.model:SetSize(math.max(1, HD.DOLL_W - 2 * side), modelH)
-  end
-  local portrait = math.max(1, math.min(HD.PORTRAIT, HD.DOLL_W - 2 * side, modelH))
-  d.portrait:ClearAllPoints()
-  d.portrait:SetPoint("CENTER", d.frame, "TOP", 0, -(colTop + math.floor(modelH / 2)))
-  d.portrait:SetSize(portrait, portrait)
-end
-
--- The slot panel ----------------------------------------------------------------------------
-
--- The game's own red (RED_FONT_COLOR: a tooltip's level line you cannot meet yet, a buyout the AH
--- says you cannot pay), the kit's where the client has none.
-local function gameRed()
-  local c = _G.RED_FONT_COLOR
-  if type(c) == "table" and type(c.r) == "number" then return { c.r, c.g, c.b, 1 } end
-  return Theme.color.red
-end
-
--- A piece's icon as the game draws one you cannot use yet: the art tinted red, as Forever's own
--- paper doll tints an equipped piece it cannot use (Blizzard_UIPanels_Game/Camelot/
--- PaperDollFrame.lua, SetItemButtonTextureVertexColor 0.9, 0, 0), with the level it waits for in
--- the corner a stack's count takes, white as a count is, so it reads over the red art. The same in
--- every skin. Anything else untinted, with no number: a row's icon is reused from piece to piece.
-local function markLevel(icon, later)
-  if later then
-    icon.icon:SetVertexColor(0.9, 0, 0, 1) -- untinted
-    icon.count:SetTextColor(1, 1, 1, 1) -- untinted
-  else
-    icon.icon:SetVertexColor(1, 1, 1, 1) -- untinted
-  end
-  -- The count is the kit's: written, it is hidden and shown again on a re-show, as put() does.
-  if view.restamp then icon.count:Hide() end
-  icon.count:Show()
-end
-
--- One option of the slot panel, two lines as the auction house lists a lot: its box ("+", or a
--- check on green while the list holds it for this slot) and the piece's icon (marked when it waits
--- for a level, markLevel), then its name with its price at the right, and under them what it adds,
--- across the whole width. GoldCap's own pick has the auction house's star before its name and a
--- gold frame; a listed row is green, over the gold. The whole row is the click that puts it on the
--- list or takes it off (the star takes the hover alone, for its tooltip); hover is the engine's
--- HIGHLIGHT layer.
-local function newOption(parent)
-  local b = CreateFrame("Button", nil, parent)
-  b:RegisterForClicks("LeftButtonUp")
-  b:EnableMouse(true)
-  b.isHeroPiece = true
-  local zc, gb, green, hc = Theme.color.zebra, Theme.color.border, Theme.color.green, Theme.color.hover
-  b.card = Theme.ShapeTexture(b, "BACKGROUND", "control", { zc[1], zc[2], zc[3], zc[4] or 0.035 })
-  b.card:SetAllPoints()
-  b.cardRing = Theme.ShapeTexture(b, "BORDER", "control", { gb[1], gb[2], gb[3], gb[4] or 0.075 }, true)
-  b.cardRing:SetAllPoints()
-  b.onWash = Theme.ShapeTexture(b, "BACKGROUND", "control", { green[1], green[2], green[3], 0.10 })
-  b.onWash:SetAllPoints()
-  b.onRing = Theme.ShapeTexture(b, "ARTWORK", "control", { green[1], green[2], green[3], 0.85 }, true)
-  b.onRing:SetAllPoints()
-  local gold = Theme.color.gold
-  b.pickRing = Theme.ShapeTexture(b, "ARTWORK", "control", { gold[1], gold[2], gold[3], 0.85 }, true)
-  b.pickRing:SetAllPoints()
-  b.hover = b:CreateTexture(nil, "HIGHLIGHT")
-  Theme.SetShape(b.hover, "control")
-  b.hover:SetAllPoints()
-  b.hover:SetVertexColor(hc[1], hc[2], hc[3], hc[4] or 0.08)
-  local dim = Theme.color.fgDim
-  b.box = Theme.ShapeTexture(b, "ARTWORK", "chip", { dim[1], dim[2], dim[3], 0.9 }, true)
-  b.box:SetSize(HD.BOX, HD.BOX)
-  b.boxFill = Theme.ShapeTexture(b, "ARTWORK", "chip", green)
-  b.boxFill:SetAllPoints(b.box)
-  b.boxGlyph = b:CreateTexture(nil, "OVERLAY")
-  b.boxGlyph:SetSize(HD.BOX_GLYPH, HD.BOX_GLYPH)
-  b.boxGlyph:SetPoint("CENTER", b.box, "CENTER", 0, 0)
-  b.icon = KP.NewIcon(b, HD.OPT_ICON, true)
-  b.star = CreateFrame("Frame", nil, b)
-  b.star:SetSize(HD.STAR_W, HD.STAR_H)
-  if b.star.SetMouseMotionEnabled then
-    b.star:SetMouseMotionEnabled(true)
-    b.star:SetMouseClickEnabled(false)
-  end
-  b.star.tex = b.star:CreateTexture(nil, "OVERLAY")
-  b.star.tex:SetAllPoints()
-  paintStar(b.star.tex)
-  b.star:SetScript("OnEnter", function(self)
-    textTip(self, GC.L["GoldCap's pick: part of the strongest mix your gold pays for"])
-  end)
-  b.star:SetScript("OnLeave", hideTip)
-  b.name = Theme.Label(b, 13)
-  b.name:SetJustifyH("LEFT")
-  b.gain = Theme.Label(b, 11)
-  b.gain:SetJustifyH("LEFT")
-  b.price = Theme.Num(b, 13, true)
-  b.price:SetJustifyH("RIGHT")
-  b:SetScript("OnEnter", pieceTip)
-  b:SetScript("OnLeave", hideTip)
-  -- A modified click is the client's (shift links the piece, ctrl tries it on); a plain one puts it
-  -- on the list for this slot, or takes it off when the list holds it here.
-  b:SetScript("OnClick", function(self)
-    local handle = _G.HandleModifiedItemClick
-    if not self.cand then return end
-    if type(handle) == "function" and handle(self.cand.link or self.cand.itemString) then return end
-    if state.inList[self.slot.group] == self.cand then
-      removePiece(self.slot, self.cand)
-    else
-      addPiece(self.slot, self.cand)
-    end
-    paint()
-  end)
-  return b
-end
-
--- An option for `c` in slot `s`: `on` while the list holds it for this slot, `star` on GoldCap's
--- pick. A price over the gold carried is red, as the AH paints a buyout you cannot pay; a piece
--- bought on the list says so in the price's place.
-local function paintOption(b, s, c, on, star)
-  b.slot, b.cand = s, c
-  b.tipLink = c.link or c.itemString
-  KP.PaintIcon(b.icon, c.itemID, itemIcon(c.itemID), c.later)
-  markLevel(b.icon, c.later)
-  b.star:SetShown(star)
-  b.pickRing:SetShown(star and not on)
-  put(b.name, nameOf(c))
-  setColor(b.name, qualityOf(c.itemID))
-  local gains = gainText(c.diffs, c.dps)
-  -- Weighed by Forever Leveling BiS, a piece may gain by what no stat here lists: its score says it.
-  if gains == "" and (state.r or {}).source == "flbis" and tonumber(c.gain) then
-    gains = GC.Util.Colored(Theme.color.green, GC.L["%s Forever Leveling BiS score"]:format(("%+.1f"):format(c.gain)))
-  end
-  if gains ~= "" then put(b.gain, gains) else b.gain:Hide() end
-  if not on and GC.ForeverUpgrades.ListState(state.lines, state.bought, c) == "bought" then
-    put(b.price, GC.L["Bought"])
-    setColor(b.price, Theme.color.fgMuted)
-  else
-    put(b.price, coins(c.unit))
-    setColor(b.price, c.overGold and gameRed() or Theme.color.fg)
-  end
-  if on then
-    Theme.SetIcon(b.boxGlyph, "check", GC.Kit.Tokens.color.onGold)
-  else
-    Theme.SetIcon(b.boxGlyph, "plus", Theme.color.fg)
-  end
-  b.onWash:SetShown(on)
-  b.onRing:SetShown(on)
-  b.boxFill:SetShown(on)
-  b:Show()
-end
-
--- How a list lays its rows out at `width`: where the words start, and how wide the name runs beside
--- the price column, as wide as the list's widest price (measured over its first `n` rows). The
--- gains take the whole width under it. In a panel too narrow for the price beside the name and
--- TEXT_MIN of it, the price goes under the words.
-local function listShape(width, rows, n)
-  local priceW = 0
-  for i = 1, n do
-    if rows[i].price:IsShown() then priceW = math.max(priceW, hug(rows[i].price)) end
-  end
-  local textX = HD.OPT_PAD_X + HD.BOX + HD.SMALL + HD.OPT_ICON + HD.SMALL + 2
-  local full = math.max(1, width - textX - HD.OPT_PAD_X)
-  local shape = { textX = textX, full = full, nameW = priceW > 0 and full - HD.SMALL - priceW or full }
-  if shape.nameW < HD.TEXT_MIN then shape.under, shape.nameW = true, full end
-  return shape
-end
-
--- An option in `shape`: its words wrap, never cut. Answers the height it needs; placeOption puts
--- it at the list's height.
-local function layoutOption(b, shape)
-  local at = { nameX = b.star:IsShown() and HD.STAR_W + HD.STAR_GAP or 0 }
-  local y = wrapTo(b.name, shape.nameW - at.nameX)
-  if b.gain:IsShown() then
-    at.gainY = y + 2
-    y = at.gainY + wrapTo(b.gain, shape.full)
-  end
-  if b.price:IsShown() then
-    if shape.under then
-      at.priceY = y + 2
-      y = at.priceY + heightOf(b.price)
-    else
-      at.priceY = 0
-      y = math.max(y, heightOf(b.price))
-    end
-  end
-  at.blockH = y
-  b.at = at
-  return math.max(HD.OPT_ICON, y) + 2 * HD.OPT_PAD_Y
-end
-
--- An option `h` tall: its words in the middle of the row, the box and the icon too.
-local function placeOption(b, shape, h)
-  local at = b.at
-  local top = HD.OPT_PAD_Y + math.floor((h - 2 * HD.OPT_PAD_Y - at.blockH) / 2)
-  b.name:ClearAllPoints()
-  b.name:SetPoint("TOPLEFT", b, "TOPLEFT", shape.textX + at.nameX, -top)
-  -- The star on the name's first line, in the room the name moved over for it.
-  local lineH = b.name.GetLineHeight and b.name:GetLineHeight() or heightOf(b.name)
-  b.star:ClearAllPoints()
-  b.star:SetPoint("LEFT", b, "TOPLEFT", shape.textX, -(top + math.floor(lineH / 2 + 0.5)))
-  if at.gainY then
-    b.gain:ClearAllPoints()
-    b.gain:SetPoint("TOPLEFT", b, "TOPLEFT", shape.textX, -(top + at.gainY))
-  end
-  if at.priceY then
-    b.price:ClearAllPoints()
-    if shape.under then
-      b.price:SetPoint("TOPLEFT", b, "TOPLEFT", shape.textX, -(top + at.priceY))
-    else
-      b.price:SetPoint("TOPRIGHT", b, "TOPRIGHT", -HD.OPT_PAD_X, -(top + at.priceY))
-    end
-  end
-  b.box:ClearAllPoints()
-  b.box:SetPoint("LEFT", b, "TOPLEFT", HD.OPT_PAD_X, -math.floor(h / 2))
-  b.icon.edge:ClearAllPoints()
-  b.icon.edge:SetPoint("LEFT", b, "TOPLEFT", HD.OPT_PAD_X + HD.BOX + HD.SMALL, -math.floor(h / 2))
-end
-
-local function createPanel(container)
-  local p = { frame = Theme.Card(container, Theme.color.panel, Theme.color.border), rows = {} }
-  local f = p.frame
-  p.icon = KP.NewIcon(f, HD.HEAD_ICON)
-  p.icon.edge:SetPoint("TOPLEFT", f, "TOPLEFT", HD.PAD, -HD.PAD)
-  p.title = Theme.Heading(f, 12)
-  p.title:SetJustifyH("LEFT")
-  setColor(p.title, Theme.color.goldHi)
-  p.sub = Theme.Label(f, 12)
-  p.sub:SetJustifyH("LEFT")
-  setColor(p.sub, Theme.color.fgMuted)
-  p.message = Theme.Label(f, 12)
-  p.message:SetJustifyH("CENTER")
-  setColor(p.message, Theme.color.fgMuted)
-  -- The options scroll in the tab's own scroll frame, above the card it stands on.
-  view.scroll:SetFrameLevel((f:GetFrameLevel() or 0) + 2)
-  return p
-end
-
--- Why the panel has nothing to list for the doll slot `inv`, or nil: while the tab settles, how many
--- items the client still reads; a slot whose group waits for the stats of what is worn there
--- (Build's r.waiting) says so, not that nothing beats it.
-local function emptyWhy(r, s, inv)
-  if r.noScan then return GC.L["No scan with gear in it yet. Open the auction house and let GoldCap scan it."] end
-  if r.noStats then return GC.L["This client does not report item stats, so GoldCap cannot compare gear."] end
-  if r.noWeights then return GC.L["No stat weights for your class yet. Set them like this: /gc weights STR 1 STA 0.5"] end
-  if state.settling then
-    return GC.L["Reading the auction house's items: %d left."]:format(math.max(0, tonumber(r.loading) or 0))
-  end
-  if s then return nil end
-  local group = groupAt(inv)
-  if group and r.waiting and r.waiting[group] then
-    return GC.L["Still reading what you wear here. This fills in by itself."]
-  end
-  return GC.L["Nothing on the auction house beats what you wear at your level."]
-end
-
--- The slot panel at `x`, `midTop` down, `w` wide and `midH` tall: the selected slot's head (what is
--- worn there) and its options, the set's pick first, every row of the list as tall as its tallest.
-local function layoutPanel(r, x, midTop, w, midH)
-  local p, f = view.panel, view.panel.frame
-  f:ClearAllPoints()
-  f:SetPoint("TOPLEFT", view.container, "TOPLEFT", x, -midTop)
-  f:SetSize(w, midH)
-  local inv = state.sel
-  local s = view.at[inv]
-  local b = view.doll.slots[inv]
-  local worn = (s and s.worn) or view.worn[inv]
-  local wornID = itemIdOf(worn)
-  KP.PaintIcon(p.icon, wornID, (wornID and itemIcon(wornID)) or slotArt(b.art))
-  local labelKey = s and s.labelKey or b.labelKey
-  put(p.title, GC.Util.Upper(_G[labelKey] or labelKey))
-  if worn then
-    put(p.sub, GC.L["You wear %s"]:format(GC.Util.Colored(Theme.color.fg, nameOf({ link = worn, itemID = wornID }))))
-  else
-    put(p.sub, GC.L["Nothing worn here"])
-  end
-  local textX = HD.PAD + HD.HEAD_ICON + HD.GAP
-  local textW = w - textX - HD.PAD
-  local th, sh = wrapTo(p.title, textW), wrapTo(p.sub, textW)
-  local headH = math.max(HD.HEAD_ICON, th + 2 + sh)
-  local top = HD.PAD + math.floor((headH - th - 2 - sh) / 2)
-  p.title:ClearAllPoints()
-  p.title:SetPoint("TOPLEFT", f, "TOPLEFT", textX, -top)
-  p.sub:ClearAllPoints()
-  p.sub:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -2)
-  local y = HD.PAD + headH + HD.GAP
-  local why = emptyWhy(r, s, inv)
-  local rows = p.rows
-  if why then
-    for _, row in ipairs(rows) do row:Hide() end
-    put(p.message, why)
-    wrapTo(p.message, w - 2 * HD.PAD)
-    p.message:ClearAllPoints()
-    p.message:SetPoint("TOP", f, "TOP", 0, -(y + HD.SMALL))
-    view.scroll:Hide()
-    return
-  end
-  p.message:Hide()
-  -- The list: its own scroll, inside the panel under the head.
-  local scroll, content = view.scroll, view.content
-  scroll:ClearAllPoints()
-  scroll:SetPoint("TOPLEFT", f, "TOPLEFT", HD.PAD, -y)
-  scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -HD.LIST_GUTTER, HD.PAD)
-  scroll:Show()
-  -- Another slot's list starts at its top: the set's pick first.
-  if view.listFor ~= inv then
-    view.listFor = inv
-    scroll:SetVerticalScroll(0)
-  end
-  local listW = math.max(1, w - HD.PAD - HD.LIST_GUTTER)
-  content:SetWidth(listW)
-  local options = state.options[s.group] or {}
-  local listed, pick = state.inList[s.group], setPickOf(r, s)
-  local n = #options
-  for i = #rows + 1, n do rows[i] = newOption(content) end
-  for i, c in ipairs(options) do
-    paintOption(rows[i], s, c, c == listed, c == pick)
-  end
-  local shape = listShape(listW, rows, n)
-  local rowH = 0
-  for i = 1, n do rowH = math.max(rowH, layoutOption(rows[i], shape)) end
-  local ly = 0
-  for i = 1, n do
-    local row = rows[i]
-    placeOption(row, shape, rowH)
-    row:ClearAllPoints()
-    row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -ly)
-    row:SetSize(listW, rowH)
-    ly = ly + rowH + HD.OPT_GAP
-  end
-  for i = n + 1, #rows do
-    rows[i].slot, rows[i].cand, rows[i].tipLink = nil, nil, nil
-    rows[i]:Hide()
-  end
-  content:SetHeight(math.max(1, ly))
-end
-
--- The bar ------------------------------------------------------------------------------------
-
--- The share of the gold carried GoldCap's set may spend (GC.ForeverUpgrades.Share, prefs.heroShare;
--- Discord, 2026-11-30). Its button, the share as a bare percent, offers each of SHARES in the game's
--- own radio menu (MenuUtil, both games' Blizzard_Menu), the one in force ticked. A client without
--- the menu steps to the next share at each click. Choosing one weighs the set again at once. 100 is
--- saved as no choice at all.
-local function shareOf() return GC.ForeverUpgrades.Share(prefs()) end
-
-local function chooseShare(pct)
-  local p = prefs()
-  if not p then return end
-  p.heroShare = pct ~= 100 and pct or nil
-  Hero.RefreshIfShown(true)
-end
-
-local function shareMenu(owner)
-  local shares = GC.ForeverUpgrades.SHARES
-  local menu = _G.MenuUtil
-  if not (menu and menu.CreateRadioContextMenu) then
-    local now = shareOf()
-    for i, pct in ipairs(shares) do
-      if pct == now then return chooseShare(shares[i % #shares + 1]) end
-    end
-    return chooseShare(shares[1])
-  end
-  local entries = {}
-  for _, pct in ipairs(shares) do
-    entries[#entries + 1] = { GC.Util.ClientText(GC.L["%d%% of my gold"]:format(pct)), pct }
-  end
-  menu.CreateRadioContextMenu(owner, function(pct) return shareOf() == pct end, chooseShare, unpack(entries))
-end
-
--- What the list holds, at the tab's foot, in one band: how many pieces it still buys and what they
--- add (and that what is worn is still being read), what they cost and what that leaves of the gold
--- carried; the share of that gold GoldCap's set may take, "Best for my gold", which puts
--- GoldCap's picks the list lacks on it, and "Open BUY". The doll shows the pieces themselves.
-local function createBar(container)
-  local gold, ph = Theme.color.gold, Theme.color.panelHi or Theme.color.panel
-  local b = { frame = Theme.Card(container, { ph[1], ph[2], ph[3], 1 }, { gold[1], gold[2], gold[3], 0.35 }) }
-  local f = b.frame
-  f:EnableMouse(true)
-  b.title = Theme.Label(f, 13)
-  setColor(b.title, Theme.color.fg)
-  b.sub = Theme.Label(f, 11)
-  setColor(b.sub, Theme.color.fgMuted)
-  for _, key in ipairs({ "cost", "left" }) do
-    b[key .. "Head"] = Theme.Num(f, 9, true)
-    b[key .. "Head"]:SetJustifyH("RIGHT")
-    setColor(b[key .. "Head"], Theme.color.fgDim)
-    b[key] = Theme.Num(f, key == "cost" and 15 or 13, true)
-    b[key]:SetJustifyH("RIGHT")
-  end
-  b.share = Theme.Button(f, "ghost", "plaque")
-  b.share:SetHeight(HD.BAR_BTN_H)
-  b.share:SetScript("OnClick", function(self) shareMenu(self) end)
-  b.share:HookScript("OnEnter", function(self)
-    textTip(self, GC.L["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."])
-  end)
-  b.share:HookScript("OnLeave", hideTip)
-  b.picks = Theme.Button(f, "ghost", "plaque")
-  b.picks:SetHeight(HD.BAR_BTN_H)
-  b.picks:SetScript("OnClick", function() addSet() end)
-  b.open = Theme.Button(f, "primary", "plaque")
-  b.open:SetHeight(HD.BAR_BTN_H)
-  b.open:SetScript("OnClick", function() openBuy() end)
-  return b
-end
-
--- A figure under its heading, right-aligned at `right`, its top `y` down the bar.
-local function placeFigure(head, value, f, right, y)
-  head:ClearAllPoints()
-  if head:IsShown() then
-    head:SetPoint("TOPRIGHT", f, "TOPLEFT", right, -y)
-    value:ClearAllPoints()
-    value:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", 0, -2)
-  else
-    value:ClearAllPoints()
-    value:SetPoint("TOPRIGHT", f, "TOPLEFT", right, -y)
-  end
-end
-
-local function figureH(head, value)
-  return (head:IsShown() and heightOf(head) + 2 or 0) + heightOf(value)
-end
-
--- The bar at `width`: the words at the left, then the figures, then the two buttons, at the right
--- of the words' line while the words keep BAR_TEXT_MIN beside them; what does not fit there goes on
--- a line of its own under them, the figures and the buttons together while they fit side by side.
--- Its height follows the words. Answers it.
-local function layoutBar(r, width)
-  local b, f = view.bar, view.bar.frame
-  local n, cost, diffs, dps = listTotals()
-  local picks = r.set and r.set.list or {}
-  local share = shareOf()
-  if n == 0 and #picks == 0 and not state.settling then
-    put(b.title, share < 100 and GC.L["Nothing on the auction house fits %d%% of your gold yet."]:format(share)
-      or GC.L["Nothing on the auction house fits the gold you carry yet."])
-  else
-    put(b.title, GC.L["In your list: %d"]:format(n))
-  end
-  local sub = {}
-  local gains = n > 0 and gainText(diffs, dps) or ""
-  if gains ~= "" then sub[#sub + 1] = gains end
-  if r.waiting and next(r.waiting) ~= nil and not state.settling then
-    sub[#sub + 1] = GC.L["Still reading what you wear: the picks may change"]
-  end
-  if #sub > 0 then put(b.sub, table.concat(sub, "\n")) else b.sub:Hide() end
-  put(b.costHead, GC.Util.Upper(GC.L["List cost"]))
-  put(b.cost, coins(cost))
-  setColor(b.cost, Theme.color.fg)
-  local left = carried() - cost
-  if left >= 0 then
-    put(b.leftHead, GC.Util.Upper(GC.L["Left after"]))
-    put(b.left, coins(left))
-    setColor(b.left, Theme.color.fgMuted)
-  else
-    b.leftHead:Hide()
-    put(b.left, GC.L["Short by %s"]:format(coins(-left)))
-    setColor(b.left, Theme.color.red)
-  end
-  -- While the tab settles GoldCap's picks are not counted: they move as items answer.
-  -- Under the whole purse the button keeps its words; under a share it names it.
-  local off = picksOff(r)
-  if state.settling then
-    label(b.picks, share < 100 and GC.L["Best for %d%% of my gold"]:format(share) or GC.L["Best for my gold"],
-      HD.BAR_BTN_W)
-    b.picks:Disable()
-  else
-    label(b.picks, share < 100 and GC.L["Best for %d%% of my gold (%d)"]:format(share, off)
-      or GC.L["Best for my gold (%d)"]:format(off), HD.BAR_BTN_W)
-    if off > 0 then b.picks:Enable() else b.picks:Disable() end
-  end
-  label(b.share, ("%d%%"):format(share), 0)
-  label(b.open, GC.L["Open BUY"], HD.BAR_BTN_W)
-  if n > 0 then b.open:Enable() else b.open:Disable() end
-
-  local pad, gap, inner = HD.BAR_PAD, HD.GAP, width - 2 * HD.BAR_PAD
-  local picksW, openW = b.picks:GetWidth() or HD.BAR_BTN_W, b.open:GetWidth() or HD.BAR_BTN_W
-  local shareW = b.share:GetWidth() or 0
-  local costW = math.max(hug(b.cost), hug(b.costHead))
-  local leftW = math.max(hug(b.left), b.leftHead:IsShown() and hug(b.leftHead) or 0)
-  local fig = { w = costW + gap + leftW,
-    h = math.max(figureH(b.costHead, b.cost), figureH(b.leftHead, b.left)) }
-  local btn = { w = shareW + HD.SMALL + picksW + gap + openW, h = HD.BAR_BTN_H }
-  -- The words' line holds what fits beside them; each line under it, the rest.
-  local beside, under
-  if inner - fig.w - btn.w - 2 * gap >= HD.BAR_TEXT_MIN then
-    beside, under = { fig, btn }, {}
-  elseif inner - fig.w - gap >= HD.BAR_TEXT_MIN then
-    beside, under = { fig }, { { btn } }
-  elseif fig.w + gap + btn.w <= inner then
-    beside, under = {}, { { fig, btn } }
-  else
-    beside, under = {}, { { fig }, { btn } }
-  end
-  local textW = inner
-  for _, piece in ipairs(beside) do textW = textW - piece.w - gap end
-  local titleH = wrapTo(b.title, textW)
-  local subH = b.sub:IsShown() and wrapTo(b.sub, textW) or 0
-  local textH = titleH + (subH > 0 and 2 + subH or 0)
-  -- Lays one line's pieces out from the right edge, centred on `mid` down the bar.
-  local function place(pieces, mid)
-    local right = width - pad
-    for i = #pieces, 1, -1 do
-      local piece = pieces[i]
-      if piece == btn then
-        b.open:ClearAllPoints()
-        b.open:SetPoint("RIGHT", f, "TOPLEFT", right, -mid)
-        b.picks:ClearAllPoints()
-        b.picks:SetPoint("RIGHT", f, "TOPLEFT", right - openW - gap, -mid)
-        b.share:ClearAllPoints()
-        b.share:SetPoint("RIGHT", f, "TOPLEFT", right - openW - gap - picksW - HD.SMALL, -mid)
-      else
-        placeFigure(b.leftHead, b.left, f, right, math.floor(mid - figureH(b.leftHead, b.left) / 2))
-        placeFigure(b.costHead, b.cost, f, right - leftW - gap,
-          math.floor(mid - figureH(b.costHead, b.cost) / 2))
-      end
-      right = right - piece.w - gap
-    end
-  end
-  local lineH = textH
-  for _, piece in ipairs(beside) do lineH = math.max(lineH, piece.h) end
-  b.title:ClearAllPoints()
-  b.title:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -(pad + math.floor((lineH - textH) / 2)))
-  b.sub:ClearAllPoints()
-  b.sub:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -2)
-  place(beside, pad + lineH / 2)
-  local y = pad + lineH
-  for _, pieces in ipairs(under) do
-    local h = 0
-    for _, piece in ipairs(pieces) do h = math.max(h, piece.h) end
-    place(pieces, y + gap + h / 2)
-    y = y + gap + h
-  end
-  local h = y + pad
-  f:ClearAllPoints()
-  f:SetPoint("BOTTOMLEFT", view.container, "BOTTOMLEFT", 0, 0)
-  f:SetSize(width, h)
+  local h = size + HD.BADGE_GAP + badgeH
+  record("strip", 0, y, width, h)
   return h
 end
 
--- The panels --------------------------------------------------------------------------------
+-- The list ---------------------------------------------------------------------------------------
+
+-- The list's card, its headings, the scroll the rows stand in, and the pools: rows, the lines of
+-- the list no row holds, and their heading.
+local function createList(container)
+  local l = { frame = Theme.Card(container, GC.Kit.Tokens.ink(0.02), GC.Kit.Tokens.ink(0.075)), rows = {}, stale = {} }
+  local f = l.frame
+  l.heads = {}
+  for i = 1, 4 do
+    local h = Theme.Num(f, 9, true)
+    h:SetJustifyH(i >= 3 and "RIGHT" or "LEFT")
+    setColor(h, Theme.color.fgDim)
+    l.heads[i] = h
+  end
+  l.headRule = f:CreateTexture(nil, "ARTWORK")
+  local hr = Theme.color.border
+  l.headRule:SetColorTexture(hr[1], hr[2], hr[3], hr[4] or 0.06)
+  l.headRule:SetHeight(1)
+  l.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+  if Theme.QuietScrollBar then Theme.QuietScrollBar(l.scroll) end -- no Blizzard arrows beside a kit card
+  l.content = CreateFrame("Frame", nil, l.scroll)
+  l.content:SetSize(HD.WIDTH, 1)
+  l.scroll:SetScrollChild(l.content)
+  l.staleHead = Theme.Num(l.content, 9, true)
+  l.staleHead:SetJustifyH("LEFT")
+  setColor(l.staleHead, Theme.color.fgDim)
+  return l
+end
+
+-- A box that puts a piece on the list or takes it off: a "+" in a ring, or a check on green.
+local function newBox(parent)
+  local b = CreateFrame("Button", nil, parent)
+  b:RegisterForClicks("LeftButtonUp")
+  b:EnableMouse(true)
+  b:SetSize(HD.BOX, HD.BOX)
+  local dim, green = Theme.color.fgDim, Theme.color.green
+  b.ring = Theme.ShapeTexture(b, "ARTWORK", "chip", { dim[1], dim[2], dim[3], 0.6 }, true)
+  b.ring:SetAllPoints()
+  b.fill = Theme.ShapeTexture(b, "BACKGROUND", "chip", { green[1], green[2], green[3], 0.14 })
+  b.fill:SetAllPoints()
+  b.onRing = Theme.ShapeTexture(b, "ARTWORK", "chip", { green[1], green[2], green[3], 0.55 }, true)
+  b.onRing:SetAllPoints()
+  b.glyph = b:CreateTexture(nil, "OVERLAY")
+  b.glyph:SetSize(HD.BOX_GLYPH, HD.BOX_GLYPH)
+  b.glyph:SetPoint("CENTER", b, "CENTER", 0, 0)
+  local hc = Theme.color.hover
+  b.hover = b:CreateTexture(nil, "HIGHLIGHT")
+  Theme.SetShape(b.hover, "chip")
+  b.hover:SetAllPoints()
+  b.hover:SetVertexColor(hc[1], hc[2], hc[3], hc[4] or 0.16)
+  return b
+end
+
+-- An option's radio: a ring (a disc of the ring's colour, the window's own dark inside it) and, when
+-- its piece is the slot's on the list, a green dot; each cut round by the client's round mask (the
+-- one Blizzard's round portraits use, both games), drawn from textures, never a character.
+local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+
+local function newRadio(parent)
+  local b = CreateFrame("Button", nil, parent)
+  b:RegisterForClicks("LeftButtonUp")
+  b:EnableMouse(true)
+  b:SetSize(HD.BOX, HD.BOX)
+  local function disc(layer, sub, size)
+    local t = b:CreateTexture(nil, layer, nil, sub)
+    t:SetSize(size, size)
+    t:SetPoint("CENTER", b, "CENTER", 0, 0)
+    local mask = b:CreateMaskTexture()
+    mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(t)
+    t:AddMaskTexture(mask)
+    return t
+  end
+  b.ring = disc("ARTWORK", 0, HD.RADIO)
+  b.well = disc("ARTWORK", 1, HD.RADIO - 2 * HD.RADIO_RING)
+  local well = GC.Kit.Tokens.color.windowBottom
+  b.well:SetColorTexture(well[1], well[2], well[3], 1)
+  b.dot = disc("OVERLAY", 0, HD.RADIO_DOT)
+  local green = Theme.color.green
+  b.dot:SetColorTexture(green[1], green[2], green[3], 1)
+  local hc = Theme.color.hover
+  b.hover = disc("HIGHLIGHT", 0, HD.RADIO + 4)
+  b.hover:SetColorTexture(hc[1], hc[2], hc[3], hc[4] or 0.16)
+  return b
+end
+
+local function paintRadio(b, on)
+  b.ticked = on and true or false
+  local c = on and Theme.color.green or GC.Kit.Tokens.color.text4
+  b.ring:SetColorTexture(c[1], c[2], c[3], 1)
+  b.dot:SetShown(on == true)
+end
+
+local function paintBox(b, on)
+  b.ticked = on and true or false
+  b.ring:SetShown(not on)
+  b.fill:SetShown(on)
+  b.onRing:SetShown(on)
+  if on then Theme.SetIcon(b.glyph, "check", Theme.color.green) else Theme.SetIcon(b.glyph, "plus", Theme.color.fg) end
+end
+
+-- Whether a piece can be put on now: not in combat, where the game refuses it. A fight's start
+-- (PLAYER_REGEN_DISABLED, state.fight) comes before InCombatLockdown says so, so its word counts too.
+local function canEquip()
+  local f = _G.InCombatLockdown
+  return not (state.fight or (type(f) == "function" and f()))
+end
+
+-- A row of the list: one grid for every row (box | slot | worn icon, arrow, new icon, name and what
+-- it adds | gain | price). A bag piece has a bag in the box's place and Equip in the price's; a
+-- skeleton stands for a slot still weighed. Hover is the engine's HIGHLIGHT; the row's tooltip
+-- compares its piece, and its slot in the strip lights up.
+local function newRow(parent)
+  local row = CreateFrame("Button", nil, parent)
+  row:EnableMouse(true)
+  row.isHeroPiece = true
+  local hr = Theme.color.border
+  row.rule = row:CreateTexture(nil, "ARTWORK")
+  row.rule:SetColorTexture(hr[1], hr[2], hr[3], (hr[4] or 0.06) * 0.7)
+  row.rule:SetHeight(1)
+  row.rule:SetPoint("BOTTOMLEFT")
+  row.rule:SetPoint("BOTTOMRIGHT")
+  local green, gold = Theme.color.green, Theme.color.goldHi
+  row.bagWash = Theme.Solid(row, "BACKGROUND", { green[1], green[2], green[3], 0.05 })
+  row.bagWash:SetAllPoints()
+  row.light = Theme.ShapeTexture(row, "BORDER", "control", { gold[1], gold[2], gold[3], 0.7 }, true)
+  row.light:SetAllPoints()
+  row.light:Hide()
+  local hc = Theme.color.hover
+  row.hover = row:CreateTexture(nil, "HIGHLIGHT")
+  row.hover:SetAllPoints()
+  row.hover:SetColorTexture(hc[1], hc[2], hc[3], (hc[4] or 0.16) * 0.6)
+  row.box = newBox(row)
+  row.box:SetScript("OnClick", function(self) toggleRow(self:GetParent().data) end)
+  row.radio = newRadio(row)
+  row.radio:SetScript("OnClick", function(self) pickOption(self:GetParent().data) end)
+  -- An open group's head: the kit's caret up (a click shuts it), the slot's word in caps over
+  -- "You wear".
+  row.caret = row:CreateTexture(nil, "ARTWORK")
+  row.caret:SetSize(HD.ARROW + 3, HD.ARROW + 3)
+  Theme.SetIcon(row.caret, "caretUp", Theme.color.goldHi)
+  row.wear = Theme.Label(row, 10)
+  setColor(row.wear, Theme.color.fgDim)
+  -- The slot's word in the heading face, gold, as the plate's own label reads (the board's head).
+  row.headWord = Theme.Heading(row, 12)
+  setColor(row.headWord, Theme.color.goldHi)
+  row.headWord:SetJustifyH("LEFT")
+  row.headWash = Theme.Solid(row, "BACKGROUND", GC.Kit.Tokens.ink(0.035))
+  row.headWash:SetAllPoints()
+  -- Tags after the name: GoldCap's pick in a group, the player's own piece on a shut row, the
+  -- level a piece for later asks for.
+  row.best = Theme.Chip(row)
+  row.yours = Theme.Chip(row)
+  row.level = Theme.Chip(row)
+  -- The group's foot: how the radios work, and Done.
+  row.hint = Theme.Label(row, 11)
+  setColor(row.hint, Theme.color.fgDim)
+  row.done = Theme.Button(row, "active", "badge")
+  row.done:SetHeight(HD.EQUIP_H)
+  row.done:SetScript("OnClick", function() toggleOpen(nil) end)
+  row.bag = row:CreateTexture(nil, "ARTWORK")
+  row.bag:SetSize(18, 18)
+  row.slot = Theme.Label(row, 12)
+  setColor(row.slot, Theme.color.fgMuted)
+  -- Under the slot's word, when the slot has other choices: how many, and the kit's caret down; a
+  -- click on the row opens them.
+  row.opener = Theme.Label(row, 10)
+  setColor(row.opener, Theme.color.goldHi)
+  row.worn = KP.NewIcon(row, HD.WORN_ICON)
+  row.arrow = row:CreateTexture(nil, "ARTWORK")
+  row.arrow:SetSize(HD.ARROW, HD.ARROW)
+  Theme.SetIcon(row.arrow, "caretRight", GC.Kit.Tokens.color.text4)
+  row.new = KP.NewIcon(row, HD.NEW_ICON)
+  row.star = CreateFrame("Frame", nil, row)
+  row.star:SetSize(HD.STAR_W, HD.STAR_H)
+  if row.star.SetMouseMotionEnabled then
+    row.star:SetMouseMotionEnabled(true)
+    row.star:SetMouseClickEnabled(false)
+  end
+  row.star.tex = row.star:CreateTexture(nil, "OVERLAY")
+  row.star.tex:SetAllPoints()
+  paintStar(row.star.tex)
+  row.star:SetScript("OnEnter", function(self)
+    textTip(self, GC.L["GoldCap's pick: part of the strongest mix your gold pays for"])
+  end)
+  row.star:SetScript("OnLeave", hideTip)
+  -- A piece's name stronger than its line (the board's Fira Sans 600): Theme.Semibold.
+  row.name = Theme.Semibold(row, 13)
+  row.diffs = Theme.Label(row, 11)
+  setColor(row.diffs, Theme.color.fgDim)
+  row.gain = Theme.Num(row, 13, true)
+  row.price = Theme.Num(row, 12)
+  setColor(row.price, Theme.color.fg)
+  row.over = Theme.Num(row, 9, true)
+  setColor(row.over, Theme.color.amber)
+  row.equip = Theme.Button(row, "active", "badge")
+  row.equip:SetHeight(HD.EQUIP_H)
+  -- The player's own click puts the bag piece on, in the row's own slot (a ring or a one-hander in
+  -- the bags can be the pick of both slots of its pair): one call, nothing before it but reading the
+  -- row (docs/addon: the skill's rule 3). A piece that binds when equipped asks the game's own
+  -- question first, as the bags do.
+  row.equip:SetScript("OnClick", function(self)
+    local data = self:GetParent().data
+    local equip = (_G.C_Item and _G.C_Item.EquipItemByName) or _G.EquipItemByName
+    if data and data.offer and data.offer.link and type(equip) == "function" then equip(data.offer.link, data.slot) end
+  end)
+  -- Disabled in combat, it still says why under the cursor.
+  if row.equip.SetMotionScriptsWhileDisabled then row.equip:SetMotionScriptsWhileDisabled(true) end
+  row.equip:HookScript("OnEnter", function(self)
+    if not canEquip() then textTip(self, GC.L["You cannot change gear in combat."]) end
+  end)
+  row.equip:HookScript("OnLeave", hideTip)
+  -- Skeleton parts: a square and three bars, the window's ink.
+  local ink = GC.Kit.Tokens.ink(0.06)
+  row.skel = {}
+  for i = 1, 4 do
+    row.skel[i] = Theme.ShapeTexture(row, "ARTWORK", i == 1 and "control" or "chip", ink)
+  end
+  row:SetScript("OnEnter", function(self)
+    local data = self.data
+    if not data or data.kind == "skeleton" or data.kind == "done" then return end
+    if data.kind == "head" then
+      if data.worn then hoverPiece(self, { kind = "worn", worn = data.worn, slot = data.slot }) end
+    else
+      hoverPiece(self, data)
+    end
+    lightSlot(data.slot)
+  end)
+  -- A click on a row with other choices (not on its box or Equip) opens its slot's group, or moves
+  -- the group there; on the group's head it shuts it; on an option it picks it, as its radio does.
+  row:RegisterForClicks("LeftButtonUp")
+  row:SetScript("OnClick", function(self)
+    local data = self.data
+    if not data then return end
+    if data.kind == "head" then
+      toggleOpen(nil)
+    elseif data.kind == "option" then
+      pickOption(data)
+    elseif data.kind == "offer" and (data.others or 0) > 0 then
+      toggleOpen(data.slot)
+    end
+  end)
+  row:SetScript("OnLeave", function()
+    hideTip()
+    lightOff()
+  end)
+  return row
+end
+
+-- What a piece adds, in the client's own stat names (GC.ForeverUpgrades.DiffParts), each part green
+-- or, where it gives something up, red.
+local function diffText(diffs)
+  local parts = {}
+  for _, part in ipairs(GC.ForeverUpgrades.DiffParts(diffs)) do
+    parts[#parts + 1] = GC.Util.Colored(part.loss and Theme.color.red or Theme.color.green, part.text)
+  end
+  return table.concat(parts, ", ")
+end
+
+-- A tag in the price column, as wide as its words: GoldCap's pick in a group, the player's own
+-- piece on a shut row.
+local function tag(chip, text, c)
+  chip:SetLabel(text, c)
+  put(chip.text, text) -- drawn again after the tab comes back (put)
+  chip.text:SetWordWrap(false)
+  chip:SetWidth(widthOf(chip.text) + 2 * HD.TAG_PAD)
+  chip:Show()
+end
+
+-- What is worn, in its own words (its stats as the client gives them), dim: a group's head.
+local function wornText(link)
+  local parts = {}
+  for _, part in ipairs(GC.ForeverUpgrades.DiffParts(itemStats(link))) do
+    local plain = part.token == "ARMOR" or part.token == "DPS"
+    parts[#parts + 1] = ("%s%s %s"):format(plain and "" or "+", statNumber(part.value), part.name or "")
+  end
+  return table.concat(parts, ", ")
+end
+
+-- A row's words and marks for `data` (a row of the view), before it is laid out: a slot's row (an
+-- offer, a bag piece, a skeleton), or an open group's head, option or foot.
+local function paintRow(row, data)
+  row.data = data
+  local kind = data.kind
+  local skel = kind == "skeleton"
+  for _, part in ipairs(row.skel) do part:SetShown(skel) end
+  local labelKey = data.labelKey
+  put(row.slot, labelKey and (_G[labelKey] or labelKey) or "")
+  setColor(row.slot, skel and GC.Kit.Tokens.color.text4 or Theme.color.fgMuted)
+  row:SetAlpha(data.faded and HD.FADE or (data.dim and 0.78 or 1))
+  -- The bags' wash, and the same under the option the slot holds on the list.
+  row.bagWash:SetShown(kind == "bag" or (kind == "option" and data.ticked == true))
+  row.light:Hide()
+  row.tipLink = nil
+  row.headWash:SetShown(kind == "head")
+  for _, part in ipairs({ row.box, row.radio, row.bag, row.caret, row.wear, row.headWord, row.star, row.arrow, row.name,
+    row.diffs, row.gain, row.price, row.over, row.equip, row.best, row.yours, row.level, row.hint, row.done,
+    row.opener }) do
+    part:Hide()
+  end
+  KP.HideIcon(row.worn)
+  KP.HideIcon(row.new)
+  if skel then return end
+  if kind == "done" then
+    put(row.slot, "")
+    local word = _G[labelKey or ""] or labelKey or ""
+    put(row.hint, GC.L["One piece per slot goes on your BUY list. Click the filled one to take %s off."]:format(word))
+    label(row.done, GC.L["Done"], 0)
+    row.done:Show()
+    return
+  end
+  if kind == "head" then
+    -- The slot, not a piece: its word, what is worn there and what that gives. The word is the
+    -- client's own: on a Korean or Chinese client in a Latin language only the label face draws it
+    -- (Theme.FONT_LABEL nil, Kit/Fonts.lua), so there it stays in the label's.
+    local word = GC.Util.Upper(_G[labelKey or ""] or labelKey or "")
+    if Theme.FONT_LABEL == nil and not Theme.ClientFonts() then
+      put(row.slot, word)
+      setColor(row.slot, Theme.color.goldHi)
+    else
+      put(row.slot, "")
+      put(row.headWord, word)
+    end
+    put(row.wear, GC.L["You wear"])
+    row.caret:Show()
+    local wornID = itemIdOf(data.worn)
+    row.tipLink = data.worn
+    if wornID then
+      -- Its quality only edges the icon: the name is in the head's own neutral colour.
+      local _, known = pieceColour(wornID, data.wornQuality)
+      if not known then view.rowWaits[wornID] = true end
+      KP.PaintIcon(row.new, wornID, itemIcon(wornID))
+      put(row.name, nameOf(data.worn, wornID))
+      setColor(row.name, Theme.color.fgMuted)
+      local words = wornText(data.worn)
+      if words ~= "" then put(row.diffs, words) end
+    else
+      KP.PaintIcon(row.new, nil, slotArt(data.art))
+      KP.DimIcon(row.new, 0.7)
+      put(row.name, GC.L["Empty slot"])
+      setColor(row.name, Theme.color.fgDim)
+    end
+    return
+  end
+  if (data.others or 0) > 0 and kind == "offer" then
+    put(row.opener, GC.L["%d more"]:format(data.others) .. " " .. glyph("caretDown", 10, Theme.color.goldHi))
+  end
+  local o = data.offer
+  local option = kind == "option"
+  if kind == "bag" then
+    row.bag:Show()
+    Theme.SetIcon(row.bag, "bag", Theme.color.goldHi)
+  elseif option then
+    paintRadio(row.radio, data.ticked)
+    row.radio:Show()
+  else
+    paintBox(row.box, data.ticked)
+    row.box:Show()
+  end
+  local wornID = itemIdOf(data.worn)
+  local colour, known = pieceColour(o.itemID, data.quality)
+  if not known then view.rowWaits[o.itemID] = true end
+  if wornID and not option then
+    local _, wornKnown = pieceColour(wornID, data.wornQuality)
+    if not wornKnown then view.rowWaits[wornID] = true end
+  end
+  -- An option stands under its group's head, which says what is worn and the slot once.
+  if option then
+    put(row.slot, "")
+  else
+    if wornID then
+      KP.PaintIcon(row.worn, wornID, itemIcon(wornID))
+    else
+      KP.PaintIcon(row.worn, nil, slotArt(data.art))
+    end
+    -- Quieter than the piece it would give way to, darkened (KP.DimIcon: never see-through).
+    KP.DimIcon(row.worn, 0.6)
+    row.arrow:Show()
+  end
+  KP.PaintIcon(row.new, o.itemID, itemIcon(o.itemID))
+  row.star:SetShown(data.star == true)
+  put(row.name, nameOf(o.link, o.itemID))
+  setColor(row.name, colour)
+  local diffs = diffText(o.diffs)
+  if kind == "bag" then
+    diffs = GC.Util.Colored(Theme.color.goldHi, GC.L["In your bags:"]) .. (diffs ~= "" and " " .. diffs or "")
+  end
+  if diffs ~= "" then put(row.diffs, diffs) end
+  put(row.gain, GC.HeroView.FigureText(data.figure))
+  setColor(row.gain, (kind == "bag" or option or data.ticked or data.star) and Theme.color.green or Theme.color.fgMuted)
+  if kind == "bag" then
+    label(row.equip, GC.L["Equip"], 0)
+    row.equip:Show()
+    if canEquip() then row.equip:Enable() else row.equip:Disable() end
+  else
+    put(row.price, coins(o.price))
+    if data.over then put(row.over, GC.Util.Upper(GC.L["Over budget"])) end
+    if option and data.star then tag(row.best, GC.L["Best set"], Theme.color.goldHi) end
+    if data.yours then tag(row.yours, GC.L["Your pick"], Theme.color.fgMuted) end
+    if tonumber(o.later) then tag(row.level, GC.L["Level %d"]:format(o.later), Theme.color.red) end
+  end
+end
+
+-- A row laid out in `cols` (the columns' x and widths): its words wrap in their columns, its height
+-- is the tallest of them, at least ROW_MIN (an option OPTION_MIN, the group's foot DONE_H). Answers it.
+local function layoutRow(row, cols)
+  local data = row.data
+  local kind = data.kind
+  if kind == "done" then
+    local bw = row.done:GetWidth() or 0
+    local bx = cols.priceX + cols.priceW - bw
+    local hintW = math.max(1, bx - HD.COL_GAP - cols.slotX)
+    local hh = wrapTo(row.hint, hintW)
+    local h = math.max(HD.DONE_H, 2 * HD.ROW_PY + hh)
+    at(row.hint, row, cols.slotX, math.floor((h - hh) / 2))
+    at(row.done, row, bx, math.floor((h - HD.EQUIP_H) / 2))
+    return h
+  end
+  local slotH = wrapTo(row.slot, cols.slotW)
+  if kind == "skeleton" then
+    local h = HD.ROW_MIN
+    local mid = math.floor(h / 2)
+    at(row.slot, row, cols.slotX, mid - math.floor(slotH / 2))
+    at(row.skel[1], row, cols.mainX, mid - 14, HD.NEW_ICON, HD.NEW_ICON)
+    local barW = math.max(20, math.min(170, cols.mainW - HD.NEW_ICON - 8 - 20 * ((data.slot or 1) % 3)))
+    at(row.skel[2], row, cols.mainX + HD.NEW_ICON + 8, mid - 5, barW, 10)
+    at(row.skel[3], row, cols.gainX, mid - 5, cols.gainW, 10)
+    at(row.skel[4], row, cols.priceX, mid - 5, cols.priceW, 10)
+    return h
+  end
+  if kind == "head" then
+    -- The slot's word over "You wear"; what is worn across the rest of the row.
+    local word = row.headWord:IsShown() and row.headWord or row.slot
+    slotH = wrapTo(word, cols.slotW)
+    local wearH = wrapTo(row.wear, cols.slotW)
+    local slotColH = slotH + 2 + wearH
+    local textX = cols.mainX + HD.NEW_ICON + HD.PIECE_GAP
+    local textW = math.max(1, cols.priceX + cols.priceW - textX)
+    local nameH = wrapTo(row.name, textW)
+    local diffsH = row.diffs:IsShown() and wrapTo(row.diffs, textW) or 0
+    local textH = nameH + (diffsH > 0 and 1 + diffsH or 0)
+    local h = math.max(HD.ROW_MIN, 2 * HD.ROW_PY + math.max(textH, slotColH, HD.NEW_ICON))
+    local mid = math.floor(h / 2)
+    local cs = HD.ARROW + 3
+    at(row.caret, row, cols.checkX + math.floor((HD.CHECK - cs) / 2), mid - math.floor(cs / 2))
+    at(word, row, cols.slotX, mid - math.floor(slotColH / 2))
+    at(row.wear, row, cols.slotX, mid - math.floor(slotColH / 2) + slotH + 2)
+    at(row.new.edge, row, cols.mainX, mid - math.floor(HD.NEW_ICON / 2))
+    local ty = mid - math.floor(textH / 2)
+    at(row.name, row, textX, ty)
+    if diffsH > 0 then at(row.diffs, row, textX, ty + nameH + 1) end
+    return h
+  end
+  local option = kind == "option"
+  local textX = cols.mainX + HD.WORN_ICON + HD.PIECE_GAP + HD.ARROW + HD.PIECE_GAP + HD.NEW_ICON + HD.PIECE_GAP
+  local textW = math.max(1, cols.mainX + cols.mainW - textX)
+  local starW = row.star:IsShown() and HD.STAR_W + HD.STAR_GAP or 0
+  -- Tags stand after the name on its first line, side by side: the name wraps short of them, never
+  -- under them.
+  local chips, chipW = {}, 0
+  for _, chip in ipairs({ row.best, row.yours, row.level }) do
+    if chip:IsShown() then
+      chips[#chips + 1] = chip
+      chipW = chipW + (chip:GetWidth() or 0) + HD.STAR_GAP
+    end
+  end
+  local room = math.max(1, textW - starW - chipW)
+  local nameH = wrapTo(row.name, room)
+  local nameW = math.min(room, widthOf(row.name))
+  local diffsH = row.diffs:IsShown() and wrapTo(row.diffs, textW) or 0
+  local textH = nameH + (diffsH > 0 and 1 + diffsH or 0)
+  -- The price column, top to bottom: the price and Over budget, or Equip.
+  local stack = {}
+  if kind == "bag" then
+    stack[1] = { row.equip, HD.EQUIP_H, row.equip:GetWidth() or 0 }
+  else
+    stack[1] = { row.price, heightOf(row.price), hug(row.price) }
+    if row.over:IsShown() then stack[#stack + 1] = { row.over, heightOf(row.over), hug(row.over) } end
+  end
+  local priceH = 0
+  for i, e in ipairs(stack) do priceH = priceH + e[2] + (i > 1 and 2 or 0) end
+  local openerH = 0
+  if row.opener:IsShown() then
+    hug(row.opener)
+    openerH = heightOf(row.opener)
+  end
+  local slotColH = (option and 0 or slotH) + (openerH > 0 and 2 + openerH or 0)
+  local h = math.max(option and HD.OPTION_MIN or HD.ROW_MIN,
+    2 * HD.ROW_PY + math.max(textH, slotColH, HD.NEW_ICON, priceH))
+  local mid = math.floor(h / 2)
+  local control = option and row.radio or row.box
+  at(control, row, cols.checkX + math.floor((HD.CHECK - HD.BOX) / 2), mid - math.floor(HD.BOX / 2))
+  at(row.bag, row, cols.checkX + math.floor((HD.CHECK - 18) / 2), mid - 9)
+  at(row.slot, row, cols.slotX, mid - math.floor(slotColH / 2))
+  if openerH > 0 then at(row.opener, row, cols.slotX, mid - math.floor(slotColH / 2) + slotH + 2) end
+  local x = cols.mainX
+  at(row.worn.edge, row, x, mid - math.floor(HD.WORN_ICON / 2))
+  x = x + HD.WORN_ICON + HD.PIECE_GAP
+  at(row.arrow, row, x, mid - math.floor(HD.ARROW / 2))
+  x = x + HD.ARROW + HD.PIECE_GAP
+  at(row.new.edge, row, x, mid - math.floor(HD.NEW_ICON / 2))
+  local ty = mid - math.floor(textH / 2)
+  if starW > 0 then
+    local lineH = row.name.GetLineHeight and row.name:GetLineHeight() or nameH
+    at(row.star, row, textX, ty + math.floor((lineH - HD.STAR_H) / 2))
+  end
+  at(row.name, row, textX + starW, ty)
+  local cx = textX + starW + nameW
+  for _, chip in ipairs(chips) do
+    local lineH = row.name.GetLineHeight and row.name:GetLineHeight() or nameH
+    local ch = chip:GetHeight() or 20
+    at(chip, row, cx + HD.STAR_GAP, ty + math.floor((lineH - ch) / 2))
+    cx = cx + HD.STAR_GAP + (chip:GetWidth() or 0)
+  end
+  if diffsH > 0 then at(row.diffs, row, textX, ty + nameH + 1) end
+  local gainW = hug(row.gain)
+  at(row.gain, row, cols.gainX + cols.gainW - gainW, mid - math.floor(heightOf(row.gain) / 2))
+  local py = mid - math.floor(priceH / 2)
+  for _, e in ipairs(stack) do
+    at(e[1], row, cols.priceX + cols.priceW - e[3], py)
+    py = py + e[2] + 2
+  end
+  return h
+end
+
+-- A line of the list no row holds: its untick box (ticked), its icon, its name and how many.
+local function newStale(parent)
+  local s = CreateFrame("Frame", nil, parent)
+  s.box = newBox(s)
+  s.box:SetScript("OnClick", function(self)
+    local entry = self:GetParent().entry
+    if not entry then return end
+    listRemove(GC.HeroView.LinePiece(entry), entry.left)
+    paint()
+  end)
+  s.icon = KP.NewIcon(s, HD.STALE_ICON)
+  s.name = Theme.Label(s, 12)
+  local hr = Theme.color.border
+  s.rule = s:CreateTexture(nil, "ARTWORK")
+  s.rule:SetColorTexture(hr[1], hr[2], hr[3], (hr[4] or 0.06) * 0.7)
+  s.rule:SetHeight(1)
+  s.rule:SetPoint("BOTTOMLEFT")
+  s.rule:SetPoint("BOTTOMRIGHT")
+  return s
+end
+
+-- @localised-keys: the list's heading over the gain, by the figure's kind (Core/HeroView.lua).
+local UNIT_HEAD = {
+  dps = "DPS", flbis = "Score", points = "Points",
+}
+
+-- The columns of the list at `width`: the slot and price columns narrower in a narrow tab, the
+-- gain and price columns as wide as their widest words.
+local function columns(width, rows, n)
+  local narrow = width < HD.NARROW
+  local cols = { checkX = HD.ROW_PX, slotW = narrow and HD.SLOT_COL_NARROW or HD.SLOT_COL }
+  local gainW, priceW = HD.GAIN_COL, narrow and HD.PRICE_COL_NARROW or HD.PRICE_COL
+  for i = 1, n do
+    local row = rows[i]
+    local kind = row.data.kind
+    if kind == "done" then
+      priceW = math.max(priceW, row.done:GetWidth() or 0)
+    elseif kind ~= "skeleton" and kind ~= "head" then
+      gainW = math.max(gainW, hug(row.gain))
+      if row.opener:IsShown() then cols.slotW = math.max(cols.slotW, hug(row.opener)) end
+      if row.price:IsShown() then priceW = math.max(priceW, hug(row.price)) end
+      if row.over:IsShown() then priceW = math.max(priceW, hug(row.over)) end
+      if row.equip:IsShown() then priceW = math.max(priceW, row.equip:GetWidth() or 0) end
+    end
+  end
+  cols.slotX = cols.checkX + HD.CHECK + HD.COL_GAP
+  cols.mainX = cols.slotX + cols.slotW + HD.COL_GAP
+  cols.priceW, cols.gainW = priceW, gainW
+  cols.priceX = width - HD.ROW_PX - priceW
+  cols.gainX = cols.priceX - HD.COL_GAP - gainW
+  cols.mainW = math.max(1, cols.gainX - HD.COL_GAP - cols.mainX)
+  return cols
+end
+
+-- The list at `y`, `width` wide, down to `bottom`: the headings, then every row of the view, then
+-- the list's lines no row holds under their heading. The rows scroll inside the card; the scroll's
+-- bar stands in the window's gutter right of the tab, as the Deals list's does.
+local function layoutList(vm, width, y, bottom)
+  local l, f = view.list, view.list.frame
+  local h = math.max(HD.HEAD_H + 1, bottom - y)
+  at(f, view.container, 0, y, width, h)
+  record("list", 0, y, width, h)
+  local words = { GC.L["Slot"], GC.L["You wear → best buy"], GC.L[UNIT_HEAD[vm.figure.kind] or "Points"], GC.L["Price"] }
+  for i, fs in ipairs(l.heads) do put(fs, GC.Util.Upper(words[i])) end
+  -- The rows: painted, then measured once for the columns, then laid out.
+  local content = l.content
+  content:SetWidth(width)
+  view.rowWaits = {}
+  local n = #vm.rows
+  for i = #l.rows + 1, n do l.rows[i] = newRow(content) end
+  for i, data in ipairs(vm.rows) do
+    paintRow(l.rows[i], data)
+    l.rows[i]:Show()
+  end
+  for i = n + 1, #l.rows do
+    l.rows[i].data = nil
+    l.rows[i]:Hide()
+  end
+  local cols = columns(width, l.rows, n)
+  l.cols = cols
+  local hy = math.floor((HD.HEAD_H - heightOf(l.heads[1])) / 2)
+  at(l.heads[1], f, cols.slotX, hy)
+  at(l.heads[2], f, cols.mainX, hy)
+  local gw, pw = hug(l.heads[3]), hug(l.heads[4])
+  at(l.heads[3], f, cols.gainX + cols.gainW - gw, hy)
+  at(l.heads[4], f, cols.priceX + cols.priceW - pw, hy)
+  at(l.headRule, f, 0, HD.HEAD_H - 1, width, 1)
+  local ly = 0
+  local listH = h - HD.HEAD_H
+  local visible = 0
+  for i = 1, n do
+    local row = l.rows[i]
+    local rh = layoutRow(row, cols)
+    at(row, content, 0, ly, width, rh)
+    row.y, row.h = ly, rh
+    if ly + rh <= listH then visible = visible + 1 end
+    ly = ly + rh
+  end
+  -- An open slot's group on a panel of its own, lighter than the list, a gold edge down its left.
+  local g = vm.open
+  -- The gold edge is a rounded box of gold under the panel's own rounded fill, which stands in from
+  -- it EDGE_W on the left and the ring's width elsewhere (the board's border-left on a rounded box):
+  -- the gold curves into the thin ring at both corners. Both in the window's rounded control shape.
+  if not l.groupBg then
+    local gold, raised = Theme.color.goldHi, Theme.color.panelHi or Theme.color.panel
+    l.groupEdge = Theme.ShapeTexture(content, "BACKGROUND", "control", { gold[1], gold[2], gold[3], 0.9 })
+    l.groupEdge:SetDrawLayer("BACKGROUND", -2)
+    l.groupBg = Theme.ShapeTexture(content, "BACKGROUND", "control", { raised[1], raised[2], raised[3], 1 })
+    l.groupBg:SetDrawLayer("BACKGROUND", -1)
+    l.groupRing = Theme.ShapeTexture(content, "BORDER", "control", { gold[1], gold[2], gold[3], 0.35 }, true)
+  end
+  if g then
+    local gTop = l.rows[g.first].y
+    local gH = l.rows[g.last].y + l.rows[g.last].h - gTop
+    at(l.groupEdge, content, 0, gTop, width, gH)
+    at(l.groupBg, content, HD.EDGE_W, gTop + HD.RING_W, width - HD.EDGE_W - HD.RING_W, gH - 2 * HD.RING_W)
+    at(l.groupRing, content, 0, gTop, width, gH)
+    l.groupBg:Show()
+    l.groupRing:Show()
+    l.groupEdge:Show()
+  else
+    l.groupBg:Hide()
+    l.groupRing:Hide()
+    l.groupEdge:Hide()
+  end
+  -- The lines of the list no row holds, under their heading.
+  local stale = vm.stale
+  for i = #l.stale + 1, #stale do l.stale[i] = newStale(content) end
+  if #stale > 0 then
+    put(l.staleHead, GC.Util.Upper(GC.L["On your BUY list, not a pick now"]))
+    local sh = wrapTo(l.staleHead, width - 2 * HD.ROW_PX)
+    ly = ly + HD.GAP
+    at(l.staleHead, content, HD.ROW_PX, ly)
+    ly = ly + sh + HD.SMALL
+  else
+    l.staleHead:Hide()
+  end
+  for i, entry in ipairs(stale) do
+    local s = l.stale[i]
+    s.entry = entry
+    paintBox(s.box, true)
+    KP.PaintIcon(s.icon, entry.itemID, itemIcon(entry.itemID))
+    local colour, known = pieceColour(entry.itemID, nil)
+    if not known then view.rowWaits[entry.itemID] = true end
+    local name = nameOf(nil, entry.itemID)
+    put(s.name, entry.left > 1 and ("%s x%d"):format(name, entry.left) or name)
+    setColor(s.name, colour)
+    local textX = HD.ROW_PX + HD.CHECK + HD.COL_GAP + HD.STALE_ICON + HD.PIECE_GAP
+    local nh = wrapTo(s.name, width - textX - HD.ROW_PX)
+    local rh = math.max(HD.STALE_ICON, nh) + 2 * HD.ROW_PY
+    at(s, content, 0, ly, width, rh)
+    at(s.box, s, HD.ROW_PX + math.floor((HD.CHECK - HD.BOX) / 2), math.floor((rh - HD.BOX) / 2))
+    at(s.icon.edge, s, HD.ROW_PX + HD.CHECK + HD.COL_GAP, math.floor((rh - HD.STALE_ICON) / 2))
+    at(s.name, s, textX, math.floor((rh - nh) / 2))
+    s:SetAlpha(vm.open and HD.FADE or 1)
+    s:Show()
+    ly = ly + rh
+  end
+  for i = #stale + 1, #l.stale do
+    l.stale[i].entry = nil
+    l.stale[i]:Hide()
+  end
+  content:SetHeight(math.max(1, ly))
+  l.scroll:ClearAllPoints()
+  l.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -HD.HEAD_H)
+  l.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 1)
+  -- A group just opened comes into sight whole where it fits, else its head at the top; measured
+  -- from the heights laid out here (the client's scroll range can lag a frame behind the content).
+  if state.scrollGroup and g then
+    state.scrollGroup = false
+    local gTop = l.rows[g.first].y
+    local gEnd = l.rows[g.last].y + l.rows[g.last].h
+    local range = math.max(0, ly - listH)
+    local now = l.scroll.GetVerticalScroll and l.scroll:GetVerticalScroll() or 0
+    local to = now
+    if gEnd - gTop > listH or gTop < now then
+      to = gTop
+    elseif gEnd > now + listH then
+      to = gEnd - listH
+    end
+    if l.scroll.UpdateScrollChildRect then l.scroll:UpdateScrollChildRect() end
+    l.scroll:SetVerticalScroll(math.max(0, math.min(range, to)))
+  end
+  state.scrollGroup = false
+  view.rowsVisible = visible
+  record("list.rows", 0, y + HD.HEAD_H, width, listH)
+  f:Show()
+end
+
+-- Combat puts Equip out of reach, and back: only the bag rows' buttons change.
+local function paintEquip()
+  for _, row in ipairs(view.list and view.list.rows or {}) do
+    if row:IsShown() and row.equip:IsShown() then
+      if canEquip() then row.equip:Enable() else row.equip:Disable() end
+    end
+  end
+end
+
+-- The panels -------------------------------------------------------------------------------------
 
 local panelPaint = {} -- per panel key: function(p, width), set below
 
--- Where an open panel lives: over the slot panel's area, `dx` px right of it while it slides
--- (Theme.Slide), as the Sell inspector does.
+-- How wide a panel over the tab's right side is.
+local function panelWidth()
+  return (view.width or HD.WIDTH) < HD.NARROW and HD.PANEL_W_NARROW or HD.PANEL_W
+end
+
+-- Where an open panel lives: over the tab's right side, the whole height, `dx` px right of it while
+-- it slides (Theme.Slide), as the Sell inspector does.
 local function placePanel(p, dx)
   if dx then p.dx = dx end
-  local area = view.panel.frame
+  local c = view.container
   p:ClearAllPoints()
-  p:SetPoint("TOPLEFT", area, "TOPLEFT", p.dx or 0, 0)
-  p:SetPoint("BOTTOMRIGHT", area, "BOTTOMRIGHT", p.dx or 0, 0)
+  p:SetPoint("TOPRIGHT", c, "TOPRIGHT", p.dx or 0, 0)
+  p:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", p.dx or 0, 0)
 end
 
 -- A side panel, the Sell inspector's (UI/Sell/Inspector.lua): its fill and edge (the client's
@@ -1494,7 +2590,7 @@ local function newPanel()
   if clientPanel then
     clientPanel:SetAllPoints(p)
   else
-    local ipc = Theme.color.panel
+    local ipc = Theme.color.panelHi or Theme.color.panel
     Theme.ShapeTexture(p, "BACKGROUND", "panel", { ipc[1], ipc[2], ipc[3], 1 }):SetAllPoints(p)
     p.bevel = Theme.PanelBevel and Theme.PanelBevel(p, "panel", p)
     if not p.bevel then
@@ -1502,7 +2598,7 @@ local function newPanel()
     end
   end
   p.iconEdge = p:CreateTexture(nil, "BORDER")
-  p.iconEdge:SetSize(HD.WHO_ICON, HD.WHO_ICON)
+  p.iconEdge:SetSize(HD.WHO_ICON - 4, HD.WHO_ICON - 4)
   p.iconEdge:SetPoint("TOPLEFT", HD.PANEL_PAD + 3, -10)
   p.icon = p:CreateTexture(nil, "ARTWORK")
   p.icon:SetPoint("TOPLEFT", p.iconEdge, "TOPLEFT", 1, -1)
@@ -1510,9 +2606,9 @@ local function newPanel()
   p.iconFrame = Theme.IconFrame and Theme.IconFrame(p.icon, p)
   p.title = Theme.Label(p, 15)
   p.title:SetJustifyH("LEFT")
-  p.sub = Theme.Num(p, 10)
+  p.sub = Theme.Label(p, 11)
   p.sub:SetJustifyH("LEFT")
-  setColor(p.sub, Theme.color.fgMuted)
+  setColor(p.sub, Theme.color.fgDim)
   p.close = Theme.Button(p, "ghost", "badge")
   p.close:SetSize(22, 20)
   p.close:SetPoint("TOPRIGHT", -HD.PANEL_PAD - 2, -18)
@@ -1571,15 +2667,16 @@ local function paintHead(p, width, opts)
   p.iconEdge:SetColorTexture(edge[1], edge[2], edge[3], 1)
   put(p.title, opts.title)
   setColor(p.title, opts.titleColor or Theme.color.fg)
-  put(p.sub, opts.sub)
-  local textX = HD.PANEL_PAD + 3 + HD.WHO_ICON + 10
+  if opts.sub and opts.sub ~= "" then put(p.sub, opts.sub) else p.sub:Hide() end
+  local textX = HD.PANEL_PAD + 3 + HD.WHO_ICON - 4 + 10
   local textW = width - textX - (HD.PANEL_PAD + 2 + 22 + 6)
-  local th, sh = wrapTo(p.title, textW), wrapTo(p.sub, textW)
+  local th = wrapTo(p.title, textW)
+  local sh = p.sub:IsShown() and wrapTo(p.sub, textW) or 0
   p.title:ClearAllPoints()
   p.title:SetPoint("TOPLEFT", p, "TOPLEFT", textX, -12)
   p.sub:ClearAllPoints()
   p.sub:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -3)
-  local head = math.max(HD.PANEL_HEAD_H, 12 + th + 3 + sh + 10)
+  local head = math.max(HD.PANEL_HEAD_H, 12 + th + (sh > 0 and 3 + sh or 0) + 10)
   p.headRule:ClearAllPoints()
   p.headRule:SetPoint("TOPLEFT", p, "TOPLEFT", HD.PANEL_PAD, -head + 2)
   p.headRule:SetPoint("TOPRIGHT", p, "TOPRIGHT", -HD.PANEL_PAD, -head + 2)
@@ -1592,7 +2689,7 @@ local function paintHead(p, width, opts)
 end
 
 -- A number or amount box: an EditBox in a well, its edge red while what it holds cannot be read.
-local function newBox(parent, width)
+local function newWell(parent, width)
   local well = Theme.Card(parent, Theme.color.bg, GC.Kit.Tokens.ink(0.14), true)
   well:SetSize(width, 24)
   local box = CreateFrame("EditBox", nil, well)
@@ -1625,11 +2722,11 @@ local function trim(text) return ((text or ""):gsub("^%s+", ""):gsub("%s+$", "")
 local function rebuildSoon()
   if state.typeDue then return end
   local timer = _G.C_Timer
-  if not (timer and timer.After) then Hero.RefreshIfShown(true) return end
+  if not (timer and timer.After) then Hero.RefreshIfShown(true, "weights") return end
   state.typeDue = true
   timer.After(HD.TYPE_S, function()
     state.typeDue = nil
-    Hero.RefreshIfShown(true)
+    Hero.RefreshIfShown(true, "weights")
   end)
 end
 
@@ -1638,9 +2735,13 @@ end
 -- The stats the panel offers: every one the class's defaults name, DPS, and any the player's own
 -- weights hold; all of them for a class with no defaults. The class's strongest primary stat and,
 -- for a class whose defaults weigh its weapon's DPS (all but the druid), DPS lead, framed gold.
-local function weightTokens(class, weights)
+-- With a role's model in force (a caster, a healer, a tank, a cat: Core/HeroModels.lua) its stats
+-- stand in for the class's defaults, the player's own weights or not: a shaman healing is offered no
+-- strength.
+local function weightTokens(class, weights, roleWeights)
   local U = GC.ForeverUpgrades
-  local defaults = U.DEFAULT_WEIGHTS[class] or {}
+  local byRole = roleWeights ~= nil
+  local defaults = roleWeights or U.DEFAULT_WEIGHTS[class] or {}
   local any = next(defaults) ~= nil
   local top, topW = nil, 0
   for _, token in ipairs({ "STR", "AGI", "STA", "INT", "SPI" }) do
@@ -1657,9 +2758,28 @@ local function weightTokens(class, weights)
   end
   for _, token in ipairs(lead) do add(token, true) end
   for _, token in ipairs(U.TOKEN_ORDER) do
-    if not any or defaults[token] ~= nil or weights[token] ~= nil or token == "DPS" then add(token, false) end
+    if not any or defaults[token] ~= nil or weights[token] ~= nil or (token == "DPS" and not byRole) then
+      add(token, false)
+    end
   end
   return out
+end
+
+-- What ten points of a stat add to the character's DPS by its model (one point of weapon DPS), from
+-- the weights the model sets (never a number the player typed): a stat's weight there is K times
+-- what a point adds. nil for a stat the model does not set, and without the DPS model.
+local function worthHint(token, model, modelWeights, inForce)
+  if not (GC.HeroView.FigureKind(state.r) == "dps" and type(model) == "table" and tonumber(model.K)) then return nil end
+  local computed = GC.ForeverUpgrades.Computed(model)
+  local w = modelWeights[token]
+  if not (computed[token] and type(w) == "number") then return nil end
+  -- A weight the player typed: its own number, not the model's (the panel shows two decimals).
+  local own = inForce[token]
+  if type(own) ~= "number" or (own ~= w and math.abs(own - math.floor(w * 100 + 0.5) / 100) > 0.0051) then
+    return nil
+  end
+  local n = token == "DPS" and 1 or 10
+  return ("%d = %s"):format(n, GC.HeroView.FigureWords("dps", n * w / model.K))
 end
 
 -- A weight typed in its box: read as /gc weights reads one (GC.ForeverUpgrades.ApplyWeights, a comma
@@ -1673,11 +2793,11 @@ local function onWeight(token, text)
   text = trim(text)
   if text == "" then well:SetBad(false) return end
   local U = GC.ForeverUpgrades
-  local new = U.ApplyWeights(U.EditWeights(p, class, state.r and state.r.model), token .. " " .. text:gsub(",", "."))
+  local r = state.r or {}
+  local new = U.ApplyWeights(U.EditWeights(p, class, r.model, r.weightsCtx), token .. " " .. text:gsub(",", "."))
   if not new then well:SetBad(true) return end
   well:SetBad(false)
-  p.weights = type(p.weights) == "table" and p.weights or {}
-  p.weights[class] = new
+  U.SetWeights(p, class, r.weightsCtx, new)
   rebuildSoon()
 end
 
@@ -1689,7 +2809,9 @@ local function newWeightRow(p, token)
   setColor(row.name, Theme.color.fg)
   row.hint = Theme.Label(row.frame, 10)
   setColor(row.hint, Theme.color.fgDim)
-  row.box = newBox(row.frame, HD.BOX_W)
+  row.worth = Theme.Label(row.frame, 11)
+  setColor(row.worth, Theme.color.fgMuted)
+  row.box = newWell(row.frame, HD.BOX_W)
   row.box:SetPoint("RIGHT", row.frame, "RIGHT", 0, 0)
   row.box.box:SetScript("OnTextChanged", function(self, byUser)
     if byUser then onWeight(token, self:GetText()) end
@@ -1709,36 +2831,54 @@ local function setStyle(style)
   local p = prefs()
   if not p then return end
   p.heroStyle = style
-  Hero.RefreshIfShown(true)
+  Hero.RefreshIfShown(true, "style")
 end
 
 -- Where the weights come from, while Forever Leveling BiS is there (GC.ForeverUpgrades.WeightSource,
--- prefs.heroWeights): its button in the weights panel offers both in the game's own radio menu, as
--- the share button does, and steps to the other on a client without it. Choosing weighs again.
+-- prefs.heroWeights): the two halves of a switch in the weights panel. Choosing weighs again.
 local function chooseSource(source)
   local p = prefs()
   if not p then return end
   GC.ForeverUpgrades.SetWeightSource(p, source)
-  Hero.RefreshIfShown(true)
+  Hero.RefreshIfShown(true, "source")
 end
 
-local function sourceMenu(owner)
-  local U = GC.ForeverUpgrades
-  local function sourceOf() return (U.WeightSource(prefs())) end
-  local menu = _G.MenuUtil
-  if not (menu and menu.CreateRadioContextMenu) then
-    return chooseSource(sourceOf() == "flbis" and "goldcap" or "flbis")
-  end
-  local entries = {}
-  for _, e in ipairs({ { U.FLB_NAME, "flbis" }, { "GoldCap", "goldcap" } }) do
-    entries[#entries + 1] = { GC.Util.ClientText(e[1]), e[2] }
-  end
-  menu.CreateRadioContextMenu(owner, function(source) return sourceOf() == source end, chooseSource, unpack(entries))
+-- A talent tree as a small tab: its icon, its name and the points in it.
+local function newTree(parent)
+  local t = { frame = Theme.Card(parent, GC.Kit.Tokens.ink(0), GC.Kit.Tokens.ink(0.08), true) }
+  t.icon = t.frame:CreateTexture(nil, "ARTWORK")
+  t.icon:SetSize(HD.TREE_ICON, HD.TREE_ICON)
+  t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  t.name = Theme.Label(t.frame, 11)
+  t.name:SetJustifyH("CENTER")
+  t.count = Theme.Num(t.frame, 10)
+  t.count:SetJustifyH("CENTER")
+  setColor(t.count, Theme.color.fgDim)
+  return t
 end
 
 local function newWeights()
   local p = newPanel()
   p.rows, p.pool, p.boxes = {}, {}, {}
+  p.trees = { newTree(p.body), newTree(p.body), newTree(p.body) }
+  -- With Forever Leveling BiS there: where the weights come from, as a switch, and while it weighs,
+  -- the line that stands in for the stats.
+  p.fromCap = Theme.Num(p.body, 9, true)
+  p.fromCap:SetJustifyH("LEFT")
+  setColor(p.fromCap, Theme.color.fgDim)
+  p.source = CreateFrame("Frame", nil, p.body)
+  KP.sunkenTrack(p.source)
+  p.sources = {}
+  for i, id in ipairs({ "goldcap", "flbis" }) do
+    local b = Theme.Button(p.source, "segment", "badge")
+    if b.SetGlow then b:SetGlow(false) end
+    b:SetHeight(22)
+    b:SetScript("OnClick", function() chooseSource(id) end)
+    b.id = id
+    p.sources[i] = b
+  end
+  p.flb = Theme.Label(p.body, 11)
+  setColor(p.flb, Theme.color.fg)
   -- A rogue's main hand: the two ways it is used, in the sunken track of a two-way switch
   -- (Theme.Parts.sunkenTrack), the one in force filled gold.
   p.style = { cap = Theme.Num(p.body, 9, true), hint = Theme.Label(p.body, 10) }
@@ -1747,13 +2887,6 @@ local function newWeights()
   -- Under the stats, when the character's DPS model set some of them (WeightsFor): where they come from.
   p.derived = Theme.Label(p.body, 10)
   setColor(p.derived, Theme.color.fgDim)
-  -- With Forever Leveling BiS there: the button that picks the weights' source, and while it weighs,
-  -- the line that stands in for the stats.
-  p.source = Theme.Button(p.body, "ghost", "plaque")
-  p.source:SetHeight(HD.BTN_H)
-  p.source:SetScript("OnClick", function(self) sourceMenu(self) end)
-  p.flb = Theme.Label(p.body, 11)
-  setColor(p.flb, Theme.color.fg)
   p.style.switch = CreateFrame("Frame", nil, p.body)
   KP.sunkenTrack(p.style.switch)
   for _, id in ipairs({ "sinister", "backstab" }) do
@@ -1766,65 +2899,137 @@ local function newWeights()
   p.secondary:SetScript("OnClick", function()
     local prefsNow, class = prefs(), select(2, classOf())
     if not (prefsNow and class) then return end
-    if type(prefsNow.weights) == "table" then prefsNow.weights[class] = nil end
+    GC.ForeverUpgrades.SetWeights(prefsNow, class, (state.r or {}).weightsCtx, nil)
     prefsNow.heroStyle = nil
     for _, well in pairs(p.boxes) do
       well.box:ClearFocus()
       well:SetBad(false)
     end
-    Hero.RefreshIfShown(true)
+    Hero.RefreshIfShown(true, "weights")
   end)
   return p
 end
 
+-- The talent trees, three small tabs across the body, the spec's framed gold: answers their height.
+local function paintTrees(p, inner, y)
+  local trees = GC.HeroView.Trees((state.r or {}).heroSpec, select(2, classOf()))
+  if #trees == 0 then
+    for _, t in ipairs(p.trees) do t.frame:Hide() end
+    return 0
+  end
+  local w = math.floor((inner - 2 * HD.SMALL) / 3)
+  local gold = Theme.color.gold
+  local h = HD.TREE_H
+  for i, t in ipairs(p.trees) do
+    local tree = trees[i] or { name = "", spent = 0 }
+    local on = tree.on
+    if tree.icon then t.icon:SetTexture(tree.icon) else t.icon:SetTexture(134400) end
+    if t.icon.SetDesaturated then t.icon:SetDesaturated(not on) end
+    t.icon:SetAlpha(on and 1 or 0.45)
+    put(t.name, tree.name)
+    setColor(t.name, on and Theme.color.goldHi or Theme.color.fgDim)
+    put(t.count, tree.spent == 1 and GC.L["1 point"] or GC.L["%d points"]:format(tree.spent))
+    t.frame:SetTint(on and { gold[1], gold[2], gold[3], 0.08 } or GC.Kit.Tokens.ink(0),
+      on and { gold[1], gold[2], gold[3], 0.7 } or GC.Kit.Tokens.ink(0.08))
+    local nh = wrapTo(t.name, w - 8)
+    local ph = heightOf(t.count)
+    h = math.max(h, 7 + HD.TREE_ICON + 3 + nh + 2 + ph + 6)
+  end
+  for i, t in ipairs(p.trees) do
+    at(t.frame, p.body, HD.PANEL_PAD + (i - 1) * (w + HD.SMALL), y, w, h)
+    t.icon:ClearAllPoints()
+    t.icon:SetPoint("TOP", t.frame, "TOP", 0, -7)
+    at(t.name, t.frame, 4, 7 + HD.TREE_ICON + 3)
+    t.count:ClearAllPoints()
+    t.count:SetPoint("TOP", t.name, "BOTTOM", 0, -2)
+    t.count:SetWidth(w - 8)
+    t.frame:Show()
+  end
+  return h
+end
+
+-- The source switch, while Forever Leveling BiS can weigh: its heading, and GoldCap's weights or
+-- Forever Leveling BiS's, the one in force filled gold. Answers its height.
+local function paintSource(p, inner, y, chosen)
+  put(p.fromCap, GC.Util.Upper(GC.L["Weights from"]))
+  local capH = heightOf(p.fromCap)
+  at(p.fromCap, p.body, HD.PANEL_PAD, y)
+  local half = math.floor((inner - 2 * HD.SEG_PAD - HD.SEG_GAP) / 2)
+  local words = { goldcap = "GoldCap", flbis = GC.ForeverUpgrades.FLB_NAME }
+  local beside = true
+  for _, b in ipairs(p.sources) do
+    label(b, words[b.id], 0)
+    if (b:GetWidth() or 0) > half then beside = false end
+  end
+  local x, sy = HD.SEG_PAD, HD.SEG_PAD
+  for _, b in ipairs(p.sources) do
+    b:SetVariant(((chosen and "flbis") or "goldcap") == b.id and "primary" or "segment")
+    b:SetWidth(beside and half or inner - 2 * HD.SEG_PAD)
+    at(b, p.source, x, sy)
+    if beside then x = x + half + HD.SEG_GAP else sy = sy + 22 + HD.SEG_GAP end
+  end
+  local trackH = beside and 22 + 2 * HD.SEG_PAD or 2 * 22 + HD.SEG_GAP + 2 * HD.SEG_PAD
+  at(p.source, p.body, HD.PANEL_PAD, y + capH + 4, inner, trackH)
+  p.fromCap:Show()
+  p.source:Show()
+  return capH + 4 + trackH
+end
+
 panelPaint.weights = function(p, width)
   local className, class = classOf()
-  local rc = class and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[class] or nil
-  local colour = rc and { rc.r, rc.g, rc.b } or Theme.color.goldHi
-  -- The class's own icon, as the top line draws it; the strength icon where the client has no such atlas.
+  local colour = classColour(class)
+  -- The class's own icon, as the header draws it; the strength icon where the client has no such atlas.
   local bodyW = paintHead(p, width, {
     atlas = classAtlas(class), file = STAT_ICON.STR, edge = colour, titleColor = colour,
     title = GC.L["What counts for a %s"]:format(className or ""),
     sub = (state.r or {}).source ~= "flbis" and GC.L["The list changes as you type"] or "" })
   local U = GC.ForeverUpgrades
+  local inner = bodyW - 2 * HD.PANEL_PAD
   -- The weights in force: with no table of the player's own, those the character's DPS model sets
   -- (derived), shown to two decimals.
   local weights, derived = {}, nil
-  if class then weights, derived = U.WeightsFor(prefs() or {}, class, state.r and state.r.model) end
-  local y = 0
-  -- Forever Leveling BiS there: its source button first, naming the choice its menu marks; while it
-  -- weighs, its line and no stats. Chosen but no score came back (Current's fallback): the line says
-  -- so above GoldCap's weights, which are the ones in force.
+  if class then
+    weights, derived = U.WeightsFor(prefs() or {}, class, state.r and state.r.model, state.r and state.r.weightsCtx)
+  end
+  local y = 4
+  local th = paintTrees(p, inner, y)
+  if th > 0 then y = y + th + 10 end
+  -- Forever Leveling BiS there: its switch; while it weighs, its line and no stats. Chosen but no
+  -- score came back (Current's fallback): the line says so above GoldCap's weights, which are the
+  -- ones in force.
   local r = state.r or {}
   local flb = r.source == "flbis" and r.flbSpec ~= nil
   local chosen = r.flbSpec ~= nil and (U.WeightSource(prefs())) == "flbis"
-  p.source:SetShown(r.flbSpec ~= nil)
-  p.flb:SetShown(chosen)
   if r.flbSpec then
-    label(p.source, GC.L["Stat weights: %s"]:format(chosen and U.FLB_NAME or "GoldCap"), 0)
-    p.source:ClearAllPoints()
-    p.source:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
-    y = y + HD.BTN_H + 8
+    y = y + paintSource(p, inner, y, chosen) + 8
+  else
+    p.fromCap:Hide()
+    p.source:Hide()
   end
+  p.flb:SetShown(chosen)
   if chosen then
     put(p.flb, flb
       and GC.L["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"]:format(U.SpecName(r.flbSpec))
       or GC.L["Forever Leveling BiS gave no score for your gear this time, so these are GoldCap's weights until it does."])
-    local fh = wrapTo(p.flb, bodyW - 2 * HD.PANEL_PAD)
-    p.flb:ClearAllPoints()
-    p.flb:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
-    y = y + fh
+    local fh = wrapTo(p.flb, inner)
+    at(p.flb, p.body, HD.PANEL_PAD, y)
+    y = y + fh + 6
   end
   -- A row per stat, kept by its stat (p.pool) and laid out in this paint's order (p.rows): every
   -- one hidden first, so a stat that moved up the list or dropped off it is never left showing.
   for _, row in pairs(p.pool) do row.frame:Hide() end
   p.rows = {}
-  for i, entry in ipairs(flb and {} or weightTokens(class, weights)) do
+  local model = state.r and state.r.model or nil
+  local roleWeights = type(model) == "table" and model.kind == "role" and model.weights or nil
+  local byRole = derived and roleWeights ~= nil
+  local computed = derived and U.Computed(model) or {}
+  local modelWeights = class and model and (U.WeightsFor(nil, class, model, nil)) or {}
+  for i, entry in ipairs(flb and {} or weightTokens(class, weights, roleWeights)) do
     local row = p.pool[entry.token] or newWeightRow(p, entry.token)
     p.pool[entry.token] = row
     p.rows[i] = row
     KP.PaintIcon(row.icon, nil, STAT_ICON[entry.token])
-    local key = U.TOKENS[entry.token][1]
+    local key = U.TokenKey(entry.token)
     put(row.name, _G[key] or entry.token)
     put(row.hint, GC.L[(entry.token == "DPS" and HANDS_HINT[class]) or STAT_HINT[entry.token]])
     -- While the player is not typing in it, the box holds the weight in force and is no longer red.
@@ -1832,33 +3037,49 @@ panelPaint.weights = function(p, width)
     if not (box.box.HasFocus and box.box:HasFocus()) then
       box.bad = nil
       local w = weights[entry.token]
-      local shape = derived and U.MODELLED[entry.token] and "%.2f" or "%g"
+      local shape = computed[entry.token] and "%.2f" or "%g"
       box.box:SetText(w and shape:format(w) or "0")
     end
     local gold = Theme.color.gold
     if not box.bad then
       box:SetTint(nil, entry.top and { gold[1], gold[2], gold[3], 0.65 } or GC.Kit.Tokens.ink(0.14))
     end
+    local hint = worthHint(entry.token, model, modelWeights, weights)
+    local worthW = 0
+    if hint then
+      put(row.worth, hint)
+      worthW = hug(row.worth) + HD.SMALL
+    else
+      row.worth:Hide()
+    end
     local textX = HD.PANEL_ICON + 9
-    local textW = bodyW - 2 * HD.PANEL_PAD - textX - HD.BOX_W - HD.GAP
+    local textW = inner - textX - HD.BOX_W - HD.GAP - worthW
     local nh, hh = wrapTo(row.name, textW), wrapTo(row.hint, textW)
     row.name:ClearAllPoints()
     row.name:SetPoint("TOPLEFT", row.frame, "TOPLEFT", textX, -5)
     row.hint:ClearAllPoints()
     row.hint:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -1)
+    row.worth:ClearAllPoints()
+    row.worth:SetPoint("RIGHT", row.frame, "RIGHT", -(HD.BOX_W + HD.SMALL), 0)
     local h = math.max(HD.PANEL_ICON, nh + 1 + hh) + 10
-    row.frame:ClearAllPoints()
-    row.frame:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
-    row.frame:SetSize(bodyW - 2 * HD.PANEL_PAD, h)
+    at(row.frame, p.body, HD.PANEL_PAD, y, inner, h)
     row.frame:Show()
     y = y + h
   end
   if derived and not flb then
     y = y + 8
-    put(p.derived, GC.L["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."])
-    local dh = wrapTo(p.derived, bodyW - 2 * HD.PANEL_PAD)
-    p.derived:ClearAllPoints()
-    p.derived:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
+    -- A role's model says which spec and role it weighs for, in the client's own name for the tree.
+    local spec = (state.r or {}).heroSpec
+    local role = spec and GC.HeroSpec and GC.HeroSpec.ROLE_WORDS[spec.role]
+    if byRole and role and spec.name then
+      put(p.derived, GC.L["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."]:format(spec.name, GC.L[role]))
+    elseif byRole and role then
+      put(p.derived, GC.L["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."]:format(GC.L[role]))
+    else
+      put(p.derived, GC.L["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."])
+    end
+    local dh = wrapTo(p.derived, inner)
+    at(p.derived, p.body, HD.PANEL_PAD, y)
     y = y + dh
   else
     p.derived:Hide()
@@ -1871,10 +3092,8 @@ panelPaint.weights = function(p, width)
   if rogue then
     y = y + 10
     put(st.cap, GC.Util.Upper(_G.INVTYPE_WEAPONMAINHAND or ""))
-    st.cap:ClearAllPoints()
-    st.cap:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
+    at(st.cap, p.body, HD.PANEL_PAD, y)
     y = y + heightOf(st.cap) + 5
-    local inner = bodyW - 2 * HD.PANEL_PAD
     label(st.sinister, GC.L["Sword, mace, fist"], 0)
     label(st.backstab, GC.L["Dagger"], 0)
     local half = math.floor((inner - 6) / 2)
@@ -1893,13 +3112,11 @@ panelPaint.weights = function(p, width)
       st[id]:SetWidth(beside and half or inner - 4)
       st[id]:SetVariant((style or "sinister") == id and "primary" or "segment")
     end
-    st.switch:ClearAllPoints()
-    st.switch:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
+    at(st.switch, p.body, HD.PANEL_PAD, y)
     y = y + (beside and 26 or 50) + 5
     put(st.hint, GC.L["From the weapon in your main hand. Backstab needs a dagger."])
     local hh = wrapTo(st.hint, inner)
-    st.hint:ClearAllPoints()
-    st.hint:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
+    at(st.hint, p.body, HD.PANEL_PAD, y)
     y = y + hh
   end
   p.body:SetHeight(math.max(1, y + HD.PANEL_PAD))
@@ -1924,7 +3141,7 @@ local function applyCost(well)
     p.mountCost = copper
   end
   well:SetBad(false)
-  readRoad()
+  state.roadDirty = true
   paint()
 end
 
@@ -1980,7 +3197,7 @@ local function newMount()
   setColor(p.costLabel, Theme.color.fgDim)
   p.costHint = Theme.Label(b, 10)
   setColor(p.costHint, Theme.color.fgDim)
-  p.cost = newBox(b, HD.COST_W)
+  p.cost = newWell(b, HD.COST_W)
   p.cost.box:SetScript("OnTextChanged", function(self, byUser)
     if not byUser then return end
     local text = trim(self:GetText())
@@ -2024,12 +3241,9 @@ panelPaint.mount = function(p, width)
   local y = 4
   put(p.big, GC.L["%s of %s"]:format(coins(have), coins(cost)))
   local bh = wrapTo(p.big, inner)
-  p.big:ClearAllPoints()
-  p.big:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
+  at(p.big, p.body, HD.PANEL_PAD, y)
   y = y + bh + 8
-  p.bar:ClearAllPoints()
-  p.bar:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
-  p.bar:SetSize(inner, 8)
+  at(p.bar, p.body, HD.PANEL_PAD, y, inner, 8)
   local share = cost > 0 and math.min(1, money / cost) or 0
   local bagShare = cost > 0 and math.min(1 - share, bags / cost) or 0
   p.bar.gold:SetWidth(math.max(1, inner * share))
@@ -2039,8 +3253,7 @@ panelPaint.mount = function(p, width)
   y = y + 8 + 6
   local lines = p.lines
   local function place(l, h)
-    l.frame:ClearAllPoints()
-    l.frame:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
+    at(l.frame, p.body, HD.PANEL_PAD, y)
     y = y + h
   end
   place(lines.carry, paintLine(lines.carry, inner, GC.L["Gold you carry"], nil, coins(money)))
@@ -2071,11 +3284,8 @@ panelPaint.mount = function(p, width)
     y = y + 9
     put(p.pace.text, table.concat(words, " "))
     local ph = wrapTo(p.pace.text, inner - 18)
-    p.pace.text:ClearAllPoints()
-    p.pace.text:SetPoint("TOPLEFT", p.pace, "TOPLEFT", 9, -8)
-    p.pace:ClearAllPoints()
-    p.pace:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
-    p.pace:SetSize(inner, ph + 16)
+    at(p.pace.text, p.pace, 9, 8)
+    at(p.pace, p.body, HD.PANEL_PAD, y, inner, ph + 16)
     p.pace:Show()
     y = y + ph + 16
   else
@@ -2086,8 +3296,7 @@ panelPaint.mount = function(p, width)
   put(p.costHint, GC.L["%s at the trainer. Type your own after a discount."]:format(coins(GC.ForeverRoad.C.RIDING_COST)))
   local textW = inner - HD.COST_W - HD.GAP
   local lh, hh = wrapTo(p.costLabel, textW), wrapTo(p.costHint, textW)
-  p.costLabel:ClearAllPoints()
-  p.costLabel:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
+  at(p.costLabel, p.body, HD.PANEL_PAD, y)
   p.costHint:ClearAllPoints()
   p.costHint:SetPoint("TOPLEFT", p.costLabel, "BOTTOMLEFT", 0, -2)
   local rowH = math.max(24, lh + 2 + hh)
@@ -2104,8 +3313,8 @@ end
 
 local PANEL_NEW = { weights = newWeights, mount = newMount }
 
--- The open panel, as wide as the slot panel it covers; the others shut.
-local function paintPanels(w)
+-- The open panel over the tab's right side; the others shut.
+local function paintPanels()
   view.panels = view.panels or {}
   for key, p in pairs(view.panels) do
     if key ~= state.panel and p:IsShown() then
@@ -2119,9 +3328,11 @@ local function paintPanels(w)
     p = PANEL_NEW[key]()
     view.panels[key] = p
   end
+  local w = panelWidth()
   p:SetWidth(w)
   placePanel(p)
   panelPaint[key](p, w)
+  record("panel", (view.width or HD.WIDTH) - w, 0, w, view.height or HD.HEIGHT)
   if p.slider then p.slider:Open() else p:Show() end
 end
 
@@ -2130,29 +3341,28 @@ end
 function Hero.TogglePanel(key)
   if key ~= nil and state.panel == key then key = nil end
   state.panel = key
+  if key then state.guide = false end
   paint()
 end
 
 -- The guide ---------------------------------------------------------------------------------
 
--- How the tab works, in the slot panel's place and a side panel's look: up on every Show until the
--- player presses "Got it" (prefs.heroGuide, account-wide as the other Forever prefs), and from "?"
--- in the top line after. The weights and the mount open over it as over a slot's choices, and a
--- click on a doll slot puts it away and lists that slot. Four steps, each with the picture of what
--- it names: a slot with choices in its gold frame, an option's "+" and GoldCap's star, the gold
--- carried, and BUY as the rail draws it.
+-- How the tab works, over its right side in a side panel's look: up on every Show until the player
+-- presses "Got it" (prefs.heroGuide, account-wide as the other Forever prefs), and from "?" in the
+-- header after. Four steps, each with the picture of what it names: a slot of the strip with its
+-- figure, a row's box and GoldCap's star, the gold carried, and BUY as the rail draws it.
 local function newGuide()
   local p = newPanel()
-  -- Under the side panels (newPanel's +20), over the slot panel and its list.
+  -- Under the side panels (newPanel's +20), over the list.
   p:SetFrameLevel((view.container:GetFrameLevel() or 0) + 10)
-  -- It takes no keys: Escape stays the window's, as over a slot's choices.
+  -- It takes no keys: Escape stays the window's.
   if p.EnableKeyboard then p:EnableKeyboard(false) end
   p:SetScript("OnKeyDown", nil)
   p:SetScript("OnKeyUp", nil)
   p.close:Hide()
   p.secondary:Hide()
   p.primary:SetScript("OnClick", function() Hero.CloseGuide(true) end)
-  local gold, dim = Theme.color.gold, Theme.color.fgDim
+  local green, dim = Theme.color.green, Theme.color.fgDim
   local function step()
     local st = { frame = CreateFrame("Frame", nil, p.body) }
     st.art = CreateFrame("Frame", nil, st.frame)
@@ -2166,20 +3376,20 @@ local function newGuide()
     st.icon = KP.NewIcon(st.art, HD.GUIDE_ICON)
     st.icon.edge:SetPoint("LEFT", st.art, "LEFT", HD.RING, 0)
   end
-  -- 1. A doll slot with choices: an item's art in the slot's thin gold frame.
+  -- 1. A slot of the strip on the list: an item's art in a green ring.
   local slot = step()
   icon(slot)
   slot.ring = slot.art:CreateTexture(nil, "BORDER", nil, -2)
-  slot.ring:SetColorTexture(gold[1], gold[2], gold[3], 1)
-  slot.ring:SetPoint("TOPLEFT", slot.icon.edge, "TOPLEFT", -HD.RING, HD.RING)
-  slot.ring:SetPoint("BOTTOMRIGHT", slot.icon.edge, "BOTTOMRIGHT", HD.RING, -HD.RING)
-  -- 2. An option's "+", and GoldCap's star beside it.
+  slot.ring:SetColorTexture(green[1], green[2], green[3], 0.8)
+  slot.ring:SetPoint("TOPLEFT", slot.icon.edge, "TOPLEFT", -1, 1)
+  slot.ring:SetPoint("BOTTOMRIGHT", slot.icon.edge, "BOTTOMRIGHT", 1, -1)
+  -- 2. A row's box, and GoldCap's star beside it.
   local plus = step()
   plus.box = Theme.ShapeTexture(plus.art, "ARTWORK", "chip", { dim[1], dim[2], dim[3], 0.9 }, true)
-  plus.box:SetSize(HD.BOX, HD.BOX)
+  plus.box:SetSize(HD.BOX - 4, HD.BOX - 4)
   plus.box:SetPoint("LEFT", plus.art, "LEFT", HD.RING, 0)
   plus.glyph = plus.art:CreateTexture(nil, "OVERLAY")
-  plus.glyph:SetSize(HD.BOX_GLYPH, HD.BOX_GLYPH)
+  plus.glyph:SetSize(HD.BOX_GLYPH - 1, HD.BOX_GLYPH - 1)
   plus.glyph:SetPoint("CENTER", plus.box, "CENTER", 0, 0)
   Theme.SetIcon(plus.glyph, "plus", Theme.color.fg)
   plus.star = plus.art:CreateTexture(nil, "OVERLAY")
@@ -2215,9 +3425,9 @@ local function paintGuide(p, width)
   KP.PaintIcon(steps[3].icon, nil, ICON.carry)
   if steps[4].icon then KP.PaintIcon(steps[4].icon, nil, Theme.CLASSIC.icons.buy) end
   local words = {
-    GC.L["A gold frame: the auction house has something better for that slot. Click the slot to see its choices."],
-    GC.L["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."],
-    GC.L["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."],
+    GC.L["The strip shows what you wear in every slot. A figure under a slot: the auction house has something better for it. Hover a slot to see why it has none."],
+    GC.L["Tick a row to put it on your Upgrades list, untick it to take it off. The star is GoldCap's pick."],
+    GC.L["Add to BUY list puts the strongest mix your budget pays for on the list. The percent at the top sets how much of your gold it may spend."],
     GC.L["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."],
   }
   local inner = bodyW - 2 * HD.PANEL_PAD
@@ -2228,33 +3438,31 @@ local function paintGuide(p, width)
     put(st.text, words[i])
     local th = wrapTo(st.text, inner - textX)
     local h = math.max(artH, th) + 2 * HD.GUIDE_PAD
-    st.frame:ClearAllPoints()
-    st.frame:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)
-    st.frame:SetSize(inner, h)
+    at(st.frame, p.body, HD.PANEL_PAD, y, inner, h)
     st.art:ClearAllPoints()
     st.art:SetPoint("LEFT", st.frame, "LEFT", 0, 0)
-    st.text:ClearAllPoints()
-    st.text:SetPoint("TOPLEFT", st.frame, "TOPLEFT", textX, -math.floor((h - th) / 2))
+    at(st.text, st.frame, textX, math.floor((h - th) / 2))
     y = y + h
   end
   p.body:SetHeight(math.max(1, y + HD.PANEL_PAD))
   label(p.primary, GC.L["Got it"], 0)
 end
 
--- The guide over the slot panel `w` wide while it is up; else away.
-local function paintGuideIfUp(w)
+-- The guide over the tab's right side while it is up; else away.
+local function paintGuideIfUp()
   if not state.guide then
     if view.guide then view.guide:Hide() end
     return
   end
   view.guide = view.guide or newGuide()
+  local w = panelWidth()
   view.guide:SetWidth(w)
   placePanel(view.guide)
   paintGuide(view.guide, w)
   view.guide:Show()
 end
 
---- "?": the guide in the slot panel's place, a side panel open shut so it is what the player sees;
+--- "?": the guide over the tab's right side, a side panel open shut so it is what the player sees;
 --- or, while it is up, away again.
 function Hero.ToggleGuide()
   state.guide = not state.guide
@@ -2262,12 +3470,12 @@ function Hero.ToggleGuide()
   paint()
 end
 
---- The guide away and the first slot with choices listed; `learned` ("Got it") remembers that the
---- player has read it, so it no longer comes up by itself.
+--- The guide away; `learned` ("Got it") remembers that the player has read it, so it no longer comes
+--- up by itself.
 function Hero.CloseGuide(learned)
   local p = prefs()
   if learned and p then p.heroGuide = true end
-  state.guide, state.selByHand = false, nil
+  state.guide = false
   paint()
 end
 
@@ -2276,7 +3484,7 @@ end
 local function currentWidth()
   local w = view.container:GetWidth()
   if w and w > 0 then view.width = w end
-  return view.width or 600
+  return view.width or HD.WIDTH
 end
 
 local function currentHeight()
@@ -2285,55 +3493,220 @@ local function currentHeight()
   return view.height or HD.HEIGHT
 end
 
-paint = function()
-  if not (view.container and view.doll) then return end
+-- The overview as the live service holds it now: read once a paint.
+local function overview()
+  local L = service()
+  return L and L.Overview and L.Overview() or nil
+end
+
+-- What `owner` shows now: a row's piece (an option's too), or the piece of a slot of the strip.
+local function pieceOf(owner)
+  if owner.data then return owner.data end
+  local cell = owner.cell
+  return cell and state.vm and state.vm.bySlot and state.vm.bySlot[cell.slot] or nil
+end
+
+local function pieceKey(row)
+  local o = row and row.offer
+  return row and (row.kind or "") .. "|" .. tostring(o and (o.itemString or o.link) or row.worn) or nil
+end
+
+-- After a paint, the hover stays as it is while its owner shows the same piece, else it goes.
+local function keepHover()
+  local h = view.hover
+  if not h then return end
+  local owner = h.owner
+  if not owner:IsVisible() then return hideHover() end
+  if h.row.kind == "worn" then
+    if owner.tipLink ~= h.row.worn or (owner.cell and owner.cell.row) then hideHover() end
+    return
+  end
+  local now = pieceOf(owner)
+  if now and pieceKey(now) == pieceKey(h.row) then h.row = now else hideHover() end
+end
+
+-- GetTime, or nil (no pacing without a clock).
+local function clock()
+  local t = _G.GetTime
+  return type(t) == "function" and t() or nil
+end
+
+-- Whether the list shows the same rows as `vm` would: each row the same slot and the same piece, or a
+-- skeleton the answer fills in place; the lines below them the same. Values may differ.
+local function rowKey(d)
+  local o = d.offer
+  return (d.kind or "") .. "|" .. tostring(d.slot) .. "|" .. tostring(o and (o.itemString or o.link) or d.worn or "")
+end
+
+local function sameRows(was, now)
+  if not (was and now) or #was.rows ~= #now.rows or #was.stale ~= #now.stale then return false end
+  for i, a in ipairs(was.rows) do
+    local b = now.rows[i]
+    if a.kind == "skeleton" then
+      if a.slot ~= b.slot then return false end
+    elseif rowKey(a) ~= rowKey(b) then
+      return false
+    end
+  end
+  for i, a in ipairs(was.stale) do
+    if a.itemID ~= now.stale[i].itemID then return false end
+  end
+  return true
+end
+
+-- The cursor is over the list's card (its rows, its headings).
+local function listOver()
+  local f = view.list and view.list.frame
+  return f ~= nil and f.IsMouseOver ~= nil and f:IsMouseOver() == true
+end
+
+local watchList -- forward: paints a held list once the cursor leaves it (below)
+
+-- The whole tab from the last answer. `mayHold` (an answer the player did not ask for): while the
+-- cursor is over the list, a list that would show other rows (a row's piece changed, a row came or
+-- went, an open slot's pieces moved) keeps the rows it shows, and is painted once the cursor leaves
+-- it; the rest of the tab (the top, the plate or the weigh line, the strip) and a list that keeps
+-- its rows (a skeleton filled, a figure or a price moved) are painted at once.
+paint = function(mayHold)
+  if not (view.container and view.top) then return end
+  if Prof.on then Prof.Push("paint") end
+  -- The newest answer the service handed over, whoever paints.
+  if state.pending then
+    state.r, state.now = state.pending.r, state.pending.now
+    state.pending = nil
+  end
+  state.dirty, state.paintedAt = false, clock()
+  view.paints = (view.paints or 0) + 1
   local r = state.r or { slots = {}, loading = 0 }
   local width, height = currentWidth(), currentHeight()
-  readWorn()
-  local at = {}
-  for _, s in ipairs(r.slots or {}) do
-    if s.invSlot then at[s.invSlot] = s end
-  end
-  view.at = at
+  view.rects = {}
+  if state.roadDirty then readRoad() end
   readList()
-  resolve(r)
-  pickSelection()
-  local topH = layoutTop(r, width)
-  local barH = layoutBar(r, width)
-  local midTop = topH + HD.GAP
-  local midH = math.max(1, height - midTop - barH - HD.GAP)
-  layoutDoll(midTop, midH)
-  local panelW = math.max(1, width - HD.DOLL_W - HD.GAP)
-  layoutPanel(r, HD.DOLL_W + HD.GAP, midTop, panelW, midH)
-  paintGuideIfUp(panelW)
-  paintPanels(panelW)
-  -- The character dressed again on every Show and whenever what it wears changed, once laid out.
-  if view.dressed ~= view.wornSig then
-    view.dressed = view.wornSig
-    dress()
+  local vm = GC.HeroView.Build(overview(), { r = r, lines = state.lines, bought = state.bought, level = levelOf(),
+    open = state.open, chosen = chosenSlots() })
+  state.vm = vm
+  local hold = mayHold == true and state.listVm ~= nil and listOver() and not sameRows(state.listVm, vm)
+  lightOff()
+  local y = layoutTop(vm, r, width) + HD.GAP
+  local ready = vm.state == "ready"
+  local weighing = vm.state == "loading"
+  view.plate.frame:SetShown(ready)
+  view.weigh.frame:SetShown(weighing)
+  view.message.frame:SetShown(not ready and not weighing)
+  if ready then
+    y = y + layoutPlate(vm, width, y) + HD.GAP
+  elseif weighing then
+    y = y + layoutWeigh(vm, r, width, y) + HD.GAP
+  else
+    y = y + layoutMessage(vm, width, y) + HD.GAP
   end
-  -- A repaint under a still cursor can hand the hovered slot or option another item, or take it
-  -- away: its tooltip follows, or goes.
+  y = y + layoutStrip(vm, width, y) + HD.GAP
+  -- A held list keeps its rows, under the strip wherever the strip now stands.
+  if hold then
+    state.dirty = true
+    watchList()
+    layoutList(state.listVm, width, y, height)
+  else
+    layoutList(vm, width, y, height)
+    state.listVm = vm
+  end
+  paintGuideIfUp()
+  paintPanels()
+  -- A repaint under a still cursor (the player's own click) can hand the hovered row or slot another
+  -- piece, or take it away: its tooltips go, and come back as the cursor moves. One that still shows
+  -- the same piece keeps them as they are.
   local owner = GameTooltip and GameTooltip:IsShown() and GameTooltip.GetOwner and GameTooltip:GetOwner() or nil
-  if type(owner) == "table" and owner.isHeroPiece then
-    if owner.tipLink and owner:IsVisible() then pieceTip(owner) else GameTooltip:Hide() end
+  if type(owner) == "table" and owner.isHeroPiece then GameTooltip:Hide() end
+  keepHover()
+  if Prof.on then Prof.Pop() end
+end
+
+-- Nothing moves under the cursor. What the tab did not ask for (an answer of the live service, the
+-- bags, an item's data arriving) is painted at most every PACE_S, the last one then, and its list
+-- waits while the cursor is over it if it would show other rows (paint's `mayHold`); the client's
+-- own IsMouseOver is asked every frame while one waits (a row's OnLeave alone misses a cursor
+-- leaving through a panel, or the window closing under it). The player's own clicks, opening the
+-- tab and its first paint paint at once and whole (paint()).
+local requestPaint
+
+watchList = function()
+  if not view.watch then view.watch = CreateFrame("Frame", nil, view.container) end
+  view.watch:SetScript("OnUpdate", function(self)
+    if listOver() then return end
+    self:SetScript("OnUpdate", nil)
+    requestPaint()
+  end)
+end
+
+requestPaint = function()
+  if not (state.dirty and shown()) then return end
+  if not state.vm then return paint() end
+  local now, last = clock(), state.paintedAt
+  local timer = _G.C_Timer
+  if now and last and now - last < HD.PACE_S and type(timer) == "table" and type(timer.After) == "function" then
+    if not state.paceDue then
+      state.paceDue = true
+      timer.After(HD.PACE_S - (now - last), function()
+        state.paceDue = false
+        requestPaint()
+      end)
+    end
+    return
   end
+  paint(true)
 end
 
 local function build()
-  if view.doll then return end
+  if view.top then return end
   local container = view.container
   view.top = createTop(container)
-  view.panel = createPanel(container)
-  view.bar = createBar(container)
-  view.doll = createDoll(container)
+  view.plate = createPlate(container)
+  view.weigh = createWeigh(container)
+  view.message = createMessage(container)
+  view.strip = createStrip(container)
+  view.list = createList(container)
 end
 
 -- The tab contract --------------------------------------------------------------------------
 
+-- Combat takes Equip out of reach and gives it back, while the tab is up.
+local function listenCombat(on)
+  local ev = view.events
+  if not ev then return end
+  for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+    if on then pcall(ev.RegisterEvent, ev, event) else pcall(ev.UnregisterEvent, ev, event) end
+  end
+end
+
+-- The tab is up: the live service opens (what it knows now, the rest on its way), the gold toward
+-- a mount is read again, and every string is drawn again after the hide (see put()).
+local function open()
+  state.roadDirty = true
+  if Prof.on then Prof.Open() end
+  state.fight = nil
+  listenCombat(true)
+  local L = service()
+  local r = L and L.Open and L.Open() or nil
+  view.restamp = true
+  view.asked = {}
+  state.pending = { r = r or current(), now = time() }
+  paint()
+  view.restamp = false
+end
+
+-- The tab went, or the window under it: the live service stops weighing.
+local function close()
+  if Prof.on then Prof.Close() end
+  listenCombat(false)
+  lightOff()
+  hideHover()
+  local L = service()
+  if L and L.Close then L.Close() end
+end
+
 -- Builds the tab's container, hidden, over the same region the Deals list occupies -- geometry
--- passed through from the Sniper's createFrame, exactly as GC.Sold.Attach. The top line, the doll,
--- the slot panel and the bar wait for the first Show; the scroll here holds the slot panel's options.
+-- passed through from the Sniper's createFrame, exactly as GC.Sold.Attach. Its blocks wait for the
+-- first Show.
 function Hero.Attach(f, geo)
   Theme, KP = GC.Theme, GC.Theme.Parts
   local container = CreateFrame("Frame", nil, f)
@@ -2341,12 +3714,10 @@ function Hero.Attach(f, geo)
   container:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -geo.panelRightInset, geo.bottom)
   container:Hide()
   view.container, view.width = container, geo.rowWidth
-  local scroll = CreateFrame("ScrollFrame", nil, container, "UIPanelScrollFrameTemplate")
-  if Theme.QuietScrollBar then Theme.QuietScrollBar(scroll) end -- no Blizzard arrows beside a kit panel
-  local content = CreateFrame("Frame", nil, scroll)
-  content:SetSize(geo.rowWidth, 1)
-  scroll:SetScrollChild(content)
-  view.scroll, view.content = scroll, content
+  -- The height the window gives the tab before the client has laid it out: the window's own, less
+  -- the margins above and below the tab.
+  local fh = f.GetHeight and f:GetHeight() or nil
+  if type(fh) == "number" and fh > 0 then view.height = fh + (geo.top or 0) - (geo.bottom or 0) end
   -- A resize, a dock reparent or a font-scale change moves every measured width, so the tab is
   -- laid out again whole, from the result it holds. A frame resized while hidden does not reliably
   -- fire OnSizeChanged; Show() lays it out anyway.
@@ -2356,6 +3727,17 @@ function Hero.Attach(f, geo)
     if shown() then paint() end
   end)
   if Theme.OnRescale then Theme.OnRescale(function() if shown() then paint() end end) end
+  -- The GoldCap window closed while HERO is its view (the rail calls Hide only on another view):
+  -- the live service stops weighing, and when the window comes back on HERO it opens again.
+  container:HookScript("OnHide", close)
+  container:HookScript("OnShow", function()
+    if not state.showing and view.top then open() end
+  end)
+  view.events = CreateFrame("Frame")
+  view.events:SetScript("OnEvent", function(_, event)
+    state.fight = event == "PLAYER_REGEN_DISABLED"
+    if shown() then paintEquip() end
+  end)
   -- The rail's HERO tab says what the tab is for under the cursor. No other tab has a tooltip, and
   -- retail's rail has no HERO tab, so this is HERO's own.
   local tab = f.heroTab
@@ -2367,173 +3749,82 @@ function Hero.Attach(f, geo)
   end
 end
 
--- One more repaint SPEED_S on while Core/ForeverUpgrades.lua says weapon speeds are still being
--- read (r.speedPending), and only while that count shrinks, so a speed the client never tells
--- cannot keep the tab rebuilding.
-local function chaseSpeed(r)
-  local n = tonumber(r.speedPending) or 0
-  if n <= 0 then repaint.speedLast = nil return end
-  if repaint.speedDue or (repaint.speedLast ~= nil and n >= repaint.speedLast) then return end
-  local timer = _G.C_Timer
-  if not (timer and timer.After) then return end
-  repaint.speedLast, repaint.speedDue = n, true
-  timer.After(HD.SPEED_S, function()
-    repaint.speedDue = false
-    Hero.RefreshIfShown(true)
-  end)
-end
-
--- The tab's own rebuilds below in a row that did not shrink the loading count (selfFlat), counted
--- before the paint (Render): the rebuild that reaches SELF_FLAT is the chain's last, and settles the
--- tab as it paints.
-local function countFlat(r)
-  if repaint.selfFrom == nil then return end
-  repaint.selfFlat = (tonumber(r.loading) or 0) >= repaint.selfFrom and repaint.selfFlat + 1 or 0
-  repaint.selfFrom = nil
-end
-
--- While the shown tab's last build still counts items loading, it builds itself again SELF_S on,
--- whatever events arrive or do not, at most SELF_MAX times a Show, and stops at none loading, on
--- Hide, or after SELF_FLAT of its own rebuilds in a row that did not shrink the count: an item the
--- client never answers for cannot keep the tab rebuilding. One chain at a time: a repaint for any
--- other reason finds the tick on its way and adds none.
-local function selfRefresh(r)
-  local loading = tonumber(r.loading) or 0
-  if loading <= 0 or repaint.selfDue or not shown() then return end
-  if repaint.selfCount >= HD.SELF_MAX or repaint.selfFlat >= HD.SELF_FLAT then return end
-  local timer = _G.C_Timer
-  if type(timer) ~= "table" or type(timer.After) ~= "function" then return end
-  local gen = repaint.gen
-  repaint.selfDue = true
-  timer.After(HD.SELF_S, function()
-    if gen ~= repaint.gen then return end
-    repaint.selfDue = false
-    if not shown() then return end
-    repaint.selfCount, repaint.selfFrom = repaint.selfCount + 1, loading
-    Hero.RefreshIfShown(true)
-  end)
-end
-
--- A Show that finds items still loading (or a worn piece still being read) settles first: the doll
--- shows what is worn and the panel how many items are left, until none are, the tab's own rebuilds
--- or the storm cap give up on the rest, or HOLD_S has passed. Then it stays settled until the next
--- Show: a later build with items loading again (a scan's) moves nothing back. One hold timer a Show,
--- dead once the tab hides or opens again; none at all where there is no timer to end it.
-local function hold(r)
-  local timer = _G.C_Timer
-  local waiting = type(r.waiting) == "table" and next(r.waiting) ~= nil
-  state.settling = ((tonumber(r.loading) or 0) > 0 or waiting)
-    and type(timer) == "table" and type(timer.After) == "function"
-  if not state.settling then return end
-  local gen = repaint.gen
-  timer.After(HD.HOLD_S, function()
-    if gen ~= repaint.gen or not state.settling then return end
-    state.settling = false
-    if shown() then paint() end
-  end)
-end
-
-local function settle(r)
-  if not state.settling then return end
-  local waiting = type(r.waiting) == "table" and next(r.waiting) ~= nil
-  if ((tonumber(r.loading) or 0) <= 0 and not waiting) or repaint.selfCount >= HD.SELF_MAX
-      or repaint.selfFlat >= HD.SELF_FLAT or repaint.stale >= HD.STALE_LIMIT then
-    state.settling = false
-  end
-end
-
---- Paints `r` (GC.ForeverUpgrades.Current's answer) as of `now`: Show and RefreshIfShown build it
---- and hand it here, and so does Core/ForeverScan.lua's post-scan update, which built it already.
+--- Paints `r` (the live service's answer, Services/HeroClient_Camelot.lua) as of `now`: the
+--- service hands each answer here as it comes, and it is painted as requestPaint allows; Show
+--- paints what it knows at once.
 function Hero.Render(r, now)
-  state.r = r or current()
-  state.now = now or time()
-  repaint.ids = state.r.loadingIds
-  countFlat(state.r)
-  settle(state.r)
-  readRoad()
-  paint()
-  chaseSpeed(state.r)
-  selfRefresh(state.r)
+  state.pending = { r = r or current(), now = now or time() }
+  state.dirty = true
+  requestPaint()
 end
 
 function Hero.Show()
   if not view.container then return end
+  state.showing = true -- the container's OnShow below leaves this open to Show
   view.container:Show()
+  state.showing = nil
   build()
-  -- A fresh open always gets a fresh chance, whatever a previous visit's storm cap reached.
-  repaint.stale, repaint.last, repaint.speedLast = 0, nil, nil
-  repaint.gen, repaint.selfCount, repaint.selfDue = repaint.gen + 1, 0, false
-  repaint.selfFlat, repaint.selfFrom = 0, nil
-  -- And lists the first slot with choices again, and dresses the character as it stands now; the
-  -- guide comes up until the player has read it.
-  state.selByHand, view.dressed = nil, nil
+  -- The guide comes up until the player has read it.
   state.guide = not (prefs() or {}).heroGuide
-  local r = current()
-  hold(r)
-  view.restamp = true -- see put(): every string is drawn again after the hide
-  Hero.Render(r, time())
-  view.restamp = false
+  open()
 end
 
 function Hero.Hide()
-  repaint.gen, repaint.selfDue = repaint.gen + 1, false
   if view.container then view.container:Hide() end
+  close()
 end
 
--- notLoad: a repaint for another reason (the gold carried, a worn piece, a weight), which says
--- nothing about whether the items still loading answer, so it leaves the storm cap's count alone.
-function Hero.RefreshIfShown(notLoad)
-  if not shown() then return end
-  local r = current()
-  local loading = r.loading or 0
-  -- A repaint that did not shrink the loading count is one item (or more) that still has not
-  -- answered; after STALE_LIMIT of those in a row, stop chasing it until the tab reopens.
-  if not notLoad then
-    if repaint.last ~= nil and loading > 0 and loading >= repaint.last then
-      repaint.stale = repaint.stale + 1
-    else
-      repaint.stale = 0
-    end
-    repaint.last = loading
+-- Something the tab weighs by moved (a weight, the style, the source, the share, a riding cost: the
+-- player's own clicks, /gc weights, /gc mount): painted at once with the answer it has, and weighed
+-- again by the live service, which paints its answer. The service weighs nothing while the tab is
+-- hidden. notLoad: kept for the callers; why: what asked, for the dev build's profiler. Only a
+-- riding cost ("mount") reads the gold toward a mount again: the rest leave the bags as they were.
+function Hero.RefreshIfShown(_, why)
+  if why == "mount" then state.roadDirty = true end
+  if shown() then paint() end
+  local L = service()
+  if L and L.Request then L.Request(why or "change") end
+end
+
+-- GET_ITEM_INFO_RECEIVED: the card and the list fill in a piece they showed without its data, and
+-- the live service marks the item, weighing again only for an item its last answer waits on, under
+-- its give-up rule.
+function Hero.OnItemInfo(itemID, why)
+  if Prof.on then Prof.Trigger(why or "iteminfo") end
+  refillCard(itemID)
+  -- A piece the list shows without its data: painted again, as any answer is (requestPaint).
+  if view.rowWaits and view.rowWaits[itemID] then
+    view.rowWaits[itemID] = nil
+    state.dirty = true
+    requestPaint()
   end
-  Hero.Render(r, time())
-end
-
--- One repaint half a second after the first answer, not one per answer; nothing at all while the
--- tab is not on screen.
-local function repaintSoon(notLoad)
-  local timer = _G.C_Timer
-  if type(timer) ~= "table" or type(timer.After) ~= "function" then return end
-  repaint.pending = true
-  timer.After(HD.REPAINT_S, function()
-    repaint.pending = false
-    Hero.RefreshIfShown(notLoad)
-  end)
-end
-
--- GET_ITEM_INFO_RECEIVED: an item the last build counted as loading may have arrived. An answer for
--- an item the last build was not waiting on repaints nothing, and a storm that has stopped shrinking
--- the loading count gives up until the tab is opened again.
-function Hero.OnItemInfo(itemID)
-  if repaint.pending or not shown() then return end
-  if repaint.ids and itemID ~= nil and not repaint.ids[itemID] then return end
-  if repaint.stale >= HD.STALE_LIMIT then return end
-  repaintSoon()
+  if view.asked and view.asked[itemID] and cached(itemID) then view.asked[itemID] = nil end
+  local L = service()
+  if L and L.OnItemInfo then L.OnItemInfo(itemID) end
 end
 
 -- PLAYER_MONEY and PLAYER_EQUIPMENT_CHANGED: the gold carried or a worn piece moved, and the slots
--- are weighed against both. The same single repaint half a second on, only while the tab is up.
-function Hero.OnChange()
-  if repaint.pending or not shown() then return end
-  repaintSoon(true)
+-- are weighed against both. The live service weighs again a moment later, only while the tab is up.
+function Hero.OnChange(why)
+  if Prof.on then Prof.Trigger(why or "change") end
+  state.roadDirty = true
+  local L = service()
+  if L and L.Request then L.Request(why or "change") end
 end
 
--- Forever Leveling BiS's OnChanged (Core/ForeverUpgrades.lua): it fires as item data loads too, so
--- while the last build still waits for items it repaints as an arrival does, under the storm cap;
--- otherwise as a change of gold or gear does.
+-- Forever Leveling BiS's OnChanged (Services/HeroClient_Camelot.lua), while HERO weighs by it.
 function Hero.OnFlbChanged()
-  if (tonumber(state.r and state.r.loading) or 0) > 0 then return Hero.OnItemInfo() end
-  Hero.OnChange()
+  if Prof.on then Prof.Trigger("flb") end
+  local L = service()
+  if L and L.OnFlbChanged then L.OnFlbChanged() end
+end
+
+-- BAG_UPDATE_DELAYED while the tab is up (the live service's event frame): the gold toward a mount
+-- counts the bags.
+function Hero.OnBags()
+  state.roadDirty = true
+  state.dirty = true
+  requestPaint()
 end
 
 --- /gc upgrades: the GoldCap window, shown if it is hidden, on HERO. Away from the auction house too.

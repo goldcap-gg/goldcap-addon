@@ -690,6 +690,33 @@ end
 -- The Sold tab's tooltips were written against this name; one implementation, two names.
 GC.Util.TooltipText = GC.Util.ClientText
 
+-- The game's quality colours, by their hex, for a link older than the quality code (both games'
+-- ITEM_QUALITY_COLORS, when the client has none).
+local QUALITY_HEX = { ["9d9d9d"] = 0, ["ffffff"] = 1, ["1eff00"] = 2, ["0070dd"] = 3, ["a335ee"] = 4, ["ff8000"] = 5,
+  ["e6cc80"] = 6, ["00ccff"] = 7 }
+
+--- An item link's own quality, without the client's item cache: the number both games colour a
+--- link by now (|cnIQ<quality>:, the owner's SavedVariables, WoW: Forever 2026-12-06), or an older
+--- link's |cffRRGGBB matched to the client's quality colours. nil for a link that says neither (a
+--- bare item string) or a colour no quality has.
+function GC.Util.LinkQuality(link)
+  if type(link) ~= "string" then return nil end
+  local code = link:match("|cnIQ(%d+):")
+  if code then return tonumber(code) end
+  local hex = link:match("^|c%x%x(%x%x%x%x%x%x)") or link:match("|c%x%x(%x%x%x%x%x%x)|Hitem:")
+  if not hex then return nil end
+  hex = hex:lower()
+  local colours = _G.ITEM_QUALITY_COLORS
+  if type(colours) == "table" then
+    for q, c in pairs(colours) do
+      if type(q) == "number" and type(c) == "table" and type(c.hex) == "string" and c.hex:lower():sub(-6) == hex then
+        return q
+      end
+    end
+  end
+  return QUALITY_HEX[hex]
+end
+
 --- `text` in capitals in every language the addon ships with a cased alphabet: Lua's string.upper
 -- is byte-wise and leaves everything past ASCII as it was, so a capitalised button read "POST" in
 -- English and "Выставить" in Russian (owner, 2026-10-09: Russian and Ukrainian in capitals too).

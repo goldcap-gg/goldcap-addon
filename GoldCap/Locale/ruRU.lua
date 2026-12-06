@@ -195,7 +195,6 @@ GC.Locales.ruRU = {
     "Предметов в сумках, которые на аукционе стоят больше, чем у торговца: %d (на %s больше).",
   ["Items still loading: %d. Open this again in a moment."] =
     "Ещё загружается предметов: %d. Откройте это снова через минуту.",
-  ["Reading the auction house's items: %d left."] = "Читаем предметы аукциона: осталось %d.",
   ["Loot counting is off. Type /gc loot clear to remove what was recorded."] =
     "Подсчёт добычи выключен. Введите /gc loot clear, чтобы удалить записанное.",
   ["Loot counting is on."] = "Подсчёт добычи включён.",
@@ -2071,17 +2070,9 @@ GC.Locales.ruRU = {
   ["Scan %s ago"] = "Скан %s назад",
   ["Scan again to read each version's own stats."] = "Просканируйте ещё раз, чтобы прочитать характеристики каждой версии.",
   ["Mount at 40"] = "Ездовое животное к 40",
-  ["Best for my gold (%d)"] = "Лучшее на моё золото (%d)",
-  ["Best for my gold"] = "Лучшее на моё золото",
   ["GoldCap's pick: part of the strongest mix your gold pays for"] =
     "Выбор GoldCap: часть самого сильного набора, который можно купить на ваше золото",
   ["How HERO works"] = "Как работает HERO",
-  ["A gold frame: the auction house has something better for that slot. Click the slot to see its choices."] =
-    "Золотая рамка: на аукционе есть что-то лучше для этого слота. Нажмите на слот, чтобы увидеть варианты.",
-  ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
-    "+ добавляет вещь в список «Улучшения», галочка убирает её. Звезда отмечает выбор GoldCap.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
-    "«Лучшее на моё золото» добавляет в список самый сильный набор, который можно купить на ваше золото, а процент рядом задаёт, какую часть золота можно потратить. Полоса внизу показывает цену списка и остаток золота.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "Откройте BUY и купите список там, на аукционе. Кнопка «Веса характеристик» задаёт, что важно для вашего класса.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2089,7 +2080,6 @@ GC.Locales.ruRU = {
   ["Open BUY"] = "Открыть BUY",
   ["Nothing on the auction house fits the gold you carry yet."] =
     "На аукционе пока нет ничего, на что хватит вашего золота.",
-  ["Left after"] = "Останется",
   ["What counts for a %s"] = "%s: что важно",
   ["The list changes as you type"] = "Список меняется, пока вы вводите",
   ["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."] =
@@ -2114,17 +2104,6 @@ GC.Locales.ruRU = {
   ["Upgrades"] = "Улучшения",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
   ["Stat weights"] = "Веса характеристик",
-  ["Click a slot to see what you can buy for it."] =
-    "Нажмите на слот, чтобы увидеть, что для него можно купить.",
-  ["Still reading what you wear here. This fills in by itself."] =
-    "То, что здесь надето, ещё считывается. Заполнится само.",
-  ["You wear %s"] = "Надето: %s",
-  ["Nothing worn here"] = "Здесь ничего не надето",
-  ["In your list: %d"] = "В вашем списке: %d",
-  ["Still reading what you wear: the picks may change"] =
-    "Надетое ещё считывается: подборка может измениться",
-  ["List cost"] = "Сумма списка",
-  ["Short by %s"] = "Не хватает %s",
   ["TOOLTIPS"] = "ПОДСКАЗКА",
   ["Disenchant value"] = "Цена распыления",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Под снаряжением в подсказке предмета: сколько в среднем даёт одно распыление по ценам вашего скана.",
@@ -2407,13 +2386,8 @@ GC.Locales.ruRU = {
     "Клик: сначала самые новые строки, по времени, когда каждая появилась на доске. Ещё клик: обычный порядок.",
   ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
     "НОВОЕ отмечает строку, которая появилась на доске после её первых строк за этот заход на аукцион, пока она не пробудет на экране минуту.",
-  ["%d%% of my gold"] = "%d%% моего золота",
-  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
-    "Сколько золота при себе может потратить «Лучшее на моё золото». Звезда отмечает выбор GoldCap на эту сумму.",
   ["Nothing on the auction house fits %d%% of your gold yet."] =
     "На аукционе пока нет ничего, на что хватит %d%% вашего золота.",
-  ["Best for %d%% of my gold"] = "Лучшее на %d%% моего золота",
-  ["Best for %d%% of my gold (%d)"] = "Лучшее на %d%% моего золота (%d)",
   -- HERO weighed by Forever Leveling BiS.
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Веса характеристик для вашей специализации (%s) и уровня задаёт Forever Leveling BiS. Специализацию и веса меняйте в нём: /bis",
@@ -2583,4 +2557,106 @@ GC.Locales.ruRU = {
     "TSM ещё не загрузился. Попробуйте чуть позже.",
   ["This TSM profile has no groups with items."] =
     "В этом профиле TSM нет групп с предметами.",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Исцеление от ваших заклинаний",
+  ["Ranged attack power from Equip lines"] = "Сила атаки дальнего боя из строк «Если на персонаже:»",
+  ["Attack power in cat and bear forms"] = "Сила атаки в облике кошки и медведя",
+  ["Chance to crit with melee and ranged attacks"] = "Шанс крита в ближнем и дальнем бою",
+  ["Chance to hit with melee and ranged attacks"] = "Шанс попадания в ближнем и дальнем бою",
+  ["Chance to crit with spells"] = "Шанс крита заклинаниями",
+  ["Chance to hit with spells"] = "Шанс попадания заклинаниями",
+  ["Mana every 5 seconds, even while casting"] = "Мана каждые 5 секунд, даже во время чтения заклинаний",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Меньше пропущенных ударов и критов, больше уклонений, парирований и блоков",
+  ["Chance to dodge an attack"] = "Шанс уклониться от атаки",
+  ["Chance to parry an attack"] = "Шанс парировать атаку",
+  ["Chance to block with a shield"] = "Шанс заблокировать щитом",
+  ["Damage a shield block stops"] = "Урон, который останавливает блок щитом",
+  ["Damage of spells of this school only"] = "Урон только от заклинаний этой школы",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "ближний бой",
+  ["ranged"] = "дальний бой",
+  ["caster"] = "заклинатель",
+  ["healer"] = "лекарь",
+  ["tank"] = "танк",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Эти веса берутся из вашего персонажа и его специализации, %s, как %s. Они меняются, когда он растёт в уровне, меняет снаряжение или тратит очки талантов. Измените число, и ваше останется до сброса.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Эти веса берутся из вашего персонажа, как %s. Они меняются, когда он растёт в уровне, меняет снаряжение или тратит очки талантов. Измените число, и ваше останется до сброса.",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] = "Снаряжение оценивается для %s, как %s, по вашему выбору.",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] =
+    "Снаряжение оценивается для %s, как %s: очки талантов ещё не потрачены.",
+  ["Weighing gear for %s, as %s, from your talents."] =
+    "Снаряжение оценивается для %s, как %s, по вашим талантам.",
+  ["Unknown spec %s. Use one of: %s"] = "Неизвестная специализация %s. Используйте одну из: %s",
+  ["Unknown role %s. Use one of: %s"] = "Неизвестная роль %s. Используйте одну из: %s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "Сохранённых весов пока нет. Сохраните эти: /gc weights save <имя>",
+  ["Saved weights: %s"] = "Сохранённые веса: %s",
+  ["Saved these weights as %s."] = "Эти веса сохранены как %s.",
+  ["No saved weights named %s."] = "Нет сохранённых весов с именем %s.",
+  ["Using your weights %s."] = "Используются ваши веса %s.",
+  ["%d of %d slots"] = "Слотов: %d из %d",
+  ["%d upgrades for %s"] = "Улучшений: %d за %s",
+  ["%s left of the budget"] = "Осталось от бюджета: %s",
+  ["%s over the budget"] = "Сверх бюджета: %s",
+  ["%s points"] = "%s очк.",
+  ["Add %d to BUY list"] = "Добавить %d в список BUY",
+  ["Add to BUY list puts the strongest mix your budget pays for on the list. The percent at the top sets how much of your gold it may spend."] = "Добавить в список BUY: кладёт в список самый сильный набор, который оплачивает ваш бюджет. Процент вверху задаёт, какую часть вашего золота можно потратить.",
+  ["Already yours: equip it, it costs nothing."] = "Уже ваше: наденьте, это ничего не стоит.",
+  ["Best set for your gold"] = "Лучший набор на ваше золото",
+  ["Your set"] = "Ваш набор",
+  ["Better ones need level %d: %d levels to go."] = "Лучшие требуют уровня %d: осталось уровней: %d.",
+  ["Better ones need level %d: one level to go."] = "Лучшие требуют уровня %d: остался один уровень.",
+  ["Costs more than your budget."] = "Дороже вашего бюджета.",
+  ["DPS"] = "DPS",
+  ["Each slot fills in as its group is weighed, a few milliseconds a frame. Keep playing: nothing freezes, and closing HERO stops it."] = "Каждый слот заполняется, когда взвешена его группа, по нескольку миллисекунд за кадр. Играйте дальше: ничего не зависает, а закрытие HERO останавливает взвешивание.",
+  ["Every upgrade here costs more than your budget: the cheapest is %s."] = "Все улучшения здесь дороже вашего бюджета: самое дешёвое стоит %s.",
+  ["Fits your budget, but the set spends it on stronger buys."] = "Укладывается в бюджет, но набор тратит его на более сильные покупки.",
+  ["GoldCap does not weigh trinket, shirt and tabard effects."] = "GoldCap не учитывает эффекты аксессуаров, рубашек и гербовых накидок.",
+  ["In the best set for your gold."] = "В лучшем наборе на ваше золото.",
+  ["In your bags:"] = "В сумках:",
+  ["On your BUY list"] = "В вашем списке BUY",
+  ["On your BUY list, not a pick now"] = "В вашем списке BUY, но уже не выбор",
+  ["One upgrade for %s"] = "Одно улучшение за %s",
+  ["Over budget"] = "Сверх бюджета",
+  ["Points"] = "Очки",
+  ["Score"] = "Оценка",
+  ["Slot"] = "Слот",
+  ["Still weighing this slot."] = "Этот слот ещё взвешивается.",
+  ["The strip shows what you wear in every slot. A figure under a slot: the auction house has something better for it. Hover a slot to see why it has none."] = "Полоса показывает, что надето в каждом слоте. Число под слотом: на аукционе есть что-то лучше. Наведите на слот, чтобы узнать, почему там ничего нет.",
+  ["Tick a row to put it on your Upgrades list, untick it to take it off. The star is GoldCap's pick."] = "Отметьте строку, чтобы добавить её в список Улучшения, снимите отметку, чтобы убрать. Звезда: выбор GoldCap.",
+  ["Weighing the auction house"] = "Взвешиваем аукцион",
+  ["You wear a two-hander, so the off hand stays empty."] = "У вас двуручное оружие, поэтому левая рука остаётся пустой.",
+  ["You wear → best buy"] = "Надето → лучшая покупка",
+  ["Your DPS %s → %s (+%d%%)"] = "Ваш DPS %s → %s (+%d%%)",
+  ["Your main hand's pick is a two-hander."] = "Выбор для правой руки: двуручное оружие.",
+  ["lvl %d"] = "ур. %d",
+  ["up to %s of %s"] = "до %s из %s",
+  ["Equip"] = "Надеть",
+  ["You cannot change gear in combat."] = "В бою нельзя менять экипировку.",
+  ["%d points"] = "Очков: %d",
+  ["1 point"] = "1 очко",
+  ["Weights from"] = "Веса от",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "Надето",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "Заменяет %s",
+  ["Empty slot"] = "Пустой слот",
+  ["Best set"] = "Лучший набор",
+  ["Click the row for other choices"] = "Щёлкните строку: другие варианты",
+  ["Shift: full tooltips"] = "Shift: полные подсказки",
+  ["%d more"] = "ещё %d",
+  -- HERO: a slot's other choices under its row.
+  ["Done"] = "Готово",
+  ["Your pick"] = "Ваш выбор",
+  ["Level %d"] = "Уровень %d",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "В список BUY идёт одна вещь на ячейку. Щёлкните отмеченную, чтобы убрать: %s.",
+  ["All of them on your BUY list"] = "Все уже в списке BUY",
+  ["One of them on your BUY list for %s"] = "Одно из них в списке BUY за %s",
+  ["%d of them on your BUY list for %s"] = "Из них в списке BUY: %d за %s",
+  ["Your choice for this slot."] = "Ваш выбор для этого слота.",
+  ["For later: the set buys only what you can wear at your level."] = "На потом: набор берёт только то, что можно надеть на вашем уровне.",
+  ["Another choice for this slot."] = "Другой вариант для этого слота.",
 }

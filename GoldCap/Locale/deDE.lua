@@ -205,8 +205,6 @@ GC.Locales.deDE = {
     "Gegenstände in deinen Taschen, die im Auktionshaus mehr bringen als beim Händler: %d (%s mehr).",
   ["Items still loading: %d. Open this again in a moment."] =
     "Gegenstände, die noch laden: %d. Öffne dies gleich noch einmal.",
-  ["Reading the auction house's items: %d left."] =
-    "Die Gegenstände des Auktionshauses werden gelesen: noch %d.",
   ["Loot counting is off. Type /gc loot clear to remove what was recorded."] =
     "Beutezählung ist aus. Tippe /gc loot clear, um das Aufgezeichnete zu entfernen.",
   ["Loot counting is on."] = "Beutezählung ist an.",
@@ -2009,17 +2007,9 @@ GC.Locales.deDE = {
   ["Scan %s ago"] = "Scan vor %s",
   ["Scan again to read each version's own stats."] = "Scanne erneut, um die Werte jeder Version einzeln zu lesen.",
   ["Mount at 40"] = "Reittier mit 40",
-  ["Best for my gold (%d)"] = "Das Beste für mein Gold (%d)",
-  ["Best for my gold"] = "Das Beste für mein Gold",
   ["GoldCap's pick: part of the strongest mix your gold pays for"] =
     "GoldCaps Wahl: Teil der stärksten Kombination, die du mit deinem Gold bezahlen kannst",
   ["How HERO works"] = "So funktioniert HERO",
-  ["A gold frame: the auction house has something better for that slot. Click the slot to see its choices."] =
-    "Ein goldener Rahmen: Das Auktionshaus hat etwas Besseres für diesen Platz. Klicke auf den Platz, um die Auswahl zu sehen.",
-  ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
-    "+ setzt ein Teil auf deine Upgrades-Liste, sein Haken nimmt es wieder herunter. Der Stern ist GoldCaps Wahl.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
-    "„Das Beste für mein Gold“ setzt die stärkste Kombination, die dein Gold bezahlt, auf die Liste, und die Prozentzahl daneben legt fest, wie viel deines Goldes sie ausgeben darf. Die Leiste zeigt, was die Liste kostet und wie viel Gold bleibt.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "Öffne BUY und kaufe die Liste dort, im Auktionshaus. Unter „Wertgewichte“ legst du fest, was für deine Klasse zählt.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2027,7 +2017,6 @@ GC.Locales.deDE = {
   ["Open BUY"] = "BUY öffnen",
   ["Nothing on the auction house fits the gold you carry yet."] =
     "Im Auktionshaus passt noch nichts zu dem Gold, das du dabeihast.",
-  ["Left after"] = "Danach übrig",
   ["What counts for a %s"] = "%s: worauf es ankommt",
   ["The list changes as you type"] = "Die Liste ändert sich beim Tippen",
   ["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."] =
@@ -2052,17 +2041,6 @@ GC.Locales.deDE = {
   ["Upgrades"] = "Upgrades",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
   ["Stat weights"] = "Wertgewichte",
-  ["Click a slot to see what you can buy for it."] =
-    "Klicke auf einen Platz, um zu sehen, was du dafür kaufen kannst.",
-  ["Still reading what you wear here. This fills in by itself."] =
-    "Was du hier trägst, wird noch gelesen. Das füllt sich von selbst.",
-  ["You wear %s"] = "Du trägst %s",
-  ["Nothing worn here"] = "Hier ist nichts angelegt",
-  ["In your list: %d"] = "In deiner Liste: %d",
-  ["Still reading what you wear: the picks may change"] =
-    "Deine Ausrüstung wird noch gelesen: die Auswahl kann sich ändern",
-  ["List cost"] = "Liste gesamt",
-  ["Short by %s"] = "Es fehlen %s",
   ["TOOLTIPS"] = "TOOLTIP",
   ["Disenchant value"] = "Entzauberungswert",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Unter Ausrüstung im Gegenstandstooltip: was eine Entzauberung im Schnitt wert ist, zu den Preisen deines Scans.",
@@ -2345,13 +2323,8 @@ GC.Locales.deDE = {
     "Klick: die neuesten Zeilen zuerst, danach, wann jede auf die Liste kam. Noch ein Klick: die gewohnte Reihenfolge.",
   ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
     "NEU markiert eine Zeile, die nach den ersten Zeilen dieses Besuchs im Auktionshaus auf die Liste kam, bis sie eine Minute lang auf deinem Bildschirm war.",
-  ["%d%% of my gold"] = "%d%% meines Goldes",
-  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
-    "Wie viel des Goldes, das du dabeihast, „Das Beste für mein Gold“ ausgeben darf. Der Stern zeigt GoldCaps Wahl dafür.",
   ["Nothing on the auction house fits %d%% of your gold yet."] =
     "Im Auktionshaus passt noch nichts zu %d%% deines Goldes.",
-  ["Best for %d%% of my gold"] = "Das Beste für %d%% meines Goldes",
-  ["Best for %d%% of my gold (%d)"] = "Das Beste für %d%% meines Goldes (%d)",
   -- HERO weighed by Forever Leveling BiS.
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Forever Leveling BiS legt die Wertgewichte für deine Spezialisierung, %s, und deine Stufe fest. Spezialisierung und Gewichte änderst du dort: /bis",
@@ -2521,4 +2494,108 @@ GC.Locales.deDE = {
     "TSM ist noch nicht fertig geladen. Versuche es gleich noch einmal.",
   ["This TSM profile has no groups with items."] =
     "Dieses TSM-Profil hat keine Gruppen mit Gegenständen.",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Heilung durch deine Zauber",
+  ["Ranged attack power from Equip lines"] = "Distanzangriffskraft aus den Zeilen „Anlegen:“",
+  ["Attack power in cat and bear forms"] = "Angriffskraft in Katzen- und Bärengestalt",
+  ["Chance to crit with melee and ranged attacks"] =
+    "Chance auf kritische Treffer mit Nah- und Fernkampfangriffen",
+  ["Chance to hit with melee and ranged attacks"] = "Trefferchance mit Nah- und Fernkampfangriffen",
+  ["Chance to crit with spells"] = "Chance auf kritische Zaubertreffer",
+  ["Chance to hit with spells"] = "Trefferchance mit Zaubern",
+  ["Mana every 5 seconds, even while casting"] = "Mana alle 5 Sekunden, auch beim Zaubern",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Weniger erlittene Treffer und kritische Treffer, mehr Ausweichen, Parieren und Blocken",
+  ["Chance to dodge an attack"] = "Chance, einem Angriff auszuweichen",
+  ["Chance to parry an attack"] = "Chance, einen Angriff zu parieren",
+  ["Chance to block with a shield"] = "Chance, mit einem Schild zu blocken",
+  ["Damage a shield block stops"] = "Schaden, den ein Schildblock abfängt",
+  ["Damage of spells of this school only"] = "Nur Schaden von Zaubern dieser Schule",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "Nahkampf",
+  ["ranged"] = "Fernkampf",
+  ["caster"] = "Zauberwirker",
+  ["healer"] = "Heiler",
+  ["tank"] = "Tank",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Diese Werte kommen von deinem Charakter und seiner Spezialisierung, %s, als %s. Sie ändern sich, wenn er aufsteigt, neue Ausrüstung anlegt oder Talentpunkte verteilt. Änderst du eine Zahl, bleibt deine bis zum Zurücksetzen.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Diese Werte kommen von deinem Charakter, als %s. Sie ändern sich, wenn er aufsteigt, neue Ausrüstung anlegt oder Talentpunkte verteilt. Änderst du eine Zahl, bleibt deine bis zum Zurücksetzen.",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] =
+    "Ausrüstung wird für %s gewertet, als %s, nach deiner Wahl.",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] =
+    "Ausrüstung wird für %s gewertet, als %s: noch keine Talentpunkte verteilt.",
+  ["Weighing gear for %s, as %s, from your talents."] =
+    "Ausrüstung wird für %s gewertet, als %s, nach deinen Talenten.",
+  ["Unknown spec %s. Use one of: %s"] = "Unbekannte Spezialisierung %s. Nutze eine davon: %s",
+  ["Unknown role %s. Use one of: %s"] = "Unbekannte Rolle %s. Nutze eine davon: %s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "Noch keine gespeicherten Gewichte. Speichere diese mit /gc weights save <Name>",
+  ["Saved weights: %s"] = "Gespeicherte Gewichte: %s",
+  ["Saved these weights as %s."] = "Diese Gewichte sind als %s gespeichert.",
+  ["No saved weights named %s."] = "Keine gespeicherten Gewichte mit dem Namen %s.",
+  ["Using your weights %s."] = "Deine Gewichte %s sind jetzt aktiv.",
+  ["%d of %d slots"] = "%d von %d Plätzen",
+  ["%d upgrades for %s"] = "%d Verbesserungen für %s",
+  ["%s left of the budget"] = "%s vom Budget übrig",
+  ["%s over the budget"] = "%s über dem Budget",
+  ["%s points"] = "%s Punkte",
+  ["Add %d to BUY list"] = "%d auf die BUY-Liste",
+  ["Add to BUY list puts the strongest mix your budget pays for on the list. The percent at the top sets how much of your gold it may spend."] = "Auf die BUY-Liste setzt die stärkste Mischung, die dein Budget bezahlt, auf die Liste. Der Prozentwert oben legt fest, wie viel deines Goldes sie ausgeben darf.",
+  ["Already yours: equip it, it costs nothing."] = "Gehört dir schon: leg es an, es kostet nichts.",
+  ["Best set for your gold"] = "Bestes Set für dein Gold",
+  ["Your set"] = "Dein Set",
+  ["Better ones need level %d: %d levels to go."] = "Bessere brauchen Stufe %d: noch %d Stufen.",
+  ["Better ones need level %d: one level to go."] = "Bessere brauchen Stufe %d: noch eine Stufe.",
+  ["Costs more than your budget."] = "Kostet mehr als dein Budget.",
+  ["DPS"] = "DPS",
+  ["Each slot fills in as its group is weighed, a few milliseconds a frame. Keep playing: nothing freezes, and closing HERO stops it."] = "Jeder Platz füllt sich, sobald seine Gruppe gewogen ist, ein paar Millisekunden pro Frame. Spiel weiter: nichts friert ein, und HERO zu schließen hält es an.",
+  ["Every upgrade here costs more than your budget: the cheapest is %s."] = "Jede Verbesserung hier kostet mehr als dein Budget: die günstigste kostet %s.",
+  ["Fits your budget, but the set spends it on stronger buys."] = "Passt ins Budget, aber das Set gibt es für stärkere Käufe aus.",
+  ["GoldCap does not weigh trinket, shirt and tabard effects."] = "GoldCap wertet keine Effekte von Schmuckstücken, Hemden und Wappenröcken.",
+  ["In the best set for your gold."] = "Im besten Set für dein Gold.",
+  ["In your bags:"] = "In deinen Taschen:",
+  ["On your BUY list"] = "Auf deiner BUY-Liste",
+  ["On your BUY list, not a pick now"] = "Auf deiner BUY-Liste, jetzt keine Wahl mehr",
+  ["One upgrade for %s"] = "Eine Verbesserung für %s",
+  ["Over budget"] = "Über Budget",
+  ["Points"] = "Punkte",
+  ["Score"] = "Wertung",
+  ["Slot"] = "Platz",
+  ["Still weighing this slot."] = "Dieser Platz wird noch gewogen.",
+  ["The strip shows what you wear in every slot. A figure under a slot: the auction house has something better for it. Hover a slot to see why it has none."] = "Die Leiste zeigt, was du in jedem Platz trägst. Eine Zahl unter einem Platz: Das Auktionshaus hat dafür etwas Besseres. Fahre über einen Platz, um zu sehen, warum er keins hat.",
+  ["Tick a row to put it on your Upgrades list, untick it to take it off. The star is GoldCap's pick."] = "Hake eine Zeile an, um sie auf deine Upgrades-Liste zu setzen, nimm den Haken weg, um sie zu entfernen. Der Stern ist GoldCaps Wahl.",
+  ["Weighing the auction house"] = "Das Auktionshaus wird gewogen",
+  ["You wear a two-hander, so the off hand stays empty."] = "Du trägst eine Zweihandwaffe, die Nebenhand bleibt also leer.",
+  ["You wear → best buy"] = "Du trägst → bester Kauf",
+  ["Your DPS %s → %s (+%d%%)"] = "Deine DPS %s → %s (+%d%%)",
+  ["Your main hand's pick is a two-hander."] = "Die Wahl für die Haupthand ist eine Zweihandwaffe.",
+  ["lvl %d"] = "St. %d",
+  ["up to %s of %s"] = "bis %s von %s",
+  ["Equip"] = "Anlegen",
+  ["You cannot change gear in combat."] = "Im Kampf kannst du keine Ausrüstung wechseln.",
+  ["%d points"] = "%d Punkte",
+  ["1 point"] = "1 Punkt",
+  ["Weights from"] = "Gewichte von",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "Du trägst",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "Ersetzt %s",
+  ["Empty slot"] = "Leerer Platz",
+  ["Best set"] = "Bestes Set",
+  ["Click the row for other choices"] = "Klick auf die Zeile: andere Auswahl",
+  ["Shift: full tooltips"] = "Umschalt: volle Tooltips",
+  ["%d more"] = "%d weitere",
+  -- HERO: a slot's other choices under its row.
+  ["Done"] = "Fertig",
+  ["Your pick"] = "Deine Wahl",
+  ["Level %d"] = "Stufe %d",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "Ein Teil pro Platz kommt auf deine BUY-Liste. Klick das gefüllte, um %s herunterzunehmen.",
+  ["All of them on your BUY list"] = "Alle auf deiner BUY-Liste",
+  ["One of them on your BUY list for %s"] = "Davon eine auf deiner BUY-Liste für %s",
+  ["%d of them on your BUY list for %s"] = "Davon %d auf deiner BUY-Liste für %s",
+  ["Your choice for this slot."] = "Deine Wahl für diesen Platz.",
+  ["For later: the set buys only what you can wear at your level."] = "Für später: Das Set kauft nur, was du auf deiner Stufe tragen kannst.",
+  ["Another choice for this slot."] = "Eine andere Wahl für diesen Platz.",
 }

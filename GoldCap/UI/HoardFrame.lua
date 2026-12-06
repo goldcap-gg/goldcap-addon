@@ -757,12 +757,7 @@ end
 -- where GoldCap's own face carries the language; in the label face the kit picks elsewhere (the
 -- client's, for Korean and Chinese).
 local function semibold(parent, size)
-  local T = GC.Theme
-  local fs = T.Label(parent, size)
-  if not T.ClientFonts() and T.FONT_LABEL == T.FONT_TEXT then
-    fs:SetFont(T.FONT_TEXT_SEMI, size * T.Scale(), "")
-    T.TrackFont(fs, { role = "label", path = T.FONT_TEXT_SEMI, size = size, flags = "" })
-  end
+  local fs = GC.Theme.Semibold(parent, size)
   fs:SetWordWrap(false)
   return fs
 end

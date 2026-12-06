@@ -888,10 +888,8 @@ function GC.ForeverScan._SayDone(summary)
   -- /gc upgrades pass nothing and always print in full.
   local said = GC.ForeverScan._said
   if GC.ForeverValue and GC.ForeverValue.PrintBags then GC.ForeverValue.PrintBags(nil, said) end
-  -- Plan 3e: how many upgrades the scan holds for this character's gear, when there are any --
-  -- queued rather than called here (see _QueueUpgradesUpdate below): Core/ForeverUpgrades.lua's
-  -- Build is a synchronous, potentially ~140-tooltip-read walk, and this line runs on the very
-  -- frame that just froze the fold and refreshed Sniper.
+  -- Plan 3e: the HERO tab weighs the new scan (see _QueueUpgradesUpdate below), never on this
+  -- frame, which just froze the fold and refreshed Sniper.
   GC.ForeverScan._QueueUpgradesUpdate()
   if GC.Data and GC.Data.CompanionShares and GC.Data.CompanionShares() and not said.shared then
     said.shared = true
@@ -899,28 +897,16 @@ function GC.ForeverScan._SayDone(summary)
   end
 end
 
--- Final review (re-review 2026-09-27): PrintCount and RefreshIfShown used to each run their own
--- Core/ForeverUpgrades.lua Build synchronously, right here, on top of the fold freeze, the Sniper
--- refresh and PrintBags already on this frame -- and paid for the tooltip pass (up to ~140
--- C_TooltipInfo.GetHyperlink calls) twice over whenever the upgrades window happened to be open.
--- One Build now, off this frame with C_Timer.After(0, ...) -- the idiom Core/Init.lua's OnTick and
--- UI/AuctionHouseTab.lua's tab-add already use -- feeds both the chat count and, only while the
--- HERO tab (UI/HeroFrame.lua) is on screen, its render. Off screen, there is nothing to render, so Build's own
--- tooltip pass is skipped too (its skipUsable argument): usability then comes only from the class
--- armour/weapon tables and CanDualWield (Core/ForeverUpgrades.lua's ClassAllows/canDualWield), the
--- same fallback a level-ahead pick already trusts.
-function GC.ForeverScan._QueueUpgradesUpdate()
-  local U = GC.ForeverUpgrades
-  if not (U and U.PrintCount and U.Current) then return end
-  local timer = _G.C_Timer
-  if type(timer) ~= "table" or type(timer.After) ~= "function" then return end
-  timer.After(0, function()
-    local UI = GC.Hero
-    local shown = UI ~= nil and UI.IsShown ~= nil and UI.IsShown() == true
-    local r = U.Current(not shown)
-    U.PrintCount(r, GC.ForeverScan._said)
-    if shown and UI.Render then UI.Render(r, time()) end
-  end)
+-- A saved scan, or its late links read (kind "late"), handed to HERO's live service
+-- (Services/HeroClient_Camelot.lua's OnScan, WoW: Forever only): while the HERO tab is up it weighs
+-- the scan a few milliseconds a frame, paints it as it comes, and says the count in chat once done
+-- (PrintCount). While the tab is hidden the scan only marks it: nothing is weighed and no line is
+-- said until it opens. A build here once read every lot of the scan, and up to ~140 tooltips, in one
+-- frame after each scan, the tab up or not (re-review 2026-09-27, HERO v2 2026-12-06).
+function GC.ForeverScan._QueueUpgradesUpdate(kind)
+  local live = GC.HeroClient
+  if not (live and live.OnScan) then return end
+  live.OnScan(kind or "scan")
 end
 
 -- Bumped by every "started" and "done": a deferred post-scan block runs only if nothing newer
@@ -958,7 +944,7 @@ local function notify(kind, a, b)
     GC.Print(GC.L["The auction house did not answer the full scan. Scanning by browsing instead"])
   elseif kind == "late" then
     -- Gear rows whose links loaded after the save: the upgrades are built again, once, if any did.
-    if type(a) == "table" and (a.found or 0) > 0 then GC.ForeverScan._QueueUpgradesUpdate() end
+    if type(a) == "table" and (a.found or 0) > 0 then GC.ForeverScan._QueueUpgradesUpdate("late") end
   elseif kind == "progress" then
     if GC.Sniper and GC.Sniper.SetScanStatus then
       -- Each line holds the status line for a second, against the board's other writers; the

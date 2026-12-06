@@ -87,6 +87,12 @@ Core/ForeverFlips.lua
 Core/ForeverGearFlips.lua
 Core/ForeverRoad.lua
 Core/ForeverUpgrades.lua
+Core/HeroIndex.lua
+Core/HeroEngine.lua
+Core/HeroSchedule.lua
+Core/HeroSpec.lua
+Core/HeroModels.lua
+Core/HeroView.lua
 Core/ForeverLoot.lua
 Core/ForeverFarm.lua
 Core/HotSet.lua
@@ -143,6 +149,7 @@ Services/CraftClient.lua
 Services/CraftClient_Camelot.lua
 Services/SourcesClient_Camelot.lua
 Services/FarmClient_Camelot.lua
+Services/HeroClient_Camelot.lua
 Services/TsmMove.lua
 UI/Kit/Tokens.lua
 UI/Kit/Skins.lua
@@ -205,4 +212,8 @@ UI/CraftPanel.lua
 UI/CraftQueueView.lua
 UI/CraftPanel_Camelot.lua
 UI/SettingsFrame.lua
+#@debug@
+# A dev build alone: the packager removes this block, and .pkgmeta leaves GoldCap/Dev out.
+Dev/HeroProf.lua
+#@end-debug@
 Core/Init.lua

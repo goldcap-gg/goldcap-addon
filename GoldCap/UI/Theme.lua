@@ -554,6 +554,19 @@ end
 -- again while a long list is read, and asked on every paint, a name went white and back to blue
 -- from one repaint to the next (HERO, owner's probe, 2026-12-01).
 local knownQuality = {}
+
+--- What the session has learnt of `item`'s quality (by the id, link or name it was asked with), or
+--- nil; and a quality learnt elsewhere than the cache (an item link's own, GC.Util.LinkQuality),
+--- kept the same way, so QualityColor and every icon edge read it while the client has dropped the
+--- item (HERO, owner's probe 2026-12-06: three of four pieces just drawn were out of the cache).
+function T.KnownQuality(item)
+  return item ~= nil and knownQuality[item] or nil
+end
+
+function T.KnowQuality(item, quality)
+  if item ~= nil and type(quality) == "number" and knownQuality[item] == nil then knownQuality[item] = quality end
+end
+
 function T.QualityColor(quality, isQuality, onBlizzard)
   if not quality then return nil end
   if not isQuality then

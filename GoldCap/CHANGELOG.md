@@ -19,6 +19,20 @@
   it too.
 - BUY: a TSM group string with gear kept at an item level now imports, instead of the whole paste
   being refused. The item level becomes the lowest level BUY buys of that item.
+- WoW: Forever: HERO is redesigned as one screen. The best set for your gold sits on top with
+  what it adds and costs, a strip shows every slot with the upgrade waiting for it, and one list
+  holds every buy, ticked when it is on your BUY list. Click a slot to pick another piece for it,
+  and the set on top adds up your picks. Hover a piece to see what it adds over what you wear, and
+  equip a better piece from your bags right from the list.
+- WoW: Forever: HERO opens and updates much faster, and a buff wearing off no longer sends it
+  weighing every slot again.
+- WoW: Forever: HERO now ranks gear for your character's spec, read from its talents. Casters,
+  healers, tanks and cat druids get stat weights worked out from their own character, as melee
+  classes already did, and hunters now count ranged attack power.
+- WoW: Forever: your stat weights are kept per character and per spec. Your old weights become the
+  starting weights of each character. `/gc weights spec` and `/gc weights role` show or change
+  what HERO weighs for (a druid's Feral spec can weigh as a tank), and `/gc weights save`, `use`
+  and `sets` keep named sets.
 
 ## 0.48.0 (2026-12-06)
 

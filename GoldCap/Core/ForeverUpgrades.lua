@@ -19,8 +19,15 @@ local _, GC = ...
 -- Usable: judged for the character looking, never at scan time (the fold is account-wide). The
 -- tooltip first -- a red line is the client saying no (armour or weapon skill, class, profession)
 -- -- then Classic's class rules below when the tooltip cannot tell. Pure over an injected driver;
--- the client's is Task 9's realDriver.
+-- the client's is Services/HeroClient_Camelot.lua's realDriver.
 GC.ForeverUpgrades = GC.ForeverUpgrades or {}
+
+-- The HERO profiler's hooks. A dev build's GoldCap/Dev/HeroProf.lua fills this very table in place
+-- and turns `on`; in a release `on` stays false, and each hook site costs one field read. Phases
+-- nest (Push, Pop), each counted once: a tooltip read inside a score is the tooltip's time. The
+-- hook sites are in Core/HeroIndex.lua, Core/HeroEngine.lua, Core/HeroSchedule.lua and
+-- Services/HeroClient_Camelot.lua.
+GC.HeroProf = GC.HeroProf or { on = false }
 
 local C = {
   LEVEL_AHEAD = 2,         -- "for later": a required level up to this many above the character's
@@ -56,16 +63,62 @@ local C = {
 }
 GC.ForeverUpgrades.C = C
 
--- The stat tokens /gc weights takes, and the GetItemStats keys each one reads. Names on screen are
--- the client's own globals (_G[key]), already in the player's language.
-GC.ForeverUpgrades.TOKENS = {
-  STR = { "ITEM_MOD_STRENGTH_SHORT" }, AGI = { "ITEM_MOD_AGILITY_SHORT" },
-  STA = { "ITEM_MOD_STAMINA_SHORT" }, INT = { "ITEM_MOD_INTELLECT_SHORT" },
-  SPI = { "ITEM_MOD_SPIRIT_SHORT" }, ARMOR = { "RESISTANCE0_NAME" },
-  DPS = { "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" }, AP = { "ITEM_MOD_ATTACK_POWER_SHORT" },
-  SP = { "ITEM_MOD_SPELL_POWER_SHORT", "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT" },
+-- WoW: Forever's GetItemStats keys and the GoldCap stats (the tokens /gc weights takes) each one
+-- counts for, in order: the one data table every weight reads an item through. The keys are the
+-- client's own GlobalStrings names (WoW: Forever 1.60.1.71037's GlobalStrings table, wago.tools),
+-- and the words on screen are those globals (_G[key]), in the player's language.
+--   Seen in a real GetItemStats answer on WoW: Forever (the owner's save, HERO probe 13.11): the five
+--   primaries, armour, weapon DPS, ITEM_MOD_SPELL_POWER_SHORT ("of Magic"),
+--   ITEM_MOD_SPELL_DAMAGE_DONE_SHORT and ITEM_MOD_SPELL_HEALING_DONE_SHORT ("of Healing": 9 healing
+--   and 3 damage). Every other key below is a name the client's strings have, never yet seen in an
+--   answer: whether the client lists an Equip line's hit, crit, mp5, defense, dodge, parry, block
+--   or block value as such a stat is what the dev build's probe asks (GoldCap/Dev/HeroProf.lua).
+-- Spell power raises damage and healing alike, so it counts for both: an item's score adds each
+-- weighted stat it counts for, and its parts list the key once (Score).
+GC.ForeverUpgrades.STAT_KEYS = {
+  { "ITEM_MOD_STRENGTH_SHORT", "STR" }, { "ITEM_MOD_AGILITY_SHORT", "AGI" },
+  { "ITEM_MOD_STAMINA_SHORT", "STA" }, { "ITEM_MOD_INTELLECT_SHORT", "INT" },
+  { "ITEM_MOD_SPIRIT_SHORT", "SPI" }, { "RESISTANCE0_NAME", "ARMOR" },
+  { "ITEM_MOD_DAMAGE_PER_SECOND_SHORT", "DPS" }, { "ITEM_MOD_ATTACK_POWER_SHORT", "AP" },
+  { "ITEM_MOD_SPELL_POWER_SHORT", "SP", "HEAL" }, { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT", "SP" },
+  { "ITEM_MOD_SPELL_HEALING_DONE_SHORT", "HEAL" },
+  { "ITEM_MOD_RANGED_ATTACK_POWER_SHORT", "RAP" }, { "ITEM_MOD_FERAL_ATTACK_POWER_SHORT", "FERALAP" },
+  { "ITEM_MOD_CRIT_RATING_SHORT", "CRIT" }, { "ITEM_MOD_CRIT_MELEE_RATING_SHORT", "CRIT" },
+  { "ITEM_MOD_CRIT_RANGED_RATING_SHORT", "CRIT" },
+  { "ITEM_MOD_HIT_RATING_SHORT", "HIT" }, { "ITEM_MOD_HIT_MELEE_RATING_SHORT", "HIT" },
+  { "ITEM_MOD_HIT_RANGED_RATING_SHORT", "HIT" },
+  { "ITEM_MOD_CRIT_SPELL_RATING_SHORT", "SPELLCRIT" }, { "ITEM_MOD_HIT_SPELL_RATING_SHORT", "SPELLHIT" },
+  { "ITEM_MOD_MANA_REGENERATION_SHORT", "MP5" }, { "ITEM_MOD_POWER_REGEN0_SHORT", "MP5" },
+  { "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT", "DEF" }, { "ITEM_MOD_DODGE_RATING_SHORT", "DODGE" },
+  { "ITEM_MOD_PARRY_RATING_SHORT", "PARRY" }, { "ITEM_MOD_BLOCK_RATING_SHORT", "BLOCK" },
+  { "ITEM_MOD_BLOCK_VALUE_SHORT", "BLOCKVALUE" },
+  { "ITEM_MOD_HOLY_DAMAGE_DONE_SHORT", "HOLY" }, { "ITEM_MOD_FIRE_DAMAGE_DONE_SHORT", "FIRE" },
+  { "ITEM_MOD_NATURE_DAMAGE_DONE_SHORT", "NATURE" }, { "ITEM_MOD_FROST_DAMAGE_DONE_SHORT", "FROST" },
+  { "ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT", "SHADOW" }, { "ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT", "ARCANE" },
 }
-GC.ForeverUpgrades.TOKEN_ORDER = { "STR", "AGI", "STA", "INT", "SPI", "ARMOR", "DPS", "AP", "SP" }
+-- A chance (crit, hit, dodge, parry, block) is taken as one point per 1%, as WoW: Forever's own
+-- strings read ("Increases your hit by %s.", ITEM_MOD_HIT_RATING). Not yet seen in an answer: the
+-- probe's census settles it. Should it be a rating, the models need a conversion
+-- (GetCombatRatingBonusForCombatRatingValue), which is not built.
+-- The stats in the order the window and /gc weights list them.
+GC.ForeverUpgrades.TOKEN_ORDER = { "STR", "AGI", "STA", "INT", "SPI", "ARMOR", "DPS", "AP", "SP", "HEAL", "RAP",
+  "FERALAP", "CRIT", "HIT", "SPELLCRIT", "SPELLHIT", "MP5", "DEF", "DODGE", "PARRY", "BLOCK", "BLOCKVALUE", "HOLY",
+  "FIRE", "NATURE", "FROST", "SHADOW", "ARCANE" }
+-- Each stat's keys, from STAT_KEYS (spell power under both SP and HEAL), and the key whose words
+-- name the stat on screen: its first, but for healing its own.
+GC.ForeverUpgrades.TOKENS = {}
+for _, row in ipairs(GC.ForeverUpgrades.STAT_KEYS) do
+  for i = 2, #row do
+    local keys = GC.ForeverUpgrades.TOKENS[row[i]] or {}
+    keys[#keys + 1] = row[1]
+    GC.ForeverUpgrades.TOKENS[row[i]] = keys
+  end
+end
+local NAME_KEY = { HEAL = "ITEM_MOD_SPELL_HEALING_DONE_SHORT" }
+function GC.ForeverUpgrades.TokenKey(token)
+  local keys = GC.ForeverUpgrades.TOKENS[token]
+  return NAME_KEY[token] or (keys and keys[1]) or nil
+end
 
 -- Starting weights per class: which stats a levelling character of the class wants, roughly. Shown
 -- in the window and changed with /gc weights -- a scoring choice the player can see, never a stat.
@@ -262,7 +315,7 @@ function GC.ForeverUpgrades.Score(stats, weights, dpsFactor)
         local v = stats[key]
         if type(v) == "number" then
           score = score + w * v * f
-          parts[key] = (parts[key] or 0) + v
+          parts[key] = v
         end
       end
     end
@@ -297,13 +350,20 @@ local function signed(v)
 end
 
 -- A diff in words, part by part in TOKEN_ORDER: { text = "+3 Strength", loss = the stat goes down,
--- token }, for a caller that colours a loss or leaves some tokens out (the HERO tab, the tooltip).
+-- token, key (the stat's client key), value (the change), name (the client's word for it) }, for a
+-- caller that colours a loss, leaves some tokens out or lays the parts out itself (the HERO tab and
+-- its card, the tooltip).
+-- A key two stats count (spell power) is said once, under the first.
 function GC.ForeverUpgrades.DiffParts(diffs)
-  local parts = {}
+  local parts, said = {}, {}
   for _, token in ipairs(GC.ForeverUpgrades.TOKEN_ORDER) do
     for _, key in ipairs(GC.ForeverUpgrades.TOKENS[token]) do
       local v = (diffs or {})[key]
-      if v then parts[#parts + 1] = { text = ("%s %s"):format(signed(v), _G[key] or token), loss = v < 0, token = token } end
+      if v and not said[key] then
+        said[key] = true
+        parts[#parts + 1] = { text = ("%s %s"):format(signed(v), _G[key] or token), loss = v < 0, token = token,
+          key = key, value = v, name = _G[key] or token }
+      end
     end
   end
   return parts
@@ -409,6 +469,11 @@ for _, g in ipairs(GC.ForeverUpgrades.GROUPS) do
   SLOT_OF[g.key] = g.slots[1]
   for _, slot in ipairs(g.slots) do GROUP_AT[slot] = g.key end
 end
+-- The slot maps and the DPS test, for the engine that builds the upgrades (Core/HeroEngine.lua) and
+-- its index (Core/HeroIndex.lua).
+GC.ForeverUpgrades.GROUP_OF, GC.ForeverUpgrades.SECOND_OF, GC.ForeverUpgrades.PAIR_OF = GROUP_OF, SECOND_OF, PAIR_OF
+GC.ForeverUpgrades.SLOT_OF, GC.ForeverUpgrades.GROUP_AT = SLOT_OF, GROUP_AT
+GC.ForeverUpgrades.HasDps = hasDps
 
 local function itemIdOf(link)
   return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
@@ -574,6 +639,12 @@ function GC.ForeverUpgrades.DpsFigure(v)
   return ("%+.1f"):format(v), v > 0 and 1 or -1
 end
 
+-- Whether `m` is a DPS model (DpsModel's), by which HERO writes a piece's figure as the DPS it adds;
+-- nil and a role's model (a caster, a healer, a tank, a cat) are not.
+function GC.ForeverUpgrades.IsDpsModel(m)
+  return type(m) == "table" and m.kind ~= "role" and type(m.base) == "number" and type(m.crit) == "number"
+end
+
 -- The model from a driver: its char() and the weapons it wears, the main hand's speed (for a class
 -- whose main hand counts it) as the driver keeps it; `read`: one tooltip read when it keeps none,
 -- never inside a tooltip. nil without char(), for a class with no model, or when char() says nil.
@@ -602,6 +673,9 @@ end
 -- The weights WeightsFor set from a DPS model, as keys: never a table of the player's own, nor the
 -- copy a typed weight goes into (ApplyWeights), which ranks by its numbers.
 local DERIVED = setmetatable({}, { __mode = "k" })
+-- Whether `weights` are such a table: two tables with the same numbers can weigh apart (newBench),
+-- so the engine's signature of what it weighed by says which it was.
+function GC.ForeverUpgrades.Derived(weights) return DERIVED[weights] ~= nil end
 
 -- Forever Leveling BiS, an addon of its own (README of its API, version 4): its weights for the
 -- spec the player picked there (/bis) and the character's level, read only through its public
@@ -821,14 +895,20 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
   -- score, or with weights set from the model its worth on the gain's scale (offOf). Review, 14.11:
   -- 5% of the score, which does not count a pair's missed white hits, asked a dual-wielder's weapon
   -- for 6.25%.
-  local function beats(score, b, gain)
-    gain = gain or score - b.score
-    local worth = b.score
+  -- What b (base()'s answer, or a piece worn) is worth on the scale of a gain: its score (by the
+  -- weights, or Forever Leveling BiS's), or with weights set from the model K times the DPS it adds
+  -- now and the other stats' worth (offOf).
+  local function worth(b)
     if rest then
       offOf(b)
-      worth = b.worth
+      return b.worth
     end
-    local bar = math.max(C.MIN_GAIN_SHARE * worth, minGain)
+    return b.score
+  end
+
+  local function beats(score, b, gain)
+    gain = gain or score - b.score
+    local bar = math.max(C.MIN_GAIN_SHARE * worth(b), minGain)
     if score > 0 and gain > 0 and gain >= bar then return gain end
     return nil
   end
@@ -863,10 +943,12 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
   end
 
   bench.wornAt, bench.base, bench.wanted, bench.beats, bench.dps = wornAt, base, wanted, beats, dps
-  bench.over = over
+  bench.over, bench.worth = over, worth
   bench.twoHandWorn = twoHandWorn
   return bench
 end
+-- The bench, for the engine that builds the upgrades (Core/HeroEngine.lua) and for TooltipVerdict.
+GC.ForeverUpgrades.Bench = newBench
 
 local function byCost(a, b)
   if a.cost ~= b.cost then return a.cost < b.cost end
@@ -1035,329 +1117,14 @@ end
 -- opts.flb: weigh by Forever Leveling BiS (driver.score(link, offHand): its ScoreItem, an item
 -- string read as its full link), weights only saying which stats each choice lists. A piece it
 -- still loads waits as one whose stats have not answered.
+-- The engine (Core/HeroEngine.lua) walks and picks: a new one, run to the end. Forever only: retail
+-- never loads the engine, nor asks for a build.
 function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
-  local out = { slots = {}, loading = 0 }
-  if type(weights) ~= "table" or next(weights) == nil then out.noWeights = true; return out end
-  if type(gear) ~= "table" or type(gear.items) ~= "table" then out.noScan = true; return out end
-  if type(gear.v) == "number" and gear.v < 2 then out.stale = true end
-  local style = type(opts) == "table" and opts.style or nil
-  -- opts.flb: weighed by Forever Leveling BiS's scores (newBench), never with the DPS model.
-  local flb = type(opts) == "table" and opts.flb == true and type(driver.score) == "function"
-  local model = not flb and type(opts) == "table" and opts.model or nil
-  local level = tonumber(driver.level()) or 1
-  local class = driver.classFile()
-  local loading = {}
-
-  -- A weapon's speed, only where it changes the score: the main hand of a class with an
-  -- ABILITY_EVERY, under weights that count DPS. Never on the count-only path. nil: not read (the
-  -- worn main hand's at REF_SPEED, a candidate at the worn one's).
-  local readSpeed = not skipUsable and not flb and C.ABILITY_EVERY[class] ~= nil and type(driver.speed) == "function"
-    and type(weights.DPS) == "number" and weights.DPS ~= 0
-  -- Per item, never per version: a random suffix changes a weapon's stats and damage, not its
-  -- speed. driver.speed(itemID, false) is what the driver already knows, never a tooltip read;
-  -- (itemID, true) reads one when it knows none. read: this caller needs the speed, and may spend
-  -- one of the build's SPEED_READS on it, once per item; an item past them scores at the worn main
-  -- hand's speed this build and counts in speedPending.
-  local speeds, speedAsked, speedReads, speedWanted = {}, {}, 0, {}
-  local function speedOfItem(itemID, read)
-    if not (readSpeed and itemID) then return nil end
-    if speeds[itemID] == nil then
-      local v = driver.speed(itemID, false)
-      speeds[itemID] = type(v) == "number" and v > 0 and v or false
-    end
-    if read then
-      speedWanted[itemID] = true
-      if speeds[itemID] == false and not speedAsked[itemID] and speedReads < C.SPEED_READS then
-        speedAsked[itemID], speedReads = true, speedReads + 1
-        local v = driver.speed(itemID, true)
-        if type(v) == "number" and v > 0 then speeds[itemID] = v end
-      end
-    end
-    return speeds[itemID] or nil
-  end
-
-  -- What the character wears and what each candidate replaces (newBench). The worn main hand's
-  -- speed comes first among the build's reads: every main-hand candidate is weighed against it.
-  -- opts.model: the character's DPS model (ModelFor), for each choice's `dps`.
-  local bench = newBench(driver, weights, class, level, style, function(id) return speedOfItem(id, true) end,
-    loading, model, flb)
-  local wornAt, base, wanted, beats, dpsOver = bench.wornAt, bench.base, bench.wanted, bench.beats, bench.dps
-  local over = bench.over
-
-  -- Usable, per item string and build: one sword is the same piece in either hand. known: the class
-  -- armour/weapon table said yes. usable: true only on that "yes" (skipUsable) or a tooltip check
-  -- that agrees (or cannot tell, deferring to known) -- unchanged from before the skipUsable path.
-  local knownOf, usableOf = {}, {}
-  local function usableCandidate(c)
-    local s = c.itemString
-    if skipUsable then return knownOf[s] == true end
-    if usableOf[s] == nil then
-      local u = driver.usable(s)
-      usableOf[s] = u == true or (u == nil and knownOf[s] == true)
-    end
-    return usableOf[s]
-  end
-
-  -- The gold the character carries: a piece dearer than that is still shown, marked overGold. nil
-  -- (a driver with no money read) marks none.
-  local money = type(driver.money) == "function" and tonumber(driver.money()) or nil
-
-  -- waiting: the groups a piece could not be weighed in because a worn piece there (or the off hand
-  -- under a two-hander's weighing) has not answered: base() has nothing to weigh it by. dps: what
-  -- the piece adds to the character's DPS over what it replaces (bench.dps), whatever weights
-  -- ranked it; nil without a model or a stat the model counts.
-  local byGroup, waiting = {}, {}
-  local function consider(group, itemID, equipLoc, lot, str, link, stats, minLevel, speed)
-    local b = base(group, equipLoc)
-    if not b then
-      waiting[group] = true
-      return
-    end
-    local score, parts, raw = over(stats, group, equipLoc, speed, b, str, itemID)
-    if score == nil then return end
-    local gain = beats(score, b, raw)
-    if gain then
-      byGroup[group] = byGroup[group] or {}
-      table.insert(byGroup[group], { group = group, itemID = itemID, itemString = str, link = link or str,
-        unit = lot.unit, gain = gain, diffs = GC.ForeverUpgrades.Diff(parts, b.parts),
-        later = minLevel > level and minLevel or nil, overGold = money ~= nil and money < lot.unit,
-        inSet = false, version = lot.bonus, twoHand = equipLoc == "INVTYPE_2HWEAPON",
-        dps = dpsOver(stats, group, equipLoc, speed, b) })
-    end
-  end
-
-  -- Main-hand lots wait until the build knows which speeds to read (below), when speeds count.
-  local mainLots = {}
-  for itemID, encoded in pairs(gear.items) do
-    local equipLoc, classID, subclassID = driver.instant(itemID)
-    local first = GROUP_OF[equipLoc]
-    local second = SECOND_OF[equipLoc]
-    if first and not wanted(first, equipLoc, classID, subclassID) then first = nil end
-    if second and not wanted(second, equipLoc, classID, subclassID) then second = nil end
-    if first or second then
-      for _, lot in ipairs(GC.ForeverGear.Decode(encoded)) do
-        local str = GC.ForeverGear.ItemString(itemID, lot)
-        local minLevel, link = driver.info(str)
-        if minLevel == nil then
-          loading[itemID] = true
-        elseif minLevel <= level + C.LEVEL_AHEAD then
-          local allowed = GC.ForeverUpgrades.ClassAllows(class, classID, subclassID, math.max(level, minLevel))
-          if allowed ~= false then
-            local stats = driver.stats(str)
-            if stats == nil then
-              loading[itemID] = true
-            else
-              knownOf[str] = allowed == true
-              if first == "MAINHAND" and readSpeed then
-                mainLots[#mainLots + 1] = { itemID, equipLoc, lot, str, link, stats, minLevel }
-              elseif first then
-                consider(first, itemID, equipLoc, lot, str, link, stats, minLevel)
-              end
-              if second then consider(second, itemID, equipLoc, lot, str, link, stats, minLevel) end
-            end
-          end
-        end
-      end
-    end
-  end
-
-  -- The main hand's speeds, strongest item first: each item's strongest version, weighed at the
-  -- worn main hand's speed against what it replaces, ties on the itemID, so the picks that matter
-  -- settle in the first builds. A piece with no DPS has no use for its speed. Then every main-hand
-  -- lot, with the speed now known or none.
-  if #mainLots > 0 then
-    local gainOf, order = {}, {}
-    for _, e in ipairs(mainLots) do
-      local id, stats = e[1], e[6]
-      if hasDps(stats) and not speedOfItem(id) then
-        local b = base("MAINHAND", e[2])
-        local g = b and select(3, over(stats, "MAINHAND", e[2], nil, b)) or -math.huge
-        if gainOf[id] == nil then order[#order + 1] = id end
-        if gainOf[id] == nil or g > gainOf[id] then gainOf[id] = g end
-      end
-    end
-    table.sort(order, function(a, b)
-      if gainOf[a] ~= gainOf[b] then return gainOf[a] > gainOf[b] end
-      return a < b
-    end)
-    for _, id in ipairs(order) do speedOfItem(id, true) end
-    for _, e in ipairs(mainLots) do
-      consider("MAINHAND", e[1], e[2], e[3], e[4], e[5], e[6], e[7], speedOfItem(e[1]))
-    end
-  end
-
-  -- Every order here ends on the item string, so two builds over the same answers show the same
-  -- (the 0.28.1 rows came and went while the client's cache answered part of the lots).
-  local function byGain(a, b)
-    if a.gain ~= b.gain then return a.gain > b.gain end
-    if a.unit ~= b.unit then return a.unit < b.unit end
-    return a.itemString < b.itemString
-  end
-  -- The strongest usable piece of a list sorted byGain: up to TOOLTIP_CHECKS looked at, strongest
-  -- first. skipUsable: no tooltip call to cap, so every candidate may be looked at.
-  local function strongestUsable(list)
-    local checks = 0
-    for _, c in ipairs(list) do
-      if not skipUsable and checks >= C.TOOLTIP_CHECKS then break end
-      checks = checks + 1
-      if usableCandidate(c) then return c end
-    end
-    return nil
-  end
-  local function wornLink(group)
-    local w = wornAt(SLOT_OF[group])
-    return w and w.link or nil
-  end
-
-  -- Each group's strongest piece: usable now, over the gold carried or not.
-  local picked = {}
-  for _, g in ipairs(GC.ForeverUpgrades.GROUPS) do
-    local now, later = {}, {}
-    for _, c in ipairs(byGroup[g.key] or {}) do
-      if c.later then later[#later + 1] = c else now[#now + 1] = c end
-    end
-    table.sort(now, byGain)
-    table.sort(later, byGain)
-    -- M4 (final review): a level-ahead piece gets the same tooltip check a usable-now one does, not
-    -- the class table alone -- a profession-required piece the table says nothing against (an
-    -- engineering item, say) could otherwise be offered "at level N" on class rules alone.
-    local best = strongestUsable(now) or strongestUsable(later)
-    if best then picked[g.key] = { now = now, later = later, best = best } end
-  end
-
-  -- The set's choices per group, walked strongest first like the other choices below: the
-  -- affordable usable-now pieces on its price frontier, each at or under the gold carried and
-  -- cheaper than every stronger one kept. A pair's groups (PAIR_OF) keep one more: a piece only one
-  -- stronger, cheaper piece beats, since that one may be in the other slot (a sword in each hand
-  -- needs the second sword even when it is dearer, a ring on each finger the second ring). A two-hander walks a frontier of its own: it never pairs
-  -- with an off hand, so a cheaper, stronger one does not make a one-hander and a shield a worse
-  -- pair. FRONTIER_CHECKS reads per group, a budget of its own. Not on the count-only path.
-  -- The set spends at most the share of the gold the player chose (opts.share, Budget); the walk
-  -- below keeps to it too, so its FRONTIER_CHECKS reads go to pieces the set can take.
-  local setPick = {}
-  local budget = GC.ForeverUpgrades.Budget(money, type(opts) == "table" and opts.share or nil)
-  if budget ~= nil and not skipUsable then
-    local options = {}
-    for _, g in ipairs(GC.ForeverUpgrades.GROUPS) do
-      local p = picked[g.key]
-      if p then
-        local hands = PAIR_OF[g.key] ~= nil
-        local list, reads, low = {}, 0, { one = { math.huge, math.huge }, two = { math.huge, math.huge } }
-        for _, c in ipairs(p.now) do
-          local t = low[c.twoHand and "two" or "one"]
-          local room = (hands and not c.twoHand) and t[2] or t[1]
-          if c.unit <= budget and c.unit < room then
-            if usableOf[c.itemString] == nil then
-              if reads >= C.FRONTIER_CHECKS then break end
-              reads = reads + 1
-            end
-            if usableCandidate(c) then
-              list[#list + 1] = c
-              if c.unit < t[1] then t[1], t[2] = c.unit, t[1] else t[2] = c.unit end
-            end
-          end
-        end
-        options[g.key] = list
-      end
-    end
-    out.set = GC.ForeverUpgrades.BestSet(options, budget)
-    for key, c in pairs(out.set.picks) do
-      c.inSet = true
-      setPick[key] = c
-    end
-  end
-
-  -- The other choices beside each strongest piece, in this order, at most ALTS, never the strongest
-  -- itself and never one item string twice:
-  --   1. the set's piece for the group, when it is not the strongest;
-  --   2. the strongest usable piece a level or two ahead that beats it, when it is usable now;
-  --   3. cheaper usable-now pieces, strongest first, each at most ALT_PRICE_STEP of the price of the
-  --      one shown before it (the first, of the strongest's). Walking strongest first, a piece the
-  --      step lets through is cheaper than every stronger one shown, so each is on the price
-  --      frontier: nothing cheaper and as strong is usable. One the tooltip refuses moves nothing,
-  --      and those behind it stay in reach; the set's piece, met again here, moves the step as if
-  --      shown. Only a read costs one of FRONTIER_CHECKS, and a piece over the step is never read.
-  --   4. when that frontier finds nothing (the strongest is also the cheapest), the next strongest
-  --      usable-now items whatever they cost, one version of each and none already shown, so a
-  --      slot with thirty pieces never shows one. Their reads share the frontier's FRONTIER_CHECKS.
-  for _, g in ipairs(GC.ForeverUpgrades.GROUPS) do
-    local p = picked[g.key]
-    if p then
-      local best, alts, listed = p.best, {}, { [p.best.itemString] = true }
-      local function add(c)
-        if c and #alts < C.ALTS and not listed[c.itemString] then
-          listed[c.itemString] = true
-          alts[#alts + 1] = c
-        end
-      end
-      add(setPick[g.key])
-      if not best.later then
-        local stronger = {}
-        for _, c in ipairs(p.later) do
-          if c.gain > best.gain then stronger[#stronger + 1] = c end
-        end
-        add(strongestUsable(stronger))
-      end
-      local limit, reads, found = C.ALT_PRICE_STEP * best.unit, 0, false
-      for _, c in ipairs(p.now) do
-        if #alts >= C.ALTS then break end
-        if c.unit <= limit then
-          if not skipUsable and usableOf[c.itemString] == nil then
-            if reads >= C.FRONTIER_CHECKS then break end
-            reads = reads + 1
-          end
-          if usableCandidate(c) then
-            add(c)
-            limit, found = C.ALT_PRICE_STEP * c.unit, true
-          end
-        end
-      end
-      if not found then
-        local items = {}
-        for _, c in ipairs(alts) do items[c.itemID] = true end
-        items[best.itemID] = true
-        for _, c in ipairs(p.now) do
-          if #alts >= C.ALTS then break end
-          if not items[c.itemID] then
-            if not skipUsable and usableOf[c.itemString] == nil then
-              if reads >= C.FRONTIER_CHECKS then break end
-              reads = reads + 1
-            end
-            if usableCandidate(c) then
-              items[c.itemID] = true
-              add(c)
-            end
-          end
-        end
-      end
-      out.slots[#out.slots + 1] = { group = g.key, labelKey = g.labelKey, best = best, alts = alts,
-        worn = wornLink(g.key), invSlot = SLOT_OF[g.key] }
-    end
-  end
-
-  local asked = 0
-  for itemID in pairs(loading) do
-    out.loading = out.loading + 1
-    if asked < C.REQUEST_PER_BUILD then
-      asked = asked + 1
-      driver.requestLoad(itemID)
-    end
-  end
-  -- M1 (final review): the exact ids this build is still waiting on, so a caller (the upgrades
-  -- window) can tell a GET_ITEM_INFO_RECEIVED it was not waiting for from one that might resolve
-  -- something, instead of rebuilding on every arrival regardless.
-  out.loadingIds = loading
-  -- The main-hand items still without a speed, weighed at the worn one's this build: a later build
-  -- reads the next SPEED_READS of them.
-  local speedPending = 0
-  for id in pairs(speedWanted) do
-    if not speeds[id] then speedPending = speedPending + 1 end
-  end
-  if speedPending > 0 then out.speedPending = speedPending end
-  if next(waiting) ~= nil then out.waiting = waiting end
-  -- Forever Leveling BiS answered something else than a score: the caller weighs by GoldCap's.
-  if bench.flbGaveUp() then out.flbFailed = true end
-  return out
+  if not GC.HeroEngine then return { slots = {}, loading = 0 } end
+  local e = GC.HeroEngine.New(driver)
+  e:Sync(gear, weights, skipUsable, opts)
+  e:Advance(nil)
+  return e:Result()
 end
 
 -- Every /gc weights call saves the class's whole table, its defaults included, so a saved default
@@ -1409,34 +1176,257 @@ local function migrateWeights(prefs)
   prefs.weightsV = 4
 end
 
--- Stat weights: the player's own for this class, else a copy of the class's default, else none.
+-- One character's own HERO choices, under the key the addon files a WoW: Forever character by
+-- (GC.Game.CharacterKey: "Name Surname-<server>", moved with the character's other tables when the
+-- key changes, GC.Game.CHAR_TABLES): GoldCapDB.forever.heroChars[key] =
+--   { spec?, role?   the player's own spec and role for it (Core/HeroSpec.lua's override)
+--     sets?          { [spec] = weights }: the player's own weights in force for each spec
+--     named?         { [spec] = name }: the saved set (prefs.heroSets) each spec's weights came from
+--     seeded? }      true once the class's account-wide weights (prefs.weights) were copied in
+-- nil without a key (the client has not said who this is yet) or, unless `create`, before the first
+-- choice. Nothing is ever written under a missing key.
+function GC.ForeverUpgrades.HeroChar(prefs, charKey, create)
+  if type(prefs) ~= "table" or type(charKey) ~= "string" or charKey == "" then return nil end
+  if type(prefs.heroChars) ~= "table" then
+    if not create then return nil end
+    prefs.heroChars = {}
+  end
+  local c = prefs.heroChars[charKey]
+  if type(c) ~= "table" then
+    if not create then return nil end
+    c = {}
+    prefs.heroChars[charKey] = c
+  end
+  return c
+end
+
+-- Where the player's own weights are kept and read (ctx, WeightsCtx below: the character's key and
+-- spec). Per character and per spec: GoldCapDB.forever.heroChars[key].sets[spec] (HeroChar). Before
+-- 0.49.0 they were one table per class for the whole account, prefs.weights[class]; that table stays
+-- in the save, and each character of the class starts from a copy of it once (`seeded`): for the spec
+-- its talents give it when they first name a tree (a ctx `settled`), or for the spec in force when the
+-- player first changes a weight, whichever comes first. Until then the class's table is read, never
+-- written. Only with no key at all (the client names no character) is it written, as before 0.49.0.
+local function copyOf(t)
+  local out = {}
+  for k, v in pairs(t) do out[k] = v end
+  return out
+end
+local function perCharacter(prefs, classFile, ctx, writing)
+  if not (type(ctx) == "table" and ctx.char and ctx.spec) then return nil end
+  migrateWeights(prefs)
+  local c = GC.ForeverUpgrades.HeroChar(prefs, ctx.char)
+  if c and c.seeded then return c end
+  if not (ctx.settled or writing) then return nil end
+  c = GC.ForeverUpgrades.HeroChar(prefs, ctx.char, true)
+  c.seeded = true
+  local old = type(prefs.weights) == "table" and prefs.weights[classFile] or nil
+  if type(old) == "table" then
+    c.sets = type(c.sets) == "table" and c.sets or {}
+    c.sets[ctx.spec] = c.sets[ctx.spec] or copyOf(old)
+  end
+  return c
+end
+
+-- The player's own weights in force for the character and spec in ctx, or nil (GoldCap's).
+local function ownWeights(prefs, classFile, ctx)
+  if type(prefs) ~= "table" then return nil end
+  local c = perCharacter(prefs, classFile, ctx)
+  if c then
+    local own = type(c.sets) == "table" and c.sets[ctx.spec] or nil
+    return type(own) == "table" and own or nil
+  end
+  local own = type(prefs.weights) == "table" and prefs.weights[classFile] or nil
+  return type(own) == "table" and own or nil
+end
+
+-- Where a character's weights are kept, from its spec (Core/HeroSpec.lua's Resolve answer, with
+-- its key in .char): { char, spec, settled }, settled once the talents name a tree (points spent) or
+-- the player chose the spec. No point spent is not settled: the talents may not have loaded yet at
+-- login, and the account's old weights must not be carried to a spec the character is not. nil
+-- without a spec.
+function GC.ForeverUpgrades.WeightsCtx(spec)
+  if type(spec) ~= "table" or not spec.spec then return nil end
+  return { char = spec.char, spec = spec.spec, settled = spec.source == "talents" or spec.source == "chosen" }
+end
+
+-- The player's own weights for the character and spec in ctx: `weights` (a table, kept as handed)
+-- or nil (back to GoldCap's). With no character key, the class's account-wide table, as before.
+-- `name`: the saved set (SaveSet) they came from, or nil.
+function GC.ForeverUpgrades.SetWeights(prefs, classFile, ctx, weights, name)
+  if type(prefs) ~= "table" or not classFile then return end
+  local c = perCharacter(prefs, classFile, ctx, true)
+  if not c then
+    prefs.weights = type(prefs.weights) == "table" and prefs.weights or {}
+    prefs.weights[classFile] = weights
+    return
+  end
+  c.sets = type(c.sets) == "table" and c.sets or {}
+  c.sets[ctx.spec] = weights
+  c.named = type(c.named) == "table" and c.named or {}
+  c.named[ctx.spec] = weights and name or nil
+  if next(c.sets) == nil then c.sets = nil end
+  if next(c.named) == nil then c.named = nil end
+end
+
+-- Named sets of weights a player keeps, per class, for every character of it and any spec:
+-- prefs.heroSets[class][name] = weights. Names as typed.
+function GC.ForeverUpgrades.SaveSet(prefs, classFile, ctx, name, weights)
+  if type(prefs) ~= "table" or not classFile or type(name) ~= "string" or name == "" then return false end
+  prefs.heroSets = type(prefs.heroSets) == "table" and prefs.heroSets or {}
+  prefs.heroSets[classFile] = type(prefs.heroSets[classFile]) == "table" and prefs.heroSets[classFile] or {}
+  prefs.heroSets[classFile][name] = copyOf(weights or {})
+  local c = perCharacter(prefs, classFile, ctx)
+  if c then
+    c.named = type(c.named) == "table" and c.named or {}
+    c.named[ctx.spec] = name
+  end
+  return true
+end
+
+-- The saved set `name` of the class (its name matched case aside), made the character's weights for
+-- the spec in ctx: the weights put in force, or nil when there is no such set.
+function GC.ForeverUpgrades.UseSet(prefs, classFile, ctx, name)
+  local sets = type(prefs) == "table" and type(prefs.heroSets) == "table" and prefs.heroSets[classFile] or nil
+  if type(sets) ~= "table" or type(name) ~= "string" then return nil end
+  local found = sets[name] and name or nil
+  if not found then
+    for k in pairs(sets) do
+      if type(k) == "string" and k:lower() == name:lower() then found = k end
+    end
+  end
+  if not found or type(sets[found]) ~= "table" then return nil end
+  local weights = copyOf(sets[found])
+  GC.ForeverUpgrades.SetWeights(prefs, classFile, ctx, weights, found)
+  return weights, found
+end
+
+-- The class's saved sets' names, sorted.
+function GC.ForeverUpgrades.SetNames(prefs, classFile)
+  local sets = type(prefs) == "table" and type(prefs.heroSets) == "table" and prefs.heroSets[classFile] or nil
+  local out = {}
+  for k, v in pairs(type(sets) == "table" and sets or {}) do
+    if type(k) == "string" and type(v) == "table" then out[#out + 1] = k end
+  end
+  table.sort(out)
+  return out
+end
+
+-- Stat weights: the player's own (ownWeights: for the character and spec in ctx, else the class's),
+-- else a copy of the class's default, else none.
 -- With a DPS model (ModelFor) and no table of the player's own, the class's default with the stats
 -- the model counts set from the character, for the window to show: STR, AGI and AP at K x per, and
--- weapon DPS at K (1 + crit). A piece is ranked by K times the DPS it adds, counted whole, and what
--- the other stats are worth (newBench). Second return value: true for those (the window says so).
-function GC.ForeverUpgrades.WeightsFor(prefs, classFile, model)
+-- weapon DPS at K (1 + crit), and a hunter's ranged attack power, crit and hit (model.extra,
+-- Core/HeroModels.lua's RangedExtra). A piece is ranked by K times the DPS it adds, counted whole,
+-- and what the other stats are worth (newBench). With a role's model (Core/HeroModels.lua: a
+-- caster, a healer, a tank, a cat) its weights, ranked by their weighted sum. Second return value:
+-- true for those (the window says so).
+function GC.ForeverUpgrades.WeightsFor(prefs, classFile, model, ctx)
   migrateWeights(prefs)
-  local own = type(prefs) == "table" and type(prefs.weights) == "table" and prefs.weights[classFile] or nil
-  if type(own) == "table" then return own end
+  local own = ownWeights(prefs, classFile, ctx)
+  if own then return own end
   local copy = {}
+  if type(model) == "table" and model.kind == "role" then
+    for k, v in pairs(model.weights) do copy[k] = v end
+    DERIVED[copy] = true
+    return copy, true
+  end
   for k, v in pairs(GC.ForeverUpgrades.DEFAULT_WEIGHTS[classFile] or {}) do copy[k] = v end
   if type(model) ~= "table" then return copy end
   for _, token in ipairs(PER_ORDER) do copy[token] = model.K * model.per[token] end
   copy.DPS = model.K * (1 + model.crit)
+  for token, v in pairs(type(model.extra) == "table" and model.extra or {}) do copy[token] = v end
   DERIVED[copy] = true
   return copy, true
 end
 
+-- The stats a model sets from the character (the rest are the class's defaults): the DPS model's
+-- MODELLED and its extras, a role model's own.
+local function computed(model)
+  if type(model) ~= "table" then return {} end
+  if model.kind == "role" then return model.computed or {} end
+  local out = {}
+  for token in pairs(GC.ForeverUpgrades.MODELLED) do out[token] = true end
+  for token in pairs(type(model.extra) == "table" and model.extra or {}) do out[token] = true end
+  return out
+end
+GC.ForeverUpgrades.Computed = computed
+
 -- The table a weight the player types goes into (/gc weights and the HERO tab's panel save it whole):
 -- the weights in force, those from the character at the two decimals the panel shows.
-function GC.ForeverUpgrades.EditWeights(prefs, classFile, model)
-  local weights, derived = GC.ForeverUpgrades.WeightsFor(prefs, classFile, model)
+function GC.ForeverUpgrades.EditWeights(prefs, classFile, model, ctx)
+  local weights, derived = GC.ForeverUpgrades.WeightsFor(prefs, classFile, model, ctx)
   if not derived then return weights end
-  for token in pairs(GC.ForeverUpgrades.MODELLED) do
+  for token in pairs(computed(model)) do
     local w = weights[token]
     if w then weights[token] = math.floor(w * 100 + 0.5) / 100 end
   end
   return weights
+end
+
+-- What HERO weighs this character's gear by: the one place the client's plan, the tooltip,
+-- /gc weights and the window ask. o: { read (ModelFor's one tooltip read), spec (Core/HeroSpec.lua's
+-- Resolve answer; nil reads as the class's levelling spec), sheet (the client's numbers for the role
+-- models, Services/HeroClient_Camelot.lua's sheet(); nil: none) }.
+--   melee, ranged  the DPS model (ModelFor) as before the roles, a hunter's ranged attack power,
+--                  crit and hit beside it; a druid in cat form a role model of its own ("feral")
+--   caster, healer, tank  Core/HeroModels.lua's, a tank's threat from the class's melee weights
+-- Answers { role, weights, derived, model (the role's: the DPS model or a role model, for the
+-- window), dps (the DPS model the engine weighs by, or nil), from = { token = "measured" |
+-- "default" } for the stats set from the character or its role's defaults, ctx (WeightsCtx: where
+-- the player's own weights for it are kept) }. The player's own weights win, per character and spec.
+function GC.ForeverUpgrades.Weigh(prefs, classFile, driver, o)
+  o = type(o) == "table" and o or {}
+  local spec = o.spec
+  local S, Mo = GC.HeroSpec, GC.HeroModels
+  if spec == nil and S then spec = S.Resolve(classFile, nil, nil) end
+  local role = spec and spec.role or nil
+  local sheet = type(o.sheet) == "table" and o.sheet or nil
+  local out = { role = role, from = {} }
+  local function dpsModel()
+    if type(driver) ~= "table" then return nil end
+    return GC.ForeverUpgrades.ModelFor(driver, classFile, o.read)
+  end
+  -- A cat's numbers, from the DPS model's reads (char()) and the sheet's melee hit.
+  local function feral()
+    local ok, char = false, nil
+    if type(driver) == "table" and type(driver.char) == "function" then ok, char = pcall(driver.char) end
+    local x = { level = type(driver) == "table" and tonumber(driver.level()) or nil }
+    if ok and type(char) == "table" then
+      x.ap, x.crit = char.ap, char.crit
+      x.apPerStr = type(char.apPer) == "table" and char.apPer.STR or nil
+      x.critPerAgi = type(char.critPer) == "table" and char.critPer.AGI or nil
+    end
+    x.meleeHit = sheet and sheet.meleeHit or nil
+    return Mo.Weigh("feral", classFile, spec, x)
+  end
+  if Mo and classFile == "DRUID" and (role == "melee" or role == "tank") then
+    local cat = feral()
+    out.model = role == "melee" and cat or Mo.Weigh("tank", classFile, spec, sheet, cat.weights)
+  elseif Mo and (role == "caster" or role == "healer") then
+    out.model = Mo.Weigh(role, classFile, spec, sheet)
+  elseif Mo and role == "tank" then
+    local dps = dpsModel()
+    out.model = Mo.Weigh("tank", classFile, spec, sheet, dps and (GC.ForeverUpgrades.WeightsFor(nil, classFile, dps)) or nil)
+  else
+    out.dps = dpsModel()
+    if out.dps and role == "ranged" and Mo then
+      local extra = Mo.RangedExtra(out.dps, classFile, sheet)
+      out.dps.extra = extra.weights
+      for token, f in pairs(extra.from) do out.from[token] = f end
+    end
+    out.model = out.dps
+    if out.dps then
+      for token in pairs(GC.ForeverUpgrades.MODELLED) do out.from[token] = "measured" end
+    end
+  end
+  if type(out.model) == "table" and out.model.kind == "role" then
+    for token, f in pairs(out.model.from) do out.from[token] = f end
+  end
+  out.ctx = GC.ForeverUpgrades.WeightsCtx(spec)
+  out.weights, out.derived = GC.ForeverUpgrades.WeightsFor(prefs, classFile, out.model, out.ctx)
+  if not out.derived then out.from = {} end
+  return out
 end
 
 -- "STR 2 DPS 0": each token set to its number, 0 removes it. nil and the offending text on a token
@@ -1469,283 +1459,31 @@ function GC.ForeverUpgrades.WeightsText(weights)
   for _, token in ipairs(GC.ForeverUpgrades.TOKEN_ORDER) do
     local w = (weights or {})[token]
     if type(w) == "number" and w ~= 0 then
-      parts[#parts + 1] = ("%s %g"):format(_G[GC.ForeverUpgrades.TOKENS[token][1]] or token, w)
+      parts[#parts + 1] = ("%s %g"):format(_G[GC.ForeverUpgrades.TokenKey(token)] or token, w)
     end
   end
   return table.concat(parts, ", ")
 end
 
-local function enabled()
-  return GC.ForeverScan and GC.ForeverScan.Enabled and GC.ForeverScan.Enabled() or false
-end
+-- The client's side of HERO lives in Services/HeroClient_Camelot.lua (WoW: Forever only): the
+-- reads, what the session keeps of them, the session's engine and the tab's live rebuilds. The
+-- names below stay here and reach it when called, so this file still loads alone on retail, where
+-- each answers nothing.
 
-local function statsCall()
-  local item = _G.C_Item
-  if type(item) == "table" and type(item.GetItemStats) == "function" then return item.GetItemStats end
-  if type(_G.GetItemStats) == "function" then return _G.GetItemStats end
-  return nil
-end
-
-local function classFile()
-  local ok, _, file = pcall(_G.UnitClass, "player")
-  return ok and type(file) == "string" and file or nil
-end
-
--- What the client said about each item string, for the session: a piece's level requirement, link
--- and stats do not change, and the client's item cache does not hold every lot a scan lists. Asked
--- about all of them on every repaint (~1170 on the owner's realm, 2026-11-13, recorded), it held
--- about half, dropped the other half to load the rest, and the two halves swapped places on each
--- repaint: the window's rows came and went every half second, a rebuild of ~60 ms each time. Kept,
--- a piece is asked about until it answers once. Build only reads the stats it is handed.
---
--- keptUsable: the tooltip's verdict on a piece, the priciest read here, per piece and character
--- level, so a level-up asks again (a red "Requires Level" line is gone then). A skill trained
--- mid-session shows on the next level or /reload. Only a yes or a no is kept: "cannot tell"
--- (nothing loaded yet, still loading, no colours) is asked again next time.
--- keptSpeed: a weapon's speed per itemID, only once the tooltip has said it. A random suffix
--- changes a weapon's stats and damage, never its speed, so every version and the worn piece share
--- one read (kept per item string until 13.11, two versions of one dagger cost two).
-local keptInfo, keptStats, keptUsable, keptSpeed = {}, {}, {}, {}
--- keptFlb: Forever Leveling BiS's score of a piece (ScoreItem), per item string, hand and level,
--- once it gave one; flbApi, the table it came from. Its scores read the client's item cache, which
--- holds only part of a scan, so asked again on every build its "still loading" moved from one half
--- of the lots to the other: the count of items left jumped 108, 89, 107, 87 and back (owner's
--- probe, 2026-12-01). Dropped whenever it says its spec, level, weights or worn gear changed
--- (OnChanged, hookFlb), and with another table.
-local keptFlb, flbApi = {}, nil
--- What each kept read is filed under: a link's item string, never the whole link. A link carries the
--- item's name and colour, and the client gives a worn piece it has dropped from its cache a link with
--- an empty name ("[]"): filed under the whole link, the kept read was not found, the client could not
--- answer yet, and every slot it dropped read as "Still reading what you wear" for a moment, the
--- choices there gone, about once a second (owner's probe, 2026-12-01).
-local function keptKey(s)
-  return type(s) == "string" and s:match("item:[%-%d:]+") or s
-end
--- keptChar: the character's numbers (char() below) as last read whole, and at what level. Each of
--- the reads is SecretWhenUnitStatsRestricted in Forever (1.60.1 docs): where the client keeps unit
--- stats secret it answers with a value addon code cannot count with, and the tab would then lose
--- its DPS figures and rank by other weights until it can read again. Those moments use the last
--- numbers instead, at the same level.
-local keptChar = nil
-
-local function playerLevel()
-  local ok, l = pcall(_G.UnitLevel, "player")
-  return ok and tonumber(l) or 1
-end
-
--- The client, for Build. Every read guarded: a missing API reads as "not answered", never an error.
-local function realDriver(getStats)
-  local item = _G.C_Item or {}
-  local d
-  d = {
-    level = playerLevel,
-    classFile = classFile,
-    equipped = function(slot)
-      local ok, link = pcall(_G.GetInventoryItemLink, "player", slot)
-      return ok and type(link) == "string" and link or nil
-    end,
-    instant = function(itemID)
-      local ok, _, _, _, equipLoc, _, classID, subclassID = pcall(item.GetItemInfoInstant, itemID)
-      if ok then return equipLoc, classID, subclassID end
-      return nil
-    end,
-    info = function(itemString)
-      local key = keptKey(itemString)
-      local kept = keptInfo[key]
-      if kept then return kept[1], kept[2] end
-      local ok, name, link, _, _, minLevel = pcall(item.GetItemInfo, itemString)
-      if not (ok and name) then return nil end
-      kept = { tonumber(minLevel) or 0, link }
-      keptInfo[key] = kept
-      return kept[1], kept[2]
-    end,
-    stats = function(s)
-      local key = keptKey(s)
-      local kept = keptStats[key]
-      if kept then return kept end
-      local ok, t = pcall(getStats, s)
-      if not (ok and type(t) == "table") then return nil end
-      keptStats[key] = t
-      return t
-    end,
-    usable = function(s)
-      local key = keptKey(s) .. "@" .. playerLevel()
-      local kept = keptUsable[key]
-      if kept ~= nil then return kept end
-      local u = GC.ForeverUpgrades.TooltipUsable(s)
-      if u ~= nil then keptUsable[key] = u end
-      return u
-    end,
-    -- A weapon's speed, for DpsFactor (TooltipSpeed), by its itemID: the bare "item:<id>" read,
-    -- the worn piece's too. read false: only what is kept, never a tooltip read (Build spends its
-    -- SPEED_READS on true). Kept once the tooltip said it; asked again while it says nothing.
-    speed = function(itemID, read)
-      itemID = tonumber(itemID)
-      if not itemID then return nil end
-      local kept = keptSpeed[itemID]
-      if kept or not read then return kept end
-      local v, loaded = GC.ForeverUpgrades.TooltipSpeed(("item:%d"):format(itemID))
-      if not v and loaded then v = C.REF_SPEED end
-      if v then keptSpeed[itemID] = v end
-      return v
-    end,
-    requestLoad = function(itemID) pcall(item.RequestLoadItemDataByID, itemID) end,
-    money = function()
-      local ok, m = pcall(_G.GetMoney)
-      return ok and tonumber(m) or nil
-    end,
-    -- I1: the client's own answer, when it has the call; Build falls back to Classic's rule
-    -- (rogue always, warrior/hunter from level 20) when this is absent or errors.
-    canDualWield = function()
-      local ok, v = pcall(_G.CanDualWield)
-      if ok and type(v) == "boolean" then return v end
-      return nil
-    end,
-    -- The class's name in the player's language, as the client writes it (TooltipVerdict's words).
-    className = function()
-      local ok, name = pcall(_G.UnitClass, "player")
-      return ok and type(name) == "string" and name or nil
-    end,
-    -- The character's numbers for its DPS model (DpsModel), as Camelot's character sheet reads
-    -- them (PaperDollFrameStats.lua): its attack power and ranged attack power with their buffs,
-    -- its crit chance (GetCritChance is a percent, kept as a fraction), and what ten more points of
-    -- strength (1) or agility (2) give at the character's own, a point's worth (GetCritChanceFromStat
-    -- is a fraction already). nil when any of it does not answer: no model, the weights as before.
-    -- A client without one of the calls has no model; one that has them all but keeps an answer
-    -- secret (or errors) for now gives keptChar, at the level it was read.
-    char = function()
-      local absent = false
-      local function secret(v)
-        local is = _G.issecretvalue
-        if type(is) ~= "function" then return false end
-        local ok, yes = pcall(is, v)
-        return ok and yes == true
-      end
-      local function call(fn, ...)
-        if type(fn) ~= "function" then
-          absent = true
-          return nil
-        end
-        local ok, a, b, c = pcall(fn, ...)
-        if not ok or secret(a) or secret(b) or secret(c) then return nil end
-        return a, b, c
-      end
-      local function total(fn)
-        local base, pos, neg = call(fn, "player")
-        if type(base) ~= "number" then return nil end
-        return base + (tonumber(pos) or 0) + (tonumber(neg) or 0)
-      end
-      local function per(fn, stat)
-        local _, eff = call(_G.UnitStat, "player", stat)
-        if type(eff) ~= "number" then return nil end
-        local now, more = call(fn, stat, eff), call(fn, stat, eff + 10)
-        if type(now) ~= "number" or type(more) ~= "number" then return nil end
-        return (more - now) / 10
-      end
-      local crit = call(_G.GetCritChance)
-      local out = { ap = total(_G.UnitAttackPower), rap = total(_G.UnitRangedAttackPower),
-        crit = type(crit) == "number" and crit / 100 or nil,
-        apPer = { STR = per(_G.GetAttackPowerForStat, 1), AGI = per(_G.GetAttackPowerForStat, 2) },
-        rapPer = { AGI = per(_G.GetRangedAttackPowerForStat, 2) },
-        critPer = { AGI = per(_G.GetCritChanceFromStat, 2) } }
-      if not (out.ap and out.rap and out.crit and out.apPer.STR and out.apPer.AGI and out.rapPer.AGI
-          and out.critPer.AGI) then
-        if absent or not keptChar or keptChar.level ~= playerLevel() then return nil end
-        return keptChar.out
-      end
-      keptChar = { level = playerLevel(), out = out }
-      return out
-    end,
-    -- Forever Leveling BiS's ScoreItem for an item string or a link, by its full link (info): its
-    -- score, and true while the client or the addon still loads the item. nil alone for a piece it
-    -- does not score, and when there is no such call or it errors.
-    score = function(s, offHand)
-      local api = _G.ForeverLevelingBiS_API
-      if type(api) ~= "table" or type(api.ScoreItem) ~= "function" then return nil end
-      if api ~= flbApi then keptFlb, flbApi = {}, api end
-      local key = ("%s|%s|%d"):format(tostring(keptKey(s)), offHand == true and "off" or "main", playerLevel())
-      local kept = keptFlb[key]
-      if kept then return kept end
-      local minLevel, link = d.info(s)
-      if minLevel == nil or type(link) ~= "string" then return nil, true end
-      local ok, v, wait = pcall(api.ScoreItem, link, offHand == true)
-      if not ok then return nil end
-      if wait ~= true and type(v) == "number" and v == v and math.abs(v) ~= math.huge then keptFlb[key] = v end
-      return v, wait == true
-    end,
-  }
-  return d
-end
-
--- Forever Leveling BiS's OnChanged, joined once (its spec, level, weights or worn gear changed):
--- the HERO tab weighs again a moment later while it weighs by it, through the tab's own single
--- repaint (GC.Hero.OnFlbChanged), never inside a build.
-local flbHooked = false
-local function hookFlb()
-  if flbHooked then return end
-  local api = _G.ForeverLevelingBiS_API
-  if type(api) ~= "table" or type(api.OnChanged) ~= "function" then return end
-  flbHooked = pcall(api.OnChanged, function()
-    keptFlb = {}
-    local hero, scan = GC.Hero, GC.ForeverScan
-    if not (hero and hero.OnFlbChanged and scan and scan.Prefs) then return end
-    if GC.ForeverUpgrades.WeightSource(scan.Prefs()) == "flbis" then hero.OnFlbChanged() end
-  end)
-end
-
--- How a rogue uses its main hand (StyleFor), from the weapon it wears there unless it chose.
-local function wornStyle(driver, prefs, class)
-  local mainID = itemIdOf(driver.equipped(16))
-  local mainSub = mainID and select(3, driver.instant(mainID)) or nil
-  return GC.ForeverUpgrades.StyleFor(prefs, class, mainSub)
-end
-
--- skipUsable, threaded straight through to Build: nil/false (every existing caller -- the window's
--- own Show/RefreshIfShown, /gc weights, a direct call) keeps the tooltip check exactly as before.
---
--- r.style: the rogue's style Build was given (StyleFor), from the main hand it wears unless the
--- player chose one; nil for every other class. r.model: the character's DPS model (ModelFor), or nil;
--- its worn main hand's speed read once off the count-only path. Read before a scan is there too:
--- with none, the weights panel still shows and saves the weights in force (review, 14.11).
---
--- r.source: "flbis" when Forever Leveling BiS weighed it (WeightSource; GoldCap's own weights
--- then change nothing), else "goldcap", also for a build it failed (Build's flbFailed), weighed
--- again by GoldCap's. r.flbSpec: its spec while it can weigh, whichever source is in force.
+-- The upgrades for the character looking, Build's answer with what the HERO tab reads besides
+-- (Services/HeroClient_Camelot.lua's Current): r.at, r.weights, r.style, r.model, r.source,
+-- r.flbSpec. skipUsable: Build's, the tooltip pass skipped. nil where HERO does not run.
 function GC.ForeverUpgrades.Current(skipUsable)
-  if not enabled() then return nil end
-  hookFlb()
-  local U = GC.ForeverUpgrades
-  local gear, fold = GC.ForeverScan.Gear()
-  local getStats = statsCall()
-  local class, prefs = classFile(), GC.ForeverScan.Prefs()
-  local driver = getStats and realDriver(getStats) or nil
-  local source, spec = U.WeightSource(prefs)
-  local r
-  if source == "flbis" and gear and driver then
-    -- GoldCap's defaults name the stats each choice lists, never the player's own weights.
-    local weights, style = U.WeightsFor(nil, class), wornStyle(driver, prefs, class)
-    r = U.Build(gear, driver, weights, skipUsable, { style = style, share = U.Share(prefs), flb = true })
-    if r.flbFailed then
-      r, source = nil, "goldcap"
-    else
-      r.at, r.weights, r.style = fold.at, weights, style
-    end
-  end
-  if not r then
-    local model = driver and source ~= "flbis" and U.ModelFor(driver, class, not skipUsable) or nil
-    if not gear then
-      r = { slots = {}, loading = 0, noScan = true, model = model }
-    elseif not driver then
-      r = { slots = {}, loading = 0, noStats = true }
-    else
-      local weights = U.WeightsFor(prefs, class, model)
-      local style = wornStyle(driver, prefs, class)
-      r = U.Build(gear, driver, weights, skipUsable, { style = style, model = model, share = U.Share(prefs) })
-      r.at, r.weights, r.style, r.model = fold.at, weights, style, model
-    end
-  end
-  r.source, r.flbSpec = source, spec
-  return r
+  local client = GC.HeroClient
+  if not (client and client.Current) then return nil end
+  return client.Current(skipUsable)
+end
+
+-- The session's kept client answers, for the dev build's profiler alone (GoldCap/Dev/HeroProf.lua
+-- counts them): info, stats, usable, speed and Forever Leveling BiS's scores. Nothing on retail.
+function GC.ForeverUpgrades._Kept()
+  local client = GC.HeroClient
+  if client and client.Kept then return client.Kept() end
 end
 
 -- A loss on the game's tooltip, in the client's own red (its "Requires Level" line's): the line
@@ -1778,30 +1516,16 @@ end
 -- Second return value: true when Forever Leveling BiS failed it, and the client's own call says
 -- again by GoldCap's weights.
 function GC.ForeverUpgrades.TooltipVerdict(link, driver, weights, opts)
-  local client = driver == nil
-  if client then
-    if not enabled() then return nil end
-    local getStats = statsCall()
-    if not getStats then return nil end
-    driver = realDriver(getStats)
+  if driver == nil then
+    local client = GC.HeroClient
+    if not (client and client.TooltipVerdict) then return nil end
+    return client.TooltipVerdict(link)
   end
   local itemID = itemIdOf(link)
   if not itemID then return nil end
   local equipLoc, classID, subclassID = driver.instant(itemID)
   local groups = { GROUP_OF[equipLoc], SECOND_OF[equipLoc] }
   if not groups[1] then return nil end
-  -- It runs on every item tooltip: the character's weights only once the item is gear.
-  if client then
-    local U, class, prefs = GC.ForeverUpgrades, classFile(), GC.ForeverScan.Prefs()
-    local style = wornStyle(driver, prefs, class)
-    if U.WeightSource(prefs) == "flbis" then
-      local lines, failed = U.TooltipVerdict(link, driver, U.WeightsFor(nil, class), { style = style, flb = true })
-      if not failed then return lines end
-    end
-    local model = U.ModelFor(driver, class, false)
-    weights = U.WeightsFor(prefs, class, model)
-    opts = { style = style, model = model }
-  end
   if type(weights) ~= "table" or next(weights) == nil then return nil end
   local flb = type(opts) == "table" and opts.flb == true and type(driver.score) == "function"
   local level, class = tonumber(driver.level()) or 1, driver.classFile()
@@ -2056,19 +1780,105 @@ function GC.ForeverUpgrades.PrintCount(r, said)
   end
 end
 
--- /gc weights [<TOKEN> <number> ... | reset]
+-- The spec and role HERO weighs for, said in chat: the client's own name for the spec's tree (else
+-- GoldCap's key for it), the role in the player's language, and why.
+local function saySpec(spec)
+  local words = GC.HeroSpec and GC.HeroSpec.ROLE_WORDS or {}
+  local name, role = spec.name or spec.spec, GC.L[words[spec.role] or spec.role]
+  if spec.source == "chosen" or spec.roleChosen then
+    GC.Print(GC.L["Weighing gear for %s, as %s, your choice."]:format(name, role))
+  elseif spec.source == "levelling" then
+    GC.Print(GC.L["Weighing gear for %s, as %s: no talent points spent yet."]:format(name, role))
+  else
+    GC.Print(GC.L["Weighing gear for %s, as %s, from your talents."]:format(name, role))
+  end
+end
+
+-- /gc weights spec [<spec> | auto] and /gc weights role [<role> | auto]: the player's own spec or role
+-- for this character (Core/HeroSpec.lua's override, kept per character: HeroChar), "auto" back to
+-- the talents. A spec by GoldCap's key or the client's name for its tree; a role by its key or its
+-- word in the player's language. With nothing after it, says what HERO weighs for now.
+local function slashSpec(client, prefs, class, verb, arg)
+  local S = GC.HeroSpec
+  local spec = client.Spec and client.Spec() or nil
+  if not (S and spec) then return end
+  if arg ~= "" then
+    -- Kept per character: before the client says who this is, nothing is chosen, only said.
+    local c = GC.ForeverUpgrades.HeroChar(prefs, spec.char, true)
+    if not c then return saySpec(spec) end
+    local auto = arg:lower() == "auto"
+    if verb == "spec" then
+      local key = not auto and S.SpecNamed(class, arg, spec.names) or nil
+      if not auto and not key then
+        local names = {}
+        for i, t in ipairs(S.TREES[class] or {}) do names[#names + 1] = spec.names[i] or t.spec end
+        GC.Print(GC.L["Unknown spec %s. Use one of: %s"]:format(arg, table.concat(names, ", ")))
+        return
+      end
+      c.spec = key
+    else
+      local found = nil
+      for _, r in ipairs(S.RolesOf(class)) do
+        if not auto and (arg:lower() == r or arg:lower() == GC.L[S.ROLE_WORDS[r]]:lower()) then found = r end
+      end
+      if not auto and not found then
+        local words = {}
+        for _, r in ipairs(S.RolesOf(class)) do words[#words + 1] = GC.L[S.ROLE_WORDS[r]] end
+        GC.Print(GC.L["Unknown role %s. Use one of: %s"]:format(arg, table.concat(words, ", ")))
+        return
+      end
+      c.role = found
+    end
+    if client.Request then client.Request(verb) end
+    spec = client.Spec() or spec
+  end
+  saySpec(spec)
+end
+
+-- /gc weights save <name>, use <name>, sets: the class's named sets (SaveSet, UseSet).
+local function saySets(prefs, class)
+  local names = GC.ForeverUpgrades.SetNames(prefs, class)
+  if #names == 0 then
+    GC.Print(GC.L["No saved weights yet. Save these with /gc weights save <name>"])
+  else
+    GC.Print(GC.L["Saved weights: %s"]:format(table.concat(names, ", ")))
+  end
+end
+
+-- /gc weights [<TOKEN> <number> ... | reset | spec [<spec>] | role [<role>] | save <name> | use <name> | sets]
+-- The weights in force are the character's for its spec (WeightsCtx); a number typed, a reset or a
+-- set used changes those alone.
 function GC.ForeverUpgrades.SlashWeights(rest)
+  local client = GC.HeroClient
+  if not (client and client.ClassFile and client.Driver) then return end
   local prefs = GC.ForeverScan and GC.ForeverScan.Prefs and GC.ForeverScan.Prefs()
-  local class = classFile()
+  local class = client.ClassFile()
   if not prefs or not class then return end
   rest = type(rest) == "string" and rest or ""
+  local verb, arg = rest:match("^%s*(%S+)%s*(.-)%s*$")
+  verb = verb and verb:lower() or ""
+  if verb == "spec" or verb == "role" then return slashSpec(client, prefs, class, verb, arg) end
   -- The weights in force, those from the character as the panel shows them (EditWeights).
-  local getStats = statsCall()
-  local model = getStats and GC.ForeverUpgrades.ModelFor(realDriver(getStats), class, false) or nil
-  local weights = GC.ForeverUpgrades.EditWeights(prefs, class, model)
-  if rest:lower() == "reset" then
-    if type(prefs.weights) == "table" then prefs.weights[class] = nil end
-    weights = GC.ForeverUpgrades.EditWeights(prefs, class, model)
+  local w = client.Weigh and client.Weigh() or nil
+  local model, ctx = w and w.model or nil, w and w.ctx or nil
+  local weights = GC.ForeverUpgrades.EditWeights(prefs, class, model, ctx)
+  if verb == "sets" and arg == "" then
+    return saySets(prefs, class)
+  elseif verb == "save" and arg ~= "" then
+    GC.ForeverUpgrades.SaveSet(prefs, class, ctx, arg, weights)
+    GC.Print(GC.L["Saved these weights as %s."]:format(arg))
+    return
+  elseif verb == "use" and arg ~= "" then
+    local used, name = GC.ForeverUpgrades.UseSet(prefs, class, ctx, arg)
+    if not used then
+      GC.Print(GC.L["No saved weights named %s."]:format(arg))
+      return saySets(prefs, class)
+    end
+    GC.Print(GC.L["Using your weights %s."]:format(name))
+    weights = used
+  elseif rest:lower() == "reset" then
+    GC.ForeverUpgrades.SetWeights(prefs, class, ctx, nil)
+    weights = GC.ForeverUpgrades.EditWeights(prefs, class, model, ctx)
   elseif rest ~= "" then
     local new, bad, reason = GC.ForeverUpgrades.ApplyWeights(weights, rest)
     if not new then
@@ -2080,8 +1890,7 @@ function GC.ForeverUpgrades.SlashWeights(rest)
         table.concat(GC.ForeverUpgrades.TOKEN_ORDER, ", ")))
       return
     end
-    prefs.weights = type(prefs.weights) == "table" and prefs.weights or {}
-    prefs.weights[class] = new
+    GC.ForeverUpgrades.SetWeights(prefs, class, ctx, new)
     weights = new
   end
   if next(weights) == nil then
@@ -2089,5 +1898,5 @@ function GC.ForeverUpgrades.SlashWeights(rest)
   else
     GC.Print(GC.L["Stat weights: %s"]:format(GC.ForeverUpgrades.WeightsText(weights)))
   end
-  if GC.Hero and GC.Hero.RefreshIfShown then GC.Hero.RefreshIfShown(true) end
+  if GC.Hero and GC.Hero.RefreshIfShown then GC.Hero.RefreshIfShown(true, "weights") end
 end

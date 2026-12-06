@@ -78,6 +78,8 @@ local function region(kind, parent)
   function r:SetShown(v) s.shown = v and true or false end
   function r:IsShown() return s.shown end
   function r:GetParent() return s.parent end
+  -- ScriptRegion:IsMouseOver: whether the cursor is over it, as a spec sets `mouseOver`.
+  function r:IsMouseOver() return s.mouseOver == true end
   function r:SetParent(p) s.parent = p end
   -- Region:CreateAnimationGroup, down to what an Alpha pulse uses. The group's state is the
   -- engine's, read back with IsPlaying, as the client does.
@@ -342,6 +344,26 @@ function W.CreateFrame(kind, _, parent)
       s.enabled = false
       if s.scripts.OnDisable then s.scripts.OnDisable(f) end
     end
+  end
+  -- GameTooltip (one made from GameTooltipTemplate): its owner and anchor, its lines, and what a
+  -- data accessor filled it with. SetOwner starts it empty, as the client does. The template's
+  -- accessors (SetHyperlink, SetInventoryItem: TooltipDataHandler.lua's AddTooltipDataAccessor)
+  -- clear it and show it with the client's answer; here the answer is the call itself, `item`.
+  if s.kind == "GameTooltip" then
+    s.lines = {}
+    function f:SetOwner(owner, anchor, x, y)
+      s.owner, s.anchor, s.offset, s.lines, s.item = owner, anchor, { x, y }, {}, nil
+    end
+    function f:GetOwner() return s.owner end
+    function f:IsOwned(owner) return s.owner == owner end
+    function f:AddLine(text) s.lines[#s.lines + 1] = text end
+    -- A line with words at both ends, kept as { left, right }.
+    function f:AddDoubleLine(left, right) s.lines[#s.lines + 1] = { left, right } end
+    function f:SetText(text) s.lines = { text } end
+    function f:ClearLines() s.lines = {} end
+    function f:NumLines() return #s.lines end
+    function f:SetHyperlink(link) s.lines, s.item, s.shown = {}, { "hyperlink", link }, true end
+    function f:SetInventoryItem(unit, slot) s.lines, s.item, s.shown = {}, { "inventory", unit, slot }, true end
   end
   return f
 end
