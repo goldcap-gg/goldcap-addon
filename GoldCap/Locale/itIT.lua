@@ -1113,6 +1113,7 @@ GC.Locales.itIT = {
     "molto sotto il mercato, velocità di rivendita sconosciuta. Clicca Compra per acquistare",
   ["No deals in your last scan."] =
     "Nessun affare nella tua ultima scansione.",
+  ["Full scan of the auction house…"] = "Scansione completa della casa d'aste…",
   ["Deals appear as soon as the scan finds them."] =
     "Le occasioni compaiono appena la scansione le trova.",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =

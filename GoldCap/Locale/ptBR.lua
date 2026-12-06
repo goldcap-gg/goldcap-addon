@@ -1110,6 +1110,7 @@ GC.Locales.ptBR = {
     "bem abaixo do mercado, velocidade de revenda desconhecida. Clique em Comprar para comprar",
   ["No deals in your last scan."] =
     "Nenhuma oferta no seu último escaneamento.",
+  ["Full scan of the auction house…"] = "Varredura completa da casa de leilões…",
   ["Deals appear as soon as the scan finds them."] =
     "As ofertas aparecem assim que a varredura as encontrar.",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =

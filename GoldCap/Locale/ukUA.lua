@@ -1093,6 +1093,7 @@ GC.Locales.ukUA = {
     "набагато нижче за ринок, швидкість перепродажу невідома. Натисніть «Купити»",
   ["No deals in your last scan."] =
     "Немає угод в останньому скані.",
+  ["Full scan of the auction house…"] = "Повне сканування аукціону…",
   ["Deals appear as soon as the scan finds them."] =
     "Угоди з’являться, щойно скан їх знайде.",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =

@@ -1039,6 +1039,7 @@ GC.Locales.zhTW = {
     "遠低於市場價，轉售速度未知。按購買",
   ["No deals in your last scan."] =
     "上次掃描沒有交易。",
+  ["Full scan of the auction house…"] = "正在完整掃描拍賣場…",
   ["Deals appear as soon as the scan finds them."] =
     "掃描一找到交易就會顯示。",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =

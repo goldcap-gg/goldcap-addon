@@ -43,9 +43,10 @@ local C = {
   STAGE_SETTLE_SECONDS = 2,
   -- How long after the request the rest of a list handed over in stages is still this scan's: the
   -- first 1024 or 2048 rows come at once, the rest 52 to 64 seconds after the request (owner's
-  -- journal, 2026-11-23). Till then the full scan is on (FullListOn), and the rest does not stamp
-  -- the throttle again.
-  REST_WAIT_SECONDS = 150,
+  -- journal, 2026-11-23), 89 to 178 seconds on a busy evening (2026-12-06: the rest at 178 s was
+  -- taken for a new list, so "Scanning…" went early and the next full scan waited 3 minutes more).
+  -- Till then the full scan is on (FullListOn), and the rest does not stamp the throttle again.
+  REST_WAIT_SECONDS = 300,
   BROWSE_WAIT_SECONDS = 180,       -- a wide pass on a busy auction house, behind the arbiter
   -- A cut replicate read merges into the saved fold (below) only while the saved fold is no
   -- older than this: otherwise every item they share would keep the OLD fold's price forever, as
@@ -1395,7 +1396,17 @@ end
 function GC.ForeverScan.Request(reason)
   local s = scanner(); local r = s and s:Request(reason) or nil; repaint(); return r
 end
-function GC.ForeverScan.OnReplicateUpdate() local s = scanner(); if s then s:OnReplicateUpdate(); repaint() end end
+-- The client fires the dump's event once a stage lands and again for each item whose data loads:
+-- 86 to 92 thousand times in one read of a 380 thousand lot house (owner's journal, 2026-12-06).
+-- The toolbar is repainted only when the event moves the scanner (its state, or whether the full
+-- list is still this scan's); the 0.25 s tick keeps the rest of it fresh.
+function GC.ForeverScan.OnReplicateUpdate()
+  local s = scanner()
+  if not s then return end
+  local state, full = s:State(), s:FullListOn()
+  s:OnReplicateUpdate()
+  if s:State() ~= state or s:FullListOn() ~= full then repaint() end
+end
 -- Every pass between full scans also moves the Deals board's live view (GC.ForeverDeals.OnBrowsePass),
 -- before the scanner takes the pass: a full scan's pass then lands in a new fold, which starts
 -- the view anew. Not at Blackwater: what it lists is not the fold's house.

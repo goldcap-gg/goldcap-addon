@@ -33,6 +33,11 @@
   starting weights of each character. `/gc weights spec` and `/gc weights role` show or change
   what HERO weighs for (a druid's Feral spec can weigh as a tank), and `/gc weights save`, `use`
   and `sets` keep named sets.
+- DEALS in WoW: Forever: while a scan runs and nothing is on the board yet, it says a full scan is
+  under way, with a turning loading ring, so you can tell the scan is working.
+- DEALS in WoW: Forever: on a busy evening, when the auction house takes minutes to hand over the
+  rest of a full scan, GoldCap no longer mistakes it for a new scan, so the next one is not put off,
+  and it reads a big auction house faster.
 
 ## 0.48.0 (2026-12-06)
 

@@ -1113,6 +1113,7 @@ GC.Locales.deDE = {
     "weit unter Marktpreis, Weiterverkaufstempo unbekannt, Kaufen klicken zum Kaufen",
   ["No deals in your last scan."] =
     "Keine Angebote in deinem letzten Scan.",
+  ["Full scan of the auction house…"] = "Vollständiger Scan des Auktionshauses…",
   ["Deals appear as soon as the scan finds them."] =
     "Angebote erscheinen, sobald der Scan sie findet.",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =

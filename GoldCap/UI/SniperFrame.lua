@@ -3093,6 +3093,15 @@ end
 function GC.Sniper._UpdateEmptyState(shownCount)
   local label = frame and frame.emptyText
   if not label then return end
+  -- Under the words while a WoW: Forever scan runs on an empty board (the branch that says so,
+  -- below): the loading ring, so the player sees the scan working, not a stuck window (owner,
+  -- 2026-12-06). Shown or hidden only when that changes: every tick of a scan asks again, and each
+  -- Show would start the ring over.
+  local ring = frame.emptySpinner
+  if ring then
+    local turning = shownCount <= 0 and view == "deals" and isForever() and GC.Sniper.ScanActive() and true or false
+    if ring:IsShown() ~= turning then ring:SetShown(turning) end
+  end
   local board = GC.Sniper._Board()
   -- The paging guard is the commodity scan's: it exists so a board that is mid-refill does not
   -- flash an explanation of its own emptiness. A pass says nothing about the Items board, so it
@@ -3116,7 +3125,9 @@ function GC.Sniper._UpdateEmptyState(shownCount)
     refusedCount, WIN.InlineIcon(frame.verifyBtn, GC.L["HIDDEN %d"]:format(refusedCount))) or nil
   if GC.Sniper.ScanActive() then
     if isForever() then
-      local text = GC.L["Scanning the auction house…"] .. "\n"
+      -- Named a full scan, so a player waiting out a minute or two on an empty board knows what
+      -- runs (owner, 2026-12-06).
+      local text = GC.L["Full scan of the auction house…"] .. "\n"
         .. GC.L["Deals appear as soon as the scan finds them."]
       label:SetText(refusedLine and (refusedLine .. "\n" .. text) or text)
       label:Show()
@@ -3218,6 +3229,7 @@ function GC.Sniper._UpdateEmptyState(shownCount)
   label:SetText(text)
   label:Show()
 end
+
 
 -- One chat print per UI session (not per AH visit -- staleWarnedThisSession only resets on
 -- /reload) the first time the import is found stale on AH open.
@@ -14561,6 +14573,16 @@ local function createFrame()
   emptyText:SetTextColor(Theme.color.fgDim[1], Theme.color.fgDim[2], Theme.color.fgDim[3])
   emptyText:Hide()
   f.emptyText = emptyText
+  -- Under the words while a WoW: Forever scan runs: the client's own loading ring
+  -- (Blizzard_SharedXML's SpinnerTemplate, as Kit/Button's SetBusy turns it). SpinnerMixin plays it
+  -- from OnShow, so it starts hidden. A client without the template keeps the words alone.
+  local okSpin, spinner = pcall(CreateFrame, "Frame", nil, scroll, "SpinnerTemplate")
+  if okSpin and spinner then
+    spinner:SetSize(32, 32)
+    spinner:SetPoint("TOP", emptyText, "BOTTOM", 0, -16)
+    spinner:Hide()
+    f.emptySpinner = spinner
+  end
 
   content = CreateFrame("Frame", nil, scroll)
   content:SetSize(math.max(restoreWidth - WIN.CONTENT_LEFT - WIN.CONTENT_RIGHT_GUTTER, 1), WIN.ROW_HEIGHT) -- refreshRows() stamps the real height; OnSizeChanged below keeps width live
