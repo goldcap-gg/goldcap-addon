@@ -1,5 +1,10 @@
 # GoldCap
 
+## 0.49.0 (unreleased)
+
+- SELL: an auction of yours that ran out and came back by mail is no longer counted twice, listed
+  and in your bags, so its row shows what you paid again instead of "no cost for 1".
+
 ## 0.48.0 (2026-12-06)
 
 - GoldCap is up to date for patch 12.1.7, so it loads without ticking "Load out of date AddOns".
