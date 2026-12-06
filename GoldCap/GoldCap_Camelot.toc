@@ -212,8 +212,4 @@ UI/CraftPanel.lua
 UI/CraftQueueView.lua
 UI/CraftPanel_Camelot.lua
 UI/SettingsFrame.lua
-#@debug@
-# A dev build alone: the packager removes this block, and .pkgmeta leaves GoldCap/Dev out.
-Dev/HeroProf.lua
-#@end-debug@
 Core/Init.lua
