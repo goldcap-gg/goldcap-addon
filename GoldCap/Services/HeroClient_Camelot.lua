@@ -78,6 +78,59 @@ local function playerLevel()
   return ok and tonumber(l) or 1
 end
 
+-- When the character's numbers are read: once per level, talents and gear worn (measureKey), never
+-- again for a buff, a debuff or a crit that moved. They used to be read on every weighing, and a
+-- buff's attack power moved the DPS model, the weights from it and the engine's key, so every slot
+-- was weighed again for a Battle Shout (the lag the owner felt, 06.12). A snapshot is filed under
+-- the key it was read at and handed back while that key stands. The client settles a new level or
+-- a piece put on a moment after its event (Core/Init.lua: PLAYER_LEVEL_UP fires before the level
+-- settles), so the first read under a new key is read once more MEASURE_AGAIN_S later, and then
+-- stands. A buff up at that moment stays in the numbers until the next level, talent or piece.
+local MEASURE_AGAIN_S = 2
+-- The client calls char() reads: a client without one has no DPS model, kept numbers or not.
+local CHAR_CALLS = { "UnitAttackPower", "UnitRangedAttackPower", "GetCritChance", "UnitStat", "GetAttackPowerForStat",
+  "GetRangedAttackPowerForStat", "GetCritChanceFromStat" }
+-- Bumped by the talent events (below): what the talents are is read by the spec's own reads.
+local talentEpoch = 0
+local measured = nil   -- { key, again = GetTime() for the read once more, or nil, out = the read }
+-- Set by the live service (below): a first read under a new key asks for one more weighing once its
+-- second read is due, so the numbers settle while the tab is up with nothing else moving.
+local afterMeasure = nil
+
+local function measureKey()
+  local parts = { playerLevel(), talentEpoch }
+  for slot = 1, 19 do
+    local ok, link = pcall(_G.GetInventoryItemLink, "player", slot)
+    parts[#parts + 1] = ok and type(link) == "string" and (link:match("item:[%-%d:]+") or link) or "-"
+  end
+  return table.concat(parts, "|")
+end
+
+local function clockNow()
+  local getTime = _G.GetTime
+  if type(getTime) ~= "function" then return nil end
+  local ok, t = pcall(getTime)
+  return ok and tonumber(t) or nil
+end
+
+-- A snapshot of read() under the key now: the one kept while its key stands and its second read is
+-- not due, else read() again. A read that does not answer whole is never kept as a snapshot: it is
+-- asked again on the next weighing (read() itself falls back to the last whole numbers).
+local function snapshot(read)
+  local key = measureKey()
+  local t = clockNow()
+  if measured and measured.key == key and not (measured.again and t and t >= measured.again) then
+    return measured.out
+  end
+  local out, whole = read()
+  if whole then
+    local first = not (measured and measured.key == key)
+    measured = { key = key, out = out, again = first and t and t + MEASURE_AGAIN_S or nil }
+    if measured.again and afterMeasure then afterMeasure() end
+  end
+  return out
+end
+
 -- The client, for the engine. Every read guarded: a missing API reads as "not answered", never an
 -- error. One for the session (realDriver): each read looks the client's call up when it runs, so a
 -- call that comes or goes later is read as it is then.
@@ -191,8 +244,16 @@ local function newDriver()
     -- strength (1) or agility (2) give at the character's own, a point's worth (GetCritChanceFromStat
     -- is a fraction already). nil when any of it does not answer: no model, the weights as before.
     -- A client without one of the calls has no model; one that has them all but keeps an answer
-    -- secret (or errors) for now gives keptChar, at the level it was read.
+    -- secret (or errors) for now gives keptChar, at the level it was read. Read once per level,
+    -- talents and gear worn (snapshot above), never for a buff.
     char = function()
+      for _, name in ipairs(CHAR_CALLS) do
+        if type(_G[name]) ~= "function" then return nil end
+      end
+      return snapshot(d.readChar)
+    end,
+    -- The reads themselves, and whether they answered whole.
+    readChar = function()
       local absent = false
       local function secret(v)
         local is = _G.issecretvalue
@@ -229,11 +290,11 @@ local function newDriver()
         critPer = { AGI = per(_G.GetCritChanceFromStat, 2) } }
       if not (out.ap and out.rap and out.crit and out.apPer.STR and out.apPer.AGI and out.rapPer.AGI
           and out.critPer.AGI) then
-        if absent or not keptChar or keptChar.level ~= playerLevel() then return nil end
-        return keptChar.out
+        if absent or not keptChar or keptChar.level ~= playerLevel() then return nil, false end
+        return keptChar.out, false
       end
       keptChar = { level = playerLevel(), out = out }
-      return out
+      return out, true
     end,
     -- Forever Leveling BiS's ScoreItem for an item string or a link, by its full link (info): its
     -- score, and true while the client or the addon still loads the item. nil alone for a piece it
@@ -604,16 +665,36 @@ local function bagLinks()
 end
 
 -- BAG_UPDATE_DELAYED while the tab is up: its gold toward a mount counts the bags, and the engine
--- weighs what they hold again when that changed.
+-- weighs what they hold again when that changed. And always, the talent events (WoW: Forever's
+-- talent frame, Blizzard_ClassTalentsFrame.lua, and the 14.11 talent probe read the trees through
+-- C_Traits; dual specs swap with ACTIVE_TALENT_GROUP_CHANGED) and a level up: the character's
+-- numbers and its spec are read again, and the tab weighs again while it is up.
+local TALENT_EVENTS = { TRAIT_CONFIG_UPDATED = true, PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true,
+  ACTIVE_COMBAT_CONFIG_CHANGED = true }
+function HC.OnCharacterEvent(event)
+  if TALENT_EVENTS[event] then talentEpoch = talentEpoch + 1 end
+  HC.Request(TALENT_EVENTS[event] and "talents" or "level")
+end
+
 local events = nil
 if type(CreateFrame) == "function" then
   events = CreateFrame("Frame")
   events:SetScript("OnEvent", function(_, event)
+    if TALENT_EVENTS[event] or event == "PLAYER_LEVEL_UP" then return HC.OnCharacterEvent(event) end
     if event ~= "BAG_UPDATE_DELAYED" or not shown then return end
     if GC.Hero and GC.Hero.OnBags then GC.Hero.OnBags() end
     if engine and engine:SetBags(bagLinks()) and live then live:Request("bags") end
   end)
+  for event in pairs(TALENT_EVENTS) do pcall(events.RegisterEvent, events, event) end
+  pcall(events.RegisterEvent, events, "PLAYER_LEVEL_UP")
   HC._events = events
+end
+
+-- One more weighing once a first read's second read is due, while the tab is up.
+afterMeasure = function()
+  local timer = _G.C_Timer
+  if not (shown and live and type(timer) == "table" and type(timer.After) == "function") then return end
+  timer.After(MEASURE_AGAIN_S, function() if live then live:Request("measure") end end)
 end
 
 -- The job's answer as it stands: the engine's with what its plan says besides, or the plan's own

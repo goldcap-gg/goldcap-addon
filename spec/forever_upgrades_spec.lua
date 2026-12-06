@@ -2576,13 +2576,53 @@ describe("ForeverUpgrades in the client", function()
     GC.ForeverUpgrades.SlashWeights("reset")
     assert.is_nil(db.forever.weights.ROGUE)
     assert.equal(said, printed[#printed])
-    -- A buff and a debuff count; a client without one of the reads has no model, and the defaults.
+    -- A buff alone moves nothing: the numbers are read again for a level, the talents or a piece put
+    -- on, never for a buff (the lag of 06.12). A piece put on reads them again, the buff and the
+    -- debuff up then with them.
     _G.UnitAttackPower = function() return 126, 30, -10 end
+    assert.near(9, GC.ForeverUpgrades.Current().model.base, 1e-9)
+    _G.GetInventoryItemLink = function(_, slot) if slot == 1 then return "|Hitem:101|h[Cap]|h" end end
     assert.near(146 / 14, GC.ForeverUpgrades.Current().model.base, 1e-9)
+    -- A client without one of the reads has no model, and the defaults.
     _G.GetRangedAttackPowerForStat = nil
     r = GC.ForeverUpgrades.Current()
     assert.is_nil(r.model)
     assert.same(GC.ForeverUpgrades.DEFAULT_WEIGHTS.ROGUE, r.weights)
+  end)
+
+  -- The talent events and a level up read the numbers again; the gold, a buff or the crit moving
+  -- read nothing, so the weights and the engine's key stay and nothing is weighed again.
+  it("reads the character's numbers again for its talents, its level and its gear, never for a buff", function()
+    local reads, level, ap = 0, 20, 126
+    _G.UnitClass = function() return "Rogue", "ROGUE", 4 end
+    _G.UnitLevel = function() return level end
+    _G.GetCritChance = function() reads = reads + 1; return 14 end
+    _G.UnitAttackPower = function() return ap, 0, 0 end
+    _G.UnitRangedAttackPower = function() return 139, 0, 0 end
+    _G.UnitStat = function(_, i) if i == 1 then return 41, 41 elseif i == 2 then return 71, 71 end end
+    _G.GetAttackPowerForStat = function(_, v) return v end
+    _G.GetRangedAttackPowerForStat = function(_, v) return v end
+    _G.GetCritChanceFromStat = function(i, v) return i == 2 and 0.1 + (v - 71) * 0.0015 or 0 end
+    init(16001)
+    local first = GC.ForeverUpgrades.Current()
+    assert.equal(1, reads)
+    ap = 180
+    _G.GetCritChance = function() reads = reads + 1; return 30 end
+    local again = GC.ForeverUpgrades.Current()
+    assert.equal(1, reads, "a buff reads nothing")
+    assert.same(first.model, again.model)
+    assert.same(first.weights, again.weights)
+    GC.HeroClient.OnCharacterEvent("TRAIT_CONFIG_UPDATED")
+    assert.near(180 / 14, GC.ForeverUpgrades.Current().model.base, 1e-9)
+    assert.equal(2, reads, "the talents read again")
+    level = 21
+    GC.ForeverUpgrades.Current()
+    assert.equal(3, reads, "a level reads again")
+    _G.GetInventoryItemLink = function(_, slot) if slot == 5 then return "|Hitem:101|h[Cap]|h" end end
+    GC.ForeverUpgrades.Current()
+    assert.equal(4, reads, "a piece put on reads again")
+    GC.ForeverUpgrades.Current()
+    assert.equal(4, reads)
   end)
 
   -- Every one of these reads is SecretWhenUnitStatsRestricted in Forever: where the client keeps unit
@@ -2603,7 +2643,9 @@ describe("ForeverUpgrades in the client", function()
     init(16001)
     local before = GC.ForeverUpgrades.Current().model
     assert.near(0.145565, before.crit, 1e-9)
-    -- Secret, then an error: the same numbers both times.
+    -- Secret, then an error, as a piece is put on (the numbers are read again): the same numbers
+    -- both times.
+    _G.GetInventoryItemLink = function(_, slot) if slot == 1 then return "|Hitem:101|h[Cap]|h" end end
     _G.GetCritChance = function() return SECRET end
     _G.UnitAttackPower = function() return 200, 0, 0 end
     local m = GC.ForeverUpgrades.Current().model
