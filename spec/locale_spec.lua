@@ -689,11 +689,13 @@ describe("locale layer", function()
       -- A slot's other choices under its row.
       "Done",
       "Your pick",
+      "Level %d",
       "One piece per slot goes on your BUY list. Click the filled one to take %s off.",
       "All of them on your BUY list",
       "One of them on your BUY list for %s",
       "%d of them on your BUY list for %s",
       "Your choice for this slot.",
+      "For later: the set buys only what you can wear at your level.",
       "Another choice for this slot.",
       -- Equip on a bag row.
       "Equip",

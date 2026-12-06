@@ -141,6 +141,17 @@ describe("HeroView", function()
         assert.equal(row[2], V.WhyText({ why = row[1] }))
       end)
     end
+
+    it("carries the level a piece for later asks for, and says the set buys only what is worn now", function()
+      local o = V.ChoiceOffer({ itemID = 1491, itemString = "item:1491", unit = 73498, gain = 11.6, later = 22 }, 100000)
+      assert.equal(22, o.later)
+      assert.is_nil(V.ChoiceOffer({ itemID = 1, itemString = "item:1", unit = 5 }, 100).later)
+      local later = "For later: the set buys only what you can wear at your level."
+      assert.equal(later, V.WhyText({ why = "alt", offer = o }))
+      assert.equal(later, V.WhyText({ why = "over", offer = o }))
+      assert.equal("Your choice for this slot.", V.WhyText({ why = "chosen", offer = o }))
+      assert.equal("Another choice for this slot.", V.WhyText({ why = "alt", offer = { later = nil } }))
+    end)
   end)
 
   describe("the list and the ticks", function()

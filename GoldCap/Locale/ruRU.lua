@@ -2524,10 +2524,12 @@ GC.Locales.ruRU = {
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Готово",
   ["Your pick"] = "Ваш выбор",
+  ["Level %d"] = "Уровень %d",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "В список BUY идёт одна вещь на ячейку. Щёлкните отмеченную, чтобы убрать: %s.",
   ["All of them on your BUY list"] = "Все уже в списке BUY",
   ["One of them on your BUY list for %s"] = "Одно из них в списке BUY за %s",
   ["%d of them on your BUY list for %s"] = "Из них в списке BUY: %d за %s",
   ["Your choice for this slot."] = "Ваш выбор для этого слота.",
+  ["For later: the set buys only what you can wear at your level."] = "На потом: набор берёт только то, что можно надеть на вашем уровне.",
   ["Another choice for this slot."] = "Другой вариант для этого слота.",
 }

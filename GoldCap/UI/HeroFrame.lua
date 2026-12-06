@@ -554,6 +554,9 @@ local function newCard()
   c.nameSmall = Theme.Semibold(f, 14)
   c.sub = Theme.Label(f, 12)
   setColor(c.sub, Theme.color.fgDim)
+  -- The level a piece for later asks for, in the game's words and red, as its own tooltip says it.
+  c.req = Theme.Label(f, 12)
+  setColor(c.req, Theme.color.red)
   local hr = Theme.color.border
   c.rules = {}
   for i = 1, 3 do
@@ -680,7 +683,18 @@ local function paintCard(c, row)
   else
     c.sub:Hide()
   end
-  local y = P + math.max(HD.CARD_ICON, nh + (sh > 0 and 2 + sh or 0)) + HD.CARD_GAP
+  local reqH = 0
+  local later = row.kind ~= "bag" and tonumber(o.later) or nil
+  if later then
+    local words = type(_G.ITEM_MIN_LEVEL) == "string" and _G.ITEM_MIN_LEVEL or GC.L["Level %d"]
+    put(c.req, words:format(later))
+    reqH = wrapTo(c.req, nw)
+    place(c.req, "req", nx, P + nh + 2 + (sh > 0 and sh + 2 or 0), nw, reqH)
+  else
+    c.req:Hide()
+  end
+  local textH = nh + (sh > 0 and 2 + sh or 0) + (reqH > 0 and 2 + reqH or 0)
+  local y = P + math.max(HD.CARD_ICON, textH) + HD.CARD_GAP
 
   -- The figure, and the price with its chip.
   local function rule(i)
@@ -1969,9 +1983,11 @@ local function newRow(parent)
   row.headWord:SetJustifyH("LEFT")
   row.headWash = Theme.Solid(row, "BACKGROUND", GC.Kit.Tokens.ink(0.035))
   row.headWash:SetAllPoints()
-  -- Tags after the name: GoldCap's pick in a group, the player's own piece on a shut row.
+  -- Tags after the name: GoldCap's pick in a group, the player's own piece on a shut row, the
+  -- level a piece for later asks for.
   row.best = Theme.Chip(row)
   row.yours = Theme.Chip(row)
+  row.level = Theme.Chip(row)
   -- The group's foot: how the radios work, and Done.
   row.hint = Theme.Label(row, 11)
   setColor(row.hint, Theme.color.fgDim)
@@ -2114,7 +2130,8 @@ local function paintRow(row, data)
   row.tipLink = nil
   row.headWash:SetShown(kind == "head")
   for _, part in ipairs({ row.box, row.radio, row.bag, row.caret, row.wear, row.headWord, row.star, row.arrow, row.name,
-    row.diffs, row.gain, row.price, row.over, row.equip, row.best, row.yours, row.hint, row.done, row.opener }) do
+    row.diffs, row.gain, row.price, row.over, row.equip, row.best, row.yours, row.level, row.hint, row.done,
+    row.opener }) do
     part:Hide()
   end
   KP.HideIcon(row.worn)
@@ -2216,6 +2233,7 @@ local function paintRow(row, data)
     if data.over then put(row.over, GC.Util.Upper(GC.L["Over budget"])) end
     if option and data.star then tag(row.best, GC.L["Best set"], Theme.color.goldHi) end
     if data.yours then tag(row.yours, GC.L["Your pick"], Theme.color.fgMuted) end
+    if tonumber(o.later) then tag(row.level, GC.L["Level %d"]:format(o.later), Theme.color.red) end
   end
 end
 
@@ -2273,9 +2291,15 @@ local function layoutRow(row, cols)
   local textX = cols.mainX + HD.WORN_ICON + HD.PIECE_GAP + HD.ARROW + HD.PIECE_GAP + HD.NEW_ICON + HD.PIECE_GAP
   local textW = math.max(1, cols.mainX + cols.mainW - textX)
   local starW = row.star:IsShown() and HD.STAR_W + HD.STAR_GAP or 0
-  -- A tag stands after the name on its first line: the name wraps short of it, never under it.
-  local chip = row.best:IsShown() and row.best or (row.yours:IsShown() and row.yours or nil)
-  local chipW = chip and (chip:GetWidth() or 0) + HD.STAR_GAP or 0
+  -- Tags stand after the name on its first line, side by side: the name wraps short of them, never
+  -- under them.
+  local chips, chipW = {}, 0
+  for _, chip in ipairs({ row.best, row.yours, row.level }) do
+    if chip:IsShown() then
+      chips[#chips + 1] = chip
+      chipW = chipW + (chip:GetWidth() or 0) + HD.STAR_GAP
+    end
+  end
   local room = math.max(1, textW - starW - chipW)
   local nameH = wrapTo(row.name, room)
   local nameW = math.min(room, widthOf(row.name))
@@ -2317,10 +2341,12 @@ local function layoutRow(row, cols)
     at(row.star, row, textX, ty + math.floor((lineH - HD.STAR_H) / 2))
   end
   at(row.name, row, textX + starW, ty)
-  if chip then
+  local cx = textX + starW + nameW
+  for _, chip in ipairs(chips) do
     local lineH = row.name.GetLineHeight and row.name:GetLineHeight() or nameH
     local ch = chip:GetHeight() or 20
-    at(chip, row, textX + starW + nameW + HD.STAR_GAP, ty + math.floor((lineH - ch) / 2))
+    at(chip, row, cx + HD.STAR_GAP, ty + math.floor((lineH - ch) / 2))
+    cx = cx + HD.STAR_GAP + (chip:GetWidth() or 0)
   end
   if diffsH > 0 then at(row.diffs, row, textX, ty + nameH + 1) end
   local gainW = hug(row.gain)

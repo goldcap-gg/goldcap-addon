@@ -131,6 +131,11 @@ function V.WhyText(row)
   local why = type(row) == "table" and row.why or nil
   if why == "bag" then return GC.L["Already yours: equip it, it costs nothing."] end
   if why == "set" then return GC.L["In the best set for your gold."] end
+  -- A piece for a level ahead, however strong: why GoldCap's set left it out (owner, 06.12).
+  local o = type(row) == "table" and type(row.offer) == "table" and row.offer or nil
+  if why ~= "chosen" and o and tonumber(o.later) then
+    return GC.L["For later: the set buys only what you can wear at your level."]
+  end
   if why == "over" then return GC.L["Costs more than your budget."] end
   if why == "chosen" then return GC.L["Your choice for this slot."] end
   if why == "alt" then return GC.L["Another choice for this slot."] end
@@ -164,12 +169,13 @@ end
 
 -- A candidate of the engine's answer (Core/HeroEngine.lua's publish: the lot's price as `unit`) as
 -- an offer the window draws (the lot's price as `price`), and why it is there: in the set, over
--- the budget, or another choice.
+-- the budget, or another choice. `later`: the level it asks for, when that is above the
+-- character's (a piece a level or two ahead; the set never takes one).
 function V.ChoiceOffer(c, budget)
   if type(c) ~= "table" or not c.itemString then return nil end
   local price = tonumber(c.unit) or 0
   return { itemID = c.itemID, itemString = c.itemString, link = c.link, version = c.version, price = price,
-    twoHand = c.twoHand, gain = c.gain, diffs = c.diffs, dps = c.dps,
+    twoHand = c.twoHand, gain = c.gain, diffs = c.diffs, dps = c.dps, later = tonumber(c.later),
     why = c.inSet and "set" or (budget ~= nil and price > budget) and "over" or "alt" }
 end
 

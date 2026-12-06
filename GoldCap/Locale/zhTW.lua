@@ -2339,10 +2339,12 @@ GC.Locales.zhTW = {
   -- HERO: a slot's other choices under its row.
   ["Done"] = "完成",
   ["Your pick"] = "你的選擇",
+  ["Level %d"] = "%d級",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "每個部位只有一件進入 BUY 清單。點擊已選中的一項即可移除%s。",
   ["All of them on your BUY list"] = "全部已在 BUY 清單中",
   ["One of them on your BUY list for %s"] = "其中 1 件已在 BUY 清單中，共 %s",
   ["%d of them on your BUY list for %s"] = "其中 %d 件已在 BUY 清單中，共 %s",
   ["Your choice for this slot."] = "你為這個部位選的裝備。",
+  ["For later: the set buys only what you can wear at your level."] = "以後再用：套裝只買你目前等級能穿的裝備。",
   ["Another choice for this slot."] = "這個部位的另一個選擇。",
 }

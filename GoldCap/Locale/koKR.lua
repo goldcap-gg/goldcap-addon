@@ -2380,10 +2380,12 @@ GC.Locales.koKR = {
   -- HERO: a slot's other choices under its row.
   ["Done"] = "완료",
   ["Your pick"] = "내 선택",
+  ["Level %d"] = "%d레벨",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "부위마다 한 개만 BUY 목록에 들어갑니다. 채워진 항목을 클릭하면 %s 부위를 뺍니다.",
   ["All of them on your BUY list"] = "모두 BUY 목록에 있음",
   ["One of them on your BUY list for %s"] = "그중 1개는 BUY 목록에 있음, %s",
   ["%d of them on your BUY list for %s"] = "그중 %d개는 BUY 목록에 있음, %s",
   ["Your choice for this slot."] = "이 슬롯에 고른 장비입니다.",
+  ["For later: the set buys only what you can wear at your level."] = "나중을 위한 장비: 세트는 지금 레벨에서 착용할 수 있는 것만 삽니다.",
   ["Another choice for this slot."] = "이 슬롯의 다른 선택지입니다.",
 }

@@ -2528,10 +2528,12 @@ GC.Locales.ukUA = {
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Готово",
   ["Your pick"] = "Ваш вибір",
+  ["Level %d"] = "Рівень %d",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "До списку BUY іде одна річ на комірку. Клацніть позначену, щоб прибрати: %s.",
   ["All of them on your BUY list"] = "Усі вже у списку BUY",
   ["One of them on your BUY list for %s"] = "Одне з них у списку BUY за %s",
   ["%d of them on your BUY list for %s"] = "З них у списку BUY: %d за %s",
   ["Your choice for this slot."] = "Ваш вибір для цього слота.",
+  ["For later: the set buys only what you can wear at your level."] = "На потім: набір бере лише те, що можна вдягнути на вашому рівні.",
   ["Another choice for this slot."] = "Інший варіант для цього слота.",
 }

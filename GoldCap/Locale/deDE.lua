@@ -2463,10 +2463,12 @@ GC.Locales.deDE = {
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Fertig",
   ["Your pick"] = "Deine Wahl",
+  ["Level %d"] = "Stufe %d",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "Ein Teil pro Platz kommt auf deine BUY-Liste. Klick das gefüllte, um %s herunterzunehmen.",
   ["All of them on your BUY list"] = "Alle auf deiner BUY-Liste",
   ["One of them on your BUY list for %s"] = "Davon eine auf deiner BUY-Liste für %s",
   ["%d of them on your BUY list for %s"] = "Davon %d auf deiner BUY-Liste für %s",
   ["Your choice for this slot."] = "Deine Wahl für diesen Platz.",
+  ["For later: the set buys only what you can wear at your level."] = "Für später: Das Set kauft nur, was du auf deiner Stufe tragen kannst.",
   ["Another choice for this slot."] = "Eine andere Wahl für diesen Platz.",
 }

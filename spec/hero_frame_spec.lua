@@ -1667,6 +1667,44 @@ describe("HERO tab", function()
       assert.same({ "Webwing Cloak [x] *" }, { shownRows()[2] })
     end)
 
+    it("tags a piece for a level ahead with that level, says in its card what the game asks and why the set left it out", function()
+      local was = _G.ITEM_MIN_LEVEL
+      finally(function() _G.ITEM_MIN_LEVEL = was end)
+      _G.ITEM_MIN_LEVEL = "Requires Level %d"
+      withChoices(3)
+      result.slots[1].alts[1].later = 22                          -- Cloak 1, at level 22 (owner, 06.12)
+      H.Show()
+      click(rowOf("Webwing Cloak"))
+      local ahead = rowNamed("Cloak 1")
+      assert.is_true(shown(ahead.level))
+      assert.equal("Level 22", textOf(ahead.level.text))
+      assert.same(rgb(GC.Theme.color.red), rgb(W.state(ahead.level.text).color))
+      assert.is_false(shown(rowNamed("Cloak 2").level))
+      assert.is_false(shown(rowNamed("Webwing Cloak").level))
+      -- Its card: the game's own words in red, under the name; why the set left it out.
+      W.state(ahead).scripts.OnEnter(ahead)
+      local c = H._view.card
+      assert.equal("Requires Level 22", textOf(c.req))
+      assert.same(rgb(GC.Theme.color.red), colourOf(c.req))
+      assert.is_true(c.rects.req.y > c.rects.name.y)
+      assert.is_true(c.rects.big.y > c.rects.req.y + c.rects.req.h)
+      assert.equal("For later: the set buys only what you can wear at your level.", textOf(c.why))
+      W.state(ahead).scripts.OnLeave(ahead)
+      local two = rowNamed("Cloak 2")
+      W.state(two).scripts.OnEnter(two)
+      assert.is_false(shown(H._view.card.req))
+      W.state(two).scripts.OnLeave(two)
+      -- Chosen: the shut row says it is the player's and of level 22, side by side after the name.
+      press(ahead.radio)
+      click(rowKind("head"))
+      local row = rowOf("Cloak 1")
+      assert.is_true(shown(row.yours))
+      assert.is_true(shown(row.level))
+      local function x(f) return W.state(f).points[1][4] end
+      assert.is_true(x(row.name) + row.name:GetStringWidth() <= x(row.yours))
+      assert.is_true(x(row.yours) + row.yours:GetWidth() <= x(row.level))
+    end)
+
     it("brings an opened group into sight whole, or its head to the top, and leaves the scroll to the player after", function()
       -- The second finger, the list's last row: `n` other rings beside its band.
       local function rings(n)
