@@ -2271,4 +2271,76 @@ GC.Locales.zhTW = {
   ["this one is the cheapest"] = "這件最便宜",
   ["%s listed across all versions"] = "所有版本共 %s 件",
   ["requires %d"] = "需要等級 %d",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "每小時金幣按商人價格計算金錢和物品。",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "每小時金幣按拍賣場扣除手續費後的價格計算金錢和物品。",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "每小時金幣按商人和拍賣場中較高的價格計算金錢和每件物品。",
+  ["Farming now: %s, %s an hour."] =
+    "正在刷：%s，每小時 %s。",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "正在刷：%s。刷滿 5 分鐘後顯示每小時金幣。",
+  ["Last farm: %s, %s an hour."] =
+    "上次刷：%s，每小時 %s。",
+  ["Last farm: %s, too short for gold an hour."] =
+    "上次刷：%s，時間太短，無法算出每小時金幣。",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "金錢 %s。物品：商人 %s，拍賣場扣除手續費後 %s。",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "%d 件物品還沒有拍賣場價格：請掃描拍賣場。",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "最佳拾取：%s。",
+  ["Where: %s."] =
+    "地點：%s。",
+  ["Type /gc farm reset to start a new session."] =
+    "輸入 /gc farm reset 開始新的紀錄。",
+  ["The next loot starts a new farm session."] =
+    "下一次拾取將開始新的刷金紀錄。",
+  ["No farm session yet: your next loot starts one."] =
+    "還沒有刷金紀錄：你的下一次拾取會開始一次。",
+  ["LOOT"] =
+    "拾取",
+  ["On the AH after its cut"] =
+    "拍賣場扣除手續費後",
+  ["FARMING NOW"] =
+    "正在刷",
+  ["LAST FARM"] =
+    "上次刷",
+  ["%s an hour"] =
+    "每小時 %s",
+  ["%s in %s"] =
+    "%s，用時 %s",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "目前 %s：5 分鐘後顯示每小時金幣",
+  ["Time farmed"] =
+    "刷金時間",
+  ["Coin"] =
+    "金錢",
+  ["Items at a vendor"] =
+    "物品（商人價）",
+  ["Items on the AH after its cut"] =
+    "物品（拍賣場扣除手續費後）",
+  ["Gold an hour"] =
+    "每小時金幣",
+  ["Card for valuable loot"] =
+    "貴重拾取卡片",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "拾取到扣除拍賣場手續費後至少值下方金額的物品，或稀有及以上品質的物品時，顯示一張小卡片，並播放你的交易提示音。點擊即可關閉。",
+  ["Card for one item worth"] =
+    "單件價值達到多少顯示卡片",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "顯示卡片所需的單件最低價值，按商人或扣除手續費後的拍賣場價格計算。可輸入 50s 或 1g。",
+  ["Gold an hour counts items at"] =
+    "每小時金幣的物品計價",
+  ["BEST"] =
+    "最佳",
+  ["AH"] =
+    "拍賣場",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "每件物品按商人和扣除手續費後的拍賣場中較高的價格、按商人價格，或按扣除手續費後的拍賣場價格計算。金錢始終計入。",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "你的刷金：每小時金幣、金錢和拾取，或用 reset 重新開始",
 }

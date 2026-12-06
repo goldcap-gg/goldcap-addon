@@ -1401,6 +1401,7 @@ function GC.PrintHelp()
     { "bags", GC.L["what your bags fetch at a vendor and on the auction house"] },
     { "mount", GC.L["gold for your mount: set the cost, like /gc mount 100g, or clear, share"] },
     { "loot", GC.L["count what you loot: on, off or clear"] },
+    { "farm", GC.L["your farming: gold an hour, coin and loot, or reset to start anew"] },
     { "disenchant", GC.L["disenchant your gear one press at a time"] },
     { "route", GC.L["what to put in and take out of the Warband Bank"] },
     { "sales", GC.L["your recent auction house sales"] },

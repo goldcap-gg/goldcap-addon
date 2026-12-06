@@ -91,6 +91,14 @@ describe("ForeverLoot record", function()
     assert.equal(2, s.gen)
     assert.equal("1.60.2.71000", s.build)
     assert.equal(170, s.prev.to)
+    -- The generation before keeps the build and region it was recorded under, for the Companion.
+    assert.equal("1.60.1.70009", s.prev.build)
+    assert.equal(90, s.prev.region)
+    L.Ensure(s, { build = "1.60.2.71000", region = 110, now = 180 })
+    assert.equal(2, s.gen)                                   -- nothing recorded since: not rotated
+    s.rows["c:2:2"], s.n = "1,0,1,1,0;", 1
+    L.Ensure(s, { build = "1.60.2.71000", region = 111, now = 190 })
+    assert.same({ 3, "1.60.2.71000", 110 }, { s.gen, s.prev.build, s.prev.region })
   end)
 
   it("encodes what it decodes", function()
@@ -140,6 +148,21 @@ describe("ForeverLoot in the client", function()
   end)
 
   after_each(function() for _, k in ipairs(KEYS) do _G[k] = saved[k] end end)
+
+  it("reads each slot's own fields for the farm session, the coin summed over its sources", function()
+    _G.GetLootSlotInfo = function(i) return "icon" .. i, "name", 3, nil, 2, i == 2, false end
+    local w = GC.ForeverLoot.ReadWindow()
+    assert.equal(2, #w.slots)
+    assert.same({ "money", 1, 35 }, { w.slots[1].kind, w.slots[1].slot, w.slots[1].copper })
+    local item = w.slots[2]
+    assert.same({ "item", 2, 2589, "|Hitem:2589::|h[Linen Cloth]|h", "icon2", 3, 2, true, false },
+      { item.kind, item.slot, item.itemID, item.link, item.texture, item.quantity, item.quality, item.locked, item.quest })
+    _G.issecretvalue = function(v) return v == "|Hitem:2589::|h[Linen Cloth]|h" end
+    w = GC.ForeverLoot.ReadWindow()
+    _G.issecretvalue = nil
+    assert.is_nil(w.slots[2].link)                           -- a secret link is no link, never an error
+    assert.is_nil(w.slots[2].itemID)
+  end)
 
   it("records a looted corpse once, with its zone and the player's level", function()
     init(16001)

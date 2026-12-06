@@ -8,6 +8,7 @@ GC.ForeverValue = GC.ForeverValue or {}
 -- What the player keeps of an auction house sale: the 5% cut, the same factor Core/DealMath.lua
 -- and Core/Trigger.lua apply.
 local KEEP = 0.95
+GC.ForeverValue.KEEP = KEEP
 
 -- The client forgets. On WoW: Forever (owner's client, 2026-11-10, a probe of 56 board builds from
 -- one unchanged scan) C_Item.GetItemInfo answered for an item at one build and not at the next,
@@ -227,6 +228,17 @@ end
 -- client does not have reports no slots).
 GC.ForeverValue.BAGS = { 0, 1, 2, 3, 4, 5 }
 
+-- What `units` of an item fetch: at a vendor (`vendorUnit` a unit, nil or 0 when no merchant buys
+-- it) and on the auction house after its cut (`mv`, its AH value, a unit). A `bound` stack only a
+-- vendor takes. Answers the vendor's total (0 for none) and the auction house's, nil when it has
+-- no price for the item or the stack is bound. The bags' totals below and the farm session
+-- (Core/ForeverFarm.lua) price a stack through here alone.
+function GC.ForeverValue.StackValue(units, vendorUnit, mv, bound)
+  local vendorTotal = (type(vendorUnit) == "number" and vendorUnit > 0) and vendorUnit * units or 0
+  if bound or type(mv) ~= "number" or mv <= 0 then return vendorTotal, nil end
+  return vendorTotal, math.floor(mv * KEEP) * units
+end
+
 -- vendor/ah/priced/unpriced: /gc bags and the scan's chat line. best: each stack at the better of
 -- a vendor and the AH after its cut -- Road to 40's "bags" (Core/ForeverRoad.lua); a soulbound
 -- stack counts at a vendor only. gain/gainItems: what the AH adds over a vendor, where both pay.
@@ -239,20 +251,19 @@ function GC.ForeverValue.BagTotals(driver, valueFor, vendorFor)
       local id, n = info and info.itemID, info and info.stackCount
       if type(id) == "number" and type(n) == "number" and n > 0 then
         local vendor = not info.hasNoValue and vendorFor(id) or nil
-        local vendorTotal = (type(vendor) == "number" and vendor > 0) and vendor * n or 0
+        local value = not info.isBound and valueFor(id) or nil
+        local vendorTotal, ahTotal = GC.ForeverValue.StackValue(n, vendor,
+          type(value) == "table" and value.mv or nil, info.isBound)
         t.vendor = t.vendor + vendorTotal
-        local ahTotal = 0
         if not info.isBound then
-          local value = valueFor(id)
-          local mv = type(value) == "table" and value.mv or nil
-          if type(mv) == "number" and mv > 0 then
-            ahTotal = math.floor(mv * KEEP) * n
+          if ahTotal then
             t.ah = t.ah + ahTotal
             t.priced = t.priced + 1
           else
             t.unpriced = t.unpriced + 1
           end
         end
+        ahTotal = ahTotal or 0
         t.best = t.best + math.max(vendorTotal, ahTotal)
         if vendorTotal > 0 and ahTotal > vendorTotal then
           t.gain = t.gain + (ahTotal - vendorTotal)

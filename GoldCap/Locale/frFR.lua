@@ -2396,4 +2396,76 @@ GC.Locales.frFR = {
   ["this one is the cheapest"] = "celui-ci est le moins cher",
   ["%s listed across all versions"] = "%s toutes versions confondues",
   ["requires %d"] = "niveau %d requis",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "L'or par heure compte les pièces et les objets au prix du marchand.",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "L'or par heure compte les pièces et les objets à l'HV après sa commission.",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "L'or par heure compte les pièces et chaque objet au meilleur prix entre marchand et HV.",
+  ["Farming now: %s, %s an hour."] =
+    "Farm en cours : %s, %s par heure.",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "Farm en cours : %s. L'or par heure s'affiche après 5 minutes de farm.",
+  ["Last farm: %s, %s an hour."] =
+    "Dernier farm : %s, %s par heure.",
+  ["Last farm: %s, too short for gold an hour."] =
+    "Dernier farm : %s, trop court pour l'or par heure.",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "Pièces %s. Objets : %s chez le marchand, %s à l'HV après sa commission.",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "%d objets n'ont pas encore de prix à l'HV : scanne l'hôtel des ventes.",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "Meilleur butin : %s.",
+  ["Where: %s."] =
+    "Où : %s.",
+  ["Type /gc farm reset to start a new session."] =
+    "Tape /gc farm reset pour commencer une nouvelle session.",
+  ["The next loot starts a new farm session."] =
+    "Le prochain butin commence une nouvelle session de farm.",
+  ["No farm session yet: your next loot starts one."] =
+    "Pas encore de session de farm : ton prochain butin en commence une.",
+  ["LOOT"] =
+    "BUTIN",
+  ["On the AH after its cut"] =
+    "À l'HV après sa commission",
+  ["FARMING NOW"] =
+    "FARM EN COURS",
+  ["LAST FARM"] =
+    "DERNIER FARM",
+  ["%s an hour"] =
+    "%s par heure",
+  ["%s in %s"] =
+    "%s en %s",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "%s pour l'instant : l'or par heure après 5 minutes",
+  ["Time farmed"] =
+    "Temps de farm",
+  ["Coin"] =
+    "Pièces",
+  ["Items at a vendor"] =
+    "Objets chez le marchand",
+  ["Items on the AH after its cut"] =
+    "Objets à l'HV après sa commission",
+  ["Gold an hour"] =
+    "Or par heure",
+  ["Card for valuable loot"] =
+    "Carte pour un butin de valeur",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "Une petite carte quand tu ramasses un objet qui vaut au moins le montant ci-dessous après la commission de l'HV, ou de qualité rare ou mieux. Elle joue ton son d'affaire. Clique dessus pour la fermer.",
+  ["Card for one item worth"] =
+    "Carte dès qu'un objet vaut",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "Le minimum qu'une unité doit rapporter, chez le marchand ou à l'HV après sa commission, pour une carte. Tape-le comme 50s ou 1g.",
+  ["Gold an hour counts items at"] =
+    "L'or par heure compte les objets",
+  ["BEST"] =
+    "MEILLEUR",
+  ["AH"] =
+    "HV",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "Chaque objet au meilleur prix entre marchand et HV après sa commission, au prix du marchand, ou à l'HV après sa commission. Les pièces comptent toujours.",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "ton farm : or par heure, pièces et butin, ou reset pour recommencer",
 }

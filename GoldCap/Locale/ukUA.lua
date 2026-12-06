@@ -2459,4 +2459,76 @@ GC.Locales.ukUA = {
   ["this one is the cheapest"] = "цей найдешевший",
   ["%s listed across all versions"] = "%s в усіх версіях",
   ["requires %d"] = "потрібен рівень %d",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "Золото за годину рахує монети й предмети за ціною торговця.",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "Золото за годину рахує монети й предмети за ціною аукціону після комісії.",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "Золото за годину рахує монети й кожен предмет за кращою ціною з торговця та аукціону.",
+  ["Farming now: %s, %s an hour."] =
+    "Фарм триває: %s, %s за годину.",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "Фарм триває: %s. Золото за годину з'явиться після 5 хвилин фарму.",
+  ["Last farm: %s, %s an hour."] =
+    "Останній фарм: %s, %s за годину.",
+  ["Last farm: %s, too short for gold an hour."] =
+    "Останній фарм: %s, надто коротко для золота за годину.",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "Монети %s. Предмети: %s у торговця, %s на аукціоні після комісії.",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "Предметів без ціни аукціону: %d. Проскануйте аукціон.",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "Найкраща здобич: %s.",
+  ["Where: %s."] =
+    "Де: %s.",
+  ["Type /gc farm reset to start a new session."] =
+    "Введіть /gc farm reset, щоб почати нову сесію.",
+  ["The next loot starts a new farm session."] =
+    "Наступна здобич почне нову сесію фарму.",
+  ["No farm session yet: your next loot starts one."] =
+    "Сесії фарму ще немає: її почне ваша наступна здобич.",
+  ["LOOT"] =
+    "ЗДОБИЧ",
+  ["On the AH after its cut"] =
+    "На аукціоні після комісії",
+  ["FARMING NOW"] =
+    "ФАРМ ТРИВАЄ",
+  ["LAST FARM"] =
+    "ОСТАННІЙ ФАРМ",
+  ["%s an hour"] =
+    "%s за годину",
+  ["%s in %s"] =
+    "%s за %s",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "%s поки що: золото за годину після 5 хвилин",
+  ["Time farmed"] =
+    "Час фарму",
+  ["Coin"] =
+    "Монети",
+  ["Items at a vendor"] =
+    "Предмети у торговця",
+  ["Items on the AH after its cut"] =
+    "Предмети на аукціоні після комісії",
+  ["Gold an hour"] =
+    "Золото за годину",
+  ["Card for valuable loot"] =
+    "Картка цінної здобичі",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "Маленька картка, коли ви підбираєте предмет, що вартий щонайменше суми нижче після комісії аукціону, або рідкісної якості й вище. Грає ваш звук угоди. Клацніть, щоб закрити.",
+  ["Card for one item worth"] =
+    "Картка від ціни за штуку",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "Скільки щонайменше має коштувати одна штука у торговця або на аукціоні після комісії, щоб показати картку. Вводьте як 50s або 1g.",
+  ["Gold an hour counts items at"] =
+    "Золото за годину рахує предмети",
+  ["BEST"] =
+    "НАЙКРАЩЕ",
+  ["AH"] =
+    "АУКЦІОН",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "Кожен предмет за кращою ціною з торговця та аукціону після комісії, за ціною торговця або за ціною аукціону після комісії. Монети рахуються завжди.",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "ваш фарм: золото за годину, монети й здобич, або reset, щоб почати знову",
 }

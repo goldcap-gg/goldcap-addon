@@ -1,0 +1,220 @@
+local _, GC = ...
+
+-- WoW: Forever only (GoldCap_Camelot.toc): reads the client for the farm session
+-- (Core/ForeverFarm.lua) and the loot card (UI/LootCard_Camelot.lua), on an event frame of its
+-- own, so retail registers nothing new. Every read is guarded; no protected call.
+--
+-- What reached the bags, not what dropped: the window is read at LOOT_READY (and LOOT_OPENED fills
+-- in a slot that read missed), and a slot is credited once, at its LOOT_SLOT_CLEARED: coin from the
+-- coin slot's sources, an item with the quantity the window showed. A locked slot (someone else's,
+-- or a roll) and a quest item are not credited. The read is kept until the next window opens, in
+-- case a clear arrives after LOOT_CLOSED; a clear no read held counts in the session's `miss`.
+-- Blizzard's own loot window (forever branch, Blizzard_UIPanels_Game/Mainline/LootFrame.lua) reads
+-- the same calls and hides a slot on the same event. The client's order of these events and
+-- whether a group's split coin reads as the whole is not measured yet: the in-game check asks.
+--
+-- The clock: each loot, and a look every POLL_SECONDS whether the player moves (IsPlayerMoving),
+-- fights (UnitAffectingCombat) or casts (UnitCastingInfo, UnitChannelInfo). Standing still for
+-- more than three minutes is time away.
+GC.FarmClient = GC.FarmClient or {}
+local FC = GC.FarmClient
+local Farm = GC.ForeverFarm
+local ask = GC.Util.Ask
+
+local function plain(v)
+  local secret = _G.issecretvalue
+  if v == nil or type(secret) ~= "function" then return v end
+  local ok, yes = pcall(secret, v)
+  if ok and not yes then return v end
+  return nil
+end
+
+local function settings() return GC.db and GC.db.settings and GC.db.settings.sniper or nil end
+
+-- The character's farm record; nil away from WoW: Forever or before the client names the character.
+function FC.Record()
+  local p = GC.ForeverScan and GC.ForeverScan.Prefs and GC.ForeverScan.Prefs() or nil
+  if not p then return nil end
+  return Farm.Record(p, plain(ask(_G.UnitGUID, "player")))
+end
+
+-- An item's vendor price and AH value a unit, as the tooltip reads them.
+function FC.Price(itemID)
+  local vendor = GC.ForeverValue and GC.ForeverValue.VendorUnit(itemID) or nil
+  local value = GC.Data and GC.Data.GetItemValue and GC.Data.GetItemValue(itemID) or nil
+  return vendor, type(value) == "table" and value.mv or nil
+end
+
+-- The zone the player stands in: the uiMapID, a cave's or a building's (Enum.UIMapType Micro 5)
+-- the zone around it.
+function FC.Zone()
+  local map = _G.C_Map
+  if type(map) ~= "table" then return nil end
+  local id = tonumber(plain(ask(map.GetBestMapForUnit, "player")))
+  for _ = 1, 3 do
+    local info = id and ask(map.GetMapInfo, id)
+    if not (type(info) == "table" and info.mapType == 5 and (info.parentMapID or 0) > 0) then break end
+    id = info.parentMapID
+  end
+  return id
+end
+
+-- Enum.ItemBind: on pickup, quest, and the account bindings: none go to the auction house.
+local BOUND = { [1] = true, [4] = true, [7] = true, [8] = true, [9] = true }
+local function bound(itemID)
+  local item = _G.C_Item
+  if type(item) ~= "table" or type(item.GetItemInfo) ~= "function" then return false end
+  local ok, bindType = pcall(function() return select(14, item.GetItemInfo(itemID)) end)
+  return ok and BOUND[plain(bindType)] == true
+end
+
+local window = { open = false, slots = {}, credited = {} }
+FC._window = window
+
+local refreshDue = false
+local function refreshSold()
+  if refreshDue then return end
+  refreshDue = true
+  local function run()
+    refreshDue = false
+    if GC.Sold and GC.Sold.RefreshIfShown then pcall(GC.Sold.RefreshIfShown) end
+  end
+  if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(0.5, run) else run() end
+end
+
+local function read()
+  local ok, w = pcall(GC.ForeverLoot.ReadWindow)
+  if not ok or type(w) ~= "table" then return end
+  for _, slot in ipairs(w.slots) do
+    local had = window.slots[slot.slot]
+    if not had or (slot.kind == "item" and not had.itemID) then window.slots[slot.slot] = slot end
+  end
+end
+
+-- LOOT_READY and LOOT_OPENED: the first of a window starts or carries on the session.
+function FC.OnLootOpen(now)
+  local r = FC.Record()
+  if not r then return end
+  if not window.open then
+    window.open, window.slots, window.credited = true, {}, {}
+    Farm.Loot(r, now or time(), FC.Zone(), FC.Price)
+  end
+  read()
+end
+
+function FC.OnLootClosed() window.open = false end
+
+-- LOOT_SLOT_CLEARED: what the slot held reached the player.
+function FC.OnSlotCleared(slot, now)
+  local r = FC.Record()
+  local s = r and Farm.Current(r, now or time(), FC.Price)
+  if not s or type(slot) ~= "number" or window.credited[slot] then return end
+  window.credited[slot] = true
+  local e = window.slots[slot]
+  if not e then return Farm.Missed(s) end
+  if e.kind == "money" then
+    Farm.Coin(s, e.copper)
+  elseif e.kind == "item" and type(e.itemID) == "number" and not e.quest and not e.locked then
+    local units = (type(e.quantity) == "number" and e.quantity > 0) and e.quantity or 1
+    local isBound = bound(e.itemID)
+    Farm.Receive(s, e.itemID, units, e.quality, isBound)
+    local cfg = settings()
+    if Farm.CardOn(cfg) and GC.LootCard then
+      local vendorUnit, mv = FC.Price(e.itemID)
+      local worth = Farm.Worth(units, vendorUnit, mv, isBound)
+      if Farm.Notable(worth, e.quality, Farm.CardMin(cfg)) then
+        worth.id, worth.link, worth.texture, worth.quality = e.itemID, e.link, e.texture, e.quality
+        -- Counted, and the first failure kept, for the in-game check: the card runs under pcall.
+        local ok, err = pcall(GC.LootCard.Push, worth)
+        s.cards = (s.cards or 0) + 1
+        if not ok and not s.cardError then s.cardError = tostring(err) end
+      end
+    end
+  end
+  refreshSold()
+end
+
+local function busy()
+  local function yes(fn, unit)
+    return type(fn) == "function" and plain(ask(fn, unit)) and true or false
+  end
+  return yes(_G.IsPlayerMoving) or yes(_G.UnitAffectingCombat, "player") or yes(_G.UnitCastingInfo, "player")
+    or yes(_G.UnitChannelInfo, "player")
+end
+
+-- The look every POLL_SECONDS: the clock runs on while the player is at it.
+function FC.OnPoll(now)
+  local r = FC.Record()
+  if not (r and r.cur) or not busy() then return end
+  Farm.Activity(r, type(now) == "number" and now or time(), FC.Zone(), FC.Price)
+end
+
+-- PLAYER_ENTERING_WORLD: a login (not a reload) ends the session the logout left open.
+function FC.OnEnteringWorld(isInitialLogin)
+  local r = FC.Record()
+  if r and isInitialLogin == true then Farm.Close(r, FC.Price) end
+  if not FC._ticker and _G.C_Timer and _G.C_Timer.NewTicker then
+    FC._ticker = _G.C_Timer.NewTicker(Farm.C.POLL_SECONDS, function() FC.OnPoll() end)
+  end
+end
+
+local function itemName(id)
+  local item = _G.C_Item
+  local ok, _, link = pcall(function() return item.GetItemInfo(id) end)
+  link = ok and plain(link) or nil
+  if type(link) == "string" then return link end
+  return GC.Util.ItemName(id) or GC.L["Item %d"]:format(id)
+end
+
+local function zoneName(map)
+  local info = _G.C_Map and ask(_G.C_Map.GetMapInfo, map)
+  return type(info) == "table" and type(info.name) == "string" and info.name ~= "" and info.name or nil
+end
+FC.NAMES = { item = itemName, zone = zoneName }
+
+-- The figures the Sold tab and /gc farm show: the open session, else the last one; nil before any.
+function FC.Totals(now)
+  local r = FC.Record()
+  local s = r and Farm.Latest(r, now or time(), FC.Price)
+  return s and Farm.Totals(s, FC.Price, Farm.Basis(settings())) or nil
+end
+
+-- /gc farm [reset]
+function FC.Slash(rest)
+  local r = FC.Record()
+  if not r then return end
+  if (type(rest) == "string" and rest or ""):lower() == "reset" then
+    Farm.Close(r, FC.Price)
+    GC.Print(GC.L["The next loot starts a new farm session."])
+    refreshSold()
+    return
+  end
+  local t = FC.Totals()
+  if not t then
+    GC.Print(GC.L["No farm session yet: your next loot starts one."])
+    return
+  end
+  for _, line in ipairs(Farm.Lines(t, FC.NAMES, GC.Util.CoinText)) do GC.Print(line) end
+end
+
+GC.slashHandlers = GC.slashHandlers or {}
+GC.slashHandlers.farm = function(rest) FC.Slash(rest) end
+
+if type(CreateFrame) == "function" then
+  local events = CreateFrame("Frame")
+  for _, event in ipairs({ "LOOT_READY", "LOOT_OPENED", "LOOT_SLOT_CLEARED", "LOOT_CLOSED", "PLAYER_ENTERING_WORLD" }) do
+    pcall(events.RegisterEvent, events, event)
+  end
+  events:SetScript("OnEvent", function(_, event, ...)
+    if event == "LOOT_READY" or event == "LOOT_OPENED" then
+      pcall(FC.OnLootOpen)
+    elseif event == "LOOT_SLOT_CLEARED" then
+      pcall(FC.OnSlotCleared, (...))
+    elseif event == "LOOT_CLOSED" then
+      FC.OnLootClosed()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+      pcall(FC.OnEnteringWorld, (...))
+    end
+  end)
+  FC._events = events
+end

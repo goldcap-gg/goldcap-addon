@@ -372,6 +372,8 @@ local function buildModel()
   m.totals, m.best = V.Totals(m.all), V.Best(m.all)
   m.truncated = V.Truncated(summary, m.from)
   m.road = GC.ForeverRoad and GC.ForeverRoad.Snapshot and GC.ForeverRoad.Snapshot() or nil
+  -- WoW: Forever's farm session (UI/SoldFarm_Camelot.lua sets Sold.Farm; nil on retail).
+  m.farm = Sold.Farm and Sold.Farm.Model(now) or nil
   return m
 end
 
@@ -432,8 +434,11 @@ local function resetCard(card)
   setColor(card.value, Theme.color.fg)
   setColor(card.small, Theme.color.fg)
   setColor(card.sub, Theme.color.fgDim)
-  card.hasRing, card.hasIcon, card.road, card.progress = false, false, nil, nil
+  card.hasRing, card.hasIcon, card.road, card.progress, card.farm = false, false, nil, nil, nil
 end
+
+-- What the farm card (UI/SoldFarm_Camelot.lua) paints with: this tab's own text and money.
+local farmKit = { put = put, coins = coins, setColor = setColor, putValue = putValue, color = COLOR }
 
 local function paintGot(card, m)
   put(card.label, GC.L["YOU GOT"])
@@ -581,10 +586,13 @@ local function layoutCards(m, width, top)
   local shown = { cards[1], cards[2], cards[3] }
   if m.road then paintRoad(cards[4], m.road); shown[4] = cards[4]
   elseif m.summary then paintSynced(cards[4], m); shown[4] = cards[4] end
+  if m.farm and cards[5] then Sold.Farm.Paint(cards[5], m.farm, farmKit); shown[#shown + 1] = cards[5] end
   -- One row of cards; two rows of two when four in one would leave a card too narrow for its
-  -- figure (the narrowest window, the largest font scale).
+  -- figure (the narrowest window, the largest font scale); five go three and two, then two a row.
   local perRow = #shown
+  local function fits(n) return (width - (n - 1) * SD.GAP) / n >= SD.CARD_MIN_W end
   if perRow == 4 and (width - 3 * SD.GAP) / 4 < SD.CARD_MIN_W then perRow = 2 end
+  if perRow == 5 and not fits(5) then perRow = fits(3) and 3 or 2 end
   local w = math.floor((width - (perRow - 1) * SD.GAP) / perRow)
   local height = SD.CARD_MIN_H
   for _, card in ipairs(shown) do height = math.max(height, stackCard(card, w - 2 * SD.CARD_PAD_X)) end
@@ -1184,6 +1192,7 @@ local function createCard(parent)
   -- coins here and could not be read (owner, 2026-11-16).
   card.frame:EnableMouse(true)
   card.frame:SetScript("OnEnter", function(self)
+    if card.farm and Sold.Farm then return Sold.Farm.Hover(self, card.farm) end
     local s = card.road
     if not (GameTooltip and s and GC.ForeverRoad and GC.ForeverRoad.Lines) then return end
     local tip = GC.Util.ClientText
@@ -1438,6 +1447,8 @@ local function build()
   local container = view.container
   view.head = createHead(container)
   view.cards = { createCard(container), createCard(container), createCard(container), createCard(container) }
+  -- A fifth for WoW: Forever's farm session, only where UI/SoldFarm_Camelot.lua loaded.
+  if Sold.Farm then view.cards[5] = createCard(container) end
   view.foot = createFoot(container)
   view.empty = createEmpty(view.content)
   view.helpers = { put = put, setLabel = setLabel, widthOf = widthOf, heightOf = heightOf, wrapTo = wrapTo,

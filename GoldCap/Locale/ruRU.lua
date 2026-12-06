@@ -2456,4 +2456,76 @@ GC.Locales.ruRU = {
   ["this one is the cheapest"] = "этот самый дешёвый",
   ["%s listed across all versions"] = "%s во всех версиях",
   ["requires %d"] = "требуется уровень %d",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "Золото в час считает монеты и предметы по цене торговца.",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "Золото в час считает монеты и предметы по цене аукциона после комиссии.",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "Золото в час считает монеты и каждый предмет по лучшей цене из торговца и аукциона.",
+  ["Farming now: %s, %s an hour."] =
+    "Фарм идёт: %s, %s в час.",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "Фарм идёт: %s. Золото в час появится после 5 минут фарма.",
+  ["Last farm: %s, %s an hour."] =
+    "Последний фарм: %s, %s в час.",
+  ["Last farm: %s, too short for gold an hour."] =
+    "Последний фарм: %s, слишком коротко для золота в час.",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "Монеты %s. Предметы: %s у торговца, %s на аукционе после комиссии.",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "Предметов без цены аукциона: %d. Просканируйте аукцион.",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "Лучшая добыча: %s.",
+  ["Where: %s."] =
+    "Где: %s.",
+  ["Type /gc farm reset to start a new session."] =
+    "Введите /gc farm reset, чтобы начать новую сессию.",
+  ["The next loot starts a new farm session."] =
+    "Следующая добыча начнёт новую сессию фарма.",
+  ["No farm session yet: your next loot starts one."] =
+    "Сессии фарма ещё нет: её начнёт ваша следующая добыча.",
+  ["LOOT"] =
+    "ДОБЫЧА",
+  ["On the AH after its cut"] =
+    "На аукционе после комиссии",
+  ["FARMING NOW"] =
+    "ФАРМ ИДЁТ",
+  ["LAST FARM"] =
+    "ПОСЛЕДНИЙ ФАРМ",
+  ["%s an hour"] =
+    "%s в час",
+  ["%s in %s"] =
+    "%s за %s",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "%s пока: золото в час после 5 минут",
+  ["Time farmed"] =
+    "Время фарма",
+  ["Coin"] =
+    "Монеты",
+  ["Items at a vendor"] =
+    "Предметы у торговца",
+  ["Items on the AH after its cut"] =
+    "Предметы на аукционе после комиссии",
+  ["Gold an hour"] =
+    "Золото в час",
+  ["Card for valuable loot"] =
+    "Карточка ценной добычи",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "Маленькая карточка, когда вы подбираете предмет, который стоит не меньше суммы ниже после комиссии аукциона, или редкого качества и выше. Играет ваш звук сделки. Щёлкните, чтобы закрыть.",
+  ["Card for one item worth"] =
+    "Карточка от цены за штуку",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "Сколько минимум должна стоить одна штука у торговца или на аукционе после комиссии, чтобы показать карточку. Вводите как 50s или 1g.",
+  ["Gold an hour counts items at"] =
+    "Золото в час считает предметы",
+  ["BEST"] =
+    "ЛУЧШЕЕ",
+  ["AH"] =
+    "АУКЦИОН",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "Каждый предмет по лучшей цене из торговца и аукциона после комиссии, по цене торговца или по цене аукциона после комиссии. Монеты считаются всегда.",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "ваш фарм: золото в час, монеты и добыча, или reset, чтобы начать заново",
 }

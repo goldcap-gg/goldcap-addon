@@ -372,7 +372,31 @@ describe("Settings controls", function()
       -- only needs SniperDecision for the retail-shaped fields.
       helper.loadModule("Core/Util.lua", GC)
       helper.loadModule("Core/ForeverDeals.lua", GC)
+      -- LOOT: the farm session's settings card reads its defaults and basis (Core/ForeverFarm.lua).
+      for _, f in ipairs({ "Core/ForeverRoad.lua", "Core/ForeverValue.lua", "Core/ForeverFarm.lua" }) do
+        helper.loadModule(f, GC)
+      end
       _G.GetBuildInfo = function() return "1.60.1", "69977", "Sep 23 2026", 16001 end
+    end)
+
+    it("builds LOOT: the card on until turned off, its worth typed as money, and gold an hour's basis", function()
+      GC.SettingsUI.Toggle()
+      local t = toggleOf(_G.GoldCapSniperFrame, "Card for valuable loot")
+      assert.equal("RIGHT", t.knob.points[1][1])
+      t.checkButton.scripts.OnClick(t.checkButton)
+      assert.is_false(GC.db.settings.sniper.lootCard)
+      local box = fieldOf(_G.GoldCapSniperFrame, "Card for one item worth")
+      assert.equal("1g", box.editBox:GetText())
+      box.editBox:SetText("50s")
+      box.editBox.scripts.OnEditFocusLost(box.editBox)
+      assert.equal(5000, GC.db.settings.sniper.lootCardMin)
+      local loot = cardByTitle(_G.GoldCapSniperFrame, "LOOT")
+      local vendor = buttonIn(loot, "VENDOR")
+      vendor.scripts.OnClick(vendor)
+      assert.equal("vendor", GC.db.settings.sniper.farmBasis)
+      local best = buttonIn(loot, "BEST")
+      best.scripts.OnClick(best)
+      assert.is_nil(GC.db.settings.sniper.farmBasis)
     end)
 
     after_each(function() _G.GetBuildInfo = nil end)
@@ -646,7 +670,7 @@ describe("Settings controls", function()
           end
           return h
         end
-        local left = columnHeight({ "WHAT COUNTS AS A DEAL", "TOOLTIPS" })
+        local left = columnHeight({ "WHAT COUNTS AS A DEAL", "TOOLTIPS", "LOOT" })
         local right = columnHeight({ "POSTING", "AUTOMATION & ALERTS", "DISPLAY" })
         assert.is_true(left < right, ("left %s, right %s"):format(left, right))
       end)
@@ -739,6 +763,11 @@ describe("Settings controls", function()
   -- Task S: retail's own panel is pinned byte-identical in behaviour -- every row this file
   -- built before Task S still builds, none of the Forever-only surfaces leak in, and nothing
   -- silently rides along with a future Forever-only change to this same file.
+  it("has no LOOT card on retail", function()
+    GC.SettingsUI.Toggle()
+    assert.is_nil(cardTitles(_G.GoldCapSniperFrame)["LOOT"])
+  end)
+
   it("[Task S] retail keeps every existing card and row unchanged", function()
     GC.SettingsUI.Toggle()
     local titles = cardTitles(_G.GoldCapSniperFrame)

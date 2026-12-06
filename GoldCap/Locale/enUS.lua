@@ -2375,4 +2375,76 @@ GC.Locales.enUS = {
   ["this one is the cheapest"] = "this one is the cheapest",
   ["%s listed across all versions"] = "%s listed across all versions",
   ["requires %d"] = "requires %d",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "Gold an hour counts the coin and the items at a vendor.",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "Gold an hour counts the coin and the items on the AH after its cut.",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "Gold an hour counts the coin and each item at the better of a vendor and the AH.",
+  ["Farming now: %s, %s an hour."] =
+    "Farming now: %s, %s an hour.",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "Farming now: %s. Gold an hour shows after 5 minutes of farming.",
+  ["Last farm: %s, %s an hour."] =
+    "Last farm: %s, %s an hour.",
+  ["Last farm: %s, too short for gold an hour."] =
+    "Last farm: %s, too short for gold an hour.",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "Coin %s. Items: %s at a vendor, %s on the AH after its cut.",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "%d items have no AH price yet: scan the auction house.",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "Best loot: %s.",
+  ["Where: %s."] =
+    "Where: %s.",
+  ["Type /gc farm reset to start a new session."] =
+    "Type /gc farm reset to start a new session.",
+  ["The next loot starts a new farm session."] =
+    "The next loot starts a new farm session.",
+  ["No farm session yet: your next loot starts one."] =
+    "No farm session yet: your next loot starts one.",
+  ["LOOT"] =
+    "LOOT",
+  ["On the AH after its cut"] =
+    "On the AH after its cut",
+  ["FARMING NOW"] =
+    "FARMING NOW",
+  ["LAST FARM"] =
+    "LAST FARM",
+  ["%s an hour"] =
+    "%s an hour",
+  ["%s in %s"] =
+    "%s in %s",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "%s so far: gold an hour after 5 minutes",
+  ["Time farmed"] =
+    "Time farmed",
+  ["Coin"] =
+    "Coin",
+  ["Items at a vendor"] =
+    "Items at a vendor",
+  ["Items on the AH after its cut"] =
+    "Items on the AH after its cut",
+  ["Gold an hour"] =
+    "Gold an hour",
+  ["Card for valuable loot"] =
+    "Card for valuable loot",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it.",
+  ["Card for one item worth"] =
+    "Card for one item worth",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g.",
+  ["Gold an hour counts items at"] =
+    "Gold an hour counts items at",
+  ["BEST"] =
+    "BEST",
+  ["AH"] =
+    "AH",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts.",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "your farming: gold an hour, coin and loot, or reset to start anew",
 }
