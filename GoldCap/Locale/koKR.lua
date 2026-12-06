@@ -2383,4 +2383,59 @@ GC.Locales.koKR = {
     "각 아이템을 상인과 수수료 뺀 경매장 중 더 나은 가격, 상인 가격, 또는 수수료 뺀 경매장 가격으로 계산합니다. 동전은 항상 포함됩니다.",
   ["your farming: gold an hour, coin and loot, or reset to start anew"] =
     "내 파밍: 시간당 골드, 동전과 전리품, reset으로 새로 시작",
+  -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
+  ["Move from TSM"] =
+    "TSM에서 옮기기",
+  ["TSM profile: %s"] =
+    "TSM 프로필: %s",
+  ["Change profile"] =
+    "다른 프로필",
+  ["Groups"] =
+    "그룹",
+  ["Items"] =
+    "아이템",
+  ["Operations"] =
+    "작업",
+  ["Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one."] =
+    "각 그룹이 BUY 목록이 됩니다. 각 아이템은 쇼핑의 재입고 수량과, 쇼핑 또는 스나이퍼의 최대 가격을 GoldCap이 하나에 지불하는 최고가로 가져옵니다.",
+  ["Lists from your last move: %d. They are updated, not made again."] =
+    "지난번에 옮긴 목록: %d. 새로 만들지 않고 갱신합니다.",
+  ["Can't be moved: %d"] =
+    "옮길 수 없음: %d",
+  ["Battle pets: %d"] =
+    "전투 애완동물: %d",
+  ["Items GoldCap cannot read: %d"] =
+    "GoldCap이 읽을 수 없는 아이템: %d",
+  ["Crafting operations: %d"] =
+    "제작 작업: %d",
+  ["Mailing operations: %d"] =
+    "우편 작업: %d",
+  ["Vendoring operations: %d"] =
+    "상인 판매 작업: %d",
+  ["Warehousing operations: %d"] =
+    "창고 작업: %d",
+  ["Other TSM operations: %d"] =
+    "기타 TSM 작업: %d",
+  ["Auctioning operations after the first in a group: %d"] =
+    "그룹에서 첫 번째 다음의 경매 작업: %d",
+  ["Auctioning minimum prices that are formulas: %d"] =
+    "공식으로 된 경매 최소 가격: %d",
+  ["GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload."] =
+    "GoldCap은 그룹과 그 경매 설정의 사본도 goldcap.gg를 위해 보관합니다. 다음 /reload 때 저장됩니다.",
+  ["Make BUY lists"] =
+    "BUY 목록 만들기",
+  ["Asking TSM for prices: %d of %d"] =
+    "TSM에 가격 문의 중: %d / %d",
+  ["BUY lists made: %d"] =
+    "만든 BUY 목록: %d",
+  ["BUY lists updated: %d"] =
+    "갱신한 BUY 목록: %d",
+  ["Items TSM has no price for: %d. BUY uses its own price limit for them."] =
+    "TSM 가격이 없는 아이템: %d. 이 아이템에는 BUY 자체의 가격 상한이 적용됩니다.",
+  ["TSM is not loaded."] =
+    "TSM이 로드되지 않았습니다.",
+  ["TSM has not finished loading. Try again in a moment."] =
+    "TSM이 아직 로드 중입니다. 잠시 후 다시 시도하세요.",
+  ["This TSM profile has no groups with items."] =
+    "이 TSM 프로필에는 아이템이 든 그룹이 없습니다.",
 }

@@ -68,6 +68,45 @@ describe("ListStrings", function()
     it("is not a TSM string when any token is something else", function()
       assert.is_nil(LS.Parse("i:2589,Linen Cloth"))
       assert.is_nil(LS.Parse("i:2589x"))
+      assert.is_nil(LS.Parse("i:2589::x610"))
+    end)
+
+    -- TSM keeps a piece of gear in a group at an item level (ItemString.ToLevel writes
+    -- `i:<id>::i<level>`). One such token made the whole paste unreadable.
+    it("reads an item-level token as the item, with the level as the line's minimum", function()
+      local parsed = LS.Parse("i:2589,i:190395::i610,i:190396:12:i600")
+      assert.same({ { itemID = 2589, qty = 1 }, { itemID = 190395, qty = 1, minIlvl = 610 },
+        { itemID = 190396, qty = 1, minIlvl = 600 } }, parsed.lists[1].items)
+    end)
+    it("reads TSM's older relative level tokens as the base item, with no minimum", function()
+      assert.same({ { itemID = 7, qty = 1 }, { itemID = 8, qty = 1 } }, LS.Parse("i:7::+5,i:8::-3").lists[1].items)
+    end)
+    it("counts a pet kept at a level as a pet", function()
+      local parsed = LS.Parse("i:1,p:2:i25,p:3:25:3")
+      assert.same({ { itemID = 1, qty = 1 } }, parsed.lists[1].items)
+      assert.same({ pets = 2, groups = 0 }, parsed.skipped)
+    end)
+    -- Variants of one item in one group are one line: any level the group lists will do, so the
+    -- lowest is the minimum, and the item with no level in it takes any level.
+    it("makes one item of a group's variants, at the lowest level it lists", function()
+      assert.same({ { itemID = 5, qty = 1, minIlvl = 600 } }, LS.Parse("i:5::i610,i:5::i600").lists[1].items)
+      assert.same({ { itemID = 5, qty = 1 } }, LS.Parse("i:5::i610,i:5").lists[1].items)
+      local parsed = LS.Parse("group:R`A,i:7,group:R`B,i:6::i630,i:5::i610,i:6::i620,i:5::i600")
+      assert.same({ { name = "R: A", items = { { itemID = 7, qty = 1 } } },
+        { name = "R: B", items = { { itemID = 6, qty = 1, minIlvl = 620 }, { itemID = 5, qty = 1, minIlvl = 600 } } } },
+        parsed.subgroups)
+    end)
+    it("carries an item's level into its line", function()
+      local parsed = LS.Parse("i:190395::i610,i:2589")
+      assert.same({ { i = 190395, q = 1, minIlvl = 610 }, { i = 2589, q = 1 } }, (LS.Resolve(parsed.lists[1].items)))
+    end)
+    it("reads one token as TSM does: an item and its level, a pet, a group, or nothing", function()
+      assert.same({ id = 190395, minIlvl = 610 }, LS.Token("i:190395::i610"))
+      assert.same({ id = 2589 }, LS.Token("2589"))
+      assert.same({ pet = true }, LS.Token("p:2:i25"))
+      assert.same({ group = "A`B" }, LS.Token("group:A`B"))
+      assert.is_nil(LS.Token("i:0"))
+      assert.is_nil(LS.Token("Linen Cloth"))
     end)
 
     -- TSM 4.10's packed export is deflated; Lua 5.1 has no inflate.

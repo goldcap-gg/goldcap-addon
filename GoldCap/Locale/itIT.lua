@@ -2459,4 +2459,59 @@ GC.Locales.itIT = {
     "Ogni oggetto al prezzo migliore tra mercante e asta dopo la commissione, al prezzo del mercante, o all'asta dopo la commissione. Le monete contano sempre.",
   ["your farming: gold an hour, coin and loot, or reset to start anew"] =
     "il tuo farm: oro all'ora, monete e bottino, o reset per ricominciare",
+  -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
+  ["Move from TSM"] =
+    "Porta da TSM",
+  ["TSM profile: %s"] =
+    "Profilo TSM: %s",
+  ["Change profile"] =
+    "Altro profilo",
+  ["Groups"] =
+    "Gruppi",
+  ["Items"] =
+    "Oggetti",
+  ["Operations"] =
+    "Operazioni",
+  ["Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one."] =
+    "Ogni gruppo diventa una lista BUY. Ogni oggetto arriva con la sua quantità di rifornimento di Acquisti (Shopping) e con il suo prezzo massimo di Acquisti o di Sniper come il massimo che GoldCap paga per uno.",
+  ["Lists from your last move: %d. They are updated, not made again."] =
+    "Liste dal tuo ultimo trasferimento: %d. Vengono aggiornate, non ricreate.",
+  ["Can't be moved: %d"] =
+    "Non trasferibili: %d",
+  ["Battle pets: %d"] =
+    "Mascotte da combattimento: %d",
+  ["Items GoldCap cannot read: %d"] =
+    "Oggetti che GoldCap non sa leggere: %d",
+  ["Crafting operations: %d"] =
+    "Operazioni di Creazione (Crafting): %d",
+  ["Mailing operations: %d"] =
+    "Operazioni di Invio (Mailing): %d",
+  ["Vendoring operations: %d"] =
+    "Operazioni di Vendita: %d",
+  ["Warehousing operations: %d"] =
+    "Operazioni di Magazzinaggio: %d",
+  ["Other TSM operations: %d"] =
+    "Altre operazioni TSM: %d",
+  ["Auctioning operations after the first in a group: %d"] =
+    "Operazioni d'asta (Auctioning) dopo la prima di un gruppo: %d",
+  ["Auctioning minimum prices that are formulas: %d"] =
+    "Prezzi minimi d'asta (Auctioning) scritti come formula: %d",
+  ["GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload."] =
+    "GoldCap tiene anche una copia dei tuoi gruppi e delle loro impostazioni d'asta per goldcap.gg. Viene salvata al tuo prossimo /reload.",
+  ["Make BUY lists"] =
+    "Crea liste BUY",
+  ["Asking TSM for prices: %d of %d"] =
+    "Chiedo i prezzi a TSM: %d di %d",
+  ["BUY lists made: %d"] =
+    "Liste BUY create: %d",
+  ["BUY lists updated: %d"] =
+    "Liste BUY aggiornate: %d",
+  ["Items TSM has no price for: %d. BUY uses its own price limit for them."] =
+    "Oggetti senza prezzo TSM: %d. Per loro BUY usa il suo tetto di prezzo.",
+  ["TSM is not loaded."] =
+    "TSM non è caricato.",
+  ["TSM has not finished loading. Try again in a moment."] =
+    "TSM non ha finito di caricarsi. Riprova tra un momento.",
+  ["This TSM profile has no groups with items."] =
+    "Questo profilo TSM non ha gruppi con oggetti.",
 }

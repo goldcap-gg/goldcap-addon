@@ -2343,4 +2343,59 @@ GC.Locales.zhTW = {
     "每件物品按商人和扣除手續費後的拍賣場中較高的價格、按商人價格，或按扣除手續費後的拍賣場價格計算。金錢始終計入。",
   ["your farming: gold an hour, coin and loot, or reset to start anew"] =
     "你的刷金：每小時金幣、金錢和拾取，或用 reset 重新開始",
+  -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
+  ["Move from TSM"] =
+    "從 TSM 遷移",
+  ["TSM profile: %s"] =
+    "TSM 設定檔：%s",
+  ["Change profile"] =
+    "換一個設定檔",
+  ["Groups"] =
+    "群組",
+  ["Items"] =
+    "物品",
+  ["Operations"] =
+    "作業",
+  ["Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one."] =
+    "每個群組都會變成一個 BUY 清單。每件物品都帶上它在「購買」中的補貨數量，以及「購買」或「狙擊」中的最高價格，作為 GoldCap 為一件物品支付的上限。",
+  ["Lists from your last move: %d. They are updated, not made again."] =
+    "上次遷移的清單：%d。它們會被更新，不會再建立一次。",
+  ["Can't be moved: %d"] =
+    "無法遷移：%d",
+  ["Battle pets: %d"] =
+    "戰鬥寵物：%d",
+  ["Items GoldCap cannot read: %d"] =
+    "GoldCap 讀不懂的物品：%d",
+  ["Crafting operations: %d"] =
+    "「製造」作業：%d",
+  ["Mailing operations: %d"] =
+    "「郵務」作業：%d",
+  ["Vendoring operations: %d"] =
+    "「供應」作業：%d",
+  ["Warehousing operations: %d"] =
+    "「倉儲」作業：%d",
+  ["Other TSM operations: %d"] =
+    "其他 TSM 作業：%d",
+  ["Auctioning operations after the first in a group: %d"] =
+    "群組中第一個之後的「拍賣」作業：%d",
+  ["Auctioning minimum prices that are formulas: %d"] =
+    "以公式寫成的「拍賣」最低價格：%d",
+  ["GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload."] =
+    "GoldCap 也會為 goldcap.gg 保留一份你的群組及其「拍賣」設定的副本，在你下次 /reload 時儲存。",
+  ["Make BUY lists"] =
+    "建立 BUY 清單",
+  ["Asking TSM for prices: %d of %d"] =
+    "正在向 TSM 詢價：%d / %d",
+  ["BUY lists made: %d"] =
+    "已建立的 BUY 清單：%d",
+  ["BUY lists updated: %d"] =
+    "已更新的 BUY 清單：%d",
+  ["Items TSM has no price for: %d. BUY uses its own price limit for them."] =
+    "TSM 沒有價格的物品：%d。BUY 對它們使用自己的價格上限。",
+  ["TSM is not loaded."] =
+    "TSM 未載入。",
+  ["TSM has not finished loading. Try again in a moment."] =
+    "TSM 尚未載入完畢，請稍後再試。",
+  ["This TSM profile has no groups with items."] =
+    "此 TSM 設定檔中沒有含物品的群組。",
 }

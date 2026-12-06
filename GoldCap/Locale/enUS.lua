@@ -2447,4 +2447,59 @@ GC.Locales.enUS = {
     "Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts.",
   ["your farming: gold an hour, coin and loot, or reset to start anew"] =
     "your farming: gold an hour, coin and loot, or reset to start anew",
+  -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
+  ["Move from TSM"] =
+    "Move from TSM",
+  ["TSM profile: %s"] =
+    "TSM profile: %s",
+  ["Change profile"] =
+    "Change profile",
+  ["Groups"] =
+    "Groups",
+  ["Items"] =
+    "Items",
+  ["Operations"] =
+    "Operations",
+  ["Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one."] =
+    "Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one.",
+  ["Lists from your last move: %d. They are updated, not made again."] =
+    "Lists from your last move: %d. They are updated, not made again.",
+  ["Can't be moved: %d"] =
+    "Can't be moved: %d",
+  ["Battle pets: %d"] =
+    "Battle pets: %d",
+  ["Items GoldCap cannot read: %d"] =
+    "Items GoldCap cannot read: %d",
+  ["Crafting operations: %d"] =
+    "Crafting operations: %d",
+  ["Mailing operations: %d"] =
+    "Mailing operations: %d",
+  ["Vendoring operations: %d"] =
+    "Vendoring operations: %d",
+  ["Warehousing operations: %d"] =
+    "Warehousing operations: %d",
+  ["Other TSM operations: %d"] =
+    "Other TSM operations: %d",
+  ["Auctioning operations after the first in a group: %d"] =
+    "Auctioning operations after the first in a group: %d",
+  ["Auctioning minimum prices that are formulas: %d"] =
+    "Auctioning minimum prices that are formulas: %d",
+  ["GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload."] =
+    "GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload.",
+  ["Make BUY lists"] =
+    "Make BUY lists",
+  ["Asking TSM for prices: %d of %d"] =
+    "Asking TSM for prices: %d of %d",
+  ["BUY lists made: %d"] =
+    "BUY lists made: %d",
+  ["BUY lists updated: %d"] =
+    "BUY lists updated: %d",
+  ["Items TSM has no price for: %d. BUY uses its own price limit for them."] =
+    "Items TSM has no price for: %d. BUY uses its own price limit for them.",
+  ["TSM is not loaded."] =
+    "TSM is not loaded.",
+  ["TSM has not finished loading. Try again in a moment."] =
+    "TSM has not finished loading. Try again in a moment.",
+  ["This TSM profile has no groups with items."] =
+    "This TSM profile has no groups with items.",
 }

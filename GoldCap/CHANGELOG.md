@@ -11,6 +11,14 @@
   or better: its icon, what it fetches at a vendor and on the AH, and what to do with it, with your
   deal sound. Click it to close it. Turn it off or change the amount in Settings, under LOOT,
   where you also choose how gold an hour counts your items.
+- BUY: if you use TradeSkillMaster, Import now has Move from TSM, which turns your TSM groups into
+  BUY lists in one step. Each group with items becomes a list, and each item comes with its
+  Shopping restock quantity and its Shopping or Sniper maximum price as the most GoldCap pays for
+  one. The window shows first what will move and what stays in TSM: battle pets, and Crafting,
+  Mailing, Vendoring and Warehousing operations. Moving again updates the same lists. /gc tsm opens
+  it too.
+- BUY: a TSM group string with gear kept at an item level now imports, instead of the whole paste
+  being refused. The item level becomes the lowest level BUY buys of that item.
 
 ## 0.48.0 (2026-12-06)
 

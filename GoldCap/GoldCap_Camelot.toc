@@ -111,6 +111,7 @@ Core/PurchaseSlot.lua
 Core/PurchaseCall.lua
 Core/ListStrings.lua
 Core/AppRuns.lua
+Core/TsmMigrate.lua
 Core/Caps.lua
 Core/GroupRules.lua
 Core/SellRounds.lua
@@ -142,6 +143,7 @@ Services/CraftClient.lua
 Services/CraftClient_Camelot.lua
 Services/SourcesClient_Camelot.lua
 Services/FarmClient_Camelot.lua
+Services/TsmMove.lua
 UI/Kit/Tokens.lua
 UI/Kit/Skins.lua
 UI/Kit/Icons.lua
@@ -193,6 +195,7 @@ UI/BuyFrame.lua
 UI/BuyFrame_Camelot.lua
 UI/HeroFrame.lua
 UI/BuyLists.lua
+UI/TsmMoveDialog.lua
 UI/BuyAddBox.lua
 UI/BuySearch.lua
 UI/BuyVendorPanel.lua

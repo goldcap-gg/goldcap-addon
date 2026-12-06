@@ -69,6 +69,17 @@ local function refreshPerGroup(f)
   f.perGroup:SetShown(show)
 end
 
+-- The way from TSM (UI/TsmMoveDialog.lua): for a new list, and only while TSM is loaded.
+local function refreshFromTsm(f)
+  if not f.fromTsm then return end
+  local show = f.lists and not f.into and GC.TsmMove ~= nil and GC.TsmMove.Available() or false
+  f.fromTsm:SetText(GC.Util.ClientText(GC.L["Move from TSM"]))
+  -- Sized to its label, so it is never cut in a longer language.
+  local fs = f.fromTsm:GetFontString()
+  f.fromTsm:SetWidth(math.max(120, (fs and fs:GetStringWidth() or 0) + 24))
+  f.fromTsm:SetShown(show and true or false)
+end
+
 local function createDialog()
   local f = CreateFrame("Frame", "GoldCapImportDialog", UIParent, "BasicFrameTemplateWithInset")
   f:SetSize(520, 300)
@@ -160,6 +171,16 @@ local function createDialog()
   perGroup:Hide()
   f.perGroup = perGroup
 
+  local fromTsm = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  fromTsm:SetHeight(22)
+  fromTsm:SetPoint("BOTTOMLEFT", 12, 10)
+  fromTsm:SetScript("OnClick", function()
+    f:Hide()
+    if GC.TsmMoveUI then GC.TsmMoveUI.Open() end
+  end)
+  fromTsm:Hide()
+  f.fromTsm = fromTsm
+
   return f
 end
 
@@ -182,6 +203,7 @@ function GC.UI.ShowImportDialog(opts)
   end
   setStatus(dialog, "")
   refreshPerGroup(dialog)
+  refreshFromTsm(dialog)
   -- Above the docked window (HIGH, toplevel) and the auction house it docks into: opened from
   -- the BUY tab's run menu, a MEDIUM-strata dialog came up behind them and read as a dead entry.
   if dialog.SetFrameStrata then dialog:SetFrameStrata("DIALOG") end
