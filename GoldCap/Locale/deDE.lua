@@ -2394,4 +2394,76 @@ GC.Locales.deDE = {
   ["this one is the cheapest"] = "dieses ist das günstigste",
   ["%s listed across all versions"] = "%s in allen Versionen",
   ["requires %d"] = "benötigt Stufe %d",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "Gold pro Stunde zählt das Geld und die Gegenstände zum Händlerpreis.",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "Gold pro Stunde zählt das Geld und die Gegenstände zum AH-Preis nach Gebühr.",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "Gold pro Stunde zählt das Geld und jeden Gegenstand zum besseren Preis von Händler und AH.",
+  ["Farming now: %s, %s an hour."] =
+    "Farmen läuft: %s, %s pro Stunde.",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "Farmen läuft: %s. Gold pro Stunde nach 5 Minuten Farmen.",
+  ["Last farm: %s, %s an hour."] =
+    "Letztes Farmen: %s, %s pro Stunde.",
+  ["Last farm: %s, too short for gold an hour."] =
+    "Letztes Farmen: %s, zu kurz für Gold pro Stunde.",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "Geld %s. Gegenstände: %s beim Händler, %s im AH nach Gebühr.",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "%d Gegenstände haben noch keinen AH-Preis: Scanne das Auktionshaus.",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "Beste Beute: %s.",
+  ["Where: %s."] =
+    "Wo: %s.",
+  ["Type /gc farm reset to start a new session."] =
+    "Gib /gc farm reset ein, um eine neue Sitzung zu beginnen.",
+  ["The next loot starts a new farm session."] =
+    "Die nächste Beute beginnt eine neue Farm-Sitzung.",
+  ["No farm session yet: your next loot starts one."] =
+    "Noch keine Farm-Sitzung: Deine nächste Beute beginnt eine.",
+  ["LOOT"] =
+    "BEUTE",
+  ["On the AH after its cut"] =
+    "Im AH nach Gebühr",
+  ["FARMING NOW"] =
+    "FARMEN LÄUFT",
+  ["LAST FARM"] =
+    "LETZTES FARMEN",
+  ["%s an hour"] =
+    "%s pro Stunde",
+  ["%s in %s"] =
+    "%s in %s",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "%s bisher: Gold pro Stunde nach 5 Minuten",
+  ["Time farmed"] =
+    "Gefarmte Zeit",
+  ["Coin"] =
+    "Geld",
+  ["Items at a vendor"] =
+    "Gegenstände beim Händler",
+  ["Items on the AH after its cut"] =
+    "Gegenstände im AH nach Gebühr",
+  ["Gold an hour"] =
+    "Gold pro Stunde",
+  ["Card for valuable loot"] =
+    "Karte für wertvolle Beute",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "Eine kleine Karte, wenn du einen Gegenstand plünderst, der nach AH-Gebühr mindestens den Betrag unten wert ist, oder einen seltenen oder besseren. Sie spielt deinen Deal-Sound. Ein Klick schließt sie.",
+  ["Card for one item worth"] =
+    "Karte ab einem Stückwert von",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "So viel muss ein Stück beim Händler oder im AH nach Gebühr bringen, damit eine Karte erscheint. Gib es ein wie 50s oder 1g.",
+  ["Gold an hour counts items at"] =
+    "Gold pro Stunde zählt Gegenstände",
+  ["BEST"] =
+    "BESTER",
+  ["AH"] =
+    "AH",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "Jeden Gegenstand zum besseren Preis von Händler und AH nach Gebühr, zum Händlerpreis oder zum AH-Preis nach Gebühr. Geld zählt immer.",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "dein Farmen: Gold pro Stunde, Geld und Beute, oder reset für eine neue Sitzung",
 }

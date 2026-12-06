@@ -2311,4 +2311,76 @@ GC.Locales.koKR = {
   ["this one is the cheapest"] = "이것이 최저가",
   ["%s listed across all versions"] = "모든 버전 %s개",
   ["requires %d"] = "요구 레벨 %d",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "시간당 골드는 동전과 아이템을 상인 가격으로 계산합니다.",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "시간당 골드는 동전과 아이템을 수수료 뺀 경매장 가격으로 계산합니다.",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "시간당 골드는 동전과 각 아이템을 상인과 경매장 중 더 나은 가격으로 계산합니다.",
+  ["Farming now: %s, %s an hour."] =
+    "파밍 중: %s, 시간당 %s.",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "파밍 중: %s. 시간당 골드는 5분 파밍 후에 표시됩니다.",
+  ["Last farm: %s, %s an hour."] =
+    "지난 파밍: %s, 시간당 %s.",
+  ["Last farm: %s, too short for gold an hour."] =
+    "지난 파밍: %s, 시간당 골드를 내기에는 너무 짧습니다.",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "동전 %s. 아이템: 상인 %s, 수수료 뺀 경매장 %s.",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "경매장 가격이 아직 없는 아이템 %d개: 경매장을 스캔하세요.",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "최고 전리품: %s.",
+  ["Where: %s."] =
+    "장소: %s.",
+  ["Type /gc farm reset to start a new session."] =
+    "/gc farm reset을 입력하면 새 세션을 시작합니다.",
+  ["The next loot starts a new farm session."] =
+    "다음 전리품부터 새 파밍 세션이 시작됩니다.",
+  ["No farm session yet: your next loot starts one."] =
+    "아직 파밍 세션이 없습니다: 다음 전리품부터 시작됩니다.",
+  ["LOOT"] =
+    "전리품",
+  ["On the AH after its cut"] =
+    "수수료 뺀 경매장",
+  ["FARMING NOW"] =
+    "파밍 중",
+  ["LAST FARM"] =
+    "지난 파밍",
+  ["%s an hour"] =
+    "시간당 %s",
+  ["%s in %s"] =
+    "%s, %s 동안",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "지금까지 %s: 시간당 골드는 5분 후",
+  ["Time farmed"] =
+    "파밍 시간",
+  ["Coin"] =
+    "동전",
+  ["Items at a vendor"] =
+    "상인 가격 아이템",
+  ["Items on the AH after its cut"] =
+    "수수료 뺀 경매장 가격 아이템",
+  ["Gold an hour"] =
+    "시간당 골드",
+  ["Card for valuable loot"] =
+    "귀한 전리품 카드",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "경매장 수수료를 뺀 값이 아래 금액 이상인 아이템이나 희귀 이상 품질의 아이템을 획득하면 작은 카드를 띄웁니다. 거래 알림음이 울립니다. 클릭하면 닫힙니다.",
+  ["Card for one item worth"] =
+    "카드를 띄울 개당 가치",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "카드를 띄우려면 한 개가 상인이나 수수료 뺀 경매장에서 받아야 할 최소 금액입니다. 50s나 1g처럼 입력하세요.",
+  ["Gold an hour counts items at"] =
+    "시간당 골드의 아이템 계산",
+  ["BEST"] =
+    "최고",
+  ["AH"] =
+    "경매장",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "각 아이템을 상인과 수수료 뺀 경매장 중 더 나은 가격, 상인 가격, 또는 수수료 뺀 경매장 가격으로 계산합니다. 동전은 항상 포함됩니다.",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "내 파밍: 시간당 골드, 동전과 전리품, reset으로 새로 시작",
 }

@@ -2387,4 +2387,76 @@ GC.Locales.itIT = {
   ["this one is the cheapest"] = "questo è il più economico",
   ["%s listed across all versions"] = "%s in tutte le versioni",
   ["requires %d"] = "richiede livello %d",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "L'oro all'ora conta le monete e gli oggetti al prezzo del mercante.",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "L'oro all'ora conta le monete e gli oggetti all'asta dopo la commissione.",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "L'oro all'ora conta le monete e ogni oggetto al prezzo migliore tra mercante e asta.",
+  ["Farming now: %s, %s an hour."] =
+    "Farm in corso: %s, %s all'ora.",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "Farm in corso: %s. L'oro all'ora appare dopo 5 minuti di farm.",
+  ["Last farm: %s, %s an hour."] =
+    "Ultimo farm: %s, %s all'ora.",
+  ["Last farm: %s, too short for gold an hour."] =
+    "Ultimo farm: %s, troppo breve per l'oro all'ora.",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "Monete %s. Oggetti: %s dal mercante, %s all'asta dopo la commissione.",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "%d oggetti non hanno ancora un prezzo d'asta: scansiona la casa d'aste.",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "Bottino migliore: %s.",
+  ["Where: %s."] =
+    "Dove: %s.",
+  ["Type /gc farm reset to start a new session."] =
+    "Scrivi /gc farm reset per iniziare una nuova sessione.",
+  ["The next loot starts a new farm session."] =
+    "Il prossimo bottino inizia una nuova sessione di farm.",
+  ["No farm session yet: your next loot starts one."] =
+    "Nessuna sessione di farm per ora: il tuo prossimo bottino ne inizia una.",
+  ["LOOT"] =
+    "BOTTINO",
+  ["On the AH after its cut"] =
+    "All'asta dopo la commissione",
+  ["FARMING NOW"] =
+    "FARM IN CORSO",
+  ["LAST FARM"] =
+    "ULTIMO FARM",
+  ["%s an hour"] =
+    "%s all'ora",
+  ["%s in %s"] =
+    "%s in %s",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "%s finora: l'oro all'ora dopo 5 minuti",
+  ["Time farmed"] =
+    "Tempo di farm",
+  ["Coin"] =
+    "Monete",
+  ["Items at a vendor"] =
+    "Oggetti dal mercante",
+  ["Items on the AH after its cut"] =
+    "Oggetti all'asta dopo la commissione",
+  ["Gold an hour"] =
+    "Oro all'ora",
+  ["Card for valuable loot"] =
+    "Scheda per bottino prezioso",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "Una piccola scheda quando raccogli un oggetto che vale almeno l'importo qui sotto dopo la commissione d'asta, o di qualità rara o migliore. Suona il tuo suono delle offerte. Cliccala per chiuderla.",
+  ["Card for one item worth"] =
+    "Scheda da un valore per unità di",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "Il minimo che una unità deve rendere, dal mercante o all'asta dopo la commissione, per una scheda. Scrivilo come 50s o 1g.",
+  ["Gold an hour counts items at"] =
+    "L'oro all'ora conta gli oggetti a",
+  ["BEST"] =
+    "MIGLIORE",
+  ["AH"] =
+    "ASTA",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "Ogni oggetto al prezzo migliore tra mercante e asta dopo la commissione, al prezzo del mercante, o all'asta dopo la commissione. Le monete contano sempre.",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "il tuo farm: oro all'ora, monete e bottino, o reset per ricominciare",
 }

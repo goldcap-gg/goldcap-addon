@@ -774,6 +774,16 @@ local function build(sniperFrame)
     columns.left[#columns.left + 1] = tooltipCard
   end
 
+  -- LOOT (WoW: Forever): the card for valuable loot (UI/LootCard_Camelot.lua), from what worth, and
+  -- what gold an hour counts the farm session's items at (Core/ForeverFarm.lua). Under TOOLTIPS.
+  local lootCard
+  if isForeverClient() and GC.ForeverFarm then
+    lootCard = card(content, GC.L["LOOT"], 3)
+    lootCard:SetPoint("TOPLEFT", tooltipCard, "BOTTOMLEFT", 0, -12)
+    lootCard:SetPoint("RIGHT", content, "CENTER", -7, 0)
+    columns.left[#columns.left + 1] = lootCard
+  end
+
   -- Right column: POSTING, AUTOMATION & ALERTS, DISPLAY stacked, spanning the scroll child's
   -- CENTER+7 to its right edge.
   -- Three rows on retail: the cancel threshold (row 3, below) is retail only, like the groups
@@ -895,6 +905,21 @@ local function build(sniperFrame)
   -- own DEFAULTS button (below) do the right thing for free: it writes
   -- GC.DEFAULTS.settings.sniper[key] straight into the config, which is nil for a key that isn't
   -- there -- "forget my override", back to the built-in 20c.
+  -- An amount typed as the game says money ("45s", "1g 50s"); "0" alone is zero. A bare number is
+  -- refused with a line saying how to type it (the Forever minimum profit rows and LOOT's).
+  local function typedMoney(text)
+    local typed = text:gsub("%s+", ""):lower()
+    if typed:match("^0+[gsc]?$") then return 0 end
+    if typed:match("^[%d%.,]+$") then
+      local errors = _G.UIErrorsFrame
+      if errors and errors.AddMessage then
+        errors:AddMessage(GC.Util.ClientText(GC.L["Type it with a unit: 50c, 5s or 1g"]), 1, 0.1, 0.1)
+      end
+      return nil
+    end
+    return GC.Util.ParseMoney(text)
+  end
+
   local function foreverMinProfitRow(cardFrame, i, board, labelText, sentence)
     -- Wide enough for the longest amount it holds, "99g 99s 99c", at the largest font scale.
     local MONEY_W = FIELD_W + 44
@@ -917,18 +942,7 @@ local function build(sniperFrame)
       min = 0, max = 999999,
       defaultValue = function() return GC.ForeverDeals.MinimumProfit(cfg(), board) end,
       format = GC.Util.PlainMoney,
-      parse = function(text)
-        local typed = text:gsub("%s+", ""):lower()
-        if typed:match("^0+[gsc]?$") then return 0 end
-        if typed:match("^[%d%.,]+$") then
-          local errors = _G.UIErrorsFrame
-          if errors and errors.AddMessage then
-            errors:AddMessage(GC.Util.ClientText(GC.L["Type it with a unit: 50c, 5s or 1g"]), 1, 0.1, 0.1)
-          end
-          return nil
-        end
-        return GC.Util.ParseMoney(text)
-      end,
+      parse = typedMoney,
     })
     refreshers[#refreshers + 1] = refreshField
     if cardFrame.resets then
@@ -1169,6 +1183,55 @@ local function build(sniperFrame)
       GC.L["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."], true)
     toggleRow(tooltipCard, 2, GC.L["Disenchant materials"], "tipDisenchantMats",
       GC.L["Under the disenchant value: each material with how many, its price and its chance."], true)
+  end
+
+  if lootCard then
+    local FARM = GC.ForeverFarm
+    toggleRow(lootCard, 1, GC.L["Card for valuable loot"], "lootCard",
+      GC.L["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."], true)
+    local MONEY_W = FIELD_W + 44
+    local box = makeEditBox(lootCard, MONEY_W, ROW_H)
+    box:SetPoint("TOPRIGHT", -Theme.pad.m, lootCard.rowY(2))
+    local minLabel = Theme.Label(lootCard, 12)
+    minLabel:SetPoint("TOPLEFT", Theme.pad.m, lootCard.rowY(2))
+    minLabel:SetJustifyH("LEFT")
+    minLabel:SetText(GC.L["Card for one item worth"])
+    addRow(lootCard, minLabel, box, MONEY_W)
+    refreshers[#refreshers + 1] = bindNumberField(box, "lootCardMin", { min = 0, max = 99999999,
+      defaultValue = function() return FARM.C.CARD_MIN end, format = GC.Util.PlainMoney, parse = typedMoney })
+    attachExplanation({ minLabel, box }, GC.L["Card for one item worth"],
+      GC.L["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."],
+      GC.L["Default: %s"]:format(GC.Util.CoinText(FARM.C.CARD_MIN)))
+    local basisText = GC.L["Gold an hour counts items at"]
+    local basisLabel = Theme.Label(lootCard, 12)
+    basisLabel:SetJustifyH("LEFT")
+    basisLabel:SetText(basisText)
+    local choices = { { "best", GC.L["BEST"] }, { "vendor", GC.L["VENDOR"] }, { "ah", GC.L["AH"] } }
+    local buttons = {}
+    local function paintBasis()
+      local current = FARM.Basis(cfg())
+      for i, b in ipairs(buttons) do b:SetVariant(choices[i][1] == current and "active" or "ghost") end
+    end
+    for i, choice in ipairs(choices) do
+      local b = Theme.Button(lootCard, "ghost", "badge")
+      b:SetSize(48, ROW_H)
+      b:SetLabel(choice[2])
+      b:SetScript("OnClick", function()
+        local c = cfg()
+        if not c then return end
+        c.farmBasis = choice[1] ~= "best" and choice[1] or nil
+        paintBasis()
+        if GC.Sold and GC.Sold.RefreshIfShown then GC.Sold.RefreshIfShown() end
+      end)
+      buttons[i] = b
+    end
+    addButtonsRow(lootCard, basisLabel, buttons)
+    refreshers[#refreshers + 1] = paintBasis
+    local widgets = { basisLabel }
+    for _, b in ipairs(buttons) do widgets[#widgets + 1] = b end
+    attachExplanation(widgets, basisText,
+      GC.L["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."],
+      GC.L["Default: %s"]:format(GC.L["BEST"]))
   end
 
   -- The board no longer has a HOT tier -- it rings on SAFE -- so the toggle follows.

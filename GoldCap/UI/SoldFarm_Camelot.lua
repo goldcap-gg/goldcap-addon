@@ -56,7 +56,8 @@ end
 
 function Sold.Farm.Hover(owner, t)
   if not GameTooltip then return end
-  local tip, coin = GC.Util.ClientText, GC.Util.CoinText
+  local tip = GC.Util.ClientText
+  local coin = GC.Util.CoinText
   local dim, white = B.text3, B.tipWhite
   local function pair(left, right)
     GameTooltip:AddDoubleLine(tip(left), tip(right), dim[1], dim[2], dim[3], white[1], white[2], white[3])

@@ -1,5 +1,17 @@
 # GoldCap
 
+## 0.49.0 (unreleased)
+
+- WoW: Forever: GoldCap keeps your farming. From your first loot it counts the coin and the items
+  you take, what they fetch at a vendor and on the AH after its cut, the time you spend at it and
+  where, and works out your gold an hour. Type /gc farm to see it, or look at the new card on the
+  Sold tab. Ten minutes without loot, or logging out, ends a session; /gc farm reset starts a new
+  one. Your last ten sessions are kept on your computer.
+- WoW: Forever: a small card shows when you loot something worth 1g or more, or of rare quality
+  or better: its icon, what it fetches at a vendor and on the AH, and what to do with it, with your
+  deal sound. Click it to close it. Turn it off or change the amount in Settings, under LOOT,
+  where you also choose how gold an hour counts your items.
+
 ## 0.48.0 (2026-12-06)
 
 - GoldCap is up to date for patch 12.1.7, so it loads without ticking "Load out of date AddOns".
