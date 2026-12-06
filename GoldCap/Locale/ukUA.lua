@@ -2520,4 +2520,8 @@ GC.Locales.ukUA = {
   ["Replaces %s"] = "Замінює %s",
   ["Empty slot"] = "Порожній слот",
   ["Hold Shift for the full tooltips"] = "Утримуйте Shift: повні підказки",
+  -- HERO: a slot's other choices under its row.
+  ["Show all %d"] = "Показати всі (%d)",
+  ["Your choice for this slot."] = "Ваш вибір для цього слота.",
+  ["Another choice for this slot."] = "Інший варіант для цього слота.",
 }

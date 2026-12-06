@@ -2455,4 +2455,8 @@ GC.Locales.deDE = {
   ["Replaces %s"] = "Ersetzt %s",
   ["Empty slot"] = "Leerer Platz",
   ["Hold Shift for the full tooltips"] = "Umschalt halten: die vollen Tooltips",
+  -- HERO: a slot's other choices under its row.
+  ["Show all %d"] = "Alle %d zeigen",
+  ["Your choice for this slot."] = "Deine Wahl für diesen Platz.",
+  ["Another choice for this slot."] = "Eine andere Wahl für diesen Platz.",
 }

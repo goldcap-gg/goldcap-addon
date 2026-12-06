@@ -2372,4 +2372,8 @@ GC.Locales.koKR = {
   ["Replaces %s"] = "%s 대체",
   ["Empty slot"] = "빈 슬롯",
   ["Hold Shift for the full tooltips"] = "Shift를 누르고 있으면 전체 툴팁",
+  -- HERO: a slot's other choices under its row.
+  ["Show all %d"] = "모두 보기 (%d)",
+  ["Your choice for this slot."] = "이 슬롯에 고른 장비입니다.",
+  ["Another choice for this slot."] = "이 슬롯의 다른 선택지입니다.",
 }

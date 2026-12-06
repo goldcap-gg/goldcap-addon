@@ -345,6 +345,92 @@ describe("HeroView", function()
     end)
   end)
 
+  -- A slot's other choices (the engine's answer: r.slots' best and alts, r.set.picks) under an opened
+  -- row, and the player's own choice for a slot.
+  describe("the choices", function()
+    -- A candidate as the engine publishes one: the lot's price as its unit.
+    local function cand(id, unit, gain, inSet)
+      return { group = "BACK", itemID = id, itemString = "item:" .. id, link = "|Hitem:" .. id .. "|h[Item " .. id .. "]|h",
+        unit = unit, gain = gain, diffs = { ITEM_MOD_AGILITY_SHORT = gain }, dps = gain / 10, version = "0",
+        twoHand = false, inSet = inSet }
+    end
+    -- The cloak's slot: the set's pick (101) its strongest, `n` cheaper choices beside it.
+    local function answer(n)
+      local alts = {}
+      for i = 1, n do alts[i] = cand(110 + i, 1000 - i * 50, 5 - i * 0.5) end
+      local pick = cand(101, 1000, 5, true)
+      return { source = "goldcap", model = DPS_MODEL, slots = { { group = "BACK", best = pick, alts = alts, invSlot = 15 } },
+        set = { picks = { BACK = pick } } }
+    end
+    local function subRows(v)
+      local out = {}
+      for _, row in ipairs(v.rows) do
+        if row.kind == "choice" or row.kind == "more" then
+          out[#out + 1] = row.kind == "more" and ("more:" .. row.count)
+            or ("%d%s%s"):format(row.offer.itemID, row.star and "*" or "", row.over and "!" or "")
+        end
+      end
+      return out
+    end
+
+    it("lists an opened row's other choices under it, in the engine's order, and nothing for a closed one", function()
+      local v = V.Build(world(), { r = answer(3), lines = {}, bought = {}, open = 15 })
+      assert.same({ "bag:106", "offer:101+star", "choice:111", "choice:112", "choice:113", "offer:102+star",
+        "offer:103+dim", "offer:104+dim+over", "offer:105+star", "offer:105+dim" }, kinds(v))
+      local back = v.rows[2]
+      assert.is_true(back.open)
+      assert.equal(3, back.others)
+      local c = v.rows[3]
+      assert.same({ itemID = 111, itemString = "item:111", link = c.offer.link, version = "0", unit = 950, twoHand = false },
+        c.piece)
+      assert.equal("alt", c.why)
+      assert.equal(0.45, c.figure)
+      -- The strip still points at the slot's own row.
+      for _, cell in ipairs(v.strip) do
+        if cell.slot == 5 then assert.equal("offer", v.rows[cell.row].kind); assert.equal(102, v.rows[cell.row].offer.itemID) end
+      end
+      assert.same({}, subRows(V.Build(world(), { r = answer(3), lines = {}, bought = {} })))
+    end)
+
+    it("lists five, then a line to show the rest, and all of them on asking", function()
+      assert.same({ "111", "112", "113", "114", "115", "more:7" },
+        subRows(V.Build(world(), { r = answer(7), lines = {}, bought = {}, open = 15 })))
+      assert.same({ "111", "112", "113", "114", "115", "116", "117" },
+        subRows(V.Build(world(), { r = answer(7), lines = {}, bought = {}, open = 15, all = true })))
+    end)
+
+    -- A ring fills either finger: each finger's row holds one unit of what the list buys.
+    it("gives each finger its own unit: the set's ring on one, the player's other ring on the other", function()
+      local band = { group = "FINGER2", itemID = 105, itemString = "item:105", link = "|Hitem:105|h[Item 105]|h",
+        unit = 1500, gain = 4, version = "0", twoHand = false }
+      local other = { group = "FINGER2", itemID = 121, itemString = "item:121", link = "|Hitem:121|h[Item 121]|h",
+        unit = 1200, gain = 3, version = "0", twoHand = false }
+      local r = { source = "goldcap", model = DPS_MODEL,
+        slots = { { group = "FINGER2", best = band, alts = { other }, invSlot = 12 } } }
+      local v = V.Build(world(), { r = r, lines = { { i = 105, q = 1, ver = "0" }, { i = 121, q = 1, ver = "0" } },
+        bought = {} })
+      local k = kinds(v)
+      assert.same({ "offer:105+tick+star", "offer:121+tick" }, { k[#k - 1], k[#k] })
+      assert.same({}, v.stale)
+    end)
+
+    it("shows the player's choice on the slot's row, the pick under it with its star, and Add counts the slot done", function()
+      local lines = { { i = 112, q = 1, ver = "0" } }
+      local v = V.Build(world(), { r = answer(3), lines = lines, bought = {}, open = 15 })
+      local back = v.rows[2]
+      assert.equal(112, back.offer.itemID)
+      assert.is_true(back.ticked)
+      assert.is_false(back.star)
+      assert.equal("chosen", back.why)
+      assert.equal("Your choice for this slot.", V.WhyText(back))
+      assert.same({ "101*", "111", "113" }, subRows(v))
+      -- The set's three picks still count, the cloak's slot done: two left to add.
+      assert.equal(3, v.plate.count)
+      assert.equal(2, v.plate.missing)
+      assert.same({}, v.stale)
+    end)
+  end)
+
   -- Where the hover's tooltips stand: a 1600 px screen, the window between `left` and `right`, the
   -- hovered row at 500..470 px, the card 260 x 200 or the piece 300 x 400 and the worn 300 x 380.
   describe("the hover's place", function()

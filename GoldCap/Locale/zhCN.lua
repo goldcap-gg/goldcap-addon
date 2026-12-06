@@ -2330,4 +2330,8 @@ GC.Locales.zhCN = {
   ["Replaces %s"] = "替换%s",
   ["Empty slot"] = "空栏位",
   ["Hold Shift for the full tooltips"] = "按住 Shift 查看完整提示",
+  -- HERO: a slot's other choices under its row.
+  ["Show all %d"] = "显示全部 %d 件",
+  ["Your choice for this slot."] = "你为这个部位选的装备。",
+  ["Another choice for this slot."] = "这个部位的另一个选择。",
 }

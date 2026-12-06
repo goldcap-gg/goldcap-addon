@@ -2456,4 +2456,8 @@ GC.Locales.frFR = {
   ["Replaces %s"] = "Remplace %s",
   ["Empty slot"] = "Emplacement vide",
   ["Hold Shift for the full tooltips"] = "Maintiens Maj : infobulles complètes",
+  -- HERO: a slot's other choices under its row.
+  ["Show all %d"] = "Tout afficher (%d)",
+  ["Your choice for this slot."] = "Ton choix pour cet emplacement.",
+  ["Another choice for this slot."] = "Un autre choix pour cet emplacement.",
 }

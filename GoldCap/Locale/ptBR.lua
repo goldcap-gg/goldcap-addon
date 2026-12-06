@@ -2445,4 +2445,8 @@ GC.Locales.ptBR = {
   ["Replaces %s"] = "Substitui %s",
   ["Empty slot"] = "Espaço vazio",
   ["Hold Shift for the full tooltips"] = "Segure Shift: as dicas completas",
+  -- HERO: a slot's other choices under its row.
+  ["Show all %d"] = "Mostrar todos (%d)",
+  ["Your choice for this slot."] = "Sua escolha para este espaço.",
+  ["Another choice for this slot."] = "Outra opção para este espaço.",
 }

@@ -681,6 +681,10 @@ describe("locale layer", function()
       "Replaces %s",
       "Empty slot",
       "Hold Shift for the full tooltips",
+      -- A slot's other choices under its row.
+      "Show all %d",
+      "Your choice for this slot.",
+      "Another choice for this slot.",
       -- Equip on a bag row.
       "Equip",
       "You cannot change gear in combat.",

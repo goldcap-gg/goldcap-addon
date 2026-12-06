@@ -2436,4 +2436,8 @@ GC.Locales.enUS = {
   ["Replaces %s"] = "Replaces %s",
   ["Empty slot"] = "Empty slot",
   ["Hold Shift for the full tooltips"] = "Hold Shift for the full tooltips",
+  -- HERO: a slot's other choices under its row.
+  ["Show all %d"] = "Show all %d",
+  ["Your choice for this slot."] = "Your choice for this slot.",
+  ["Another choice for this slot."] = "Another choice for this slot.",
 }

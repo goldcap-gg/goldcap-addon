@@ -2448,4 +2448,8 @@ GC.Locales.itIT = {
   ["Replaces %s"] = "Sostituisce %s",
   ["Empty slot"] = "Slot vuoto",
   ["Hold Shift for the full tooltips"] = "Tieni Maiusc: i tooltip completi",
+  -- HERO: a slot's other choices under its row.
+  ["Show all %d"] = "Mostra tutti (%d)",
+  ["Your choice for this slot."] = "La tua scelta per questo slot.",
+  ["Another choice for this slot."] = "Un'altra scelta per questo slot.",
 }

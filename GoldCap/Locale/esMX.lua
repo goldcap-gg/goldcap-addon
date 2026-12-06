@@ -2456,4 +2456,8 @@ GC.Locales.esMX = {
   ["Replaces %s"] = "Reemplaza a %s",
   ["Empty slot"] = "Ranura vacía",
   ["Hold Shift for the full tooltips"] = "Mantén Mayús: los tooltips completos",
+  -- HERO: a slot's other choices under its row.
+  ["Show all %d"] = "Mostrar las %d",
+  ["Your choice for this slot."] = "Tu elección para esta ranura.",
+  ["Another choice for this slot."] = "Otra opción para esta ranura.",
 }

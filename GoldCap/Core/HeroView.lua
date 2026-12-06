@@ -125,6 +125,8 @@ function V.WhyText(row)
   if why == "bag" then return GC.L["Already yours: equip it, it costs nothing."] end
   if why == "set" then return GC.L["In the best set for your gold."] end
   if why == "over" then return GC.L["Costs more than your budget."] end
+  if why == "chosen" then return GC.L["Your choice for this slot."] end
+  if why == "alt" then return GC.L["Another choice for this slot."] end
   return GC.L["Fits your budget, but the set spends it on stronger buys."]
 end
 
@@ -151,6 +153,47 @@ local function stateOf(ov, r)
   if r.noWeights or (ov and ov.noWeights) then return "noWeights" end
   if not ov or V.Weighing(r, ov) then return "loading" end
   return "ready"
+end
+
+-- How many of a slot's other choices an opened row lists before "Show all".
+V.SUB_ROWS = 5
+
+-- A candidate of the engine's answer (Core/HeroEngine.lua's publish: the lot's price as `unit`) as
+-- an offer the window draws (the lot's price as `price`), and why it is there: in the set, over
+-- the budget, or another choice.
+function V.ChoiceOffer(c, budget)
+  if type(c) ~= "table" or not c.itemString then return nil end
+  local price = tonumber(c.unit) or 0
+  return { itemID = c.itemID, itemString = c.itemString, link = c.link, version = c.version, price = price,
+    twoHand = c.twoHand, gain = c.gain, diffs = c.diffs, dps = c.dps,
+    why = c.inSet and "set" or (budget ~= nil and price > budget) and "over" or "alt" }
+end
+
+-- A slot's choices, as the old window's panel listed them: the slot's own offer, the set's pick,
+-- its strongest piece, then the engine's other choices beside it, strongest first (ties to the
+-- lower price, then the item string); each item string once.
+local function choicesOf(row, s, pick, budget)
+  local out, seen, rest = {}, {}, {}
+  local function add(o)
+    if o and o.itemString and not seen[o.itemString] then
+      seen[o.itemString] = true
+      out[#out + 1] = o
+    end
+  end
+  if row.kind == "offer" then add(row.offer) end
+  if type(s) ~= "table" then return out end
+  add(V.ChoiceOffer(pick, budget))
+  add(V.ChoiceOffer(s.best, budget))
+  for _, c in ipairs(s.alts or {}) do
+    if c.itemString and not seen[c.itemString] then rest[#rest + 1] = c end
+  end
+  table.sort(rest, function(a, b)
+    if (a.gain or 0) ~= (b.gain or 0) then return (a.gain or 0) > (b.gain or 0) end
+    if (a.unit or 0) ~= (b.unit or 0) then return (a.unit or 0) < (b.unit or 0) end
+    return a.itemString < b.itemString
+  end)
+  for _, c in ipairs(rest) do add(V.ChoiceOffer(c, budget)) end
+  return out
 end
 
 function V.Build(ov, opts)
@@ -220,6 +263,38 @@ function V.Build(ov, opts)
       row.ticked, open[id] = true, open[id] - 1
     end
   end
+
+  -- Each slot's choices (the engine's answer, by group), and the player's own: a slot whose offer
+  -- the list does not hold, holding another of its choices, shows that one, ticked, in the strip's
+  -- order, one unit a slot as above. GoldCap's pick for it (setPick) then waits among the choices
+  -- with its star, and the plate and Add still count it.
+  local resultBy = {}
+  for _, s in ipairs(r.slots or {}) do
+    if s.group then resultBy[s.group] = s end
+  end
+  local picks = type(r.set) == "table" and type(r.set.picks) == "table" and r.set.picks or {}
+  for i = 1, #V.STRIP do
+    local row = rowFor[i]
+    if row and (row.kind == "offer" or row.kind == "bag") then
+      row.choices = choicesOf(row, resultBy[row.group], picks[row.group], v.budget)
+      if row.star then row.setPick = { piece = row.piece, figure = row.figure, itemString = row.offer.itemString } end
+    end
+  end
+  for _, row in ipairs(offers) do
+    if not row.ticked then
+      for _, o in ipairs(row.choices) do
+        local piece = V.Piece(o)
+        if o.itemString ~= row.offer.itemString and (open[o.itemID] or 0) > 0
+            and Up.ListState(lines, bought, piece) == "listed" then
+          open[o.itemID] = open[o.itemID] - 1
+          row.offer, row.piece, row.ticked, row.star, row.why = o, piece, true, false, "chosen"
+          row.over = v.budget ~= nil and (tonumber(o.price) or 0) > v.budget
+          row.figure = V.FigureOf(kind, o)
+          break
+        end
+      end
+    end
+  end
   for _, line in ipairs(lines) do
     local id = tonumber(line.i)
     if id and (open[id] or 0) > 0 then
@@ -243,12 +318,32 @@ function V.Build(ov, opts)
       end
     end
   end
+  -- An opened row (opts.open: its slot) lists its slot's other choices under it, V.SUB_ROWS of them
+  -- unless opts.all, then a line to show the rest. Each is a "choice" row with its own tick; the
+  -- one with GoldCap's pick for the slot carries the star.
+  local function openRow(row)
+    local subs = {}
+    for _, o in ipairs(row.choices or {}) do
+      if not (row.offer and o.itemString == row.offer.itemString) then subs[#subs + 1] = o end
+    end
+    row.open, row.others = true, #subs
+    local shownN = opts.all and #subs or math.min(#subs, V.SUB_ROWS)
+    for i = 1, shownN do
+      local o = subs[i]
+      local star = row.setPick ~= nil and row.setPick.itemString == o.itemString
+      v.rows[#v.rows + 1] = { kind = "choice", slot = row.slot, group = row.group, labelKey = row.labelKey,
+        worn = row.worn, art = row.art, offer = o, piece = V.Piece(o), star = star, why = star and "set" or o.why,
+        over = v.budget ~= nil and (tonumber(o.price) or 0) > v.budget, figure = V.FigureOf(kind, o) }
+    end
+    if #subs > shownN then v.rows[#v.rows + 1] = { kind = "more", slot = row.slot, group = row.group, count = #subs } end
+  end
   local rowAt = {}
   for _, part in ipairs({ bags, slots }) do
     for _, row in ipairs(part) do
       v.rows[#v.rows + 1] = row
       rowAt[row.slot] = #v.rows
       row.order = nil
+      if opts.open ~= nil and opts.open == row.slot and row.kind ~= "skeleton" then openRow(row) end
     end
   end
 
@@ -277,11 +372,13 @@ function V.Build(ov, opts)
   -- The plate: the engine's set, its gain in the figure, and the picks the list still lacks.
   local set = ov.set
   local plate = { count = 0, cost = 0, left = 0, gain = 0, missing = 0 }
+  -- Each slot's pick counts once, wherever it is drawn; a slot the list holds any piece for is done.
   for _, row in ipairs(v.rows) do
-    if row.star then
+    local p = row.setPick
+    if p then
       plate.count = plate.count + 1
-      plate.gain = plate.gain + row.figure
-      if not row.ticked and Up.ListState(lines, bought, row.piece) ~= "bought" then plate.missing = plate.missing + 1 end
+      plate.gain = plate.gain + p.figure
+      if not row.ticked and Up.ListState(lines, bought, p.piece) ~= "bought" then plate.missing = plate.missing + 1 end
     end
   end
   if set then plate.cost, plate.left = tonumber(set.cost) or 0, tonumber(set.left) or 0 end
