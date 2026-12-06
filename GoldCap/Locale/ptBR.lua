@@ -2384,4 +2384,21 @@ GC.Locales.ptBR = {
   ["this one is the cheapest"] = "este é o mais barato",
   ["%s listed across all versions"] = "%s em todas as versões",
   ["requires %d"] = "requer nível %d",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Cura dos seus feitiços",
+  ["Ranged attack power from Equip lines"] = "Poder de ataque à distância das linhas “Equipado:”",
+  ["Attack power in cat and bear forms"] = "Poder de ataque nas formas de felino e de urso",
+  ["Chance to crit with melee and ranged attacks"] =
+    "Chance de crítico em ataques corpo a corpo e à distância",
+  ["Chance to hit with melee and ranged attacks"] = "Chance de acerto em ataques corpo a corpo e à distância",
+  ["Chance to crit with spells"] = "Chance de crítico com feitiços",
+  ["Chance to hit with spells"] = "Chance de acerto com feitiços",
+  ["Mana every 5 seconds, even while casting"] = "Mana a cada 5 segundos, mesmo lançando feitiços",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Menos golpes e críticos sofridos, mais esquivas, aparos e bloqueios",
+  ["Chance to dodge an attack"] = "Chance de se esquivar de um ataque",
+  ["Chance to parry an attack"] = "Chance de aparar um ataque",
+  ["Chance to block with a shield"] = "Chance de bloquear com um escudo",
+  ["Damage a shield block stops"] = "Dano que um bloqueio com escudo detém",
+  ["Damage of spells of this school only"] = "Só o dano de feitiços desta escola",
 }

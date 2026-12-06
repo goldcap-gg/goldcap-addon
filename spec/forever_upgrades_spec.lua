@@ -1292,6 +1292,39 @@ describe("ForeverUpgrades", function()
   -- HERO plan, Finding 3 (2026-11-13): in Classic a point of weapon DPS is worth 14 attack power and
   -- the off hand swings for half. A rogue's or warrior's gun only pulls: its DPS counts for nothing
   -- (14.11, as GearQuest Forever weighs it; a seventh until then).
+  -- One table maps the client's stat keys to GoldCap's stats: every stat has its keys, each key is
+  -- one of the client's own strings, and spell power counts for damage and healing alike, said once.
+  it("reads every stat through the one table of the client's keys, spell power for damage and healing", function()
+    local seen = {}
+    for _, row in ipairs(U.STAT_KEYS) do
+      assert.is_truthy(row[1]:match("^ITEM_MOD_[%u%d_]+_SHORT$") or row[1] == "RESISTANCE0_NAME", row[1])
+      assert.is_nil(seen[row[1]], row[1] .. " twice")
+      seen[row[1]] = true
+      assert.is_true(#row >= 2, row[1])
+    end
+    for _, token in ipairs(U.TOKEN_ORDER) do
+      assert.is_true(#U.TOKENS[token] >= 1, token)
+      assert.is_truthy(U.TokenKey(token), token)
+    end
+    assert.same({ "ITEM_MOD_SPELL_POWER_SHORT", "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT" }, U.TOKENS.SP)
+    assert.same({ "ITEM_MOD_SPELL_POWER_SHORT", "ITEM_MOD_SPELL_HEALING_DONE_SHORT" }, U.TOKENS.HEAL)
+    assert.equal("ITEM_MOD_SPELL_HEALING_DONE_SHORT", U.TokenKey("HEAL"))
+    assert.equal("ITEM_MOD_SPELL_POWER_SHORT", U.TokenKey("SP"))
+    -- "of Healing" (13.11): 9 healing, 3 damage, 1 intellect; "of Magic": 5 spell power.
+    local healing = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 9, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 3, ITEM_MOD_INTELLECT_SHORT = 1 }
+    local magic = { ITEM_MOD_SPELL_POWER_SHORT = 5, ITEM_MOD_INTELLECT_SHORT = 1 }
+    local healer = { HEAL = 1, SP = 0.25, INT = 2 }
+    assert.near(9 + 0.75 + 2, (U.Score(healing, healer)), 1e-9)
+    local score, parts = U.Score(magic, healer)
+    assert.near(5 + 1.25 + 2, score, 1e-9)
+    assert.same(magic, parts)
+    _G.ITEM_MOD_SPELL_POWER_SHORT, _G.ITEM_MOD_INTELLECT_SHORT = "Spell Power", "Intellect"
+    finally(function() _G.ITEM_MOD_SPELL_POWER_SHORT, _G.ITEM_MOD_INTELLECT_SHORT = nil, nil end)
+    local said = {}
+    for _, part in ipairs(U.DiffParts(U.Diff(parts, {}))) do said[#said + 1] = part.text end
+    assert.same({ "+1 Intellect", "+5 Spell Power" }, said)
+  end)
+
   it("weighs off-hand DPS at half and a rogue's gun at nothing", function()
     local w = { DPS = 7 }
     local dps = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10 }
@@ -2478,9 +2511,11 @@ describe("ForeverUpgrades in the client", function()
     assert.same({ STR = 2, AGI = 0.5, STA = 0.5, AP = 0.5, ARMOR = 0.01 }, db.forever.weights.WARRIOR)
     assert.equal("Stat weights: Strength 2, AGI 0.5, Stamina 0.5, ARMOR 0.01, AP 0.5", printed[2])
     GC.ForeverUpgrades.SlashWeights("LUCK 3")
-    assert.equal("Unknown stat LUCK. Use one of: STR, AGI, STA, INT, SPI, ARMOR, DPS, AP, SP", printed[3])
+    assert.equal("Unknown stat LUCK. Use one of: STR, AGI, STA, INT, SPI, ARMOR, DPS, AP, SP, HEAL, RAP, FERALAP, CRIT, HIT, SPELLCRIT, " ..
+      "SPELLHIT, MP5, DEF, DODGE, PARRY, BLOCK, BLOCKVALUE, HOLY, FIRE, NATURE, FROST, SHADOW, ARCANE", printed[3])
     GC.ForeverUpgrades.SlashWeights("STR lots")
-    assert.equal("Unknown stat STR lots. Use one of: STR, AGI, STA, INT, SPI, ARMOR, DPS, AP, SP", printed[4])
+    assert.equal("Unknown stat STR lots. Use one of: STR, AGI, STA, INT, SPI, ARMOR, DPS, AP, SP, HEAL, RAP, FERALAP, CRIT, HIT, SPELLCRIT, " ..
+      "SPELLHIT, MP5, DEF, DODGE, PARRY, BLOCK, BLOCKVALUE, HOLY, FIRE, NATURE, FROST, SHADOW, ARCANE", printed[4])
     assert.equal(2, db.forever.weights.WARRIOR.STR)          -- a refused line changes nothing
     GC.ForeverUpgrades.SlashWeights("reset")
     assert.is_nil(db.forever.weights.WARRIOR)
@@ -2741,7 +2776,8 @@ describe("ForeverUpgrades in the client", function()
     GC.ForeverUpgrades.SlashWeights("STR")
     assert.equal("STR needs a number, for example /gc weights STR 1.5", printed[#printed])
     GC.ForeverUpgrades.SlashWeights("STR lots")
-    assert.equal("Unknown stat STR lots. Use one of: STR, AGI, STA, INT, SPI, ARMOR, DPS, AP, SP",
+    assert.equal("Unknown stat STR lots. Use one of: STR, AGI, STA, INT, SPI, ARMOR, DPS, AP, SP, HEAL, RAP, FERALAP, CRIT, HIT, SPELLCRIT, " ..
+      "SPELLHIT, MP5, DEF, DODGE, PARRY, BLOCK, BLOCKVALUE, HOLY, FIRE, NATURE, FROST, SHADOW, ARCANE",
       printed[#printed])
   end)
 

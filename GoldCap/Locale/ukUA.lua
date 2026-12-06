@@ -2459,4 +2459,20 @@ GC.Locales.ukUA = {
   ["this one is the cheapest"] = "цей найдешевший",
   ["%s listed across all versions"] = "%s в усіх версіях",
   ["requires %d"] = "потрібен рівень %d",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Лікування від ваших заклинань",
+  ["Ranged attack power from Equip lines"] = "Сила атаки дальнього бою з ефектів надягнутих речей",
+  ["Attack power in cat and bear forms"] = "Сила атаки в подобі кота й ведмедя",
+  ["Chance to crit with melee and ranged attacks"] = "Шанс криту в ближньому й дальньому бою",
+  ["Chance to hit with melee and ranged attacks"] = "Шанс влучання в ближньому й дальньому бою",
+  ["Chance to crit with spells"] = "Шанс криту заклинаннями",
+  ["Chance to hit with spells"] = "Шанс влучання заклинаннями",
+  ["Mana every 5 seconds, even while casting"] = "Мана кожні 5 секунд, навіть під час заклинань",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Менше пропущених ударів і критів, більше ухилень, парирувань і блоків",
+  ["Chance to dodge an attack"] = "Шанс ухилитися від атаки",
+  ["Chance to parry an attack"] = "Шанс парирувати атаку",
+  ["Chance to block with a shield"] = "Шанс заблокувати щитом",
+  ["Damage a shield block stops"] = "Шкода, яку зупиняє блок щитом",
+  ["Damage of spells of this school only"] = "Шкода лише від заклинань цієї школи",
 }

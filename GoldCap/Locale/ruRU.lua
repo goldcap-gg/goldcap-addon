@@ -2456,4 +2456,20 @@ GC.Locales.ruRU = {
   ["this one is the cheapest"] = "этот самый дешёвый",
   ["%s listed across all versions"] = "%s во всех версиях",
   ["requires %d"] = "требуется уровень %d",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Исцеление от ваших заклинаний",
+  ["Ranged attack power from Equip lines"] = "Сила атаки дальнего боя из строк «Если на персонаже:»",
+  ["Attack power in cat and bear forms"] = "Сила атаки в облике кошки и медведя",
+  ["Chance to crit with melee and ranged attacks"] = "Шанс крита в ближнем и дальнем бою",
+  ["Chance to hit with melee and ranged attacks"] = "Шанс попадания в ближнем и дальнем бою",
+  ["Chance to crit with spells"] = "Шанс крита заклинаниями",
+  ["Chance to hit with spells"] = "Шанс попадания заклинаниями",
+  ["Mana every 5 seconds, even while casting"] = "Мана каждые 5 секунд, даже во время чтения заклинаний",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Меньше пропущенных ударов и критов, больше уклонений, парирований и блоков",
+  ["Chance to dodge an attack"] = "Шанс уклониться от атаки",
+  ["Chance to parry an attack"] = "Шанс парировать атаку",
+  ["Chance to block with a shield"] = "Шанс заблокировать щитом",
+  ["Damage a shield block stops"] = "Урон, который останавливает блок щитом",
+  ["Damage of spells of this school only"] = "Урон только от заклинаний этой школы",
 }

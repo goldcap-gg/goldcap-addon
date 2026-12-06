@@ -88,7 +88,16 @@ local STAT_ICON = {
   STA = "Interface\\Icons\\Spell_Holy_WordFortitude", INT = "Interface\\Icons\\Spell_Holy_MagicalSentry",
   SPI = "Interface\\Icons\\Spell_Holy_DivineSpirit", ARMOR = "Interface\\Icons\\INV_Shield_06",
   DPS = "Interface\\Icons\\Ability_MeleeDamage", AP = "Interface\\Icons\\Ability_Warrior_BattleShout",
-  SP = "Interface\\Icons\\Spell_Fire_FlameBolt",
+  SP = "Interface\\Icons\\Spell_Fire_FlameBolt", HEAL = "Interface\\Icons\\Spell_Holy_FlashHeal",
+  RAP = "Interface\\Icons\\INV_Weapon_Bow_07", FERALAP = "Interface\\Icons\\Ability_Druid_CatForm",
+  CRIT = "Interface\\Icons\\Ability_CriticalStrike", HIT = "Interface\\Icons\\Ability_Marksmanship",
+  SPELLCRIT = "Interface\\Icons\\Spell_Fire_Fireball02", SPELLHIT = "Interface\\Icons\\Spell_Arcane_StarFire",
+  MP5 = "Interface\\Icons\\Spell_Nature_ManaRegenTotem", DEF = "Interface\\Icons\\Ability_Defend",
+  DODGE = "Interface\\Icons\\Ability_Rogue_Feint", PARRY = "Interface\\Icons\\Ability_Parry",
+  BLOCK = "Interface\\Icons\\INV_Shield_05", BLOCKVALUE = "Interface\\Icons\\INV_Shield_04",
+  HOLY = "Interface\\Icons\\Spell_Holy_HolySmite", FIRE = "Interface\\Icons\\Spell_Fire_FireBolt02",
+  NATURE = "Interface\\Icons\\Spell_Nature_Lightning", FROST = "Interface\\Icons\\Spell_Frost_FrostBolt02",
+  SHADOW = "Interface\\Icons\\Spell_Shadow_ShadowBolt", ARCANE = "Interface\\Icons\\Spell_Nature_StarFall",
 }
 -- The paper doll's slots in the client's own order (Forever's Camelot/PaperDollFrame.xml): eight
 -- down the left, eight down the right, the three hands under the character. Each: the inventory
@@ -114,6 +123,16 @@ local STAT_HINT = {
   STR = "Attack power", AGI = "Attack power, crit and dodge", STA = "Health while you level",
   INT = "Mana and spell crit", SPI = "Health and mana back between fights", ARMOR = "Less damage from hits",
   AP = "From Equip lines", SP = "Spell damage and healing", DPS = "The weapon's damage per second",
+  HEAL = "Healing done by your spells", RAP = "Ranged attack power from Equip lines",
+  FERALAP = "Attack power in cat and bear forms", CRIT = "Chance to crit with melee and ranged attacks",
+  HIT = "Chance to hit with melee and ranged attacks", SPELLCRIT = "Chance to crit with spells",
+  SPELLHIT = "Chance to hit with spells", MP5 = "Mana every 5 seconds, even while casting",
+  DEF = "Fewer hits and crits taken, more dodges, parries and blocks", DODGE = "Chance to dodge an attack",
+  PARRY = "Chance to parry an attack", BLOCK = "Chance to block with a shield",
+  BLOCKVALUE = "Damage a shield block stops", HOLY = "Damage of spells of this school only",
+  FIRE = "Damage of spells of this school only", NATURE = "Damage of spells of this school only",
+  FROST = "Damage of spells of this school only", SHADOW = "Damage of spells of this school only",
+  ARCANE = "Damage of spells of this school only",
 }
 -- @localised-keys: what weapon DPS is to each class, weighed per hand (GC.ForeverUpgrades.HANDS),
 -- under DPS in place of STAT_HINT's.
@@ -1834,7 +1853,7 @@ panelPaint.weights = function(p, width)
     p.pool[entry.token] = row
     p.rows[i] = row
     KP.PaintIcon(row.icon, nil, STAT_ICON[entry.token])
-    local key = U.TOKENS[entry.token][1]
+    local key = U.TokenKey(entry.token)
     put(row.name, _G[key] or entry.token)
     put(row.hint, GC.L[(entry.token == "DPS" and HANDS_HINT[class]) or STAT_HINT[entry.token]])
     -- While the player is not typing in it, the box holds the weight in force and is no longer red.

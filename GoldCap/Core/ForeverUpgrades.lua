@@ -63,16 +63,64 @@ local C = {
 }
 GC.ForeverUpgrades.C = C
 
--- The stat tokens /gc weights takes, and the GetItemStats keys each one reads. Names on screen are
--- the client's own globals (_G[key]), already in the player's language.
-GC.ForeverUpgrades.TOKENS = {
-  STR = { "ITEM_MOD_STRENGTH_SHORT" }, AGI = { "ITEM_MOD_AGILITY_SHORT" },
-  STA = { "ITEM_MOD_STAMINA_SHORT" }, INT = { "ITEM_MOD_INTELLECT_SHORT" },
-  SPI = { "ITEM_MOD_SPIRIT_SHORT" }, ARMOR = { "RESISTANCE0_NAME" },
-  DPS = { "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" }, AP = { "ITEM_MOD_ATTACK_POWER_SHORT" },
-  SP = { "ITEM_MOD_SPELL_POWER_SHORT", "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT" },
+-- WoW: Forever's GetItemStats keys and the GoldCap stats (the tokens /gc weights takes) each one
+-- counts for, in order: the one data table every weight reads an item through. The keys are the
+-- client's own GlobalStrings names (WoW: Forever 1.60.1.71037's GlobalStrings table, wago.tools),
+-- and the words on screen are those globals (_G[key]), in the player's language.
+--   Seen in a real GetItemStats answer on WoW: Forever (the owner's save, HERO probe 13.11): the five
+--   primaries, armour, weapon DPS, ITEM_MOD_SPELL_POWER_SHORT ("of Magic"),
+--   ITEM_MOD_SPELL_DAMAGE_DONE_SHORT and ITEM_MOD_SPELL_HEALING_DONE_SHORT ("of Healing": 9 healing
+--   and 3 damage). Every other key below is a name the client's strings have, never yet seen in an
+--   answer: whether the client lists an Equip line's hit, crit, mp5, defense, dodge, parry, block
+--   or block value as such a stat is what the dev build's probe asks (GoldCap/Dev/HeroProf.lua).
+-- Spell power raises damage and healing alike, so it counts for both: an item's score adds each
+-- weighted stat it counts for, and its parts list the key once (Score).
+GC.ForeverUpgrades.STAT_KEYS = {
+  { "ITEM_MOD_STRENGTH_SHORT", "STR" }, { "ITEM_MOD_AGILITY_SHORT", "AGI" },
+  { "ITEM_MOD_STAMINA_SHORT", "STA" }, { "ITEM_MOD_INTELLECT_SHORT", "INT" },
+  { "ITEM_MOD_SPIRIT_SHORT", "SPI" }, { "RESISTANCE0_NAME", "ARMOR" },
+  { "ITEM_MOD_DAMAGE_PER_SECOND_SHORT", "DPS" }, { "ITEM_MOD_ATTACK_POWER_SHORT", "AP" },
+  { "ITEM_MOD_SPELL_POWER_SHORT", "SP", "HEAL" }, { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT", "SP" },
+  { "ITEM_MOD_SPELL_HEALING_DONE_SHORT", "HEAL" },
+  { "ITEM_MOD_RANGED_ATTACK_POWER_SHORT", "RAP" }, { "ITEM_MOD_FERAL_ATTACK_POWER_SHORT", "FERALAP" },
+  { "ITEM_MOD_CRIT_RATING_SHORT", "CRIT" }, { "ITEM_MOD_CRIT_MELEE_RATING_SHORT", "CRIT" },
+  { "ITEM_MOD_CRIT_RANGED_RATING_SHORT", "CRIT" },
+  { "ITEM_MOD_HIT_RATING_SHORT", "HIT" }, { "ITEM_MOD_HIT_MELEE_RATING_SHORT", "HIT" },
+  { "ITEM_MOD_HIT_RANGED_RATING_SHORT", "HIT" },
+  { "ITEM_MOD_CRIT_SPELL_RATING_SHORT", "SPELLCRIT" }, { "ITEM_MOD_HIT_SPELL_RATING_SHORT", "SPELLHIT" },
+  { "ITEM_MOD_MANA_REGENERATION_SHORT", "MP5" }, { "ITEM_MOD_POWER_REGEN0_SHORT", "MP5" },
+  { "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT", "DEF" }, { "ITEM_MOD_DODGE_RATING_SHORT", "DODGE" },
+  { "ITEM_MOD_PARRY_RATING_SHORT", "PARRY" }, { "ITEM_MOD_BLOCK_RATING_SHORT", "BLOCK" },
+  { "ITEM_MOD_BLOCK_VALUE_SHORT", "BLOCKVALUE" },
+  { "ITEM_MOD_HOLY_DAMAGE_DONE_SHORT", "HOLY" }, { "ITEM_MOD_FIRE_DAMAGE_DONE_SHORT", "FIRE" },
+  { "ITEM_MOD_NATURE_DAMAGE_DONE_SHORT", "NATURE" }, { "ITEM_MOD_FROST_DAMAGE_DONE_SHORT", "FROST" },
+  { "ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT", "SHADOW" }, { "ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT", "ARCANE" },
 }
-GC.ForeverUpgrades.TOKEN_ORDER = { "STR", "AGI", "STA", "INT", "SPI", "ARMOR", "DPS", "AP", "SP" }
+-- What one point of a stat is, where it is a chance: "percent" (one point is 1%, as WoW: Forever's
+-- own strings read: "Increases your hit by %s.", ITEM_MOD_HIT_RATING) or "rating" (the client
+-- turns it into a percent, GetCombatRatingBonusForCombatRatingValue). Not yet seen in an answer;
+-- the probe's census settles it, and a "rating" here is all a change needs (Core/HeroModels.lua).
+GC.ForeverUpgrades.STAT_UNIT = { CRIT = "percent", HIT = "percent", SPELLCRIT = "percent", SPELLHIT = "percent",
+  DODGE = "percent", PARRY = "percent", BLOCK = "percent" }
+-- The stats in the order the window and /gc weights list them.
+GC.ForeverUpgrades.TOKEN_ORDER = { "STR", "AGI", "STA", "INT", "SPI", "ARMOR", "DPS", "AP", "SP", "HEAL", "RAP",
+  "FERALAP", "CRIT", "HIT", "SPELLCRIT", "SPELLHIT", "MP5", "DEF", "DODGE", "PARRY", "BLOCK", "BLOCKVALUE", "HOLY",
+  "FIRE", "NATURE", "FROST", "SHADOW", "ARCANE" }
+-- Each stat's keys, from STAT_KEYS (spell power under both SP and HEAL), and the key whose words
+-- name the stat on screen: its first, but for healing its own.
+GC.ForeverUpgrades.TOKENS = {}
+for _, row in ipairs(GC.ForeverUpgrades.STAT_KEYS) do
+  for i = 2, #row do
+    local keys = GC.ForeverUpgrades.TOKENS[row[i]] or {}
+    keys[#keys + 1] = row[1]
+    GC.ForeverUpgrades.TOKENS[row[i]] = keys
+  end
+end
+local NAME_KEY = { HEAL = "ITEM_MOD_SPELL_HEALING_DONE_SHORT" }
+function GC.ForeverUpgrades.TokenKey(token)
+  local keys = GC.ForeverUpgrades.TOKENS[token]
+  return NAME_KEY[token] or (keys and keys[1]) or nil
+end
 
 -- Starting weights per class: which stats a levelling character of the class wants, roughly. Shown
 -- in the window and changed with /gc weights -- a scoring choice the player can see, never a stat.
@@ -269,7 +317,7 @@ function GC.ForeverUpgrades.Score(stats, weights, dpsFactor)
         local v = stats[key]
         if type(v) == "number" then
           score = score + w * v * f
-          parts[key] = (parts[key] or 0) + v
+          parts[key] = v
         end
       end
     end
@@ -305,12 +353,16 @@ end
 
 -- A diff in words, part by part in TOKEN_ORDER: { text = "+3 Strength", loss = the stat goes down,
 -- token }, for a caller that colours a loss or leaves some tokens out (the HERO tab, the tooltip).
+-- A key two stats count (spell power) is said once, under the first.
 function GC.ForeverUpgrades.DiffParts(diffs)
-  local parts = {}
+  local parts, said = {}, {}
   for _, token in ipairs(GC.ForeverUpgrades.TOKEN_ORDER) do
     for _, key in ipairs(GC.ForeverUpgrades.TOKENS[token]) do
       local v = (diffs or {})[key]
-      if v then parts[#parts + 1] = { text = ("%s %s"):format(signed(v), _G[key] or token), loss = v < 0, token = token } end
+      if v and not said[key] then
+        said[key] = true
+        parts[#parts + 1] = { text = ("%s %s"):format(signed(v), _G[key] or token), loss = v < 0, token = token }
+      end
     end
   end
   return parts
@@ -1201,7 +1253,7 @@ function GC.ForeverUpgrades.WeightsText(weights)
   for _, token in ipairs(GC.ForeverUpgrades.TOKEN_ORDER) do
     local w = (weights or {})[token]
     if type(w) == "number" and w ~= 0 then
-      parts[#parts + 1] = ("%s %g"):format(_G[GC.ForeverUpgrades.TOKENS[token][1]] or token, w)
+      parts[#parts + 1] = ("%s %g"):format(_G[GC.ForeverUpgrades.TokenKey(token)] or token, w)
     end
   end
   return table.concat(parts, ", ")

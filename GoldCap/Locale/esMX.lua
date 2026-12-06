@@ -2395,4 +2395,22 @@ GC.Locales.esMX = {
   ["this one is the cheapest"] = "este es el más barato",
   ["%s listed across all versions"] = "%s en todas las versiones",
   ["requires %d"] = "requiere nivel %d",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Sanación de tus hechizos",
+  ["Ranged attack power from Equip lines"] = "Poder de ataque a distancia de las líneas «Equipar:»",
+  ["Attack power in cat and bear forms"] = "Poder de ataque en forma de felino y de oso",
+  ["Chance to crit with melee and ranged attacks"] =
+    "Probabilidad de crítico con ataques cuerpo a cuerpo y a distancia",
+  ["Chance to hit with melee and ranged attacks"] =
+    "Probabilidad de golpe con ataques cuerpo a cuerpo y a distancia",
+  ["Chance to crit with spells"] = "Probabilidad de crítico con hechizos",
+  ["Chance to hit with spells"] = "Probabilidad de golpe con hechizos",
+  ["Mana every 5 seconds, even while casting"] = "Maná cada 5 segundos, también mientras lanzas hechizos",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Recibes menos golpes y críticos, más esquivas, bloqueos y paradas",
+  ["Chance to dodge an attack"] = "Probabilidad de esquivar un ataque",
+  ["Chance to parry an attack"] = "Probabilidad de parar un ataque",
+  ["Chance to block with a shield"] = "Probabilidad de bloquear con un escudo",
+  ["Damage a shield block stops"] = "Daño que detiene un bloqueo con escudo",
+  ["Damage of spells of this school only"] = "Solo el daño de hechizos de esta escuela",
 }

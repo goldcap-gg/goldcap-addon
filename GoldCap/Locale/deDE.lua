@@ -2394,4 +2394,21 @@ GC.Locales.deDE = {
   ["this one is the cheapest"] = "dieses ist das günstigste",
   ["%s listed across all versions"] = "%s in allen Versionen",
   ["requires %d"] = "benötigt Stufe %d",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Heilung durch deine Zauber",
+  ["Ranged attack power from Equip lines"] = "Distanzangriffskraft aus den Zeilen „Anlegen:“",
+  ["Attack power in cat and bear forms"] = "Angriffskraft in Katzen- und Bärengestalt",
+  ["Chance to crit with melee and ranged attacks"] =
+    "Chance auf kritische Treffer mit Nah- und Fernkampfangriffen",
+  ["Chance to hit with melee and ranged attacks"] = "Trefferchance mit Nah- und Fernkampfangriffen",
+  ["Chance to crit with spells"] = "Chance auf kritische Zaubertreffer",
+  ["Chance to hit with spells"] = "Trefferchance mit Zaubern",
+  ["Mana every 5 seconds, even while casting"] = "Mana alle 5 Sekunden, auch beim Zaubern",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Weniger erlittene Treffer und kritische Treffer, mehr Ausweichen, Parieren und Blocken",
+  ["Chance to dodge an attack"] = "Chance, einem Angriff auszuweichen",
+  ["Chance to parry an attack"] = "Chance, einen Angriff zu parieren",
+  ["Chance to block with a shield"] = "Chance, mit einem Schild zu blocken",
+  ["Damage a shield block stops"] = "Schaden, den ein Schildblock abfängt",
+  ["Damage of spells of this school only"] = "Nur Schaden von Zaubern dieser Schule",
 }

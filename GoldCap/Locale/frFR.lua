@@ -2396,4 +2396,20 @@ GC.Locales.frFR = {
   ["this one is the cheapest"] = "celui-ci est le moins cher",
   ["%s listed across all versions"] = "%s toutes versions confondues",
   ["requires %d"] = "niveau %d requis",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Soins de vos sorts",
+  ["Ranged attack power from Equip lines"] = "Puissance d'attaque à distance des lignes « Equipé : »",
+  ["Attack power in cat and bear forms"] = "Puissance d'attaque en forme de félin et d'ours",
+  ["Chance to crit with melee and ranged attacks"] = "Chances de critique en mêlée et à distance",
+  ["Chance to hit with melee and ranged attacks"] = "Chances de toucher en mêlée et à distance",
+  ["Chance to crit with spells"] = "Chances de critique des sorts",
+  ["Chance to hit with spells"] = "Chances de toucher des sorts",
+  ["Mana every 5 seconds, even while casting"] = "Du mana toutes les 5 secondes, même en incantation",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Moins de coups et de critiques subis, plus d'esquives, de parades et de blocages",
+  ["Chance to dodge an attack"] = "Chances d'esquiver une attaque",
+  ["Chance to parry an attack"] = "Chances de parer une attaque",
+  ["Chance to block with a shield"] = "Chances de bloquer avec un bouclier",
+  ["Damage a shield block stops"] = "Dégâts qu'arrête un blocage au bouclier",
+  ["Damage of spells of this school only"] = "Seulement les dégâts des sorts de cette école",
 }

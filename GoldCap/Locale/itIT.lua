@@ -2387,4 +2387,21 @@ GC.Locales.itIT = {
   ["this one is the cheapest"] = "questo è il più economico",
   ["%s listed across all versions"] = "%s in tutte le versioni",
   ["requires %d"] = "richiede livello %d",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Cure dei tuoi incantesimi",
+  ["Ranged attack power from Equip lines"] =
+    "Potenza d'attacco a distanza dagli effetti dell'equipaggiamento",
+  ["Attack power in cat and bear forms"] = "Potenza d'attacco in forma di felino e d'orso",
+  ["Chance to crit with melee and ranged attacks"] = "Probabilità di critico in mischia e a distanza",
+  ["Chance to hit with melee and ranged attacks"] = "Probabilità di colpire in mischia e a distanza",
+  ["Chance to crit with spells"] = "Probabilità di critico degli incantesimi",
+  ["Chance to hit with spells"] = "Probabilità di colpire con gli incantesimi",
+  ["Mana every 5 seconds, even while casting"] = "Mana ogni 5 secondi, anche mentre lanci incantesimi",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Meno colpi e critici subiti, più schivate, parate e blocchi",
+  ["Chance to dodge an attack"] = "Probabilità di schivare un attacco",
+  ["Chance to parry an attack"] = "Probabilità di parare un attacco",
+  ["Chance to block with a shield"] = "Probabilità di bloccare con uno scudo",
+  ["Damage a shield block stops"] = "Danni fermati da un blocco con lo scudo",
+  ["Damage of spells of this school only"] = "Solo i danni degli incantesimi di questa scuola",
 }

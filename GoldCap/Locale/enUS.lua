@@ -2375,4 +2375,20 @@ GC.Locales.enUS = {
   ["this one is the cheapest"] = "this one is the cheapest",
   ["%s listed across all versions"] = "%s listed across all versions",
   ["requires %d"] = "requires %d",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Healing done by your spells",
+  ["Ranged attack power from Equip lines"] = "Ranged attack power from Equip lines",
+  ["Attack power in cat and bear forms"] = "Attack power in cat and bear forms",
+  ["Chance to crit with melee and ranged attacks"] = "Chance to crit with melee and ranged attacks",
+  ["Chance to hit with melee and ranged attacks"] = "Chance to hit with melee and ranged attacks",
+  ["Chance to crit with spells"] = "Chance to crit with spells",
+  ["Chance to hit with spells"] = "Chance to hit with spells",
+  ["Mana every 5 seconds, even while casting"] = "Mana every 5 seconds, even while casting",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Fewer hits and crits taken, more dodges, parries and blocks",
+  ["Chance to dodge an attack"] = "Chance to dodge an attack",
+  ["Chance to parry an attack"] = "Chance to parry an attack",
+  ["Chance to block with a shield"] = "Chance to block with a shield",
+  ["Damage a shield block stops"] = "Damage a shield block stops",
+  ["Damage of spells of this school only"] = "Damage of spells of this school only",
 }
