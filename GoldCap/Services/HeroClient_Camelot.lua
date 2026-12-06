@@ -47,15 +47,17 @@ end
 -- changes a weapon's stats and damage, never its speed, so every version and the worn piece share
 -- one read (kept per item string until 13.11, two versions of one dagger cost two).
 local keptInfo, keptStats, keptUsable, keptSpeed = {}, {}, {}, {}
--- keptFlb: Forever Leveling BiS's answer for a piece (ScoreItem), per item string, hand and level:
--- its score, or false where it gave none (a piece it does not score); never "still loading", nor a
--- call that errored. flbApi, the table it came from. Its scores read the client's item cache, which
+-- keptFlb: Forever Leveling BiS's score of a piece (ScoreItem), per item string, hand and level,
+-- once it gave one; never "still loading", "no score" or a call that errored. flbApi, the table it
+-- came from. flbNil: the items it gave no score without saying it still loads them: it answers so
+-- for a piece the game holds whose stats have not come yet (its Equipped.lua, GameItem), so they
+-- are asked again on the live service's next re-poll (an open, a chase). Its scores read the client's item cache, which
 -- holds only part of a scan, so asked again on every build its "still loading" moved from one half
 -- of the lots to the other: the count of items left jumped 108, 89, 107, 87 and back (owner's
 -- probe, 2026-12-01). Kept in this session's memory only, never in SavedVariables: its licence lets
 -- an addon call it, not copy its data. Kept while its key stays (flbKey below), dropped when it
 -- moves, and with another table.
-local keptFlb, flbApi = {}, nil
+local keptFlb, flbApi, flbNil = {}, nil, {}
 -- What each kept read is filed under: a link's item string, never the whole link. A link carries the
 -- item's name and colour, and the client gives a worn piece it has dropped from its cache a link with
 -- an empty name ("[]"): filed under the whole link, the kept read was not found, the client could not
@@ -241,13 +243,13 @@ local function newDriver()
       if type(api) ~= "table" or type(api.ScoreItem) ~= "function" then return nil end
       if api ~= flbApi then
         if Prof.on and next(keptFlb) ~= nil then Prof.FlbWiped() end
-        keptFlb, flbApi = {}, api
+        keptFlb, flbApi, flbNil = {}, api, {}
       end
       local key = ("%s|%s|%d"):format(tostring(keptKey(s)), offHand == true and "off" or "main", playerLevel())
       local kept = keptFlb[key]
-      if kept ~= nil then
+      if kept then
         if Prof.on then Prof.Count("flbCached") end
-        return kept or nil
+        return kept
       end
       local minLevel, link = d.info(s)
       if minLevel == nil or type(link) ~= "string" then return nil, true end
@@ -265,8 +267,8 @@ local function newDriver()
         if type(v) == "number" and v == v and math.abs(v) ~= math.huge then
           keptFlb[key] = v
         else
-          keptFlb[key] = false
-          return nil
+          local id = itemIdOf(link)
+          if id then flbNil[id] = true end
         end
       end
       return v, wait == true
@@ -361,7 +363,7 @@ local flbHookedTo = nil
 -- The kept scores go, and the engine's key moves.
 local function flbWipe()
   if Prof.on and next(keptFlb) ~= nil then Prof.FlbWiped() end
-  keptFlb = {}
+  keptFlb, flbNil = {}, {}
   flbEpoch = flbEpoch + 1
 end
 
@@ -414,7 +416,7 @@ local function hookFlb()
       if Prof.on then Prof.FlbChanged(false) end
     else
       if Prof.on then Prof.FlbChanged(next(keptFlb) ~= nil) end
-      keptFlb = {}
+      keptFlb, flbNil = {}, {}
       flbEpoch = flbEpoch + 1
       flbDirty = true
     end
@@ -642,7 +644,16 @@ local function host()
       if job.r then return end
       local e = sessionEngine()
       e:Sync(job.gear, job.weights, job.skip, job.opts)
-      if repoll then e:Repoll() end
+      if repoll then
+        e:Repoll()
+        -- And the pieces Forever Leveling BiS gave no score: asked again on an open and a chase,
+        -- so the give-up rule bounds them (they move no count of items loading).
+        if job.flb and next(flbNil) ~= nil then
+          local ids = flbNil
+          flbNil = {}
+          e:Recheck(ids)
+        end
+      end
     end,
     step = function(budgetMs)
       if job.r then return true end
@@ -732,8 +743,12 @@ end
 function HC.OnFlbChanged()
   changes = changes + 1
   if not live then return end
-  if last and (tonumber(last.loading) or 0) > 0 then
-    live:Chase("flb", true)
+  if (last and (tonumber(last.loading) or 0) > 0) or next(flbNil) ~= nil then
+    if live:Chase("flb", true) or not shown then return end
+    -- The give-up rule stopped chasing: a key that moved (its spec, weights, level) still weighs
+    -- everything again, once, as a plain request.
+    local before = flbEpoch
+    if flbKey() ~= before then live:Request("flb", { repoll = true }) end
   else
     live:Request("flb", { repoll = true })
   end

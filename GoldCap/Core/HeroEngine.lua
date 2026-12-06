@@ -11,6 +11,7 @@
 --   e:Advance(budgetMs)                       -- nil: to the end; true once no work is left
 --   e:Result()                                -- Build's answer
 --   e:OnItemInfo(itemID), e:Repoll()          -- an item arrived; ask again for what it waits on
+--   e:Recheck(ids)                            -- weigh these items' units again ({ [itemID] = true })
 --   e:Unsure()                                -- a verdict the tooltip could not give waits
 --   e:SetBags(links)                          -- what the bags hold, weighed beside the auction house
 --   e:Overview()                              -- every slot's offer, or why it has none (below)
@@ -249,6 +250,17 @@ function Engine:Repoll()
     if us.unsure and not self.clock then us.pick, any = true, true end
   end
   if self.bagWait and next(self.bagWait) ~= nil then self.bagsDirty, any = true, true end
+  return any
+end
+
+-- Weighs again the units of these items ({ [itemID] = true }) at the next Advance, as if each had
+-- arrived: the caller's own reads for them may answer otherwise now (Forever Leveling BiS's "no
+-- score" for a piece whose stats had not come). True when any is in the scan.
+function Engine:Recheck(ids)
+  local any = false
+  for id in pairs(ids or {}) do
+    if self.idx and self.idx.items[id] then self.arrived[id], any = true, true end
+  end
   return any
 end
 

@@ -379,6 +379,11 @@ describe("HERO's live service", function()
       { "the gear worn, with a table without GetHit", { noHit = true }, function() worn = "item:1002" end, false },
       { "nothing, with a table without GetWeights", { noWeights = true }, function() end, true },
       { "nothing, while it cannot read its weights", {}, function() api.GetWeights = function() error("not now") end end, true },
+      { "another table of its, answering the same", {}, function()
+        local copy = {}
+        for k, v in pairs(api) do copy[k] = v end
+        _G.ForeverLevelingBiS_API = copy
+      end, true },
     }) do
       it(("asks for every score again only when its key moves: %s"):format(case[1]), function()
         install(case[2])
@@ -411,6 +416,54 @@ describe("HERO's live service", function()
       assert.equal(weighed + 1, calls.GetWeights)            -- its key read once, and the same
       assert.same({ HEAD = 1040, CHEST = 2010 }, bestOf(last()))
       assert.equal(0, last().loading)
+    end)
+
+    -- One item never answers, the service stops chasing it, and then the player picks another spec
+    -- in Forever Leveling BiS: weighed again all the same.
+    it("weighs everything again for a key that moved after the service stopped chasing", function()
+      install()
+      holdInfo[1040] = true
+      HC.Open()
+      advance(60)
+      assert.equal(1, last().loading)
+      assert.is_nil(last().polling)                           -- given up
+      local before = calls.ScoreItem
+      changed()                                               -- nothing moved: still nothing
+      advance(1)
+      assert.equal(before, calls.ScoreItem)
+      flb.spec = "fury"
+      changed()
+      advance(1)
+      assert.is_true(calls.ScoreItem - before >= 49, "asked again: " .. (calls.ScoreItem - before))
+    end)
+
+    -- It gives no score, without saying it still loads, for a piece the game holds whose stats have
+    -- not come yet (its Equipped.lua): asked again on its next OnChanged, a few times at most.
+    it("asks again for a piece it gave no score, on its OnChanged, under the give-up rule", function()
+      install()
+      local none, asks = { [1040] = true, [1038] = true }, {}
+      local score = api.ScoreItem
+      api.ScoreItem = function(link, off)
+        local id = idOf(link)
+        asks[id] = (asks[id] or 0) + 1
+        if none[id] then return nil end
+        return score(link, off)
+      end
+      HC.Open()
+      advance(0.5)
+      assert.same({ HEAD = 1039, CHEST = 2010 }, bestOf(last()))
+      none[1040] = nil
+      changed()
+      advance(0.5)
+      assert.same({ HEAD = 1040, CHEST = 2010 }, bestOf(last()))
+      assert.equal(2, asks[1040])
+      -- 1038 never scores: asked again only while the give-up rule lets a chase run.
+      for _ = 1, 10 do
+        changed()
+        advance(0.5)
+      end
+      assert.is_true(asks[1038] <= 2 + GC.HeroSchedule.C.POLL_FLAT, "asked " .. asks[1038])
+      assert.equal(1, asks[1001])                             -- the others kept
     end)
 
     it("does nothing while HERO is hidden: its OnChanged only marks the key to read again", function()
