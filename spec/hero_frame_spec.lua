@@ -648,9 +648,9 @@ describe("HERO tab", function()
       [201] = { "INVTYPE_WEAPON", "Daggers", 2 }, [777] = { "INVTYPE_HEAD", "Leather", 4 } }
     local DPS = { [201] = 15.5, [9016] = 10 }
     local NAMES = { [777] = "Smoke Mask", [9015] = "Old Cloak" }
-    local uncached, requested
+    local uncached, requested, common
     before_each(function()
-      uncached, requested = {}, {}
+      uncached, requested, common = {}, {}, {}
       _G.INVTYPE_WEAPON, _G.INVTYPE_CLOAK = "One-Hand", "Back"
       _G.C_Item.GetItemInfoInstant = function(item)
         local id = tonumber(tostring(item):match("item:(%d+)"))
@@ -662,7 +662,8 @@ describe("HERO tab", function()
         local id = tonumber(tostring(link):match("item:(%d+)"))
         return { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = DPS[id] }
       end
-      _G.C_Item.GetItemQualityByID = function(id) if not uncached[id] then return 2 end end
+      _G.C_Item.GetItemQualityByID = function(id) if not uncached[id] then return common[id] and 1 or 2 end end
+      _G.C_Item.IsItemDataCachedByID = function(id) return not uncached[id] end
       _G.C_Item.GetItemNameByID = function(id) if not uncached[id] then return NAMES[id] or (id == 555 and "Old Pick") end end
       _G.C_Item.RequestLoadItemDataByID = function(id) requested[#requested + 1] = id end
     end)
@@ -947,6 +948,37 @@ describe("HERO tab", function()
       assert.is_true(cardShown())
       H.Hide()
       assert.is_false(cardShown())
+    end)
+
+    -- A piece the list shows before the client has its data (never seen, or dropped from its cache
+    -- since the engine read it): asked for once, its row painted again in its colour when it comes,
+    -- the cursor on the list or not; a common piece, loaded and white, is never asked for.
+    it("asks once for a row's piece the client has not loaded, and paints the row in its colour when it comes", function()
+      uncached[103], common[102] = true, true
+      H.Show()
+      assert.same({ 103 }, requested)
+      local p0 = H._view.paints
+      H.Render(result, NOW)                                         -- another paint: not asked again
+      assert.same({ 103 }, requested)
+      assert.equal(p0 + 1, H._view.paints)
+      W.state(list().frame).mouseOver = true                        -- a fill in place paints under the cursor
+      uncached[103] = nil
+      H.OnItemInfo(103)
+      assert.equal(p0 + 2, H._view.paints)
+      local q = GC.Theme.QualityColor(103)
+      assert.same({ q.r, q.g, q.b }, colourOf(rowOf("Bristlebark Gloves").name))
+      assert.same({ q.r, q.g, q.b, 1 }, W.state(rowOf("Bristlebark Gloves").new.edge).color)
+      H.OnItemInfo(103)                                             -- once only
+      H.OnItemInfo(102)                                             -- the chest: loaded, white, never waited on
+      H.OnItemInfo(4242)                                            -- on no row
+      assert.equal(p0 + 2, H._view.paints)
+      assert.same({ 103 }, requested)
+      assert.same(rgb(GC.Theme.color.fg), colourOf(rowOf("Prospector's Chestpiece").name))
+      -- The tab shown again asks again for what is still missing.
+      uncached[104] = true
+      H.Hide()
+      H.Show()
+      assert.same({ 103, 104 }, requested)
     end)
 
     it("keeps the card through a paint while the row shows the same piece, and drops it when it does not", function()

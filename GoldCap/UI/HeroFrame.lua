@@ -289,6 +289,32 @@ local function qualityOf(itemID)
   return q and { q.r, q.g, q.b } or Theme.color.fg
 end
 
+-- Whether the client has `itemID`'s data (its quality with it): a piece's name and icon edge take
+-- their colour from it. One it has not (never seen, or dropped from its cache since the engine read
+-- it) is asked for once a showing of the tab (C_Item.RequestLoadItemDataByID, both games), and
+-- GET_ITEM_INFO_RECEIVED paints it again (Hero.OnItemInfo). Not "no colour": a common piece is
+-- loaded and white. Without IsItemDataCachedByID, no quality at all is the client's "not yet".
+local function loaded(itemID)
+  local item = _G.C_Item
+  if not (itemID and item) then return true end
+  local ok, yes
+  if type(item.IsItemDataCachedByID) == "function" then
+    ok, yes = pcall(item.IsItemDataCachedByID, itemID)
+  elseif type(item.GetItemQualityByID) == "function" then
+    local okQ, q = pcall(item.GetItemQualityByID, itemID)
+    ok, yes = okQ, q ~= nil
+  else
+    return true
+  end
+  if not ok or yes then return true end
+  view.asked = view.asked or {}
+  if not view.asked[itemID] and type(item.RequestLoadItemDataByID) == "function" then
+    view.asked[itemID] = true
+    pcall(item.RequestLoadItemDataByID, itemID)
+  end
+  return false
+end
+
 -- The paper doll's empty-slot art for a slot, by its name ("HeadSlot"), or nil.
 local function slotArt(name)
   local api = _G.C_PaperDollInfo
@@ -585,7 +611,7 @@ local function paintCard(c, row)
   KP.PaintIcon(c.icon, id, itemIcon(id))
   place(c.icon.edge, "icon", P, P, HD.CARD_ICON, HD.CARD_ICON)
   local name = nameOf(link, id)
-  if name == GC.L["Unknown item"] or not Theme.QualityColor(id) then waits[id] = true end
+  if not loaded(id) then waits[id] = true end
   local nx = P + HD.CARD_ICON + HD.CARD_GAP
   local nw = W - nx - P
   local nameFs, other = c.name, c.nameSmall
@@ -683,7 +709,7 @@ local function paintCard(c, row)
     place(c.worn.edge, "wornIcon", P, y, HD.CARD_SMALL, HD.CARD_SMALL)
     textX = P + HD.CARD_SMALL + HD.CARD_GAP
     local wornName = nameOf(row.worn, wornID)
-    if wornID and wornName == GC.L["Unknown item"] then waits[wornID] = true end
+    if wornID and not loaded(wornID) then waits[wornID] = true end
     put(c.replaces, GC.L["Replaces %s"]:format(wornName))
   else
     KP.HideIcon(c.worn)
@@ -761,9 +787,6 @@ local function paintCard(c, row)
     end
   end
   f:SetSize(W, y + P - 1)
-  for item2 in pairs(waits) do
-    if item and item.RequestLoadItemDataByID then pcall(item.RequestLoadItemDataByID, item2) end
-  end
   return waits
 end
 
@@ -1892,6 +1915,9 @@ local function paintRow(row, data)
   row.bag:SetShown(data.kind == "bag")
   if data.kind == "bag" then Theme.SetIcon(row.bag, "bag", Theme.color.goldHi) else paintBox(row.box, data.ticked) end
   local wornID = itemIdOf(data.worn)
+  for _, id in ipairs({ o.itemID, wornID }) do
+    if not loaded(id) then view.rowWaits[id] = true end
+  end
   if wornID then
     KP.PaintIcon(row.worn, wornID, itemIcon(wornID))
   else
@@ -2072,6 +2098,7 @@ local function layoutList(vm, width, y, bottom)
   -- The rows: painted, then measured once for the columns, then laid out.
   local content = l.content
   content:SetWidth(width)
+  view.rowWaits = {}
   local n = #vm.rows
   for i = #l.rows + 1, n do l.rows[i] = newRow(content) end
   for i, data in ipairs(vm.rows) do
@@ -2119,6 +2146,7 @@ local function layoutList(vm, width, y, bottom)
     s.entry = entry
     paintBox(s.box, true)
     KP.PaintIcon(s.icon, entry.itemID, itemIcon(entry.itemID))
+    if not loaded(entry.itemID) then view.rowWaits[entry.itemID] = true end
     local name = nameOf(nil, entry.itemID)
     put(s.name, entry.left > 1 and ("%s x%d"):format(name, entry.left) or name)
     setColor(s.name, qualityOf(entry.itemID))
@@ -3284,6 +3312,7 @@ local function open()
   local L = service()
   local r = L and L.Open and L.Open() or nil
   view.restamp = true
+  view.asked = {}
   state.pending = { r = r or current(), now = time() }
   paint()
   view.restamp = false
@@ -3381,11 +3410,18 @@ function Hero.RefreshIfShown(_, why)
   if L and L.Request then L.Request(why or "change") end
 end
 
--- GET_ITEM_INFO_RECEIVED: the live service marks the item, and weighs again only for an item its
--- last answer waits on, under its give-up rule.
+-- GET_ITEM_INFO_RECEIVED: the card and the list fill in a piece they showed without its data, and
+-- the live service marks the item, weighing again only for an item its last answer waits on, under
+-- its give-up rule.
 function Hero.OnItemInfo(itemID, why)
   if Prof.on then Prof.Trigger(why or "iteminfo") end
   refillCard(itemID)
+  -- A piece the list shows without its data: painted again, as any answer is (requestPaint).
+  if view.rowWaits and view.rowWaits[itemID] then
+    view.rowWaits[itemID] = nil
+    state.dirty = true
+    requestPaint()
+  end
   local L = service()
   if L and L.OnItemInfo then L.OnItemInfo(itemID) end
 end
