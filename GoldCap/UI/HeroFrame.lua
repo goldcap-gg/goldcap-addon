@@ -1667,11 +1667,13 @@ end
 -- The stats the panel offers: every one the class's defaults name, DPS, and any the player's own
 -- weights hold; all of them for a class with no defaults. The class's strongest primary stat and,
 -- for a class whose defaults weigh its weapon's DPS (all but the druid), DPS lead, framed gold.
--- With a role's model in force (a caster, a healer, a tank, a cat: Core/HeroModels.lua) its own
--- weights stand in for the class's defaults: a shaman healing is offered no strength.
-local function weightTokens(class, weights, byRole)
+-- With a role's model in force (a caster, a healer, a tank, a cat: Core/HeroModels.lua) its stats
+-- stand in for the class's defaults, the player's own weights or not: a shaman healing is offered no
+-- strength.
+local function weightTokens(class, weights, roleWeights)
   local U = GC.ForeverUpgrades
-  local defaults = byRole and weights or U.DEFAULT_WEIGHTS[class] or {}
+  local byRole = roleWeights ~= nil
+  local defaults = roleWeights or U.DEFAULT_WEIGHTS[class] or {}
   local any = next(defaults) ~= nil
   local top, topW = nil, 0
   for _, token in ipairs({ "STR", "AGI", "STA", "INT", "SPI" }) do
@@ -1855,9 +1857,10 @@ panelPaint.weights = function(p, width)
   for _, row in pairs(p.pool) do row.frame:Hide() end
   p.rows = {}
   local model = state.r and state.r.model or nil
-  local byRole = derived and type(model) == "table" and model.kind == "role"
+  local roleWeights = type(model) == "table" and model.kind == "role" and model.weights or nil
+  local byRole = derived and roleWeights ~= nil
   local computed = derived and U.Computed(model) or {}
-  for i, entry in ipairs(flb and {} or weightTokens(class, weights, byRole)) do
+  for i, entry in ipairs(flb and {} or weightTokens(class, weights, roleWeights)) do
     local row = p.pool[entry.token] or newWeightRow(p, entry.token)
     p.pool[entry.token] = row
     p.rows[i] = row

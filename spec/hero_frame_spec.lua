@@ -1194,6 +1194,12 @@ describe("HERO tab", function()
     assert.equal(0.7, mine.STA)
     assert.equal(tonumber(("%.2f"):format(result.model.weights.MP5)), mine.MP5)
     assert.is_nil((prefs.weights or {}).SHAMAN)
+    -- The player's own now, still the role's stats: no strength offered.
+    H.RefreshIfShown(true)
+    for _, token in ipairs(statsShown(p)) do
+      assert.is_true(token ~= "STR" and token ~= "AGI" and token ~= "AP" and token ~= "DPS", token)
+    end
+    assert.is_false(shown(p.derived))
     press(p.secondary)
     assert.is_nil(prefs.heroChars["Ana Lane-6949"].sets)
   end)

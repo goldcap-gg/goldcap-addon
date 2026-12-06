@@ -2532,8 +2532,8 @@ describe("ForeverUpgrades in the client", function()
 
   -- 0.49.0: the player's own weights are kept per character and per spec. The account's old table for
   -- the class (prefs.weights) is each character's starting set, for the spec its talents give it when
-  -- it is first seen with them, once; the old table stays in the save. Until the talents are said,
-  -- and with no key, the class's table is read and written as before.
+  -- it is first seen with them, once; the old table stays in the save. Until the talents are said it
+  -- is read, never written; only with no key at all is it written, as before.
   it("carries the account's weights for the class to each character's spec once, and keeps the old table", function()
     local U = GC.ForeverUpgrades
     local prefs = { weightsV = 4, weights = { WARRIOR = { STR = 2, STA = 1 } } }
@@ -2558,6 +2558,14 @@ describe("ForeverUpgrades in the client", function()
     -- Another warrior of the account starts from the old table too, for its own spec.
     local alt = { char = "Bo Reed-6949", spec = "arms", settled = true }
     assert.same({ STR = 2, STA = 1 }, U.WeightsFor(prefs, "WARRIOR", nil, alt))
+    -- A number typed before the talents are said: this character's, for the spec in force, from a
+    -- copy of the old table; the old table untouched, Reset included.
+    local third = { char = "Cy Moor-6949", spec = "arms", settled = false }
+    U.SetWeights(prefs, "WARRIOR", third, { STR = 2, STA = 1, AGI = 1 })
+    assert.same({ STR = 2, STA = 1, AGI = 1 }, prefs.heroChars["Cy Moor-6949"].sets.arms)
+    U.SetWeights(prefs, "WARRIOR", third, nil)
+    assert.same(U.DEFAULT_WEIGHTS.WARRIOR, U.WeightsFor(prefs, "WARRIOR", nil, third))
+    assert.same({ STR = 2, STA = 1 }, prefs.weights.WARRIOR)
     -- With no key (the client has not said who this is): the class's table, read and written.
     U.SetWeights(prefs, "WARRIOR", { spec = "arms", settled = true }, { STR = 5 })
     assert.same({ STR = 5 }, prefs.weights.WARRIOR)

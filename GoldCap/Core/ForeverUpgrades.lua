@@ -96,12 +96,10 @@ GC.ForeverUpgrades.STAT_KEYS = {
   { "ITEM_MOD_NATURE_DAMAGE_DONE_SHORT", "NATURE" }, { "ITEM_MOD_FROST_DAMAGE_DONE_SHORT", "FROST" },
   { "ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT", "SHADOW" }, { "ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT", "ARCANE" },
 }
--- What one point of a stat is, where it is a chance: "percent" (one point is 1%, as WoW: Forever's
--- own strings read: "Increases your hit by %s.", ITEM_MOD_HIT_RATING) or "rating" (the client
--- turns it into a percent, GetCombatRatingBonusForCombatRatingValue). Not yet seen in an answer;
--- the probe's census settles it, and a "rating" here is all a change needs (Core/HeroModels.lua).
-GC.ForeverUpgrades.STAT_UNIT = { CRIT = "percent", HIT = "percent", SPELLCRIT = "percent", SPELLHIT = "percent",
-  DODGE = "percent", PARRY = "percent", BLOCK = "percent" }
+-- A chance (crit, hit, dodge, parry, block) is taken as one point per 1%, as WoW: Forever's own
+-- strings read ("Increases your hit by %s.", ITEM_MOD_HIT_RATING). Not yet seen in an answer: the
+-- probe's census settles it. Should it be a rating, the models need a conversion
+-- (GetCombatRatingBonusForCombatRatingValue), which is not built.
 -- The stats in the order the window and /gc weights list them.
 GC.ForeverUpgrades.TOKEN_ORDER = { "STR", "AGI", "STA", "INT", "SPI", "ARMOR", "DPS", "AP", "SP", "HEAL", "RAP",
   "FERALAP", "CRIT", "HIT", "SPELLCRIT", "SPELLHIT", "MP5", "DEF", "DODGE", "PARRY", "BLOCK", "BLOCKVALUE", "HOLY",
@@ -1196,20 +1194,21 @@ end
 -- Where the player's own weights are kept and read (ctx, WeightsCtx below: the character's key and
 -- spec). Per character and per spec: GoldCapDB.forever.heroChars[key].sets[spec] (HeroChar). Before
 -- 0.49.0 they were one table per class for the whole account, prefs.weights[class]; that table stays
--- in the save, untouched, and each character of the class starts from it once, for the spec its
--- talents give it then (`seeded`). Until the client has said the talents (a ctx not `settled`), and
--- with no ctx or no key at all, the class's table is read and written as before.
+-- in the save, and each character of the class starts from a copy of it once (`seeded`): for the spec
+-- its talents give it when they first name a tree (a ctx `settled`), or for the spec in force when the
+-- player first changes a weight, whichever comes first. Until then the class's table is read, never
+-- written. Only with no key at all (the client names no character) is it written, as before 0.49.0.
 local function copyOf(t)
   local out = {}
   for k, v in pairs(t) do out[k] = v end
   return out
 end
-local function perCharacter(prefs, classFile, ctx)
+local function perCharacter(prefs, classFile, ctx, writing)
   if not (type(ctx) == "table" and ctx.char and ctx.spec) then return nil end
   migrateWeights(prefs)
   local c = GC.ForeverUpgrades.HeroChar(prefs, ctx.char)
   if c and c.seeded then return c end
-  if not ctx.settled then return nil end
+  if not (ctx.settled or writing) then return nil end
   c = GC.ForeverUpgrades.HeroChar(prefs, ctx.char, true)
   c.seeded = true
   local old = type(prefs.weights) == "table" and prefs.weights[classFile] or nil
@@ -1243,11 +1242,11 @@ function GC.ForeverUpgrades.WeightsCtx(spec)
 end
 
 -- The player's own weights for the character and spec in ctx: `weights` (a table, kept as handed)
--- or nil (back to GoldCap's). Without a settled ctx, the class's account-wide table, as before.
+-- or nil (back to GoldCap's). With no character key, the class's account-wide table, as before.
 -- `name`: the saved set (SaveSet) they came from, or nil.
 function GC.ForeverUpgrades.SetWeights(prefs, classFile, ctx, weights, name)
   if type(prefs) ~= "table" or not classFile then return end
-  local c = perCharacter(prefs, classFile, ctx)
+  local c = perCharacter(prefs, classFile, ctx, true)
   if not c then
     prefs.weights = type(prefs.weights) == "table" and prefs.weights or {}
     prefs.weights[classFile] = weights

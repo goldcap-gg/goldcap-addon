@@ -302,7 +302,7 @@ function M.Weigh(role, class, spec, sheet, melee)
     for token, v in pairs(raw) do w[token], f[token] = v * K, rf[token] end
     -- Threat: the class's melee weights at THREAT_SHARE, beside what the stat does for staying up.
     local threat = type(melee) == "table" and melee or defaults
-    for _, token in ipairs({ "STR", "AGI", "AP", "DPS", "CRIT", "HIT" }) do
+    for _, token in ipairs({ "STR", "AGI", "AP", "FERALAP", "DPS", "CRIT", "HIT" }) do
       local v = tonumber(threat[token])
       if v and v > 0 then
         w[token] = (w[token] or 0) + C.THREAT_SHARE * v
