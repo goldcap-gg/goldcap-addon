@@ -78,6 +78,8 @@ local function region(kind, parent)
   function r:SetShown(v) s.shown = v and true or false end
   function r:IsShown() return s.shown end
   function r:GetParent() return s.parent end
+  -- ScriptRegion:IsMouseOver: whether the cursor is over it, as a spec sets `mouseOver`.
+  function r:IsMouseOver() return s.mouseOver == true end
   function r:SetParent(p) s.parent = p end
   -- Region:CreateAnimationGroup, down to what an Alpha pulse uses. The group's state is the
   -- engine's, read back with IsPlaying, as the client does.

@@ -28,9 +28,9 @@ local _, GC = ...
 --             labelKey, worn, reason, badge = { kind, text }?, dim, row (index in rows)?, tip }
 --   rows      { kind = "bag" | "offer" | "skeleton", slot, group, labelKey, worn, art, piece (the
 --             piece as the list writes it), offer (an offer, or a bag piece), ticked, star, over,
---             dim, figure, why ("set", "budget", "over", "bag") }: the bag pieces first, then the
---             rows ticked, then the set's other picks, then the rest (dimmed), each part by gain
---             per gold; skeletons for the slots still weighed
+--             dim, figure, why ("set", "budget", "over", "bag") }: the bag pieces first, then every
+--             other slot in the strip's order (STRIP), whatever it holds, the rows neither ticked
+--             nor picked dimmed; a skeleton in its slot's place while that slot is weighed
 --   stale     the list's lines no row holds: { itemID, left, ver }, left the units still to buy
 GC.HeroView = GC.HeroView or {}
 local V = GC.HeroView
@@ -145,18 +145,6 @@ function V.Weighing(r, ov)
   return loading > 0 and (r.working or r.polling) and true or false
 end
 
-local function perGold(o)
-  local v = type(o) == "table" and tonumber(o.perGold) or nil
-  return v or math.huge
-end
-
--- The rows in order: by gain per gold, highest first, then by slot.
-local function byPerGold(a, b)
-  local pa, pb = perGold(a.offer), perGold(b.offer)
-  if pa ~= pb then return pa > pb end
-  return a.order < b.order
-end
-
 local function stateOf(ov, r)
   if r.noScan or (ov and ov.noScan) then return "noScan" end
   if r.noStats then return "noStats" end
@@ -239,24 +227,24 @@ function V.Build(ov, opts)
     end
   end
 
-  -- The order: bags, ticked, the set's other picks, the rest dimmed; then the skeletons.
-  local bags, ticked, picks, rest, skeletons = {}, {}, {}, {}, {}
+  -- The order, the same whatever the answer: the bag pieces first, then every other slot in the
+  -- strip's order, a slot still weighed as a skeleton in its own place. What is picked shows on the
+  -- row (its tick, GoldCap's star, the rest dimmed), never as a move: rows sorted by value swapped
+  -- places under the cursor as each answer came in (owner, 06.12).
+  local bags, slots = {}, {}
   for i = 1, #V.STRIP do
     local row = rowFor[i]
     if row then
-      if row.kind == "bag" then bags[#bags + 1] = row
-      elseif row.kind == "skeleton" then skeletons[#skeletons + 1] = row
-      elseif row.ticked then ticked[#ticked + 1] = row
-      elseif row.star then picks[#picks + 1] = row
+      if row.kind == "bag" then
+        bags[#bags + 1] = row
       else
-        row.dim = true
-        rest[#rest + 1] = row
+        if row.kind ~= "skeleton" and not row.ticked and not row.star then row.dim = true end
+        slots[#slots + 1] = row
       end
     end
   end
-  for _, part in ipairs({ ticked, picks, rest }) do table.sort(part, byPerGold) end
   local rowAt = {}
-  for _, part in ipairs({ bags, ticked, picks, rest, skeletons }) do
+  for _, part in ipairs({ bags, slots }) do
     for _, row in ipairs(part) do
       v.rows[#v.rows + 1] = row
       rowAt[row.slot] = #v.rows

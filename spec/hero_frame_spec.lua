@@ -24,7 +24,7 @@ describe("HERO tab", function()
     "INVTYPE_CLOAK", "INVTYPE_HAND", "INVTYPE_FEET", "INVTYPE_WRIST", "INVTYPE_LEGS", "INVTYPE_NECK",
     "INVTYPE_SHOULDER", "INVTYPE_WAIST", "INVTYPE_RANGED", "INVTYPE_TRINKET",
     "ITEM_QUALITY_COLORS", "GetInventoryItemLink", "time", "RED_FONT_COLOR", "MenuUtil", "ForeverLevelingBiS_API",
-    "GameTooltip_ShowCompareItem", "IsModifiedClick", "GetCVarBool", "GameTooltip_OnUpdate", "INVTYPE_WEAPON" }
+    "GameTooltip_ShowCompareItem", "IsModifiedClick", "GetCVarBool", "GameTooltip_OnUpdate", "INVTYPE_WEAPON", "GetTime" }
   local NOW = 1800000000
 
   local function plain(text) return helper.plain(text) end
@@ -387,7 +387,7 @@ describe("HERO tab", function()
     it("puts the set on the Upgrades list, each line capped, and then says it is there", function()
       H.Show()
       press(plate().add)
-      assert.same({ { i = 101, q = 1, ver = "0" }, { i = 105, q = 1, ver = "0" }, { i = 102, q = 1, ver = "0" } }, linesOf())
+      assert.same({ { i = 101, q = 1, ver = "0" }, { i = 102, q = 1, ver = "0" }, { i = 105, q = 1, ver = "0" } }, linesOf())
       assert.equal("Upgrades", run().name)
       assert.same({ [101] = 1050, [105] = 1575, [102] = 4200 }, GC.db.runLineCaps[run().code])
       local p = plate()
@@ -436,9 +436,9 @@ describe("HERO tab", function()
       assert.equal("Each slot fills in as its group is weighed, a few milliseconds a frame. Keep playing: nothing"
         .. " freezes, and closing HERO stops it.", textOf(w.text))
       assert.near(14 / 15, W.state(w.bar.fill).width / W.state(w.bar).width, 0.01)
-      -- The slots weighed show their rows, the rest a skeleton.
+      -- The slots weighed show their rows, the rest a skeleton in its own place.
       local rows = rowsShown()
-      assert.equal("~Shoulder", rows[#rows])
+      assert.equal("~Shoulder", rows[2])
       -- Done: the plate again.
       result.partial = nil
       ov.slots[3].reason = "none"
@@ -501,10 +501,10 @@ describe("HERO tab", function()
   end)
 
   describe("the list", function()
-    it("lists the bag piece first, then the set's picks starred, then the rest dimmed, each with its price", function()
+    it("lists the bag piece first, then every slot in the strip's order, the set's picks starred, each with its price", function()
       H.Show()
-      assert.same({ "Forest Leather Bracers", "Webwing Cloak *", "Demon Band *", "Prospector's Chestpiece *",
-        "Demon Band", "Bristlebark Gloves", "Feet of the Lynx" }, rowsShown())
+      assert.same({ "Forest Leather Bracers", "Webwing Cloak *", "Prospector's Chestpiece *", "Bristlebark Gloves",
+        "Feet of the Lynx", "Demon Band *", "Demon Band" }, rowsShown())
       local bag = rowOf("Forest Leather Bracers")
       assert.is_true(shown(bag.bag))
       assert.is_false(shown(bag.box))
@@ -551,14 +551,14 @@ describe("HERO tab", function()
       press(rowOf("Bristlebark Gloves").box)
       assert.same({ { i = 103, q = 1, ver = "0" } }, linesOf())
       assert.equal(2100, GC.db.runLineCaps[run().code][103])
-      assert.same({ "Forest Leather Bracers", "Bristlebark Gloves [x]", "Webwing Cloak *", "Demon Band *",
-        "Prospector's Chestpiece *", "Demon Band", "Feet of the Lynx" }, rowsShown())
+      assert.same({ "Forest Leather Bracers", "Webwing Cloak *", "Prospector's Chestpiece *", "Bristlebark Gloves [x]",
+        "Feet of the Lynx", "Demon Band *", "Demon Band" }, rowsShown())
       press(rowOf("Bristlebark Gloves").box)
       assert.same({}, linesOf())
       -- A ring listed once is on one finger, the set's.
       press(rowOf("Demon Band").box)
-      assert.same({ "Forest Leather Bracers", "Demon Band [x] *", "Webwing Cloak *", "Prospector's Chestpiece *",
-        "Demon Band", "Bristlebark Gloves", "Feet of the Lynx" }, rowsShown())
+      assert.same({ "Forest Leather Bracers", "Webwing Cloak *", "Prospector's Chestpiece *", "Bristlebark Gloves",
+        "Feet of the Lynx", "Demon Band [x] *", "Demon Band" }, rowsShown())
     end)
 
     it("lists what is on the list but no pick now under the rows, and takes it off from there", function()
@@ -931,6 +931,89 @@ describe("HERO tab", function()
       enter(rowOf("Webwing Cloak"))
       H.Render(result, NOW)
       assert.is_false(lit(slotOf(15)))
+    end)
+  end)
+
+  -- Nothing moves under the cursor: the service's answers wait while it is over the tab, come at
+  -- most once a second, and the player's own clicks paint at once.
+  describe("stability", function()
+    local t
+    local function paints() return H._view.paints or 0 end
+    local function over(v) W.state(H._view.container).mouseOver = v end
+    local function frame() local w = H._view.watch; W.state(w).scripts.OnUpdate(w, 0.016) end
+    local function watching() return H._view.watch ~= nil and W.state(H._view.watch).scripts.OnUpdate ~= nil end
+    before_each(function()
+      t = 100
+      _G.GetTime = function() return t end
+    end)
+    after_each(function() _G.GetTime = nil end)
+
+    it("keeps every row in its place across answers that change what they are worth", function()
+      H.Show()
+      local before = rowsShown()
+      t = t + 5
+      for _, s in ipairs(ov.slots) do
+        if s.offer then s.offer.perGold, s.offer.gain = 1 / s.offer.perGold, s.offer.gain * 2 end
+      end
+      H.Render(result, NOW)
+      assert.same(before, rowsShown())
+    end)
+
+    it("paints no answer while the cursor is over the tab, and the last one once it leaves", function()
+      H.Show()
+      local p0 = paints()
+      over(true)
+      t = t + 5
+      for _ = 1, 3 do H.Render(result, NOW) end
+      assert.equal(p0, paints())
+      assert.is_true(watching())
+      frame()                                                       -- still over it
+      assert.equal(p0, paints())
+      over(false)
+      frame()
+      assert.equal(p0 + 1, paints())
+      assert.is_false(watching())
+      runTimers()
+      assert.equal(p0 + 1, paints())
+    end)
+
+    it("paints a burst of answers at most once a second, the last one then", function()
+      H.Show()
+      local p0 = paints()
+      for i = 1, 5 do
+        t = t + 0.15
+        ov.slots[4].offer.dps = (5 + i) / 10                        -- the cloak's figure, answer after answer
+        H.Render(result, NOW)
+      end
+      assert.equal(p0, paints())
+      assert.equal(1, #timers)
+      assert.near(1 - 0.15, delays[1], 0.001)
+      t = t + 0.25
+      runTimers()
+      assert.equal(p0 + 1, paints())
+      assert.equal("+1.0", textOf(rowOf("Webwing Cloak").gain))     -- the fifth: 10 / 10
+      t = t + 3
+      H.Render(result, NOW)
+      assert.equal(p0 + 2, paints())
+    end)
+
+    it("paints the player's own click at once, the cursor on the tab or not", function()
+      H.Show()
+      local p0 = paints()
+      over(true)
+      press(rowOf("Bristlebark Gloves").box)
+      assert.equal(p0 + 1, paints())
+      press(top().shares[1])
+      assert.is_true(paints() >= p0 + 2)
+    end)
+
+    it("keeps the card through the player's tick, the row still showing its piece", function()
+      H.Show()
+      local gloves = rowOf("Bristlebark Gloves")
+      W.state(gloves).scripts.OnEnter(gloves)
+      press(gloves.box)
+      assert.is_true(shown(H._view.cardTip))
+      assert.equal(gloves, H._view.cardTip:GetOwner())
     end)
   end)
 

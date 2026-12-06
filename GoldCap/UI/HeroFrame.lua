@@ -63,6 +63,8 @@ local HD = {
   -- The hover's card: at most this many characters a line, about a row's name column wide at the
   -- least window (640) and the default (720); its gap from the window.
   CARD_CHARS = 34, TIP_GAP = 8,
+  -- The service's answers are painted at most this often (seconds); the player's own clicks at once.
+  PACE_S = 1,
 }
 Hero.C = HD
 
@@ -2795,9 +2797,22 @@ local function keepHover()
   if now and pieceKey(now) == pieceKey(h.row) then h.row = now else hideHover() end
 end
 
+-- GetTime, or nil (no pacing without a clock).
+local function clock()
+  local t = _G.GetTime
+  return type(t) == "function" and t() or nil
+end
+
 paint = function()
   if not (view.container and view.top) then return end
   if Prof.on then Prof.Push("paint") end
+  -- The newest answer the service handed over, whoever paints.
+  if state.pending then
+    state.r, state.now = state.pending.r, state.pending.now
+    state.pending = nil
+  end
+  state.dirty, state.paintedAt = false, clock()
+  view.paints = (view.paints or 0) + 1
   local r = state.r or { slots = {}, loading = 0 }
   local width, height = currentWidth(), currentHeight()
   view.rects = {}
@@ -2832,6 +2847,47 @@ paint = function()
   if Prof.on then Prof.Pop() end
 end
 
+-- Nothing moves under the cursor. What the tab did not ask for (an answer of the live service, the
+-- bags) waits while the cursor is anywhere on the tab, and is painted once it leaves; the client's
+-- own IsMouseOver is asked every frame while one waits (a child's OnLeave alone misses a cursor
+-- leaving through a panel, or the window closing under it). Answers are painted at most every
+-- PACE_S, the last one then; the player's own clicks, opening the tab and its first paint paint at
+-- once (paint()).
+local function cursorOver()
+  local c = view.container
+  return c ~= nil and c.IsMouseOver ~= nil and c:IsMouseOver() == true
+end
+
+local requestPaint
+
+local function watchCursor()
+  if not view.watch then view.watch = CreateFrame("Frame", nil, view.container) end
+  view.watch:SetScript("OnUpdate", function(self)
+    if cursorOver() then return end
+    self:SetScript("OnUpdate", nil)
+    requestPaint()
+  end)
+end
+
+requestPaint = function()
+  if not (state.dirty and shown()) then return end
+  if not state.vm then return paint() end
+  if cursorOver() then return watchCursor() end
+  local now, last = clock(), state.paintedAt
+  local timer = _G.C_Timer
+  if now and last and now - last < HD.PACE_S and type(timer) == "table" and type(timer.After) == "function" then
+    if not state.paceDue then
+      state.paceDue = true
+      timer.After(HD.PACE_S - (now - last), function()
+        state.paceDue = false
+        requestPaint()
+      end)
+    end
+    return
+  end
+  paint()
+end
+
 local function build()
   if view.top then return end
   local container = view.container
@@ -2864,7 +2920,8 @@ local function open()
   local L = service()
   local r = L and L.Open and L.Open() or nil
   view.restamp = true
-  Hero.Render(r, time())
+  state.pending = { r = r or current(), now = time() }
+  paint()
   view.restamp = false
 end
 
@@ -2924,11 +2981,12 @@ function Hero.Attach(f, geo)
 end
 
 --- Paints `r` (the live service's answer, Services/HeroClient_Camelot.lua) as of `now`: the
---- service hands each answer here as it comes, and Show paints what it knows at once.
+--- service hands each answer here as it comes, and it is painted as requestPaint allows; Show
+--- paints what it knows at once.
 function Hero.Render(r, now)
-  state.r = r or current()
-  state.now = now or time()
-  paint()
+  state.pending = { r = r or current(), now = now or time() }
+  state.dirty = true
+  requestPaint()
 end
 
 function Hero.Show()
@@ -2988,7 +3046,8 @@ end
 -- counts the bags.
 function Hero.OnBags()
   state.roadDirty = true
-  if shown() then paint() end
+  state.dirty = true
+  requestPaint()
 end
 
 --- /gc upgrades: the GoldCap window, shown if it is hidden, on HERO. Away from the auction house too.

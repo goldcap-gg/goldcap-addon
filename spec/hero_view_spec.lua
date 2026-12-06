@@ -147,28 +147,28 @@ describe("HeroView", function()
     -- { name, list lines, bought, rows in order, the picks still missing, the list's lines no row holds }
     local CASES = {
       { "an empty list: nothing ticked, the set's rows starred, its three picks to add", {}, {},
-        { "bag:106", "offer:101+star", "offer:105+star", "offer:102+star", "offer:105+dim", "offer:103+dim",
-          "offer:104+dim+over", "skeleton:3" }, 3, {} },
+        { "bag:106", "skeleton:3", "offer:101+star", "offer:102+star", "offer:103+dim", "offer:104+dim+over",
+          "offer:105+star", "offer:105+dim" }, 3, {} },
       { "the list is the set: every set row ticked, nothing to add",
         { { i = 101, q = 1, ver = "0" }, { i = 102, q = 1, ver = "0" }, { i = 105, q = 1, ver = "0" } }, {},
-        { "bag:106", "offer:101+tick+star", "offer:105+tick+star", "offer:102+tick+star", "offer:105+dim",
-          "offer:103+dim", "offer:104+dim+over", "skeleton:3" }, 0, {} },
+        { "bag:106", "skeleton:3", "offer:101+tick+star", "offer:102+tick+star", "offer:103+dim",
+          "offer:104+dim+over", "offer:105+tick+star", "offer:105+dim" }, 0, {} },
       { "a ring listed twice is on both fingers",
         { { i = 105, q = 2, ver = "0" } }, {},
-        { "bag:106", "offer:105+tick+star", "offer:105+tick", "offer:101+star", "offer:102+star", "offer:103+dim",
-          "offer:104+dim+over", "skeleton:3" }, 2, {} },
+        { "bag:106", "skeleton:3", "offer:101+star", "offer:102+star", "offer:103+dim", "offer:104+dim+over",
+          "offer:105+tick+star", "offer:105+tick" }, 2, {} },
       { "extra and stale lines: a budget row ticked without a star, an old piece listed under the foot",
         { { i = 103, q = 1, ver = "0" }, { i = 555, q = 2 }, { i = 101, q = 1, ver = "7" } }, {},
-        { "bag:106", "offer:103+tick", "offer:101+star", "offer:105+star", "offer:102+star", "offer:105+dim",
-          "offer:104+dim+over", "skeleton:3" }, 3, { { itemID = 555, left = 2 }, { itemID = 101, left = 1, ver = "7" } } },
+        { "bag:106", "skeleton:3", "offer:101+star", "offer:102+star", "offer:103+tick", "offer:104+dim+over",
+          "offer:105+star", "offer:105+dim" }, 3, { { itemID = 555, left = 2 }, { itemID = 101, left = 1, ver = "7" } } },
       { "a pick bought on the list is not asked for again",
         { { i = 101, q = 1, ver = "0" }, { i = 102, q = 1, ver = "0" } }, { [101] = 1 },
-        { "bag:106", "offer:102+tick+star", "offer:101+star", "offer:105+star", "offer:105+dim", "offer:103+dim",
-          "offer:104+dim+over", "skeleton:3" }, 1, {} },
+        { "bag:106", "skeleton:3", "offer:101+star", "offer:102+tick+star", "offer:103+dim", "offer:104+dim+over",
+          "offer:105+star", "offer:105+dim" }, 1, {} },
       { "a piece over the budget on the list is ticked, still over",
         { { i = 104, q = 1, ver = "0" } }, {},
-        { "bag:106", "offer:104+tick+over", "offer:101+star", "offer:105+star", "offer:102+star", "offer:105+dim",
-          "offer:103+dim", "skeleton:3" }, 3, {} },
+        { "bag:106", "skeleton:3", "offer:101+star", "offer:102+star", "offer:103+dim", "offer:104+tick+over",
+          "offer:105+star", "offer:105+dim" }, 3, {} },
     }
     for _, case in ipairs(CASES) do
       it(case[1], function()
@@ -179,6 +179,25 @@ describe("HeroView", function()
         assert.same(case[6], v.stale)
       end)
     end
+
+    -- Answers come in while the player reads: what changes is on the rows, never their order.
+    it("keeps the rows in the strip's order whatever an answer changes: values, ticks, picks", function()
+      local function order(v)
+        local out = {}
+        for _, row in ipairs(v.rows) do out[#out + 1] = row.slot end
+        return out
+      end
+      local first = order(V.Build(world(), { r = {}, lines = {}, bought = {} }))
+      assert.same({ 9, 15, 5, 10, 8, 11, 12 }, first)
+      local ov = world()
+      for _, s in ipairs(ov.slots) do
+        if s.offer then
+          s.offer.perGold, s.offer.gain = 1 / s.offer.perGold, s.offer.gain * 3
+          s.offer.why = s.offer.why == "set" and "budget" or "set"
+        end
+      end
+      assert.same(first, order(V.Build(ov, { r = {}, lines = { { i = 103, q = 1, ver = "0" } }, bought = {} })))
+    end)
 
     it("hands each row the piece the list writes: the lot's price as its unit", function()
       local v = V.Build(world(), { r = {}, lines = {}, bought = {} })
@@ -318,11 +337,11 @@ describe("HeroView", function()
     it("counts the slots weighed while it weighs, and the scan's items", function()
       local v = V.Build(world(), { r = { partial = true } })
       assert.same({ done = 14, total = 15, items = 3703 }, v.progress)
-      -- A skeleton for each slot still weighed, only while it weighs.
-      assert.equal("skeleton", v.rows[#v.rows].kind)
-      assert.equal(3, v.rows[#v.rows].slot)
+      -- A skeleton for each slot still weighed, only while it weighs, in the slot's own place.
+      assert.equal("skeleton", v.rows[2].kind)
+      assert.equal(3, v.rows[2].slot)
       v = V.Build(world(), { r = {} })
-      assert.equal("offer", v.rows[#v.rows].kind)
+      for _, row in ipairs(v.rows) do assert.are_not.equal("skeleton", row.kind) end
     end)
   end)
 
