@@ -2227,7 +2227,7 @@ describe("ForeverUpgrades in the client", function()
     _G.ITEM_MOD_STRENGTH_SHORT, _G.ITEM_MOD_STAMINA_SHORT = "Strength", "Stamina"
     GC = helper.loadModule("Core/Util.lua")
     for _, f in ipairs({ "Core/Game.lua", "Core/ForeverFold.lua", "Core/ForeverGear.lua", "Core/ForeverScan.lua",
-        "Core/ForeverUpgrades.lua", "Core/HeroIndex.lua", "Core/HeroEngine.lua" }) do
+        "Core/ForeverUpgrades.lua", "Core/HeroIndex.lua", "Core/HeroEngine.lua", "Services/HeroClient_Camelot.lua" }) do
       helper.loadModule(f, GC)
     end
     printed = {}

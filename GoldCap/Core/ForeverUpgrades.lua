@@ -19,14 +19,15 @@ local _, GC = ...
 -- Usable: judged for the character looking, never at scan time (the fold is account-wide). The
 -- tooltip first -- a red line is the client saying no (armour or weapon skill, class, profession)
 -- -- then Classic's class rules below when the tooltip cannot tell. Pure over an injected driver;
--- the client's is Task 9's realDriver.
+-- the client's is Services/HeroClient_Camelot.lua's realDriver.
 GC.ForeverUpgrades = GC.ForeverUpgrades or {}
 
 -- The HERO profiler's hooks. A dev build's GoldCap/Dev/HeroProf.lua fills this very table in place
 -- and turns `on`; in a release `on` stays false, and each hook site costs one field read. Phases
--- nest (Push, Pop), each counted once: a tooltip read inside a score is the tooltip's time.
+-- nest (Push, Pop), each counted once: a tooltip read inside a score is the tooltip's time. The
+-- hook sites are in Core/HeroIndex.lua, Core/HeroEngine.lua, Core/HeroSchedule.lua and
+-- Services/HeroClient_Camelot.lua.
 GC.HeroProf = GC.HeroProf or { on = false }
-local Prof = GC.HeroProf
 
 local C = {
   LEVEL_AHEAD = 2,         -- "for later": a required level up to this many above the character's
@@ -1176,327 +1177,25 @@ function GC.ForeverUpgrades.WeightsText(weights)
   return table.concat(parts, ", ")
 end
 
-local function enabled()
-  return GC.ForeverScan and GC.ForeverScan.Enabled and GC.ForeverScan.Enabled() or false
-end
+-- The client's side of HERO lives in Services/HeroClient_Camelot.lua (WoW: Forever only): the
+-- reads, what the session keeps of them, the session's engine and the tab's live rebuilds. The
+-- names below stay here and reach it when called, so this file still loads alone on retail, where
+-- each answers nothing.
 
-local function statsCall()
-  local item = _G.C_Item
-  if type(item) == "table" and type(item.GetItemStats) == "function" then return item.GetItemStats end
-  if type(_G.GetItemStats) == "function" then return _G.GetItemStats end
-  return nil
-end
-
-local function classFile()
-  local ok, _, file = pcall(_G.UnitClass, "player")
-  return ok and type(file) == "string" and file or nil
-end
-
--- What the client said about each item string, for the session: a piece's level requirement, link
--- and stats do not change, and the client's item cache does not hold every lot a scan lists. Asked
--- about all of them on every repaint (~1170 on the owner's realm, 2026-11-13, recorded), it held
--- about half, dropped the other half to load the rest, and the two halves swapped places on each
--- repaint: the window's rows came and went every half second, a rebuild of ~60 ms each time. Kept,
--- a piece is asked about until it answers once. Build only reads the stats it is handed.
---
--- keptUsable: the tooltip's verdict on a piece, the priciest read here, per piece and character
--- level, so a level-up asks again (a red "Requires Level" line is gone then). A skill trained
--- mid-session shows on the next level or /reload. Only a yes or a no is kept: "cannot tell"
--- (nothing loaded yet, still loading, no colours) is asked again next time.
--- keptSpeed: a weapon's speed per itemID, only once the tooltip has said it. A random suffix
--- changes a weapon's stats and damage, never its speed, so every version and the worn piece share
--- one read (kept per item string until 13.11, two versions of one dagger cost two).
-local keptInfo, keptStats, keptUsable, keptSpeed = {}, {}, {}, {}
--- keptFlb: Forever Leveling BiS's score of a piece (ScoreItem), per item string, hand and level,
--- once it gave one; flbApi, the table it came from. Its scores read the client's item cache, which
--- holds only part of a scan, so asked again on every build its "still loading" moved from one half
--- of the lots to the other: the count of items left jumped 108, 89, 107, 87 and back (owner's
--- probe, 2026-12-01). Dropped whenever it says its spec, level, weights or worn gear changed
--- (OnChanged, hookFlb), and with another table.
-local keptFlb, flbApi = {}, nil
--- What each kept read is filed under: a link's item string, never the whole link. A link carries the
--- item's name and colour, and the client gives a worn piece it has dropped from its cache a link with
--- an empty name ("[]"): filed under the whole link, the kept read was not found, the client could not
--- answer yet, and every slot it dropped read as "Still reading what you wear" for a moment, the
--- choices there gone, about once a second (owner's probe, 2026-12-01).
-local function keptKey(s)
-  return type(s) == "string" and s:match("item:[%-%d:]+") or s
-end
--- keptChar: the character's numbers (char() below) as last read whole, and at what level. Each of
--- the reads is SecretWhenUnitStatsRestricted in Forever (1.60.1 docs): where the client keeps unit
--- stats secret it answers with a value addon code cannot count with, and the tab would then lose
--- its DPS figures and rank by other weights until it can read again. Those moments use the last
--- numbers instead, at the same level.
-local keptChar = nil
-
-local function playerLevel()
-  local ok, l = pcall(_G.UnitLevel, "player")
-  return ok and tonumber(l) or 1
-end
-
--- The client, for Build. Every read guarded: a missing API reads as "not answered", never an error.
-local function realDriver(getStats)
-  local item = _G.C_Item or {}
-  local d
-  d = {
-    level = playerLevel,
-    classFile = classFile,
-    equipped = function(slot)
-      local ok, link = pcall(_G.GetInventoryItemLink, "player", slot)
-      return ok and type(link) == "string" and link or nil
-    end,
-    instant = function(itemID)
-      if Prof.on then Prof.Count("instant") end
-      local ok, _, _, _, equipLoc, _, classID, subclassID = pcall(item.GetItemInfoInstant, itemID)
-      if ok then return equipLoc, classID, subclassID end
-      return nil
-    end,
-    info = function(itemString)
-      local key = keptKey(itemString)
-      local kept = keptInfo[key]
-      if kept then return kept[1], kept[2] end
-      if Prof.on then
-        Prof.Count("infoMiss")
-        Prof.Push("client")
-      end
-      local ok, name, link, _, _, minLevel = pcall(item.GetItemInfo, itemString)
-      if Prof.on then Prof.Pop() end
-      if not (ok and name) then return nil end
-      kept = { tonumber(minLevel) or 0, link }
-      keptInfo[key] = kept
-      return kept[1], kept[2]
-    end,
-    stats = function(s)
-      local key = keptKey(s)
-      local kept = keptStats[key]
-      if kept then return kept end
-      if Prof.on then
-        Prof.Count("statsMiss")
-        Prof.Push("client")
-      end
-      local ok, t = pcall(getStats, s)
-      if Prof.on then
-        Prof.Pop()
-        if ok and type(t) == "table" and next(t) == nil then Prof.Count("statsEmpty") end
-      end
-      if not (ok and type(t) == "table") then return nil end
-      keptStats[key] = t
-      return t
-    end,
-    usable = function(s)
-      local key = keptKey(s) .. "@" .. playerLevel()
-      local kept = keptUsable[key]
-      if kept ~= nil then return kept end
-      if Prof.on then
-        Prof.Count("usableRead")
-        Prof.Push("tooltip")
-      end
-      local u = GC.ForeverUpgrades.TooltipUsable(s)
-      if Prof.on then
-        Prof.Pop()
-        if u == nil then Prof.Count("usableUnsure") end
-      end
-      if u ~= nil then keptUsable[key] = u end
-      return u
-    end,
-    -- A weapon's speed, for DpsFactor (TooltipSpeed), by its itemID: the bare "item:<id>" read,
-    -- the worn piece's too. read false: only what is kept, never a tooltip read (Build spends its
-    -- SPEED_READS on true). Kept once the tooltip said it; asked again while it says nothing.
-    speed = function(itemID, read)
-      itemID = tonumber(itemID)
-      if not itemID then return nil end
-      local kept = keptSpeed[itemID]
-      if kept or not read then return kept end
-      if Prof.on then
-        Prof.Count("speedRead")
-        Prof.Push("tooltip")
-      end
-      local v, loaded = GC.ForeverUpgrades.TooltipSpeed(("item:%d"):format(itemID))
-      if Prof.on then Prof.Pop() end
-      if not v and loaded then v = C.REF_SPEED end
-      if v then keptSpeed[itemID] = v end
-      return v
-    end,
-    requestLoad = function(itemID) pcall(item.RequestLoadItemDataByID, itemID) end,
-    money = function()
-      local ok, m = pcall(_G.GetMoney)
-      return ok and tonumber(m) or nil
-    end,
-    -- I1: the client's own answer, when it has the call; Build falls back to Classic's rule
-    -- (rogue always, warrior/hunter from level 20) when this is absent or errors.
-    canDualWield = function()
-      local ok, v = pcall(_G.CanDualWield)
-      if ok and type(v) == "boolean" then return v end
-      return nil
-    end,
-    -- The class's name in the player's language, as the client writes it (TooltipVerdict's words).
-    className = function()
-      local ok, name = pcall(_G.UnitClass, "player")
-      return ok and type(name) == "string" and name or nil
-    end,
-    -- The character's numbers for its DPS model (DpsModel), as Camelot's character sheet reads
-    -- them (PaperDollFrameStats.lua): its attack power and ranged attack power with their buffs,
-    -- its crit chance (GetCritChance is a percent, kept as a fraction), and what ten more points of
-    -- strength (1) or agility (2) give at the character's own, a point's worth (GetCritChanceFromStat
-    -- is a fraction already). nil when any of it does not answer: no model, the weights as before.
-    -- A client without one of the calls has no model; one that has them all but keeps an answer
-    -- secret (or errors) for now gives keptChar, at the level it was read.
-    char = function()
-      local absent = false
-      local function secret(v)
-        local is = _G.issecretvalue
-        if type(is) ~= "function" then return false end
-        local ok, yes = pcall(is, v)
-        return ok and yes == true
-      end
-      local function call(fn, ...)
-        if type(fn) ~= "function" then
-          absent = true
-          return nil
-        end
-        local ok, a, b, c = pcall(fn, ...)
-        if not ok or secret(a) or secret(b) or secret(c) then return nil end
-        return a, b, c
-      end
-      local function total(fn)
-        local base, pos, neg = call(fn, "player")
-        if type(base) ~= "number" then return nil end
-        return base + (tonumber(pos) or 0) + (tonumber(neg) or 0)
-      end
-      local function per(fn, stat)
-        local _, eff = call(_G.UnitStat, "player", stat)
-        if type(eff) ~= "number" then return nil end
-        local now, more = call(fn, stat, eff), call(fn, stat, eff + 10)
-        if type(now) ~= "number" or type(more) ~= "number" then return nil end
-        return (more - now) / 10
-      end
-      local crit = call(_G.GetCritChance)
-      local out = { ap = total(_G.UnitAttackPower), rap = total(_G.UnitRangedAttackPower),
-        crit = type(crit) == "number" and crit / 100 or nil,
-        apPer = { STR = per(_G.GetAttackPowerForStat, 1), AGI = per(_G.GetAttackPowerForStat, 2) },
-        rapPer = { AGI = per(_G.GetRangedAttackPowerForStat, 2) },
-        critPer = { AGI = per(_G.GetCritChanceFromStat, 2) } }
-      if not (out.ap and out.rap and out.crit and out.apPer.STR and out.apPer.AGI and out.rapPer.AGI
-          and out.critPer.AGI) then
-        if absent or not keptChar or keptChar.level ~= playerLevel() then return nil end
-        return keptChar.out
-      end
-      keptChar = { level = playerLevel(), out = out }
-      return out
-    end,
-    -- Forever Leveling BiS's ScoreItem for an item string or a link, by its full link (info): its
-    -- score, and true while the client or the addon still loads the item. nil alone for a piece it
-    -- does not score, and when there is no such call or it errors.
-    score = function(s, offHand)
-      local api = _G.ForeverLevelingBiS_API
-      if type(api) ~= "table" or type(api.ScoreItem) ~= "function" then return nil end
-      if api ~= flbApi then
-        if Prof.on and flbApi then Prof.FlbChanged(next(keptFlb) ~= nil) end
-        keptFlb, flbApi = {}, api
-      end
-      local key = ("%s|%s|%d"):format(tostring(keptKey(s)), offHand == true and "off" or "main", playerLevel())
-      local kept = keptFlb[key]
-      if kept then
-        if Prof.on then Prof.Count("flbCached") end
-        return kept
-      end
-      local minLevel, link = d.info(s)
-      if minLevel == nil or type(link) ~= "string" then return nil, true end
-      if Prof.on then
-        Prof.Count("flbCall")
-        Prof.Push("flbis")
-      end
-      local ok, v, wait = pcall(api.ScoreItem, link, offHand == true)
-      if Prof.on then
-        Prof.Pop()
-        if ok and wait == true then Prof.Count("flbWait") end
-      end
-      if not ok then return nil end
-      if wait ~= true and type(v) == "number" and v == v and math.abs(v) ~= math.huge then keptFlb[key] = v end
-      return v, wait == true
-    end,
-  }
-  return d
-end
-
--- Forever Leveling BiS's OnChanged, joined once (its spec, level, weights or worn gear changed):
--- the HERO tab weighs again a moment later while it weighs by it, through the tab's own single
--- repaint (GC.Hero.OnFlbChanged), never inside a build.
-local flbHooked = false
-local function hookFlb()
-  if flbHooked then return end
-  local api = _G.ForeverLevelingBiS_API
-  if type(api) ~= "table" or type(api.OnChanged) ~= "function" then return end
-  flbHooked = pcall(api.OnChanged, function()
-    if Prof.on then Prof.FlbChanged(next(keptFlb) ~= nil) end
-    keptFlb = {}
-    local hero, scan = GC.Hero, GC.ForeverScan
-    if not (hero and hero.OnFlbChanged and scan and scan.Prefs) then return end
-    if GC.ForeverUpgrades.WeightSource(scan.Prefs()) == "flbis" then hero.OnFlbChanged() end
-  end)
-end
-
--- How a rogue uses its main hand (StyleFor), from the weapon it wears there unless it chose.
-local function wornStyle(driver, prefs, class)
-  local mainID = itemIdOf(driver.equipped(16))
-  local mainSub = mainID and select(3, driver.instant(mainID)) or nil
-  return GC.ForeverUpgrades.StyleFor(prefs, class, mainSub)
-end
-
--- skipUsable, threaded straight through to Build: nil/false (every existing caller -- the window's
--- own Show/RefreshIfShown, /gc weights, a direct call) keeps the tooltip check exactly as before.
---
--- r.style: the rogue's style Build was given (StyleFor), from the main hand it wears unless the
--- player chose one; nil for every other class. r.model: the character's DPS model (ModelFor), or nil;
--- its worn main hand's speed read once off the count-only path. Read before a scan is there too:
--- with none, the weights panel still shows and saves the weights in force (review, 14.11).
---
--- r.source: "flbis" when Forever Leveling BiS weighed it (WeightSource; GoldCap's own weights
--- then change nothing), else "goldcap", also for a build it failed (Build's flbFailed), weighed
--- again by GoldCap's. r.flbSpec: its spec while it can weigh, whichever source is in force.
+-- The upgrades for the character looking, Build's answer with what the HERO tab reads besides
+-- (Services/HeroClient_Camelot.lua's Current): r.at, r.weights, r.style, r.model, r.source,
+-- r.flbSpec. skipUsable: Build's, the tooltip pass skipped. nil where HERO does not run.
 function GC.ForeverUpgrades.Current(skipUsable)
-  if not enabled() then return nil end
-  if Prof.on then Prof.BuildStart() end
-  hookFlb()
-  local U = GC.ForeverUpgrades
-  local gear, fold = GC.ForeverScan.Gear()
-  local getStats = statsCall()
-  local class, prefs = classFile(), GC.ForeverScan.Prefs()
-  local driver = getStats and realDriver(getStats) or nil
-  local source, spec = U.WeightSource(prefs)
-  local r
-  if source == "flbis" and gear and driver then
-    -- GoldCap's defaults name the stats each choice lists, never the player's own weights.
-    local weights, style = U.WeightsFor(nil, class), wornStyle(driver, prefs, class)
-    r = U.Build(gear, driver, weights, skipUsable, { style = style, share = U.Share(prefs), flb = true })
-    if r.flbFailed then
-      r, source = nil, "goldcap"
-    else
-      r.at, r.weights, r.style = fold.at, weights, style
-    end
-  end
-  if not r then
-    local model = driver and source ~= "flbis" and U.ModelFor(driver, class, not skipUsable) or nil
-    if not gear then
-      r = { slots = {}, loading = 0, noScan = true, model = model }
-    elseif not driver then
-      r = { slots = {}, loading = 0, noStats = true }
-    else
-      local weights = U.WeightsFor(prefs, class, model)
-      local style = wornStyle(driver, prefs, class)
-      r = U.Build(gear, driver, weights, skipUsable, { style = style, model = model, share = U.Share(prefs) })
-      r.at, r.weights, r.style, r.model = fold.at, weights, style, model
-    end
-  end
-  r.source, r.flbSpec = source, spec
-  if Prof.on then Prof.BuildEnd(r) end
-  return r
+  local client = GC.HeroClient
+  if not (client and client.Current) then return nil end
+  return client.Current(skipUsable)
 end
 
 -- The session's kept client answers, for the dev build's profiler alone (GoldCap/Dev/HeroProf.lua
--- counts them): info, stats, usable, speed and Forever Leveling BiS's scores.
+-- counts them): info, stats, usable, speed and Forever Leveling BiS's scores. Nothing on retail.
 function GC.ForeverUpgrades._Kept()
-  return keptInfo, keptStats, keptUsable, keptSpeed, keptFlb
+  local client = GC.HeroClient
+  if client and client.Kept then return client.Kept() end
 end
 
 -- A loss on the game's tooltip, in the client's own red (its "Requires Level" line's): the line
@@ -1529,30 +1228,16 @@ end
 -- Second return value: true when Forever Leveling BiS failed it, and the client's own call says
 -- again by GoldCap's weights.
 function GC.ForeverUpgrades.TooltipVerdict(link, driver, weights, opts)
-  local client = driver == nil
-  if client then
-    if not enabled() then return nil end
-    local getStats = statsCall()
-    if not getStats then return nil end
-    driver = realDriver(getStats)
+  if driver == nil then
+    local client = GC.HeroClient
+    if not (client and client.TooltipVerdict) then return nil end
+    return client.TooltipVerdict(link)
   end
   local itemID = itemIdOf(link)
   if not itemID then return nil end
   local equipLoc, classID, subclassID = driver.instant(itemID)
   local groups = { GROUP_OF[equipLoc], SECOND_OF[equipLoc] }
   if not groups[1] then return nil end
-  -- It runs on every item tooltip: the character's weights only once the item is gear.
-  if client then
-    local U, class, prefs = GC.ForeverUpgrades, classFile(), GC.ForeverScan.Prefs()
-    local style = wornStyle(driver, prefs, class)
-    if U.WeightSource(prefs) == "flbis" then
-      local lines, failed = U.TooltipVerdict(link, driver, U.WeightsFor(nil, class), { style = style, flb = true })
-      if not failed then return lines end
-    end
-    local model = U.ModelFor(driver, class, false)
-    weights = U.WeightsFor(prefs, class, model)
-    opts = { style = style, model = model }
-  end
   if type(weights) ~= "table" or next(weights) == nil then return nil end
   local flb = type(opts) == "table" and opts.flb == true and type(driver.score) == "function"
   local level, class = tonumber(driver.level()) or 1, driver.classFile()
@@ -1809,13 +1494,15 @@ end
 
 -- /gc weights [<TOKEN> <number> ... | reset]
 function GC.ForeverUpgrades.SlashWeights(rest)
+  local client = GC.HeroClient
+  if not (client and client.ClassFile and client.Driver) then return end
   local prefs = GC.ForeverScan and GC.ForeverScan.Prefs and GC.ForeverScan.Prefs()
-  local class = classFile()
+  local class = client.ClassFile()
   if not prefs or not class then return end
   rest = type(rest) == "string" and rest or ""
   -- The weights in force, those from the character as the panel shows them (EditWeights).
-  local getStats = statsCall()
-  local model = getStats and GC.ForeverUpgrades.ModelFor(realDriver(getStats), class, false) or nil
+  local d = client.Driver()
+  local model = d and GC.ForeverUpgrades.ModelFor(d, class, false) or nil
   local weights = GC.ForeverUpgrades.EditWeights(prefs, class, model)
   if rest:lower() == "reset" then
     if type(prefs.weights) == "table" then prefs.weights[class] = nil end

@@ -142,6 +142,7 @@ Services/Sell/Session.lua
 Services/CraftClient.lua
 Services/CraftClient_Camelot.lua
 Services/SourcesClient_Camelot.lua
+Services/HeroClient_Camelot.lua
 UI/Kit/Tokens.lua
 UI/Kit/Skins.lua
 UI/Kit/Icons.lua
