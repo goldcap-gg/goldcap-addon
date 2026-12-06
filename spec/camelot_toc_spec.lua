@@ -130,6 +130,13 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     -- goldcap.gg's gear flips (GCF1's G): its rule, the record of the piece held and SELL's price
     -- for it, after the Blackwater flips.
     ["Core/ForeverGearFlips.lua"] = "Core/ForeverFlips.lua",
+    -- The farm session: its rules beside the loot recorder whose window reader it shares, the file
+    -- that reads the loot window beside the other Forever reader, the loot card after the deal
+    -- sound it plays, and the Sold tab's farm card after the other Forever addition to that tab.
+    ["Core/ForeverFarm.lua"] = "Core/ForeverLoot.lua",
+    ["Services/FarmClient_Camelot.lua"] = "Services/SourcesClient_Camelot.lua",
+    ["UI/LootCard_Camelot.lua"] = "UI/DealSound.lua",
+    ["UI/SoldFarm_Camelot.lua"] = "UI/SellPace_Camelot.lua",
   }
 
   it("loads the same files in the same order, minus the retail-only files, plus its own", function()

@@ -13,6 +13,8 @@ local STALE_RED_SECONDS = 24 * 3600
 
 -- The verdict's colours: green to the auction house, grey to a vendor, amber for the deposit.
 local VERDICT_COLOR = { good = "tipGood", dim = "tipGrey", warn = "tipWarn" } -- keys of Tokens.blizzard
+-- The loot card (UI/LootCard_Camelot.lua) colours the same verdicts the same way.
+GC.Tooltip.VERDICT_COLOR = VERDICT_COLOR
 
 -- A count as a whole number grouped in thousands: "98,470", not "98470". The client's own
 -- BreakUpLargeNumbers groups with the player's locale's separator (a German client writes
