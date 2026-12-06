@@ -25,6 +25,7 @@ local _, GC = ...
 --     last, played, pz = { [uiMapID] = s }      -- the clock, and the time since the last loot
 --     zones = { [uiMapID] = seconds }, items = { [itemID] = { n = units, q = quality, b = true (bound) } },
 --     miss = <slots cleared that no read of the window held> | nil,
+--     cards = <loot cards pushed> | nil, cardError = <the first card failure's text> | nil,
 --     ended = <epoch of its last loot> | nil }  -- set when it ends, with each item's v and a
 GC.ForeverFarm = GC.ForeverFarm or {}
 local Farm = GC.ForeverFarm

@@ -124,7 +124,10 @@ function FC.OnSlotCleared(slot, now)
       local worth = Farm.Worth(units, vendorUnit, mv, isBound)
       if Farm.Notable(worth, e.quality, Farm.CardMin(cfg)) then
         worth.id, worth.link, worth.texture, worth.quality = e.itemID, e.link, e.texture, e.quality
-        pcall(GC.LootCard.Push, worth)
+        -- Counted, and the first failure kept, for the in-game check: the card runs under pcall.
+        local ok, err = pcall(GC.LootCard.Push, worth)
+        s.cards = (s.cards or 0) + 1
+        if not ok and not s.cardError then s.cardError = tostring(err) end
       end
     end
   end
