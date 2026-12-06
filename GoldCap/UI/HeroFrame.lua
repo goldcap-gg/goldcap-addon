@@ -497,8 +497,9 @@ local function cardLines(tip, row)
     if new then
       local was = row.worn and weaponDps(row.worn) or nil
       local words = was and ("%.1f → %.1f"):format(was, new) or ("%.1f"):format(new)
+      local tw = B.tipWhite
       tip:AddDoubleLine(GC.Util.ClientText(_G.ITEM_MOD_DAMAGE_PER_SECOND_SHORT or "DPS"), GC.Util.ClientText(words),
-        d[1], d[2], d[3], 1, 1, 1)
+        d[1], d[2], d[3], tw[1], tw[2], tw[3])
     end
   end
   local w = B.tipWhite
