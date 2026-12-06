@@ -2600,6 +2600,22 @@ describe("ForeverUpgrades in the client", function()
     assert.is_false(U.SaveSet(prefs, "WARRIOR", prot, "", {}))
   end)
 
+  -- No point spent is no spec yet: the talents may not have loaded at login. Until they name a tree
+  -- (or the player names one), the class's table stays in force and nothing is carried.
+  it("waits for the talents to name a tree, or the player to, before keeping weights per spec", function()
+    local U, S = GC.ForeverUpgrades, GC.HeroSpec
+    assert.is_nil(U.WeightsCtx(nil))
+    local none = S.Resolve("WARRIOR", {})
+    none.char = "Ana Lane-6949"
+    assert.same({ char = "Ana Lane-6949", spec = "arms", settled = false }, U.WeightsCtx(none))
+    local fury = S.Resolve("WARRIOR", { { line = 256, spent = 5 } })
+    fury.char = "Ana Lane-6949"
+    assert.is_true(U.WeightsCtx(fury).settled)
+    local chosen = S.Resolve("WARRIOR", nil, { spec = "protection" })
+    assert.same({ spec = "protection", settled = true }, { spec = U.WeightsCtx(chosen).spec, settled = U.WeightsCtx(chosen).settled })
+    assert.is_false(U.WeightsCtx(S.Resolve("WARRIOR", nil)).settled)
+  end)
+
   -- Finding 3 (13.11): the old DPS default of 2 rode along in every table /gc weights saved. It moves
   -- to the new default once, for the account's every melee class, and never again.
   it("moves a saved DPS weight of the old default to the new one, once", function()

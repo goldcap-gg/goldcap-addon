@@ -1233,11 +1233,13 @@ local function ownWeights(prefs, classFile, ctx)
 end
 
 -- Where a character's weights are kept, from its spec (Core/HeroSpec.lua's Resolve answer, with
--- its key in .char): { char, spec, settled }, settled once the client said the talents or the
--- player chose the spec. nil without a spec.
+-- its key in .char): { char, spec, settled }, settled once the talents name a tree (points spent) or
+-- the player chose the spec. No point spent is not settled: the talents may not have loaded yet at
+-- login, and the account's old weights must not be carried to a spec the character is not. nil
+-- without a spec.
 function GC.ForeverUpgrades.WeightsCtx(spec)
   if type(spec) ~= "table" or not spec.spec then return nil end
-  return { char = spec.char, spec = spec.spec, settled = spec.answered == true or spec.source == "chosen" }
+  return { char = spec.char, spec = spec.spec, settled = spec.source == "talents" or spec.source == "chosen" }
 end
 
 -- The player's own weights for the character and spec in ctx: `weights` (a table, kept as handed)
@@ -1793,8 +1795,9 @@ local function slashSpec(client, prefs, class, verb, arg)
   local spec = client.Spec and client.Spec() or nil
   if not (S and spec) then return end
   if arg ~= "" then
+    -- Kept per character: before the client says who this is, nothing is chosen, only said.
     local c = GC.ForeverUpgrades.HeroChar(prefs, spec.char, true)
-    if not c then return end
+    if not c then return saySpec(spec) end
     local auto = arg:lower() == "auto"
     if verb == "spec" then
       local key = not auto and S.SpecNamed(class, arg, spec.names) or nil
