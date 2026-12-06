@@ -2336,4 +2336,17 @@ GC.Locales.koKR = {
     "이 값은 캐릭터와 전문화 %s에서 %s 역할로 나옵니다. 레벨이 오르거나 장비를 바꾸거나 특성 점수를 쓰면 바뀝니다. 숫자를 바꾸면 초기화할 때까지 직접 정한 값이 유지됩니다.",
   ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
     "이 값은 캐릭터에서 %s 역할로 나옵니다. 레벨이 오르거나 장비를 바꾸거나 특성 점수를 쓰면 바뀝니다. 숫자를 바꾸면 초기화할 때까지 직접 정한 값이 유지됩니다.",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] = "%s 전문화, %s 역할로 장비를 평가합니다. 직접 고른 설정입니다.",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] =
+    "%s 전문화, %s 역할로 장비를 평가합니다. 아직 특성 점수를 쓰지 않았습니다.",
+  ["Weighing gear for %s, as %s, from your talents."] = "특성에 따라 %s 전문화, %s 역할로 장비를 평가합니다.",
+  ["Unknown spec %s. Use one of: %s"] = "알 수 없는 전문화: %s. 다음 중 하나를 쓰세요: %s",
+  ["Unknown role %s. Use one of: %s"] = "알 수 없는 역할: %s. 다음 중 하나를 쓰세요: %s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "저장한 가중치가 없습니다. /gc weights save <이름> 으로 저장하세요",
+  ["Saved weights: %s"] = "저장한 가중치: %s",
+  ["Saved these weights as %s."] = "이 가중치를 %s(으)로 저장했습니다.",
+  ["No saved weights named %s."] = "%s(이)라는 이름으로 저장한 가중치가 없습니다.",
+  ["Using your weights %s."] = "저장한 가중치 %s을(를) 사용합니다.",
 }

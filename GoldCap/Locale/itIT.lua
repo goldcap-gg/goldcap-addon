@@ -2414,4 +2414,18 @@ GC.Locales.itIT = {
     "Vengono dal tuo personaggio e dalla sua specializzazione, %s, come %s. Cambiano quando sale di livello, migliora l'equipaggiamento o spende punti talento. Se cambi un numero, il tuo resta fino a Ripristina.",
   ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
     "Vengono dal tuo personaggio, come %s. Cambiano quando sale di livello, migliora l'equipaggiamento o spende punti talento. Se cambi un numero, il tuo resta fino a Ripristina.",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] = "Equipaggiamento valutato per %s, come %s, per tua scelta.",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] =
+    "Equipaggiamento valutato per %s, come %s: nessun punto talento speso finora.",
+  ["Weighing gear for %s, as %s, from your talents."] =
+    "Equipaggiamento valutato per %s, come %s, in base ai tuoi talenti.",
+  ["Unknown spec %s. Use one of: %s"] = "Specializzazione sconosciuta: %s. Usa una di queste: %s",
+  ["Unknown role %s. Use one of: %s"] = "Ruolo sconosciuto: %s. Usa uno di questi: %s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "Nessun peso salvato. Salva questi con /gc weights save <nome>",
+  ["Saved weights: %s"] = "Pesi salvati: %s",
+  ["Saved these weights as %s."] = "Pesi salvati come %s.",
+  ["No saved weights named %s."] = "Nessun peso salvato con il nome %s.",
+  ["Using your weights %s."] = "Ora usi i tuoi pesi %s.",
 }

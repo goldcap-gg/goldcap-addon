@@ -748,12 +748,13 @@ local function plan(skipUsable, noFlb)
   end
   local w = source ~= "flbis" and weighBy(prefs, class, driver, p.heroSpec, not skipUsable) or {}
   if not gear then
-    p.r = { slots = {}, loading = 0, noScan = true, model = w.model, weightsFrom = w.from, role = w.role }
+    p.r = { slots = {}, loading = 0, noScan = true, model = w.model, weightsFrom = w.from, role = w.role,
+      weightsCtx = w.ctx }
   elseif not driver then
     p.r = { slots = {}, loading = 0, noStats = true }
   else
     p.weights, p.style, p.model = w.weights, wornStyle(driver, prefs, class), w.model
-    p.weightsFrom, p.role = w.from, w.role
+    p.weightsFrom, p.role, p.weightsCtx = w.from, w.role, w.ctx
     -- The engine weighs by the DPS model alone; a role model's weights are its whole answer.
     p.opts = { style = p.style, model = w.dps, share = U.Share(prefs) }
     p.gear, p.at = gear, fold.at
@@ -765,7 +766,7 @@ end
 local function decorate(r, p)
   if not p.r then
     r.at, r.weights, r.style, r.model = p.at, p.weights, p.style, p.model
-    r.weightsFrom, r.role = p.weightsFrom, p.role
+    r.weightsFrom, r.role, r.weightsCtx = p.weightsFrom, p.role, p.weightsCtx
   end
   r.source, r.flbSpec, r.heroSpec = p.source, p.spec, p.heroSpec
   if p.spec then flbKey() end

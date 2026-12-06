@@ -1193,7 +1193,117 @@ function GC.ForeverUpgrades.HeroChar(prefs, charKey, create)
   return c
 end
 
--- Stat weights: the player's own for this class, else a copy of the class's default, else none.
+-- Where the player's own weights are kept and read (ctx, WeightsCtx below: the character's key and
+-- spec). Per character and per spec: GoldCapDB.forever.heroChars[key].sets[spec] (HeroChar). Before
+-- 0.49.0 they were one table per class for the whole account, prefs.weights[class]; that table stays
+-- in the save, untouched, and each character of the class starts from it once, for the spec its
+-- talents give it then (`seeded`). Until the client has said the talents (a ctx not `settled`), and
+-- with no ctx or no key at all, the class's table is read and written as before.
+local function copyOf(t)
+  local out = {}
+  for k, v in pairs(t) do out[k] = v end
+  return out
+end
+local function perCharacter(prefs, classFile, ctx)
+  if not (type(ctx) == "table" and ctx.char and ctx.spec) then return nil end
+  migrateWeights(prefs)
+  local c = GC.ForeverUpgrades.HeroChar(prefs, ctx.char)
+  if c and c.seeded then return c end
+  if not ctx.settled then return nil end
+  c = GC.ForeverUpgrades.HeroChar(prefs, ctx.char, true)
+  c.seeded = true
+  local old = type(prefs.weights) == "table" and prefs.weights[classFile] or nil
+  if type(old) == "table" then
+    c.sets = type(c.sets) == "table" and c.sets or {}
+    c.sets[ctx.spec] = c.sets[ctx.spec] or copyOf(old)
+  end
+  return c
+end
+
+-- The player's own weights in force for the character and spec in ctx, or nil (GoldCap's).
+local function ownWeights(prefs, classFile, ctx)
+  if type(prefs) ~= "table" then return nil end
+  local c = perCharacter(prefs, classFile, ctx)
+  if c then
+    local own = type(c.sets) == "table" and c.sets[ctx.spec] or nil
+    return type(own) == "table" and own or nil
+  end
+  local own = type(prefs.weights) == "table" and prefs.weights[classFile] or nil
+  return type(own) == "table" and own or nil
+end
+
+-- Where a character's weights are kept, from its spec (Core/HeroSpec.lua's Resolve answer, with
+-- its key in .char): { char, spec, settled }, settled once the client said the talents or the
+-- player chose the spec. nil without a spec.
+function GC.ForeverUpgrades.WeightsCtx(spec)
+  if type(spec) ~= "table" or not spec.spec then return nil end
+  return { char = spec.char, spec = spec.spec, settled = spec.answered == true or spec.source == "chosen" }
+end
+
+-- The player's own weights for the character and spec in ctx: `weights` (a table, kept as handed)
+-- or nil (back to GoldCap's). Without a settled ctx, the class's account-wide table, as before.
+-- `name`: the saved set (SaveSet) they came from, or nil.
+function GC.ForeverUpgrades.SetWeights(prefs, classFile, ctx, weights, name)
+  if type(prefs) ~= "table" or not classFile then return end
+  local c = perCharacter(prefs, classFile, ctx)
+  if not c then
+    prefs.weights = type(prefs.weights) == "table" and prefs.weights or {}
+    prefs.weights[classFile] = weights
+    return
+  end
+  c.sets = type(c.sets) == "table" and c.sets or {}
+  c.sets[ctx.spec] = weights
+  c.named = type(c.named) == "table" and c.named or {}
+  c.named[ctx.spec] = weights and name or nil
+  if next(c.sets) == nil then c.sets = nil end
+  if next(c.named) == nil then c.named = nil end
+end
+
+-- Named sets of weights a player keeps, per class, for every character of it and any spec:
+-- prefs.heroSets[class][name] = weights. Names as typed.
+function GC.ForeverUpgrades.SaveSet(prefs, classFile, ctx, name, weights)
+  if type(prefs) ~= "table" or not classFile or type(name) ~= "string" or name == "" then return false end
+  prefs.heroSets = type(prefs.heroSets) == "table" and prefs.heroSets or {}
+  prefs.heroSets[classFile] = type(prefs.heroSets[classFile]) == "table" and prefs.heroSets[classFile] or {}
+  prefs.heroSets[classFile][name] = copyOf(weights or {})
+  local c = perCharacter(prefs, classFile, ctx)
+  if c then
+    c.named = type(c.named) == "table" and c.named or {}
+    c.named[ctx.spec] = name
+  end
+  return true
+end
+
+-- The saved set `name` of the class (its name matched case aside), made the character's weights for
+-- the spec in ctx: the weights put in force, or nil when there is no such set.
+function GC.ForeverUpgrades.UseSet(prefs, classFile, ctx, name)
+  local sets = type(prefs) == "table" and type(prefs.heroSets) == "table" and prefs.heroSets[classFile] or nil
+  if type(sets) ~= "table" or type(name) ~= "string" then return nil end
+  local found = sets[name] and name or nil
+  if not found then
+    for k in pairs(sets) do
+      if type(k) == "string" and k:lower() == name:lower() then found = k end
+    end
+  end
+  if not found or type(sets[found]) ~= "table" then return nil end
+  local weights = copyOf(sets[found])
+  GC.ForeverUpgrades.SetWeights(prefs, classFile, ctx, weights, found)
+  return weights, found
+end
+
+-- The class's saved sets' names, sorted.
+function GC.ForeverUpgrades.SetNames(prefs, classFile)
+  local sets = type(prefs) == "table" and type(prefs.heroSets) == "table" and prefs.heroSets[classFile] or nil
+  local out = {}
+  for k, v in pairs(type(sets) == "table" and sets or {}) do
+    if type(k) == "string" and type(v) == "table" then out[#out + 1] = k end
+  end
+  table.sort(out)
+  return out
+end
+
+-- Stat weights: the player's own (ownWeights: for the character and spec in ctx, else the class's),
+-- else a copy of the class's default, else none.
 -- With a DPS model (ModelFor) and no table of the player's own, the class's default with the stats
 -- the model counts set from the character, for the window to show: STR, AGI and AP at K x per, and
 -- weapon DPS at K (1 + crit), and a hunter's ranged attack power, crit and hit (model.extra,
@@ -1201,10 +1311,10 @@ end
 -- and what the other stats are worth (newBench). With a role's model (Core/HeroModels.lua: a
 -- caster, a healer, a tank, a cat) its weights, ranked by their weighted sum. Second return value:
 -- true for those (the window says so).
-function GC.ForeverUpgrades.WeightsFor(prefs, classFile, model)
+function GC.ForeverUpgrades.WeightsFor(prefs, classFile, model, ctx)
   migrateWeights(prefs)
-  local own = type(prefs) == "table" and type(prefs.weights) == "table" and prefs.weights[classFile] or nil
-  if type(own) == "table" then return own end
+  local own = ownWeights(prefs, classFile, ctx)
+  if own then return own end
   local copy = {}
   if type(model) == "table" and model.kind == "role" then
     for k, v in pairs(model.weights) do copy[k] = v end
@@ -1234,8 +1344,8 @@ GC.ForeverUpgrades.Computed = computed
 
 -- The table a weight the player types goes into (/gc weights and the HERO tab's panel save it whole):
 -- the weights in force, those from the character at the two decimals the panel shows.
-function GC.ForeverUpgrades.EditWeights(prefs, classFile, model)
-  local weights, derived = GC.ForeverUpgrades.WeightsFor(prefs, classFile, model)
+function GC.ForeverUpgrades.EditWeights(prefs, classFile, model, ctx)
+  local weights, derived = GC.ForeverUpgrades.WeightsFor(prefs, classFile, model, ctx)
   if not derived then return weights end
   for token in pairs(computed(model)) do
     local w = weights[token]
@@ -1253,7 +1363,8 @@ end
 --   caster, healer, tank  Core/HeroModels.lua's, a tank's threat from the class's melee weights
 -- Answers { role, weights, derived, model (the role's: the DPS model or a role model, for the
 -- window), dps (the DPS model the engine weighs by, or nil), from = { token = "measured" |
--- "default" } for the stats set from the character or its role's defaults }.
+-- "default" } for the stats set from the character or its role's defaults, ctx (WeightsCtx: where
+-- the player's own weights for it are kept) }. The player's own weights win, per character and spec.
 function GC.ForeverUpgrades.Weigh(prefs, classFile, driver, o)
   o = type(o) == "table" and o or {}
   local spec = o.spec
@@ -1302,7 +1413,8 @@ function GC.ForeverUpgrades.Weigh(prefs, classFile, driver, o)
   if type(out.model) == "table" and out.model.kind == "role" then
     for token, f in pairs(out.model.from) do out.from[token] = f end
   end
-  out.weights, out.derived = GC.ForeverUpgrades.WeightsFor(prefs, classFile, out.model)
+  out.ctx = GC.ForeverUpgrades.WeightsCtx(spec)
+  out.weights, out.derived = GC.ForeverUpgrades.WeightsFor(prefs, classFile, out.model, out.ctx)
   if not out.derived then out.from = {} end
   return out
 end
@@ -1658,7 +1770,73 @@ function GC.ForeverUpgrades.PrintCount(r, said)
   end
 end
 
--- /gc weights [<TOKEN> <number> ... | reset]
+-- The spec and role HERO weighs for, said in chat: the client's own name for the spec's tree (else
+-- GoldCap's key for it), the role in the player's language, and why.
+local function saySpec(spec)
+  local words = GC.HeroSpec and GC.HeroSpec.ROLE_WORDS or {}
+  local name, role = spec.name or spec.spec, GC.L[words[spec.role] or spec.role]
+  if spec.source == "chosen" or spec.roleChosen then
+    GC.Print(GC.L["Weighing gear for %s, as %s, your choice."]:format(name, role))
+  elseif spec.source == "levelling" then
+    GC.Print(GC.L["Weighing gear for %s, as %s: no talent points spent yet."]:format(name, role))
+  else
+    GC.Print(GC.L["Weighing gear for %s, as %s, from your talents."]:format(name, role))
+  end
+end
+
+-- /gc weights spec [<spec> | auto] and /gc weights role [<role> | auto]: the player's own spec or role
+-- for this character (Core/HeroSpec.lua's override, kept per character: HeroChar), "auto" back to
+-- the talents. A spec by GoldCap's key or the client's name for its tree; a role by its key or its
+-- word in the player's language. With nothing after it, says what HERO weighs for now.
+local function slashSpec(client, prefs, class, verb, arg)
+  local S = GC.HeroSpec
+  local spec = client.Spec and client.Spec() or nil
+  if not (S and spec) then return end
+  if arg ~= "" then
+    local c = GC.ForeverUpgrades.HeroChar(prefs, spec.char, true)
+    if not c then return end
+    local auto = arg:lower() == "auto"
+    if verb == "spec" then
+      local key = not auto and S.SpecNamed(class, arg, spec.names) or nil
+      if not auto and not key then
+        local names = {}
+        for i, t in ipairs(S.TREES[class] or {}) do names[#names + 1] = spec.names[i] or t.spec end
+        GC.Print(GC.L["Unknown spec %s. Use one of: %s"]:format(arg, table.concat(names, ", ")))
+        return
+      end
+      c.spec = key
+    else
+      local found = nil
+      for _, r in ipairs(S.RolesOf(class)) do
+        if not auto and (arg:lower() == r or arg:lower() == GC.L[S.ROLE_WORDS[r]]:lower()) then found = r end
+      end
+      if not auto and not found then
+        local words = {}
+        for _, r in ipairs(S.RolesOf(class)) do words[#words + 1] = GC.L[S.ROLE_WORDS[r]] end
+        GC.Print(GC.L["Unknown role %s. Use one of: %s"]:format(arg, table.concat(words, ", ")))
+        return
+      end
+      c.role = found
+    end
+    if client.Request then client.Request(verb) end
+    spec = client.Spec() or spec
+  end
+  saySpec(spec)
+end
+
+-- /gc weights save <name>, use <name>, sets: the class's named sets (SaveSet, UseSet).
+local function saySets(prefs, class)
+  local names = GC.ForeverUpgrades.SetNames(prefs, class)
+  if #names == 0 then
+    GC.Print(GC.L["No saved weights yet. Save these with /gc weights save <name>"])
+  else
+    GC.Print(GC.L["Saved weights: %s"]:format(table.concat(names, ", ")))
+  end
+end
+
+-- /gc weights [<TOKEN> <number> ... | reset | spec [<spec>] | role [<role>] | save <name> | use <name> | sets]
+-- The weights in force are the character's for its spec (WeightsCtx); a number typed, a reset or a
+-- set used changes those alone.
 function GC.ForeverUpgrades.SlashWeights(rest)
   local client = GC.HeroClient
   if not (client and client.ClassFile and client.Driver) then return end
@@ -1666,13 +1844,30 @@ function GC.ForeverUpgrades.SlashWeights(rest)
   local class = client.ClassFile()
   if not prefs or not class then return end
   rest = type(rest) == "string" and rest or ""
+  local verb, arg = rest:match("^%s*(%S+)%s*(.-)%s*$")
+  verb = verb and verb:lower() or ""
+  if verb == "spec" or verb == "role" then return slashSpec(client, prefs, class, verb, arg) end
   -- The weights in force, those from the character as the panel shows them (EditWeights).
   local w = client.Weigh and client.Weigh() or nil
-  local model = w and w.model or nil
-  local weights = GC.ForeverUpgrades.EditWeights(prefs, class, model)
-  if rest:lower() == "reset" then
-    if type(prefs.weights) == "table" then prefs.weights[class] = nil end
-    weights = GC.ForeverUpgrades.EditWeights(prefs, class, model)
+  local model, ctx = w and w.model or nil, w and w.ctx or nil
+  local weights = GC.ForeverUpgrades.EditWeights(prefs, class, model, ctx)
+  if verb == "sets" and arg == "" then
+    return saySets(prefs, class)
+  elseif verb == "save" and arg ~= "" then
+    GC.ForeverUpgrades.SaveSet(prefs, class, ctx, arg, weights)
+    GC.Print(GC.L["Saved these weights as %s."]:format(arg))
+    return
+  elseif verb == "use" and arg ~= "" then
+    local used, name = GC.ForeverUpgrades.UseSet(prefs, class, ctx, arg)
+    if not used then
+      GC.Print(GC.L["No saved weights named %s."]:format(arg))
+      return saySets(prefs, class)
+    end
+    GC.Print(GC.L["Using your weights %s."]:format(name))
+    weights = used
+  elseif rest:lower() == "reset" then
+    GC.ForeverUpgrades.SetWeights(prefs, class, ctx, nil)
+    weights = GC.ForeverUpgrades.EditWeights(prefs, class, model, ctx)
   elseif rest ~= "" then
     local new, bad, reason = GC.ForeverUpgrades.ApplyWeights(weights, rest)
     if not new then
@@ -1684,8 +1879,7 @@ function GC.ForeverUpgrades.SlashWeights(rest)
         table.concat(GC.ForeverUpgrades.TOKEN_ORDER, ", ")))
       return
     end
-    prefs.weights = type(prefs.weights) == "table" and prefs.weights or {}
-    prefs.weights[class] = new
+    GC.ForeverUpgrades.SetWeights(prefs, class, ctx, new)
     weights = new
   end
   if next(weights) == nil then

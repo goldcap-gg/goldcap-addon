@@ -2401,4 +2401,17 @@ GC.Locales.enUS = {
     "These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset.",
   ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
     "These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset.",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] = "Weighing gear for %s, as %s, your choice.",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] =
+    "Weighing gear for %s, as %s: no talent points spent yet.",
+  ["Weighing gear for %s, as %s, from your talents."] = "Weighing gear for %s, as %s, from your talents.",
+  ["Unknown spec %s. Use one of: %s"] = "Unknown spec %s. Use one of: %s",
+  ["Unknown role %s. Use one of: %s"] = "Unknown role %s. Use one of: %s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "No saved weights yet. Save these with /gc weights save <name>",
+  ["Saved weights: %s"] = "Saved weights: %s",
+  ["Saved these weights as %s."] = "Saved these weights as %s.",
+  ["No saved weights named %s."] = "No saved weights named %s.",
+  ["Using your weights %s."] = "Using your weights %s.",
 }

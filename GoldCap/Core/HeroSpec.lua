@@ -135,6 +135,7 @@ end
 --           "chosen" (the player's spec); roleChosen: the player's role
 --   tied    the most points went to two or three trees alike (a tie broken as LEVELLING says)
 --   name    the client's own name for the spec's tree, in the player's language, or nil
+--   answered  the client said the points (read given): "levelling" is then no point spent, not no answer
 function S.Resolve(class, read, override)
   local trees = S.TREES[class]
   if not trees then return nil end
@@ -168,7 +169,7 @@ function S.Resolve(class, read, override)
     end
   end
   return { spec = t.spec, role = role, school = t.school, source = source, tied = tied or nil, points = points,
-    name = names[pick], names = names, roleChosen = roleChosen }
+    name = names[pick], names = names, roleChosen = roleChosen, answered = type(read) == "table" }
 end
 
 -- The spec a player names for `class`: its key ("fury"), or the client's own name for its tree

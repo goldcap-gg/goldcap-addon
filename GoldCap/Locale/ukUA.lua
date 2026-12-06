@@ -2485,4 +2485,18 @@ GC.Locales.ukUA = {
     "Ці ваги беруться з вашого персонажа та його спеціалізації, %s, як %s. Вони змінюються, коли він росте в рівні, змінює спорядження чи витрачає очки талантів. Змініть число, і ваше залишиться до скидання.",
   ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
     "Ці ваги беруться з вашого персонажа, як %s. Вони змінюються, коли він росте в рівні, змінює спорядження чи витрачає очки талантів. Змініть число, і ваше залишиться до скидання.",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] = "Спорядження оцінюється для %s, як %s, за вашим вибором.",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] =
+    "Спорядження оцінюється для %s, як %s: очки талантів ще не витрачено.",
+  ["Weighing gear for %s, as %s, from your talents."] =
+    "Спорядження оцінюється для %s, як %s, за вашими талантами.",
+  ["Unknown spec %s. Use one of: %s"] = "Невідома спеціалізація %s. Використайте одну з: %s",
+  ["Unknown role %s. Use one of: %s"] = "Невідома роль %s. Використайте одну з: %s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "Збережених ваг поки немає. Збережіть ці: /gc weights save <назва>",
+  ["Saved weights: %s"] = "Збережені ваги: %s",
+  ["Saved these weights as %s."] = "Ці ваги збережено як %s.",
+  ["No saved weights named %s."] = "Немає збережених ваг із назвою %s.",
+  ["Using your weights %s."] = "Використовуються ваші ваги %s.",
 }

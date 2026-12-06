@@ -2422,4 +2422,19 @@ GC.Locales.frFR = {
     "Ces valeurs viennent de ton personnage et de sa spécialisation, %s, en tant que %s. Elles changent quand il monte de niveau, s'équipe ou dépense des points de talent. Change un nombre et le tien reste jusqu'à la réinitialisation.",
   ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
     "Ces valeurs viennent de ton personnage, en tant que %s. Elles changent quand il monte de niveau, s'équipe ou dépense des points de talent. Change un nombre et le tien reste jusqu'à la réinitialisation.",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] =
+    "L'équipement est évalué pour %s, en tant que %s, selon ton choix.",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] =
+    "L'équipement est évalué pour %s, en tant que %s : aucun point de talent dépensé pour l'instant.",
+  ["Weighing gear for %s, as %s, from your talents."] =
+    "L'équipement est évalué pour %s, en tant que %s, d'après tes talents.",
+  ["Unknown spec %s. Use one of: %s"] = "Spécialisation inconnue : %s. Utilise l'une de celles-ci : %s",
+  ["Unknown role %s. Use one of: %s"] = "Rôle inconnu : %s. Utilise l'un de ceux-ci : %s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "Aucune pondération enregistrée. Enregistre celles-ci avec /gc weights save <nom>",
+  ["Saved weights: %s"] = "Pondérations enregistrées : %s",
+  ["Saved these weights as %s."] = "Pondérations enregistrées sous %s.",
+  ["No saved weights named %s."] = "Aucune pondération enregistrée nommée %s.",
+  ["Using your weights %s."] = "Tes pondérations %s sont utilisées.",
 }

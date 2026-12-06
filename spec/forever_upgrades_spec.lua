@@ -2530,6 +2530,76 @@ describe("ForeverUpgrades in the client", function()
     assert.equal(printed[1], printed[5])
   end)
 
+  -- 0.49.0: the player's own weights are kept per character and per spec. The account's old table for
+  -- the class (prefs.weights) is each character's starting set, for the spec its talents give it when
+  -- it is first seen with them, once; the old table stays in the save. Until the talents are said,
+  -- and with no key, the class's table is read and written as before.
+  it("carries the account's weights for the class to each character's spec once, and keeps the old table", function()
+    local U = GC.ForeverUpgrades
+    local prefs = { weightsV = 4, weights = { WARRIOR = { STR = 2, STA = 1 } } }
+    local fury = { char = "Ana Lane-6949", spec = "fury", settled = true }
+    local early = { char = "Ana Lane-6949", spec = "arms", settled = false }
+    assert.same({ STR = 2, STA = 1 }, U.WeightsFor(prefs, "WARRIOR", nil, early))
+    assert.is_nil(prefs.heroChars, "nothing written before the talents are said")
+    assert.same({ STR = 2, STA = 1 }, U.WeightsFor(prefs, "WARRIOR", nil, fury))
+    assert.same({ STR = 2, STA = 1 }, prefs.heroChars["Ana Lane-6949"].sets.fury)
+    assert.is_true(prefs.heroChars["Ana Lane-6949"].seeded)
+    assert.same({ STR = 2, STA = 1 }, prefs.weights.WARRIOR, "the old table stays")
+    -- Another spec of hers starts from GoldCap's; her fury set is hers alone.
+    local prot = { char = "Ana Lane-6949", spec = "protection", settled = true }
+    assert.same(U.DEFAULT_WEIGHTS.WARRIOR, U.WeightsFor(prefs, "WARRIOR", nil, prot))
+    U.SetWeights(prefs, "WARRIOR", fury, { STR = 3 })
+    assert.same({ STR = 3 }, U.WeightsFor(prefs, "WARRIOR", nil, fury))
+    assert.same({ STR = 2, STA = 1 }, prefs.weights.WARRIOR)
+    -- Reset: GoldCap's again, never the old table a second time.
+    U.SetWeights(prefs, "WARRIOR", fury, nil)
+    assert.same(U.DEFAULT_WEIGHTS.WARRIOR, U.WeightsFor(prefs, "WARRIOR", nil, fury))
+    assert.is_nil(prefs.heroChars["Ana Lane-6949"].sets)
+    -- Another warrior of the account starts from the old table too, for its own spec.
+    local alt = { char = "Bo Reed-6949", spec = "arms", settled = true }
+    assert.same({ STR = 2, STA = 1 }, U.WeightsFor(prefs, "WARRIOR", nil, alt))
+    -- With no key (the client has not said who this is): the class's table, read and written.
+    U.SetWeights(prefs, "WARRIOR", { spec = "arms", settled = true }, { STR = 5 })
+    assert.same({ STR = 5 }, prefs.weights.WARRIOR)
+    assert.same({ STR = 5 }, U.WeightsFor(prefs, "WARRIOR", nil, nil))
+  end)
+
+  -- The account's table is moved by the old moves first (weightsV 4), then carried: a table that only
+  -- ever held the class's defaults is gone before any character could start from it.
+  it("carries the account's weights only after the old moves, so a defaults table is never carried", function()
+    local U = GC.ForeverUpgrades
+    local defaults = {}
+    for k, v in pairs(U.DEFAULT_WEIGHTS.ROGUE) do defaults[k] = v end
+    local prefs = { weights = { ROGUE = defaults, MAGE = { INT = 1, DPS = 0.5 } } }
+    local ctx = { char = "Ana Lane-6949", spec = "combat", settled = true }
+    local w = U.WeightsFor(prefs, "ROGUE", nil, ctx)
+    assert.same(U.DEFAULT_WEIGHTS.ROGUE, w)
+    assert.is_nil(prefs.heroChars["Ana Lane-6949"].sets)
+    assert.equal(4, prefs.weightsV)
+    assert.same({ INT = 1, DPS = 2 }, U.WeightsFor(prefs, "MAGE", nil, { char = "Mo Vale-6949", spec = "frost", settled = true }))
+  end)
+
+  it("keeps named sets per class, used by any character and spec of it", function()
+    local U = GC.ForeverUpgrades
+    local prefs = { weightsV = 4 }
+    local fury = { char = "Ana Lane-6949", spec = "fury", settled = true }
+    local prot = { char = "Ana Lane-6949", spec = "protection", settled = true }
+    assert.is_true(U.SaveSet(prefs, "WARRIOR", fury, "Pull", { STR = 1, STA = 2 }))
+    assert.same({ "Pull" }, U.SetNames(prefs, "WARRIOR"))
+    assert.same({}, U.SetNames(prefs, "MAGE"))
+    local used, name = U.UseSet(prefs, "WARRIOR", prot, "pull")
+    assert.same({ STR = 1, STA = 2 }, used)
+    assert.equal("Pull", name)
+    assert.same({ STR = 1, STA = 2 }, U.WeightsFor(prefs, "WARRIOR", nil, prot))
+    assert.equal("Pull", prefs.heroChars["Ana Lane-6949"].named.protection)
+    -- A copy: the set saved stays as it was when the character's weights change.
+    U.SetWeights(prefs, "WARRIOR", prot, { STR = 9 })
+    assert.same({ STR = 1, STA = 2 }, prefs.heroSets.WARRIOR.Pull)
+    assert.is_nil(prefs.heroChars["Ana Lane-6949"].named.protection)
+    assert.is_nil((U.UseSet(prefs, "WARRIOR", prot, "Nope")))
+    assert.is_false(U.SaveSet(prefs, "WARRIOR", prot, "", {}))
+  end)
+
   -- Finding 3 (13.11): the old DPS default of 2 rode along in every table /gc weights saved. It moves
   -- to the new default once, for the account's every melee class, and never again.
   it("moves a saved DPS weight of the old default to the new one, once", function()
@@ -2719,6 +2789,60 @@ describe("ForeverUpgrades in the client", function()
     for _, token in ipairs({ "INT", "SPI", "MP5", "SPELLCRIT", "SP" }) do
       assert.equal("default", r.weightsFrom[token], token)
     end
+  end)
+
+  -- /gc weights for a character the client names: its spec and role said, chosen and given back to
+  -- the talents; a number typed kept for this character and spec; named sets saved and used.
+  it("says the spec and role, takes the player's own per character, and keeps named sets", function()
+    init(16001)
+    GC.Game.CharacterKey = function() return "Ana Lane-6949" end
+    local spent = { [12] = 21 }
+    _G.C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+    _G.C_Traits = {
+      GetConfigInfo = function() return { treeIDs = { 1117 } } end,
+      GetGroupDisplayInfoByTreeID = function()
+        return { { groupID = 11, skillLineID = 26, displayName = "Arms" },
+          { groupID = 12, skillLineID = 256, displayName = "Fury" },
+          { groupID = 13, skillLineID = 257, displayName = "Protection" } }
+      end,
+      GetGroupCurrencyInfo = function(_, ids)
+        local out = {}
+        for _, id in ipairs(ids) do
+          if spent[id] then out[#out + 1] = { traitNodeGroupID = id, currencyInfos = { { spent = spent[id] } } } end
+        end
+        return out
+      end,
+    }
+    local U = GC.ForeverUpgrades
+    U.SlashWeights("spec")
+    assert.equal("Weighing gear for Fury, as melee, from your talents.", printed[#printed])
+    U.SlashWeights("spec protection")
+    assert.equal("Weighing gear for Protection, as tank, your choice.", printed[#printed])
+    assert.equal("protection", db.forever.heroChars["Ana Lane-6949"].spec)
+    U.SlashWeights("role melee")
+    assert.equal("Weighing gear for Protection, as melee, your choice.", printed[#printed])
+    U.SlashWeights("role healer")
+    assert.equal("Unknown role healer. Use one of: melee, tank", printed[#printed])
+    U.SlashWeights("spec shadow")
+    assert.equal("Unknown spec shadow. Use one of: Arms, Fury, Protection", printed[#printed])
+    U.SlashWeights("spec auto")
+    U.SlashWeights("role auto")
+    assert.equal("Weighing gear for Fury, as melee, from your talents.", printed[#printed])
+    -- A number typed is this character's, for fury.
+    U.SlashWeights("str 2")
+    assert.equal(2, db.forever.heroChars["Ana Lane-6949"].sets.fury.STR)
+    assert.is_nil((db.forever.weights or {}).WARRIOR)
+    U.SlashWeights("sets")
+    assert.equal("No saved weights yet. Save these with /gc weights save <name>", printed[#printed])
+    U.SlashWeights("save Pull")
+    assert.equal("Saved these weights as Pull.", printed[#printed])
+    U.SlashWeights("reset")
+    assert.is_nil(db.forever.heroChars["Ana Lane-6949"].sets)
+    U.SlashWeights("use nope")
+    assert.same({ "No saved weights named nope.", "Saved weights: Pull" }, { printed[#printed - 1], printed[#printed] })
+    U.SlashWeights("use pull")
+    assert.equal("Using your weights Pull.", printed[#printed - 1])
+    assert.equal(2, db.forever.heroChars["Ana Lane-6949"].sets.fury.STR)
   end)
 
   -- The talent events and a level up read the numbers again; the gold, a buff or the crit moving

@@ -1175,6 +1175,7 @@ describe("HERO tab", function()
     local spec = GC.HeroSpec.Resolve("SHAMAN", { { line = 375, spent = 20, name = "Elemental Combat" } })
     result.model = GC.HeroModels.Weigh("caster", "SHAMAN", spec, nil)
     result.heroSpec = spec
+    result.weightsCtx = { char = "Ana Lane-6949", spec = "elemental", settled = true }
     H.Show()
     press(top().weights)
     local p = panel("weights")
@@ -1187,9 +1188,14 @@ describe("HERO tab", function()
       .. " gears up or spends talent points. Change a number and yours stay until Reset.", textOf(p.derived))
     assert.equal(("%.2f"):format(result.model.weights.MP5), W.state(p.boxes.MP5.box).text)
     assert.equal("0.5", W.state(p.boxes.STA.box).text)
+    -- Typed: this character's weights for this spec, as the boxes showed them; Reset gives them back.
     typeInto(p.boxes.STA.box, "0.7")
-    assert.equal(0.7, prefs.weights.SHAMAN.STA)
-    assert.equal(tonumber(("%.2f"):format(result.model.weights.MP5)), prefs.weights.SHAMAN.MP5)
+    local mine = prefs.heroChars["Ana Lane-6949"].sets.elemental
+    assert.equal(0.7, mine.STA)
+    assert.equal(tonumber(("%.2f"):format(result.model.weights.MP5)), mine.MP5)
+    assert.is_nil((prefs.weights or {}).SHAMAN)
+    press(p.secondary)
+    assert.is_nil(prefs.heroChars["Ana Lane-6949"].sets)
   end)
 
   -- Review, 14.11: with no scan saved the panel showed the plain defaults, and the first number

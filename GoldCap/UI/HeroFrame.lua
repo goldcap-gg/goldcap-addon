@@ -1706,11 +1706,11 @@ local function onWeight(token, text)
   text = trim(text)
   if text == "" then well:SetBad(false) return end
   local U = GC.ForeverUpgrades
-  local new = U.ApplyWeights(U.EditWeights(p, class, state.r and state.r.model), token .. " " .. text:gsub(",", "."))
+  local r = state.r or {}
+  local new = U.ApplyWeights(U.EditWeights(p, class, r.model, r.weightsCtx), token .. " " .. text:gsub(",", "."))
   if not new then well:SetBad(true) return end
   well:SetBad(false)
-  p.weights = type(p.weights) == "table" and p.weights or {}
-  p.weights[class] = new
+  U.SetWeights(p, class, r.weightsCtx, new)
   rebuildSoon()
 end
 
@@ -1799,7 +1799,7 @@ local function newWeights()
   p.secondary:SetScript("OnClick", function()
     local prefsNow, class = prefs(), select(2, classOf())
     if not (prefsNow and class) then return end
-    if type(prefsNow.weights) == "table" then prefsNow.weights[class] = nil end
+    GC.ForeverUpgrades.SetWeights(prefsNow, class, (state.r or {}).weightsCtx, nil)
     prefsNow.heroStyle = nil
     for _, well in pairs(p.boxes) do
       well.box:ClearFocus()
@@ -1823,7 +1823,9 @@ panelPaint.weights = function(p, width)
   -- The weights in force: with no table of the player's own, those the character's DPS model sets
   -- (derived), shown to two decimals.
   local weights, derived = {}, nil
-  if class then weights, derived = U.WeightsFor(prefs() or {}, class, state.r and state.r.model) end
+  if class then
+    weights, derived = U.WeightsFor(prefs() or {}, class, state.r and state.r.model, state.r and state.r.weightsCtx)
+  end
   local y = 0
   -- Forever Leveling BiS there: its source button first, naming the choice its menu marks; while it
   -- weighs, its line and no stats. Chosen but no score came back (Current's fallback): the line says

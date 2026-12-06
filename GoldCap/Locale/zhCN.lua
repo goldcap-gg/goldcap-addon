@@ -2295,4 +2295,16 @@ GC.Locales.zhCN = {
     "这些权重来自你的角色及其专精%s，按%s计算。角色升级、更换装备或分配天赋点时会改变。修改某个数字后，你的数值会一直保留，直到重置。",
   ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
     "这些权重来自你的角色，按%s计算。角色升级、更换装备或分配天赋点时会改变。修改某个数字后，你的数值会一直保留，直到重置。",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] = "按专精%s、%s评估装备，这是你的选择。",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] = "按专精%s、%s评估装备：还没有分配天赋点。",
+  ["Weighing gear for %s, as %s, from your talents."] = "根据你的天赋，按专精%s、%s评估装备。",
+  ["Unknown spec %s. Use one of: %s"] = "未知的专精%s。请使用以下之一：%s",
+  ["Unknown role %s. Use one of: %s"] = "未知的职责%s。请使用以下之一：%s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "还没有保存的权重。用 /gc weights save <名称> 保存当前权重",
+  ["Saved weights: %s"] = "已保存的权重：%s",
+  ["Saved these weights as %s."] = "已将这些权重保存为%s。",
+  ["No saved weights named %s."] = "没有名为%s的已保存权重。",
+  ["Using your weights %s."] = "正在使用你的权重%s。",
 }

@@ -2482,4 +2482,18 @@ GC.Locales.ruRU = {
     "Эти веса берутся из вашего персонажа и его специализации, %s, как %s. Они меняются, когда он растёт в уровне, меняет снаряжение или тратит очки талантов. Измените число, и ваше останется до сброса.",
   ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
     "Эти веса берутся из вашего персонажа, как %s. Они меняются, когда он растёт в уровне, меняет снаряжение или тратит очки талантов. Измените число, и ваше останется до сброса.",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] = "Снаряжение оценивается для %s, как %s, по вашему выбору.",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] =
+    "Снаряжение оценивается для %s, как %s: очки талантов ещё не потрачены.",
+  ["Weighing gear for %s, as %s, from your talents."] =
+    "Снаряжение оценивается для %s, как %s, по вашим талантам.",
+  ["Unknown spec %s. Use one of: %s"] = "Неизвестная специализация %s. Используйте одну из: %s",
+  ["Unknown role %s. Use one of: %s"] = "Неизвестная роль %s. Используйте одну из: %s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "Сохранённых весов пока нет. Сохраните эти: /gc weights save <имя>",
+  ["Saved weights: %s"] = "Сохранённые веса: %s",
+  ["Saved these weights as %s."] = "Эти веса сохранены как %s.",
+  ["No saved weights named %s."] = "Нет сохранённых весов с именем %s.",
+  ["Using your weights %s."] = "Используются ваши веса %s.",
 }
