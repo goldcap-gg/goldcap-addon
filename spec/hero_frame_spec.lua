@@ -766,6 +766,27 @@ describe("HERO tab", function()
       assert.equal("Combat (0 / 12 / 0)", textOf(top().spec))
     end)
 
+    -- The longest languages: German's words, Russian's sentences. Every string the tab shows wraps,
+    -- so nothing passes the right edge; the rows shown are fewer where the words wrap.
+    for _, code in ipairs({ "deDE", "ruRU", "frFR" }) do
+      it("fits both sizes in " .. code, function()
+        local loc = helper.loadModule("Locale/Core.lua")
+        helper.loadModule("Locale/" .. code .. ".lua", loc)
+        local words = loc.Locales[code]
+        GC.L = setmetatable({}, { __index = function(_, k) return words[k] or k end })
+        H.Show()
+        assert.are_not.equal("Add 3 to BUY list", textOf(plate().add.text))  -- the language took
+        local _, small = fits(520, 422)
+        local _, default = fits(600, 552)
+        assert.is_true(small >= 3, ("%s: %d rows at 520 x 422"):format(code, small))
+        assert.is_true(default >= 7, ("%s: %d rows at 600 x 552"):format(code, default))
+        H.TogglePanel("weights")
+        fits(520, 422)
+        H.TogglePanel("mount")
+        fits(600, 552)
+      end)
+    end
+
     it("fits while it weighs, and with nothing to weigh", function()
       result.partial = true
       ov.slots[3].reason, ov.slots[3].offer = "loading", nil
