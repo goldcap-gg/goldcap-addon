@@ -278,6 +278,19 @@ describe("WoW: Forever scan wiring", function()
       assert.is_true(repaints > before)
     end)
 
+    -- The dump's event comes once for each item whose data loads, about 90 thousand times a read
+    -- (owner's journal, 2026-12-06): the toolbar is repainted on the events that move the scanner.
+    it("repaints the toolbar on a dump event only when it moves the scanner", function()
+      local repaints = 0
+      GC.Sniper.RepaintScanState = function() repaints = repaints + 1 end
+      _G.C_AuctionHouse.GetNumReplicateItems = function() return 0 end
+      GC.ForeverScan.Init({})
+      GC.ForeverScan.OnAuctionHouseShow()
+      local before = repaints
+      for _ = 1, 50 do GC.ForeverScan.OnReplicateUpdate() end
+      assert.is_true(repaints - before <= 1, "repainted " .. (repaints - before) .. " times")
+    end)
+
     it("a new scan cancels a held block", function()
       done(2048, true)
       GC.ForeverScan._Notify("started")

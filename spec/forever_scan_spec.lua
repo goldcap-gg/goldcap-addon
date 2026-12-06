@@ -174,6 +174,19 @@ describe("ForeverScan", function()
       assert.equal(GC.ForeverScan.C.COOLDOWN_SECONDS - 64, s:DueIn())
     end)
 
+    -- Owner's journal, 2026-12-06 21:17: a busy evening, the rest 178 s after the request.
+    it("takes a rest that comes on a busy evening, three minutes after the request, as this scan's", function()
+      s:OnBrowsePassAbandoned({})
+      runAll()
+      now = asked + 178
+      assert.is_true(s:FullListOn())
+      rows = dump(1500)
+      s:OnReplicateUpdate()
+      assert.is_true(s:FullListOn())
+      assert.equal(asked, store.requestedAt)                  -- the throttle is not stamped again
+      assert.equal(asked, s:Since())
+    end)
+
     it("lets a rest that never comes go, and a browse in the throttle's place is not a full list", function()
       s:OnBrowsePassAbandoned({})
       runAll()
