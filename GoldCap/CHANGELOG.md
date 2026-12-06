@@ -2,6 +2,10 @@
 
 ## 0.49.0 (unreleased)
 
+- WoW: Forever: HERO is redesigned as one screen. The best set for your gold sits on top with
+  what it adds and costs, a strip shows every slot with the upgrade waiting for it, and one list
+  holds every buy, ticked when it is on your BUY list. Hover a piece to see what it adds over what
+  you wear, and equip a better piece from your bags right from the list.
 - WoW: Forever: HERO opens and updates much faster, and a buff wearing off no longer sends it
   weighing every slot again.
 - WoW: Forever: HERO now ranks gear for your character's spec, read from its talents. Casters,
