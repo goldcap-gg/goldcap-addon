@@ -110,27 +110,30 @@ function S.RolesOf(class)
   return out
 end
 
--- The points the client says went into each tree: `read` is a list of { line, spent, name } (the
--- talent frame's own reads, Services/HeroClient_Camelot.lua), or nil when the client has not
--- answered. Answers points (per tree, in the class's order) and the client's names for the trees.
+-- The points the client says went into each tree: `read` is a list of { line, spent, name, icon }
+-- (the talent frame's own reads, Services/HeroClient_Camelot.lua), or nil when the client has not
+-- answered. Answers points (per tree, in the class's order), the client's names for the trees and
+-- their icons (the talent frame's own, a file id).
 local function pointsOf(class, read)
-  local points, names = {}, {}
+  local points, names, icons = {}, {}, {}
   for i, t in ipairs(S.TREES[class] or {}) do
     points[i] = 0
     for _, g in ipairs(type(read) == "table" and read or {}) do
       if type(g) == "table" and g.line == t.line then
         points[i] = math.max(0, math.floor(tonumber(g.spent) or 0))
         if type(g.name) == "string" and g.name ~= "" then names[i] = g.name end
+        if type(g.icon) == "number" then icons[i] = g.icon end
       end
     end
   end
-  return points, names
+  return points, names, icons
 end
 
 -- What HERO weighs `class`'s gear as: the tree with the most points, or with none spent the class's
 -- LEVELLING spec; then the player's own choice (override: { spec, role }, a spec of the class and
 -- one of its RolesOf), each part on its own. nil for a class with no trees.
---   { spec, role, school, source, tied, points = { per tree }, name, names = { per tree } }
+--   { spec, role, school, source, tied, points = { per tree }, name, names = { per tree },
+--     icons = { per tree }, at = the spec's tree }
 --   source  "talents" (the points chose), "levelling" (none spent, or no answer: read nil),
 --           "chosen" (the player's spec); roleChosen: the player's role
 --   tied    the most points went to two or three trees alike (a tie broken as LEVELLING says)
@@ -139,7 +142,7 @@ end
 function S.Resolve(class, read, override)
   local trees = S.TREES[class]
   if not trees then return nil end
-  local points, names = pointsOf(class, read)
+  local points, names, icons = pointsOf(class, read)
   local top = 0
   for _, p in ipairs(points) do top = math.max(top, p) end
   local pick, source, tied
@@ -169,7 +172,8 @@ function S.Resolve(class, read, override)
     end
   end
   return { spec = t.spec, role = role, school = t.school, source = source, tied = tied or nil, points = points,
-    name = names[pick], names = names, roleChosen = roleChosen, answered = type(read) == "table" }
+    name = names[pick], names = names, icons = icons, at = pick, roleChosen = roleChosen,
+    answered = type(read) == "table" }
 end
 
 -- The spec a player names for `class`: its key ("fury"), or the client's own name for its tree

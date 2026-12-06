@@ -1,0 +1,328 @@
+local helper = require("spec.spec_helper")
+
+-- GoldCap/Core/HeroView.lua: what HERO's window shows, from the engine's overview (its shape is
+-- spec/hero_engine_spec.lua's "Overview") and the player's Upgrades list. Pure: every case hands it
+-- an overview and a list and reads the answer.
+describe("HeroView", function()
+  local GC, V, savedCoins
+
+  before_each(function()
+    savedCoins = _G.GetCoinTextureString
+    _G.GetCoinTextureString = function(c) return c .. "c" end
+    GC = helper.loadModule("Core/ForeverUpgrades.lua", {})
+    helper.loadModule("Core/HeroSpec.lua", GC)
+    helper.loadModule("Core/HeroView.lua", GC)
+    V = GC.HeroView
+  end)
+
+  after_each(function() _G.GetCoinTextureString = savedCoins end)
+
+  -- An offer as the overview hands one: the lot's price, its gain, the DPS it adds, why it is there.
+  local function offer(id, price, gain, why, extra)
+    local o = { itemID = id, itemString = "item:" .. id, link = "|Hitem:" .. id .. "|h[Item " .. id .. "]|h",
+      version = "0", price = price, twoHand = false, gain = gain, worth = 10, perGold = gain * 10000 / price,
+      diffs = { ITEM_MOD_AGILITY_SHORT = gain }, dps = gain / 10, why = why, strongest = false }
+    for k, v in pairs(extra or {}) do o[k] = v end
+    return o
+  end
+
+  -- Every compared slot, "none" unless given, then the four not compared.
+  local GROUP_AT = { HEAD = 1, NECK = 2, SHOULDER = 3, BACK = 15, CHEST = 5, WRIST = 9, HANDS = 10, WAIST = 6,
+    LEGS = 7, FEET = 8, FINGER1 = 11, FINGER2 = 12, MAINHAND = 16, OFFHAND = 17, RANGED = 18 }
+  local ORDER = { "HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET",
+    "FINGER1", "FINGER2", "MAINHAND", "OFFHAND", "RANGED" }
+  local function overview(slots, extra)
+    local ov = { slots = {}, loading = 0, budget = 10000, money = 40000, share = 25, items = 3703 }
+    local cost, count = 0, 0
+    for _, key in ipairs(ORDER) do
+      local s = { slot = GROUP_AT[key], group = key, labelKey = "INVTYPE_" .. key, worn = "item:9" .. GROUP_AT[key] }
+      for k, v in pairs(slots[key] or { reason = "none" }) do s[k] = v end
+      if s.offer and s.offer.why == "set" then cost, count = cost + s.offer.price, count + 1 end
+      ov.slots[#ov.slots + 1] = s
+    end
+    for _, n in ipairs({ { 4, "INVTYPE_BODY" }, { 13, "INVTYPE_TRINKET" }, { 14, "INVTYPE_TRINKET" }, { 19, "INVTYPE_TABARD" } }) do
+      ov.slots[#ov.slots + 1] = { slot = n[1], labelKey = n[2], reason = "not_compared" }
+    end
+    ov.set = { cost = cost, gain = 0, count = count, left = ov.budget - cost }
+    for k, v in pairs(extra or {}) do ov[k] = v end
+    return ov
+  end
+
+  -- A rogue's DPS model, as far as the window reads it: 30 DPS now (base 25, crit 20%).
+  local DPS_MODEL = { K = 7, base = 25, crit = 0.2, per = { AP = 0.1, STR = 0.1, AGI = 0.2 } }
+
+  -- A world: a cloak and a chest piece in the set, gloves the budget buys alone, boots over the
+  -- budget, a ring on both fingers, bracers in the bags, a level-ahead belt, the trinkets not
+  -- compared, the shoulders still loading.
+  local function world()
+    return overview({
+      BACK = { offer = offer(101, 1000, 5, "set") },
+      CHEST = { offer = offer(102, 4000, 8, "set") },
+      HANDS = { offer = offer(103, 2000, 3, "budget") },
+      FEET = { reason = "over_budget", cheapest = 18000, dearer = offer(104, 18000, 9, "over") },
+      FINGER1 = { offer = offer(105, 1500, 4, "set") },
+      FINGER2 = { offer = offer(105, 1500, 4, "budget") },
+      WRIST = { reason = "in_bags", bag = { link = "|Hitem:106|h[Bracers]|h", itemID = 106, gain = 6, gainPct = 60,
+        diffs = { ITEM_MOD_AGILITY_SHORT = 5 }, dps = 0.6 } },
+      WAIST = { reason = "needs_level", level = 22 },
+      SHOULDER = { reason = "loading" },
+      OFFHAND = { reason = "two_hand", with = "item:777" },
+    })
+  end
+
+  local function kinds(v)
+    local out = {}
+    for _, row in ipairs(v.rows) do
+      out[#out + 1] = ("%s:%s%s%s%s%s"):format(row.kind, row.offer and row.offer.itemID or row.slot,
+        row.ticked and "+tick" or "", row.star and "+star" or "", row.dim and "+dim" or "", row.over and "+over" or "")
+    end
+    return out
+  end
+
+  describe("the figure", function()
+    -- { what the service answers, kind, the plate's words for +2.34 }
+    local ROWS = {
+      { { source = "goldcap", model = DPS_MODEL }, "dps", "+2.3 DPS" },
+      { { source = "flbis", model = DPS_MODEL }, "flbis", "+2.3 Forever Leveling BiS score" },
+      { { source = "goldcap", model = { kind = "role", role = "caster", K = 0.58, weights = {} } }, "points", "+2.3 points" },
+      { { source = "goldcap", model = { kind = "role", role = "tank", K = 1, weights = {} } }, "points", "+2.3 points" },
+      { { source = "goldcap" }, "points", "+2.3 points" },
+      { {}, "points", "+2.3 points" },
+    }
+    for i, row in ipairs(ROWS) do
+      it(("is %s for case %d"):format(row[2], i), function()
+        local kind = V.FigureKind(row[1])
+        assert.equal(row[2], kind)
+        assert.equal(row[3], V.FigureWords(kind, 2.34))
+      end)
+    end
+
+    it("takes the DPS a piece adds with the DPS model, else its gain, and writes small ones as 0.0", function()
+      assert.equal(0.5, V.FigureOf("dps", { dps = 0.5, gain = 3.5 }))
+      assert.equal(0, V.FigureOf("dps", { gain = 3.5 }))
+      assert.equal(3.5, V.FigureOf("points", { dps = 0.5, gain = 3.5 }))
+      assert.equal(3.5, V.FigureOf("flbis", { gain = 3.5 }))
+      assert.same({ "+5.6", "0.0", "-1.2" }, { V.FigureText(5.64), V.FigureText(0.04), V.FigureText(-1.2) })
+      assert.equal(30, V.DpsNow(DPS_MODEL))
+      assert.is_nil(V.DpsNow({ kind = "role", base = 1, crit = 0 }))
+    end)
+  end)
+
+  describe("the reasons", function()
+    -- { the overview's slot, the character (level, main hand's pick a two-hander), the words }
+    local ROWS = {
+      { { reason = "none" }, {}, "Nothing on the auction house beats what you wear at your level." },
+      { { reason = "not_compared" }, {}, "GoldCap does not weigh trinket, shirt and tabard effects." },
+      { { reason = "loading" }, {}, "Still weighing this slot." },
+      { { reason = "in_bags" }, {}, "Already yours: equip it, it costs nothing." },
+      { { reason = "over_budget", cheapest = 18000 }, {},
+        "Every upgrade here costs more than your budget: the cheapest is 18000c." },
+      { { reason = "two_hand" }, { mainPick = true }, "Your main hand's pick is a two-hander." },
+      { { reason = "two_hand" }, { mainPick = false }, "You wear a two-hander, so the off hand stays empty." },
+      { { reason = "needs_level", level = 22 }, { level = 21 }, "Better ones need level 22: one level to go." },
+      { { reason = "needs_level", level = 22 }, { level = 20 }, "Better ones need level 22: 2 levels to go." },
+      { { offer = {} }, {}, nil },
+    }
+    for i, row in ipairs(ROWS) do
+      it(("says %s, case %d"):format(tostring(row[1].reason), i), function()
+        assert.equal(row[3], V.ReasonText(row[1], row[2]))
+      end)
+    end
+
+    -- { a row's why, the compare tooltip's line }
+    local WHY = {
+      { "set", "In the best set for your gold." },
+      { "budget", "Fits your budget, but the set spends it on stronger buys." },
+      { "over", "Costs more than your budget." },
+      { "bag", "Already yours: equip it, it costs nothing." },
+    }
+    for _, row in ipairs(WHY) do
+      it("says why a " .. row[1] .. " row is there", function()
+        assert.equal(row[2], V.WhyText({ why = row[1] }))
+      end)
+    end
+  end)
+
+  describe("the list and the ticks", function()
+    -- { name, list lines, bought, rows in order, the picks still missing, the list's lines no row holds }
+    local CASES = {
+      { "an empty list: nothing ticked, the set's rows starred, its three picks to add", {}, {},
+        { "bag:106", "offer:101+star", "offer:105+star", "offer:102+star", "offer:105+dim", "offer:103+dim",
+          "offer:104+dim+over", "skeleton:3" }, 3, {} },
+      { "the list is the set: every set row ticked, nothing to add",
+        { { i = 101, q = 1, ver = "0" }, { i = 102, q = 1, ver = "0" }, { i = 105, q = 1, ver = "0" } }, {},
+        { "bag:106", "offer:101+tick+star", "offer:105+tick+star", "offer:102+tick+star", "offer:105+dim",
+          "offer:103+dim", "offer:104+dim+over", "skeleton:3" }, 0, {} },
+      { "a ring listed twice is on both fingers",
+        { { i = 105, q = 2, ver = "0" } }, {},
+        { "bag:106", "offer:105+tick+star", "offer:105+tick", "offer:101+star", "offer:102+star", "offer:103+dim",
+          "offer:104+dim+over", "skeleton:3" }, 2, {} },
+      { "extra and stale lines: a budget row ticked without a star, an old piece listed under the foot",
+        { { i = 103, q = 1, ver = "0" }, { i = 555, q = 2 }, { i = 101, q = 1, ver = "7" } }, {},
+        { "bag:106", "offer:103+tick", "offer:101+star", "offer:105+star", "offer:102+star", "offer:105+dim",
+          "offer:104+dim+over", "skeleton:3" }, 3, { { itemID = 555, left = 2 }, { itemID = 101, left = 1, ver = "7" } } },
+      { "a pick bought on the list is not asked for again",
+        { { i = 101, q = 1, ver = "0" }, { i = 102, q = 1, ver = "0" } }, { [101] = 1 },
+        { "bag:106", "offer:102+tick+star", "offer:101+star", "offer:105+star", "offer:105+dim", "offer:103+dim",
+          "offer:104+dim+over", "skeleton:3" }, 1, {} },
+      { "a piece over the budget on the list is ticked, still over",
+        { { i = 104, q = 1, ver = "0" } }, {},
+        { "bag:106", "offer:104+tick+over", "offer:101+star", "offer:105+star", "offer:102+star", "offer:105+dim",
+          "offer:103+dim", "skeleton:3" }, 3, {} },
+    }
+    for _, case in ipairs(CASES) do
+      it(case[1], function()
+        local v = V.Build(world(), { r = { source = "goldcap", model = DPS_MODEL, partial = true }, lines = case[2],
+          bought = case[3], level = 21 })
+        assert.same(case[4], kinds(v))
+        assert.equal(case[5], v.plate.missing)
+        assert.same(case[6], v.stale)
+      end)
+    end
+
+    it("hands each row the piece the list writes: the lot's price as its unit", function()
+      local v = V.Build(world(), { r = {}, lines = {}, bought = {} })
+      local row = v.rows[2]
+      assert.same({ itemID = 101, itemString = "item:101", link = row.offer.link, version = "0", unit = 1000,
+        twoHand = false }, row.piece)
+      assert.same({ itemID = 555, version = "7" }, V.LinePiece({ itemID = 555, left = 2, ver = "7" }))
+      local list = GC.ForeverUpgrades.ListAdd({}, {}, row.piece)
+      assert.same({ { i = 101, q = 1, ver = "0" } }, list)
+      assert.equal(1050, GC.ForeverUpgrades.LineCap(row.piece))
+    end)
+  end)
+
+  describe("the strip", function()
+    -- { inventory slot, badge kind, badge text, dimmed, has a row }
+    local CELLS = {
+      { 1, nil, nil, false, false },               -- none
+      { 3, "loading", "\226\128\166", true, true }, -- still weighed: a skeleton row
+      { 15, "off", "+0.5", false, true },          -- the set's cloak, not on the list
+      { 5, "on", "+0.8", false, true },            -- the set's chest, on the list
+      { 9, "bags", "bags", false, true },
+      { 6, "level", "lvl 22", false, false },
+      { 8, nil, nil, false, true },                -- over the budget: its row, no badge
+      { 13, nil, nil, true, false },               -- a trinket: not compared
+      { 17, nil, nil, false, false },              -- under a two-hander
+    }
+    for _, cell in ipairs(CELLS) do
+      it("marks slot " .. cell[1], function()
+        local v = V.Build(world(), { r = { model = DPS_MODEL, partial = true }, lines = { { i = 102, q = 1, ver = "0" } },
+          level = 21 })
+        local found
+        for _, c in ipairs(v.strip) do
+          if c.slot == cell[1] then found = c end
+        end
+        assert.equal(cell[2], found.badge and found.badge.kind)
+        assert.equal(cell[3], found.badge and found.badge.text)
+        assert.equal(cell[4], found.dim)
+        assert.equal(cell[5], found.row ~= nil)
+        if found.row then assert.equal(cell[1], v.rows[found.row].slot) end
+      end)
+    end
+
+    it("lays the slots out as the character sheet reads them, with each one's reason", function()
+      local v = V.Build(world(), { r = {}, level = 20 })
+      local order = {}
+      for _, c in ipairs(v.strip) do order[#order + 1] = c.slot end
+      assert.same({ 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }, order)
+      assert.equal("Better ones need level 22: 2 levels to go.", v.strip[8].tip)
+      assert.equal("You wear a two-hander, so the off hand stays empty.", v.strip[16].tip)
+      assert.equal("Every upgrade here costs more than your budget: the cheapest is 18000c.", v.strip[10].tip)
+      assert.equal("HeadSlot", v.strip[1].art)
+      assert.equal("item:91", v.strip[1].worn)
+    end)
+  end)
+
+  describe("the plate", function()
+    it("adds up the set in the DPS model's figure, from the DPS the character does now", function()
+      local v = V.Build(world(), { r = { source = "goldcap", model = DPS_MODEL } })
+      assert.equal("ready", v.state)
+      assert.equal("dps", v.figure.kind)
+      local p = v.plate
+      assert.same({ 3, 6500, 3500, false }, { p.count, p.cost, p.left, p.nothing })
+      assert.near(1.7, p.gain, 1e-9)
+      assert.equal(30, p.now)
+      assert.near(31.7, p.after, 1e-9)
+      assert.equal(6, p.pct)
+    end)
+
+    it("adds up the set in points without a figure, and says nothing of a DPS now", function()
+      local v = V.Build(world(), { r = { model = { kind = "role", role = "healer", K = 0.2, weights = {} } } })
+      assert.equal("points", v.figure.kind)
+      assert.equal(17, v.plate.gain)
+      assert.is_nil(v.plate.now)
+      assert.is_nil(v.plate.pct)
+    end)
+
+    it("has nothing to say with no set, or an empty one", function()
+      local ov = world()
+      ov.set = nil
+      assert.is_true(V.Build(ov, { r = {} }).plate.nothing)
+      ov = overview({})
+      assert.is_true(V.Build(ov, { r = {} }).plate.nothing)
+    end)
+  end)
+
+  describe("the spec", function()
+    local COMBAT = { spec = "combat", points = { 0, 12, 0 }, name = "Combat", at = 2, answered = true,
+      names = { "Assassination", "Combat", "Subtlety" }, icons = { 132292, 132090, 132320 } }
+    local CASES = {
+      { "the name and the points per tree", COMBAT, false, "Combat (0 / 12 / 0)" },
+      { "the name alone where room is short", COMBAT, true, "Combat" },
+      { "the name alone before the talents answer", { spec = "combat", name = "Combat", points = { 0, 0, 0 } }, false, "Combat" },
+      { "GoldCap's own name without the client's", { spec = "fury", answered = true, points = {} }, false, "Fury" },
+      { "nothing without a spec", nil, false, nil },
+    }
+    for _, case in ipairs(CASES) do
+      it(case[1], function() assert.equal(case[4], V.SpecLine(case[2], case[3])) end)
+    end
+
+    it("lists the class's three trees in the talent frame's order, the spec's one marked", function()
+      assert.same({
+        { name = "Assassination", points = 0, icon = 132292, on = false },
+        { name = "Combat", points = 12, icon = 132090, on = true },
+        { name = "Subtlety", points = 0, icon = 132320, on = false },
+      }, V.Trees(COMBAT, "ROGUE"))
+      assert.same({}, V.Trees(nil, "ROGUE"))
+      assert.same({}, V.Trees(COMBAT, nil))
+    end)
+  end)
+
+  describe("the state", function()
+    -- { name, overview (nil: none yet), what the service says, state, notes }
+    local CASES = {
+      { "no scan", { slots = {}, loading = 0, noScan = true }, {}, "noScan", {} },
+      { "no scan, from the service", nil, { noScan = true }, "noScan", {} },
+      { "no stats call", nil, { noStats = true }, "noStats", {} },
+      { "no weights", { slots = {}, loading = 0, noWeights = true }, {}, "noWeights", {} },
+      { "no answer yet", nil, {}, "loading", {} },
+      { "mid-job", "world", { partial = true }, "loading", {} },
+      { "items left while it weighs", "loading 4", { working = true }, "loading", {} },
+      { "items left while it will ask again", "loading 4", { polling = true }, "loading", {} },
+      { "items left once it stopped asking", "loading 4", {}, "ready",
+        { "Items still loading: 4. Open this again in a moment." } },
+      { "a stale scan", "world", { stale = true }, "ready", { "Scan again to read each version's own stats." } },
+      { "done", "world", {}, "ready", {} },
+    }
+    for _, case in ipairs(CASES) do
+      it(case[1], function()
+        local ov = case[2]
+        if ov == "world" then ov = world() elseif ov == "loading 4" then ov = world(); ov.loading = 4 end
+        local v = V.Build(ov, { r = case[3] })
+        assert.equal(case[4], v.state)
+        assert.same(case[5], v.notes)
+      end)
+    end
+
+    it("counts the slots weighed while it weighs, and the scan's items", function()
+      local v = V.Build(world(), { r = { partial = true } })
+      assert.same({ done = 14, total = 15, items = 3703 }, v.progress)
+      -- A skeleton for each slot still weighed, only while it weighs.
+      assert.equal("skeleton", v.rows[#v.rows].kind)
+      assert.equal(3, v.rows[#v.rows].slot)
+      v = V.Build(world(), { r = {} })
+      assert.equal("offer", v.rows[#v.rows].kind)
+    end)
+  end)
+end)

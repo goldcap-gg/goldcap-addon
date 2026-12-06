@@ -173,6 +173,8 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     ["Core/HeroSpec.lua"] = "Core/HeroSchedule.lua",
     -- GoldCap's own weights for a caster, a healer, a tank and a cat: after the spec they weigh for.
     ["Core/HeroModels.lua"] = "Core/HeroSpec.lua",
+    -- What HERO's window shows, from the engine's overview and the Upgrades list: after the models.
+    ["Core/HeroView.lua"] = "Core/HeroModels.lua",
     -- HERO's side of the client (its reads, the session's engine, the tab's live rebuilds): with the
     -- other Forever client services, before Core/Init.lua, whose event frame stays the last made.
     ["Services/HeroClient_Camelot.lua"] = "Services/SourcesClient_Camelot.lua",

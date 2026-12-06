@@ -639,6 +639,7 @@ describe("HeroEngine", function()
       assert.equal("INVTYPE_TRINKET", slotOf(ov, 13).labelKey)
       assert.equal("none", slotOf(ov, "NECK").reason)                -- nothing listed beats what is worn
       assert.equal(0, ov.loading)
+      assert.equal(4, ov.items)                                       -- the items the scan lists
     end)
 
     it("offers what the budget buys alone where the set spent it elsewhere, within the share", function()
@@ -672,6 +673,10 @@ describe("HeroEngine", function()
       assert.is_nil(feet.offer)
       assert.equal("over_budget", feet.reason)
       assert.equal(3000, feet.cheapest)
+      -- The cheapest of them, as an offer the window can list: dearer than the budget.
+      assert.same({ itemID = 802, price = 3000, why = "over", gain = 5, strongest = false },
+        { itemID = feet.dearer.itemID, price = feet.dearer.price, why = feet.dearer.why, gain = feet.dearer.gain,
+          strongest = feet.dearer.strongest })
       assert.is_nil(hands.offer)
       assert.equal("needs_level", hands.reason)
       assert.equal(21, hands.level)
@@ -696,7 +701,8 @@ describe("HeroEngine", function()
       local wrist = slotOf(ov, "WRIST")
       assert.is_nil(wrist.offer)
       assert.equal("in_bags", wrist.reason)
-      assert.same({ link = "|Hitem:1199|h[Bracers]|h", itemID = 1199, gain = 6, gainPct = 300 }, wrist.bag)
+      assert.same({ link = "|Hitem:1199|h[Bracers]|h", itemID = 1199, gain = 6, gainPct = 300,
+        diffs = { ITEM_MOD_STRENGTH_SHORT = 6 } }, wrist.bag)
       -- The head's bag piece gains less than the auction house's: the offer stands.
       assert.equal(101, slotOf(ov, "HEAD").offer.itemID)
       -- The set bought both: the wrist's piece is not shown, nor counted.
@@ -723,7 +729,8 @@ describe("HeroEngine", function()
         [990] = { "ONEHAND", 4 }, [991] = { "SHIELD", 3 }, [1399] = { "TWOHAND", 9 }, [1398] = { "ONEHAND", 6 },
       }, { [16] = 990, [17] = 991 })
       local ov = overview(w, { "item:1399" })
-      assert.same({ link = "item:1399", itemID = 1399, gain = 2, gainPct = 100 * 2 / 7 }, slotOf(ov, "MAINHAND").bag)
+      assert.same({ link = "item:1399", itemID = 1399, gain = 2, gainPct = 100 * 2 / 7,
+        diffs = { ITEM_MOD_STRENGTH_SHORT = 2 } }, slotOf(ov, "MAINHAND").bag)
       ov = overview(w, { "item:1398" })
       assert.equal(2, slotOf(ov, "MAINHAND").bag.gain)
       assert.equal(3, slotOf(ov, "OFFHAND").bag.gain)

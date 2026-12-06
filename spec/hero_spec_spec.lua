@@ -81,6 +81,14 @@ describe("HeroSpec", function()
     assert.is_nil(S.Resolve("TINKER", {}))
   end)
 
+  it("hands on each tree's icon as the client gives it, and which tree is the spec's", function()
+    local r = S.Resolve("ROGUE", { { line = 38, spent = 12, name = "Combat", icon = 132090 },
+      { line = 253, spent = 0, name = "Assassination", icon = 132292 }, { line = 39, spent = 0, icon = "x" } })
+    assert.same({ [1] = 132292, [2] = 132090 }, r.icons)
+    assert.equal(2, r.at)
+    assert.same({}, S.Resolve("ROGUE", nil).icons)
+  end)
+
   it("reads a read's points as whole numbers, never under nothing, and leaves out what it cannot read", function()
     local r = S.Resolve("WARRIOR", { { line = 256, spent = 7.9 }, { line = 26, spent = -3 }, "junk", { line = 999, spent = 50 } })
     assert.same({ 0, 7, 0 }, r.points)

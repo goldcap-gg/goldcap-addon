@@ -26,7 +26,7 @@
 --   budget     copper the set may spend; nil without a money read (then every price is in reach
 --              and there is no set)
 --   money      the gold carried, copper, or nil; share: the percent of it (100 when not chosen)
---   loading    Result's loading: items not read or weighed yet
+--   loading    Result's loading: items not read or weighed yet; items: how many the scan holds
 --   set        { cost, gain, left, count }: the set's offers shown (why "set") together, and what
 --              is left of the budget (not of the gold carried); a set piece a bag piece matches is
 --              not shown, and the set is not weighed again for the gold that frees. nil without a
@@ -59,8 +59,10 @@
 --       "two_hand"      off hand only: the main hand's offer is a two-hander, or one is worn and
 --                       the main hand has no offer; with: that two-hander's link
 --       "in_bags"       a piece in the bags gains at least as much as the offer would (or there is
---                       none): bag = { link, itemID, gain, gainPct }
---       "over_budget"   usable pieces beat what is worn, all dearer than the budget: cheapest
+--                       none): bag = { link, itemID, gain, gainPct, diffs, dps }, diffs and dps as
+--                       an offer's
+--       "over_budget"   usable pieces beat what is worn, all dearer than the budget: cheapest, and
+--                       dearer, the cheapest of them as an offer (why "over")
 --       "needs_level"   only pieces a level or two ahead beat it: level, the lowest they need
 --       "loading"       nothing beats it yet, and items of the slot are still loading
 --       "none"          nothing on the auction house beats what is worn
@@ -955,7 +957,7 @@ end
 -- Each group's strongest bag piece that beats what is worn there, by the auction house's own rules
 -- on the same bench (wanted, base, over, beats: a two-hander against both hands, a one-hander and a
 -- ring in either slot), one the character can wear now. The tooltip is read only for a piece that
--- would lead its group. self.bagBest[group] = { link, itemID, itemString, gain, worth };
+-- would lead its group. self.bagBest[group] = { link, itemID, itemString, gain, worth, diffs, dps };
 -- self.bagWait: the items the client (or Forever Leveling BiS) has not answered for yet, the worn
 -- ones they wait on included.
 function Engine:weighBags()
@@ -976,7 +978,7 @@ function Engine:weighBags()
           if stats == nil then wait[b.id] = true end
           if base then
             local speed = g == "MAINHAND" and self:speedOf(b.id) or nil
-            local score, _, raw = bench.over(stats, g, equipLoc, speed, base, b.link, b.id)
+            local score, parts, raw = bench.over(stats, g, equipLoc, speed, base, b.link, b.id)
             local gain = score ~= nil and bench.beats(score, base, raw) or nil
             local top = best[g]
             if gain and (not top or gain > top.gain or (gain == top.gain and b.str < top.itemString)) then
@@ -987,7 +989,8 @@ function Engine:weighBags()
                 usable = u == true or (u == nil and allowed == true)
               end
               if usable then
-                best[g] = { link = b.link, itemID = b.id, itemString = b.str, gain = gain, worth = bench.worth(base) }
+                best[g] = { link = b.link, itemID = b.id, itemString = b.str, gain = gain, worth = bench.worth(base),
+                  diffs = U.Diff(parts, base.parts), dps = bench.dps(stats, g, equipLoc, speed, base) }
               end
             end
           end
@@ -1066,7 +1069,8 @@ function Engine:slotView(g, budget, setPicks, offers)
   if bag and (not offer or bag.gain >= offer.gain) then
     s.reason = "in_bags"
     s.bag = { link = bag.link, itemID = bag.itemID, gain = bag.gain,
-      gainPct = type(bag.worth) == "number" and bag.worth > 0 and 100 * bag.gain / bag.worth or nil }
+      gainPct = type(bag.worth) == "number" and bag.worth > 0 and 100 * bag.gain / bag.worth or nil,
+      diffs = bag.diffs, dps = bag.dps }
     return s
   end
   if offer then
@@ -1074,12 +1078,14 @@ function Engine:slotView(g, budget, setPicks, offers)
     return s
   end
   if p then
-    local cheapest, level
+    local cheapest, level, dearer
     for _, c in ipairs(p.now) do
-      if self:verdict(us, c) ~= false and apart(c) and (not cheapest or c.unit < cheapest) then cheapest = c.unit end
+      if self:verdict(us, c) ~= false and apart(c) and (not cheapest or c.unit < cheapest) then
+        cheapest, dearer = c.unit, c
+      end
     end
     if cheapest and budget and cheapest > budget then
-      s.reason, s.cheapest = "over_budget", cheapest
+      s.reason, s.cheapest, s.dearer = "over_budget", cheapest, offerOf(dearer, "over", p.best)
       return s
     end
     if not cheapest then
@@ -1113,6 +1119,7 @@ function Engine:Overview()
     return out
   end
   out.loading = self:Result().loading
+  out.items = self.idx and self.idx:Count() or nil
   out.money, out.share = ctx.money, tonumber(ctx.share) or 100
   local budget = U.Budget(ctx.money, ctx.share)
   out.budget = budget

@@ -203,7 +203,6 @@ GC.Locales.koKR = {
   ["Items in your bags that fetch more on the auction house than at a vendor: %d (%s more)."] =
     "상인보다 경매장에서 더 비싼 가방 속 아이템: %d개 (%s 더).",
   ["Items still loading: %d. Open this again in a moment."] = "아직 불러오는 아이템: %d개. 잠시 후 다시 여세요.",
-  ["Reading the auction house's items: %d left."] = "경매장 아이템을 읽는 중: %d개 남음.",
   ["Loot counting is off. Type /gc loot clear to remove what was recorded."] =
     "전리품 집계가 꺼져 있습니다. 기록된 내용을 지우려면 /gc loot clear를 입력하세요.",
   ["Loot counting is on."] = "전리품 집계가 켜져 있습니다.",
@@ -1933,16 +1932,8 @@ GC.Locales.koKR = {
   ["Scan %s ago"] = "%s 전 스캔",
   ["Scan again to read each version's own stats."] = "다시 스캔하면 버전마다 고유한 능력치를 읽습니다.",
   ["Mount at 40"] = "40레벨 탈것",
-  ["Best for my gold (%d)"] = "내 골드에 맞는 최선 (%d개)",
-  ["Best for my gold"] = "내 골드에 맞는 최선",
   ["GoldCap's pick: part of the strongest mix your gold pays for"] = "GoldCap 추천: 보유 골드로 살 수 있는 가장 강한 조합의 일부",
   ["How HERO works"] = "HERO 사용법",
-  ["A gold frame: the auction house has something better for that slot. Click the slot to see its choices."] =
-    "금색 테두리: 경매장에 그 부위에 더 좋은 장비가 있습니다. 부위를 클릭하면 선택지를 볼 수 있습니다.",
-  ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
-    "+를 누르면 장비가 업그레이드 목록에 담기고, 체크 표시를 누르면 빠집니다. 별은 GoldCap 추천입니다.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
-    "내 골드에 맞는 최선은 보유 골드로 살 수 있는 가장 강한 조합을 목록에 담고, 옆의 퍼센트 버튼으로 골드를 얼마까지 쓸지 정합니다. 아래 막대에 목록 비용과 남는 골드가 표시됩니다.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "BUY를 열어 경매장에서 목록을 구매하세요. 능력치 가중치에서 직업에 중요한 능력치를 정할 수 있습니다.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -1950,7 +1941,6 @@ GC.Locales.koKR = {
   ["Open BUY"] = "BUY 열기",
   ["Nothing on the auction house fits the gold you carry yet."] =
     "아직 경매장에 가진 골드로 살 수 있는 것이 없습니다.",
-  ["Left after"] = "구매 후 잔액",
   ["What counts for a %s"] = "%s에게 중요한 능력치",
   ["The list changes as you type"] = "입력하는 대로 목록이 바뀝니다",
   ["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."] =
@@ -1975,14 +1965,6 @@ GC.Locales.koKR = {
   ["Upgrades"] = "업그레이드",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
   ["Stat weights"] = "능력치 가중치",
-  ["Click a slot to see what you can buy for it."] = "부위를 클릭하면 살 수 있는 장비를 볼 수 있습니다.",
-  ["Still reading what you wear here. This fills in by itself."] = "이 부위의 착용 장비를 아직 읽는 중입니다. 자동으로 채워집니다.",
-  ["You wear %s"] = "착용 중: %s",
-  ["Nothing worn here"] = "착용한 장비 없음",
-  ["In your list: %d"] = "내 목록: %d개",
-  ["Still reading what you wear: the picks may change"] = "착용 장비를 아직 읽는 중: 선택이 바뀔 수 있음",
-  ["List cost"] = "목록 합계",
-  ["Short by %s"] = "%s 부족",
   ["TOOLTIPS"] = "툴팁",
   ["Disenchant value"] = "마력 추출 가치",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "아이템 툴팁의 장비 아래: 스캔 가격 기준으로 마력 추출 한 번의 평균 가치입니다.",
@@ -2264,12 +2246,7 @@ GC.Locales.koKR = {
     "클릭: 목록에 들어온 시점 기준으로 가장 새로운 줄부터 표시합니다. 다시 클릭: 원래 순서.",
   ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
     "신규는 이번 경매장 방문에서 목록의 첫 줄들 이후에 들어온 줄에 붙으며, 화면에 1분 동안 표시되면 사라집니다.",
-  ["%d%% of my gold"] = "내 골드의 %d%%",
-  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
-    "내 골드에 맞는 최선이 보유 골드 중 얼마까지 쓸 수 있는지 정합니다. 별은 그 금액에 맞는 GoldCap 추천입니다.",
   ["Nothing on the auction house fits %d%% of your gold yet."] = "아직 경매장에 보유 골드의 %d%%로 살 수 있는 것이 없습니다.",
-  ["Best for %d%% of my gold"] = "내 골드의 %d%%에 맞는 최선",
-  ["Best for %d%% of my gold (%d)"] = "내 골드의 %d%%에 맞는 최선 (%d개)",
   -- HERO weighed by Forever Leveling BiS.
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Forever Leveling BiS가 내 전문화(%s)와 레벨에 맞는 능력치 가중치를 정합니다. 전문화와 가중치는 그곳에서 바꾸세요: /bis",
@@ -2349,4 +2326,39 @@ GC.Locales.koKR = {
   ["Saved these weights as %s."] = "이 가중치를 %s(으)로 저장했습니다.",
   ["No saved weights named %s."] = "%s(이)라는 이름으로 저장한 가중치가 없습니다.",
   ["Using your weights %s."] = "저장한 가중치 %s을(를) 사용합니다.",
+  ["%d of %d slots"] = "%d/%d 슬롯",
+  ["%d upgrades for %s"] = "업그레이드 %d개, %s",
+  ["%s left of the budget"] = "예산 중 %s 남음",
+  ["%s points"] = "%s점",
+  ["Add %d to BUY list"] = "BUY 목록에 %d개 추가",
+  ["Add to BUY list puts the strongest mix your budget pays for on the list. The percent at the top sets how much of your gold it may spend."] = "BUY 목록에 추가는 예산으로 살 수 있는 가장 강한 조합을 목록에 넣습니다. 위쪽의 퍼센트로 골드 중 얼마를 쓸지 정합니다.",
+  ["Already yours: equip it, it costs nothing."] = "이미 가진 장비: 착용하세요, 비용이 들지 않습니다.",
+  ["Best set for your gold"] = "내 골드로 살 수 있는 최고 세트",
+  ["Better ones need level %d: %d levels to go."] = "더 나은 장비는 %d레벨 필요: %d레벨 남음.",
+  ["Better ones need level %d: one level to go."] = "더 나은 장비는 %d레벨 필요: 1레벨 남음.",
+  ["Costs more than your budget."] = "예산보다 비쌉니다.",
+  ["DPS"] = "DPS",
+  ["Each slot fills in as its group is weighed, a few milliseconds a frame. Keep playing: nothing freezes, and closing HERO stops it."] = "각 슬롯은 그룹이 평가되는 대로 채워지며, 프레임당 몇 밀리초만 씁니다. 계속 플레이하세요: 아무것도 멈추지 않고, HERO를 닫으면 중단됩니다.",
+  ["Every upgrade here costs more than your budget: the cheapest is %s."] = "이 슬롯의 모든 업그레이드가 예산보다 비쌉니다: 가장 싼 것은 %s입니다.",
+  ["Fits your budget, but the set spends it on stronger buys."] = "예산 안이지만, 세트가 더 강한 구매에 예산을 씁니다.",
+  ["GoldCap does not weigh trinket, shirt and tabard effects."] = "GoldCap은 장신구, 속옷, 휘장의 효과를 평가하지 않습니다.",
+  ["In the best set for your gold."] = "내 골드로 살 수 있는 최고 세트에 포함.",
+  ["In your bags:"] = "가방 안:",
+  ["On your BUY list"] = "BUY 목록에 있음",
+  ["On your BUY list, not a pick now"] = "BUY 목록에 있지만 지금은 추천 아님",
+  ["One upgrade for %s"] = "업그레이드 1개, %s",
+  ["Over budget"] = "예산 초과",
+  ["Points"] = "점수",
+  ["Score"] = "평가",
+  ["Slot"] = "슬롯",
+  ["Still weighing this slot."] = "이 슬롯은 아직 평가 중입니다.",
+  ["The strip shows what you wear in every slot. A figure under a slot: the auction house has something better for it. Hover a slot to see why it has none."] = "스트립은 각 슬롯에 착용한 장비를 보여줍니다. 슬롯 아래 숫자: 경매장에 더 나은 것이 있습니다. 슬롯에 마우스를 올리면 없는 이유를 볼 수 있습니다.",
+  ["Tick a row to put it on your Upgrades list, untick it to take it off. The star is GoldCap's pick."] = "행을 체크하면 업그레이드 목록에 넣고, 체크를 풀면 뺍니다. 별은 GoldCap 추천입니다.",
+  ["Weighing the auction house"] = "경매장 평가 중",
+  ["You wear a two-hander, so the off hand stays empty."] = "양손 무기를 착용 중이라 보조장비 슬롯은 비어 있습니다.",
+  ["You wear → best buy"] = "착용 → 최고의 구매",
+  ["Your DPS %s → %s (+%d%%)"] = "내 DPS %s → %s (+%d%%)",
+  ["Your main hand's pick is a two-hander."] = "주장비 추천이 양손 무기입니다.",
+  ["lvl %d"] = "%d레벨",
+  ["up to %s of %s"] = "%s까지 (보유 %s)",
 }

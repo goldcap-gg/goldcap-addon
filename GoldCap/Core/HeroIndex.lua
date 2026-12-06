@@ -42,6 +42,9 @@ function Index:For(gear) return self.gear == gear and self.at == gear.at end
 function Index:Done() return self.nextAt > #self.ids end
 function Index:Left() return #self.ids - self.nextAt + 1 end
 
+-- How many items the scan holds.
+function Index:Count() return #self.ids end
+
 -- How many items of `unit` are read so far.
 function Index:ItemsOf(unit) return self.unitItems[unit] or 0 end
 

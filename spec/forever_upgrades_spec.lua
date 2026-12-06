@@ -2740,9 +2740,9 @@ describe("ForeverUpgrades in the client", function()
       GetConfigInfo = function(id) return id == 7 and { treeIDs = { 1117 } } or nil end,
       GetGroupDisplayInfoByTreeID = function()
         calls = calls + 1
-        return { { groupID = 11, skillLineID = 26, orderIndex = 0, displayName = "Arms" },
-          { groupID = 12, skillLineID = 256, orderIndex = 1, displayName = "Fury" },
-          { groupID = 13, skillLineID = 257, orderIndex = 2, displayName = "Protection" } }
+        return { { groupID = 11, skillLineID = 26, orderIndex = 0, displayName = "Arms", icon = 132355 },
+          { groupID = 12, skillLineID = 256, orderIndex = 1, displayName = "Fury", icon = 132347 },
+          { groupID = 13, skillLineID = 257, orderIndex = 2, displayName = "Protection", icon = 132341 } }
       end,
       GetGroupCurrencyInfo = function(_, ids)
         local out = {}
@@ -2756,6 +2756,7 @@ describe("ForeverUpgrades in the client", function()
     local s = GC.ForeverUpgrades.Current().heroSpec
     assert.same({ "fury", "melee", "talents", "Fury" }, { s.spec, s.role, s.source, s.name })
     assert.same({ 3, 21, 0 }, s.points)
+    assert.same({ 132355, 132347, 132341 }, s.icons)
     GC.ForeverUpgrades.Current()
     assert.equal(1, calls, "read once")
     spent = { [13] = 31 }

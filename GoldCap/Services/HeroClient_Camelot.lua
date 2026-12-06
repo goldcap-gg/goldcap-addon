@@ -149,7 +149,8 @@ end
 -- (C_Traits.GetGroupDisplayInfoByTreeID), and the points spent in each (C_Traits.GetGroupCurrencyInfo,
 -- currencyInfos[1].spent). A group the currency read leaves out shows 0 in that frame, and so it
 -- does here; the 14.11 probe saw exactly that for a rogue's two empty trees. A list of
--- { line, spent, name } (Core/HeroSpec.lua's read), or nil while any step does not answer.
+-- { line, spent, name, icon } (Core/HeroSpec.lua's read; icon the tree's own, as that frame draws
+-- it), or nil while any step does not answer.
 local function readTalents()
   local ct, tr = _G.C_ClassTalents, _G.C_Traits
   if type(ct) ~= "table" or type(tr) ~= "table" then return nil end
@@ -170,7 +171,8 @@ local function readTalents()
   for _, g in ipairs(groups) do
     if type(g) == "table" and type(g.groupID) == "number" then
       out[#out + 1] = { group = g.groupID, line = g.skillLineID, spent = 0,
-        name = type(g.displayName) == "string" and not isSecret(g.displayName) and g.displayName or nil }
+        name = type(g.displayName) == "string" and not isSecret(g.displayName) and g.displayName or nil,
+        icon = type(g.icon) == "number" and not isSecret(g.icon) and g.icon or nil }
       ids[#ids + 1] = g.groupID
     end
   end
