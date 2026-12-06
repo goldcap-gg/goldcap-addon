@@ -1,7 +1,8 @@
 -- GoldCap/Services/HeroClient_Camelot.lua: HERO's side of the WoW: Forever client
 -- (GoldCap_Camelot.toc only). The reads the engine (Core/HeroEngine.lua) weighs through, what the
 -- session keeps of them, the character's context (class, level, weights, style, Forever Leveling
--- BiS), GC.ForeverUpgrades.Current's answer, and the tooltip's upgrade line. Core/ForeverUpgrades.lua
+-- BiS: its scores kept in memory under its key, and HC.FlbSpec, the spec it scores for),
+-- GC.ForeverUpgrades.Current's answer, and the tooltip's upgrade line. Core/ForeverUpgrades.lua
 -- keeps the rules and the public names, each reaching this file when called: retail never loads it.
 local _, GC = ...
 
@@ -46,12 +47,14 @@ end
 -- changes a weapon's stats and damage, never its speed, so every version and the worn piece share
 -- one read (kept per item string until 13.11, two versions of one dagger cost two).
 local keptInfo, keptStats, keptUsable, keptSpeed = {}, {}, {}, {}
--- keptFlb: Forever Leveling BiS's score of a piece (ScoreItem), per item string, hand and level,
--- once it gave one; flbApi, the table it came from. Its scores read the client's item cache, which
+-- keptFlb: Forever Leveling BiS's answer for a piece (ScoreItem), per item string, hand and level:
+-- its score, or false where it gave none (a piece it does not score); never "still loading", nor a
+-- call that errored. flbApi, the table it came from. Its scores read the client's item cache, which
 -- holds only part of a scan, so asked again on every build its "still loading" moved from one half
 -- of the lots to the other: the count of items left jumped 108, 89, 107, 87 and back (owner's
--- probe, 2026-12-01). Dropped whenever it says its spec, level, weights or worn gear changed
--- (OnChanged, hookFlb), and with another table.
+-- probe, 2026-12-01). Kept in this session's memory only, never in SavedVariables: its licence lets
+-- an addon call it, not copy its data. Kept while its key stays (flbKey below), dropped when it
+-- moves, and with another table.
 local keptFlb, flbApi = {}, nil
 -- What each kept read is filed under: a link's item string, never the whole link. A link carries the
 -- item's name and colour, and the client gives a worn piece it has dropped from its cache a link with
@@ -237,14 +240,14 @@ local function newDriver()
       local api = _G.ForeverLevelingBiS_API
       if type(api) ~= "table" or type(api.ScoreItem) ~= "function" then return nil end
       if api ~= flbApi then
-        if Prof.on and flbApi then Prof.FlbChanged(next(keptFlb) ~= nil) end
+        if Prof.on and next(keptFlb) ~= nil then Prof.FlbWiped() end
         keptFlb, flbApi = {}, api
       end
       local key = ("%s|%s|%d"):format(tostring(keptKey(s)), offHand == true and "off" or "main", playerLevel())
       local kept = keptFlb[key]
-      if kept then
+      if kept ~= nil then
         if Prof.on then Prof.Count("flbCached") end
-        return kept
+        return kept or nil
       end
       local minLevel, link = d.info(s)
       if minLevel == nil or type(link) ~= "string" then return nil, true end
@@ -258,7 +261,14 @@ local function newDriver()
         if ok and wait == true then Prof.Count("flbWait") end
       end
       if not ok then return nil end
-      if wait ~= true and type(v) == "number" and v == v and math.abs(v) ~= math.huge then keptFlb[key] = v end
+      if wait ~= true then
+        if type(v) == "number" and v == v and math.abs(v) ~= math.huge then
+          keptFlb[key] = v
+        else
+          keptFlb[key] = false
+          return nil
+        end
+      end
       return v, wait == true
     end,
   }
@@ -270,32 +280,157 @@ local function realDriver()
   return sessionDriver
 end
 
--- The engine's key for Forever Leveling BiS (its opts.flbKey): a number that moves whenever its
--- scores may, so the engine weighs by them again. It moves on its OnChanged and with another table.
-local flbEpoch, flbSeen = 0, nil
+-- Forever Leveling BiS's key ---------------------------------------------------------------------
+--
+-- What its ScoreItem answers by (its API, version 4): the spec, the weapon setup and the class it
+-- scores for (GetSpec), its weights (GetWeights, the player's profile or its own, by level), the
+-- character's level, and only where hit counts against caps (GetHit answers: level 60, not a
+-- healer) the hit the character has and the gear worn, since a piece's hit then counts on top of
+-- the hit without the piece it replaces. Read again only after its OnChanged said something may
+-- have moved: the same key keeps every score (it fires as item data loads too, and then only the
+-- pieces still loading are asked again), another one drops them all and the engine weighs again.
+-- Its weights are folded into a number and never kept: its licence does not allow copying them.
+
+-- A number made of a table's keys and values, sorted, a few levels down: it moves when they do and
+-- holds nothing of them. Plain arithmetic under 2^32.
+local function hashOf(t, h, depth)
+  h, depth = h or 7, depth or 0
+  local function mix(v)
+    local s = tostring(v)
+    for i = 1, #s do h = (h * 31 + s:byte(i)) % 4294967296 end
+    h = (h * 31 + 59) % 4294967296
+  end
+  if depth > 3 then return h end
+  local keys = {}
+  for k in pairs(t) do keys[#keys + 1] = k end
+  table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+  for _, k in ipairs(keys) do
+    mix(k)
+    local v = t[k]
+    if type(v) == "table" then h = hashOf(v, h, depth + 1) elseif type(v) ~= "function" then mix(v) end
+  end
+  return h
+end
+
+-- What the UI says of the spec it scores for (FlbSpec): its key, its setup, its name (its first spec
+-- line's label as its tooltips show it, else the key as words) and where its weights come from
+-- (GetWeights' info.source: "model", or the name of the player's profile).
+local function specOf(api, spec, setup, info)
+  local name
+  if type(api.GetSpecLines) == "function" then
+    local ok, lines = pcall(api.GetSpecLines)
+    local line = ok and type(lines) == "table" and lines[1] or nil
+    if type(line) == "table" and type(line.label) == "string" and line.label ~= "" then name = line.label end
+  end
+  return { key = spec, setup = setup, name = name or GC.ForeverUpgrades.SpecName(spec),
+    source = type(info) == "table" and info.source or nil }
+end
+
+-- The key as a string (nothing of its weights in it but their number), and the spec for the UI.
+-- nil key: it names no spec yet (before PLAYER_LOGIN). false key: its weights cannot be read now,
+-- so nothing can tell whether they moved.
+local function flbSignature(api)
+  local ok, spec, setup, class = pcall(api.GetSpec)
+  if not (ok and type(spec) == "string" and spec ~= "") then return nil, nil end
+  local okW, weights, info = pcall(api.GetWeights)
+  local about = specOf(api, spec, setup, okW and info or nil)
+  if not (okW and type(weights) == "table") then return false, about end
+  local h = hashOf(weights)
+  if type(info) == "table" and type(info.hitCaps) == "table" then h = hashOf(info.hitCaps, h) end
+  local parts = { spec, tostring(setup), tostring(class), playerLevel(), h }
+  if type(api.GetHit) == "function" then
+    local okH, hit = pcall(api.GetHit)
+    if not okH or hit ~= nil then
+      parts[#parts + 1] = okH and type(hit) == "table" and hashOf(hit) or "?"
+      -- Every slot worn, trinkets too: hit on any of them counts.
+      for slot = 1, 19 do
+        local okL, link = pcall(_G.GetInventoryItemLink, "player", slot)
+        parts[#parts + 1] = okL and type(link) == "string" and keptKey(link) or "-"
+      end
+    end
+  end
+  return table.concat(parts, "|"), about
+end
+
+-- flbEpoch: the engine's key for it (its opts.flbKey), a number that moves whenever its scores may.
+-- flbSeen: the table the key was read from; flbSig: the key as last read; flbSpec: its spec for
+-- the UI; flbDirty: its OnChanged fired since (or nothing was read yet).
+local flbEpoch, flbSeen, flbSig, flbSpec, flbDirty = 0, nil, nil, nil, true
+local flbHookedTo = nil
+
+-- The kept scores go, and the engine's key moves.
+local function flbWipe()
+  if Prof.on and next(keptFlb) ~= nil then Prof.FlbWiped() end
+  keptFlb = {}
+  flbEpoch = flbEpoch + 1
+end
+
+-- The engine's key, its signature read again first when its OnChanged fired (or it could not be
+-- joined, and then every time). Another table: a new key. A table without GetWeights cannot be
+-- told apart this way: its OnChanged drops the scores itself (hookFlb), as before version 2.
 local function flbKey()
   local api = _G.ForeverLevelingBiS_API
-  if api ~= flbSeen then flbSeen, flbEpoch = api, flbEpoch + 1 end
+  if api ~= flbSeen then
+    flbSeen, flbSig, flbSpec, flbDirty = api, nil, nil, true
+    flbWipe()
+  end
+  if not flbDirty and flbHookedTo == api then return flbEpoch end
+  if type(api) ~= "table" or type(api.GetSpec) ~= "function" then
+    flbDirty = false
+    return flbEpoch
+  end
+  if type(api.GetWeights) ~= "function" then
+    local ok, spec, setup = pcall(api.GetSpec)
+    if ok and type(spec) == "string" and spec ~= "" then
+      flbSpec, flbDirty = specOf(api, spec, setup, nil), false
+    end
+    return flbEpoch
+  end
+  local sig, about = flbSignature(api)
+  if sig == nil then return flbEpoch end            -- no spec yet: read again next time
+  flbSpec, flbDirty = about, false
+  -- Weights it could not read leave the key unknown (false): the scores go now, and again once it
+  -- can be read, since nothing tells what they were asked under.
+  if sig == false or sig ~= flbSig then
+    if sig == false or flbSig ~= nil then flbWipe() end
+    flbSig = sig
+  end
   return flbEpoch
 end
 
--- Forever Leveling BiS's OnChanged, joined once (its spec, level, weights or worn gear changed):
--- the scores kept go, the key moves, and the HERO tab weighs again through its single path
--- (GC.Hero.OnFlbChanged, the live service's Request), never inside a build, and only while it
--- weighs by it. While the tab is hidden that only marks it to weigh again.
-local flbHooked = false
+-- Forever Leveling BiS's OnChanged, joined once per table of its (its spec, level, weights, gear,
+-- item data or spec lines may have changed). With GetWeights it only marks the key to read again,
+-- at the next build or tooltip; without, the scores go at once. And the HERO tab is told through
+-- its single path (GC.Hero.OnFlbChanged, the live service), never inside a build, and only while it
+-- weighs by it: while the tab is hidden that only marks it to weigh again.
 local function hookFlb()
-  if flbHooked then return end
   local api = _G.ForeverLevelingBiS_API
+  if api == flbHookedTo then return end
   if type(api) ~= "table" or type(api.OnChanged) ~= "function" then return end
-  flbHooked = pcall(api.OnChanged, function()
-    if Prof.on then Prof.FlbChanged(next(keptFlb) ~= nil) end
-    keptFlb = {}
-    flbEpoch = flbEpoch + 1
+  local joined = pcall(api.OnChanged, function()
+    if _G.ForeverLevelingBiS_API ~= api then return end
+    if type(api.GetWeights) == "function" then
+      flbDirty = true
+      if Prof.on then Prof.FlbChanged(false) end
+    else
+      if Prof.on then Prof.FlbChanged(next(keptFlb) ~= nil) end
+      keptFlb = {}
+      flbEpoch = flbEpoch + 1
+      flbDirty = true
+    end
     local hero, scan = GC.Hero, GC.ForeverScan
     if not (hero and hero.OnFlbChanged and scan and scan.Prefs) then return end
     if GC.ForeverUpgrades.WeightSource(scan.Prefs()) == "flbis" then hero.OnFlbChanged() end
   end)
+  if joined then flbHookedTo = api end
+end
+
+-- Which spec Forever Leveling BiS scores for, for the UI: { key, setup, name, source } (specOf), or
+-- nil while it is not there or names none.
+function HC.FlbSpec()
+  hookFlb()
+  flbKey()
+  return flbSpec
 end
 
 -- How a rogue uses its main hand (StyleFor), from the weapon it wears there unless it chose.
@@ -366,6 +501,8 @@ end
 local function decorate(r, p)
   if not p.r then r.at, r.weights, r.style, r.model = p.at, p.weights, p.style, p.model end
   r.source, r.flbSpec = p.source, p.spec
+  if p.spec then flbKey() end
+  r.flbInfo = p.spec and flbSpec or nil
   return r
 end
 
@@ -379,7 +516,8 @@ end
 --
 -- r.source: "flbis" when Forever Leveling BiS weighed it (WeightSource; GoldCap's own weights
 -- then change nothing), else "goldcap", also for a build it failed (the engine's flbFailed),
--- weighed again by GoldCap's. r.flbSpec: its spec while it can weigh, whichever source is in force.
+-- weighed again by GoldCap's. r.flbSpec: its spec while it can weigh, whichever source is in force;
+-- r.flbInfo, the same as HC.FlbSpec says it ({ key, setup, name, source }).
 --
 -- The session's engine run to the end, at once: it weighs again only what moved since it last
 -- weighed (and asks again for what its last answer waits on). The HERO tab does not wait for this:
@@ -554,11 +692,17 @@ function HC.OnScan(kind)
 end
 
 -- Forever Leveling BiS's answers moved (its OnChanged, through GC.Hero.OnFlbChanged). It fires as
--- item data loads too: while the last answer waits for items, under the give-up rule.
+-- item data loads too: while the last answer waits for items, under the give-up rule. Each job for
+-- it asks again for what the last answer waits on: where its key stays, nothing else is weighed
+-- again, and the pieces it still loaded are the ones that may have moved.
 function HC.OnFlbChanged()
   changes = changes + 1
   if not live then return end
-  if last and (tonumber(last.loading) or 0) > 0 then live:Chase("flb") else live:Request("flb") end
+  if last and (tonumber(last.loading) or 0) > 0 then
+    live:Chase("flb", true)
+  else
+    live:Request("flb", { repoll = true })
+  end
 end
 
 -- The tooltip's verdict ------------------------------------------------------------------------

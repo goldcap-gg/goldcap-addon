@@ -264,6 +264,191 @@ describe("HERO's live service", function()
     assert.equal(2 * first, scored)
   end)
 
+  -- Forever Leveling BiS's public table as its README (version 4) describes it, each answer set by
+  -- the case in `flb`: GetSpec's spec, setup and class; GetWeights' weights (a new table on each
+  -- call, as there) and info; GetHit's hit (nil below 60); its first spec line's label; and per
+  -- item a score (its id less a thousand) or "still loading". calls: each function's calls.
+  describe("Forever Leveling BiS's scores, kept for the session", function()
+    local api, flb, onChanged, calls, worn
+    local function install(o)
+      flb = { spec = "arms", setup = "twohand", class = "WARRIOR", weights = { str = 2, sta = 1 }, source = "model",
+        loading = {} }
+      for k, v in pairs(o or {}) do flb[k] = v end
+      calls, onChanged = { ScoreItem = 0, GetWeights = 0, GetHit = 0 }, {}
+      api = {
+        version = 4,
+        GetSpec = function() return flb.spec, flb.setup, flb.class end,
+        GetWeights = function()
+          calls.GetWeights = calls.GetWeights + 1
+          local w = {}
+          for k, v in pairs(flb.weights) do w[k] = v end
+          return w, { source = flb.source, hitCaps = flb.hitCaps }
+        end,
+        GetHit = function() calls.GetHit = calls.GetHit + 1; return flb.hit end,
+        ScoreItem = function(link)
+          calls.ScoreItem = calls.ScoreItem + 1
+          local id = idOf(link)
+          if flb.loading[id] then return nil, true end
+          return id % 1000
+        end,
+        OnChanged = function(fn) onChanged[#onChanged + 1] = fn end,
+      }
+      if flb.label then api.GetSpecLines = function() return { { spec = flb.spec, label = flb.label } } end end
+      if flb.noWeights then api.GetWeights = nil end
+      if flb.noHit then api.GetHit = nil end
+      _G.ForeverLevelingBiS_API = api
+    end
+    local function changed() for _, fn in ipairs(onChanged) do fn() end end
+    -- The ScoreItem calls of a build after `step` and its OnChanged.
+    local function asked(step)
+      step()
+      changed()
+      local before = calls.ScoreItem
+      GC.ForeverUpgrades.Current()
+      return calls.ScoreItem - before
+    end
+    before_each(function()
+      worn = "item:1001"
+      _G.GetInventoryItemLink = function(_, slot) if slot == 1 then return worn end end
+    end)
+
+    -- Each case: what moves, the table's answers before it, and whether every score is asked again
+    -- (the key moved) or none but the piece put on (it stayed). Fifty pieces in all.
+    local HIT = function() return { { kind = "melee", hit = 2, cap = 8 } } end
+    for _, case in ipairs({
+      { "nothing it scores by: its weights in a new table, the same numbers", {}, function() end, false },
+      { "the spec", {}, function() flb.spec = "fury" end, true },
+      { "the weapon setup", {}, function() flb.setup = "dualwield" end, true },
+      { "the class", {}, function() flb.class = "PALADIN" end, true },
+      { "the level", {}, function() _G.UnitLevel = function() return 21 end end, true },
+      { "a weight", {}, function() flb.weights.str = 2.5 end, true },
+      { "a weight added", {}, function() flb.weights.agi = 1 end, true },
+      { "its hit caps", {}, function() flb.hitCaps = { { kind = "melee", cap = 8 } } end, true },
+      { "the gear worn, where hit does not count", {}, function() worn = "item:1002" end, false },
+      { "hit starting to count (level 60)", {}, function() flb.hit = HIT() end, true },
+      { "the gear worn, where hit counts", { hit = HIT() }, function() worn = "item:1002" end, true },
+      { "a trinket worn, where hit counts", { hit = HIT() }, function()
+        _G.GetInventoryItemLink = function(_, slot)
+          if slot == 1 then return worn end
+          if slot == 13 then return "item:5001" end
+        end
+      end, true },
+      { "the hit the character has (a talent)", { hit = HIT() }, function() flb.hit[1].hit = 3 end, true },
+      { "the gear worn, with a table without GetHit", { noHit = true }, function() worn = "item:1002" end, false },
+      { "nothing, with a table without GetWeights", { noWeights = true }, function() end, true },
+      { "nothing, while it cannot read its weights", {}, function() api.GetWeights = function() error("not now") end end, true },
+    }) do
+      it(("asks for every score again only when its key moves: %s"):format(case[1]), function()
+        install(case[2])
+        local first = asked(function() end)
+        assert.is_true(first >= 50, "first build: " .. first)
+        local n = asked(case[3])
+        if case[4] then
+          assert.is_true(n >= 50, "asked again: " .. n)
+        else
+          assert.is_true(n <= 1, "kept: " .. n)
+        end
+        -- And the engine weighs by what it answers now: a fresh session says the same.
+        local mine = GC.ForeverUpgrades.Current()
+        local theirs = load().ForeverUpgrades.Current()
+        assert.same(bestOf(theirs), bestOf(mine))
+      end)
+    end
+
+    it("asks again only for the pieces it still loaded, when its OnChanged moves nothing it scores by", function()
+      install({ loading = { [1040] = true, [2010] = true } })
+      HC.Open()
+      advance(0.5)
+      assert.is_true(last().loadingIds[1040])
+      assert.same({ HEAD = 1039, CHEST = 2009 }, bestOf(last()))
+      local before, weighed = calls.ScoreItem, calls.GetWeights
+      flb.loading = {}
+      changed()
+      advance(0.5)
+      assert.equal(2, calls.ScoreItem - before)              -- the two it loaded, nothing else
+      assert.equal(weighed + 1, calls.GetWeights)            -- its key read once, and the same
+      assert.same({ HEAD = 1040, CHEST = 2010 }, bestOf(last()))
+      assert.equal(0, last().loading)
+    end)
+
+    it("does nothing while HERO is hidden: its OnChanged only marks the key to read again", function()
+      install()
+      HC.Open()
+      advance(10)
+      HC.Close()
+      local before = { calls.ScoreItem, calls.GetWeights, calls.GetHit }
+      local painted, read = #renders, ms
+      for _ = 1, 5 do changed() end
+      flb.weights.str = 3                                     -- and its weights moved
+      advance(10)
+      assert.same(before, { calls.ScoreItem, calls.GetWeights, calls.GetHit })
+      assert.equal(painted, #renders)
+      assert.equal(read, ms)
+      -- Opened: the key read once, and every piece asked again for the new weights.
+      HC.Open()
+      advance(10)
+      assert.equal(before[2] + 1, calls.GetWeights)
+      assert.is_true(calls.ScoreItem - before[1] >= 50)
+    end)
+
+    it("keeps its scores in the session only: nothing of them goes to GoldCapDB", function()
+      install()
+      GC.ForeverScan.Prefs()
+      local function copy(v)
+        if type(v) ~= "table" then return v end
+        local out = {}
+        for k, x in pairs(v) do out[k] = copy(x) end
+        return out
+      end
+      local before = copy(db)
+      HC.Open()
+      advance(10)
+      changed()
+      advance(10)
+      GC.ForeverUpgrades.Current()
+      GC.ForeverUpgrades.TooltipVerdict("|Hitem:1040|h[Piece]|h")
+      assert.is_true(calls.ScoreItem > 0)
+      assert.same(before, db)
+    end)
+
+    it("keeps no table of its weights, only a number made of them", function()
+      install()
+      local handed = setmetatable({}, { __mode = "k" })
+      local get = api.GetWeights
+      api.GetWeights = function()
+        local w, info = get()
+        handed[w], handed[info] = true, true
+        return w, info
+      end
+      GC.ForeverUpgrades.Current()
+      changed()
+      GC.ForeverUpgrades.Current()
+      assert.is_true(calls.GetWeights >= 2)
+      collectgarbage()
+      collectgarbage()
+      assert.is_nil(next(handed))
+    end)
+
+    it("says which spec it scores for and where its weights come from", function()
+      install({ label = "|cffc79c6eArms|r (Two-Hand)" })
+      local r = GC.ForeverUpgrades.Current()
+      local arms = { key = "arms", setup = "twohand", name = "|cffc79c6eArms|r (Two-Hand)", source = "model" }
+      assert.same(arms, HC.FlbSpec())
+      assert.same(arms, r.flbInfo)
+      -- Its spec moves, to one without a label, under a profile of the player's.
+      flb.spec, flb.setup, flb.source, api.GetSpecLines = "beastmastery", "dualwield", "My hunter", nil
+      changed()
+      local bm = { key = "beastmastery", setup = "dualwield", name = "Beast Mastery", source = "My hunter" }
+      assert.same(bm, HC.FlbSpec())
+      -- Weighed by GoldCap's weights by choice: still said, to switch back to.
+      GC.ForeverUpgrades.SetWeightSource(GC.ForeverScan.Prefs(), "goldcap")
+      assert.same(bm, GC.ForeverUpgrades.Current().flbInfo)
+      _G.ForeverLevelingBiS_API = nil
+      assert.is_nil(HC.FlbSpec())
+      assert.is_nil(GC.ForeverUpgrades.Current().flbInfo)
+    end)
+  end)
+
   describe("the tooltip's verdict", function()
     local RING = "|cff1eff00|Hitem:3002|h[Band]|h|r"
     local worn

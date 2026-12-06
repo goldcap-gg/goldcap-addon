@@ -125,6 +125,16 @@ describe("HeroEngine", function()
     { "the character levels", { function(w) w.level = 21 end, function(w) w.level = 25 end } },
     { "the style changes", { function(_, a) a.opts.style = "backstab" end, function(_, a) a.opts.style = nil end } },
     { "the count-only path, then the window again", { function(_, a) a.skip = true end, function(_, a) a.skip = false end } },
+    -- By Forever Leveling BiS's scores with a key: a piece put on weighs its unit alone again (the
+    -- key moves where its scores depend on what is worn).
+    { "by Forever Leveling BiS, a piece is put on, then the old one again",
+      { function(w) w.worn[1] = "item:104" end, function(w) w.worn[1] = "item:901" end }, { flb = true, flbKey = 1 } },
+    { "by Forever Leveling BiS, a hand changes, and both hands follow",
+      { function(w) w.worn[16] = "item:704" end, function(w) w.worn[17] = "item:711" end,
+        function(w) w.worn[16], w.worn[17] = "item:712", nil end }, { flb = true, flbKey = 1 } },
+    { "by Forever Leveling BiS, a ring is put on, the gold goes down, its key moves",
+      { function(w) w.worn[11] = "item:504" end, function(w) w.money = 250 end,
+        function(w, a) w.scores[503], a.opts.flbKey = 40, 2 end }, { flb = true, flbKey = 1 } },
   }
   -- Budgets in work without a clock: 3 ms is 120 lots weighed a call, 1 ms 40, about four tooltip
   -- reads, so the picks, the set's choices and the other choices stop and go on between calls.
@@ -133,6 +143,7 @@ describe("HeroEngine", function()
       it(case[1] .. (budget and (" (in budgeted steps of %d ms)"):format(budget) or ""), function()
         local w = warrior()
         local a = { weights = W, skip = false, opts = {} }
+        for k, v in pairs(case[3] or {}) do a.opts[k] = v end
         local e = H.New(driverOf(w))
         e:Sync(w.gear, a.weights, a.skip, a.opts)
         settle(e)
@@ -240,6 +251,31 @@ describe("HeroEngine", function()
     assert.same(fresh(w, W, false, {}), settle(e, 3))
     assert.equal(1, read["item:104"], "the piece put on")
     assert.is_nil(read["item:902"], "the chest worn is not read again")
+  end)
+
+  -- By Forever Leveling BiS: with a key from the caller, a piece put on weighs its unit alone again;
+  -- without one, nothing says its scores stayed, and every unit is weighed again.
+  it("weighs only the unit of a piece put on by Forever Leveling BiS's scores with a key, every unit without", function()
+    for _, case in ipairs({ { "with a key", { flb = true, flbKey = 1 }, true }, { "without", { flb = true }, false } }) do
+      local w = warrior()
+      local d = driverOf(w)
+      local score, asked = d.score, nil
+      d.score = function(link, off)
+        asked = asked or {}
+        local id = tonumber(tostring(link):match("item:(%d+)"))
+        asked[id] = true
+        return score(link, off)
+      end
+      local e = H.New(d)
+      e:Sync(w.gear, W, false, case[2])
+      settle(e)
+      asked = nil
+      w.worn[1] = "item:104"
+      e:Sync(w.gear, W, false, case[2])
+      assert.same(fresh(w, W, false, case[2]), settle(e, 3), case[1])
+      assert.is_true(asked ~= nil and asked[101] == true, case[1] .. ": the head's lots")
+      assert.equal(not case[3], asked[201] == true, case[1] .. ": the chest's lots")
+    end
   end)
 
   it("takes an item that arrives alone, and only one it waits on", function()

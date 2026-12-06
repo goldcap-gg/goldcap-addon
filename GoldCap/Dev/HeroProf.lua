@@ -166,6 +166,13 @@ function P.FlbChanged(wiped)
   if minute < 240 then add(f.perMinute, minute, 1) end
 end
 
+-- The kept scores went after its OnChanged, once its key was read again and had moved (or another
+-- table of its came).
+function P.FlbWiped()
+  local f = session.flb
+  f.wipes = f.wipes + 1
+end
+
 -- The probes ------------------------------------------------------------------------------------
 
 local function call(t, name, ...)

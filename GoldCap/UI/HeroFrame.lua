@@ -1635,7 +1635,7 @@ local function trim(text) return ((text or ""):gsub("^%s+", ""):gsub("%s+$", "")
 local function rebuildSoon()
   if state.typeDue then return end
   local timer = _G.C_Timer
-  if not (timer and timer.After) then Hero.RefreshIfShown(true) return end
+  if not (timer and timer.After) then Hero.RefreshIfShown(true, "weights") return end
   state.typeDue = true
   timer.After(HD.TYPE_S, function()
     state.typeDue = nil
@@ -2433,12 +2433,12 @@ function Hero.Hide()
 end
 
 -- Something the tab weighs by moved (a weight, the style, the source, the share, a riding cost: the
--- player's own clicks, /gc weights, /gc mount): painted at once with the answer it has, the gold
--- toward a mount read again, and weighed again by the live service, which paints its answer. The
--- service weighs nothing while the tab is hidden. notLoad: kept for the callers; why: what asked,
--- for the dev build's profiler.
+-- player's own clicks, /gc weights, /gc mount): painted at once with the answer it has, and weighed
+-- again by the live service, which paints its answer. The service weighs nothing while the tab is
+-- hidden. notLoad: kept for the callers; why: what asked, for the dev build's profiler. Only a
+-- riding cost ("mount") reads the gold toward a mount again: the rest leave the bags as they were.
 function Hero.RefreshIfShown(_, why)
-  state.roadDirty = true
+  if why == "mount" then state.roadDirty = true end
   if shown() then paint() end
   local L = service()
   if L and L.Request then L.Request(why or "change") end

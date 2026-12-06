@@ -1562,7 +1562,8 @@ describe("HERO tab", function()
   -- The rail calls Hide only for another view: the GoldCap window closing with HERO up hides the
   -- tab with it (the container's OnHide), and the live service stops weighing; the window back on
   -- HERO (OnShow) opens it again, painted at once. /gc mount's new riding cost (RefreshIfShown) reads
-  -- the gold toward a mount again and paints at once, before the service's answer.
+  -- the gold toward a mount again and paints at once, before the service's answer; a weight, the
+  -- style, the source or the share repaints without walking the bags.
   it("stops the live service when the window closes under the tab, and opens it again when it is back", function()
     local c = H._view.container
     H.Show()
@@ -1572,9 +1573,14 @@ describe("HERO tab", function()
     assert.same({ "open", "close", "open" }, asked)
     assert.equal(1, builds)
     assert.equal(1, snapshots)
-    H.RefreshIfShown(true)
+    H.RefreshIfShown(true, "mount")
     assert.equal(2, snapshots)                       -- read once: the service's answer paints without a walk
-    assert.equal("change", asked[#asked])
+    assert.equal("mount", asked[#asked])
+    for _, why in ipairs({ "weights", "style", "source", "share" }) do
+      H.RefreshIfShown(true, why)
+      assert.equal(2, snapshots, why)
+      assert.equal(why, asked[#asked])
+    end
   end)
 
   -- Which items the last answer waits on, and when to stop chasing one that never answers, are the

@@ -92,11 +92,13 @@ function H.New(driver, opts)
 end
 
 -- What to weigh: Build's arguments, opts.flbKey besides (a number the caller makes of Forever
--- Leveling BiS's state: it moves when its scores may). Reads the character (level, class, gold,
--- what it wears) from the driver, and marks only what moved:
+-- Leveling BiS's state: it moves when its scores may, the gear worn included where they depend on
+-- it, its hit caps). Reads the character (level, class, gold, what it wears) from the driver, and
+-- marks only what moved:
 --   gold or the share            the set, the choices beside each pick, overGold;
---   a piece worn                 its unit (either hand: both), every unit with the DPS model or
---                                Forever Leveling BiS, whose numbers move with what is worn;
+--   a piece worn                 its unit (either hand: both), every unit with the DPS model, whose
+--                                numbers move with what is worn, and by Forever Leveling BiS without
+--                                an opts.flbKey to say whether its scores did;
 --   anything else weighed by     every unit, weighed again from the index;
 --   the scan (another table, or another `at`): read again (Advance).
 function Engine:Sync(gear, weights, skipUsable, opts)
@@ -150,7 +152,7 @@ function Engine:Sync(gear, weights, skipUsable, opts)
     for slot, sig in pairs(ctx.worn) do
       if old.worn[slot] ~= sig then
         self.bench = nil
-        if ctx.model or ctx.flb then
+        if ctx.model or (ctx.flb and ctx.flbKey == nil) then
           self:dirtyAll()
           break
         end
