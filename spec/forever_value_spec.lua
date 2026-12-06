@@ -10,6 +10,23 @@ describe("ForeverValue", function()
   end)
   after_each(function() for k, v in pairs(saved) do _G[k] = v end end)
 
+  describe("StackValue", function()
+    -- { units, vendorUnit, mv, bound } -> { vendor total, AH total after the cut or nil }
+    local CASES = {
+      { { 3, 100, 400, false }, { 300, 1140 } },
+      { { 3, 100, 400, true }, { 300, nil } },   -- bound: a vendor only
+      { { 2, nil, 101, false }, { 0, 190 } },    -- no merchant buys it
+      { { 2, 0, 0, false }, { 0, nil } },        -- no price anywhere
+      { { 1, 5, nil, false }, { 5, nil } },
+    }
+    for i, c in ipairs(CASES) do
+      it(("prices a stack, case %d"):format(i), function()
+        local vendor, ah = GC.ForeverValue.StackValue(c[1][1], c[1][2], c[1][3], c[1][4])
+        assert.same(c[2], { vendor, ah })
+      end)
+    end
+  end)
+
   describe("Verdict", function()
     local V
     before_each(function() V = GC.ForeverValue.Verdict end)

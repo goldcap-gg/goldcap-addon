@@ -9,7 +9,7 @@ local _, GC = ...
 -- Saved shape "loot v1" -- GoldCapDB.foreverLoot:
 --   { v = 1, id = "<16 hex, random per install>", gen = <n>, region = <GetCurrentRegion id>,
 --     build = "<client build>", since = <epoch>, n = <row count>, rows = { ["<key>"] = "<value>" },
---     prev = { gen, since, to, n, rows } | nil }            -- the generation before, kept one rotation
+--     prev = { gen, since, to, n, rows, region, build } | nil } -- the generation before, kept one rotation
 --   key   = "c:<npcID>:<uiMapID>"            creature looted by hand
 --         | "s:<npcID>:<uiMapID>:<spellID>"  creature looted through the player's own spell
 --         | "o:<objectID>:<uiMapID>"         game object (herb, vein, chest)
@@ -72,8 +72,12 @@ function GC.ForeverLoot.EncodeRow(r)
     r.maxLevel and tostring(r.maxLevel) or "", r.skipped, table.concat(parts, " "))
 end
 
+-- `prev` keeps the generation's own region and build: Ensure rotates before it stamps the new
+-- ones, so the Companion labels each generation it uploads with the client that recorded it, and
+-- two patches' drops never mix.
 function GC.ForeverLoot.Rotate(store, now)
-  store.prev = { gen = store.gen, since = store.since, to = now, n = store.n, rows = store.rows }
+  store.prev = { gen = store.gen, since = store.since, to = now, n = store.n, rows = store.rows,
+    region = store.region, build = store.build }
   store.gen = (store.gen or 0) + 1
   store.since, store.n, store.rows = now, 0, {}
 end
@@ -219,22 +223,46 @@ end
 
 local SLOT_KIND = { [1] = "item", [2] = "money" } -- Enum.LootSlotType: Item 1, Money 2, Currency 3
 
-local function readWindow()
+-- A value the client may hand as a secret in a restricted moment (Midnight's rules hold on
+-- WoW: Forever): nil instead, so nothing compares, sums or indexes it.
+local function plain(v)
+  local secret = _G.issecretvalue
+  if v == nil or type(secret) ~= "function" then return v end
+  local ok, yes = pcall(secret, v)
+  if ok and not yes then return v end
+  return nil
+end
+
+-- The open loot window, slot by slot: { fishing, slots = { { kind = "item"|"money", slot, sources,
+-- itemID, link, quest, texture, quantity, quality, locked } | { kind = "money", slot, sources,
+-- copper } } }. The recorder below reads kind, itemID, quest and sources; the farm session
+-- (Services/FarmClient_Camelot.lua) reads the rest, to credit what the player takes. Blizzard's own
+-- loot window (Blizzard_UIPanels_Game/Mainline/LootFrame.lua on the forever branch) reads the same
+-- calls: GetNumLootItems, GetLootSlotType, GetLootSlotLink and GetLootSlotInfo's texture, name,
+-- quantity, currencyID, quality, locked, isQuestItem. GetLootSourceInfo is in none of Blizzard's
+-- code; the recorder's coin in the owner's save (5,367 copper over 263 opens) is what shows it works.
+function GC.ForeverLoot.ReadWindow()
   local w = { slots = {} }
   local okF, fishing = pcall(_G.IsFishingLoot)
   w.fishing = okF and fishing == true
   local okN, n = pcall(_G.GetNumLootItems)
-  n = okN and tonumber(n) or 0
+  n = okN and tonumber(plain(n)) or 0
   for slot = 1, n do
     local okT, slotType = pcall(_G.GetLootSlotType, slot)
-    local kind = okT and SLOT_KIND[slotType] or nil
+    local kind = okT and SLOT_KIND[plain(slotType)] or nil
     if kind then
-      local entry = { kind = kind, sources = {} }
+      local entry = { kind = kind, slot = slot, sources = {} }
       if kind == "item" then
         local okL, link = pcall(_G.GetLootSlotLink, slot)
-        entry.itemID = okL and type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
-        local okI, _, _, _, _, _, _, isQuest = pcall(_G.GetLootSlotInfo, slot)
+        link = okL and plain(link) or nil
+        entry.link = type(link) == "string" and link or nil
+        entry.itemID = entry.link and tonumber(entry.link:match("item:(%d+)")) or nil
+        local okI, texture, _, quantity, _, quality, locked, isQuest = pcall(_G.GetLootSlotInfo, slot)
         entry.quest = okI and isQuest == true
+        if okI then
+          entry.texture, entry.quantity = plain(texture), tonumber(plain(quantity))
+          entry.quality, entry.locked = tonumber(plain(quality)), plain(locked) == true
+        end
       end
       -- guid, quantity, guid, quantity, ... -- for a coin slot the quantity is its copper (to be
       -- confirmed in the beta: /gc forever prints a recorded row).
@@ -242,11 +270,17 @@ local function readWindow()
       if src[1] then
         for i = 2, #src, 2 do entry.sources[#entry.sources + 1] = { src[i], src[i + 1] } end
       end
+      if kind == "money" then
+        local copper = 0
+        for _, s in ipairs(entry.sources) do copper = copper + (tonumber(plain(s[2])) or 0) end
+        entry.copper = math.floor(copper)
+      end
       w.slots[#w.slots + 1] = entry
     end
   end
   return w
 end
+local readWindow = GC.ForeverLoot.ReadWindow
 
 -- UNIT_SPELLCAST_SUCCEEDED (player): skinning, pick pocket, herb gathering, opening a chest --
 -- the loot window that follows within SPELL_WINDOW is that spell's. Kept, not consumed: the same
