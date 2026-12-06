@@ -1117,6 +1117,7 @@ GC.Locales.enUS = {
   ["far under the market, resale speed unknown. Click Buy to purchase"] =
     "far under the market, resale speed unknown. Click Buy to purchase",
   ["No deals in your last scan."] = "No deals in your last scan.",
+  ["Full scan of the auction house…"] = "Full scan of the auction house…",
   ["Deals appear as soon as the scan finds them."] = "Deals appear as soon as the scan finds them.",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =
     "GoldCap looks for items listed cheaper than they are worth. SCAN looks again.",

@@ -1121,6 +1121,7 @@ GC.Locales.esMX = {
     "muy por debajo del mercado, velocidad de reventa desconocida. Pulsa Comprar para comprar",
   ["No deals in your last scan."] =
     "Sin ofertas en tu último escaneo.",
+  ["Full scan of the auction house…"] = "Escaneo completo de la casa de subastas…",
   ["Deals appear as soon as the scan finds them."] =
     "Las ofertas aparecen en cuanto el escaneo las encuentre.",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =

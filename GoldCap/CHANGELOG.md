@@ -1,5 +1,10 @@
 # GoldCap
 
+## 0.49.0 (unreleased)
+
+- DEALS in WoW: Forever: while a scan runs and nothing is on the board yet, it says a full scan is
+  under way, with a turning loading ring, so you can tell the scan is working.
+
 ## 0.48.0 (2026-12-06)
 
 - GoldCap is up to date for patch 12.1.7, so it loads without ticking "Load out of date AddOns".

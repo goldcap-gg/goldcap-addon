@@ -1116,6 +1116,7 @@ GC.Locales.frFR = {
     "bien sous le marché, vitesse de revente inconnue. Clique sur Acheter pour acheter",
   ["No deals in your last scan."] =
     "Aucune affaire dans votre dernier scan.",
+  ["Full scan of the auction house…"] = "Scan complet de l'hôtel des ventes…",
   ["Deals appear as soon as the scan finds them."] =
     "Les bonnes affaires s'affichent dès que le scan les trouve.",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =
