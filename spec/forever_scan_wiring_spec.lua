@@ -343,53 +343,40 @@ describe("WoW: Forever scan wiring", function()
   end)
 
   -- Final review re-review (2026-09-27): PrintCount and RefreshIfShown each ran their own
-  -- Core/ForeverUpgrades.lua Build synchronously on the scan-completion frame, and twice over
-  -- when the upgrades window happened to be open. _QueueUpgradesUpdate replaces both call sites.
+  -- Core/ForeverUpgrades.lua Build synchronously on the scan-completion frame; one deferred Build
+  -- replaced both, and still read every lot after each scan, the tab up or not. HERO v2: the scan is
+  -- handed to HERO's live service (Services/HeroClient_Camelot.lua's OnScan), which weighs it only
+  -- while the tab is up and says the count after (spec/hero_client_spec.lua); here, only the hand-off.
   describe("_QueueUpgradesUpdate", function()
-    it("does nothing without Core/ForeverUpgrades.lua loaded", function()
+    it("does nothing without HERO's live service loaded (retail, or a spec without it)", function()
       load(16001)
       GC.ForeverScan._QueueUpgradesUpdate()
       assert.equal(0, #timers)
+      assert.same({}, printed)
     end)
 
-    it("defers a single Build off this frame, skipping the tooltip pass while the HERO tab is not up", function()
+    it("hands a saved scan to the live service, and builds nothing itself", function()
       load(16001)
-      local buildCalls, skipSeen = 0, nil
+      local kinds, built = {}, 0
       GC.ForeverUpgrades = {
-        Current = function(skipUsable) buildCalls = buildCalls + 1; skipSeen = skipUsable; return { slots = {} } end,
-        PrintCount = function() end,
+        Current = function() built = built + 1; return { slots = {} } end,
+        PrintCount = function() built = built + 1 end,
       }
-      local rendered = 0
-      GC.Hero = { IsShown = function() return false end, Render = function() rendered = rendered + 1 end }
+      GC.HeroClient = { OnScan = function(kind) kinds[#kinds + 1] = kind end }
       GC.ForeverScan._QueueUpgradesUpdate()
-      assert.equal(1, #timers)
-      assert.equal(0, timers[1].s)
-      assert.equal(0, buildCalls)              -- nothing runs before the timer fires
-      timers[1].fn()
-      assert.equal(1, buildCalls)
-      assert.is_true(skipSeen)                 -- the tooltip pass is skipped: the tab is not up
-      assert.equal(0, rendered)                -- and there is nothing to render
+      assert.same({ "scan" }, kinds)
+      assert.equal(0, #timers)                 -- the service keeps its own timing
+      assert.equal(0, built)                   -- no build, no chat count here
     end)
 
-    it("builds once and hands that same result to both the chat count and the HERO tab's render", function()
+    it("hands the late links' pass to the live service as its own kind", function()
       load(16001)
-      local buildCalls, skipSeen, sharedR = 0, nil, nil
-      GC.ForeverUpgrades = {
-        Current = function(skipUsable)
-          buildCalls, skipSeen = buildCalls + 1, skipUsable
-          sharedR = { slots = {} }
-          return sharedR
-        end,
-      }
-      local printedR, renderedR
-      GC.ForeverUpgrades.PrintCount = function(r) printedR = r end
-      GC.Hero = { IsShown = function() return true end, Render = function(r) renderedR = r end }
-      GC.ForeverScan._QueueUpgradesUpdate()
-      timers[1].fn()
-      assert.equal(1, buildCalls)               -- one Build, not one per consumer
-      assert.is_false(skipSeen)                  -- the tab is up: the tooltip pass still runs
-      assert.equal(sharedR, printedR)
-      assert.equal(sharedR, renderedR)
+      local kinds = {}
+      GC.HeroClient = { OnScan = function(kind) kinds[#kinds + 1] = kind end }
+      GC.ForeverScan._QueueUpgradesUpdate("late")
+      assert.same({ "late" }, kinds)
+      local scan = read("GoldCap/Core/ForeverScan.lua")
+      assert.truthy(scan:find('GC.ForeverScan._QueueUpgradesUpdate("late")', 1, true))
     end)
   end)
 

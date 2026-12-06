@@ -318,10 +318,16 @@ local function sessionEngine()
   return engine
 end
 
+-- Where Forever Leveling BiS last scored no piece at all (the engine's flbFailed): its key, the
+-- scan and the level. Until one of them moves, HERO weighs by GoldCap's weights at once instead of
+-- weighing every piece twice on each change of gold or gear.
+local flbFailedAt = nil
+
 -- What HERO weighs now, as Current answers it: p.r, a finished answer (no scan, no stats call),
 -- or the engine's arguments (p.gear, p.weights, p.skip, p.opts) with what the answer carries
 -- besides (p.at, p.weights, p.style, p.model, p.source, p.spec). p.flb: weighed by Forever
--- Leveling BiS; noFlb: by GoldCap's weights whatever is chosen, after Forever Leveling BiS failed.
+-- Leveling BiS (p.flbAt, where); noFlb: by GoldCap's weights whatever is chosen, after Forever
+-- Leveling BiS failed.
 local function plan(skipUsable, noFlb)
   hookFlb()
   local U = GC.ForeverUpgrades
@@ -332,11 +338,16 @@ local function plan(skipUsable, noFlb)
   if noFlb then source = "goldcap" end
   local p = { source = source, spec = spec, skip = skipUsable }
   if source == "flbis" and gear and driver then
-    -- GoldCap's defaults name the stats each choice lists, never the player's own weights.
-    p.weights, p.style = U.WeightsFor(nil, class), wornStyle(driver, prefs, class)
-    p.opts = { style = p.style, share = U.Share(prefs), flb = true, flbKey = flbKey() }
-    p.gear, p.at, p.flb = gear, fold.at, true
-    return p
+    local at = table.concat({ flbKey(), tostring(gear), tostring(gear.at), playerLevel() }, "|")
+    if at == flbFailedAt then
+      source, p.source = "goldcap", "goldcap"
+    else
+      -- GoldCap's defaults name the stats each choice lists, never the player's own weights.
+      p.weights, p.style = U.WeightsFor(nil, class), wornStyle(driver, prefs, class)
+      p.opts = { style = p.style, share = U.Share(prefs), flb = true, flbKey = flbKey() }
+      p.gear, p.at, p.flb, p.flbAt = gear, fold.at, true, at
+      return p
+    end
   end
   local model = driver and source ~= "flbis" and U.ModelFor(driver, class, not skipUsable) or nil
   if not gear then
@@ -385,10 +396,13 @@ function HC.Current(skipUsable)
   end
   local r = p.r or weigh()
   if p.flb and r.flbFailed then
+    flbFailedAt = p.flbAt
     p = plan(skipUsable, true)
     r = p.r or weigh()
   end
   decorate(r, p)
+  -- The engine's answer is the live service's too: not its marks of a job under way.
+  r.working, r.polling, r.partial = nil, nil, nil
   if Prof.on then Prof.BuildEnd(r) end
   return r
 end
@@ -408,17 +422,182 @@ end
 -- The character's class file (UnitClass's second answer), or nil.
 HC.ClassFile = classFile
 
--- GC.ForeverUpgrades.TooltipVerdict on the client's own reads and the character's own weights:
--- the item's kind first, and only for gear the weights, the style and the model. By Forever
--- Leveling BiS when HERO weighs by it, and by GoldCap's weights when it failed the piece.
-function HC.TooltipVerdict(link)
-  if not enabled() or not statsCall() then return nil end
-  local d = realDriver()
-  local itemID = itemIdOf(link)
-  if not itemID then return nil end
+-- The live service ----------------------------------------------------------------------------
+--
+-- What the HERO tab (UI/HeroFrame.lua) weighs through, on the session's engine, a few milliseconds
+-- a frame (Core/HeroSchedule.lua): Open() hands back what is known now and starts the work,
+-- Close() stops it, Request(why) says something moved (gold, gear, a weight, the style, the
+-- source, a riding cost), OnItemInfo(itemID) an item's information arrived, OnScan(kind) a scan
+-- was saved ("late": its late links), OnFlbChanged() Forever Leveling BiS's answers moved. Each
+-- answer goes to GC.Hero.Render as it comes, r.working while the engine weighs or is about to and
+-- r.polling while it will ask the client again in a moment. While the tab is hidden nothing is
+-- weighed: a change only marks it, and the next Open weighs at once. And r.partial while a job
+-- runs: the answer is mid-way, its set may still be the last answer's.
+
+-- Bumped by every change HERO is told of (HC.Request, Forever Leveling BiS): the tooltip's kept
+-- verdicts are of an older one past it.
+local changes = 0
+
+local live = nil   -- the session's schedule, made on the first Open
+local shown = false
+local job = nil    -- the plan the schedule's job weighs (plan above)
+local last = nil   -- the last answer handed out
+
+-- BAG_UPDATE_DELAYED while the tab is up: its gold toward a mount counts the bags.
+local events = nil
+if type(CreateFrame) == "function" then
+  events = CreateFrame("Frame")
+  events:SetScript("OnEvent", function(_, event)
+    if event == "BAG_UPDATE_DELAYED" and shown and GC.Hero and GC.Hero.OnBags then GC.Hero.OnBags() end
+  end)
+  HC._events = events
+end
+
+-- The job's answer as it stands: the engine's with what its plan says besides, or the plan's own
+-- finished answer; nil before the first job.
+local function answer()
+  if not job then return nil end
+  if job.r then return decorate(job.r, job) end
+  return decorate(sessionEngine():Result(), job)
+end
+
+local function stamped(r)
+  if not r then return nil end
+  r.working = live ~= nil and live:Busy() or nil
+  r.polling = live ~= nil and live:Polling() or nil
+  r.partial = live ~= nil and live:Running() or nil
+  last = r
+  return r
+end
+
+-- The schedule's host: the client's timer and clocks, and the job on the session's engine.
+local function host()
+  return {
+    after = function(seconds, fn) _G.C_Timer.After(seconds, fn) end,
+    clock = type(_G.debugprofilestop) == "function" and _G.debugprofilestop or nil,
+    now = type(_G.GetTime) == "function" and _G.GetTime or nil,
+    start = function(_, repoll)
+      job = plan(false)
+      if job.r then return end
+      local e = sessionEngine()
+      e:Sync(job.gear, job.weights, job.skip, job.opts)
+      if repoll then e:Repoll() end
+    end,
+    step = function(budgetMs)
+      if job.r then return true end
+      local e = sessionEngine()
+      if not e:Advance(budgetMs) then return false end
+      -- Forever Leveling BiS scored no piece: the same job goes on by GoldCap's weights, and only
+      -- that answer is shown as its end.
+      if job.flb and e:Result().flbFailed then
+        flbFailedAt = job.flbAt
+        job = plan(false, true)
+        if job.r then return true end
+        e:Sync(job.gear, job.weights, job.skip, job.opts)
+        return false
+      end
+      return true
+    end,
+    result = function() return answer() or { slots = {}, loading = 0 } end,
+    render = function(r)
+      local hero = GC.Hero
+      if hero and hero.Render then hero.Render(stamped(r), time()) end
+    end,
+    -- After a scan the tab was up for, the chat line with the count, as it was said before.
+    finish = function(r, whys)
+      if whys.scan or whys.late then GC.ForeverUpgrades.PrintCount(r, GC.ForeverScan._said) end
+    end,
+    unsure = function() return sessionEngine():Unsure() end,
+  }
+end
+
+-- The tab came up: what is known now (the first frame's work done), the rest on its way.
+function HC.Open()
+  if not enabled() then return nil end
+  local timer = _G.C_Timer
+  if not (GC.HeroSchedule and type(timer) == "table" and type(timer.After) == "function") then
+    return HC.Current()
+  end
+  shown = true
+  if events then pcall(events.RegisterEvent, events, "BAG_UPDATE_DELAYED") end
+  live = live or GC.HeroSchedule.New(host())
+  live:Show()
+  return stamped(answer())
+end
+
+function HC.Close()
+  shown = false
+  if events then pcall(events.UnregisterEvent, events, "BAG_UPDATE_DELAYED") end
+  if live then live:Hide() end
+end
+
+-- What the tab shows now, as last weighed.
+function HC.Result() return stamped(answer()) end
+
+-- Something HERO weighs by moved. Hidden: marked, nothing weighed.
+function HC.Request(why)
+  changes = changes + 1
+  if live then live:Request(why or "change") end
+end
+
+-- GET_ITEM_INFO_RECEIVED: the engine marks the item, and only an item the last answer waits on
+-- asks for a job, under the give-up rule.
+function HC.OnItemInfo(itemID)
+  if engine and engine:OnItemInfo(itemID) and live then live:Chase("iteminfo") end
+end
+
+-- A scan was saved, or its late links read: the tab weighs it while it is up, and says the count
+-- in chat after; hidden, it is only marked (no build, no chat line). Its items are new to read, so
+-- the give-up rule starts over.
+function HC.OnScan(kind)
+  if live then live:Request(kind == "late" and "late" or "scan", { fresh = true }) end
+end
+
+-- Forever Leveling BiS's answers moved (its OnChanged, through GC.Hero.OnFlbChanged). It fires as
+-- item data loads too: while the last answer waits for items, under the give-up rule.
+function HC.OnFlbChanged()
+  changes = changes + 1
+  if not live then return end
+  if last and (tonumber(last.loading) or 0) > 0 then live:Chase("flb") else live:Request("flb") end
+end
+
+-- The tooltip's verdict ------------------------------------------------------------------------
+--
+-- An item's tooltip is drawn again every 0.2 s while the cursor rests on a bag slot
+-- (UI/Tooltip.lua), and each verdict weighs the piece against what is worn. A verdict is kept
+-- VERDICT_S (the DPS model reads the character's buffed attack power and crit), only when every
+-- read it made had answered, and only while nothing it weighs by moved: the level, Forever Leveling
+-- BiS's key, and the changes HERO is told of (gold, gear, weights, style, source). Without
+-- GetTime nothing is kept.
+local VERDICT_S, VERDICT_CAP = 1.5, 500
+local NOTHING = {}
+local verdicts, verdictsAt, verdictsN = {}, nil, 0
+
+-- The session's driver as one verdict reads it, and whether every read answered.
+local function watched(d)
+  local missed = false
+  local w = setmetatable({}, { __index = d })
+  w.info = function(s)
+    local minLevel, link = d.info(s)
+    if minLevel == nil then missed = true end
+    return minLevel, link
+  end
+  w.stats = function(s)
+    local t = d.stats(s)
+    if t == nil then missed = true end
+    return t
+  end
+  w.score = function(s, offHand)
+    local v, wait = d.score(s, offHand)
+    if wait then missed = true end
+    return v, wait
+  end
+  return w, function() return not missed end
+end
+
+-- By Forever Leveling BiS when HERO weighs by it, and by GoldCap's weights when it failed the piece.
+local function verdict(link, d)
   local U = GC.ForeverUpgrades
-  local equipLoc = d.instant(itemID)
-  if not (U.GROUP_OF[equipLoc] or U.SECOND_OF[equipLoc]) then return nil end
   local class, prefs = classFile(), GC.ForeverScan.Prefs()
   local style = wornStyle(d, prefs, class)
   if U.WeightSource(prefs) == "flbis" then
@@ -427,4 +606,36 @@ function HC.TooltipVerdict(link)
   end
   local model = U.ModelFor(d, class, false)
   return (U.TooltipVerdict(link, d, U.WeightsFor(prefs, class, model), { style = style, model = model }))
+end
+
+-- GC.ForeverUpgrades.TooltipVerdict on the client's own reads and the character's own weights:
+-- the item's kind first, and only for gear the weights, the style and the model.
+function HC.TooltipVerdict(link)
+  if not enabled() or not statsCall() then return nil end
+  local d = realDriver()
+  local itemID = itemIdOf(link)
+  if not itemID then return nil end
+  local U = GC.ForeverUpgrades
+  local equipLoc = d.instant(itemID)
+  if not (U.GROUP_OF[equipLoc] or U.SECOND_OF[equipLoc]) then return nil end
+  hookFlb()
+  local getTime = _G.GetTime
+  if type(getTime) ~= "function" then return verdict(link, d) end
+  local now = getTime()
+  local epoch = table.concat({ changes, flbKey(), playerLevel() }, ":")
+  if epoch ~= verdictsAt then verdicts, verdictsAt, verdictsN = {}, epoch, 0 end
+  local key = keptKey(link)
+  local kept = verdicts[key]
+  if kept and now >= kept.at and now - kept.at < VERDICT_S then
+    if kept.lines == NOTHING then return nil end
+    return kept.lines
+  end
+  local w, sure = watched(d)
+  local lines = verdict(link, w)
+  if sure() then
+    if verdictsN >= VERDICT_CAP then verdicts, verdictsN = {}, 0 end
+    if not verdicts[key] then verdictsN = verdictsN + 1 end
+    verdicts[key] = { at = now, lines = lines or NOTHING }
+  end
+  return lines
 end

@@ -4,14 +4,16 @@ local W = require("spec.support.wow_frames")
 -- UI/HeroFrame.lua: WoW: Forever's HERO tab as the character sheet the owner approved (board "6. v2",
 -- 2026-11-13). The real Theme and kit, the real BUY lists (Core/AppRuns.lua), the real weights and
 -- the words of Core/ForeverUpgrades.lua and the real /gc mount lines (Core/ForeverRoad.lua); what the
--- tab is handed is a seam: GC.ForeverUpgrades.Current answers `result`, GC.ForeverRoad.Snapshot
--- `road`, GetInventoryItemLink `wornLinks`, GC.Buy.BoughtOn `boughtOn[code]`. The window around it
+-- tab is handed is a seam: the live service (GC.HeroClient) answers `result` on Open and paints it at
+-- once on each Request while the tab is up (its own timing is spec/hero_schedule_spec.lua's and
+-- spec/hero_client_spec.lua's), GC.ForeverRoad.Snapshot `road`, GetInventoryItemLink `wornLinks`,
+-- GC.Buy.BoughtOn `boughtOn[code]`. The window around it
 -- (GC.Sniper) and the BUY tab (GC.Buy) are doubles that remember what they were asked. The widgets are spec/support/wow_frames.lua's,
 -- read through W.state.
 describe("HERO tab", function()
   local GC, H, restore, saved, timers, delays, prefs, result, road, builds, views, toggled, windowShown
   local selected, tipLink, tipShown, tipOwner, tipText, modified, clicked, chat, host, snapshots, wornLinks
-  local units, noModel, modelAnswer, boughtOn
+  local units, noModel, modelAnswer, boughtOn, asked
   local KEYS = { "UIParent", "C_Item", "C_Timer", "GameTooltip", "HandleModifiedItemClick", "UnitClass", "UnitLevel",
     "GetMoney", "RAID_CLASS_COLORS", "GetClassAtlas", "C_Texture", "C_PaperDollInfo", "GetInventorySlotInfo",
     "GetCoinTextureString", "ChatFrame_OpenChat", "InCombatLockdown", "ITEM_MOD_STRENGTH_SHORT",
@@ -32,24 +34,6 @@ describe("HERO tab", function()
     local fns = timers
     timers, delays = {}, {}
     for _, fn in ipairs(fns) do fn() end
-  end
-  -- How many timers wait `s` seconds: the tab's own once-a-second rebuild runs beside the others.
-  local function due(s)
-    local n = 0
-    for _, d in ipairs(delays) do if d == s then n = n + 1 end end
-    return n
-  end
-  -- Runs only the timers that wait `s` seconds; the others stay on their way.
-  local function runDue(s)
-    local fns, ds = timers, delays
-    timers, delays = {}, {}
-    for i, fn in ipairs(fns) do
-      if ds[i] == s then
-        fn()
-      else
-        timers[#timers + 1], delays[#delays + 1] = fn, ds[i]
-      end
-    end
   end
   -- What a player types into a box: the text, then the client's OnTextChanged with userInput true.
   local function typeInto(box, text)
@@ -228,7 +212,23 @@ describe("HERO tab", function()
     H = GC.Hero
     result = aResult()
     road = { money = 5973, bags = 4620, gain = 3112, gainItems = 12, cost = 20000, level = 17, progress = 17.5 }
-    GC.ForeverUpgrades.Current = function() builds = builds + 1; return result end
+    -- The live service: what the tab asked of it, in order (`asked`), and a build counted for its
+    -- Open and for each Request it paints.
+    asked = {}
+    GC.HeroClient = {
+      Open = function() builds = builds + 1; asked[#asked + 1] = "open"; return result end,
+      Close = function() asked[#asked + 1] = "close" end,
+      Result = function() return result end,
+      Request = function(why)
+        asked[#asked + 1] = why
+        if H.IsShown() then
+          builds = builds + 1
+          H.Render(result, NOW)
+        end
+      end,
+      OnItemInfo = function(id) asked[#asked + 1] = "iteminfo " .. tostring(id) end,
+      OnFlbChanged = function() asked[#asked + 1] = "flb" end,
+    }
     GC.ForeverRoad.Snapshot = function() snapshots = snapshots + 1; return road end
     host = CreateFrame("Frame")
     host.heroTab = CreateFrame("Button", nil, host)                -- the rail's HERO tab (UI/SniperFrame.lua)
@@ -763,28 +763,16 @@ describe("HERO tab", function()
     assert.is_false(shown(p.flb))
   end)
 
-  -- Its OnChanged fires as item data loads too: while the tab waits for items, those repaints count
-  -- toward the storm cap as an arrival does, so an item that never loads stops them.
-  it("repaints on Forever Leveling BiS's changes, under the storm cap while items load", function()
+  -- Its OnChanged fires as item data loads too. The tab passes it to the live service, shown or not,
+  -- which weighs again, under its give-up rule while items load (spec/hero_client_spec.lua): the
+  -- tab keeps no timer or cap of its own.
+  it("hands Forever Leveling BiS's changes to the live service, with no timer or cap of its own", function()
     result = { slots = {}, loading = 1, loadingIds = { [42] = true }, source = "flbis", flbSpec = "fury" }
+    H.OnFlbChanged()                                            -- never opened: passed on all the same
     H.Show()
-    H.OnFlbChanged()
-    assert.equal(1, due(GC.Hero.C.REPAINT_S))
-    for _ = 1, GC.Hero.C.STALE_LIMIT do
-      runDue(GC.Hero.C.REPAINT_S)
-      H.OnFlbChanged()
-    end
-    runDue(GC.Hero.C.REPAINT_S)
-    builds = 0
-    H.OnFlbChanged()
-    assert.equal(0, due(GC.Hero.C.REPAINT_S))
-    -- Nothing loading: a change of spec or weights repaints a moment later, as gold or gear does.
-    result.loading, result.loadingIds = 0, {}
-    H.Show()
-    H.OnFlbChanged()
-    assert.equal(1, due(GC.Hero.C.REPAINT_S))
-    runDue(GC.Hero.C.REPAINT_S)
-    assert.equal(2, builds)                                     -- the Show's and the repaint's
+    for _ = 1, 8 do H.OnFlbChanged() end
+    assert.same({ "flb", "open", "flb", "flb", "flb", "flb", "flb", "flb", "flb", "flb" }, asked)
+    assert.equal(0, #timers)
   end)
 
   it("offers both sources in the game's own radio menu, the one in force ticked", function()
@@ -1297,15 +1285,17 @@ describe("HERO tab", function()
   -- In game, 13.11: five groups without choices right after a reload, the worn pieces' stats not
   -- read yet, and the panel saying nothing beat them.
   it("says a slot still waits for what is worn there, and that the picks may change", function()
-    result.waiting, result.loading = { HEAD = true, FINGER2 = true }, 2
+    result.waiting, result.loading, result.working, result.partial = { HEAD = true, FINGER2 = true }, 2, true, true
     H.Show()
-    -- First the tab settles: how many items are left, and not the wait as well.
+    -- While the live service still reads items: how many are left, and not the wait as well.
+    press(slotAt(1))
     assert.equal("Reading the auction house's items: 2 left.", textOf(sp().message))
     assert.is_false(shown(bar().sub))
-    runDue(GC.Hero.C.HOLD_S)                                            -- the client never answered
+    -- It gave up on them (the client never answered): the wait, slot by slot.
+    result.working, result.partial = nil, nil
+    H.Render(result, NOW)
     assert.equal("Items still loading: 2. Open this again in a moment.", textOf(top().note))
     assert.equal("Still reading what you wear: the picks may change", textOf(bar().sub))
-    press(slotAt(1))
     assert.equal("HEAD", textOf(sp().title))
     assert.equal("Still reading what you wear here. This fills in by itself.", textOf(sp().message))
     press(slotAt(12))
@@ -1324,145 +1314,107 @@ describe("HERO tab", function()
     assert.equal("+6 Agility, -4 Stamina", textOf(bar().sub))
   end)
 
-  -- In game, 14.11: after a reload the tab opened at "Items still loading: 67", then 13, then 0,
-  -- and every partial build moved the gold frames and stars between slots and "Best for my gold"
-  -- from (1) to (3). It waits now, the picks held back, and shows them once.
-  it("holds GoldCap's picks back while the game still loads items, and shows them once it has", function()
+  -- In game, 14.11: after a reload the tab opened at "Items still loading: 67", then 13, then 0, and
+  -- every partial build moved the gold frames and stars between slots; the tab then held every pick
+  -- back until the end. Now the live service weighs a group at a time and hands each answer over:
+  -- a group's choices show as it is weighed, a slot not weighed yet says the items are being read,
+  -- and "Best for my gold" waits while the set may still be the last answer's.
+  it("shows each group's choices as the live service weighs it, and how many items are left", function()
     local gold = GC.Theme.color.gold
-    local function calm(left)
-      for _, inv in ipairs(DOLL_ORDER) do
-        local b = slotAt(inv)
-        assert.are_not.same(rgb(gold), colourOf(b.frameRing), inv)
-        assert.is_false(shown(b.star), inv)
-        assert.is_false(shown(b.badge), inv)
-      end
-      assert.equal(100000 + 85, W.state(slotAt(5).icon.icon).file)     -- what is worn
-      assert.equal("Best for my gold", textOf(bar().picks.text))
-      assert.is_false(bar().picks:IsEnabled())
-      local note = ("Reading the auction house's items: %d left."):format(left)
-      assert.equal(note, textOf(top().note))
-      assert.equal(note, textOf(sp().message))
-      assert.same({}, optsShown())
-    end
-    -- The guide up: a slot clicked while the tab settles is selected, and the guide stays.
     prefs.heroGuide = nil
-    result.loading = 67
+    -- The first answer: the chest weighed, the main hand not yet, 67 items left to read.
+    result = aResult()
+    table.remove(result.slots, 2)
+    result.set = nil
+    result.loading, result.working, result.partial = 67, true, true
     H.Show()
-    assert.is_true(H._state.settling)
-    calm(67)
+    assert.equal("Reading the auction house's items: 67 left.", textOf(top().note))
+    assert.same(rgb(gold), colourOf(slotAt(5).frameRing))               -- the chest's choices
+    assert.are_not.same(rgb(gold), colourOf(slotAt(16).frameRing))      -- none for the main hand yet
     assert.equal("In your list: 0", textOf(bar().title))
-    assert.equal(1, H._state.sel)                                       -- no slot chosen by its choices yet
+    assert.equal("Best for my gold", textOf(bar().picks.text))
+    assert.is_false(bar().picks:IsEnabled())
+    -- The guide up: a slot clicked is selected and the guide goes; one not weighed yet says why.
+    assert.is_true(H._state.guide)
     press(slotAt(16))
     assert.equal(16, H._state.sel)
+    assert.is_false(H._state.guide)
     assert.equal("MAIN HAND", textOf(sp().title))
-    assert.is_true(H._state.guide)
-    assert.is_true(shown(H._view.guide))
-    press(H._view.guide.primary)
-    calm(67)
-    -- 13 left: still calm.
-    result.loading = 13
-    H.RefreshIfShown()
-    calm(13)
-    -- All read: the frames, the stars and the count, once.
-    result.loading = 0
-    H.RefreshIfShown()
-    assert.is_false(H._state.settling)
-    assert.same(rgb(gold), colourOf(slotAt(5).frameRing))
+    assert.equal("Reading the auction house's items: 67 left.", textOf(sp().message))
+    assert.same({}, optsShown())
+    -- 13 left, the main hand weighed: its choices list at once, where the player looks.
+    result = aResult()
+    result.loading, result.working, result.partial = 13, true, true
+    H.Render(result, NOW)
+    assert.equal("Reading the auction house's items: 13 left.", textOf(top().note))
+    assert.same(rgb(gold), colourOf(slotAt(16).frameRing))
+    assert.same({ "Night Watch Shortsword", "Skeletal Club", "Rusty Hatchet", "Bruiser Club" }, optsShown())
+    assert.is_false(bar().picks:IsEnabled())
+    -- All read: the set's count, and the note goes.
+    result = aResult()
+    H.Render(result, NOW)
     assert.same({ true, true }, { shown(slotAt(5).star), shown(slotAt(16).star) })
     assert.equal("Best for my gold (2)", textOf(bar().picks.text))
     assert.is_true(bar().picks:IsEnabled())
     assert.is_false(shown(top().note))
-    assert.equal(5, H._state.sel)                                       -- the guide put away: the first with choices
-    assert.same({ "Dark Leather Tunic" }, optsShown())
-    -- Nothing loading at the Show: nothing held back, and no hold on its way.
-    local holds = due(GC.Hero.C.HOLD_S)
-    H.Hide()
-    H.Show()
-    assert.is_false(H._state.settling)
-    assert.equal(holds, due(GC.Hero.C.HOLD_S))
+    assert.equal(16, H._state.sel)                                       -- still where the player looks
+    assert.is_nil(H._state.settling)
   end)
 
-  it("stops holding back when its own rebuilds give up, after HOLD_S, and never again until the next Show", function()
-    local C, gold = GC.Hero.C, GC.Theme.color.gold
-    local function settled()
-      assert.is_false(H._state.settling)
-      assert.same(rgb(gold), colourOf(slotAt(5).frameRing))
-      assert.is_true(bar().picks:IsEnabled())
-    end
-    -- An item the client never answers for: the count stays at 5, and the rebuild that makes the
-    -- SELF_FLAT-th in a row loading nothing is the chain's last, and shows the picks.
-    GC.ForeverUpgrades.Current = function()
-      builds = builds + 1
-      local r = aResult()
-      r.loading = 5
-      return r
-    end
+  -- An answer handed over mid-job (r.partial), every item read: the set is not made yet on a first
+  -- open, or is still the last answer's after a new scan or a weight. The bar claims nothing about
+  -- it until the job's end.
+  it("holds the bar's claims back while a job is under way, whatever is left to read", function()
+    result = aResult()
+    result.set, result.partial, result.working = nil, true, true
     H.Show()
-    for _ = 1, C.SELF_FLAT - 1 do
-      runDue(C.SELF_S)
-      assert.is_true(H._state.settling)
-    end
-    runDue(C.SELF_S)
-    settled()
-    assert.equal(0, due(C.SELF_S))
+    assert.equal("In your list: 0", textOf(bar().title))
+    assert.equal("Best for my gold", textOf(bar().picks.text))
+    assert.is_false(bar().picks:IsEnabled())
+    assert.is_false(shown(top().note))                           -- nothing left to read
+    result = aResult()                                           -- the last answer's set
+    result.partial, result.working = true, true
+    H.Render(result, NOW)
+    assert.is_false(bar().picks:IsEnabled())
+    result.partial, result.working = nil, nil                    -- the job's end
+    H.Render(result, NOW)
+    assert.equal("Best for my gold (2)", textOf(bar().picks.text))
+    assert.is_true(bar().picks:IsEnabled())
+    result.set = { picks = {}, list = {}, cost = 0, left = 0, diffs = {} }
+    H.Render(result, NOW)
+    assert.equal("Nothing on the auction house fits the gold you carry yet.", textOf(bar().title))
+  end)
+
+  -- An item the client never answers for: while the live service still asks for it (r.working, then
+  -- r.polling between its polls) the tab says it reads; once its give-up rule stops, the tab says to
+  -- open it again (a fresh Show starts the rule over), and lets the player act on what is there.
+  it("says to open the tab again once the live service stops asking for the items left", function()
+    result.loading, result.working = 5, true
+    H.Show()
+    assert.equal("Reading the auction house's items: 5 left.", textOf(top().note))
+    result.working, result.polling = nil, true
+    H.Render(result, NOW)
+    assert.equal("Reading the auction house's items: 5 left.", textOf(top().note))
+    assert.equal("Best for my gold (2)", textOf(bar().picks.text))       -- the set is this answer's
+    assert.is_true(bar().picks:IsEnabled())
+    result.polling = nil
+    H.Render(result, NOW)
     assert.equal("Items still loading: 5. Open this again in a moment.", textOf(top().note))
-    -- A scan's build with items loading again moves nothing back.
-    local r = aResult()
-    r.loading = 9
-    H.Render(r, NOW)
-    settled()
-    assert.equal("Items still loading: 9. Open this again in a moment.", textOf(top().note))
-    -- Items that keep answering but never finish: HOLD_S after the Show, the picks show, with no
-    -- build of its own.
-    local loading = 40
-    GC.ForeverUpgrades.Current = function()
-      builds = builds + 1
-      loading = loading - 1
-      local out = aResult()
-      out.loading = loading
-      return out
-    end
-    timers, delays = {}, {}                                             -- the first Show's hold, dead
-    H.Show()
-    for _ = 1, 4 do runDue(C.SELF_S) end
-    assert.is_true(H._state.settling)
-    assert.equal(1, due(C.HOLD_S))
-    builds = 0
-    runDue(C.HOLD_S)
-    assert.equal(0, builds)
-    settled()
-    assert.equal(1, due(C.SELF_S))                                      -- the rebuilds go on
-    -- A hold from an earlier Show does nothing to a later one.
-    H.Show()
-    H.Hide()
-    H.Show()
-    assert.equal(2, due(C.HOLD_S))
-    for i, d in ipairs(delays) do
-      if d == C.HOLD_S then
-        table.remove(delays, i)
-        table.remove(timers, i)()                                       -- the first Show's, dead
-        break
-      end
-    end
-    assert.is_true(H._state.settling)
-    assert.equal(1, due(C.HOLD_S))
-    runDue(C.HOLD_S)
-    settled()
+    press(slotAt(1))
+    assert.equal("Nothing on the auction house beats what you wear at your level.", textOf(sp().message))
+    assert.equal(0, #timers)
   end)
 
-  it("stops holding back when the storm cap gives up on an item", function()
-    local C = GC.Hero.C
-    result.loading, result.loadingIds = 1, { [42] = true }
+  -- The tab holds nothing back of its own: whatever the live service still chases, each answer's
+  -- picks show as they come.
+  it("shows the picks of each answer at once, whatever the live service still chases", function()
+    local gold = GC.Theme.color.gold
+    result.loading, result.loadingIds, result.working = 1, { [42] = true }, true
     H.Show()
-    -- The first repaint sets the count it is measured from; each after it that loads nothing is one.
-    for _ = 1, C.STALE_LIMIT do
-      H.OnItemInfo(42)
-      runDue(C.REPAINT_S)
-    end
-    assert.is_true(H._state.settling)
-    H.OnItemInfo(42)
-    runDue(C.REPAINT_S)
-    assert.is_false(H._state.settling)
+    assert.same(rgb(gold), colourOf(slotAt(5).frameRing))
+    assert.equal(5, H._state.sel)                                        -- the first slot with choices
+    assert.same({ "Dark Leather Tunic" }, optsShown())
+    assert.equal(0, #timers)
   end)
 
   it("gives the doll the room at the default window: a one-band bar and large slots", function()
@@ -1554,142 +1506,117 @@ describe("HERO tab", function()
     assert.equal("hero", views[#views])
   end)
 
-  it("repaints once, a moment after item data arrives, and only while shown", function()
+  -- GET_ITEM_INFO_RECEIVED: the live service marks the item and weighs again only for one its last
+  -- answer waits on (spec/hero_client_spec.lua). The tab passes every one on, shown or not.
+  it("hands item data to the live service, shown or not, with no timer of its own", function()
     builds = 0
-    H.OnItemInfo()                                  -- never opened (retail, or not yet): nothing
-    assert.equal(0, #timers)
+    H.OnItemInfo(42)                                -- never opened: passed on all the same
     H.Show()
     assert.equal(1, builds)
-    H.OnItemInfo()
-    H.OnItemInfo()
-    assert.equal(1, #timers)
-    assert.equal(GC.Hero.C.REPAINT_S, delays[1])
-    runTimers()
-    assert.equal(2, builds)
+    H.OnItemInfo(42)
+    H.OnItemInfo(7)
     H.Hide()
-    H.OnItemInfo()
+    H.OnItemInfo(42)
+    assert.same({ "iteminfo 42", "open", "iteminfo 42", "iteminfo 7", "close", "iteminfo 42" }, asked)
+    assert.equal(1, builds)                         -- it paints nothing itself
     assert.equal(0, #timers)
   end)
 
-  it("repaints once a moment after the gold carried or a worn piece changes, only while shown", function()
-    builds = 0
-    H.OnChange()                                    -- never opened: nothing
-    assert.equal(0, #timers)
+  -- PLAYER_MONEY and PLAYER_EQUIPMENT_CHANGED: passed to the live service, which weighs again only
+  -- while the tab is up; the gold toward a mount is read again at the next paint, and so are the
+  -- bags when BAG_UPDATE_DELAYED says they changed, never on a paint alone.
+  it("hands a change of gold or gear to the live service, and reads the gold toward a mount again", function()
+    builds, snapshots = 0, 0
+    H.OnChange()                                    -- never opened: passed on, nothing painted
+    assert.same({ "change" }, asked)
+    assert.equal(0, snapshots)
     H.Show()
+    assert.equal(1, snapshots)                      -- read as it opens
     H.OnChange()
-    H.OnChange()
-    assert.equal(1, #timers)
-    runTimers()
-    assert.equal(2, builds)
+    assert.equal(2, builds)                         -- the Show's, and the answer the service painted
+    assert.equal(2, snapshots)                      -- read again with the gold
+    H.Render(result, NOW)
+    assert.equal(2, snapshots)                      -- a paint alone does not walk the bags
+    H.OnBags()
+    assert.equal(3, snapshots)
     H.Hide()
     H.OnChange()
+    H.OnBags()
+    assert.equal(3, snapshots)
+    assert.same({ "change", "open", "change", "close", "change" }, asked)
     assert.equal(0, #timers)
   end)
 
-  it("never lets gold or gear repaints use up the cap on chasing an item that does not load", function()
+  -- Buying on the auction house: PLAYER_MONEY after PLAYER_MONEY. Each is a plain request, never an
+  -- item's arrival, so none of them counts under the live service's give-up rule for the items it
+  -- chases (spec/hero_client_spec.lua).
+  it("passes gold and gear changes as requests, apart from the items the live service chases", function()
     result = { slots = {}, loading = 1, loadingIds = { [42] = true } }
     H.Show()
-    for _ = 1, GC.Hero.C.STALE_LIMIT + 2 do         -- buying on the auction house: PLAYER_MONEY after PLAYER_MONEY
-      H.OnChange()
-      runTimers()
-    end
-    H.OnItemInfo(42)                                 -- the item it waits for still gets its repaint
-    assert.equal(1, due(GC.Hero.C.REPAINT_S))
+    for _ = 1, 8 do H.OnChange() end
+    H.OnItemInfo(42)
+    assert.same({ "open", "change", "change", "change", "change", "change", "change", "change", "change",
+      "iteminfo 42" }, asked)
   end)
 
-  -- An id nobody was waiting for must not itself trigger a rebuild, and an id that never resolves
-  -- must not keep the tab rebuilding forever.
-  it("ignores an item it was not waiting for, and gives up once the loading count stops shrinking", function()
-    result = { slots = {}, loading = 1, loadingIds = { [42] = true } }
-    builds = 0
+  -- The rail calls Hide only for another view: the GoldCap window closing with HERO up hides the
+  -- tab with it (the container's OnHide), and the live service stops weighing; the window back on
+  -- HERO (OnShow) opens it again, painted at once. /gc mount's new riding cost (RefreshIfShown) reads
+  -- the gold toward a mount again and paints at once, before the service's answer.
+  it("stops the live service when the window closes under the tab, and opens it again when it is back", function()
+    local c = H._view.container
     H.Show()
+    builds, snapshots = 0, 0
+    W.state(c).hooks.OnHide(c)
+    W.state(c).hooks.OnShow(c)
+    assert.same({ "open", "close", "open" }, asked)
     assert.equal(1, builds)
-    H.OnItemInfo(7)                      -- not one of the ids the last build is waiting on
-    assert.equal(0, due(GC.Hero.C.REPAINT_S))
-    H.OnItemInfo(42)                     -- one it IS waiting on
-    assert.equal(1, due(GC.Hero.C.REPAINT_S))
-    -- Item 42 never actually resolves: loading stays at 1 every time. Run the storm cap's limit.
-    for _ = 1, GC.Hero.C.STALE_LIMIT do
-      runTimers()
-      H.OnItemInfo(42)
-    end
-    runTimers()
-    H.OnItemInfo(42)
-    assert.equal(0, due(GC.Hero.C.REPAINT_S))  -- the storm cap has kicked in: no new timer
-    -- Reopening the tab resets the cap.
+    assert.equal(1, snapshots)
+    H.RefreshIfShown(true)
+    assert.equal(2, snapshots)                       -- read once: the service's answer paints without a walk
+    assert.equal("change", asked[#asked])
+  end)
+
+  -- Which items the last answer waits on, and when to stop chasing one that never answers, are the
+  -- live service's (spec/hero_schedule_spec.lua): each Show opens it again, so a fresh open always
+  -- gets a fresh chance, and each Hide closes it.
+  it("opens the live service on each Show and closes it on each Hide", function()
+    result = { slots = {}, loading = 1, loadingIds = { [42] = true } }
+    builds = 0
     H.Show()
-    H.OnItemInfo(42)
-    assert.equal(1, due(GC.Hero.C.REPAINT_S))
+    H.Hide()
+    H.Show()
+    assert.same({ "open", "close", "open" }, asked)
+    assert.equal(2, builds)
+    assert.equal("Items still loading: 1. Open this again in a moment.", textOf(top().note))
   end)
 
   -- In game, 13.11: right after a reload six items were loading and the tab waited for an event
-  -- that never came until the player searched the auction house.
-  -- In game, 13.11: right after a reload six items were loading and the tab waited for an event
-  -- that never came until the player searched the auction house.
-  it("rebuilds itself once a second while items load, at most SELF_MAX times a show, and stops at none or on hide", function()
-    local C = GC.Hero.C
-    -- One item more answers each second: the count always shrinks.
-    local loading = 40
-    GC.ForeverUpgrades.Current = function()
-      builds = builds + 1
-      loading = loading - 1
-      return { slots = {}, loading = loading, loadingIds = { [42] = true } }
+  -- that never came until the player searched the auction house. The live service now asks the
+  -- client again by itself while the tab is up (spec/hero_schedule_spec.lua); the tab paints each
+  -- answer it is handed and keeps no rebuild of its own.
+  it("paints each answer the live service hands it while items load, and rebuilds nothing itself", function()
+    result = { slots = {}, loading = 40, loadingIds = { [42] = true }, working = true }
+    builds = 0
+    H.Show()
+    assert.equal(0, #timers)
+    for left = 39, 35, -1 do
+      H.Render({ slots = {}, loading = left, loadingIds = { [42] = true }, polling = true }, NOW)
+      assert.equal(("Reading the auction house's items: %d left."):format(left), textOf(top().note))
     end
-    builds = 0
-    H.Show()
-    assert.equal(1, due(C.SELF_S))
-    for _ = 1, C.SELF_MAX + 5 do runTimers() end
-    assert.equal(1 + C.SELF_MAX, builds)
-    assert.equal(0, due(C.SELF_S))
-    -- Other repaints on the way start no second chain, and a second Show leaves the first one dead.
-    builds = 0
-    H.Show()
-    H.Show()
-    H.OnChange()
-    runTimers()                                     -- the dead chain's tick, the live one's, the gold's
-    assert.equal(2 + 2, builds)
-    assert.equal(1, due(C.SELF_S))
-    -- Loaded: the chain stops.
-    GC.ForeverUpgrades.Current = function() builds = builds + 1; return { slots = {}, loading = 0 } end
-    builds = 0
-    runTimers()
     assert.equal(1, builds)
-    assert.equal(0, due(C.SELF_S))
-    -- Hidden: a tick already on its way rebuilds nothing.
-    GC.ForeverUpgrades.Current = function() builds = builds + 1; return { slots = {}, loading = 1 } end
-    H.Show()
-    builds = 0
-    H.Hide()
-    runTimers()
-    assert.equal(0, builds)
-    assert.equal(0, due(C.SELF_S))
+    assert.equal(0, #timers)
   end)
 
-  -- An item the client never answers for keeps the count where it is: three rebuilds of its own
-  -- that loaded nothing, and the tab stops asking until it is opened again.
-  it("stops rebuilding itself after SELF_FLAT rebuilds in a row that loaded nothing", function()
-    local C = GC.Hero.C
-    local counts = { 5, 4, 4, 4, 4, 4, 4 }
-    GC.ForeverUpgrades.Current = function()
-      builds = builds + 1
-      return { slots = {}, loading = counts[math.min(builds, #counts)] }
-    end
-    builds = 0
-    H.Show()                                        -- 5
-    runTimers()                                     -- 4: fewer
-    for _ = 1, C.SELF_FLAT do runTimers() end       -- 4, 4, 4: flat
-    assert.equal(2 + C.SELF_FLAT, builds)
-    assert.equal(0, due(C.SELF_S))
-    runTimers()
-    assert.equal(2 + C.SELF_FLAT, builds)
-    -- One that loaded something in between starts the count again.
-    counts, builds = { 6, 6, 5, 5, 5, 5 }, 0
-    H.Show()                                        -- 6
-    runTimers()                                     -- 6: one flat
-    runTimers()                                     -- 5: fewer, the count again from none
-    for _ = 1, C.SELF_FLAT do runTimers() end
-    assert.equal(3 + C.SELF_FLAT, builds)
-    assert.equal(0, due(C.SELF_S))
+  -- The count it is handed, up or down: a new scan's answer may hold more items to read again.
+  it("says how many items are left as each answer comes, and nothing once none are", function()
+    result = { slots = {}, loading = 5, working = true }
+    H.Show()
+    assert.equal("Reading the auction house's items: 5 left.", textOf(top().note))
+    H.Render({ slots = {}, loading = 9, working = true }, NOW)
+    assert.equal("Reading the auction house's items: 9 left.", textOf(top().note))
+    H.Render({ slots = {}, loading = 0 }, NOW)
+    assert.is_false(shown(top().note))
   end)
 
   it("keeps the movement keys the player's while a side panel is up, in a fight too", function()
@@ -1719,28 +1646,16 @@ describe("HERO tab", function()
     assert.is_true(p:GetPropagateKeyboardInput())
   end)
 
-  it("repaints while weapon speeds are still being read, only while that count shrinks", function()
-    local pending = { 3, 2, 2, 2 }
-    GC.ForeverUpgrades.Current = function()
-      builds = builds + 1
-      local r = aResult()
-      r.speedPending = pending[math.min(builds, #pending)]
-      return r
-    end
+  -- Weapon speeds still unread are the live service's to chase, while their count shrinks
+  -- (spec/hero_schedule_spec.lua): an answer with some pending paints as any other.
+  it("chases no weapon speed itself: an answer with speeds pending paints as any other", function()
+    result.speedPending = 3
     builds = 0
     H.Show()
-    assert.equal(1, #timers)
-    assert.equal(GC.Hero.C.SPEED_S, delays[1])
-    runTimers()                                     -- 2: fewer, one more look
-    assert.equal(2, builds)
-    assert.equal(1, #timers)
-    runTimers()                                     -- 2 again: a speed the client never tells stops it
-    assert.equal(3, builds)
+    assert.equal(1, builds)
     assert.equal(0, #timers)
-    -- Nothing pending, and an answer without the field, need nothing.
-    GC.ForeverUpgrades.Current = function() return aResult() end
-    H.Show()
-    assert.equal(0, #timers)
+    assert.same({ "open" }, asked)
+    assert.same({ "Dark Leather Tunic" }, optsShown())
   end)
 
   it("lays the top line on one line in a wide tab and the chip and button under the name in a narrow one", function()

@@ -15,7 +15,9 @@ local _, GC = ...
 --
 -- A tab of the GoldCap window as Sold is (UI/SoldFrame.lua): Attach builds its container over the
 -- same region, Show and Hide follow the rail, RefreshIfShown repaints it while it is on screen, and
--- a re-show writes every string again (docs/addon/AGENTS.md "Text"). Built from the kit: cards,
+-- a re-show writes every string again (docs/addon/AGENTS.md "Text"). What it shows is weighed by the
+-- live service (Services/HeroClient_Camelot.lua's Open, Request and the rest), a few milliseconds a
+-- frame, which hands each answer to Render as it comes: the slots fill in group by group. Built from the kit: cards,
 -- buttons, chips and item icons (Theme.Parts). Nothing is cut: names, gains, notes and headings wrap
 -- and their row, the panel or the bar grows; buttons and tags are as wide as their words, measured
 -- at each paint. The tab scores nothing itself: it reads Build's slots and set.
@@ -49,10 +51,7 @@ local HD = {
   PANEL_W = 336, PANEL_PAD = 12, PANEL_HEAD_H = 58, PANEL_FOOT_H = 48, PANEL_GUTTER = 22, BOX_W = 62,
   COST_W = 92, PANEL_ICON = 26, LINE_ICON = 22,
   HEIGHT = 480, -- the tab's height until the client has laid the container out
-  STALE_LIMIT = 6, REPAINT_S = 0.5, SPEED_S = 0.2, TYPE_S = 0.4,
-  SELF_S = 1, SELF_MAX = 15, -- the tab's own rebuild while items load: once a second, so many a Show
-  SELF_FLAT = 3,             -- ...and no more after this many in a row that loaded nothing
-  HOLD_S = 15,               -- the longest a Show holds its picks back while items load (settling)
+  TYPE_S = 0.4, -- a typed weight weighs again once the typing stops this long
 }
 Hero.C = HD
 
@@ -66,28 +65,18 @@ Hero._view = view
 -- character bought on it), options[group] each slot's choices as listed, picks[group] GoldCap's pick
 -- among them, inList[group] the piece the list holds for that slot, listed those in the result's slot
 -- order. placed[item string] is the slot the player last put a piece in, this session's: a ring on
--- the list shows on that finger. settling: this Show still waits for the client to answer for items
--- (Hero.Show), and the doll, the slot panel and "Best for my gold" hold GoldCap's picks back until
--- it has, since each partial build moved them between slots (owner, 14.11).
+-- the list shows on that finger. roadDirty: the gold toward a mount is read again at the next paint
+-- (a Show, the bags, the gold, gear or a riding cost moved), never on every paint: it walks the bags.
 local state = { placed = {}, lines = {}, bought = {} }
 Hero._state = state
--- The repaint rules, moved over from the old window unchanged (Hero.OnItemInfo and below), and the
--- tab's own rebuild while items load (selfRefresh): gen is bumped by every Show and Hide, so a tick
--- of an older chain does nothing; selfCount counts this Show's ticks, selfFlat those in a row that
--- loaded nothing, selfFrom the count the last build had as a tick starts its own rebuild; selfDue,
--- one on its way.
-local repaint = { stale = 0, gen = 0, selfCount = 0, selfFlat = 0 }
-Hero._repaint = repaint
 
 local Theme, KP
 
--- The HERO profiler's hooks (Core/ForeverUpgrades.lua, a dev build's GoldCap/Dev/HeroProf.lua): why
--- each build ran, and what the paint and the bag walk cost. Off in a release: one field read.
+-- The HERO profiler's hooks (a dev build's GoldCap/Dev/HeroProf.lua): what asked, and what the
+-- paint and the bag walk cost; why each build ran is the live service's. Off in a release: one
+-- field read.
 GC.HeroProf = GC.HeroProf or { on = false }
 local Prof = GC.HeroProf
-local function note(why)
-  if Prof.on then Prof.Reason(why) end
-end
 
 -- Real WoW icons for what the panels count: items and spells both clients have.
 local ICON = {
@@ -309,17 +298,21 @@ local function readWorn()
   view.worn, view.wornSig = worn, table.concat(parts, "\n")
 end
 
--- The gold toward a mount (GC.ForeverRoad.Snapshot), read as the tab is built from a new result or
--- the riding cost changes, not on every paint: it walks the bags.
+-- The gold toward a mount (GC.ForeverRoad.Snapshot), read at a paint once state.roadDirty says
+-- something it counts moved, not on every paint: it walks the bags.
 local function readRoad()
   if Prof.on then Prof.Push("bags") end
   state.road = GC.ForeverRoad and GC.ForeverRoad.Snapshot and GC.ForeverRoad.Snapshot() or nil
   if Prof.on then Prof.Pop() end
+  state.roadDirty = false
 end
 
+-- The live service (Services/HeroClient_Camelot.lua), which weighs what the tab shows.
+local function service() return GC.HeroClient end
+
 local function current()
-  local U = GC.ForeverUpgrades
-  local r = U and U.Current and U.Current() or nil
+  local L = service()
+  local r = L and L.Result and L.Result() or nil
   return r or { slots = {}, loading = 0, noScan = true }
 end
 
@@ -327,8 +320,7 @@ local function shown()
   return view.container ~= nil and view.doll ~= nil and view.container:IsVisible() == true
 end
 
--- Whether the tab is on screen: Core/ForeverScan.lua's post-scan update builds with the tooltip
--- pass only then, and hands this tab its result.
+-- Whether the tab is on screen.
 function Hero.IsShown() return shown() end
 
 local function carried()
@@ -600,12 +592,23 @@ local function groupAt(inv)
   return nil
 end
 
+-- Whether the live service still reads items for this answer (r.loading: those not read or
+-- weighed yet, and those the client has not answered for): while it weighs (r.working), or will ask
+-- the client again in a moment (r.polling). Once it has given up on the rest, the tab says to open
+-- it again instead.
+local function reading(r)
+  return (tonumber(r.loading) or 0) > 0 and (r.working or r.polling) and true or false
+end
+
+-- Whether this answer was handed over mid-job (r.partial): its set may be none yet or still the
+-- last answer's, so the bar holds GoldCap's picks back and claims nothing fits.
+local function partial(r) return r.partial and true or false end
+
 -- The doll slot selected: the one the player clicked; else, at each paint, the first slot with
 -- choices in the doll's order, or the first slot.
 local function pickSelection()
   if state.selByHand and state.sel then return end
   state.sel = DOLL[1][1]
-  if state.settling then return end
   for _, e in ipairs(DOLL) do
     if view.at[e[1]] then
       state.sel = e[1]
@@ -730,7 +733,7 @@ local function layoutTop(r, width)
   local notes = {}
   if r.stale then notes[#notes + 1] = GC.L["Scan again to read each version's own stats."] end
   if (r.loading or 0) > 0 then
-    notes[#notes + 1] = state.settling and GC.L["Reading the auction house's items: %d left."]:format(r.loading)
+    notes[#notes + 1] = reading(r) and GC.L["Reading the auction house's items: %d left."]:format(r.loading)
       or GC.L["Items still loading: %d. Open this again in a moment."]:format(r.loading)
   end
   if #notes > 0 then put(t.note, table.concat(notes, " ")) else t.note:Hide() end
@@ -821,13 +824,12 @@ local function newSlot(parent, e)
   b:SetScript("OnEnter", pieceTip)
   b:SetScript("OnLeave", hideTip)
   -- A modified click is the client's (shift links the piece shown, ctrl tries it on); a plain one
-  -- lists the slot's choices, the guide put away if it is up. While the tab settles there are no
-  -- choices to list yet, and the guide stays.
+  -- lists the slot's choices, the guide put away if it is up.
   b:SetScript("OnClick", function(self)
     local handle = _G.HandleModifiedItemClick
     if self.tipLink and type(handle) == "function" and handle(self.tipLink) then return end
     state.sel, state.selByHand = self.invSlot, true
-    if not state.settling then state.guide = false end
+    state.guide = false
     paint()
   end)
   return b
@@ -876,10 +878,10 @@ end
 -- One slot as this paint sees it: what it shows, its frame, its marks. Its icon wears no quality
 -- edge (KP.PaintIcon without the item's id draws the untinted one): on the doll, green means the
 -- piece is on the list, gold that the slot has choices, and the star that GoldCap picks one the list
--- does not hold yet: the whole mix GoldCap suggests reads on the doll. While the tab settles, only
--- what is worn, framed as a slot with nothing of note.
+-- does not hold yet: the whole mix GoldCap suggests reads on the doll. A slot not weighed yet shows
+-- what is worn, framed as a slot with nothing of note, until its group's answer comes.
 local function paintSlot(b)
-  local s = not state.settling and view.at[b.invSlot] or nil
+  local s = view.at[b.invSlot]
   local c = s and state.inList[s.group] or nil
   local worn = view.worn[b.invSlot]
   b.tipLink = c and (c.link or c.itemString) or worn
@@ -1175,17 +1177,15 @@ local function createPanel(container)
   return p
 end
 
--- Why the panel has nothing to list for the doll slot `inv`, or nil: while the tab settles, how many
--- items the client still reads; a slot whose group waits for the stats of what is worn there
+-- Why the panel has nothing to list for the doll slot `inv`, or nil: while the live service still
+-- reads items, how many are left; a slot whose group waits for the stats of what is worn there
 -- (Build's r.waiting) says so, not that nothing beats it.
 local function emptyWhy(r, s, inv)
   if r.noScan then return GC.L["No scan with gear in it yet. Open the auction house and let GoldCap scan it."] end
   if r.noStats then return GC.L["This client does not report item stats, so GoldCap cannot compare gear."] end
   if r.noWeights then return GC.L["No stat weights for your class yet. Set them like this: /gc weights STR 1 STA 0.5"] end
-  if state.settling then
-    return GC.L["Reading the auction house's items: %d left."]:format(math.max(0, tonumber(r.loading) or 0))
-  end
   if s then return nil end
+  if reading(r) then return GC.L["Reading the auction house's items: %d left."]:format(r.loading) end
   local group = groupAt(inv)
   if group and r.waiting and r.waiting[group] then
     return GC.L["Still reading what you wear here. This fills in by itself."]
@@ -1369,7 +1369,7 @@ local function layoutBar(r, width)
   local n, cost, diffs, dps = listTotals()
   local picks = r.set and r.set.list or {}
   local share = shareOf()
-  if n == 0 and #picks == 0 and not state.settling then
+  if n == 0 and #picks == 0 and not partial(r) then
     put(b.title, share < 100 and GC.L["Nothing on the auction house fits %d%% of your gold yet."]:format(share)
       or GC.L["Nothing on the auction house fits the gold you carry yet."])
   else
@@ -1378,7 +1378,7 @@ local function layoutBar(r, width)
   local sub = {}
   local gains = n > 0 and gainText(diffs, dps) or ""
   if gains ~= "" then sub[#sub + 1] = gains end
-  if r.waiting and next(r.waiting) ~= nil and not state.settling then
+  if r.waiting and next(r.waiting) ~= nil and not partial(r) then
     sub[#sub + 1] = GC.L["Still reading what you wear: the picks may change"]
   end
   if #sub > 0 then put(b.sub, table.concat(sub, "\n")) else b.sub:Hide() end
@@ -1395,10 +1395,10 @@ local function layoutBar(r, width)
     put(b.left, GC.L["Short by %s"]:format(coins(-left)))
     setColor(b.left, Theme.color.red)
   end
-  -- While the tab settles GoldCap's picks are not counted: they move as items answer.
+  -- Mid-job GoldCap's picks are not counted: the set may be none yet or still the last answer's.
   -- Under the whole purse the button keeps its words; under a share it names it.
   local off = picksOff(r)
-  if state.settling then
+  if partial(r) then
     label(b.picks, share < 100 and GC.L["Best for %d%% of my gold"]:format(share) or GC.L["Best for my gold"],
       HD.BAR_BTN_W)
     b.picks:Disable()
@@ -1934,7 +1934,7 @@ local function applyCost(well)
     p.mountCost = copper
   end
   well:SetBad(false)
-  readRoad()
+  state.roadDirty = true
   paint()
 end
 
@@ -2300,6 +2300,7 @@ paint = function()
   if Prof.on then Prof.Push("paint") end
   local r = state.r or { slots = {}, loading = 0 }
   local width, height = currentWidth(), currentHeight()
+  if state.roadDirty then readRoad() end
   readWorn()
   local at = {}
   for _, s in ipairs(r.slots or {}) do
@@ -2343,6 +2344,26 @@ end
 
 -- The tab contract --------------------------------------------------------------------------
 
+-- The tab is up: the live service opens (what it knows now, the rest on its way), the gold toward
+-- a mount is read again, and every string is drawn again after the hide (see put()).
+local function open()
+  state.roadDirty = true
+  if Prof.on then Prof.Open() end
+  local L = service()
+  local r = L and L.Open and L.Open() or nil
+  view.restamp = true
+  Hero.Render(r, time())
+  view.restamp = false
+end
+
+-- The tab went, or the window under it: the live service stops weighing.
+local function close()
+  if Prof.on then Prof.Close() end
+  local L = service()
+  if L and L.Close then L.Close() end
+end
+
+
 -- Builds the tab's container, hidden, over the same region the Deals list occupies -- geometry
 -- passed through from the Sniper's createFrame, exactly as GC.Sold.Attach. The top line, the doll,
 -- the slot panel and the bar wait for the first Show; the scroll here holds the slot panel's options.
@@ -2368,6 +2389,12 @@ function Hero.Attach(f, geo)
     if shown() then paint() end
   end)
   if Theme.OnRescale then Theme.OnRescale(function() if shown() then paint() end end) end
+  -- The GoldCap window closed while HERO is its view (the rail calls Hide only on another view):
+  -- the live service stops weighing, and when the window comes back on HERO it opens again.
+  container:HookScript("OnHide", close)
+  container:HookScript("OnShow", function()
+    if not state.showing and view.doll then open() end
+  end)
   -- The rail's HERO tab says what the tab is for under the cursor. No other tab has a tooltip, and
   -- retail's rail has no HERO tab, so this is HERO's own.
   local tab = f.heroTab
@@ -2379,180 +2406,73 @@ function Hero.Attach(f, geo)
   end
 end
 
--- One more repaint SPEED_S on while Core/ForeverUpgrades.lua says weapon speeds are still being
--- read (r.speedPending), and only while that count shrinks, so a speed the client never tells
--- cannot keep the tab rebuilding.
-local function chaseSpeed(r)
-  local n = tonumber(r.speedPending) or 0
-  if n <= 0 then repaint.speedLast = nil return end
-  if repaint.speedDue or (repaint.speedLast ~= nil and n >= repaint.speedLast) then return end
-  local timer = _G.C_Timer
-  if not (timer and timer.After) then return end
-  repaint.speedLast, repaint.speedDue = n, true
-  timer.After(HD.SPEED_S, function()
-    repaint.speedDue = false
-    Hero.RefreshIfShown(true, "speed")
-  end)
-end
-
--- The tab's own rebuilds below in a row that did not shrink the loading count (selfFlat), counted
--- before the paint (Render): the rebuild that reaches SELF_FLAT is the chain's last, and settles the
--- tab as it paints.
-local function countFlat(r)
-  if repaint.selfFrom == nil then return end
-  repaint.selfFlat = (tonumber(r.loading) or 0) >= repaint.selfFrom and repaint.selfFlat + 1 or 0
-  repaint.selfFrom = nil
-end
-
--- While the shown tab's last build still counts items loading, it builds itself again SELF_S on,
--- whatever events arrive or do not, at most SELF_MAX times a Show, and stops at none loading, on
--- Hide, or after SELF_FLAT of its own rebuilds in a row that did not shrink the count: an item the
--- client never answers for cannot keep the tab rebuilding. One chain at a time: a repaint for any
--- other reason finds the tick on its way and adds none.
-local function selfRefresh(r)
-  local loading = tonumber(r.loading) or 0
-  if loading <= 0 or repaint.selfDue or not shown() then return end
-  if repaint.selfCount >= HD.SELF_MAX or repaint.selfFlat >= HD.SELF_FLAT then return end
-  local timer = _G.C_Timer
-  if type(timer) ~= "table" or type(timer.After) ~= "function" then return end
-  local gen = repaint.gen
-  repaint.selfDue = true
-  timer.After(HD.SELF_S, function()
-    if gen ~= repaint.gen then return end
-    repaint.selfDue = false
-    if not shown() then return end
-    repaint.selfCount, repaint.selfFrom = repaint.selfCount + 1, loading
-    Hero.RefreshIfShown(true, "self")
-  end)
-end
-
--- A Show that finds items still loading (or a worn piece still being read) settles first: the doll
--- shows what is worn and the panel how many items are left, until none are, the tab's own rebuilds
--- or the storm cap give up on the rest, or HOLD_S has passed. Then it stays settled until the next
--- Show: a later build with items loading again (a scan's) moves nothing back. One hold timer a Show,
--- dead once the tab hides or opens again; none at all where there is no timer to end it.
-local function hold(r)
-  local timer = _G.C_Timer
-  local waiting = type(r.waiting) == "table" and next(r.waiting) ~= nil
-  state.settling = ((tonumber(r.loading) or 0) > 0 or waiting)
-    and type(timer) == "table" and type(timer.After) == "function"
-  if not state.settling then return end
-  local gen = repaint.gen
-  timer.After(HD.HOLD_S, function()
-    if gen ~= repaint.gen or not state.settling then return end
-    state.settling = false
-    if shown() then paint() end
-  end)
-end
-
-local function settle(r)
-  if not state.settling then return end
-  local waiting = type(r.waiting) == "table" and next(r.waiting) ~= nil
-  if ((tonumber(r.loading) or 0) <= 0 and not waiting) or repaint.selfCount >= HD.SELF_MAX
-      or repaint.selfFlat >= HD.SELF_FLAT or repaint.stale >= HD.STALE_LIMIT then
-    state.settling = false
-  end
-end
-
---- Paints `r` (GC.ForeverUpgrades.Current's answer) as of `now`: Show and RefreshIfShown build it
---- and hand it here, and so does Core/ForeverScan.lua's post-scan update, which built it already.
+--- Paints `r` (the live service's answer, Services/HeroClient_Camelot.lua) as of `now`: the
+--- service hands each answer here as it comes, and Show paints what it knows at once.
 function Hero.Render(r, now)
   state.r = r or current()
   state.now = now or time()
-  repaint.ids = state.r.loadingIds
-  countFlat(state.r)
-  settle(state.r)
-  readRoad()
   paint()
-  chaseSpeed(state.r)
-  selfRefresh(state.r)
 end
 
 function Hero.Show()
   if not view.container then return end
+  state.showing = true -- the container's OnShow below leaves this open to Show
   view.container:Show()
+  state.showing = nil
   build()
-  -- A fresh open always gets a fresh chance, whatever a previous visit's storm cap reached.
-  repaint.stale, repaint.last, repaint.speedLast = 0, nil, nil
-  repaint.gen, repaint.selfCount, repaint.selfDue = repaint.gen + 1, 0, false
-  repaint.selfFlat, repaint.selfFrom = 0, nil
   -- And lists the first slot with choices again, and dresses the character as it stands now; the
   -- guide comes up until the player has read it.
   state.selByHand, view.dressed = nil, nil
   state.guide = not (prefs() or {}).heroGuide
-  if Prof.on then Prof.Open() end
-  note("show")
-  local r = current()
-  hold(r)
-  view.restamp = true -- see put(): every string is drawn again after the hide
-  Hero.Render(r, time())
-  view.restamp = false
+  open()
 end
 
 function Hero.Hide()
-  if Prof.on and shown() then Prof.Close() end
-  repaint.gen, repaint.selfDue = repaint.gen + 1, false
   if view.container then view.container:Hide() end
+  close()
 end
 
--- notLoad: a repaint for another reason (the gold carried, a worn piece, a weight), which says
--- nothing about whether the items still loading answer, so it leaves the storm cap's count alone.
--- why: what asked, for the dev build's profiler.
-function Hero.RefreshIfShown(notLoad, why)
-  if not shown() then return end
-  note(why or (notLoad and "change" or "iteminfo"))
-  local r = current()
-  local loading = r.loading or 0
-  -- A repaint that did not shrink the loading count is one item (or more) that still has not
-  -- answered; after STALE_LIMIT of those in a row, stop chasing it until the tab reopens.
-  if not notLoad then
-    if repaint.last ~= nil and loading > 0 and loading >= repaint.last then
-      repaint.stale = repaint.stale + 1
-    else
-      repaint.stale = 0
-    end
-    repaint.last = loading
-  end
-  Hero.Render(r, time())
+-- Something the tab weighs by moved (a weight, the style, the source, the share, a riding cost: the
+-- player's own clicks, /gc weights, /gc mount): painted at once with the answer it has, the gold
+-- toward a mount read again, and weighed again by the live service, which paints its answer. The
+-- service weighs nothing while the tab is hidden. notLoad: kept for the callers; why: what asked,
+-- for the dev build's profiler.
+function Hero.RefreshIfShown(_, why)
+  state.roadDirty = true
+  if shown() then paint() end
+  local L = service()
+  if L and L.Request then L.Request(why or "change") end
 end
 
--- One repaint half a second after the first answer, not one per answer; nothing at all while the
--- tab is not on screen.
-local function repaintSoon(notLoad, why)
-  local timer = _G.C_Timer
-  if type(timer) ~= "table" or type(timer.After) ~= "function" then return end
-  repaint.pending = true
-  timer.After(HD.REPAINT_S, function()
-    repaint.pending = false
-    Hero.RefreshIfShown(notLoad, why)
-  end)
-end
-
--- GET_ITEM_INFO_RECEIVED: an item the last build counted as loading may have arrived. An answer for
--- an item the last build was not waiting on repaints nothing, and a storm that has stopped shrinking
--- the loading count gives up until the tab is opened again.
+-- GET_ITEM_INFO_RECEIVED: the live service marks the item, and weighs again only for an item its
+-- last answer waits on, under its give-up rule.
 function Hero.OnItemInfo(itemID, why)
   if Prof.on then Prof.Trigger(why or "iteminfo") end
-  if repaint.pending or not shown() then return end
-  if repaint.ids and itemID ~= nil and not repaint.ids[itemID] then return end
-  if repaint.stale >= HD.STALE_LIMIT then return end
-  repaintSoon(nil, why or "iteminfo")
+  local L = service()
+  if L and L.OnItemInfo then L.OnItemInfo(itemID) end
 end
 
 -- PLAYER_MONEY and PLAYER_EQUIPMENT_CHANGED: the gold carried or a worn piece moved, and the slots
--- are weighed against both. The same single repaint half a second on, only while the tab is up.
+-- are weighed against both. The live service weighs again a moment later, only while the tab is up.
 function Hero.OnChange(why)
   if Prof.on then Prof.Trigger(why or "change") end
-  if repaint.pending or not shown() then return end
-  repaintSoon(true, why or "change")
+  state.roadDirty = true
+  local L = service()
+  if L and L.Request then L.Request(why or "change") end
 end
 
--- Forever Leveling BiS's OnChanged (Core/ForeverUpgrades.lua): it fires as item data loads too, so
--- while the last build still waits for items it repaints as an arrival does, under the storm cap;
--- otherwise as a change of gold or gear does.
+-- Forever Leveling BiS's OnChanged (Services/HeroClient_Camelot.lua), while HERO weighs by it.
 function Hero.OnFlbChanged()
-  if (tonumber(state.r and state.r.loading) or 0) > 0 then return Hero.OnItemInfo(nil, "flb") end
-  Hero.OnChange("flb")
+  if Prof.on then Prof.Trigger("flb") end
+  local L = service()
+  if L and L.OnFlbChanged then L.OnFlbChanged() end
+end
+
+-- BAG_UPDATE_DELAYED while the tab is up (the live service's event frame): the gold toward a mount
+-- counts the bags.
+function Hero.OnBags()
+  state.roadDirty = true
+  if shown() then paint() end
 end
 
 --- /gc upgrades: the GoldCap window, shown if it is hidden, on HERO. Away from the auction house too.

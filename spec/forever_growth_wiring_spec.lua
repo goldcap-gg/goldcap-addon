@@ -82,13 +82,16 @@ describe("plan 3e wiring", function()
     assert.truthy(init:find("if GC.Hero then GC.Hero.OnChange() end", gear, true))
     -- The old window is gone from both games.
     assert.is_nil(init:find("ForeverUpgradesUI", 1, true))
-    -- The queued update (deferred with C_Timer.After, see the test below) is what repaints an open
-    -- tab after a finished scan now, sharing the one Build its chat count also uses -- not a
-    -- second, independent RefreshIfShown() call.
+    -- A finished scan reaches an open tab through HERO's live service (Services/HeroClient_Camelot.lua),
+    -- which weighs it only while the tab is up and paints and counts it after: the queued update
+    -- hands the scan over and builds nothing itself.
     local scan = read("GoldCap/Core/ForeverScan.lua")
-    local queue = assert(scan:find("function GC.ForeverScan._QueueUpgradesUpdate()", 1, true))
-    assert.truthy(scan:find("local UI = GC.Hero", queue, true))
-    assert.truthy(scan:find("UI.Render(r, time())", queue, true))
+    local queue = assert(scan:find("function GC.ForeverScan._QueueUpgradesUpdate(kind)", 1, true))
+    local body = scan:sub(queue, assert(scan:find("\nend\n", queue, true)))
+    assert.truthy(body:find("local live = GC.HeroClient", 1, true))
+    assert.truthy(body:find('live.OnScan(kind or "scan")', 1, true))
+    assert.is_nil(body:find("Current(", 1, true))
+    assert.is_nil(body:find("Render(", 1, true))
   end)
 
   it("registers the loot and spell events only inside the Forever gate", function()

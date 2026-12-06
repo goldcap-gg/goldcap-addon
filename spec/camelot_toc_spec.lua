@@ -167,6 +167,8 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     -- HERO's engine: the scan's index of gear, then the engine that weighs it, after the rules.
     ["Core/HeroIndex.lua"] = "Core/ForeverUpgrades.lua",
     ["Core/HeroEngine.lua"] = "Core/HeroIndex.lua",
+    -- When the engine works and how much of a frame it takes: after the engine.
+    ["Core/HeroSchedule.lua"] = "Core/HeroEngine.lua",
     -- HERO's side of the client (its reads, the session's engine, the tab's live rebuilds): with the
     -- other Forever client services, before Core/Init.lua, whose event frame stays the last made.
     ["Services/HeroClient_Camelot.lua"] = "Services/SourcesClient_Camelot.lua",

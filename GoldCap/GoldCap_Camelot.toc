@@ -89,6 +89,7 @@ Core/ForeverRoad.lua
 Core/ForeverUpgrades.lua
 Core/HeroIndex.lua
 Core/HeroEngine.lua
+Core/HeroSchedule.lua
 Core/ForeverLoot.lua
 Core/HotSet.lua
 Core/AutoReadout.lua
