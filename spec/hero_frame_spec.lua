@@ -24,7 +24,7 @@ describe("HERO tab", function()
     "INVTYPE_CLOAK", "INVTYPE_HAND", "INVTYPE_FEET", "INVTYPE_WRIST", "INVTYPE_LEGS", "INVTYPE_NECK",
     "INVTYPE_SHOULDER", "INVTYPE_WAIST", "INVTYPE_RANGED", "INVTYPE_TRINKET",
     "ITEM_QUALITY_COLORS", "GetInventoryItemLink", "time", "RED_FONT_COLOR", "MenuUtil", "ForeverLevelingBiS_API",
-    "GameTooltip_ShowCompareItem", "IsModifiedClick", "GetCVarBool" }
+    "GameTooltip_ShowCompareItem", "IsModifiedClick", "GetCVarBool", "GameTooltip_OnUpdate", "INVTYPE_WEAPON" }
   local NOW = 1800000000
 
   local function plain(text) return helper.plain(text) end
@@ -598,56 +598,194 @@ describe("HERO tab", function()
     local function slotOf(inv)
       for _, b in ipairs(strip().slots) do if b.cell.slot == inv then return b end end
     end
+    local function card() return H._view.cardTip end
+    local function cardShown() return card() ~= nil and shown(card()) end
+    local function itemTip() return H._view.itemTip end
+    local function worn() return H._view.wornTip end
+    local function isShown(tip) return tip ~= nil and shown(tip) end
+    -- The card's lines as the player reads them: a line, or "left | right" for a double one, each
+    -- line of a wrapped one on its own.
+    local function cardLines()
+      local out = {}
+      for _, line in ipairs(W.state(card()).lines) do
+        local text = type(line) == "table" and (plain(line[1]) .. " | " .. plain(line[2])) or plain(line)
+        text = text:gsub("|T.-|t ", "")
+        for part in (text .. "\n"):gmatch("(.-)\n") do out[#out + 1] = part end
+      end
+      return out
+    end
+    local function shift(down)
+      compareKey = down
+      local keys = H._view.keys
+      W.state(keys).scripts.OnEvent(keys, "MODIFIER_STATE_CHANGED", "LSHIFT", down and 1 or 0)
+    end
+    -- What the client tells of items: their kind (GetItemInfoInstant), a weapon's damage per second
+    -- (GetItemStats), and which it has not loaded yet.
+    local INSTANT = { [101] = { "INVTYPE_CLOAK", "Cloth", 4 }, [102] = { "INVTYPE_CHEST", "Leather", 4 },
+      [103] = { "INVTYPE_HAND", "Leather", 4 }, [104] = { "INVTYPE_FEET", "Leather", 4 },
+      [105] = { "INVTYPE_FINGER", "Miscellaneous", 4 }, [106] = { "INVTYPE_WRIST", "Leather", 4 },
+      [201] = { "INVTYPE_WEAPON", "Daggers", 2 }, [777] = { "INVTYPE_HEAD", "Leather", 4 } }
+    local DPS = { [201] = 15.5, [9016] = 10 }
+    local NAMES = { [777] = "Smoke Mask", [9015] = "Old Cloak" }
+    local uncached, requested
+    before_each(function()
+      uncached, requested = {}, {}
+      _G.INVTYPE_WEAPON = "One-Hand"
+      _G.C_Item.GetItemInfoInstant = function(item)
+        local id = tonumber(tostring(item):match("item:(%d+)"))
+        local i = INSTANT[id]
+        if not i then return id, "Armor", "Leather", "INVTYPE_HEAD", 1, 4, 2 end
+        return id, i[3] == 2 and "Weapon" or "Armor", i[2], i[1], 1, i[3], 0
+      end
+      _G.C_Item.GetItemStats = function(link)
+        local id = tonumber(tostring(link):match("item:(%d+)"))
+        return { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = DPS[id] }
+      end
+      _G.C_Item.GetItemQualityByID = function(id) if not uncached[id] then return 2 end end
+      _G.C_Item.GetItemNameByID = function(id) if not uncached[id] then return NAMES[id] or (id == 555 and "Old Pick") end end
+      _G.C_Item.RequestLoadItemDataByID = function(id) requested[#requested + 1] = id end
+    end)
+    after_each(function() _G.INVTYPE_WEAPON = nil end)
 
-    -- The comparison with what is worn is the game's own, on Shift: GoldCap never calls it.
-    it("shows a row's piece beside the window with what it adds and why, and leaves the comparison to the game", function()
+    it("shows the piece in GoldCap's own card beside the window, with no item set on it and none of GoldCap's price lines", function()
+      GC.Tooltip = { Carriers = {} }
+      local made = {}
+      local create = _G.CreateFrame
+      _G.CreateFrame = function(kind, name, parent, template)
+        if kind == "GameTooltip" then made[#made + 1] = { name = name, template = template } end
+        return create(kind, name, parent, template)
+      end
       H.Show()
       local cloak = rowOf("Webwing Cloak")
       enter(cloak)
-      assert.is_true(tipShown)
-      assert.equal(cloak, tipOwner)
-      assert.equal("|cff1eff00|Hitem:101::::|h[Webwing Cloak]|h|r", tipLink)
-      assert.same({ " ", "GOLDCAP HERO", "+0.5 DPS over Old Cloak", "In the best set for your gold." }, tipLines)
-      assert.equal(0, compared)
-      -- The game draws it again while it is up (UpdateTooltip), so Shift pressed over the row compares it.
-      tipLines, tipLink = {}, nil
-      cloak:UpdateTooltip()
-      assert.equal("|cff1eff00|Hitem:101::::|h[Webwing Cloak]|h|r", tipLink)
-      assert.equal("GOLDCAP HERO", tipLines[2])
-      -- Its slot in the strip lights up, and goes dark with the tooltip.
-      assert.is_true(lit(slotOf(15)))
-      assert.is_false(lit(slotOf(5)))
-      leave(cloak)
+      assert.is_true(cardShown())
+      assert.equal(cloak, card():GetOwner())
+      assert.is_nil(W.state(card()).item)                           -- written line by line only
+      assert.same({ { name = "GoldCapHeroCard", template = "GameTooltipTemplate" } }, made)
+      assert.is_nil(card().supportsItemComparison)
+      assert.is_nil(GC.Tooltip.Carriers[card()])
+      -- GameTooltip is not used for the piece, and the game compares nothing.
       assert.is_false(tipShown)
-      assert.is_false(lit(slotOf(15)))
+      assert.is_nil(tipLink)
+      assert.equal(0, compared)
+      assert.is_false(isShown(itemTip()))
+      assert.is_false(isShown(worn()))
+      local icon = W.state(card()).lines[1]:match("^|T(%d+):")
+      assert.equal(tostring(100000 + 101), icon)
+      assert.same({ "Webwing Cloak", "Back | Cloth", "Replaces Old Cloak", "+5 Agility", "+0.5 DPS | 1000c",
+        "In the best set for your gold.", "Hold Shift for the full tooltips" }, cardLines())
+      -- The stat changes in the client's names, gains green and losses red.
+      assert.truthy(W.state(card()).lines[4]:find("|cff", 1, true))
+      assert.is_true(W.state(H._view.keys).events.MODIFIER_STATE_CHANGED)
+      leave(cloak)
+      assert.is_false(cardShown())
+      assert.is_nil(H._view.hover)
+      assert.is_nil(W.state(H._view.keys).events.MODIFIER_STATE_CHANGED)
     end)
 
-    it("says what a piece adds on an empty slot, and why each kind of row is there", function()
+    it("says an empty slot, a bag piece's gain with no price, a piece over the budget, and a weapon's damage", function()
       H.Show()
       enter(rowOf("Demon Band"))
-      assert.same({ " ", "GOLDCAP HERO", "+0.4 DPS on an empty slot", "In the best set for your gold." }, tipLines)
-      enter(rowOf("Bristlebark Gloves"))
-      assert.equal("Fits your budget, but the set spends it on stronger buys.", tipLines[4])
-      enter(rowOf("Feet of the Lynx"))
-      assert.equal("Costs more than your budget.", tipLines[4])
+      assert.equal("Empty slot", cardLines()[3])
+      assert.equal("+0.4 DPS | 1500c", cardLines()[5])
       enter(rowOf("Forest Leather Bracers"))
-      assert.same({ " ", "GOLDCAP HERO", "+0.6 DPS over Old Bracers", "Already yours: equip it, it costs nothing." },
-        tipLines)
+      assert.same({ "Forest Leather Bracers", "Wrist | Leather", "Replaces Old Bracers", "+5 Agility", "+0.6 DPS",
+        "Already yours: equip it, it costs", "nothing.", "Hold Shift for the full tooltips" }, cardLines())
+      enter(rowOf("Feet of the Lynx"))
+      assert.equal("Empty slot", cardLines()[3])
+      assert.equal("Over budget", cardLines()[6])
+      assert.equal("Costs more than your budget.", cardLines()[7])
+      -- A dagger over a dagger: what it does a second, worn and new.
+      ov.slots[13].worn = "|cff1eff00|Hitem:9016::::|h[Old Dagger]|h|r"
+      ov.slots[13].offer = offer(201, "Assassin's Blade", 2200, 6, "set")
+      H.Render(result, NOW)
+      enter(rowOf("Assassin's Blade"))
+      assert.same({ "Assassin's Blade", "One-Hand | Daggers", "Damage Per Second | 10.0 -> 15.5", "Replaces Old Dagger" },
+        { cardLines()[1], cardLines()[2], cardLines()[3], cardLines()[4] })
     end)
 
-    it("compares a slot's row from the strip and lights the row; a slot with none says why", function()
+    -- About a row's name column wide: CARD_CHARS characters a line, in the longest languages too.
+    for _, code in ipairs({ "enUS", "deDE", "ruRU" }) do
+      it("keeps every line of the card within CARD_CHARS in " .. code, function()
+        if code ~= "enUS" then
+          local loc = helper.loadModule("Locale/Core.lua")
+          helper.loadModule("Locale/" .. code .. ".lua", loc)
+          local words = loc.Locales[code]
+          GC.L = setmetatable({}, { __index = function(_, k) return words[k] or k end })
+        end
+        ov.slots[1].worn = "|cff1eff00|Hitem:9001::::|h[Helm of the Exceedingly Long Named Order of Valor]|h|r"
+        ov.slots[1].offer = offer(107, "Crown of the Uncommonly Verbose Archmagus of the Falcon", 99990000, 4, "over")
+        H.Show()
+        local n = 0
+        for _, row in ipairs(list().rows) do
+          if shown(row) and row.data.kind ~= "skeleton" then
+            enter(row)
+            -- As drawn: a double line's two ends with room between them, an icon two characters wide.
+            for _, raw in ipairs(W.state(card()).lines) do
+              local text = type(raw) == "table" and (plain(raw[1]) .. "  " .. plain(raw[2])) or plain(raw)
+              text = text:gsub("|T.-|t", "  ")
+              for line in (text .. "\n"):gmatch("(.-)\n") do
+                local len = 0
+                for _ in line:gmatch("[^\128-\191]") do len = len + 1 end
+                assert.is_true(len <= H.C.CARD_CHARS, ("%s: %q is %d long"):format(code, line, len))
+                n = n + 1
+              end
+            end
+            leave(row)
+          end
+        end
+        assert.is_true(n > 20)
+      end)
+    end
+
+    it("swaps the card for the piece's tooltip and what is worn beside it while Shift is held, and back", function()
+      _G.GameTooltip_OnUpdate = function() end
+      H.Show()
+      local cloak = rowOf("Webwing Cloak")
+      alwaysCompare = true                                          -- read nowhere
+      enter(cloak)
+      assert.is_true(cardShown())
+      shift(true)
+      assert.is_false(cardShown())
+      assert.is_true(isShown(itemTip()))
+      assert.same({ "hyperlink", "|cff1eff00|Hitem:101::::|h[Webwing Cloak]|h|r" }, W.state(itemTip()).item)
+      assert.is_true(isShown(worn()))
+      assert.same({ "inventory", "player", 15 }, W.state(worn()).item)
+      assert.equal("You wear", textOf(H._view.wornWords))
+      -- Their own, comparing nothing; the client's data fills them in as it arrives
+      -- (GameTooltip_OnUpdate runs the refresh the template only marks).
+      assert.is_nil(itemTip().supportsItemComparison)
+      assert.equal(_G.GameTooltip_OnUpdate, W.state(itemTip()).scripts.OnUpdate)
+      assert.equal(_G.GameTooltip_OnUpdate, W.state(worn()).scripts.OnUpdate)
+      assert.is_nil(cloak.UpdateTooltip)
+      assert.equal(0, compared)
+      shift(false)
+      assert.is_true(cardShown())
+      assert.is_false(isShown(itemTip()))
+      assert.is_false(isShown(worn()))
+      leave(cloak)
+      -- Held as the cursor comes: the pair at once. An empty slot: the piece alone.
+      compareKey = true
+      enter(rowOf("Demon Band"))
+      assert.is_false(cardShown())
+      assert.is_true(isShown(itemTip()))
+      assert.is_false(isShown(worn()))
+      _G.GameTooltip_OnUpdate = nil
+    end)
+
+    it("shows the same from a slot of the strip, what is worn alone for a slot with nothing to buy, and says why", function()
       H.Show()
       local back = slotOf(15)
       enter(back)
-      assert.equal(back, tipOwner)
-      assert.equal("|cff1eff00|Hitem:101::::|h[Webwing Cloak]|h|r", tipLink)
+      assert.is_true(cardShown())
+      assert.equal(back, card():GetOwner())
+      assert.equal("Webwing Cloak", cardLines()[1])
       assert.is_true(lit(rowOf("Webwing Cloak")))
-      tipLink = nil
-      back:UpdateTooltip()
-      assert.equal("|cff1eff00|Hitem:101::::|h[Webwing Cloak]|h|r", tipLink)
+      assert.is_nil(back.UpdateTooltip)
       leave(back)
+      assert.is_false(cardShown())
       assert.is_false(lit(rowOf("Webwing Cloak")))
-      -- The reasons, under the slot's name.
+      -- The reasons, under the slot's name, in GameTooltip.
       local CASES = {
         { 6, "Waist", "Better ones need level 22: one level to go." },
         { 13, "Trinket", "GoldCap does not weigh trinket, shirt and tabard effects." },
@@ -657,9 +795,119 @@ describe("HERO tab", function()
         enter(slotOf(case[1]))
         assert.equal(case[2], plain(tipText))
         assert.same({ case[3] }, tipLines)
+        assert.is_false(cardShown())
       end
       enter(slotOf(8))                                              -- over the budget: its row
-      assert.equal("|cff1eff00|Hitem:104::::|h[Feet of the Lynx]|h|r", tipLink)
+      assert.equal("Feet of the Lynx", cardLines()[1])
+      -- No reason and nothing to buy: what it wears, in the worn tooltip alone.
+      wornLinks[1] = "|cff1eff00|Hitem:9001::::|h[Old Cap]|h|r"
+      ov.slots[1].reason = nil
+      H.Render(result, NOW)
+      enter(slotOf(1))
+      assert.is_false(cardShown())
+      assert.is_true(isShown(worn()))
+      assert.same({ "inventory", "player", 1 }, W.state(worn()).item)
+    end)
+
+    it("fills the card in once the client has the piece or what is worn, only while it shows that piece", function()
+      uncached[777], uncached[9015] = true, true
+      ov.slots[1].worn = "item:9015"
+      ov.slots[1].offer = offer(777, "Smoke Mask", 3000, 4, "budget", { link = "item:777" })
+      H.Show()
+      local mask = rowOf("Unknown item")
+      enter(mask)
+      assert.equal("Unknown item", cardLines()[1])
+      assert.equal("Replaces Unknown item", cardLines()[3])
+      table.sort(requested)
+      assert.same({ 777, 9015 }, requested)
+      local before = card():GetOwner()
+      uncached[777] = nil
+      H.OnItemInfo(777)
+      assert.equal("Smoke Mask", cardLines()[1])
+      assert.equal("Replaces Unknown item", cardLines()[3])
+      uncached[9015] = nil
+      H.OnItemInfo(4242)                                            -- an item it does not wait on: nothing
+      assert.equal("Replaces Unknown item", cardLines()[3])
+      H.OnItemInfo(9015)
+      assert.equal("Replaces Old Cloak", cardLines()[3])
+      assert.equal(before, card():GetOwner())
+      -- Gone with the cursor: nothing drawn after.
+      leave(mask)
+      uncached[777] = true
+      enter(mask)
+      leave(mask)
+      local lines = cardLines()
+      uncached[777] = nil
+      H.OnItemInfo(777)
+      assert.same(lines, cardLines())
+      assert.is_false(cardShown())
+    end)
+
+    it("keeps the card through a paint while the row shows the same piece, and drops it when it does not", function()
+      H.Show()
+      local gloves = rowOf("Bristlebark Gloves")
+      enter(gloves)
+      H.Render(result, NOW)                                         -- a paint, the same piece
+      assert.is_true(cardShown())
+      ov.slots[7].offer = offer(108, "Other Gloves", 2000, 3, "budget")
+      H.Render(result, NOW)
+      assert.is_false(cardShown())
+    end)
+
+    -- Where they stand: a 1600 px screen, the hovered row's top at 500 px, the card 240 x 160, the
+    -- piece 300 x 400 and what is worn 300 x 380.
+    it("stands outside the window: beside it, side by side or stacked on the roomier side, over it only from its left", function()
+      local SIZES = { GoldCapHeroCard = { 240, 160 }, GoldCapHeroItemTooltip = { 300, 400 },
+        GoldCapHeroWornTooltip = { 300, 380 } }
+      local create = _G.CreateFrame
+      _G.CreateFrame = function(kind, name, parent, template)
+        local f = create(kind, name, parent, template)
+        if SIZES[name] then W.state(f).width, W.state(f).height = SIZES[name][1], SIZES[name][2] end
+        return f
+      end
+      _G.UIParent = { GetRight = function() return 1600 end, GetEffectiveScale = function() return 1 end }
+      local left, right = 100, 820
+      function host:GetLeft() return left end
+      function host:GetRight() return right end
+      function host:GetEffectiveScale() return 1 end
+      H.Show()
+      local lf = list().frame
+      function lf:GetLeft() return left + 88 end
+      local cloak = rowOf("Webwing Cloak")
+      function cloak:GetTop() return 500 end
+      function cloak:GetBottom() return 460 end
+      local function first(tip) return W.state(tip).points[1] end
+      enter(cloak)
+      assert.same({ "TOPLEFT", _G.UIParent, "BOTTOMLEFT", 828, 500 }, first(card()))
+      shift(true)
+      assert.same({ "TOPLEFT", _G.UIParent, "BOTTOMLEFT", 828, 500 }, first(itemTip()))
+      assert.same({ "TOPLEFT", itemTip(), "TOPRIGHT", 0, 0 }, first(worn()))
+      shift(false)
+      leave(cloak)
+      -- The window on the right: the left side.
+      left, right = 1000, 1580
+      enter(cloak)
+      assert.same({ "TOPRIGHT", _G.UIParent, "BOTTOMLEFT", 992, 500 }, first(card()))
+      shift(true)
+      assert.same({ "TOPRIGHT", _G.UIParent, "BOTTOMLEFT", 992, 500 }, first(itemTip()))
+      assert.same({ "TOPRIGHT", itemTip(), "TOPLEFT", 0, 0 }, first(worn()))
+      shift(false)
+      leave(cloak)
+      -- In the middle: no side holds the pair side by side; stacked on the roomier one.
+      left, right = 500, 1220
+      enter(cloak)
+      shift(true)
+      assert.same({ "TOPRIGHT", _G.UIParent, "BOTTOMLEFT", 492, 500 }, first(itemTip()))
+      assert.same({ "TOPRIGHT", itemTip(), "BOTTOMRIGHT", 0, 0 }, first(worn()))
+      shift(false)
+      leave(cloak)
+      -- A window as wide as the screen leaves: over it from its left, the right edge at the piece
+      -- column (the list's left, 88 px in, and its columns'), under the row where it fits.
+      left, right = 150, 1450
+      enter(cloak)
+      local mainX = list().cols.mainX
+      assert.same({ "TOPRIGHT", _G.UIParent, "BOTTOMLEFT", 150 + 88 + mainX - 8, 460 - 8 }, first(card()))
+      _G.CreateFrame = create
     end)
 
     it("scrolls the list to a slot's row on a click, and leaves a modified click to the client", function()
@@ -683,140 +931,6 @@ describe("HERO tab", function()
       enter(rowOf("Webwing Cloak"))
       H.Render(result, NOW)
       assert.is_false(lit(slotOf(15)))
-    end)
-
-    -- What is worn in the slot, beside the piece: the client's own tooltip of the inventory slot, in
-    -- a tooltip of GoldCap's own that never compares.
-    local function worn() return H._view.wornTip end
-    local function wornShown() return worn() ~= nil and shown(worn()) end
-    local function wornItem() return worn() and W.state(worn()).item end
-
-    it("shows what is worn in a row's slot beside the piece on a plain hover, and hides it with the piece", function()
-      local made = {}
-      local create = _G.CreateFrame
-      _G.CreateFrame = function(kind, name, parent, template)
-        if kind == "GameTooltip" then made[#made + 1] = { name = name, template = template } end
-        return create(kind, name, parent, template)
-      end
-      H.Show()
-      local cloak = rowOf("Webwing Cloak")
-      enter(cloak)
-      assert.is_true(tipShown)
-      assert.is_true(wornShown())
-      assert.same({ "inventory", "player", 15 }, wornItem())
-      assert.equal(cloak, worn():GetOwner())
-      assert.equal("ANCHOR_NONE", W.state(worn()).anchor)
-      -- Beside GameTooltip, its top level with GameTooltip's, on screen.
-      assert.same({ { "TOPLEFT", _G.GameTooltip, "TOPRIGHT", 0, 0 } }, W.state(worn()).points)
-      assert.is_true(W.state(worn()).clamped)
-      -- Marked as what is worn.
-      assert.equal("You wear", textOf(H._view.wornWords))
-      assert.is_true(shown(H._view.wornHead))
-      -- Made once, from GameTooltipTemplate, carrying no comparison of its own.
-      assert.same({ { name = "GoldCapHeroWornTooltip", template = "GameTooltipTemplate" } }, made)
-      assert.is_nil(worn().supportsItemComparison)
-      assert.equal(0, compared)
-      -- GameTooltip keeps the piece and GoldCap's lines.
-      assert.equal("|cff1eff00|Hitem:101::::|h[Webwing Cloak]|h|r", tipLink)
-      assert.equal("GOLDCAP HERO", tipLines[2])
-      leave(cloak)
-      assert.is_false(tipShown)
-      assert.is_false(wornShown())
-      -- The bag row's piece is set beside what it would replace, as an offer's is.
-      enter(rowOf("Forest Leather Bracers"))
-      assert.is_true(wornShown())
-      assert.same({ "inventory", "player", 9 }, wornItem())
-      assert.equal(1, #made)
-    end)
-
-    it("shows what is worn from the strip's slot, none for an empty slot or a slot with no row", function()
-      H.Show()
-      local back = slotOf(15)
-      enter(back)
-      assert.is_true(wornShown())
-      assert.same({ "inventory", "player", 15 }, wornItem())
-      assert.equal(back, worn():GetOwner())
-      leave(back)
-      assert.is_false(wornShown())
-      -- A ring for an empty finger: nothing worn to show, from its row or its slot.
-      enter(rowOf("Demon Band"))
-      assert.is_true(tipShown)
-      assert.is_false(wornShown())
-      enter(slotOf(11))
-      assert.is_false(wornShown())
-      -- A slot with no row says why, or shows what it wears in GameTooltip alone; its refresh
-      -- (UpdateTooltip is its OnEnter) takes away what an earlier hover left.
-      enter(slotOf(15))
-      assert.is_true(wornShown())
-      enter(slotOf(1))
-      assert.equal("Nothing on the auction house beats what you wear at your level.", tipLines[1])
-      assert.is_false(wornShown())
-      wornLinks[1] = "|cff1eff00|Hitem:9001::::|h[Old Cap]|h|r"
-      ov.slots[1].reason = nil
-      H.Render(result, NOW)
-      enter(slotOf(15))
-      assert.is_true(wornShown())
-      slotOf(1):UpdateTooltip()
-      assert.equal("|cff1eff00|Hitem:9001::::|h[Old Cap]|h|r", tipLink)
-      assert.is_false(wornShown())
-    end)
-
-    it("leaves what is worn to the game while it compares: Shift held, or alwaysCompareItems on", function()
-      H.Show()
-      local cloak = rowOf("Webwing Cloak")
-      compareKey = true
-      enter(cloak)
-      assert.is_true(tipShown)
-      assert.is_false(wornShown())
-      leave(cloak)
-      compareKey, alwaysCompare = false, true
-      enter(cloak)
-      assert.is_true(tipShown)
-      assert.is_false(wornShown())
-      leave(cloak)
-      assert.equal(0, compared)
-    end)
-
-    it("hands what is worn to the game when Shift goes down mid-hover, and takes it back when it comes up", function()
-      H.Show()
-      local cloak = rowOf("Webwing Cloak")
-      enter(cloak)
-      assert.is_true(wornShown())
-      compareKey = true
-      cloak:UpdateTooltip()                                         -- GameTooltip's own refresh while it is up
-      assert.is_true(tipShown)
-      assert.is_false(wornShown())
-      compareKey = false
-      cloak:UpdateTooltip()
-      assert.is_true(wornShown())
-      -- From the strip the same way.
-      leave(cloak)
-      local back = slotOf(15)
-      enter(back)
-      compareKey = true
-      back:UpdateTooltip()
-      assert.is_false(wornShown())
-    end)
-
-    it("stands on the side of the piece away from the window", function()
-      _G.UIParent = { GetRight = function() return 1600 end, GetEffectiveScale = function() return 1 end }
-      function host:GetTop() return 800 end
-      function host:GetEffectiveScale() return 1 end
-      local right = 1500
-      function host:GetRight() return right end
-      H.Show()
-      local cloak = rowOf("Webwing Cloak")
-      function cloak:GetTop() return 600 end
-      -- No room right of the window: GameTooltip on its left, what is worn further left.
-      enter(cloak)
-      assert.same({ "TOPRIGHT", host, "TOPLEFT", -8, -200 }, tipPoints[1])
-      assert.same({ { "TOPRIGHT", _G.GameTooltip, "TOPLEFT", 0, 0 } }, W.state(worn()).points)
-      leave(cloak)
-      -- Room on the right: both there.
-      right = 900
-      enter(cloak)
-      assert.same({ "TOPLEFT", host, "TOPRIGHT", 8, -200 }, tipPoints[1])
-      assert.same({ { "TOPLEFT", _G.GameTooltip, "TOPRIGHT", 0, 0 } }, W.state(worn()).points)
     end)
   end)
 

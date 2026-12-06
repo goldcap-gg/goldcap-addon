@@ -2437,8 +2437,6 @@ GC.Locales.itIT = {
   ["Your main hand's pick is a two-hander."] = "La scelta per la mano principale è un'arma a due mani.",
   ["lvl %d"] = "liv. %d",
   ["up to %s of %s"] = "fino a %s di %s",
-  ["%s on an empty slot"] = "%s su uno slot vuoto",
-  ["%s over %s"] = "%s rispetto a %s",
   ["Equip"] = "Indossa",
   ["You cannot change gear in combat."] = "Non puoi cambiare equipaggiamento in combattimento.",
   ["%d points"] = "%d punti",
@@ -2446,4 +2444,8 @@ GC.Locales.itIT = {
   ["Weights from"] = "Pesi da",
   -- HERO: the label over what you wear, beside a hovered piece.
   ["You wear"] = "Indossi",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "Sostituisce %s",
+  ["Empty slot"] = "Slot vuoto",
+  ["Hold Shift for the full tooltips"] = "Tieni Maiusc: i tooltip completi",
 }

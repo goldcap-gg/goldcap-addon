@@ -353,3 +353,35 @@ end
 function V.LinePiece(stale)
   return { itemID = stale.itemID, version = stale.ver }
 end
+
+-- Where the hover's tooltips stand (UI/HeroFrame.lua measures, this decides), in screen pixels:
+-- g = { screen (its width), left and right (the window's edges), main (the left edge of the
+-- list's piece column: the name, then the gain and the price right of it), top and bottom (the
+-- hovered row's or slot's), widths and heights (the tooltips, nearest the window first: the card
+-- alone, or the piece and what is worn), gap }. The rule, the first that holds:
+--   "right"       side by side right of the window, when the screen has room for all of them;
+--   "left"        side by side left of it, when that side has the room;
+--   "stackRight", "stackLeft": one under the other on the side with more room, when it holds the
+--                 widest of them;
+--   "over"        no side holds even one: over the window from its left, its right edge at the
+--                 piece column's left edge, so it covers the rail, the boxes and the slot column
+--                 and never the names, the gains or the prices; under the hovered row when the
+--                 screen has room below it, else over it, never on the row itself.
+-- The tops are level with the row's top, except "over". Answers the mode and, for "over", the top.
+function V.Place(g)
+  local widths, heights, gap = g.widths or {}, g.heights or {}, g.gap or 0
+  local sum, widest, tall = 0, 0, 0
+  for i, w in ipairs(widths) do
+    sum = sum + w + (i > 1 and 0 or gap)
+    widest = math.max(widest, w)
+    tall = tall + (heights[i] or 0)
+  end
+  local right, left = g.screen - g.right, g.left
+  if right >= sum then return "right" end
+  if left >= sum then return "left" end
+  local roomy = right >= left and "stackRight" or "stackLeft"
+  if math.max(right, left) >= widest + gap then return roomy end
+  local below = g.bottom - gap
+  if below - tall >= 0 then return "over", below end
+  return "over", g.top + gap + tall
+end

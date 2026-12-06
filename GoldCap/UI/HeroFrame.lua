@@ -60,6 +60,9 @@ local HD = {
   -- columns and panels.
   NARROW = 560,
   TYPE_S = 0.4, -- a typed weight weighs again once the typing stops this long
+  -- The hover's card: at most this many characters a line, about a row's name column wide at the
+  -- least window (640) and the default (720); its gap from the window.
+  CARD_CHARS = 34, TIP_GAP = 8,
 }
 Hero.C = HD
 
@@ -358,39 +361,69 @@ end
 function Hero.IsShown() return shown() end
 
 -- Tooltips -------------------------------------------------------------------------------------
+--
+-- A piece under the cursor (a row, its slot in the strip, a choice under an opened row) shows one
+-- small card of GoldCap's own beside the window: the piece, what it replaces, what it changes,
+-- what it adds and costs, and why it is there (cardLines). Holding Shift swaps the card for the
+-- whole pair: the piece's own item tooltip and what is worn in its slot beside it (fillPair), and
+-- letting go brings the card back, on MODIFIER_STATE_CHANGED while the hover lasts. The three are
+-- GoldCap's own tooltips made from GameTooltipTemplate, which, unlike GameTooltip, does not carry
+-- supportsItemComparison: the game never compares them (TooltipDataRules.FinalizeItemTooltip), so
+-- neither Shift nor the alwaysCompareItems setting opens its comparison over the list (owner's
+-- screenshot, 06.12). None is one of UI/Tooltip.lua's carriers: no price lines of GoldCap's on
+-- them. The card is written line by line only, so nothing but its own lines is on it. Each is
+-- drawn once a hover and placed once (placeHover); only the client's item data arriving fills
+-- one in again, in place. GameTooltip keeps the text tips (a reason, Equip in a fight).
 
--- What is worn in a hovered row's slot, beside the piece (wornTip below), and its label.
-local function hideWorn()
-  if view.wornTip then view.wornTip:Hide() end
+-- What is under the cursor: { owner, row, full (the pair is up), waits (item ids the card waits
+-- on) }, or nil.
+local function hideHover()
+  for _, key in ipairs({ "cardTip", "itemTip", "wornTip" }) do
+    if view[key] then view[key]:Hide() end
+  end
+  view.hover = nil
+  local keys = view.keys
+  if keys then pcall(keys.UnregisterEvent, keys, "MODIFIER_STATE_CHANGED") end
 end
 
 local function hideTip()
   if GameTooltip then GameTooltip:Hide() end
-  hideWorn()
+  hideHover()
 end
 
--- Whether the game itself compares the piece GameTooltip shows with what is worn: the compare
--- modifier held (Shift, unless the player bound it elsewhere: DisenchantFrame.lua's comparing) or
--- the alwaysCompareItems setting on. Blizzard's own test for GameTooltip, TooltipUtil's
--- ShouldDoItemComparison (Blizzard_SharedXMLGame/Tooltip/TooltipUtil.lua:4-7, live and Forever).
-local function gameCompares()
-  local click, cvar = _G.IsModifiedClick, _G.GetCVarBool
-  if type(click) == "function" and click("COMPAREITEMS") then return true end
-  return type(cvar) == "function" and cvar("alwaysCompareItems") == true
+-- Whether the compare modifier is held (Shift unless the player bound it elsewhere), as
+-- DisenchantFrame.lua's comparing asks it. The alwaysCompareItems setting is not read: the pair
+-- comes only while the player holds the key.
+local function comparing()
+  local click = _G.IsModifiedClick
+  return type(click) == "function" and click("COMPAREITEMS") == true
 end
 
--- The tooltip of what is worn, made once from GameTooltipTemplate. Only GameTooltip itself carries
--- supportsItemComparison (GameTooltip.xml), so this one never compares; UI/Tooltip.lua writes no
--- GoldCap lines into it (it is not one of its carriers). SetInventoryItem clears the tooltip
--- before it fills it, so the words saying it is what you wear sit on a label over its top edge,
--- as the game's own comparison marks the worn piece (ShoppingTooltipTemplate's CompareHeader,
--- Forever's GameTooltip.xml:111-127: the same atlas, face and colour, 30 px wider than its words).
--- The template keeps it on the screen with room above for that label (SharedTooltipTemplate's
--- clampedToScreen, SharedTooltip_OnLoad's clamp insets); set here again all the same.
+-- One of the hover's tooltips, made once: `name`, clamped to the screen. The piece's and the worn
+-- one fill themselves from the client's item data (TooltipDataHandler's accessors), and
+-- GameTooltipTemplate only marks such a tooltip to be built again when that data arrives
+-- (GameTooltipDataMixin:OnEvent on TOOLTIP_DATA_UPDATE, RefreshDataNextUpdate); the build happens
+-- in GameTooltip_OnUpdate, which GameTooltip itself runs and the template does not. They run it
+-- too, so "Retrieving item information" fills in while they are up; no owner of theirs has an
+-- UpdateTooltip, so it only does that. The card is the hover's own lines: Hero.OnItemInfo writes it
+-- again.
+local function tipFrame(key, name, data)
+  if view[key] then return view[key] end
+  local tip = CreateFrame("GameTooltip", name, UIParent, "GameTooltipTemplate")
+  tip:SetClampedToScreen(true)
+  if data and type(_G.GameTooltip_OnUpdate) == "function" then tip:SetScript("OnUpdate", _G.GameTooltip_OnUpdate) end
+  view[key] = tip
+  return tip
+end
+
+-- What is worn, under a label over its top edge saying so: SetInventoryItem clears every line
+-- before it fills the tooltip, so a header line would not survive it. The game's own comparison
+-- marks the worn piece the same way (ShoppingTooltipTemplate's CompareHeader, Forever's
+-- GameTooltip.xml:111-127: the same atlas, face and colour, 30 px wider than its words); the
+-- template keeps room above the tooltip for it on the screen (SharedTooltip_OnLoad's clamp insets).
 local function wornFrame()
   if view.wornTip then return view.wornTip end
-  local tip = CreateFrame("GameTooltip", "GoldCapHeroWornTooltip", UIParent, "GameTooltipTemplate")
-  tip:SetClampedToScreen(true)
+  local tip = tipFrame("wornTip", "GoldCapHeroWornTooltip", true)
   local head = CreateFrame("Frame", nil, tip)
   head:SetSize(100, 22)
   head:SetPoint("BOTTOMLEFT", tip, "TOPLEFT", 0, -1)
@@ -401,35 +434,15 @@ local function wornFrame()
   words:SetPoint("CENTER")
   local c = GC.Kit.Tokens.blizzard.tipTitle
   words:SetTextColor(c[1], c[2], c[3], 1)
-  view.wornTip, view.wornHead, view.wornWords = tip, head, words
+  view.wornHead, view.wornWords = head, words
   return tip
-end
-
--- What is worn in `row`'s slot beside GameTooltip, which compareTip has just filled for `owner`:
--- on the side of it away from the window (ItemTooltipOutside put GameTooltip by its TOPRIGHT left
--- of the window, else right of it), the tops level. Only while the game is not comparing: with
--- Shift held, or alwaysCompareItems on, GameTooltip shows what is worn itself, and never both.
--- None for an empty slot. The client's own call, as its equipment flyout makes it
--- (Forever's Camelot/EquipmentFlyout.lua:389); GoldCap asks for no comparison.
-local function wornTip(owner, row)
-  if not (row.worn and type(row.slot) == "number") or gameCompares() then return hideWorn() end
-  local tip = wornFrame()
-  tip:SetOwner(owner, "ANCHOR_NONE")
-  tip:ClearAllPoints()
-  if GameTooltip:GetPoint(1) == "TOPRIGHT" then
-    tip:SetPoint("TOPRIGHT", GameTooltip, "TOPLEFT", 0, 0)
-  else
-    tip:SetPoint("TOPLEFT", GameTooltip, "TOPRIGHT", 0, 0)
-  end
-  view.wornWords:SetText(GC.L["You wear"])
-  view.wornHead:SetWidth(view.wornWords:GetStringWidth() + 30)
-  tip:SetInventoryItem("player", row.slot)
 end
 
 -- A line of words for what `owner` is, wrapping, on the side of it the screen has room on; with a
 -- title over them when given.
 local function textTip(owner, text, title)
   if not GameTooltip then return end
+  hideHover()
   GameTooltip:SetOwner(owner, Theme.TooltipAnchor(owner))
   if title then
     GameTooltip:SetText(GC.Util.ClientText(title), 1, 1, 1, 1, true)
@@ -441,33 +454,222 @@ local function textTip(owner, text, title)
   GameTooltip:Show()
 end
 
--- The compare tooltip of a row's piece (an offer, or a bag piece), from `owner` (the row, or its
--- slot in the strip): the game's own GameTooltip of the piece beside the window, and GoldCap's lines
--- under it: what it adds over what it replaces, and why it is in the list. The comparison with what
--- is worn is the game's own: GameTooltip compares an item it shows while the compare modifier is
--- held (Shift) or the alwaysCompareItems setting is on (TooltipDataRules.FinalizeItemTooltip, live
--- and Forever). GoldCap never asks for it itself: GameTooltip_ShowCompareItem reaches
--- C_TooltipComparison.CompareItem, protected in both games (spec/disenchant_frame_spec.lua). The
--- owner's UpdateTooltip, which GameTooltip runs while it is shown, draws it again, so Shift pressed
--- over a row compares it there and then. Until then, what is worn in the slot stands beside it
--- (wornTip), and goes the moment the game compares.
-local function compareTip(owner, row)
-  local link = row and row.offer and (row.offer.link or row.offer.itemString)
-  if not (GameTooltip and link and view.container) then return hideWorn() end
-  Theme.ItemTooltipOutside(owner, view.container:GetParent())
-  GameTooltip:SetHyperlink(link)
+-- A weapon's damage per second as the client's stats give it (C_Item.GetItemStats), or nil.
+local function weaponDps(link)
+  local item = _G.C_Item
+  local get = (item and item.GetItemStats) or _G.GetItemStats
+  if type(get) ~= "function" or type(link) ~= "string" then return nil end
+  local ok, stats = pcall(get, link)
+  return ok and type(stats) == "table" and tonumber(stats.ITEM_MOD_DAMAGE_PER_SECOND_SHORT) or nil
+end
+
+-- The card's lines for `row` (an offer, a bag piece or a choice) in `tip`, and the items it still
+-- waits on (an id the client has no name or quality for yet), asked for. In this order: the
+-- piece's icon and name in its quality's colour; where it goes and its kind, and a weapon's damage
+-- per second, what is worn there's first; what it replaces, or an empty slot; what it changes, in
+-- the client's stat names, gains green and losses red; what it adds and what it costs, over the
+-- budget said; why it is in the list; and that Shift shows the whole pair. Every line at most
+-- CARD_CHARS wide, so the card is about as wide as a row's name column.
+local function cardLines(tip, row)
   local B = GC.Kit.Tokens.blizzard
   local V = GC.HeroView
+  local o = row.offer
+  local link, id = o.link or o.itemString, o.itemID
+  local waits = {}
+  local item = _G.C_Item
+  local quality = Theme.QualityColor(id, nil, true)
+  local name = nameOf(link, id)
+  if not quality or name == GC.L["Unknown item"] then waits[id] = true end
+  local q = quality and { quality.r, quality.g, quality.b } or B.tipWhite
+  local icon = itemIcon(id) or 134400
+  local head = ("|T%s:16:16:0:0:64:64:5:59:5:59|t %s"):format(tostring(icon), GC.Util.WrapText(name, HD.CARD_CHARS - 3))
+  tip:AddLine(GC.Util.ClientText(head), q[1], q[2], q[3])
+  local okI, _, _, subType, equipLoc, _, classID = pcall(item and item.GetItemInfoInstant or error, link)
+  if okI then
+    local d = B.tipBody
+    tip:AddDoubleLine(GC.Util.ClientText(_G[equipLoc or ""] or ""), GC.Util.ClientText(subType or ""), d[1], d[2], d[3],
+      d[1], d[2], d[3])
+    local new = classID == 2 and weaponDps(link) or nil
+    if new then
+      local was = row.worn and weaponDps(row.worn) or nil
+      local words = was and ("%.1f → %.1f"):format(was, new) or ("%.1f"):format(new)
+      tip:AddDoubleLine(GC.Util.ClientText(_G.ITEM_MOD_DAMAGE_PER_SECOND_SHORT or "DPS"), GC.Util.ClientText(words),
+        d[1], d[2], d[3], 1, 1, 1)
+    end
+  end
+  local w = B.tipWhite
+  local wornID = itemIdOf(row.worn)
+  if row.worn then
+    local wornName = nameOf(row.worn, wornID)
+    if wornID and wornName == GC.L["Unknown item"] then waits[wornID] = true end
+    tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["Replaces %s"]:format(wornName)), HD.CARD_CHARS), w[1], w[2], w[3])
+  else
+    tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["Empty slot"]), HD.CARD_CHARS), w[1], w[2], w[3])
+  end
+  local parts = {}
+  for _, part in ipairs(GC.ForeverUpgrades.DiffParts(o.diffs)) do
+    parts[#parts + 1] = GC.Util.Colored(part.loss and B.loss or B.profit, part.text)
+  end
+  if #parts > 0 then tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(table.concat(parts, ", ")), HD.CARD_CHARS)) end
   local vm = state.vm or {}
-  local words = V.FigureWords((vm.figure or {}).kind, row.figure or 0)
-  local gain = row.worn and GC.L["%s over %s"]:format(words, nameOf(row.worn, itemIdOf(row.worn)))
-    or GC.L["%s on an empty slot"]:format(words)
-  GameTooltip:AddLine(" ")
-  GameTooltip:AddLine("GOLDCAP HERO", B.goldText[1], B.goldText[2], B.goldText[3])
-  GameTooltip:AddLine(GC.Util.ClientText(gain), B.profit[1], B.profit[2], B.profit[3], true)
-  GameTooltip:AddLine(GC.Util.ClientText(V.WhyText(row)), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)
-  GameTooltip:Show()
-  wornTip(owner, row)
+  local gainText = GC.Util.ClientText(V.FigureWords((vm.figure or {}).kind, row.figure or 0))
+  local g = B.profit
+  if row.kind == "bag" then
+    tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(gainText), HD.CARD_CHARS), g[1], g[2], g[3])
+  else
+    local price = GC.Util.CoinText(math.max(0, math.floor(tonumber(o.price) or 0)))
+    local function chars(s) return #(s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "  ")) end
+    if chars(gainText) + 2 + chars(price) <= HD.CARD_CHARS then
+      tip:AddDoubleLine(gainText, price, g[1], g[2], g[3], w[1], w[2], w[3])
+    else
+      tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(gainText), HD.CARD_CHARS), g[1], g[2], g[3])
+      tip:AddLine(price, w[1], w[2], w[3])
+    end
+    if row.over then
+      local a = B.warn
+      tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["Over budget"]), HD.CARD_CHARS), a[1], a[2], a[3])
+    end
+  end
+  local why = V.WhyText(row)
+  local n = B.tipNote
+  if why then tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(why), HD.CARD_CHARS), n[1], n[2], n[3]) end
+  local h = B.tipHint
+  tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["Hold Shift for the full tooltips"]), HD.CARD_CHARS), h[1], h[2], h[3])
+  for wanted in pairs(waits) do
+    if item and item.RequestLoadItemDataByID then pcall(item.RequestLoadItemDataByID, wanted) end
+  end
+  return waits
+end
+
+-- The pair under Shift: the piece in its own item tooltip, and what is worn in its slot beside it
+-- (the client's own call, as its equipment flyout makes it: Forever's
+-- Camelot/EquipmentFlyout.lua:389), none for an empty slot. GoldCap's lines stay on the card: a
+-- data refresh builds an item tooltip again from the client's data and would drop them.
+local function fillPair(owner, row)
+  local tips = {}
+  local o = row.offer
+  local link = o and (o.link or o.itemString)
+  if link then
+    local tip = tipFrame("itemTip", "GoldCapHeroItemTooltip", true)
+    tip:SetOwner(owner, "ANCHOR_NONE")
+    tip:SetHyperlink(link)
+    tips[#tips + 1] = tip
+  end
+  if row.worn and type(row.slot) == "number" then
+    local tip = wornFrame()
+    tip:SetOwner(owner, "ANCHOR_NONE")
+    view.wornWords:SetText(GC.L["You wear"])
+    view.wornHead:SetWidth(view.wornWords:GetStringWidth() + 30)
+    tip:SetInventoryItem("player", row.slot)
+    tips[#tips + 1] = tip
+  end
+  return tips
+end
+
+-- A frame's edge in screen pixels (its own scale), or nil where the client has no geometry for it.
+local function px(f, edge)
+  local get = f and f["Get" .. edge]
+  local v = type(get) == "function" and get(f) or nil
+  if type(v) ~= "number" then return nil end
+  local scale = f.GetEffectiveScale and f:GetEffectiveScale() or 1
+  return v * (type(scale) == "number" and scale or 1)
+end
+
+-- `tips` (nearest the window first) placed for `owner` by GC.HeroView.Place's rule, measured as
+-- they are now filled: outside the window, beside the row, tops level, the second beside the first
+-- or under it; over the window only from its left and clear of the row and the piece column. The
+-- client clamps them to the screen. Where a frame has no geometry yet, right of the window.
+local function placeHover(owner, tips)
+  local window = view.container and view.container:GetParent()
+  local ui = UIParent
+  local uiScale = ui and ui.GetEffectiveScale and ui:GetEffectiveScale() or 1
+  local g = { screen = px(ui, "Right"), left = px(window, "Left"), right = px(window, "Right"), top = px(owner, "Top"),
+    bottom = px(owner, "Bottom"), widths = {}, heights = {}, gap = HD.TIP_GAP }
+  local list, cols = view.list, view.list and view.list.cols
+  local listLeft = list and px(list.frame, "Left")
+  g.main = listLeft and cols and listLeft + cols.mainX * ((list.frame.GetEffectiveScale and list.frame:GetEffectiveScale()) or 1)
+    or g.left
+  for i, tip in ipairs(tips) do
+    tip:ClearAllPoints()
+    g.widths[i], g.heights[i] = px(tip, "Width") or 0, px(tip, "Height") or 0
+  end
+  local first, second = tips[1], tips[2]
+  if not first then return end
+  local mode, top = "fallback", nil
+  if g.screen and g.left and g.right and g.top and g.bottom and g.main then mode, top = GC.HeroView.Place(g) end
+  local function onScreen(point, x, y) first:SetPoint(point, ui, "BOTTOMLEFT", x / uiScale, y / uiScale) end
+  local gap = HD.TIP_GAP
+  if mode == "right" or mode == "stackRight" then
+    onScreen("TOPLEFT", g.right + gap, g.top)
+  elseif mode == "left" or mode == "stackLeft" then
+    onScreen("TOPRIGHT", g.left - gap, g.top)
+  elseif mode == "over" then
+    onScreen("TOPRIGHT", g.main - gap, top)
+  else
+    first:SetPoint("TOPLEFT", window, "TOPRIGHT", gap, 0)
+  end
+  if not second then return end
+  if mode == "left" then
+    second:SetPoint("TOPRIGHT", first, "TOPLEFT", 0, 0)
+  elseif mode == "stackRight" then
+    second:SetPoint("TOPLEFT", first, "BOTTOMLEFT", 0, 0)
+  elseif mode == "stackLeft" or mode == "over" then
+    second:SetPoint("TOPRIGHT", first, "BOTTOMRIGHT", 0, 0)
+  else
+    second:SetPoint("TOPLEFT", first, "TOPRIGHT", 0, 0)
+  end
+end
+
+-- The hover drawn as it is now: the pair while Shift is held, else the card; placed once.
+local function drawHover()
+  local h = view.hover
+  if not h then return end
+  for _, key in ipairs({ "cardTip", "itemTip", "wornTip" }) do
+    if view[key] then view[key]:Hide() end
+  end
+  h.full, h.waits = comparing(), nil
+  local tips
+  if h.row.kind == "worn" then
+    tips = fillPair(h.owner, { worn = h.row.worn, slot = h.row.slot })
+  elseif h.full then
+    tips = fillPair(h.owner, h.row)
+  else
+    local tip = tipFrame("cardTip", "GoldCapHeroCard")
+    tip:SetOwner(h.owner, "ANCHOR_NONE")
+    h.waits = cardLines(tip, h.row)
+    tip:Show()
+    tips = { tip }
+  end
+  placeHover(h.owner, tips)
+end
+
+-- `row` (a piece: an offer, a bag piece, a choice; or { kind = "worn", worn, slot } for a slot of
+-- the strip with nothing to buy) under the cursor, from `owner`.
+local function hoverPiece(owner, row)
+  if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == owner then GameTooltip:Hide() end
+  hideHover()
+  if not (row and view.container and (row.offer or row.kind == "worn")) then return end
+  view.hover = { owner = owner, row = row }
+  if not view.keys then
+    view.keys = CreateFrame("Frame")
+    view.keys:SetScript("OnEvent", function()
+      local h = view.hover
+      if h and h.row.kind ~= "worn" and comparing() ~= h.full then drawHover() end
+    end)
+  end
+  pcall(view.keys.RegisterEvent, view.keys, "MODIFIER_STATE_CHANGED")
+  drawHover()
+end
+
+-- The card again, in place, once the client has an item it waited on: only while the same hover
+-- still shows the card.
+local function refillCard(itemID)
+  local h = view.hover
+  if not (h and not h.full and h.waits and h.waits[itemID] and view.cardTip and view.cardTip:IsShown()) then return end
+  local tip = view.cardTip
+  tip:ClearLines()
+  h.waits = cardLines(tip, h.row)
+  tip:Show()
 end
 
 local paint -- forward: the whole tab from the last result (below)
@@ -1104,24 +1306,18 @@ local function newSlot(parent)
     if not cell then return end
     local row = cell.row and view.list.rows[cell.row] or nil
     if row and row.data and row.data.kind ~= "skeleton" then
-      compareTip(self, row.data)
+      hoverPiece(self, row.data)
       row.light:Show()
-      return
-    end
-    hideWorn()
-    if cell.tip then
+    elseif cell.tip then
       textTip(self, cell.tip, _G[cell.labelKey or ""] or nil)
-    elseif self.tipLink and GameTooltip then
-      Theme.ItemTooltipOutside(self, view.container:GetParent())
-      GameTooltip:SetHyperlink(self.tipLink)
-      GameTooltip:Show()
+    elseif self.tipLink then
+      hoverPiece(self, { kind = "worn", worn = self.tipLink, slot = cell.slot })
     end
   end)
   b:SetScript("OnLeave", function()
     hideTip()
     lightOff()
   end)
-  b.UpdateTooltip = b:GetScript("OnEnter")
   b:SetScript("OnClick", function(self)
     local handle = _G.HandleModifiedItemClick
     if self.tipLink and type(handle) == "function" and handle(self.tipLink) then return end
@@ -1345,16 +1541,13 @@ local function newRow(parent)
   row:SetScript("OnEnter", function(self)
     local data = self.data
     if not data or data.kind == "skeleton" then return end
-    compareTip(self, data)
+    hoverPiece(self, data)
     lightSlot(data.slot)
   end)
   row:SetScript("OnLeave", function()
     hideTip()
     lightOff()
   end)
-  row.UpdateTooltip = function(self)
-    if self.data and self.data.kind ~= "skeleton" then compareTip(self, self.data) end
-  end
   return row
 end
 
@@ -1562,6 +1755,7 @@ local function layoutList(vm, width, y, bottom)
     l.rows[i]:Hide()
   end
   local cols = columns(width, l.rows, n)
+  l.cols = cols
   local hy = math.floor((HD.HEAD_H - heightOf(l.heads[1])) / 2)
   at(l.heads[1], f, cols.slotX, hy)
   at(l.heads[2], f, cols.mainX, hy)
@@ -2574,6 +2768,33 @@ local function overview()
   return L and L.Overview and L.Overview() or nil
 end
 
+-- What `owner` shows now: a row's piece (or a choice's), or the row of a slot of the strip.
+local function pieceOf(owner)
+  if owner.data then return owner.data end
+  local cell = owner.cell
+  local row = cell and cell.row and view.list and view.list.rows[cell.row] or nil
+  return row and row.data or nil
+end
+
+local function pieceKey(row)
+  local o = row and row.offer
+  return row and (row.kind or "") .. "|" .. tostring(o and (o.itemString or o.link) or row.worn) or nil
+end
+
+-- After a paint, the hover stays as it is while its owner shows the same piece, else it goes.
+local function keepHover()
+  local h = view.hover
+  if not h then return end
+  local owner = h.owner
+  if not owner:IsVisible() then return hideHover() end
+  if h.row.kind == "worn" then
+    if owner.tipLink ~= h.row.worn or (owner.cell and owner.cell.row) then hideHover() end
+    return
+  end
+  local now = pieceOf(owner)
+  if now and pieceKey(now) == pieceKey(h.row) then h.row = now else hideHover() end
+end
+
 paint = function()
   if not (view.container and view.top) then return end
   if Prof.on then Prof.Push("paint") end
@@ -2602,10 +2823,12 @@ paint = function()
   layoutList(vm, width, y, height)
   paintGuideIfUp()
   paintPanels()
-  -- A repaint under a still cursor can hand the hovered row or slot another piece, or take it away:
-  -- its tooltip goes, and comes back as the cursor moves.
+  -- A repaint under a still cursor (the player's own click) can hand the hovered row or slot another
+  -- piece, or take it away: its tooltips go, and come back as the cursor moves. One that still shows
+  -- the same piece keeps them as they are.
   local owner = GameTooltip and GameTooltip:IsShown() and GameTooltip.GetOwner and GameTooltip:GetOwner() or nil
   if type(owner) == "table" and owner.isHeroPiece then GameTooltip:Hide() end
+  keepHover()
   if Prof.on then Prof.Pop() end
 end
 
@@ -2650,6 +2873,7 @@ local function close()
   if Prof.on then Prof.Close() end
   listenCombat(false)
   lightOff()
+  hideHover()
   local L = service()
   if L and L.Close then L.Close() end
 end
@@ -2739,6 +2963,7 @@ end
 -- last answer waits on, under its give-up rule.
 function Hero.OnItemInfo(itemID, why)
   if Prof.on then Prof.Trigger(why or "iteminfo") end
+  refillCard(itemID)
   local L = service()
   if L and L.OnItemInfo then L.OnItemInfo(itemID) end
 end

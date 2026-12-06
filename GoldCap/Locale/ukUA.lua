@@ -2509,8 +2509,6 @@ GC.Locales.ukUA = {
   ["Your main hand's pick is a two-hander."] = "Вибір для правої руки: дворучна зброя.",
   ["lvl %d"] = "рів. %d",
   ["up to %s of %s"] = "до %s з %s",
-  ["%s on an empty slot"] = "%s на порожньому слоті",
-  ["%s over %s"] = "%s порівняно з %s",
   ["Equip"] = "Вдягнути",
   ["You cannot change gear in combat."] = "У бою не можна змінювати спорядження.",
   ["%d points"] = "Балів: %d",
@@ -2518,4 +2516,8 @@ GC.Locales.ukUA = {
   ["Weights from"] = "Ваги від",
   -- HERO: the label over what you wear, beside a hovered piece.
   ["You wear"] = "Вдягнено",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "Замінює %s",
+  ["Empty slot"] = "Порожній слот",
+  ["Hold Shift for the full tooltips"] = "Утримуйте Shift: повні підказки",
 }

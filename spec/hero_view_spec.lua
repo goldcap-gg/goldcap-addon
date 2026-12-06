@@ -325,4 +325,40 @@ describe("HeroView", function()
       assert.equal("offer", v.rows[#v.rows].kind)
     end)
   end)
+
+  -- Where the hover's tooltips stand: a 1600 px screen, the window between `left` and `right`, the
+  -- hovered row at 500..470 px, the card 260 x 200 or the piece 300 x 400 and the worn 300 x 380.
+  describe("the hover's place", function()
+    local function g(left, right, widths, heights, extra)
+      local t = { screen = 1600, left = left, right = right, main = left + 200, top = 500, bottom = 470,
+        widths = widths, heights = heights, gap = 8 }
+      for k, v in pairs(extra or {}) do t[k] = v end
+      return t
+    end
+    local CARD, PAIR = { 260 }, { 300, 300 }
+    local CARD_H, PAIR_H = { 200 }, { 400, 380 }
+    local CASES = {
+      { "the card right of a window on the left", g(100, 820, CARD, CARD_H), "right" },
+      { "the card left of a window on the right", g(1000, 1580, CARD, CARD_H), "left" },
+      { "the pair side by side right, where it fits", g(100, 820, PAIR, PAIR_H), "right" },
+      { "the pair side by side left, where only that side holds it", g(950, 1580, PAIR, PAIR_H), "left" },
+      { "the pair stacked on the roomier side, where neither holds it side by side", g(500, 1220, PAIR, PAIR_H), "stackLeft" },
+      { "...the right one when it has more room", g(300, 1020, PAIR, PAIR_H), "stackRight" },
+      { "over the window when no side holds even one", g(150, 1450, PAIR, PAIR_H), "over" },
+    }
+    for _, case in ipairs(CASES) do
+      it("puts " .. case[1], function()
+        assert.equal(case[3], (V.Place(case[2])))
+      end)
+    end
+
+    it("puts it over the window under the row when the screen has room below, else over the row", function()
+      local mode, top = V.Place(g(150, 1450, CARD, CARD_H))
+      assert.equal("over", mode)
+      assert.equal(470 - 8, top)                                  -- 200 tall fits in the 462 under the row
+      mode, top = V.Place(g(150, 1450, PAIR, PAIR_H))
+      assert.equal("over", mode)
+      assert.equal(500 + 8 + 780, top)                            -- 780 tall does not: over the row
+    end)
+  end)
 end)

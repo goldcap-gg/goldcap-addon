@@ -2425,8 +2425,6 @@ GC.Locales.enUS = {
   ["Your main hand's pick is a two-hander."] = "Your main hand's pick is a two-hander.",
   ["lvl %d"] = "lvl %d",
   ["up to %s of %s"] = "up to %s of %s",
-  ["%s on an empty slot"] = "%s on an empty slot",
-  ["%s over %s"] = "%s over %s",
   ["Equip"] = "Equip",
   ["You cannot change gear in combat."] = "You cannot change gear in combat.",
   ["%d points"] = "%d points",
@@ -2434,4 +2432,8 @@ GC.Locales.enUS = {
   ["Weights from"] = "Weights from",
   -- HERO: the label over what you wear, beside a hovered piece.
   ["You wear"] = "You wear",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "Replaces %s",
+  ["Empty slot"] = "Empty slot",
+  ["Hold Shift for the full tooltips"] = "Hold Shift for the full tooltips",
 }

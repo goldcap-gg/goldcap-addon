@@ -355,6 +355,8 @@ function W.CreateFrame(kind, _, parent)
     function f:GetOwner() return s.owner end
     function f:IsOwned(owner) return s.owner == owner end
     function f:AddLine(text) s.lines[#s.lines + 1] = text end
+    -- A line with words at both ends, kept as { left, right }.
+    function f:AddDoubleLine(left, right) s.lines[#s.lines + 1] = { left, right } end
     function f:SetText(text) s.lines = { text } end
     function f:ClearLines() s.lines = {} end
     function f:NumLines() return #s.lines end

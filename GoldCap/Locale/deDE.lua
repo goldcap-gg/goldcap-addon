@@ -2444,8 +2444,6 @@ GC.Locales.deDE = {
   ["Your main hand's pick is a two-hander."] = "Die Wahl für die Haupthand ist eine Zweihandwaffe.",
   ["lvl %d"] = "St. %d",
   ["up to %s of %s"] = "bis %s von %s",
-  ["%s on an empty slot"] = "%s auf einem leeren Platz",
-  ["%s over %s"] = "%s gegenüber %s",
   ["Equip"] = "Anlegen",
   ["You cannot change gear in combat."] = "Im Kampf kannst du keine Ausrüstung wechseln.",
   ["%d points"] = "%d Punkte",
@@ -2453,4 +2451,8 @@ GC.Locales.deDE = {
   ["Weights from"] = "Gewichte von",
   -- HERO: the label over what you wear, beside a hovered piece.
   ["You wear"] = "Du trägst",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "Ersetzt %s",
+  ["Empty slot"] = "Leerer Platz",
+  ["Hold Shift for the full tooltips"] = "Umschalt halten: die vollen Tooltips",
 }

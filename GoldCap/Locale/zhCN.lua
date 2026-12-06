@@ -2319,8 +2319,6 @@ GC.Locales.zhCN = {
   ["Your main hand's pick is a two-hander."] = "主手推荐的是双手武器。",
   ["lvl %d"] = "%d 级",
   ["up to %s of %s"] = "最多 %s（共 %s）",
-  ["%s on an empty slot"] = "%s（空部位）",
-  ["%s over %s"] = "%s（相比 %s）",
   ["Equip"] = "装备",
   ["You cannot change gear in combat."] = "战斗中无法更换装备。",
   ["%d points"] = "%d 点",
@@ -2328,4 +2326,8 @@ GC.Locales.zhCN = {
   ["Weights from"] = "权重来源",
   -- HERO: the label over what you wear, beside a hovered piece.
   ["You wear"] = "当前装备",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "替换%s",
+  ["Empty slot"] = "空栏位",
+  ["Hold Shift for the full tooltips"] = "按住 Shift 查看完整提示",
 }

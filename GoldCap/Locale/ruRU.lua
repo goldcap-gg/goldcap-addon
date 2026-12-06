@@ -2505,8 +2505,6 @@ GC.Locales.ruRU = {
   ["Your main hand's pick is a two-hander."] = "Выбор для правой руки: двуручное оружие.",
   ["lvl %d"] = "ур. %d",
   ["up to %s of %s"] = "до %s из %s",
-  ["%s on an empty slot"] = "%s на пустом слоте",
-  ["%s over %s"] = "%s по сравнению с %s",
   ["Equip"] = "Надеть",
   ["You cannot change gear in combat."] = "В бою нельзя менять экипировку.",
   ["%d points"] = "Очков: %d",
@@ -2514,4 +2512,8 @@ GC.Locales.ruRU = {
   ["Weights from"] = "Веса от",
   -- HERO: the label over what you wear, beside a hovered piece.
   ["You wear"] = "Надето",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "Заменяет %s",
+  ["Empty slot"] = "Пустой слот",
+  ["Hold Shift for the full tooltips"] = "Удерживайте Shift: полные подсказки",
 }
