@@ -32,6 +32,15 @@ local function classFile()
   return ok and type(file) == "string" and file or nil
 end
 
+-- Whether the client handed a value addon code cannot count with (issecretvalue, WoW: Forever's
+-- answer while unit stats are restricted). False on a client without the call.
+local function isSecret(v)
+  local is = _G.issecretvalue
+  if type(is) ~= "function" then return false end
+  local ok, yes = pcall(is, v)
+  return ok and yes == true
+end
+
 -- What the client said about each item string, for the session: a piece's level requirement, link
 -- and stats do not change, and the client's item cache does not hold every lot a scan lists. Asked
 -- about all of them on every repaint (~1170 on the owner's realm, 2026-11-13, recorded), it held
@@ -130,6 +139,86 @@ local function snapshot(read)
   end
   return out
 end
+
+-- The talent trees as WoW: Forever's own talent frame reads them (Blizzard_PlayerSpells/Camelot/
+-- ClassTalents/Blizzard_ClassTalentsFrame.lua, RefreshTreeHeaders): the active config
+-- (C_ClassTalents.GetActiveConfigID), its tree (C_Traits.GetConfigInfo's treeIDs), the tree's groups,
+-- one per talent tree with its skill line and its name in the player's language
+-- (C_Traits.GetGroupDisplayInfoByTreeID), and the points spent in each (C_Traits.GetGroupCurrencyInfo,
+-- currencyInfos[1].spent). A group the currency read leaves out shows 0 in that frame, and so it
+-- does here; the 14.11 probe saw exactly that for a rogue's two empty trees. A list of
+-- { line, spent, name } (Core/HeroSpec.lua's read), or nil while any step does not answer.
+local function readTalents()
+  local ct, tr = _G.C_ClassTalents, _G.C_Traits
+  if type(ct) ~= "table" or type(tr) ~= "table" then return nil end
+  local function ask(t, name, ...)
+    if type(t[name]) ~= "function" then return nil end
+    local ok, v = pcall(t[name], ...)
+    if not ok or isSecret(v) then return nil end
+    return v
+  end
+  local configID = ask(ct, "GetActiveConfigID")
+  if type(configID) ~= "number" then return nil end
+  local info = ask(tr, "GetConfigInfo", configID)
+  local treeID = type(info) == "table" and type(info.treeIDs) == "table" and info.treeIDs[1] or nil
+  if type(treeID) ~= "number" then return nil end
+  local groups = ask(tr, "GetGroupDisplayInfoByTreeID", treeID)
+  if type(groups) ~= "table" or #groups == 0 then return nil end
+  local out, ids = {}, {}
+  for _, g in ipairs(groups) do
+    if type(g) == "table" and type(g.groupID) == "number" then
+      out[#out + 1] = { group = g.groupID, line = g.skillLineID, spent = 0,
+        name = type(g.displayName) == "string" and not isSecret(g.displayName) and g.displayName or nil }
+      ids[#ids + 1] = g.groupID
+    end
+  end
+  local spent = ask(tr, "GetGroupCurrencyInfo", configID, ids)
+  if type(spent) ~= "table" then return nil end
+  for _, c in ipairs(spent) do
+    local first = type(c) == "table" and type(c.currencyInfos) == "table" and c.currencyInfos[1] or nil
+    local n = type(first) == "table" and first.spent or nil
+    if type(n) == "number" and not isSecret(n) then
+      for _, row in ipairs(out) do
+        if row.group == c.traitNodeGroupID then row.spent = n end
+      end
+    end
+  end
+  return out
+end
+
+-- The trees as last read whole: read again after a talent event (talentEpoch moved) or until one
+-- read answers. A read that does not answer keeps the last one, never counting as no points.
+local talentsKept, talentsAt = nil, nil
+local function talents()
+  if talentsAt ~= talentEpoch then
+    local read = readTalents()
+    if read then talentsKept, talentsAt = read, talentEpoch end
+  end
+  return talentsKept
+end
+
+local function charKey()
+  local game = GC.Game
+  return game and type(game.CharacterKey) == "function" and game.CharacterKey() or nil
+end
+
+-- The spec and role HERO weighs this character's gear for (GC.HeroSpec.Resolve over the talent
+-- trees and the player's own choice for the character), with r.char, its key. nil off WoW: Forever
+-- or for a class GoldCap has no trees for.
+function HC.Spec()
+  local class, S = classFile(), GC.HeroSpec
+  if not (class and S) then return nil end
+  local key = charKey()
+  local scan = GC.ForeverScan
+  local prefs = scan and scan.Prefs and scan.Prefs() or nil
+  local mine = GC.ForeverUpgrades.HeroChar(prefs, key)
+  local r = S.Resolve(class, talents(), mine and { spec = mine.spec, role = mine.role } or nil)
+  if r then r.char = key end
+  return r
+end
+
+-- The talent trees as the spec reads them, for the dev build's probe (GoldCap/Dev/HeroProf.lua).
+function HC.Talents() return talents() end
 
 -- The client, for the engine. Every read guarded: a missing API reads as "not answered", never an
 -- error. One for the session (realDriver): each read looks the client's call up when it runs, so a
@@ -255,19 +344,13 @@ local function newDriver()
     -- The reads themselves, and whether they answered whole.
     readChar = function()
       local absent = false
-      local function secret(v)
-        local is = _G.issecretvalue
-        if type(is) ~= "function" then return false end
-        local ok, yes = pcall(is, v)
-        return ok and yes == true
-      end
       local function call(fn, ...)
         if type(fn) ~= "function" then
           absent = true
           return nil
         end
         local ok, a, b, c = pcall(fn, ...)
-        if not ok or secret(a) or secret(b) or secret(c) then return nil end
+        if not ok or isSecret(a) or isSecret(b) or isSecret(c) then return nil end
         return a, b, c
       end
       local function total(fn)
@@ -534,7 +617,7 @@ local function plan(skipUsable, noFlb)
   local driver = statsCall() and realDriver() or nil
   local source, spec = U.WeightSource(prefs)
   if noFlb then source = "goldcap" end
-  local p = { source = source, spec = spec, skip = skipUsable }
+  local p = { source = source, spec = spec, skip = skipUsable, heroSpec = HC.Spec() }
   if source == "flbis" and gear and driver then
     local at = table.concat({ flbKey(), tostring(gear), tostring(gear.at), playerLevel() }, "|")
     if at == flbFailedAt then
@@ -563,7 +646,7 @@ end
 -- The engine's answer with what the plan says besides it; a finished answer with its source.
 local function decorate(r, p)
   if not p.r then r.at, r.weights, r.style, r.model = p.at, p.weights, p.style, p.model end
-  r.source, r.flbSpec = p.source, p.spec
+  r.source, r.flbSpec, r.heroSpec = p.source, p.spec, p.heroSpec
   if p.spec then flbKey() end
   r.flbInfo = p.spec and flbSpec or nil
   return r

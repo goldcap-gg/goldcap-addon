@@ -1117,6 +1117,30 @@ local function migrateWeights(prefs)
   prefs.weightsV = 4
 end
 
+-- One character's own HERO choices, under the key the addon files a WoW: Forever character by
+-- (GC.Game.CharacterKey: "Name Surname-<server>", moved with the character's other tables when the
+-- key changes, GC.Game.CHAR_TABLES): GoldCapDB.forever.heroChars[key] =
+--   { spec?, role?   the player's own spec and role for it (Core/HeroSpec.lua's override)
+--     sets?          { [spec] = weights }: the player's own weights in force for each spec
+--     named?         { [spec] = name }: the saved set (prefs.heroSets) each spec's weights came from
+--     seeded? }      true once the class's account-wide weights (prefs.weights) were copied in
+-- nil without a key (the client has not said who this is yet) or, unless `create`, before the first
+-- choice. Nothing is ever written under a missing key.
+function GC.ForeverUpgrades.HeroChar(prefs, charKey, create)
+  if type(prefs) ~= "table" or type(charKey) ~= "string" or charKey == "" then return nil end
+  if type(prefs.heroChars) ~= "table" then
+    if not create then return nil end
+    prefs.heroChars = {}
+  end
+  local c = prefs.heroChars[charKey]
+  if type(c) ~= "table" then
+    if not create then return nil end
+    c = {}
+    prefs.heroChars[charKey] = c
+  end
+  return c
+end
+
 -- Stat weights: the player's own for this class, else a copy of the class's default, else none.
 -- With a DPS model (ModelFor) and no table of the player's own, the class's default with the stats
 -- the model counts set from the character, for the window to show: STR, AGI and AP at K x per, and

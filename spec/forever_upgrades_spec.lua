@@ -2199,7 +2199,8 @@ describe("ForeverUpgrades in the client", function()
   local CHAR_KEYS = { "GetCritChance", "UnitAttackPower", "UnitRangedAttackPower", "UnitStat", "GetAttackPowerForStat",
     "GetRangedAttackPowerForStat", "GetCritChanceFromStat", "issecretvalue" }
   local KEYS = { "C_Item", "UnitLevel", "UnitClass", "GetInventoryItemLink", "C_TooltipInfo", "GetItemStats",
-    "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_STAMINA_SHORT", "GetMoney", "SPEED", "ForeverLevelingBiS_API" }
+    "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_STAMINA_SHORT", "GetMoney", "SPEED", "ForeverLevelingBiS_API",
+    "C_ClassTalents", "C_Traits", "UnitGUID", "UnitName", "UnitNameUnmodified" }
   for _, k in ipairs(CHAR_KEYS) do KEYS[#KEYS + 1] = k end
 
   local function init(interface)
@@ -2223,11 +2224,13 @@ describe("ForeverUpgrades in the client", function()
     _G.UnitClass = function() return "Warrior", "WARRIOR", 1 end
     _G.GetInventoryItemLink = function() return nil end
     _G.C_TooltipInfo, _G.GetItemStats, _G.GetMoney = nil, nil, nil
+    _G.C_ClassTalents, _G.C_Traits, _G.UnitGUID, _G.UnitName, _G.UnitNameUnmodified = nil, nil, nil, nil, nil
     for _, k in ipairs(CHAR_KEYS) do _G[k] = nil end
     _G.ITEM_MOD_STRENGTH_SHORT, _G.ITEM_MOD_STAMINA_SHORT = "Strength", "Stamina"
     GC = helper.loadModule("Core/Util.lua")
     for _, f in ipairs({ "Core/Game.lua", "Core/ForeverFold.lua", "Core/ForeverGear.lua", "Core/ForeverScan.lua",
-        "Core/ForeverUpgrades.lua", "Core/HeroIndex.lua", "Core/HeroEngine.lua", "Services/HeroClient_Camelot.lua" }) do
+        "Core/ForeverUpgrades.lua", "Core/HeroIndex.lua", "Core/HeroEngine.lua", "Core/HeroSpec.lua",
+        "Services/HeroClient_Camelot.lua" }) do
       helper.loadModule(f, GC)
     end
     printed = {}
@@ -2588,6 +2591,44 @@ describe("ForeverUpgrades in the client", function()
     r = GC.ForeverUpgrades.Current()
     assert.is_nil(r.model)
     assert.same(GC.ForeverUpgrades.DEFAULT_WEIGHTS.ROGUE, r.weights)
+  end)
+
+  -- The talent trees as the client's own talent frame reads them (C_ClassTalents, C_Traits): the
+  -- spec with the most points, a tree the currency read leaves out at 0, read again only after a
+  -- talent event, and a read that does not answer keeps the last one.
+  it("weighs for the spec the talent points chose, read as the client's talent frame reads them", function()
+    local spent, calls = { [11] = 3, [12] = 21 }, 0
+    _G.C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+    _G.C_Traits = {
+      GetConfigInfo = function(id) return id == 7 and { treeIDs = { 1117 } } or nil end,
+      GetGroupDisplayInfoByTreeID = function()
+        calls = calls + 1
+        return { { groupID = 11, skillLineID = 26, orderIndex = 0, displayName = "Arms" },
+          { groupID = 12, skillLineID = 256, orderIndex = 1, displayName = "Fury" },
+          { groupID = 13, skillLineID = 257, orderIndex = 2, displayName = "Protection" } }
+      end,
+      GetGroupCurrencyInfo = function(_, ids)
+        local out = {}
+        for _, id in ipairs(ids) do
+          if spent[id] then out[#out + 1] = { traitNodeGroupID = id, currencyInfos = { { spent = spent[id] } } } end
+        end
+        return out
+      end,
+    }
+    init(16001)
+    local s = GC.ForeverUpgrades.Current().heroSpec
+    assert.same({ "fury", "melee", "talents", "Fury" }, { s.spec, s.role, s.source, s.name })
+    assert.same({ 3, 21, 0 }, s.points)
+    GC.ForeverUpgrades.Current()
+    assert.equal(1, calls, "read once")
+    spent = { [13] = 31 }
+    assert.equal("fury", GC.ForeverUpgrades.Current().heroSpec.spec, "no talent event: as read")
+    GC.HeroClient.OnCharacterEvent("PLAYER_TALENT_UPDATE")
+    s = GC.ForeverUpgrades.Current().heroSpec
+    assert.same({ "protection", "tank" }, { s.spec, s.role })
+    _G.C_ClassTalents.GetActiveConfigID = function() return nil end
+    GC.HeroClient.OnCharacterEvent("TRAIT_CONFIG_UPDATED")
+    assert.equal("protection", GC.ForeverUpgrades.Current().heroSpec.spec, "no answer: the last read")
   end)
 
   -- The talent events and a level up read the numbers again; the gold, a buff or the crit moving

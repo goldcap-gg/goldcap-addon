@@ -205,6 +205,13 @@ describe("Moving a WoW: Forever character to its new key", function()
       GC.Game.OldCharacterKeys(shared, key, nil, "us", "Player-6928-1"))
   end)
 
+  it("moves HERO's spec, role and weights for the character with it", function()
+    local db = { forever = { heroChars = { ["Jimar-6949"] = { spec = "fury" }, Jimar = { role = "tank" },
+      ["Ana-R"] = { spec = "holy" } } } }
+    assert.is_true(GC.Game.MoveCharacter(db, NEW, "R", "eu") > 0)
+    assert.same({ [NEW] = { spec = "fury", role = "tank" }, ["Ana-R"] = { spec = "holy" } }, db.forever.heroChars)
+  end)
+
   it("moves every place the save keeps the character, this region only", function()
     local db = save()
     assert.is_true(GC.Game.MoveCharacter(db, NEW, "R", "eu") > 0)
