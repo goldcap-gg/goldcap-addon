@@ -38,6 +38,8 @@
 - DEALS in WoW: Forever: on a busy evening, when the auction house takes minutes to hand over the
   rest of a full scan, GoldCap no longer mistakes it for a new scan, so the next one is not put off,
   and it reads a big auction house faster.
+- SELL: an auction of yours that ran out and came back by mail is no longer counted twice, listed
+  and in your bags, so its row shows what you paid again instead of "no cost for 1".
 
 ## 0.48.0 (2026-12-06)
 

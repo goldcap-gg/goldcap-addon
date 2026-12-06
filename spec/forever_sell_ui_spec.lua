@@ -331,6 +331,36 @@ describe("SELL's pace view on WoW: Forever", function()
     end)
   end)
 
+  -- Owner's save, 2026-12-06: a lot that lapsed and came back by mail stayed in the list till the
+  -- next read of the player's auctions, and its row counted the piece twice ("no cost for 1").
+  describe("a lot past its end", function()
+    before_each(function() setup(FOREVER) end)
+
+    it("keeps the lots still up: one past its end is gone, one with no end known stays", function()
+      local running = { auctionID = 1, expiresAt = 1060 }
+      local ended = { auctionID = 2, expiresAt = 940 }
+      local endsNow = { auctionID = 3, expiresAt = 1000 }
+      local unknown = { auctionID = 4 }
+      assert.same({ running, unknown }, GC.SellCompose.LiveLots({ running, ended, endsNow, unknown }, 1000))
+      local none = { running, unknown }
+      assert.equal(none, GC.SellCompose.LiveLots(none, 1000))         -- nothing ended: the same table
+      assert.is_nil(GC.SellCompose.LiveLots(nil, 1000))
+    end)
+
+    it("leaves the list when SELL is drawn, a running lot stays", function()
+      local now = time()
+      GC.SellState.ownedLots = {
+        { positionKey = "commodity:10", itemID = 10, quantity = 1, unitPrice = 100, auctionID = 7,
+          firstSeenAt = now - 3600, isCommodity = true, expiresAt = now - 60 },
+        { positionKey = "commodity:10", itemID = 10, quantity = 2, unitPrice = 100, auctionID = 8,
+          firstSeenAt = now - 3600, isCommodity = true, expiresAt = now + 600 },
+      }
+      GC.SellCompose.Positions()
+      assert.equal(1, #GC.SellState.ownedLots)
+      assert.equal(8, GC.SellState.ownedLots[1].auctionID)
+    end)
+  end)
+
   describe("a held item", function()
     local LINK = "|cffffffff|Hitem:10:0:0:0:0:0:0:0:60:0:0:0:0:0|h[Belt]|h|r"
     local KEY = "item:10:5:0:0"
