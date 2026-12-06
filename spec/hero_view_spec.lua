@@ -362,34 +362,70 @@ describe("HeroView", function()
       return { source = "goldcap", model = DPS_MODEL, slots = { { group = "BACK", best = pick, alts = alts, invSlot = 15 } },
         set = { picks = { BACK = pick } } }
     end
-    local function subRows(v)
+    -- An open group, top to bottom: "head:<slot>", each option as "<id>" with "*" for GoldCap's pick,
+    -- "!" over the budget, "(o)" filled, then "done".
+    local function groupRows(v)
       local out = {}
       for _, row in ipairs(v.rows) do
-        if row.kind == "choice" or row.kind == "more" then
-          out[#out + 1] = row.kind == "more" and ("more:" .. row.count)
-            or ("%d%s%s"):format(row.offer.itemID, row.star and "*" or "", row.over and "!" or "")
+        if row.inGroup then
+          if row.kind == "head" then out[#out + 1] = "head:" .. row.slot
+          elseif row.kind == "done" then out[#out + 1] = "done"
+          else
+            out[#out + 1] = ("%d%s%s%s"):format(row.offer.itemID, row.star and "*" or "", row.over and "!" or "",
+              row.ticked and "(o)" or "")
+          end
         end
       end
       return out
     end
 
-    it("lists an opened row's other choices under it, in the engine's order, and nothing for a closed one", function()
+    it("opens a slot as a group in its row's place: a head that is no option, every piece as an equal option, the pick first", function()
       local v = V.Build(world(), { r = answer(3), lines = {}, bought = {}, open = 15 })
-      assert.same({ "bag:106", "offer:101+star", "choice:111", "choice:112", "choice:113", "offer:102+star",
-        "offer:103+dim", "offer:104+dim+over", "offer:105+star", "offer:105+dim" }, kinds(v))
-      local back = v.rows[2]
-      assert.is_true(back.open)
-      assert.equal(3, back.others)
-      local c = v.rows[3]
-      assert.same({ itemID = 111, itemString = "item:111", link = c.offer.link, version = "0", unit = 950, twoHand = false },
-        c.piece)
-      assert.equal("alt", c.why)
-      assert.equal(0.45, c.figure)
-      -- The strip still points at the slot's own row.
+      assert.same({ "bag:106", "head:15", "option:101+star", "option:111", "option:112", "option:113", "done:15",
+        "offer:102+star", "offer:103+dim", "offer:104+dim+over", "offer:105+star", "offer:105+dim" }, kinds(v))
+      local head = v.rows[2]
+      assert.equal("INVTYPE_BACK", head.labelKey)
+      assert.is_nil(head.offer)                                     -- the slot, not a piece
+      assert.is_nil(head.piece)
+      assert.equal("item:915", head.worn)
+      assert.same({ slot = 15, first = 2, last = 7 }, v.open)
+      local o = v.rows[4]
+      assert.same({ itemID = 111, itemString = "item:111", link = o.offer.link, version = "0", unit = 950, twoHand = false },
+        o.piece)
+      assert.equal("alt", o.why)
+      assert.equal(0.45, o.figure)
+      assert.equal("set", v.rows[3].why)
+      -- Every row outside the group fades; none in it.
+      for _, row in ipairs(v.rows) do assert.equal(not row.inGroup, row.faded == true) end
+      -- The strip still finds the slot's row: the head, its badge from the slot's piece.
       for _, cell in ipairs(v.strip) do
+        if cell.slot == 15 then
+          assert.equal(2, cell.row)
+          assert.equal("off", cell.badge.kind)
+        end
         if cell.slot == 5 then assert.equal("offer", v.rows[cell.row].kind); assert.equal(102, v.rows[cell.row].offer.itemID) end
       end
-      assert.same({}, subRows(V.Build(world(), { r = answer(3), lines = {}, bought = {} })))
+      -- Shut: the row, no group, nothing faded.
+      local shut = V.Build(world(), { r = answer(3), lines = {}, bought = {} })
+      assert.same({}, groupRows(shut))
+      assert.is_nil(shut.open)
+      for _, row in ipairs(shut.rows) do assert.is_nil(row.faded) end
+    end)
+
+    it("orders the options by what they add after the pick, ties to the lower price, and lists them all", function()
+      local r = answer(7)
+      r.slots[1].alts[3].gain, r.slots[1].alts[3].dps = 4.5, 0.45   -- 113 level with 111, and cheaper
+      assert.same({ "head:15", "101*", "113", "111", "112", "114", "115", "116", "117", "done" },
+        groupRows(V.Build(world(), { r = r, lines = {}, bought = {}, open = 15 })))
+    end)
+
+    it("opens no group for a row without other choices, nor for a bag piece's slot", function()
+      local v = V.Build(world(), { r = answer(0), lines = {}, bought = {}, open = 15 })
+      assert.same({}, groupRows(v))
+      assert.is_nil(v.open)
+      v = V.Build(world(), { r = answer(3), lines = {}, bought = {}, open = 9 })   -- the wrist: in the bags
+      assert.same({}, groupRows(v))
+      assert.equal(0, v.rows[1].others or 0)
     end)
 
     it("counts a row's other choices shut as open, beside the piece it shows; none for a slot without", function()
@@ -398,13 +434,6 @@ describe("HeroView", function()
       assert.equal(3, shut.rows[2].others)
       assert.equal(0, shut.rows[3].others or 0)                     -- the chest: the engine gave it nothing
       assert.equal(0, V.Build(world(), { r = answer(0), lines = {}, bought = {} }).rows[2].others)
-    end)
-
-    it("lists five, then a line to show the rest, and all of them on asking", function()
-      assert.same({ "111", "112", "113", "114", "115", "more:7" },
-        subRows(V.Build(world(), { r = answer(7), lines = {}, bought = {}, open = 15 })))
-      assert.same({ "111", "112", "113", "114", "115", "116", "117" },
-        subRows(V.Build(world(), { r = answer(7), lines = {}, bought = {}, open = 15, all = true })))
     end)
 
     -- A ring fills either finger: each finger's row holds one unit of what the list buys.
@@ -422,20 +451,30 @@ describe("HeroView", function()
       assert.same({}, v.stale)
     end)
 
-    it("shows the player's choice on the slot's row, the pick under it with its star, and Add counts the slot done", function()
+    it("shows the player's choice on the slot's row as theirs, fills it in the group, and Add counts the slot done", function()
       local lines = { { i = 112, q = 1, ver = "0" } }
-      local v = V.Build(world(), { r = answer(3), lines = lines, bought = {}, open = 15 })
-      local back = v.rows[2]
+      local shut = V.Build(world(), { r = answer(3), lines = lines, bought = {} })
+      local back = shut.rows[2]
       assert.equal(112, back.offer.itemID)
       assert.is_true(back.ticked)
       assert.is_false(back.star)
+      assert.is_true(back.yours)
       assert.equal("chosen", back.why)
       assert.equal("Your choice for this slot.", V.WhyText(back))
-      assert.same({ "101*", "111", "113" }, subRows(v))
-      -- The set's three picks still count, the cloak's slot done: two left to add.
-      assert.equal(3, v.plate.count)
-      assert.equal(2, v.plate.missing)
-      assert.same({}, v.stale)
+      assert.is_nil(shut.rows[3].yours)                             -- GoldCap's own pick: not "yours"
+      local v = V.Build(world(), { r = answer(3), lines = lines, bought = {}, open = 15 })
+      assert.same({ "head:15", "101*", "111", "112(o)", "113", "done" }, groupRows(v))
+      assert.equal("chosen", v.rows[5].why)
+      -- The set's three picks still count, the cloak's slot done: two left to add; open or shut alike.
+      for _, b in ipairs({ shut, v }) do
+        assert.equal(3, b.plate.count)
+        assert.equal(2, b.plate.missing)
+        assert.equal(1, b.plate.held)                               -- one slot already on the list
+        assert.same({}, b.stale)
+        assert.equal(112, b.bySlot[15].offer.itemID)
+      end
+      assert.same(shut.plate, v.plate)
+      for i, cell in ipairs(shut.strip) do assert.same(cell.badge, v.strip[i].badge) end
     end)
   end)
 

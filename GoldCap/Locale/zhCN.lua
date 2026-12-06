@@ -2334,7 +2334,11 @@ GC.Locales.zhCN = {
   ["Shift: full tooltips"] = "Shift：完整提示",
   ["%d more"] = "还有 %d 件",
   -- HERO: a slot's other choices under its row.
-  ["Show all %d"] = "显示全部 %d 件",
+  ["Done"] = "完成",
+  ["Your pick"] = "你的选择",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "每个部位只有一件进入 BUY 清单。点击已选中的一项即可移除%s。",
+  ["One slot already on your BUY list"] = "已有 1 个部位在 BUY 清单中",
+  ["%d slots already on your BUY list"] = "已有 %d 个部位在 BUY 清单中",
   ["Your choice for this slot."] = "你为这个部位选的装备。",
   ["Another choice for this slot."] = "这个部位的另一个选择。",
 }

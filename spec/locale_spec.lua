@@ -685,7 +685,11 @@ describe("locale layer", function()
       "Shift: full tooltips",
       "%d more",
       -- A slot's other choices under its row.
-      "Show all %d",
+      "Done",
+      "Your pick",
+      "One piece per slot goes on your BUY list. Click the filled one to take %s off.",
+      "One slot already on your BUY list",
+      "%d slots already on your BUY list",
       "Your choice for this slot.",
       "Another choice for this slot.",
       -- Equip on a bag row.

@@ -47,8 +47,9 @@ local HD = {
   HEAD_H = 27, ROW_MIN = 42, ROW_PX = 10, ROW_PY = 5, COL_GAP = 8, CHECK = 22, BOX = 20, BOX_GLYPH = 13,
   SLOT_COL = 66, SLOT_COL_NARROW = 58, GAIN_COL = 46, PRICE_COL = 86, PRICE_COL_NARROW = 78,
   WORN_ICON = 22, NEW_ICON = 28, ARROW = 11, PIECE_GAP = 7, STAR_W = 16, STAR_H = 14, STAR_GAP = 4,
-  -- A choice under an opened row, and the line that shows them all.
-  SUB_MIN = 34, MORE_H = 24,
+  -- An open slot's group: an option's least height, the foot's, the radio and its dot, the gold edge,
+  -- how far the rest of the list fades, and a tag's padding (Best set, Your pick).
+  OPTION_MIN = 38, DONE_H = 34, RADIO = 14, RADIO_RING = 1.5, RADIO_DOT = 6, EDGE_W = 3, FADE = 0.4, TAG_PAD = 7,
   EQUIP_H = 24, STALE_ICON = 22,
   -- The panels over the tab's right side.
   PANEL_W = 340, PANEL_W_NARROW = 318, PANEL_PAD = 12, PANEL_HEAD_H = 58, PANEL_FOOT_H = 48, PANEL_GUTTER = 22,
@@ -291,10 +292,12 @@ end
 
 -- Whether the client has `itemID`'s data (its quality with it): a piece's name and icon edge take
 -- their colour from it. One it has not (never seen, or dropped from its cache since the engine read
--- it) is asked for once a showing of the tab (C_Item.RequestLoadItemDataByID, both games), and
--- GET_ITEM_INFO_RECEIVED paints it again (Hero.OnItemInfo). Not "no colour": a common piece is
--- loaded and white. Without IsItemDataCachedByID, no quality at all is the client's "not yet".
-local function loaded(itemID)
+-- it) is asked for (C_Item.RequestLoadItemDataByID, both games) once until it comes, and
+-- GET_ITEM_INFO_RECEIVED paints it again (Hero.OnItemInfo), which forgets the ask once the item is
+-- in: one the cache drops again later is asked for again; one that never comes is not asked over
+-- and over. Not "no colour": a common piece is loaded and white. Without IsItemDataCachedByID, no
+-- quality at all is the client's "not yet".
+local function cached(itemID)
   local item = _G.C_Item
   if not (itemID and item) then return true end
   local ok, yes
@@ -306,7 +309,12 @@ local function loaded(itemID)
   else
     return true
   end
-  if not ok or yes then return true end
+  return not ok or yes == true
+end
+
+local function loaded(itemID)
+  if cached(itemID) then return true end
+  local item = _G.C_Item
   view.asked = view.asked or {}
   if not view.asked[itemID] and type(item.RequestLoadItemDataByID) == "function" then
     view.asked[itemID] = true
@@ -392,7 +400,7 @@ function Hero.IsShown() return shown() end
 
 -- Tooltips -------------------------------------------------------------------------------------
 --
--- A piece under the cursor (a row, its slot in the strip, a choice under an opened row) shows a
+-- A piece under the cursor (a row, its slot in the strip, an option of an open group) shows a
 -- card of GoldCap's own beside the window, a frame in the window's look (paintCard, below): the
 -- piece, what it adds and costs, what it replaces, each stat it changes and why it is there.
 -- Holding Shift swaps it for the whole pair: the piece's own item tooltip and what is worn in its
@@ -774,7 +782,7 @@ local function paintCard(c, row)
     c.why:Hide()
   end
   local hints = {}
-  if row.kind ~= "choice" and (row.others or 0) > 0 then hints[#hints + 1] = GC.L["Click the row for other choices"] end
+  if row.kind == "offer" and (row.others or 0) > 0 then hints[#hints + 1] = GC.L["Click the row for other choices"] end
   hints[#hints + 1] = GC.L["Shift: full tooltips"]
   for i, fs in ipairs(c.hints) do
     if hints[i] then
@@ -901,7 +909,7 @@ local function drawHover()
   placeHover(h.owner, tips)
 end
 
--- `row` (a piece: an offer, a bag piece, a choice; or { kind = "worn", worn, slot } for a slot of
+-- `row` (a piece: an offer, a bag piece, an option; or { kind = "worn", worn, slot } for a slot of
 -- the strip with nothing to buy) under the cursor, from `owner`.
 local function hoverPiece(owner, row)
   if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == owner then GameTooltip:Hide() end
@@ -991,35 +999,39 @@ local function listRemove(piece, times)
   GC.AppRuns.SetLines(run.code, lines, true)
 end
 
--- The row of `slot` the list shows (not a choice under it), or nil.
+-- The slot's own row (its offer or bag piece), open or shut, from the last paint; or nil.
 local function slotRow(slot)
-  for _, row in ipairs(state.vm and state.vm.rows or {}) do
-    if row.slot == slot and (row.kind == "offer" or row.kind == "bag") then return row end
-  end
-  return nil
+  return state.vm and state.vm.bySlot and state.vm.bySlot[slot] or nil
 end
 
--- A row's box: its piece on the list, or off it. A choice's: one piece a slot, so the piece the
--- slot's row holds on the list comes off first (GoldCap's pick, or another choice); a ring or a
--- one-hander comes off one unit, the other finger or hand keeping its own.
+-- A row's box: its piece on the list, or off it.
 local function toggleRow(row)
   if not (row and row.piece) then return end
-  if row.kind == "choice" and not row.ticked then
-    local holder = slotRow(row.slot)
-    if holder and holder.ticked and holder.piece then listRemove(holder.piece, 1) end
-    listAdd(row.piece)
-  elseif row.ticked then
-    listRemove(row.piece, 1)
+  if row.ticked then listRemove(row.piece, 1) else listAdd(row.piece) end
+  paint()
+end
+
+-- An option's radio: the slot holds one piece on the list, so an empty one takes the slot's piece
+-- off first (GoldCap's pick or another) and puts its own on; the filled one takes the slot off the
+-- list. A ring or a one-hander comes off one unit, the other finger or hand keeping its own.
+local function pickOption(data)
+  if not (data and data.piece) then return end
+  if data.ticked then
+    listRemove(data.piece, 1)
   else
-    listAdd(row.piece)
+    local holder = slotRow(data.slot)
+    if holder and holder.ticked and holder.piece then listRemove(holder.piece, 1) end
+    listAdd(data.piece)
   end
   paint()
 end
 
--- A row clicked: its slot's other choices opened under it, or shut again; one row open at a time.
+-- A slot opened as its group in its row's place, or shut again; one at a time, so opening another
+-- moves it. Opening brings the whole group into sight (layoutList).
 local function toggleOpen(slot)
   if state.open == slot then slot = nil end
-  state.open, state.all = slot, false
+  state.open = slot
+  state.scrollGroup = slot ~= nil
   paint()
 end
 
@@ -1030,7 +1042,7 @@ local function addSet()
   if not vm then return end
   local U = GC.ForeverUpgrades
   -- Each slot's pick once (GC.HeroView's setPick), never over a piece the player chose for it.
-  for _, row in ipairs(vm.rows) do
+  for _, row in ipairs(vm.slotRows) do
     local p = row.setPick
     if p and not row.ticked and U.ListState(state.lines, state.bought, p.piece) ~= "bought" then
       listAdd(p.piece)
@@ -1307,6 +1319,8 @@ local function createPlate(container)
   p.count = Theme.Label(f, 12)
   setColor(p.count, Theme.color.fgMuted)
   p.left = Theme.Label(f, 12)
+  p.held = Theme.Label(f, 12)
+  setColor(p.held, Theme.color.fgDim)
   setColor(p.left, Theme.color.fgMuted)
   p.note = Theme.Label(f, 11)
   setColor(p.note, Theme.color.amber)
@@ -1382,9 +1396,18 @@ local function layoutPlate(vm, width, y)
     midW = inner - leftW - btnW - 3 * HD.PLATE_GAP - 1
     local ch, lh = wrapTo(p.count, midW), wrapTo(p.left, midW)
     midH = ch + 5 + lh
+    -- The slots the list already holds a piece for, GoldCap's or the player's.
+    if (pl.held or 0) > 0 then
+      put(p.held, pl.held == 1 and GC.L["One slot already on your BUY list"]
+        or GC.L["%d slots already on your BUY list"]:format(pl.held))
+      midH = midH + 5 + wrapTo(p.held, midW)
+    else
+      p.held:Hide()
+    end
   else
     p.count:Hide()
     p.left:Hide()
+    p.held:Hide()
   end
   -- The notes: a stale scan, items the service stopped asking for.
   local noteH = 0
@@ -1421,6 +1444,11 @@ local function layoutPlate(vm, width, y)
     record("plate.count", mx, y + my, midW, heightOf(p.count))
     at(p.left, f, mx, my + heightOf(p.count) + 5)
     record("plate.left", mx, y + my + heightOf(p.count) + 5, midW, heightOf(p.left))
+    if p.held:IsShown() then
+      local hy = my + heightOf(p.count) + 5 + heightOf(p.left) + 5
+      at(p.held, f, mx, hy)
+      record("plate.held", mx, y + hy, midW, heightOf(p.held))
+    end
   end
   local bx = width - HD.PLATE_PX - btnW
   local by = HD.PLATE_PY + math.floor((bodyH - btnH) / 2)
@@ -1549,13 +1577,13 @@ local function lightSlot(slot)
   end
 end
 
--- The list's row that stands for `slot` (its offer or bag piece), as the list shows it now, and its
--- index; nil when the slot has no row there. Found by slot: a list held under the cursor keeps the
--- rows it shows while the strip already paints the newest answer.
+-- The list's row that stands for `slot` (its offer or bag piece, or its open group's head), as the
+-- list shows it now, and its index; nil when the slot has no row there. Found by slot: a list held
+-- under the cursor keeps the rows it shows while the strip already paints the newest answer.
 local function listRowOf(slot)
   for i, row in ipairs(view.list and view.list.rows or {}) do
     local d = row:IsShown() and row.data or nil
-    if d and d.slot == slot and (d.kind == "offer" or d.kind == "bag") then return row, i end
+    if d and d.slot == slot and (d.kind == "offer" or d.kind == "bag" or d.kind == "head") then return row, i end
   end
   return nil
 end
@@ -1587,6 +1615,12 @@ local function newSlot(parent)
   b.light:SetPoint("TOPLEFT", b, "TOPLEFT", -HD.RING, HD.RING)
   b.light:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", HD.RING, -HD.RING)
   b.light:Hide()
+  -- The slot whose group is open, for as long as it is.
+  b.open = b:CreateTexture(nil, "BACKGROUND", nil, -2)
+  b.open:SetColorTexture(gold[1], gold[2], gold[3], 0.85)
+  b.open:SetPoint("TOPLEFT", b, "TOPLEFT", -HD.RING, HD.RING)
+  b.open:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", HD.RING, -HD.RING)
+  b.open:Hide()
   b.icon = KP.NewIcon(b, HD.SLOT)
   b.icon.edge:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
   local hc = Theme.color.hover
@@ -1598,10 +1632,12 @@ local function newSlot(parent)
   b:SetScript("OnEnter", function(self)
     local cell = self.cell
     if not cell then return end
-    local row = cell.row and listRowOf(cell.slot) or nil
-    if row and row.data and row.data.kind ~= "skeleton" then
-      hoverPiece(self, row.data)
-      row.light:Show()
+    -- The slot's own piece (the one its row shows shut, whether or not its group is open).
+    local data = state.vm and state.vm.bySlot and state.vm.bySlot[cell.slot]
+    if data then
+      hoverPiece(self, data)
+      local row = listRowOf(cell.slot)
+      if row then row.light:Show() end
     elseif cell.tip then
       textTip(self, cell.tip, _G[cell.labelKey or ""] or nil)
     elseif self.tipLink then
@@ -1616,7 +1652,10 @@ local function newSlot(parent)
     local handle = _G.HandleModifiedItemClick
     if self.tipLink and type(handle) == "function" and handle(self.tipLink) then return end
     if not (self.cell and self.cell.row) then return end
-    toggleOpen(self.cell.slot)
+    -- A slot with other choices opens its group (or shuts it), brought into sight; any other shows
+    -- its row.
+    local data = slotRow(self.cell.slot)
+    if data and data.kind == "offer" and (data.others or 0) > 0 then return toggleOpen(self.cell.slot) end
     local _, i = listRowOf(self.cell.slot)
     if i then scrollTo(i) end
   end)
@@ -1659,9 +1698,11 @@ local function layoutStrip(vm, width, y)
     local ring = on and Theme.color.green or GC.Kit.Tokens.ink(0.14)
     b.ring:SetColorTexture(ring[1], ring[2], ring[3], on and 0.8 or (ring[4] or 1))
     b.ring:SetShown(on or not id)
+    local opened = vm.open ~= nil and vm.open.slot == cell.slot
+    b.open:SetShown(opened)
     if cell.badge then
       put(b.badge, cell.badge.text)
-      setColor(b.badge, badgeColour(cell.badge.kind))
+      setColor(b.badge, opened and Theme.color.goldHi or badgeColour(cell.badge.kind))
       local w = hug(b.badge)
       if w > pitch then
         wrapTo(b.badge, math.floor(pitch))
@@ -1741,6 +1782,46 @@ local function newBox(parent)
   return b
 end
 
+-- An option's radio: a ring (a disc of the ring's colour, the window's own dark inside it) and, when
+-- its piece is the slot's on the list, a green dot; each cut round by the client's round mask (the
+-- one Blizzard's round portraits use, both games), drawn from textures, never a character.
+local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+
+local function newRadio(parent)
+  local b = CreateFrame("Button", nil, parent)
+  b:RegisterForClicks("LeftButtonUp")
+  b:EnableMouse(true)
+  b:SetSize(HD.BOX, HD.BOX)
+  local function disc(layer, sub, size)
+    local t = b:CreateTexture(nil, layer, nil, sub)
+    t:SetSize(size, size)
+    t:SetPoint("CENTER", b, "CENTER", 0, 0)
+    local mask = b:CreateMaskTexture()
+    mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(t)
+    t:AddMaskTexture(mask)
+    return t
+  end
+  b.ring = disc("ARTWORK", 0, HD.RADIO)
+  b.well = disc("ARTWORK", 1, HD.RADIO - 2 * HD.RADIO_RING)
+  local well = GC.Kit.Tokens.color.windowBottom
+  b.well:SetColorTexture(well[1], well[2], well[3], 1)
+  b.dot = disc("OVERLAY", 0, HD.RADIO_DOT)
+  local green = Theme.color.green
+  b.dot:SetColorTexture(green[1], green[2], green[3], 1)
+  local hc = Theme.color.hover
+  b.hover = disc("HIGHLIGHT", 0, HD.RADIO + 4)
+  b.hover:SetColorTexture(hc[1], hc[2], hc[3], hc[4] or 0.16)
+  return b
+end
+
+local function paintRadio(b, on)
+  b.ticked = on and true or false
+  local c = on and Theme.color.green or Theme.color.fgDim
+  b.ring:SetColorTexture(c[1], c[2], c[3], on and 1 or 0.8)
+  b.dot:SetShown(on == true)
+end
+
 local function paintBox(b, on)
   b.ticked = on and true or false
   b.ring:SetShown(not on)
@@ -1782,12 +1863,30 @@ local function newRow(parent)
   row.hover:SetColorTexture(hc[1], hc[2], hc[3], (hc[4] or 0.16) * 0.6)
   row.box = newBox(row)
   row.box:SetScript("OnClick", function(self) toggleRow(self:GetParent().data) end)
+  row.radio = newRadio(row)
+  row.radio:SetScript("OnClick", function(self) pickOption(self:GetParent().data) end)
+  -- An open group's head: the kit's caret up (a click shuts it), the slot's word in caps over
+  -- "You wear".
+  row.caret = row:CreateTexture(nil, "ARTWORK")
+  row.caret:SetSize(HD.ARROW + 3, HD.ARROW + 3)
+  Theme.SetIcon(row.caret, "caretUp", Theme.color.goldHi)
+  row.wear = Theme.Label(row, 10)
+  setColor(row.wear, Theme.color.fgDim)
+  -- Tags after the name: GoldCap's pick in a group, the player's own piece on a shut row.
+  row.best = Theme.Chip(row)
+  row.yours = Theme.Chip(row)
+  -- The group's foot: how the radios work, and Done.
+  row.hint = Theme.Label(row, 11)
+  setColor(row.hint, Theme.color.fgDim)
+  row.done = Theme.Button(row, "active", "badge")
+  row.done:SetHeight(HD.EQUIP_H)
+  row.done:SetScript("OnClick", function() toggleOpen(nil) end)
   row.bag = row:CreateTexture(nil, "ARTWORK")
   row.bag:SetSize(18, 18)
   row.slot = Theme.Label(row, 12)
   setColor(row.slot, Theme.color.fgMuted)
-  -- Under the slot's word, when the slot has other choices: the kit's caret (down while they are
-  -- open) and how many; a click on the row opens them.
+  -- Under the slot's word, when the slot has other choices: how many, and the kit's caret down; a
+  -- click on the row opens them.
   row.opener = Theme.Label(row, 10)
   setColor(row.opener, Theme.color.goldHi)
   row.worn = KP.NewIcon(row, HD.WORN_ICON)
@@ -1841,20 +1940,25 @@ local function newRow(parent)
   end
   row:SetScript("OnEnter", function(self)
     local data = self.data
-    if not data or data.kind == "skeleton" or data.kind == "more" then return end
-    hoverPiece(self, data)
+    if not data or data.kind == "skeleton" or data.kind == "done" then return end
+    if data.kind == "head" then
+      if data.worn then hoverPiece(self, { kind = "worn", worn = data.worn, slot = data.slot }) end
+    else
+      hoverPiece(self, data)
+    end
     lightSlot(data.slot)
   end)
-  -- A click on the row (not its box or Equip) opens its slot's other choices under it, or shuts
-  -- them; "Show all" lists every one.
+  -- A click on a row with other choices (not on its box or Equip) opens its slot's group, or moves
+  -- the group there; on the group's head it shuts it; on an option it picks it, as its radio does.
   row:RegisterForClicks("LeftButtonUp")
   row:SetScript("OnClick", function(self)
     local data = self.data
     if not data then return end
-    if data.kind == "more" then
-      state.all = true
-      paint()
-    elseif data.kind == "offer" or data.kind == "bag" then
+    if data.kind == "head" then
+      toggleOpen(nil)
+    elseif data.kind == "option" then
+      pickOption(data)
+    elseif data.kind == "offer" and (data.others or 0) > 0 then
       toggleOpen(data.slot)
     end
   end)
@@ -1875,100 +1979,149 @@ local function diffText(diffs)
   return table.concat(parts, ", ")
 end
 
--- A row's words and marks for `data` (a row of the view), before it is laid out.
+-- A tag in the price column, as wide as its words: GoldCap's pick in a group, the player's own
+-- piece on a shut row.
+local function tag(chip, text, c)
+  chip:SetLabel(text, c)
+  chip.text:SetWordWrap(false)
+  chip:SetWidth(widthOf(chip.text) + 2 * HD.TAG_PAD)
+  chip:Show()
+end
+
+-- What is worn, in its own words (its stats as the client gives them), dim: a group's head.
+local function wornText(link)
+  local parts = {}
+  for _, part in ipairs(GC.ForeverUpgrades.DiffParts(itemStats(link))) do
+    parts[#parts + 1] = ("%s %s"):format(statNumber(part.value), part.name or "")
+  end
+  return table.concat(parts, ", ")
+end
+
+-- A row's words and marks for `data` (a row of the view), before it is laid out: a slot's row (an
+-- offer, a bag piece, a skeleton), or an open group's head, option or foot.
 local function paintRow(row, data)
   row.data = data
-  local skel = data.kind == "skeleton"
+  local kind = data.kind
+  local skel = kind == "skeleton"
   for _, part in ipairs(row.skel) do part:SetShown(skel) end
   local labelKey = data.labelKey
   put(row.slot, labelKey and (_G[labelKey] or labelKey) or "")
   setColor(row.slot, skel and GC.Kit.Tokens.color.text4 or Theme.color.fgMuted)
-  row:SetAlpha(data.dim and 0.78 or 1)
-  row.bagWash:SetShown(data.kind == "bag")
+  row:SetAlpha(data.faded and HD.FADE or (data.dim and 0.78 or 1))
+  -- The bags' wash, and the same under the option the slot holds on the list.
+  row.bagWash:SetShown(kind == "bag" or (kind == "option" and data.ticked == true))
   row.light:Hide()
-  local show = not skel
-  for _, part in ipairs({ row.arrow, row.name }) do part:SetShown(show) end
-  if (data.others or 0) > 0 and (data.kind == "offer" or data.kind == "bag") then
-    put(row.opener, glyph(data.open and "caretDown" or "caretRight", 10, Theme.color.goldHi) .. " "
-      .. GC.L["%d more"]:format(data.others))
-  else
-    row.opener:Hide()
+  row.tipLink = nil
+  for _, part in ipairs({ row.box, row.radio, row.bag, row.caret, row.wear, row.star, row.arrow, row.name, row.diffs,
+    row.gain, row.price, row.over, row.equip, row.best, row.yours, row.hint, row.done, row.opener }) do
+    part:Hide()
   end
-  if skel or data.kind == "more" then
-    for _, part in ipairs({ row.box, row.bag, row.star, row.diffs, row.gain, row.price, row.over, row.equip }) do
-      part:Hide()
-    end
-    KP.HideIcon(row.worn)
-    KP.HideIcon(row.new)
-    -- Under an opened row with more choices than it lists: a line that lists them all.
-    if data.kind == "more" then
-      row.arrow:Hide()
-      put(row.slot, "")
-      put(row.name, GC.L["Show all %d"]:format(data.count or 0))
-      setColor(row.name, Theme.color.goldHi)
+  KP.HideIcon(row.worn)
+  KP.HideIcon(row.new)
+  if skel then return end
+  if kind == "done" then
+    put(row.slot, "")
+    local word = _G[labelKey or ""] or labelKey or ""
+    put(row.hint, GC.L["One piece per slot goes on your BUY list. Click the filled one to take %s off."]:format(word))
+    label(row.done, GC.L["Done"], 0)
+    row.done:Show()
+    return
+  end
+  if kind == "head" then
+    -- The slot, not a piece: its word, what is worn there and what that gives.
+    put(row.slot, GC.Util.Upper(_G[labelKey or ""] or labelKey or ""))
+    setColor(row.slot, Theme.color.goldHi)
+    put(row.wear, GC.L["You wear"])
+    row.caret:Show()
+    local wornID = itemIdOf(data.worn)
+    row.tipLink = data.worn
+    if wornID then
+      if not loaded(wornID) then view.rowWaits[wornID] = true end
+      KP.PaintIcon(row.new, wornID, itemIcon(wornID))
+      put(row.name, nameOf(data.worn, wornID))
+      setColor(row.name, qualityOf(wornID))
+      local words = wornText(data.worn)
+      if words ~= "" then put(row.diffs, words) end
+    else
+      KP.PaintIcon(row.new, nil, slotArt(data.art))
+      KP.DimIcon(row.new, 0.7)
+      put(row.name, GC.L["Empty slot"])
+      setColor(row.name, Theme.color.fgDim)
     end
     return
   end
+  if (data.others or 0) > 0 and kind == "offer" then
+    put(row.opener, GC.L["%d more"]:format(data.others) .. " " .. glyph("caretDown", 10, Theme.color.goldHi))
+  end
   local o = data.offer
-  local choice = data.kind == "choice"
-  row.box:SetShown(data.kind == "offer" or choice)
-  row.bag:SetShown(data.kind == "bag")
-  if data.kind == "bag" then Theme.SetIcon(row.bag, "bag", Theme.color.goldHi) else paintBox(row.box, data.ticked) end
+  local option = kind == "option"
+  if kind == "bag" then
+    row.bag:Show()
+    Theme.SetIcon(row.bag, "bag", Theme.color.goldHi)
+  elseif option then
+    paintRadio(row.radio, data.ticked)
+    row.radio:Show()
+  else
+    paintBox(row.box, data.ticked)
+    row.box:Show()
+  end
   local wornID = itemIdOf(data.worn)
-  for _, id in ipairs({ o.itemID, wornID }) do
+  for _, id in ipairs({ o.itemID, not option and wornID or nil }) do
     if not loaded(id) then view.rowWaits[id] = true end
   end
-  if wornID then
-    KP.PaintIcon(row.worn, wornID, itemIcon(wornID))
-  else
-    KP.PaintIcon(row.worn, nil, slotArt(data.art))
-  end
-  -- Quieter than the piece it would give way to, darkened (KP.DimIcon: never see-through).
-  KP.DimIcon(row.worn, 0.6)
-  -- A choice under an opened row: its piece in the row's own columns, the slot's word and what is
-  -- worn said once, on the row above.
-  if choice then
+  -- An option stands under its group's head, which says what is worn and the slot once.
+  if option then
     put(row.slot, "")
-    KP.HideIcon(row.worn)
-    row.arrow:Hide()
+  else
+    if wornID then
+      KP.PaintIcon(row.worn, wornID, itemIcon(wornID))
+    else
+      KP.PaintIcon(row.worn, nil, slotArt(data.art))
+    end
+    -- Quieter than the piece it would give way to, darkened (KP.DimIcon: never see-through).
+    KP.DimIcon(row.worn, 0.6)
+    row.arrow:Show()
   end
   KP.PaintIcon(row.new, o.itemID, itemIcon(o.itemID))
   row.star:SetShown(data.star == true)
   put(row.name, nameOf(o.link, o.itemID))
   setColor(row.name, qualityOf(o.itemID))
   local diffs = diffText(o.diffs)
-  if data.kind == "bag" then
+  if kind == "bag" then
     diffs = GC.Util.Colored(Theme.color.goldHi, GC.L["In your bags:"]) .. (diffs ~= "" and " " .. diffs or "")
   end
-  if diffs ~= "" then put(row.diffs, diffs) else row.diffs:Hide() end
+  if diffs ~= "" then put(row.diffs, diffs) end
   put(row.gain, GC.HeroView.FigureText(data.figure))
-  setColor(row.gain, (data.kind == "bag" or data.ticked or data.star) and Theme.color.green or Theme.color.fgMuted)
-  if data.kind == "bag" then
-    row.price:Hide()
-    row.over:Hide()
+  setColor(row.gain, (kind == "bag" or data.ticked or data.star) and Theme.color.green or Theme.color.fgMuted)
+  if kind == "bag" then
     label(row.equip, GC.L["Equip"], 0)
     row.equip:Show()
     if canEquip() then row.equip:Enable() else row.equip:Disable() end
   else
-    row.equip:Hide()
     put(row.price, coins(o.price))
-    if data.over then put(row.over, GC.Util.Upper(GC.L["Over budget"])) else row.over:Hide() end
+    if data.over then put(row.over, GC.Util.Upper(GC.L["Over budget"])) end
+    if option and data.star then tag(row.best, GC.L["Best set"], Theme.color.goldHi) end
+    if data.yours then tag(row.yours, GC.L["Your pick"], Theme.color.fgMuted) end
   end
 end
 
 -- A row laid out in `cols` (the columns' x and widths): its words wrap in their columns, its height
--- is the tallest of them, at least ROW_MIN. Answers it.
+-- is the tallest of them, at least ROW_MIN (an option OPTION_MIN, the group's foot DONE_H). Answers it.
 local function layoutRow(row, cols)
   local data = row.data
-  if data.kind == "more" then
-    local h = HD.MORE_H
-    local textX = cols.mainX + HD.WORN_ICON + HD.PIECE_GAP + HD.ARROW + HD.PIECE_GAP
-    local nh = wrapTo(row.name, math.max(1, cols.mainX + cols.mainW - textX))
-    at(row.name, row, textX, math.floor((h - nh) / 2))
+  local kind = data.kind
+  if kind == "done" then
+    local bw = row.done:GetWidth() or 0
+    local bx = cols.priceX + cols.priceW - bw
+    local hintW = math.max(1, bx - HD.COL_GAP - cols.slotX)
+    local hh = wrapTo(row.hint, hintW)
+    local h = math.max(HD.DONE_H, 2 * HD.ROW_PY + hh)
+    at(row.hint, row, cols.slotX, math.floor((h - hh) / 2))
+    at(row.done, row, bx, math.floor((h - HD.EQUIP_H) / 2))
     return h
   end
   local slotH = wrapTo(row.slot, cols.slotW)
-  if data.kind == "skeleton" then
+  if kind == "skeleton" then
     local h = HD.ROW_MIN
     local mid = math.floor(h / 2)
     at(row.slot, row, cols.slotX, mid - math.floor(slotH / 2))
@@ -1979,28 +2132,60 @@ local function layoutRow(row, cols)
     at(row.skel[4], row, cols.priceX, mid - 5, cols.priceW, 10)
     return h
   end
+  if kind == "head" then
+    -- The slot's word over "You wear"; what is worn across the rest of the row.
+    local wearH = wrapTo(row.wear, cols.slotW)
+    local slotColH = slotH + 2 + wearH
+    local textX = cols.mainX + HD.NEW_ICON + HD.PIECE_GAP
+    local textW = math.max(1, cols.priceX + cols.priceW - textX)
+    local nameH = wrapTo(row.name, textW)
+    local diffsH = row.diffs:IsShown() and wrapTo(row.diffs, textW) or 0
+    local textH = nameH + (diffsH > 0 and 1 + diffsH or 0)
+    local h = math.max(HD.ROW_MIN, 2 * HD.ROW_PY + math.max(textH, slotColH, HD.NEW_ICON))
+    local mid = math.floor(h / 2)
+    local cs = HD.ARROW + 3
+    at(row.caret, row, cols.checkX + math.floor((HD.CHECK - cs) / 2), mid - math.floor(cs / 2))
+    at(row.slot, row, cols.slotX, mid - math.floor(slotColH / 2))
+    at(row.wear, row, cols.slotX, mid - math.floor(slotColH / 2) + slotH + 2)
+    at(row.new.edge, row, cols.mainX, mid - math.floor(HD.NEW_ICON / 2))
+    local ty = mid - math.floor(textH / 2)
+    at(row.name, row, textX, ty)
+    if diffsH > 0 then at(row.diffs, row, textX, ty + nameH + 1) end
+    return h
+  end
+  local option = kind == "option"
   local textX = cols.mainX + HD.WORN_ICON + HD.PIECE_GAP + HD.ARROW + HD.PIECE_GAP + HD.NEW_ICON + HD.PIECE_GAP
   local textW = math.max(1, cols.mainX + cols.mainW - textX)
   local starW = row.star:IsShown() and HD.STAR_W + HD.STAR_GAP or 0
-  local nameH = wrapTo(row.name, textW - starW)
+  -- A tag stands after the name on its first line: the name wraps short of it, never under it.
+  local chip = row.best:IsShown() and row.best or (row.yours:IsShown() and row.yours or nil)
+  local chipW = chip and (chip:GetWidth() or 0) + HD.STAR_GAP or 0
+  local room = math.max(1, textW - starW - chipW)
+  local nameH = wrapTo(row.name, room)
+  local nameW = math.min(room, widthOf(row.name))
   local diffsH = row.diffs:IsShown() and wrapTo(row.diffs, textW) or 0
   local textH = nameH + (diffsH > 0 and 1 + diffsH or 0)
-  local priceH
-  if data.kind == "bag" then
-    priceH = HD.EQUIP_H
+  -- The price column, top to bottom: the price and Over budget, or Equip.
+  local stack = {}
+  if kind == "bag" then
+    stack[1] = { row.equip, HD.EQUIP_H, row.equip:GetWidth() or 0 }
   else
-    priceH = heightOf(row.price) + (row.over:IsShown() and 2 + heightOf(row.over) or 0)
+    stack[1] = { row.price, heightOf(row.price), hug(row.price) }
+    if row.over:IsShown() then stack[#stack + 1] = { row.over, heightOf(row.over), hug(row.over) } end
   end
+  local priceH = 0
+  for i, e in ipairs(stack) do priceH = priceH + e[2] + (i > 1 and 2 or 0) end
   local openerH = 0
   if row.opener:IsShown() then
     hug(row.opener)
     openerH = heightOf(row.opener)
   end
-  local slotColH = slotH + (openerH > 0 and 2 + openerH or 0)
-  local h = math.max(data.kind == "choice" and HD.SUB_MIN or HD.ROW_MIN,
+  local slotColH = (option and 0 or slotH) + (openerH > 0 and 2 + openerH or 0)
+  local h = math.max(option and HD.OPTION_MIN or HD.ROW_MIN,
     2 * HD.ROW_PY + math.max(textH, slotColH, HD.NEW_ICON, priceH))
   local mid = math.floor(h / 2)
-  at(row.box, row, cols.checkX + math.floor((HD.CHECK - HD.BOX) / 2), mid - math.floor(HD.BOX / 2))
+  local control = option and row.radio or row.box
+  at(control, row, cols.checkX + math.floor((HD.CHECK - HD.BOX) / 2), mid - math.floor(HD.BOX / 2))
   at(row.bag, row, cols.checkX + math.floor((HD.CHECK - 18) / 2), mid - 9)
   at(row.slot, row, cols.slotX, mid - math.floor(slotColH / 2))
   if openerH > 0 then at(row.opener, row, cols.slotX, mid - math.floor(slotColH / 2) + slotH + 2) end
@@ -2016,20 +2201,18 @@ local function layoutRow(row, cols)
     at(row.star, row, textX, ty + math.floor((lineH - HD.STAR_H) / 2))
   end
   at(row.name, row, textX + starW, ty)
+  if chip then
+    local lineH = row.name.GetLineHeight and row.name:GetLineHeight() or nameH
+    local ch = chip:GetHeight() or 20
+    at(chip, row, textX + starW + nameW + HD.STAR_GAP, ty + math.floor((lineH - ch) / 2))
+  end
   if diffsH > 0 then at(row.diffs, row, textX, ty + nameH + 1) end
   local gainW = hug(row.gain)
   at(row.gain, row, cols.gainX + cols.gainW - gainW, mid - math.floor(heightOf(row.gain) / 2))
-  if data.kind == "bag" then
-    local ew = row.equip:GetWidth() or 0
-    at(row.equip, row, cols.priceX + cols.priceW - ew, mid - math.floor(HD.EQUIP_H / 2))
-  else
-    local pw = hug(row.price)
-    local py = mid - math.floor(priceH / 2)
-    at(row.price, row, cols.priceX + cols.priceW - pw, py)
-    if row.over:IsShown() then
-      local ow = hug(row.over)
-      at(row.over, row, cols.priceX + cols.priceW - ow, py + heightOf(row.price) + 2)
-    end
+  local py = mid - math.floor(priceH / 2)
+  for _, e in ipairs(stack) do
+    at(e[1], row, cols.priceX + cols.priceW - e[3], py)
+    py = py + e[2] + 2
   end
   return h
 end
@@ -2068,7 +2251,10 @@ local function columns(width, rows, n)
   local gainW, priceW = HD.GAIN_COL, narrow and HD.PRICE_COL_NARROW or HD.PRICE_COL
   for i = 1, n do
     local row = rows[i]
-    if row.data.kind ~= "skeleton" and row.data.kind ~= "more" then
+    local kind = row.data.kind
+    if kind == "done" then
+      priceW = math.max(priceW, row.done:GetWidth() or 0)
+    elseif kind ~= "skeleton" and kind ~= "head" then
       gainW = math.max(gainW, hug(row.gain))
       if row.opener:IsShown() then cols.slotW = math.max(cols.slotW, hug(row.opener)) end
       if row.price:IsShown() then priceW = math.max(priceW, hug(row.price)) end
@@ -2125,9 +2311,31 @@ local function layoutList(vm, width, y, bottom)
     local row = l.rows[i]
     local rh = layoutRow(row, cols)
     at(row, content, 0, ly, width, rh)
-    row.y = ly
+    row.y, row.h = ly, rh
     if ly + rh <= listH then visible = visible + 1 end
     ly = ly + rh
+  end
+  -- An open slot's group on a panel of its own, lighter than the list, a gold edge down its left.
+  local g = vm.open
+  if not l.groupBg then
+    l.groupBg = Theme.Solid(content, "BACKGROUND", GC.Kit.Tokens.ink(0.055))
+    local gold = Theme.color.goldHi
+    l.groupRing = Theme.ShapeTexture(content, "BORDER", "control", { gold[1], gold[2], gold[3], 0.35 }, true)
+    l.groupEdge = Theme.Solid(content, "ARTWORK", { gold[1], gold[2], gold[3], 0.9 })
+  end
+  if g then
+    local gTop = l.rows[g.first].y
+    local gH = l.rows[g.last].y + l.rows[g.last].h - gTop
+    at(l.groupBg, content, 0, gTop, width, gH)
+    at(l.groupRing, content, 0, gTop, width, gH)
+    at(l.groupEdge, content, 0, gTop, HD.EDGE_W, gH)
+    l.groupBg:Show()
+    l.groupRing:Show()
+    l.groupEdge:Show()
+  else
+    l.groupBg:Hide()
+    l.groupRing:Hide()
+    l.groupEdge:Hide()
   end
   -- The lines of the list no row holds, under their heading.
   local stale = vm.stale
@@ -2157,6 +2365,7 @@ local function layoutList(vm, width, y, bottom)
     at(s.box, s, HD.ROW_PX + math.floor((HD.CHECK - HD.BOX) / 2), math.floor((rh - HD.BOX) / 2))
     at(s.icon.edge, s, HD.ROW_PX + HD.CHECK + HD.COL_GAP, math.floor((rh - HD.STALE_ICON) / 2))
     at(s.name, s, textX, math.floor((rh - nh) / 2))
+    s:SetAlpha(vm.open and HD.FADE or 1)
     s:Show()
     ly = ly + rh
   end
@@ -2168,6 +2377,24 @@ local function layoutList(vm, width, y, bottom)
   l.scroll:ClearAllPoints()
   l.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -HD.HEAD_H)
   l.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 1)
+  -- A group just opened comes into sight whole where it fits, else its head at the top; measured
+  -- from the heights laid out here (the client's scroll range can lag a frame behind the content).
+  if state.scrollGroup and g then
+    state.scrollGroup = false
+    local gTop = l.rows[g.first].y
+    local gEnd = l.rows[g.last].y + l.rows[g.last].h
+    local range = math.max(0, ly - listH)
+    local now = l.scroll.GetVerticalScroll and l.scroll:GetVerticalScroll() or 0
+    local to = now
+    if gEnd - gTop > listH or gTop < now then
+      to = gTop
+    elseif gEnd > now + listH then
+      to = gEnd - listH
+    end
+    if l.scroll.UpdateScrollChildRect then l.scroll:UpdateScrollChildRect() end
+    l.scroll:SetVerticalScroll(math.max(0, math.min(range, to)))
+  end
+  state.scrollGroup = false
   view.rowsVisible = visible
   record("list.rows", 0, y + HD.HEAD_H, width, listH)
   f:Show()
@@ -3124,12 +3351,11 @@ local function overview()
   return L and L.Overview and L.Overview() or nil
 end
 
--- What `owner` shows now: a row's piece (or a choice's), or the row of a slot of the strip.
+-- What `owner` shows now: a row's piece (an option's too), or the piece of a slot of the strip.
 local function pieceOf(owner)
   if owner.data then return owner.data end
   local cell = owner.cell
-  local row = cell and cell.row and listRowOf(cell.slot) or nil
-  return row and row.data or nil
+  return cell and state.vm and state.vm.bySlot and state.vm.bySlot[cell.slot] or nil
 end
 
 local function pieceKey(row)
@@ -3209,7 +3435,7 @@ paint = function(mayHold)
   if state.roadDirty then readRoad() end
   readList()
   local vm = GC.HeroView.Build(overview(), { r = r, lines = state.lines, bought = state.bought, level = levelOf(),
-    open = state.open, all = state.all })
+    open = state.open })
   state.vm = vm
   local hold = mayHold == true and state.listVm ~= nil and listOver() and not sameRows(state.listVm, vm)
   lightOff()
@@ -3422,6 +3648,7 @@ function Hero.OnItemInfo(itemID, why)
     state.dirty = true
     requestPaint()
   end
+  if view.asked and view.asked[itemID] and cached(itemID) then view.asked[itemID] = nil end
   local L = service()
   if L and L.OnItemInfo then L.OnItemInfo(itemID) end
 end

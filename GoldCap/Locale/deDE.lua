@@ -2459,7 +2459,11 @@ GC.Locales.deDE = {
   ["Shift: full tooltips"] = "Umschalt: volle Tooltips",
   ["%d more"] = "%d weitere",
   -- HERO: a slot's other choices under its row.
-  ["Show all %d"] = "Alle %d zeigen",
+  ["Done"] = "Fertig",
+  ["Your pick"] = "Deine Wahl",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "Ein Teil pro Platz kommt auf deine BUY-Liste. Klick das gefüllte, um %s herunterzunehmen.",
+  ["One slot already on your BUY list"] = "Ein Platz schon auf deiner BUY-Liste",
+  ["%d slots already on your BUY list"] = "%d Plätze schon auf deiner BUY-Liste",
   ["Your choice for this slot."] = "Deine Wahl für diesen Platz.",
   ["Another choice for this slot."] = "Eine andere Wahl für diesen Platz.",
 }

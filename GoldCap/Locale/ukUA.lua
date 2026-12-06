@@ -2524,7 +2524,11 @@ GC.Locales.ukUA = {
   ["Shift: full tooltips"] = "Shift: повні підказки",
   ["%d more"] = "ще %d",
   -- HERO: a slot's other choices under its row.
-  ["Show all %d"] = "Показати всі (%d)",
+  ["Done"] = "Готово",
+  ["Your pick"] = "Ваш вибір",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "До списку BUY іде одна річ на комірку. Клацніть позначену, щоб прибрати: %s.",
+  ["One slot already on your BUY list"] = "Одна комірка вже у списку BUY",
+  ["%d slots already on your BUY list"] = "Комірок уже у списку BUY: %d",
   ["Your choice for this slot."] = "Ваш вибір для цього слота.",
   ["Another choice for this slot."] = "Інший варіант для цього слота.",
 }

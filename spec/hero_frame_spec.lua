@@ -974,11 +974,16 @@ describe("HERO tab", function()
       assert.equal(p0 + 2, H._view.paints)
       assert.same({ 103 }, requested)
       assert.same(rgb(GC.Theme.color.fg), colourOf(rowOf("Prospector's Chestpiece").name))
+      -- Dropped from the cache again later: asked for again, once.
+      uncached[103] = true
+      H.Render(result, NOW)
+      H.Render(result, NOW)
+      assert.same({ 103, 103 }, requested)
       -- The tab shown again asks again for what is still missing.
       uncached[104] = true
       H.Hide()
       H.Show()
-      assert.same({ 103, 104 }, requested)
+      assert.same({ 103, 103, 103, 104 }, requested)
     end)
 
     it("keeps the card through a paint while the row shows the same piece, and drops it when it does not", function()
@@ -1203,10 +1208,11 @@ describe("HERO tab", function()
     end)
   end)
 
-  -- A slot's other choices under its row, from the engine's answer (r.slots, r.set.picks).
-  describe("the choices", function()
-    local function cand(id, name, unit, gain, inSet)
-      return { group = "BACK", itemID = id, itemString = "item:" .. id,
+  -- An open slot: its group in its row's place (Variant A, owner 06.12), from the engine's answer
+  -- (r.slots, r.set.picks).
+  describe("the group", function()
+    local function cand(id, name, unit, gain, inSet, group)
+      return { group = group or "BACK", itemID = id, itemString = "item:" .. id,
         link = "|cff1eff00|Hitem:" .. id .. "::::|h[" .. name .. "]|h|r", unit = unit, gain = gain,
         diffs = { ITEM_MOD_AGILITY_SHORT = gain }, dps = gain / 10, version = "0", twoHand = false, inSet = inSet }
     end
@@ -1218,16 +1224,29 @@ describe("HERO tab", function()
       result.set = { picks = { BACK = pick } }
     end
     local function click(row) W.state(row).scripts.OnClick(row, "LeftButton", false) end
-    -- The rows shown, a choice as "> name", its tick and star.
+    local function strip15()
+      for _, b in ipairs(strip().slots) do if b.cell.slot == 15 then return b end end
+    end
+    -- The rows shown: a head as "# <SLOT>", an option as "( ) name" or "(o) name" with " *" for
+    -- GoldCap's pick and " [Best set]", the foot as "Done", a shut row as before.
     local function shownRows()
       local out = {}
       for _, row in ipairs(list().rows) do
         if shown(row) then
           local d = row.data
-          local mark = textOf(row.name)
-          if d.kind == "choice" then mark = "> " .. mark end
-          if (d.kind == "offer" or d.kind == "choice") and row.box.ticked then mark = mark .. " [x]" end
-          if d.kind ~= "more" and shown(row.star) then mark = mark .. " *" end
+          local mark
+          if d.kind == "head" then mark = "# " .. textOf(row.slot)
+          elseif d.kind == "done" then mark = "Done"
+          elseif d.kind == "option" then
+            mark = (row.radio.ticked and "(o) " or "( ) ") .. textOf(row.name)
+            if shown(row.star) then mark = mark .. " *" end
+            if shown(row.best) then mark = mark .. " [" .. textOf(row.best.text) .. "]" end
+          else
+            mark = textOf(row.name)
+            if d.kind == "offer" and row.box.ticked then mark = mark .. " [x]" end
+            if shown(row.star) then mark = mark .. " *" end
+            if shown(row.yours) then mark = mark .. " [" .. textOf(row.yours.text) .. "]" end
+          end
           out[#out + 1] = mark
         end
       end
@@ -1235,86 +1254,252 @@ describe("HERO tab", function()
     end
     local function rowNamed(name)
       for _, row in ipairs(list().rows) do
-        if shown(row) and textOf(row.name) == name then return row end
+        if shown(row) and row.data.kind ~= "head" and textOf(row.name) == name then return row end
       end
     end
+    local function rowKind(kind)
+      for _, row in ipairs(list().rows) do
+        if shown(row) and row.data.kind == kind then return row end
+      end
+    end
+    local function coordsOf(name)
+      local l, r, t, b = GC.Theme.IconCoords(name)
+      return { l, r, t, b }
+    end
+    before_each(function() _G.INVTYPE_CLOAK = "Back" end)
+    after_each(function() _G.INVTYPE_CLOAK = nil end)
 
-    it("opens a row's other choices under it on a click, shuts them on a second, one row open at a time", function()
+    it("opens a slot in its row's place: a head that is the slot, every piece an equal option, GoldCap's pick first", function()
       withChoices(3)
       H.Show()
       click(rowOf("Webwing Cloak"))
-      assert.same({ "Forest Leather Bracers", "Webwing Cloak *", "> Cloak 1", "> Cloak 2", "> Cloak 3",
-        "Prospector's Chestpiece *", "Bristlebark Gloves", "Feet of the Lynx", "Demon Band *", "Demon Band" }, shownRows())
-      -- Each on the row's grid: its box, its piece, what it adds and costs.
+      assert.same({ "Forest Leather Bracers", "# BACK", "( ) Webwing Cloak * [Best set]", "( ) Cloak 1", "( ) Cloak 2",
+        "( ) Cloak 3", "Done", "Prospector's Chestpiece *", "Bristlebark Gloves", "Feet of the Lynx", "Demon Band *",
+        "Demon Band" }, shownRows())
+      -- The head: the slot and what is worn there, never a piece to pick.
+      local head = rowKind("head")
+      assert.is_false(shown(head.box))
+      assert.is_false(shown(head.radio))
+      assert.is_true(shown(head.caret))
+      assert.same(coordsOf("caretUp"), W.state(head.caret).texCoord)
+      assert.equal("You wear", textOf(head.wear))
+      assert.equal("Old Cloak", textOf(head.name))
+      assert.equal(100000 + 9015, W.state(head.new.icon).file)
+      assert.is_false(shown(head.gain))
+      assert.is_false(shown(head.price))
+      -- An option: a radio, no box, no slot word and no worn icon (the head says them), its piece,
+      -- what it adds and costs.
       local c1 = rowNamed("Cloak 1")
-      assert.is_true(shown(c1.box))
-      assert.equal("+0.5", textOf(c1.gain))
-      assert.equal("900c", textOf(c1.price))
+      assert.is_true(shown(c1.radio))
+      assert.is_false(shown(c1.box))
       assert.equal("", textOf(c1.slot))
       assert.is_false(shown(c1.worn.icon))
-      -- Another row opened: the first shuts.
-      click(rowOf("Prospector's Chestpiece"))
-      assert.is_nil(rowNamed("Cloak 1"))
-      click(rowOf("Prospector's Chestpiece"))
+      assert.equal("+0.5", textOf(c1.gain))
+      assert.equal("900c", textOf(c1.price))
+      assert.is_false(shown(c1.best))
+      -- The foot: how the radios work, and Done.
+      local foot = rowKind("done")
+      assert.equal("One piece per slot goes on your BUY list. Click the filled one to take Back off.", textOf(foot.hint))
+      assert.equal("Done", textOf(foot.done.text))
+    end)
+
+    it("stands the group on its own panel with a gold edge, under the hover's wash, and fades the rest", function()
+      withChoices(3)
+      H.Show()
       click(rowOf("Webwing Cloak"))
-      assert.is_not_nil(rowNamed("Cloak 1"))
+      local l = list()
+      local head, foot = rowKind("head"), rowKind("done")
+      assert.is_true(shown(l.groupBg))
+      assert.is_true(shown(l.groupEdge))
+      local bg, edge = W.state(l.groupBg), W.state(l.groupEdge)
+      assert.equal(-head.y, bg.points[1][5])
+      assert.equal(foot.y + foot.h - head.y, bg.height)
+      assert.equal(bg.height, edge.height)
+      assert.equal(H.C.EDGE_W, edge.width)
+      -- Its own state, not the hover's: the panel is the list's, under every row; each row keeps its
+      -- own hover wash over it.
+      assert.equal("BACKGROUND", bg.layer or bg.drawLayer)
+      assert.equal(l.content, bg.parent or l.groupBg:GetParent())
+      for _, row in ipairs(l.rows) do
+        if shown(row) and row.data.inGroup then
+          assert.equal(1, row:GetAlpha())
+          assert.equal("HIGHLIGHT", W.state(row.hover).layer)
+        elseif shown(row) then
+          assert.equal(H.C.FADE, row:GetAlpha())
+        end
+      end
+      -- The strip's slot: ringed in gold while it is open.
+      assert.is_true(shown(strip15().open))
+      -- Shut: no panel, nothing faded, no ring.
+      click(head)
+      assert.is_false(shown(l.groupBg))
+      assert.is_false(shown(strip15().open))
+      for _, row in ipairs(l.rows) do
+        if shown(row) then assert.is_true(row:GetAlpha() >= 0.78) end
+      end
+    end)
+
+    it("keeps one group open: another row's click moves it, the head, Done and a second click shut it", function()
+      withChoices(3)
+      result.slots[2] = { group = "CHEST", best = cand(102, "Prospector's Chestpiece", 4000, 8, true, "CHEST"),
+        alts = { cand(131, "Robe 1", 3000, 6, nil, "CHEST") }, invSlot = 5 }
+      result.set.picks.CHEST = result.slots[2].best
+      H.Show()
       click(rowOf("Webwing Cloak"))
+      click(rowOf("Prospector's Chestpiece"))                       -- a faded row: still clickable
       assert.is_nil(rowNamed("Cloak 1"))
+      assert.is_truthy(rowNamed("Robe 1"))
+      assert.equal("# CHEST", shownRows()[3])
+      click(rowKind("head"))
+      assert.is_nil(rowKind("head"))
+      click(rowOf("Webwing Cloak"))
+      press(rowKind("done").done)
+      assert.is_nil(rowKind("head"))
+      click(rowOf("Webwing Cloak"))
+      click(rowOf("Prospector's Chestpiece"))
+      click(rowOf("Prospector's Chestpiece") or rowNamed("Prospector's Chestpiece"))
       -- It stays open across the service's answers.
       click(rowOf("Webwing Cloak"))
       H.Render(result, NOW)
-      assert.is_not_nil(rowNamed("Cloak 1"))
+      assert.is_truthy(rowKind("head"))
+      -- A row without other choices opens nothing.
+      click(rowKind("head"))
+      click(rowOf("Bristlebark Gloves"))
+      assert.is_nil(rowKind("head"))
     end)
 
-    it("opens from its slot in the strip too, and the rest behind Show all", function()
-      withChoices(7)
-      H.Show()
-      local back
-      for _, b in ipairs(strip().slots) do if b.cell.slot == 15 then back = b end end
-      press(back)
-      local rows = shownRows()
-      assert.same({ "> Cloak 1", "> Cloak 2", "> Cloak 3", "> Cloak 4", "> Cloak 5", "Show all 7" },
-        { rows[3], rows[4], rows[5], rows[6], rows[7], rows[8] })
-      click(rowNamed("Show all 7"))
-      assert.is_not_nil(rowNamed("Cloak 7"))
-      assert.is_nil(rowNamed("Show all 7"))
-    end)
-
-    it("ticks a choice in place of GoldCap's pick, the star moving under it, and Add never puts the pick back", function()
+    it("draws the radio from round textures, fills it for the slot's piece, and keeps one piece a slot", function()
       withChoices(3)
       H.Show()
       press(plate().add)
       assert.same({ { i = 101, q = 1, ver = "0" }, { i = 102, q = 1, ver = "0" }, { i = 105, q = 1, ver = "0" } }, linesOf())
-      click(rowOf("Webwing Cloak [x]") or rowNamed("Webwing Cloak"))
-      press(rowNamed("Cloak 2").box)
+      click(rowOf("Webwing Cloak"))
+      local pick = rowNamed("Webwing Cloak")
+      assert.is_true(pick.radio.ticked)
+      assert.is_true(shown(pick.radio.dot))
+      for _, t in ipairs({ pick.radio.ring, pick.radio.well, pick.radio.dot }) do
+        assert.equal(1, #(W.state(t).masks or {}))                  -- cut round
+      end
+      assert.is_false(shown(rowNamed("Cloak 2").radio.dot))
+      assert.equal("(o) Webwing Cloak * [Best set]", shownRows()[3])
+      -- An empty radio: the slot's piece comes off, this one goes on. The pick keeps its star.
+      press(rowNamed("Cloak 2").radio)
       assert.same({ { i = 102, q = 1, ver = "0" }, { i = 105, q = 1, ver = "0" }, { i = 112, q = 1, ver = "0" } }, linesOf())
-      local rows = shownRows()
-      assert.same({ "Cloak 2 [x]", "> Webwing Cloak *", "> Cloak 1", "> Cloak 3" }, { rows[2], rows[3], rows[4], rows[5] })
-      -- The cloak's slot is done: Add has nothing left to add, and adds nothing.
+      assert.same({ "( ) Webwing Cloak * [Best set]", "( ) Cloak 1", "(o) Cloak 2", "( ) Cloak 3" },
+        { shownRows()[3], shownRows()[4], shownRows()[5], shownRows()[6] })
+      -- A click on the row picks as its radio does.
+      click(rowNamed("Cloak 3"))
+      assert.same({ { i = 102, q = 1, ver = "0" }, { i = 105, q = 1, ver = "0" }, { i = 113, q = 1, ver = "0" } }, linesOf())
+      -- The slot is done: Add adds nothing over the player's piece.
       assert.truthy(textOf(plate().add.text):find("On your BUY list", 1, true))
       press(plate().add)
-      assert.same({ { i = 102, q = 1, ver = "0" }, { i = 105, q = 1, ver = "0" }, { i = 112, q = 1, ver = "0" } }, linesOf())
-      -- Its tick again: off the list; GoldCap's pick back on the row, Add offers it once more.
-      press(rowNamed("Cloak 2").box)
+      assert.same({ { i = 102, q = 1, ver = "0" }, { i = 105, q = 1, ver = "0" }, { i = 113, q = 1, ver = "0" } }, linesOf())
+      -- The filled one: the slot off the list; Add offers GoldCap's pick again.
+      press(rowNamed("Cloak 3").radio)
       assert.same({ { i = 102, q = 1, ver = "0" }, { i = 105, q = 1, ver = "0" } }, linesOf())
       assert.equal("Add 1 to BUY list", textOf(plate().add.text))
+      for _, row in ipairs(list().rows) do
+        if shown(row) and row.data.kind == "option" then assert.is_false(row.radio.ticked) end
+      end
     end)
 
-    it("shows a choice's card on hover, as a row's", function()
+    it("swaps a ring on its own finger only", function()
+      local band = cand(105, "Demon Band", 1500, 4, nil, "FINGER2")
+      result.slots = { { group = "FINGER2", best = band, alts = { cand(121, "Other Ring", 1200, 3, nil, "FINGER2") },
+        invSlot = 12 } }
+      H.Show()
+      press(plate().add)                                            -- the set's ring: one, on the first finger
+      local second
+      for _, row in ipairs(list().rows) do
+        if shown(row) and row.data.slot == 12 then second = row end
+      end
+      press(second.box)                                             -- the second finger's too
+      assert.same({ { i = 101, q = 1, ver = "0" }, { i = 102, q = 1, ver = "0" }, { i = 105, q = 2, ver = "0" } }, linesOf())
+      click(second)
+      press(rowNamed("Other Ring").radio)
+      assert.same({ { i = 101, q = 1, ver = "0" }, { i = 102, q = 1, ver = "0" }, { i = 105, q = 1, ver = "0" },
+        { i = 121, q = 1, ver = "0" } }, linesOf())
+    end)
+
+    it("shows a shut row with the slot's piece on the list and Your pick when it is not GoldCap's; plate and strip the same open or shut", function()
       withChoices(3)
       H.Show()
       click(rowOf("Webwing Cloak"))
-      local c2 = rowNamed("Cloak 2")
-      W.state(c2).scripts.OnEnter(c2)
-      local card = H._view.card
-      assert.is_true(shown(card.frame))
-      assert.equal(c2, H._view.hover.owner)
-      assert.equal("Cloak 2", textOf(shown(card.name) and card.name or card.nameSmall))
-      assert.equal("Replaces Old Cloak", textOf(card.replaces))
+      press(rowNamed("Cloak 2").radio)
+      local open = { plate = textOf(plate().count), held = textOf(plate().held), add = textOf(plate().add.text),
+        badge = textOf(strip15().badge) }
+      click(rowKind("head"))
+      assert.same({ "Forest Leather Bracers", "Cloak 2 [x] [Your pick]" }, { shownRows()[1], shownRows()[2] })
+      local row = rowOf("Cloak 2")
+      assert.is_false(shown(row.star))
+      assert.equal("3 more", (plain(W.state(row.opener).text):gsub("|T.-|t", ""):gsub("%s+$", "")))
+      assert.same({ plate = textOf(plate().count), held = textOf(plate().held), add = textOf(plate().add.text),
+        badge = textOf(strip15().badge) }, open)
+      assert.equal("+0.4", open.badge)                              -- the slot's choice, Cloak 2
+      assert.equal("One slot already on your BUY list", open.held)
+      -- GoldCap's own pick on the list: no tag.
+      press(row.box)
+      press(rowOf("Webwing Cloak").box)
+      assert.same({ "Webwing Cloak [x] *" }, { shownRows()[2] })
     end)
 
-    -- The card's hints: the row's other choices only on a row that has any, never on a choice.
-    it("hints at a slot's other choices on its row's card, not on a choice's or a row without any", function()
+    it("brings an opened group into sight whole, or its head to the top, and leaves the scroll to the player after", function()
+      -- The second finger, the list's last row: `n` other rings beside its band.
+      local function rings(n)
+        local alts = {}
+        for i = 1, n do alts[i] = cand(140 + i, "Ring " .. i, 1000 - i * 50, 3 - i * 0.2, nil, "FINGER2") end
+        result.slots = { { group = "FINGER2", best = cand(105, "Demon Band", 1500, 4, nil, "FINGER2"), alts = alts,
+          invSlot = 12 } }
+      end
+      local function ring()
+        for _, b in ipairs(strip().slots) do if b.cell.slot == 12 then return b end end
+      end
+      local function span()
+        local head, foot = rowKind("head"), rowKind("done")
+        return head.y, foot.y + foot.h
+      end
+      local function listH() return H._view.rects["list.rows"].h end
+      rings(1)
+      W.state(H._view.container).height = 422
+      H.Show()
+      local l = list()
+      assert.equal(0, l.scroll:GetVerticalScroll() or 0)
+      press(ring())
+      local first, last = span()
+      local at = l.scroll:GetVerticalScroll()
+      assert.is_true(last - first <= listH())
+      assert.is_true(last > listH())                              -- below the fold until it scrolled
+      assert.is_true(first >= at and last <= at + listH() + 0.001, ("%d..%d in %d+%d"):format(first, last, at, listH()))
+      -- The player scrolls; the next answer leaves it there.
+      l.scroll:SetVerticalScroll(3)
+      H.Render(result, NOW)
+      assert.equal(3, l.scroll:GetVerticalScroll())
+      -- Too tall to fit: its head at the top.
+      press(ring())
+      rings(9)
+      H.Render(result, NOW)
+      press(ring())
+      first, last = span()
+      assert.is_true(last - first > listH())
+      assert.equal(first, l.scroll:GetVerticalScroll())
+    end)
+
+    it("waits with an open group's pieces under the cursor, as with any row", function()
+      withChoices(3)
+      H.Show()
+      click(rowOf("Webwing Cloak"))
+      W.state(list().frame).mouseOver = true
+      withChoices(2)
+      result.slots[1].alts[2] = cand(119, "Cloak 9", 500, 4)
+      H.Render(result, NOW)
+      assert.is_truthy(rowNamed("Cloak 3"))                         -- still as it was
+      assert.is_nil(rowNamed("Cloak 9"))
+      W.state(list().frame).mouseOver = false
+      W.state(H._view.watch).scripts.OnUpdate(H._view.watch, 0.016)
+      assert.is_truthy(rowNamed("Cloak 9"))
+    end)
+
+    it("shows an option's card on hover as a row's, what is worn on the head's, and the choices hint only on a shut row", function()
       withChoices(3)
       H.Show()
       local function hints(row)
@@ -1329,43 +1514,95 @@ describe("HERO tab", function()
       assert.same({ "Click the row for other choices", "Shift: full tooltips" }, hints(rowOf("Webwing Cloak")))
       assert.same({ "Shift: full tooltips" }, hints(rowOf("Prospector's Chestpiece")))
       click(rowOf("Webwing Cloak"))
+      local c2 = rowNamed("Cloak 2")
+      W.state(c2).scripts.OnEnter(c2)
+      local card = H._view.card
+      assert.is_true(shown(card.frame))
+      assert.equal(c2, H._view.hover.owner)
+      assert.equal("Cloak 2", textOf(shown(card.name) and card.name or card.nameSmall))
+      assert.equal("Replaces Old Cloak", textOf(card.replaces))
+      W.state(c2).scripts.OnLeave(c2)
       assert.same({ "Shift: full tooltips" }, hints(rowNamed("Cloak 2")))
-      assert.same({ "Click the row for other choices", "Shift: full tooltips" }, hints(rowOf("Webwing Cloak")))
+      local head = rowKind("head")
+      W.state(head).scripts.OnEnter(head)
+      assert.equal("worn", H._view.hover.row.kind)
+      assert.equal(head.data.worn, H._view.hover.row.worn)
     end)
 
-    -- The row says it opens: the kit's caret and how many, only where the slot has other choices.
-    it("marks a row with other choices by a caret and their count, turned while open, and no other row", function()
-      local caret = function(name)
-        local l, r, t, b = GC.Theme.IconCoords(name)
-        local n = GC.Kit.Icons.size
-        return (":%d:%d:%d:%d:"):format(math.floor(l * n + 0.5), math.floor(r * n + 0.5), math.floor(t * n + 0.5),
-          math.floor(b * n + 0.5))
-      end
+    -- The row says it opens: how many, and the kit's caret down, only where the slot has other choices.
+    it("marks a row with other choices by their count and a caret, and no other row", function()
       withChoices(3)
       H.Show()
       local cloak = rowOf("Webwing Cloak")
+      local l, r, t, b = GC.Theme.IconCoords("caretDown")
+      local n = GC.Kit.Icons.size
+      local down = (":%d:%d:%d:%d:"):format(math.floor(l * n + 0.5), math.floor(r * n + 0.5), math.floor(t * n + 0.5),
+        math.floor(b * n + 0.5))
       assert.is_true(shown(cloak.opener))
-      assert.equal("3 more", (plain(W.state(cloak.opener).text):gsub("|T.-|t ", "")))
-      assert.truthy(W.state(cloak.opener).text:find(caret("caretRight"), 1, true))
+      assert.equal("3 more", (plain(W.state(cloak.opener).text):gsub("|T.-|t", ""):gsub("%s+$", "")))
+      assert.truthy(W.state(cloak.opener).text:find(down, 1, true))
       for _, row in ipairs(list().rows) do
         if shown(row) and row ~= cloak then assert.is_false(shown(row.opener), textOf(row.name)) end
       end
-      click(cloak)
-      assert.truthy(W.state(cloak.opener).text:find(caret("caretDown"), 1, true))
-      assert.equal("3 more", (plain(W.state(cloak.opener).text):gsub("|T.-|t ", "")))
-      for _, row in ipairs(list().rows) do
-        if shown(row) and row.data.kind == "choice" then assert.is_false(shown(row.opener)) end
-      end
-      -- A choice ticked: the row shows it, and counts the others beside it, GoldCap's pick among them.
-      press(rowNamed("Cloak 2").box)
-      click(rowOf("Cloak 2"))
-      assert.equal("3 more", (plain(W.state(rowOf("Cloak 2").opener).text):gsub("|T.-|t ", "")))
-      assert.truthy(W.state(rowOf("Cloak 2").opener).text:find(caret("caretRight"), 1, true))
-      -- One choice fewer: the count follows.
       withChoices(1)
       H.Render(result, NOW)
-      assert.equal("1 more", (plain(W.state(rowOf("Webwing Cloak").opener).text):gsub("|T.-|t ", "")))
+      assert.equal("1 more", (plain(W.state(rowOf("Webwing Cloak").opener).text):gsub("|T.-|t", ""):gsub("%s+$", "")))
     end)
+
+    -- Every part of an open group inside the list, nothing cut, in the longest languages at the
+    -- least window and the default.
+    for _, code in ipairs({ "enUS", "deDE", "ruRU", "frFR" }) do
+      it("lays an open group inside the list in " .. code .. ", at both sizes", function()
+        if code ~= "enUS" then
+          local loc = helper.loadModule("Locale/Core.lua")
+          helper.loadModule("Locale/" .. code .. ".lua", loc)
+          local words = loc.Locales[code]
+          GC.L = setmetatable({}, { __index = function(_, k) return words[k] or k end })
+        end
+        withChoices(3)
+        result.slots[1].alts[1] = cand(111, "Cloak of the Uncommonly Verbose Archmagus of the Falcon", 99990000, 4.5)
+        H.Show()
+        click(rowOf("Webwing Cloak"))
+        press(rowNamed("Cloak 2").radio)
+        for _, size in ipairs({ { 520, 422 }, { 600, 552 } }) do
+          local c = H._view.container
+          W.state(c).width, W.state(c).height = size[1], size[2]
+          H.Render(result, NOW)
+          local width, cols, seen = size[1], list().cols, 0
+          for _, rects in pairs(H._view.rects) do
+            assert.is_true(rects.x >= 0 and rects.x + rects.w <= width + 0.001)
+          end
+          for _, row in ipairs(list().rows) do
+            if shown(row) and row.data.inGroup then
+              seen = seen + 1
+              for _, key in ipairs({ "slot", "wear", "name", "diffs", "gain", "price", "over", "hint", "done", "best",
+                "radio", "caret" }) do
+                local part = row[key]
+                if part and shown(part) then
+                  local p = W.state(part).points[1]
+                  local w = part:GetWidth() or 0
+                  assert.is_true(p[4] >= 0 and p[4] + w <= width + 0.001,
+                    ("%s %d: %s of a %s row ends at %.1f"):format(code, width, key, row.data.kind, p[4] + w))
+                  if part.GetStringWidth and not W.state(part).wordWrap then
+                    assert.is_true(w + 0.001 >= part:GetStringWidth(), ("%s %d: %s cut"):format(code, width, key))
+                  end
+                end
+              end
+              -- A tag after the name, before the score.
+              if shown(row.best) then
+                local p = W.state(row.best).points[1]
+                assert.is_true(p[4] + row.best:GetWidth() <= cols.mainX + cols.mainW + 0.001)
+              end
+              -- The slot's word and "You wear" in the slot column.
+              if row.data.kind == "head" then
+                assert.is_true(W.state(row.wear).width <= cols.slotW + 0.001)
+              end
+            end
+          end
+          assert.equal(6, seen)
+        end
+      end)
+    end
   end)
 
   describe("Equip", function()

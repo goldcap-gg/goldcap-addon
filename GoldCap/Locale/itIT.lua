@@ -2452,7 +2452,11 @@ GC.Locales.itIT = {
   ["Shift: full tooltips"] = "Maiusc: tooltip completi",
   ["%d more"] = "altri %d",
   -- HERO: a slot's other choices under its row.
-  ["Show all %d"] = "Mostra tutti (%d)",
+  ["Done"] = "Fatto",
+  ["Your pick"] = "Tua scelta",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "Un pezzo per slot va nella tua lista BUY. Clicca quello pieno per togliere %s.",
+  ["One slot already on your BUY list"] = "Uno slot già nella tua lista BUY",
+  ["%d slots already on your BUY list"] = "%d slot già nella tua lista BUY",
   ["Your choice for this slot."] = "La tua scelta per questo slot.",
   ["Another choice for this slot."] = "Un'altra scelta per questo slot.",
 }

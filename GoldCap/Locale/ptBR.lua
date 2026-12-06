@@ -2449,7 +2449,11 @@ GC.Locales.ptBR = {
   ["Shift: full tooltips"] = "Shift: dicas completas",
   ["%d more"] = "mais %d",
   -- HERO: a slot's other choices under its row.
-  ["Show all %d"] = "Mostrar todos (%d)",
+  ["Done"] = "Pronto",
+  ["Your pick"] = "Sua escolha",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "Uma peça por espaço vai para sua lista BUY. Clique na marcada para tirar %s.",
+  ["One slot already on your BUY list"] = "Um espaço já na sua lista BUY",
+  ["%d slots already on your BUY list"] = "%d espaços já na sua lista BUY",
   ["Your choice for this slot."] = "Sua escolha para este espaço.",
   ["Another choice for this slot."] = "Outra opção para este espaço.",
 }

@@ -2520,7 +2520,11 @@ GC.Locales.ruRU = {
   ["Shift: full tooltips"] = "Shift: полные подсказки",
   ["%d more"] = "ещё %d",
   -- HERO: a slot's other choices under its row.
-  ["Show all %d"] = "Показать все (%d)",
+  ["Done"] = "Готово",
+  ["Your pick"] = "Ваш выбор",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "В список BUY идёт одна вещь на ячейку. Щёлкните отмеченную, чтобы убрать: %s.",
+  ["One slot already on your BUY list"] = "Одна ячейка уже в списке BUY",
+  ["%d slots already on your BUY list"] = "Ячеек уже в списке BUY: %d",
   ["Your choice for this slot."] = "Ваш выбор для этого слота.",
   ["Another choice for this slot."] = "Другой вариант для этого слота.",
 }

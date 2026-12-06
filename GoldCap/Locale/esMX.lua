@@ -2460,7 +2460,11 @@ GC.Locales.esMX = {
   ["Shift: full tooltips"] = "Mayús: tooltips completos",
   ["%d more"] = "%d más",
   -- HERO: a slot's other choices under its row.
-  ["Show all %d"] = "Mostrar las %d",
+  ["Done"] = "Listo",
+  ["Your pick"] = "Tu elección",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "Una pieza por casilla va a tu lista BUY. Haz clic en la marcada para quitar %s.",
+  ["One slot already on your BUY list"] = "Una casilla ya en tu lista BUY",
+  ["%d slots already on your BUY list"] = "%d casillas ya en tu lista BUY",
   ["Your choice for this slot."] = "Tu elección para esta ranura.",
   ["Another choice for this slot."] = "Otra opción para esta ranura.",
 }

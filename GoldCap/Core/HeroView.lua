@@ -161,9 +161,6 @@ local function stateOf(ov, r)
   return "ready"
 end
 
--- How many of a slot's other choices an opened row lists before "Show all".
-V.SUB_ROWS = 5
-
 -- A candidate of the engine's answer (Core/HeroEngine.lua's publish: the lot's price as `unit`) as
 -- an offer the window draws (the lot's price as `price`), and why it is there: in the set, over
 -- the budget, or another choice.
@@ -207,7 +204,8 @@ function V.Build(ov, opts)
   local r = type(opts.r) == "table" and opts.r or {}
   local lines, bought = type(opts.lines) == "table" and opts.lines or {}, opts.bought or {}
   local kind = V.FigureKind(r)
-  local v = { state = stateOf(ov, r), figure = { kind = kind }, rows = {}, strip = {}, stale = {}, notes = {} }
+  local v = { state = stateOf(ov, r), figure = { kind = kind }, rows = {}, strip = {}, stale = {}, notes = {},
+    slotRows = {}, bySlot = {} }
   local Up = U()
   local weighing = v.state == "loading"
   ov = type(ov) == "table" and ov or { slots = {} }
@@ -294,6 +292,7 @@ function V.Build(ov, opts)
             and Up.ListState(lines, bought, piece) == "listed" then
           open[o.itemID] = open[o.itemID] - 1
           row.offer, row.piece, row.ticked, row.star, row.why = o, piece, true, false, "chosen"
+          row.yours = true
           row.over = v.budget ~= nil and (tonumber(o.price) or 0) > v.budget
           row.figure = V.FigureOf(kind, o)
           break
@@ -302,9 +301,10 @@ function V.Build(ov, opts)
     end
   end
   -- How many other choices each row's slot has, beside the piece the row shows: its opener's count.
+  -- A bag piece's slot opens none: the bags already hold what beats them.
   for i = 1, #V.STRIP do
     local row = rowFor[i]
-    if row and row.choices then
+    if row and row.kind == "offer" and row.choices then
       local n = 0
       for _, o in ipairs(row.choices) do
         if not (row.offer and o.itemString == row.offer.itemString) then n = n + 1 end
@@ -335,32 +335,58 @@ function V.Build(ov, opts)
       end
     end
   end
-  -- An opened row (opts.open: its slot) lists its slot's other choices under it, V.SUB_ROWS of them
-  -- unless opts.all, then a line to show the rest. Each is a "choice" row with its own tick; the
-  -- one with GoldCap's pick for the slot carries the star.
-  local function openRow(row)
-    local subs = {}
-    for _, o in ipairs(row.choices or {}) do
-      if not (row.offer and o.itemString == row.offer.itemString) then subs[#subs + 1] = o end
+  -- An opened slot (opts.open, a row with other choices): its group in the row's place. A head that
+  -- is the slot and what is worn there, never a piece to pick; then every piece of the slot as an
+  -- equal option, GoldCap's pick first (its star and chip), the rest by what they add (ties to the
+  -- lower price, then the item string), the one the list holds for the slot filled; then the
+  -- group's foot. The rest of the list fades while it is open.
+  local function group(row)
+    local first = #v.rows + 1
+    v.rows[#v.rows + 1] = { kind = "head", slot = row.slot, group = row.group, labelKey = row.labelKey, worn = row.worn,
+      art = row.art, others = row.others, inGroup = true }
+    local pick = row.setPick and row.setPick.itemString
+    local opts2 = {}
+    for _, o in ipairs(row.choices) do
+      opts2[#opts2 + 1] = { o = o, figure = V.FigureOf(kind, o), pick = o.itemString == pick }
     end
-    row.open = true
-    local shownN = opts.all and #subs or math.min(#subs, V.SUB_ROWS)
-    for i = 1, shownN do
-      local o = subs[i]
-      local star = row.setPick ~= nil and row.setPick.itemString == o.itemString
-      v.rows[#v.rows + 1] = { kind = "choice", slot = row.slot, group = row.group, labelKey = row.labelKey,
-        worn = row.worn, art = row.art, offer = o, piece = V.Piece(o), star = star, why = star and "set" or o.why,
-        over = v.budget ~= nil and (tonumber(o.price) or 0) > v.budget, figure = V.FigureOf(kind, o) }
+    table.sort(opts2, function(a, b)
+      if a.pick ~= b.pick then return a.pick end
+      if a.figure ~= b.figure then return a.figure > b.figure end
+      local pa, pb = tonumber(a.o.price) or 0, tonumber(b.o.price) or 0
+      if pa ~= pb then return pa < pb end
+      return a.o.itemString < b.o.itemString
+    end)
+    for _, e in ipairs(opts2) do
+      local o = e.o
+      local held = row.ticked == true and row.offer.itemString == o.itemString
+      v.rows[#v.rows + 1] = { kind = "option", slot = row.slot, group = row.group, labelKey = row.labelKey,
+        worn = row.worn, art = row.art, offer = o, piece = V.Piece(o), star = e.pick, ticked = held, inGroup = true,
+        why = e.pick and "set" or (held and "chosen") or (o.why == "set" and "alt") or o.why,
+        over = v.budget ~= nil and (tonumber(o.price) or 0) > v.budget, figure = e.figure }
     end
-    if #subs > shownN then v.rows[#v.rows + 1] = { kind = "more", slot = row.slot, group = row.group, count = #subs } end
+    v.rows[#v.rows + 1] = { kind = "done", slot = row.slot, group = row.group, labelKey = row.labelKey, inGroup = true }
+    v.open = { slot = row.slot, first = first, last = #v.rows }
+    return first
   end
   local rowAt = {}
   for _, part in ipairs({ bags, slots }) do
     for _, row in ipairs(part) do
-      v.rows[#v.rows + 1] = row
-      rowAt[row.slot] = #v.rows
+      if opts.open ~= nil and opts.open == row.slot and row.kind == "offer" and (row.others or 0) > 0 then
+        rowAt[row.slot] = group(row)
+      else
+        v.rows[#v.rows + 1] = row
+        rowAt[row.slot] = #v.rows
+      end
+      if row.kind ~= "skeleton" then
+        v.slotRows[#v.slotRows + 1] = row
+        v.bySlot[row.slot] = row
+      end
       row.order = nil
-      if opts.open ~= nil and opts.open == row.slot and row.kind ~= "skeleton" then openRow(row) end
+    end
+  end
+  if v.open then
+    for _, row in ipairs(v.rows) do
+      if not row.inGroup then row.faded = true end
     end
   end
 
@@ -369,7 +395,7 @@ function V.Build(ov, opts)
     local s = bySlot[e[1]] or { slot = e[1], reason = "loading" }
     local cell = { slot = e[1], art = e[2], group = s.group, labelKey = s.labelKey, worn = s.worn, reason = s.reason,
       row = rowAt[e[1]] }
-    local row = cell.row and v.rows[cell.row] or nil
+    local row = v.bySlot[e[1]]
     if row and row.kind == "offer" and row.ticked then
       cell.badge = { kind = "on", text = V.FigureText(row.figure) }
     elseif row and row.kind == "offer" and row.why ~= "over" then
@@ -388,9 +414,10 @@ function V.Build(ov, opts)
 
   -- The plate: the engine's set, its gain in the figure, and the picks the list still lacks.
   local set = ov.set
-  local plate = { count = 0, cost = 0, left = 0, gain = 0, missing = 0 }
+  local plate = { count = 0, cost = 0, left = 0, gain = 0, missing = 0, held = 0 }
   -- Each slot's pick counts once, wherever it is drawn; a slot the list holds any piece for is done.
-  for _, row in ipairs(v.rows) do
+  for _, row in ipairs(v.slotRows) do
+    if row.ticked then plate.held = plate.held + 1 end
     local p = row.setPick
     if p then
       plate.count = plate.count + 1

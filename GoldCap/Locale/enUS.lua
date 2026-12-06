@@ -2440,7 +2440,11 @@ GC.Locales.enUS = {
   ["Shift: full tooltips"] = "Shift: full tooltips",
   ["%d more"] = "%d more",
   -- HERO: a slot's other choices under its row.
-  ["Show all %d"] = "Show all %d",
+  ["Done"] = "Done",
+  ["Your pick"] = "Your pick",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "One piece per slot goes on your BUY list. Click the filled one to take %s off.",
+  ["One slot already on your BUY list"] = "One slot already on your BUY list",
+  ["%d slots already on your BUY list"] = "%d slots already on your BUY list",
   ["Your choice for this slot."] = "Your choice for this slot.",
   ["Another choice for this slot."] = "Another choice for this slot.",
 }

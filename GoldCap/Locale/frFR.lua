@@ -2460,7 +2460,11 @@ GC.Locales.frFR = {
   ["Shift: full tooltips"] = "Maj : infobulles complètes",
   ["%d more"] = "%d de plus",
   -- HERO: a slot's other choices under its row.
-  ["Show all %d"] = "Tout afficher (%d)",
+  ["Done"] = "Terminé",
+  ["Your pick"] = "Ton choix",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "Une pièce par emplacement va sur ta liste BUY. Clique sur celle cochée pour retirer %s.",
+  ["One slot already on your BUY list"] = "Un emplacement déjà sur ta liste BUY",
+  ["%d slots already on your BUY list"] = "%d emplacements déjà sur ta liste BUY",
   ["Your choice for this slot."] = "Ton choix pour cet emplacement.",
   ["Another choice for this slot."] = "Un autre choix pour cet emplacement.",
 }

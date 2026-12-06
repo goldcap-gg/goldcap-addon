@@ -2376,7 +2376,11 @@ GC.Locales.koKR = {
   ["Shift: full tooltips"] = "Shift: 전체 툴팁",
   ["%d more"] = "%d개 더",
   -- HERO: a slot's other choices under its row.
-  ["Show all %d"] = "모두 보기 (%d)",
+  ["Done"] = "완료",
+  ["Your pick"] = "내 선택",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "부위마다 한 개만 BUY 목록에 들어갑니다. 채워진 항목을 클릭하면 %s 부위를 뺍니다.",
+  ["One slot already on your BUY list"] = "BUY 목록에 이미 있는 부위 1개",
+  ["%d slots already on your BUY list"] = "BUY 목록에 이미 있는 부위 %d개",
   ["Your choice for this slot."] = "이 슬롯에 고른 장비입니다.",
   ["Another choice for this slot."] = "이 슬롯의 다른 선택지입니다.",
 }
