@@ -57,16 +57,45 @@ local function byGain(a, b)
   return a.itemString < b.itemString
 end
 
+-- A table's numbers and words as one string, keys sorted: what the signature compares, never the
+-- table itself (Forever Leveling BiS's weights are not to be kept, and the client hands new tables).
+local function fp(v, depth)
+  if type(v) ~= "table" then return tostring(v) end
+  depth = (depth or 0) + 1
+  if depth > 4 then return "?" end
+  local parts = {}
+  for k, x in pairs(v) do
+    if type(x) ~= "function" then parts[#parts + 1] = tostring(k) .. "=" .. fp(x, depth) end
+  end
+  table.sort(parts)
+  return "{" .. table.concat(parts, ",") .. "}"
+end
+
+-- Work units per millisecond of budget when the engine has no clock: about a lot weighed each.
+local WORK_PER_MS = 40
+
+-- driver: Build's driver. opts.clock: a clock in milliseconds (debugprofilestop) for Advance's
+-- budget and for how long a verdict the tooltip could not give is kept (opts.keepUnsureS, 10 s);
+-- without one, a budget counts work instead and such a verdict is asked again on the next pass.
 function H.New(driver, opts)
   opts = type(opts) == "table" and opts or {}
-  local e = setmetatable({ driver = driver, clock = opts.clock, keepUnsureS = opts.keepUnsureS or 10, us = {} }, Engine)
+  local e = setmetatable({ driver = driver, clock = opts.clock, keepUnsureS = opts.keepUnsureS or 10, us = {},
+    arrived = {} }, Engine)
   -- The loading sink the bench writes to: the unit being weighed takes what it says.
   e.sink = setmetatable({}, { __newindex = function(_, id) if e.sinkTo then e.sinkTo[id] = true end end })
   e.spd = { speeds = {}, asked = {}, reads = 0, wanted = {} }
+  for _, unit in ipairs(units()) do e.us[unit.key] = {} end
   return e
 end
 
--- What to weigh: Build's arguments. Reads the character (level, class, gold) from the driver.
+-- What to weigh: Build's arguments, opts.flbKey besides (a number the caller makes of Forever
+-- Leveling BiS's state: it moves when its scores may). Reads the character (level, class, gold,
+-- what it wears) from the driver, and marks only what moved:
+--   gold or the share            the set, the choices beside each pick, overGold;
+--   a piece worn                 its unit (either hand: both), every unit with the DPS model or
+--                                Forever Leveling BiS, whose numbers move with what is worn;
+--   anything else weighed by     every unit, weighed again from the index;
+--   the scan (another table, or another `at`): read again (Advance).
 function Engine:Sync(gear, weights, skipUsable, opts)
   local d = self.driver
   local o = type(opts) == "table" and opts or {}
@@ -90,20 +119,78 @@ function Engine:Sync(gear, weights, skipUsable, opts)
     -- ABILITY_EVERY, under weights that count DPS. Never on the count-only path.
     ctx.readSpeed = not ctx.skipUsable and not ctx.flb and C.ABILITY_EVERY[ctx.class] ~= nil
       and type(d.speed) == "function" and type(weights.DPS) == "number" and weights.DPS ~= 0
+    local dual = "-"
+    if type(d.canDualWield) == "function" then
+      local ok, v = pcall(d.canDualWield)
+      dual = ok and tostring(v) or "-"
+    end
+    ctx.flbKey = ctx.flb and o.flbKey or nil
+    ctx.key = table.concat({ fp(weights), tostring(GC.ForeverUpgrades.Derived(weights)), tostring(ctx.skipUsable),
+      tostring(ctx.style), tostring(ctx.flb), tostring(ctx.flbKey), fp(ctx.model), ctx.level, tostring(ctx.class),
+      dual }, "|")
+    ctx.worn = {}
+    for slot in pairs(GC.ForeverUpgrades.GROUP_AT) do
+      local link = d.equipped(slot)
+      ctx.worn[slot] = type(link) == "string" and (link:match("item:[%-%d:]+") or link) or false
+    end
   end
+  local old = self.ctx
   self.ctx = ctx
-  self:dirtyAll()
+  if ctx.noWeights or ctx.noScan or not old or old.noWeights or old.noScan then
+    self.out = nil
+    self:dirtyAll()
+    return
+  end
+  if old.key ~= ctx.key then
+    self:dirtyAll()
+  else
+    for slot, sig in pairs(ctx.worn) do
+      if old.worn[slot] ~= sig then
+        self.bench = nil
+        if ctx.model or ctx.flb then
+          self:dirtyAll()
+          break
+        end
+        self.us[GC.HeroIndex.UnitOf(GC.ForeverUpgrades.GROUP_AT[slot])].dirty = true
+      end
+    end
+  end
+  if old.money ~= ctx.money or old.share ~= ctx.share then self.setDirty = true end
 end
 
+-- Every unit weighed again from the index; what is shown stays until each is.
 function Engine:dirtyAll()
   self.bench = nil
   for _, unit in ipairs(units()) do
-    local us = self.us[unit.key] or {}
-    self.us[unit.key] = us
-    us.dirty, us.pick = true, true
+    local us = self.us[unit.key]
+    us.dirty, us.job = true, nil
   end
   self.setDirty = true
-  self.out = nil
+end
+
+-- An item's information arrived (GET_ITEM_INFO_RECEIVED): marks it, and only when the last answer
+-- waits on it. True when it did.
+function Engine:OnItemInfo(itemID)
+  if self.loadingIds and self.loadingIds[itemID] then
+    self.arrived[itemID] = true
+    return true
+  end
+  return false
+end
+
+-- Asks again for everything the last answer waits on: the items still loading, the main hand's
+-- speeds not read yet, and without a clock the tooltip's "cannot tell". True when there is any.
+function Engine:Repoll()
+  local any = false
+  for id in pairs(self.loadingIds or {}) do
+    self.arrived[id], any = true, true
+  end
+  for _, unit in ipairs(units()) do
+    local us = self.us[unit.key]
+    if (us.speedPending or 0) > 0 then us.dirty, any = true, true end
+    if us.unsure and not self.clock then us.pick, any = true, true end
+  end
+  return any
 end
 
 -- A weapon's speed (Build's speedOfItem). Per item, never per version: a random suffix changes a
@@ -204,17 +291,100 @@ function Engine:weigh(us, e, mainLots)
   if rec.load then us.loadN[e.id] = (us.loadN[e.id] or 0) + 1 end
 end
 
--- Weighs every lot of a unit again, from the index.
-function Engine:score(unit)
+-- Takes back what an entry's last weighing put in its unit.
+function Engine:unweigh(us, e)
+  local rec = us.recs[e]
+  if not rec then return end
+  if rec.load then us.loadN[e.id] = us.loadN[e.id] - 1 end
+  for g in pairs(rec.wait or {}) do us.waitN[g] = us.waitN[g] - 1 end
+  for g in pairs(rec.cand or {}) do us.cands[g][e] = nil end
+  us.recs[e] = nil
+end
+
+-- The worn piece of each group weighed since `touched` was cleared: read already, never again.
+function Engine:wornOf(us)
+  local slotOf = GC.ForeverUpgrades.SLOT_OF
+  for g in pairs(us.touched) do
+    local w = self.bench.wornAt(slotOf[g])
+    us.worn[g] = w and w.link or nil
+  end
+  us.touched = {}
+end
+
+-- Whether a unit takes an arrived item's lots alone: not by Forever Leveling BiS's scores (their
+-- tallies are the unit's), not the main hand while speeds are read in order of strength, and not
+-- while a piece it wears has not answered (its lots wait on that).
+function Engine:patchable(unit, us)
+  return not self.ctx.flb and not (unit.key == "MAINHAND" and self.ctx.readSpeed) and us.sinkLoad ~= nil
+    and next(us.sinkLoad) == nil
+end
+
+-- The items that arrived: their waiting lots weighed again where the unit takes them alone, the
+-- unit weighed again otherwise; a worn piece that arrived weighs its unit again on a new bench.
+-- An item whose unit is being weighed stays marked until that is done.
+function Engine:arrivals()
+  for id in pairs(self.arrived) do
+    local keep = false
+    for _, unit in ipairs(units()) do
+      local us = self.us[unit.key]
+      if us.sinkLoad and us.sinkLoad[id] then
+        us.dirty, us.job, self.bench = true, nil, nil
+      end
+    end
+    local item = self.idx.items[id]
+    if item then
+      local unit = nil
+      for _, u in ipairs(units()) do if u.key == item.unit then unit = u end end
+      local us = self.us[item.unit]
+      if us.dirty then
+        keep = us.job ~= nil
+      elseif not self:patchable(unit, us) then
+        us.dirty = true
+      else
+        local bench, sink = self:benchOf(), {}
+        self.sinkTo, us.touched = sink, {}
+        for _, e in ipairs(item.entries) do
+          local rec = us.recs[e]
+          if rec and rec.load then
+            self:unweigh(us, e)
+            self:weigh(us, e, nil)
+          end
+        end
+        self.sinkTo = nil
+        if next(sink) ~= nil then us.dirty = true end
+        if bench == self.bench then self:wornOf(us) end
+        us.pick = true
+      end
+    end
+    if not keep then self.arrived[id] = nil end
+  end
+end
+
+-- Weighs every lot of a unit again, from the index, in steps: false when stop() ended it early
+-- (Advance goes on from there while the bench is the same, and starts the unit again otherwise).
+function Engine:score(unit, stop)
   local us, bench, idx = self.us[unit.key], self:benchOf(), self.idx
-  us.recs, us.cands, us.loadN, us.waitN, us.sinkLoad, us.touched = {}, {}, {}, {}, {}, {}
-  us.worn = us.worn or {}
-  for _, g in ipairs(unit.groups) do us.cands[g.key] = {} end
+  local job = us.job
+  if not (job and job.bench == bench) then
+    us.recs, us.cands, us.loadN, us.waitN, us.sinkLoad, us.touched = {}, {}, {}, {}, {}, {}
+    us.worn = us.worn or {}
+    for _, g in ipairs(unit.groups) do us.cands[g.key] = {} end
+    job = { bench = bench, i = 1, s0 = bench.scored, w0 = bench.waited, u0 = bench.unscored,
+      mainLots = unit.key == "MAINHAND" and self.ctx.readSpeed and {} or nil }
+    us.job = job
+    if job.mainLots then self.spd = { speeds = {}, asked = {}, reads = 0, wanted = {} } end
+  end
+  local mainLots, list = job.mainLots, idx.units[unit.key] or {}
   self.sinkTo = us.sinkLoad
-  local s0, w0, u0 = bench.scored, bench.waited, bench.unscored
-  local mainLots = unit.key == "MAINHAND" and self.ctx.readSpeed and {} or nil
-  if mainLots then self.spd = { speeds = {}, asked = {}, reads = 0, wanted = {} } end
-  for _, e in ipairs(idx.units[unit.key] or {}) do self:weigh(us, e, mainLots) end
+  while job.i <= #list do
+    self:weigh(us, list[job.i], mainLots)
+    job.i = job.i + 1
+    if stop and job.i % 25 == 0 and stop(25) then
+      self.sinkTo = nil
+      return false
+    end
+  end
+  local s0, w0, u0 = job.s0, job.w0, job.u0
 
   -- The main hand's speeds, strongest item first: each item's strongest version, weighed at the
   -- worn main hand's speed against what it replaces, ties on the itemID, so the picks that matter
@@ -250,13 +420,9 @@ function Engine:score(unit)
   -- Forever Leveling BiS's answers in this unit (its worn pieces included: no other unit reads them).
   us.flb = { bench.scored - s0, bench.waited - w0, bench.unscored - u0 }
   self.sinkTo = nil
-  -- The piece each weighed group is weighed against: read already, never again.
-  local slotOf = GC.ForeverUpgrades.SLOT_OF
-  for g in pairs(us.touched) do
-    local w = bench.wornAt(slotOf[g])
-    us.worn[g] = w and w.link or nil
-  end
-  us.dirty, us.pick = false, true
+  self:wornOf(us)
+  us.dirty, us.pick, us.job = false, true, nil
+  return true
 end
 
 -- Usable, per item string and unit: one sword is the same piece in either hand. known: the class
@@ -267,7 +433,10 @@ function Engine:usable(us, c)
   local s = c.itemString
   if us.usable[s] == nil then
     local u = self.driver.usable(s)
-    if u == nil then us.unsure = true end
+    if u == nil then
+      us.unsure = true
+      us.unsureAt = us.unsureAt or (self.clock and self.clock())
+    end
     us.usable[s] = u == true or (u == nil and c.known == true)
   end
   return us.usable[s]
@@ -289,7 +458,7 @@ end
 -- level-ahead piece gets the same tooltip check a usable-now one does, not the class table alone.
 function Engine:pick(unit)
   local us = self.us[unit.key]
-  us.usable, us.unsure, us.picked = {}, false, {}
+  us.usable, us.unsure, us.unsureAt, us.picked = {}, false, nil, {}
   for _, g in ipairs(unit.groups) do
     local now, later = {}, {}
     for _, c in pairs(us.cands[g.key]) do
@@ -351,9 +520,10 @@ end
 --   4. when that frontier finds nothing (the strongest is also the cheapest), the next strongest
 --      usable-now items whatever they cost, one version of each and none already shown, so a
 --      slot with thirty pieces never shows one. Their reads share the frontier's FRONTIER_CHECKS.
-function Engine:alts(unit)
+-- noSet: without the set, for a unit shown before the set is made again.
+function Engine:alts(unit, noSet)
   local us, C, skip = self.us[unit.key], GC.ForeverUpgrades.C, self.ctx.skipUsable
-  local setPick = self.set and self.set.picks or {}
+  local setPick = not noSet and self.set and self.set.picks or {}
   us.usable, us.slots = copy(us.after2 or us.after1), {}
   for _, g in ipairs(unit.groups) do
     local p = us.picked[g.key]
@@ -412,56 +582,153 @@ function Engine:alts(unit)
   us.alts = false
 end
 
--- Runs the work there is: nil budgetMs runs it to the end. True once no work is left.
-function Engine:Advance(budgetMs) -- luacheck: ignore 212
+-- Whether anything is left to do.
+function Engine:hasWork()
+  if not self.out or not self.idx:Done() or next(self.arrived) ~= nil or self.setDirty then return true end
+  for _, unit in ipairs(units()) do
+    local us = self.us[unit.key]
+    if us.dirty or us.pick or us.opts or us.alts then return true end
+  end
+  return false
+end
+
+-- Runs the work there is, in this order: read the scan's items, take the items that arrived,
+-- weigh the units marked, pick in each, make the set, then the choices beside each pick. nil
+-- budgetMs: a whole pass, asking again first for everything the last answer waits on (Repoll),
+-- as a build does. A budget in milliseconds (counted in work without a clock) stops between
+-- steps and goes on at the next call; each unit weighed is shown at once, its choices without the
+-- set until the set is made. True once no work is left.
+function Engine:Advance(budgetMs)
   local ctx = self.ctx
   if not ctx or ctx.noWeights or ctx.noScan then return true end
   if not (self.idx and self.idx:For(ctx.gear)) then
     self.idx = GC.HeroIndex.New(ctx.gear, self.driver)
+    self.arrived = {}
     self:dirtyAll()
   end
-  if Prof.on then
-    Prof.Count("build")
-    Prof.Push("walk")
-  end
-  self.idx:Step(nil)
-  if Prof.on then
-    Prof.Pop()
-    Prof.Push("score")
-  end
+  if budgetMs == nil then self:Repoll() end
+  local now = self.clock and self.clock()
   for _, unit in ipairs(units()) do
-    if self.us[unit.key].dirty then self:score(unit) end
+    local us = self.us[unit.key]
+    if us.unsure and now and us.unsureAt and now - us.unsureAt >= self.keepUnsureS * 1000 then us.pick = true end
   end
-  if Prof.on then
-    Prof.Pop()
-    Prof.Push("select")
+  if not self:hasWork() then return true end
+  if not self.clock then
+    for _, unit in ipairs(units()) do
+      if self.us[unit.key].unsure then self.us[unit.key].pick = true end
+    end
   end
-  for _, unit in ipairs(units()) do
-    if self.us[unit.key].pick then self:pick(unit) end
+  local stop
+  if budgetMs then
+    if self.clock then
+      local t0 = now
+      stop = function() return self.clock() - t0 >= budgetMs end
+    else
+      local left = budgetMs * WORK_PER_MS
+      stop = function(n)
+        left = left - (n or 1)
+        return left <= 0
+      end
+    end
   end
-  -- The set spends at most the share of the gold the player chose (opts.share, Budget); its walk
-  -- keeps to it too, so its FRONTIER_CHECKS reads go to pieces the set can take. Not on the
-  -- count-only path.
-  local budget = GC.ForeverUpgrades.Budget(ctx.money, ctx.share)
-  if budget ~= nil and not ctx.skipUsable then
-    local options = {}
+  -- One build for the profiler per pass, however many calls it takes.
+  if Prof.on and not self.passOpen then Prof.Count("build") end
+  self.passOpen = true
+
+  if not self.idx:Done() then
+    if Prof.on then Prof.Push("walk") end
+    local done = self.idx:Step(stop)
+    if Prof.on then Prof.Pop() end
+    if not done then
+      self:publish()
+      return false
+    end
+  end
+
+  -- An item that arrived while its unit was being weighed is taken after it: in a second round
+  -- here, or with a budget at the next call.
+  for _ = 1, 2 do
+    if Prof.on then Prof.Push("score") end
+    self:arrivals()
+    local budget = GC.ForeverUpgrades.Budget(ctx.money, ctx.share)
+    local withSet = budget ~= nil and not ctx.skipUsable
     for _, unit in ipairs(units()) do
       local us = self.us[unit.key]
-      if us.opts or self.setDirty then self:options(unit, budget) end
-      for k, list in pairs(us.options) do options[k] = list end
+      if us.dirty then
+        if not self:score(unit, stop) then
+          if Prof.on then Prof.Pop() end
+          self:publish()
+          return false
+        end
+        if stop then
+          -- Shown at once: its picks, and its other choices without the set.
+          self:pick(unit)
+          self:alts(unit, true)
+          us.alts = withSet
+          if stop(0) then
+            if Prof.on then Prof.Pop() end
+            self:publish()
+            return false
+          end
+        end
+      end
     end
-    if Prof.on then Prof.Push("set") end
-    self.set = GC.ForeverUpgrades.BestSet(options, budget)
+    if Prof.on then
+      Prof.Pop()
+      Prof.Push("select")
+    end
+    local setRedone = self.setDirty
+    for _, unit in ipairs(units()) do
+      local us = self.us[unit.key]
+      if us.pick then self:pick(unit) end
+      if us.opts then setRedone = true end
+    end
+    -- The set spends at most the share of the gold the player chose (opts.share, Budget); its walk
+    -- keeps to it too, so its FRONTIER_CHECKS reads go to pieces the set can take. Not on the
+    -- count-only path.
+    if setRedone then
+      if withSet then
+        local options = {}
+        for _, unit in ipairs(units()) do
+          local us = self.us[unit.key]
+          if us.opts or self.setDirty or not us.options then self:options(unit, budget) end
+          for k, list in pairs(us.options) do options[k] = list end
+        end
+        if Prof.on then Prof.Push("set") end
+        self.set = GC.ForeverUpgrades.BestSet(options, budget)
+        if Prof.on then Prof.Pop() end
+      else
+        self.set = nil
+        for _, unit in ipairs(units()) do self.us[unit.key].opts, self.us[unit.key].options = false, nil end
+      end
+    end
+    self.setDirty = false
+    for _, unit in ipairs(units()) do
+      local us = self.us[unit.key]
+      if us.alts or setRedone then self:alts(unit) end
+    end
     if Prof.on then Prof.Pop() end
-  else
-    self.set = nil
+    if next(self.arrived) == nil then break end
+    if stop then
+      self:publish()
+      return false
+    end
   end
-  self.setDirty = false
-  for _, unit in ipairs(units()) do self:alts(unit) end
-  if Prof.on then Prof.Pop() end
   self:publish()
-  self.bench = nil
+  self:request()
+  self.bench, self.passOpen = nil, false
   return true
+end
+
+-- Asks the client for the items still loading, at most REQUEST_PER_BUILD a pass.
+function Engine:request()
+  local asked, C = 0, GC.ForeverUpgrades.C
+  for id in pairs(self.loadingIds or {}) do
+    if asked >= C.REQUEST_PER_BUILD then break end
+    asked = asked + 1
+    self.driver.requestLoad(id)
+  end
+  if Prof.on then Prof.Count("request", asked) end
 end
 
 -- Build's answer from what each unit holds: overGold and inSet read the gold and the set now.
@@ -469,8 +736,8 @@ function Engine:publish()
   local ctx = self.ctx
   local out = { slots = {}, loading = 0 }
   self.out = out
-  if ctx.noWeights then out.noWeights = true; return end
-  if ctx.noScan then out.noScan = true; return end
+  if ctx.noWeights then out.noWeights = true; return out end
+  if ctx.noScan then out.noScan = true; return out end
   if type(ctx.gear.v) == "number" and ctx.gear.v < 2 then out.stale = true end
   local money, setPick = ctx.money, self.set and self.set.picks or {}
   local shown = {}
@@ -511,29 +778,20 @@ function Engine:publish()
     for i, c in ipairs(self.set.list) do set.list[i] = pub(c) end
     out.set = set
   end
-  local asked, C = 0, GC.ForeverUpgrades.C
-  for id in pairs(loading) do
-    out.loading = out.loading + 1
-    if asked < C.REQUEST_PER_BUILD then
-      asked = asked + 1
-      self.driver.requestLoad(id)
-    end
-  end
-  if Prof.on then Prof.Count("request", asked) end
-  if not self.idx:Done() then out.loading = out.loading + self.idx:Left() end
+  for _ in pairs(loading) do out.loading = out.loading + 1 end
+  self.loadingIds = loading
+  if self.idx and not self.idx:Done() then out.loading = out.loading + self.idx:Left() end
   -- M1 (final review): the exact ids still loading, so a caller can tell an item it was not waiting
   -- for from one that might resolve something.
   out.loadingIds = loading
   if next(waiting) ~= nil then out.waiting = waiting end
   -- Forever Leveling BiS cannot score at all: not one answer a score, none still loading.
   if ctx.flb and flb[3] > 0 and flb[1] == 0 and flb[2] == 0 then out.flbFailed = true end
+  return out
 end
 
--- Build's answer as of the last work done.
+-- Build's answer as of the last work done: the units weighed so far, the others as they were.
 function Engine:Result()
-  if not self.out then
-    if not self.ctx then return { slots = {}, loading = 0 } end
-    if self.ctx.noWeights or self.ctx.noScan then self:publish() else self:Advance(nil) end
-  end
-  return self.out
+  if not self.ctx then return { slots = {}, loading = 0 } end
+  return self.out or self:publish()
 end
