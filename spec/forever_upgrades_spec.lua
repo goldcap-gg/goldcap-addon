@@ -2235,6 +2235,13 @@ describe("ForeverUpgrades in the client", function()
     "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_STAMINA_SHORT", "GetMoney", "SPEED", "ForeverLevelingBiS_API",
     "C_ClassTalents", "C_Traits", "UnitGUID", "UnitName", "UnitNameUnmodified" }
   for _, k in ipairs(CHAR_KEYS) do KEYS[#KEYS + 1] = k end
+  -- The role models' reads (realDriver's sheet()): none unless a case puts them.
+  local SHEET_KEYS = { "GetSpellBonusDamage", "GetSpellBonusHealing", "GetSpellCritChance", "GetSpellCritChanceFromStat",
+    "GetSpellHitModifier", "GetRangedHitModifier", "GetHitModifier", "GetCombatRatingBonus", "UnitPowerMax",
+    "GetManaRegen", "GetManaRegenFromSpirit", "MANA_PER_INTELLECT", "INTELLECT_BREAK", "UnitHealthMax",
+    "UnitHPPerStamina", "UnitArmor", "C_PaperDollInfo", "GetDodgeChance", "GetParryChance", "GetBlockChance",
+    "GetShieldBlock", "GetDodgeChanceFromAttribute", "UnitDefenseSkill" }
+  for _, k in ipairs(SHEET_KEYS) do KEYS[#KEYS + 1] = k end
 
   local function init(interface)
     GC.ForeverScan.Init(db, { passport = function() return { interface = interface, region = 90, realm = "Forever" } end })
@@ -2258,12 +2265,13 @@ describe("ForeverUpgrades in the client", function()
     _G.GetInventoryItemLink = function() return nil end
     _G.C_TooltipInfo, _G.GetItemStats, _G.GetMoney = nil, nil, nil
     _G.C_ClassTalents, _G.C_Traits, _G.UnitGUID, _G.UnitName, _G.UnitNameUnmodified = nil, nil, nil, nil, nil
+    for _, k in ipairs(SHEET_KEYS) do _G[k] = nil end
     for _, k in ipairs(CHAR_KEYS) do _G[k] = nil end
     _G.ITEM_MOD_STRENGTH_SHORT, _G.ITEM_MOD_STAMINA_SHORT = "Strength", "Stamina"
     GC = helper.loadModule("Core/Util.lua")
     for _, f in ipairs({ "Core/Game.lua", "Core/ForeverFold.lua", "Core/ForeverGear.lua", "Core/ForeverScan.lua",
         "Core/ForeverUpgrades.lua", "Core/HeroIndex.lua", "Core/HeroEngine.lua", "Core/HeroSpec.lua",
-        "Services/HeroClient_Camelot.lua" }) do
+        "Core/HeroModels.lua", "Services/HeroClient_Camelot.lua" }) do
       helper.loadModule(f, GC)
     end
     printed = {}
@@ -2664,6 +2672,53 @@ describe("ForeverUpgrades in the client", function()
     _G.C_ClassTalents.GetActiveConfigID = function() return nil end
     GC.HeroClient.OnCharacterEvent("TRAIT_CONFIG_UPDATED")
     assert.equal("protection", GC.ForeverUpgrades.Current().heroSpec.spec, "no answer: the last read")
+  end)
+
+  -- A mage weighs as a caster (no talents: its levelling spec, frost) by the character sheet's
+  -- numbers: spell power of its school, spell crit and what intellect adds to it, spell hit, mana and
+  -- its regen. A read kept secret as the numbers are read again keeps the last ones; a client with
+  -- none of the reads weighs by the role's typical numbers and says so.
+  it("weighs a caster by the character sheet's numbers, keeps them through a secret, and says what is a default", function()
+    local SECRET, crit = 999, 6
+    _G.UnitClass = function() return "Mage", "MAGE", 8 end
+    _G.UnitLevel = function() return 40 end
+    _G.UnitStat = function(_, i) return 100, ({ 20, 30, 40, 120, 80 })[i], 0, 0 end
+    _G.GetSpellBonusDamage = function(school) return school == 5 and 50 or 40 end
+    _G.GetSpellBonusHealing = function() return 40 end
+    _G.GetSpellCritChance = function() return crit end
+    _G.GetSpellCritChanceFromStat = function(_, v) return v * 0.0003 end
+    _G.GetSpellHitModifier = function() return 1 end
+    _G.GetCombatRatingBonus = function() return 0 end
+    _G.UnitPowerMax = function() return 2000 end
+    _G.GetManaRegen = function() return 10, 1 end
+    _G.GetManaRegenFromSpirit = function() return 8, 0 end
+    _G.MANA_PER_INTELLECT, _G.INTELLECT_BREAK = 15, 20
+    _G.issecretvalue = function(v) return v == SECRET end
+    init(16001)
+    local r = GC.ForeverUpgrades.Current()
+    local M = GC.HeroModels
+    assert.equal("caster", r.role)
+    assert.equal("frost", r.heroSpec.spec)
+    local E, share = 450, 0.5 / 2180
+    local critW = E * 0.005 / 1.03
+    local int = M.K.caster * (0.03 * critW + E * share * 15)
+    assert.near(int, r.weights.INT, 1e-5)
+    assert.equal("measured", r.weightsFrom.INT)
+    assert.equal("measured", r.weightsFrom.SPELLCRIT)
+    assert.equal("default", r.weightsFrom.STA)
+    assert.is_nil(r.model.dps)
+    -- A piece put on, the crit secret: the last numbers stand.
+    _G.GetInventoryItemLink = function(_, slot) if slot == 1 then return "|Hitem:101|h[Cap]|h" end end
+    crit = SECRET
+    assert.near(int, GC.ForeverUpgrades.Current().weights.INT, 1e-5)
+    -- A client with none of the reads: the typical caster's numbers, each a default.
+    for _, k in ipairs(SHEET_KEYS) do _G[k] = nil end
+    GC.HeroClient.OnCharacterEvent("PLAYER_TALENT_UPDATE")
+    r = GC.ForeverUpgrades.Current()
+    assert.equal("caster", r.role)
+    for _, token in ipairs({ "INT", "SPI", "MP5", "SPELLCRIT", "SP" }) do
+      assert.equal("default", r.weightsFrom[token], token)
+    end
   end)
 
   -- The talent events and a level up read the numbers again; the gold, a buff or the crit moving

@@ -2286,4 +2286,14 @@ GC.Locales.zhTW = {
   ["Chance to block with a shield"] = "用盾牌格擋的機率",
   ["Damage a shield block stops"] = "盾牌格擋擋下的傷害",
   ["Damage of spells of this school only"] = "僅限該系法術的傷害",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "近戰",
+  ["ranged"] = "遠程",
+  ["caster"] = "法系",
+  ["healer"] = "治療",
+  ["tank"] = "坦克",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "這些權重來自你的角色及其專精%s，按%s計算。角色升級、更換裝備或分配天賦點時會改變。修改某個數字後，你的數值會一直保留，直到重設。",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "這些權重來自你的角色，按%s計算。角色升級、更換裝備或分配天賦點時會改變。修改某個數字後，你的數值會一直保留，直到重設。",
 }

@@ -2391,4 +2391,14 @@ GC.Locales.enUS = {
   ["Chance to block with a shield"] = "Chance to block with a shield",
   ["Damage a shield block stops"] = "Damage a shield block stops",
   ["Damage of spells of this school only"] = "Damage of spells of this school only",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "melee",
+  ["ranged"] = "ranged",
+  ["caster"] = "caster",
+  ["healer"] = "healer",
+  ["tank"] = "tank",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset.",
 }

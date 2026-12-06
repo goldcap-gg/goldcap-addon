@@ -2475,4 +2475,14 @@ GC.Locales.ukUA = {
   ["Chance to block with a shield"] = "Шанс заблокувати щитом",
   ["Damage a shield block stops"] = "Шкода, яку зупиняє блок щитом",
   ["Damage of spells of this school only"] = "Шкода лише від заклинань цієї школи",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "ближній бій",
+  ["ranged"] = "дальній бій",
+  ["caster"] = "заклинач",
+  ["healer"] = "цілитель",
+  ["tank"] = "танк",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Ці ваги беруться з вашого персонажа та його спеціалізації, %s, як %s. Вони змінюються, коли він росте в рівні, змінює спорядження чи витрачає очки талантів. Змініть число, і ваше залишиться до скидання.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Ці ваги беруться з вашого персонажа, як %s. Вони змінюються, коли він росте в рівні, змінює спорядження чи витрачає очки талантів. Змініть число, і ваше залишиться до скидання.",
 }

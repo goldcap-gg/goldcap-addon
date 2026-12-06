@@ -1196,31 +1196,115 @@ end
 -- Stat weights: the player's own for this class, else a copy of the class's default, else none.
 -- With a DPS model (ModelFor) and no table of the player's own, the class's default with the stats
 -- the model counts set from the character, for the window to show: STR, AGI and AP at K x per, and
--- weapon DPS at K (1 + crit). A piece is ranked by K times the DPS it adds, counted whole, and what
--- the other stats are worth (newBench). Second return value: true for those (the window says so).
+-- weapon DPS at K (1 + crit), and a hunter's ranged attack power, crit and hit (model.extra,
+-- Core/HeroModels.lua's RangedExtra). A piece is ranked by K times the DPS it adds, counted whole,
+-- and what the other stats are worth (newBench). With a role's model (Core/HeroModels.lua: a
+-- caster, a healer, a tank, a cat) its weights, ranked by their weighted sum. Second return value:
+-- true for those (the window says so).
 function GC.ForeverUpgrades.WeightsFor(prefs, classFile, model)
   migrateWeights(prefs)
   local own = type(prefs) == "table" and type(prefs.weights) == "table" and prefs.weights[classFile] or nil
   if type(own) == "table" then return own end
   local copy = {}
+  if type(model) == "table" and model.kind == "role" then
+    for k, v in pairs(model.weights) do copy[k] = v end
+    DERIVED[copy] = true
+    return copy, true
+  end
   for k, v in pairs(GC.ForeverUpgrades.DEFAULT_WEIGHTS[classFile] or {}) do copy[k] = v end
   if type(model) ~= "table" then return copy end
   for _, token in ipairs(PER_ORDER) do copy[token] = model.K * model.per[token] end
   copy.DPS = model.K * (1 + model.crit)
+  for token, v in pairs(type(model.extra) == "table" and model.extra or {}) do copy[token] = v end
   DERIVED[copy] = true
   return copy, true
 end
+
+-- The stats a model sets from the character (the rest are the class's defaults): the DPS model's
+-- MODELLED and its extras, a role model's own.
+local function computed(model)
+  if type(model) ~= "table" then return {} end
+  if model.kind == "role" then return model.computed or {} end
+  local out = {}
+  for token in pairs(GC.ForeverUpgrades.MODELLED) do out[token] = true end
+  for token in pairs(type(model.extra) == "table" and model.extra or {}) do out[token] = true end
+  return out
+end
+GC.ForeverUpgrades.Computed = computed
 
 -- The table a weight the player types goes into (/gc weights and the HERO tab's panel save it whole):
 -- the weights in force, those from the character at the two decimals the panel shows.
 function GC.ForeverUpgrades.EditWeights(prefs, classFile, model)
   local weights, derived = GC.ForeverUpgrades.WeightsFor(prefs, classFile, model)
   if not derived then return weights end
-  for token in pairs(GC.ForeverUpgrades.MODELLED) do
+  for token in pairs(computed(model)) do
     local w = weights[token]
     if w then weights[token] = math.floor(w * 100 + 0.5) / 100 end
   end
   return weights
+end
+
+-- What HERO weighs this character's gear by: the one place the client's plan, the tooltip,
+-- /gc weights and the window ask. o: { read (ModelFor's one tooltip read), spec (Core/HeroSpec.lua's
+-- Resolve answer; nil reads as the class's levelling spec), sheet (the client's numbers for the role
+-- models, Services/HeroClient_Camelot.lua's sheet(); nil: none) }.
+--   melee, ranged  the DPS model (ModelFor) as before the roles, a hunter's ranged attack power,
+--                  crit and hit beside it; a druid in cat form a role model of its own ("feral")
+--   caster, healer, tank  Core/HeroModels.lua's, a tank's threat from the class's melee weights
+-- Answers { role, weights, derived, model (the role's: the DPS model or a role model, for the
+-- window), dps (the DPS model the engine weighs by, or nil), from = { token = "measured" |
+-- "default" } for the stats set from the character or its role's defaults }.
+function GC.ForeverUpgrades.Weigh(prefs, classFile, driver, o)
+  o = type(o) == "table" and o or {}
+  local spec = o.spec
+  local S, Mo = GC.HeroSpec, GC.HeroModels
+  if spec == nil and S then spec = S.Resolve(classFile, nil, nil) end
+  local role = spec and spec.role or nil
+  local sheet = type(o.sheet) == "table" and o.sheet or nil
+  local out = { role = role, from = {} }
+  local function dpsModel()
+    if type(driver) ~= "table" then return nil end
+    return GC.ForeverUpgrades.ModelFor(driver, classFile, o.read)
+  end
+  -- A cat's numbers, from the DPS model's reads (char()) and the sheet's melee hit.
+  local function feral()
+    local ok, char = false, nil
+    if type(driver) == "table" and type(driver.char) == "function" then ok, char = pcall(driver.char) end
+    local x = { level = type(driver) == "table" and tonumber(driver.level()) or nil }
+    if ok and type(char) == "table" then
+      x.ap, x.crit = char.ap, char.crit
+      x.apPerStr = type(char.apPer) == "table" and char.apPer.STR or nil
+      x.critPerAgi = type(char.critPer) == "table" and char.critPer.AGI or nil
+    end
+    x.meleeHit = sheet and sheet.meleeHit or nil
+    return Mo.Weigh("feral", classFile, spec, x)
+  end
+  if Mo and classFile == "DRUID" and (role == "melee" or role == "tank") then
+    local cat = feral()
+    out.model = role == "melee" and cat or Mo.Weigh("tank", classFile, spec, sheet, cat.weights)
+  elseif Mo and (role == "caster" or role == "healer") then
+    out.model = Mo.Weigh(role, classFile, spec, sheet)
+  elseif Mo and role == "tank" then
+    local dps = dpsModel()
+    out.model = Mo.Weigh("tank", classFile, spec, sheet, dps and (GC.ForeverUpgrades.WeightsFor(nil, classFile, dps)) or nil)
+  else
+    out.dps = dpsModel()
+    if out.dps and role == "ranged" and Mo then
+      local extra = Mo.RangedExtra(out.dps, classFile, sheet)
+      out.dps.extra = extra.weights
+      for token, f in pairs(extra.from) do out.from[token] = f end
+    end
+    out.model = out.dps
+    if out.dps then
+      for token in pairs(GC.ForeverUpgrades.MODELLED) do out.from[token] = "measured" end
+    end
+  end
+  if type(out.model) == "table" and out.model.kind == "role" then
+    for token, f in pairs(out.model.from) do out.from[token] = f end
+  end
+  out.weights, out.derived = GC.ForeverUpgrades.WeightsFor(prefs, classFile, out.model)
+  if not out.derived then out.from = {} end
+  return out
 end
 
 -- "STR 2 DPS 0": each token set to its number, 0 removes it. nil and the offending text on a token
@@ -1583,8 +1667,8 @@ function GC.ForeverUpgrades.SlashWeights(rest)
   if not prefs or not class then return end
   rest = type(rest) == "string" and rest or ""
   -- The weights in force, those from the character as the panel shows them (EditWeights).
-  local d = client.Driver()
-  local model = d and GC.ForeverUpgrades.ModelFor(d, class, false) or nil
+  local w = client.Weigh and client.Weigh() or nil
+  local model = w and w.model or nil
   local weights = GC.ForeverUpgrades.EditWeights(prefs, class, model)
   if rest:lower() == "reset" then
     if type(prefs.weights) == "table" then prefs.weights[class] = nil end

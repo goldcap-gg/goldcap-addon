@@ -1667,9 +1667,11 @@ end
 -- The stats the panel offers: every one the class's defaults name, DPS, and any the player's own
 -- weights hold; all of them for a class with no defaults. The class's strongest primary stat and,
 -- for a class whose defaults weigh its weapon's DPS (all but the druid), DPS lead, framed gold.
-local function weightTokens(class, weights)
+-- With a role's model in force (a caster, a healer, a tank, a cat: Core/HeroModels.lua) its own
+-- weights stand in for the class's defaults: a shaman healing is offered no strength.
+local function weightTokens(class, weights, byRole)
   local U = GC.ForeverUpgrades
-  local defaults = U.DEFAULT_WEIGHTS[class] or {}
+  local defaults = byRole and weights or U.DEFAULT_WEIGHTS[class] or {}
   local any = next(defaults) ~= nil
   local top, topW = nil, 0
   for _, token in ipairs({ "STR", "AGI", "STA", "INT", "SPI" }) do
@@ -1686,7 +1688,9 @@ local function weightTokens(class, weights)
   end
   for _, token in ipairs(lead) do add(token, true) end
   for _, token in ipairs(U.TOKEN_ORDER) do
-    if not any or defaults[token] ~= nil or weights[token] ~= nil or token == "DPS" then add(token, false) end
+    if not any or defaults[token] ~= nil or weights[token] ~= nil or (token == "DPS" and not byRole) then
+      add(token, false)
+    end
   end
   return out
 end
@@ -1848,7 +1852,10 @@ panelPaint.weights = function(p, width)
   -- one hidden first, so a stat that moved up the list or dropped off it is never left showing.
   for _, row in pairs(p.pool) do row.frame:Hide() end
   p.rows = {}
-  for i, entry in ipairs(flb and {} or weightTokens(class, weights)) do
+  local model = state.r and state.r.model or nil
+  local byRole = derived and type(model) == "table" and model.kind == "role"
+  local computed = derived and U.Computed(model) or {}
+  for i, entry in ipairs(flb and {} or weightTokens(class, weights, byRole)) do
     local row = p.pool[entry.token] or newWeightRow(p, entry.token)
     p.pool[entry.token] = row
     p.rows[i] = row
@@ -1861,7 +1868,7 @@ panelPaint.weights = function(p, width)
     if not (box.box.HasFocus and box.box:HasFocus()) then
       box.bad = nil
       local w = weights[entry.token]
-      local shape = derived and U.MODELLED[entry.token] and "%.2f" or "%g"
+      local shape = computed[entry.token] and "%.2f" or "%g"
       box.box:SetText(w and shape:format(w) or "0")
     end
     local gold = Theme.color.gold
@@ -1884,7 +1891,16 @@ panelPaint.weights = function(p, width)
   end
   if derived and not flb then
     y = y + 8
-    put(p.derived, GC.L["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."])
+    -- A role's model says which spec and role it weighs for, in the client's own name for the tree.
+    local spec = (state.r or {}).heroSpec
+    local role = spec and GC.HeroSpec and GC.HeroSpec.ROLE_WORDS[spec.role]
+    if byRole and role and spec.name then
+      put(p.derived, GC.L["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."]:format(spec.name, GC.L[role]))
+    elseif byRole and role then
+      put(p.derived, GC.L["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."]:format(GC.L[role]))
+    else
+      put(p.derived, GC.L["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."])
+    end
     local dh = wrapTo(p.derived, bodyW - 2 * HD.PANEL_PAD)
     p.derived:ClearAllPoints()
     p.derived:SetPoint("TOPLEFT", p.body, "TOPLEFT", HD.PANEL_PAD, -y)

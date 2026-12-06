@@ -2411,4 +2411,14 @@ GC.Locales.deDE = {
   ["Chance to block with a shield"] = "Chance, mit einem Schild zu blocken",
   ["Damage a shield block stops"] = "Schaden, den ein Schildblock abfängt",
   ["Damage of spells of this school only"] = "Nur Schaden von Zaubern dieser Schule",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "Nahkampf",
+  ["ranged"] = "Fernkampf",
+  ["caster"] = "Zauberwirker",
+  ["healer"] = "Heiler",
+  ["tank"] = "Tank",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Diese Werte kommen von deinem Charakter und seiner Spezialisierung, %s, als %s. Sie ändern sich, wenn er aufsteigt, neue Ausrüstung anlegt oder Talentpunkte verteilt. Änderst du eine Zahl, bleibt deine bis zum Zurücksetzen.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Diese Werte kommen von deinem Charakter, als %s. Sie ändern sich, wenn er aufsteigt, neue Ausrüstung anlegt oder Talentpunkte verteilt. Änderst du eine Zahl, bleibt deine bis zum Zurücksetzen.",
 }

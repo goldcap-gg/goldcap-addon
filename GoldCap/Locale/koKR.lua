@@ -2326,4 +2326,14 @@ GC.Locales.koKR = {
   ["Chance to block with a shield"] = "방패로 막을 확률",
   ["Damage a shield block stops"] = "방패 막기가 막는 피해량",
   ["Damage of spells of this school only"] = "이 계열 주문의 피해량만",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "근접 공격",
+  ["ranged"] = "원거리 공격",
+  ["caster"] = "주문 공격",
+  ["healer"] = "치유 전담",
+  ["tank"] = "방어 전담",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "이 값은 캐릭터와 전문화 %s에서 %s 역할로 나옵니다. 레벨이 오르거나 장비를 바꾸거나 특성 점수를 쓰면 바뀝니다. 숫자를 바꾸면 초기화할 때까지 직접 정한 값이 유지됩니다.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "이 값은 캐릭터에서 %s 역할로 나옵니다. 레벨이 오르거나 장비를 바꾸거나 특성 점수를 쓰면 바뀝니다. 숫자를 바꾸면 초기화할 때까지 직접 정한 값이 유지됩니다.",
 }

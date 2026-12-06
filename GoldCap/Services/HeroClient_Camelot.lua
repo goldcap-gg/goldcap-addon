@@ -81,6 +81,8 @@ end
 -- its DPS figures and rank by other weights until it can read again. Those moments use the last
 -- numbers instead, at the same level.
 local keptChar = nil
+-- keptSheet: the role models' numbers (sheet() below) as last read whole, and at what level.
+local keptSheet = nil
 
 local function playerLevel()
   local ok, l = pcall(_G.UnitLevel, "player")
@@ -101,7 +103,7 @@ local CHAR_CALLS = { "UnitAttackPower", "UnitRangedAttackPower", "GetCritChance"
   "GetRangedAttackPowerForStat", "GetCritChanceFromStat" }
 -- Bumped by the talent events (below): what the talents are is read by the spec's own reads.
 local talentEpoch = 0
-local measured = nil   -- { key, again = GetTime() for the read once more, or nil, out = the read }
+local measured = {}    -- per read: { key, again = GetTime() for the read once more, or nil, out = the read }
 -- Set by the live service (below): a first read under a new key asks for one more weighing once its
 -- second read is due, so the numbers settle while the tab is up with nothing else moving.
 local afterMeasure = nil
@@ -122,20 +124,20 @@ local function clockNow()
   return ok and tonumber(t) or nil
 end
 
--- A snapshot of read() under the key now: the one kept while its key stands and its second read is
--- not due, else read() again. A read that does not answer whole is never kept as a snapshot: it is
--- asked again on the next weighing (read() itself falls back to the last whole numbers).
-local function snapshot(read)
+-- A snapshot of read() (named `name`) under the key now: the one kept while its key stands and its
+-- second read is not due, else read() again. A read that does not answer whole is never kept as a
+-- snapshot: it is asked again on the next weighing (read() itself falls back to the last numbers).
+local function snapshot(name, read)
   local key = measureKey()
   local t = clockNow()
-  if measured and measured.key == key and not (measured.again and t and t >= measured.again) then
-    return measured.out
-  end
+  local m = measured[name]
+  if m and m.key == key and not (m.again and t and t >= m.again) then return m.out end
   local out, whole = read()
   if whole then
-    local first = not (measured and measured.key == key)
-    measured = { key = key, out = out, again = first and t and t + MEASURE_AGAIN_S or nil }
-    if measured.again and afterMeasure then afterMeasure() end
+    local first = not (m and m.key == key)
+    m = { key = key, out = out, again = first and t and t + MEASURE_AGAIN_S or nil }
+    measured[name] = m
+    if m.again and afterMeasure then afterMeasure() end
   end
   return out
 end
@@ -339,7 +341,7 @@ local function newDriver()
       for _, name in ipairs(CHAR_CALLS) do
         if type(_G[name]) ~= "function" then return nil end
       end
-      return snapshot(d.readChar)
+      return snapshot("char", d.readChar)
     end,
     -- The reads themselves, and whether they answered whole.
     readChar = function()
@@ -378,6 +380,108 @@ local function newDriver()
       end
       keptChar = { level = playerLevel(), out = out }
       return out, true
+    end,
+    -- The numbers the role models weigh by (Core/HeroModels.lua), each as WoW: Forever's character
+    -- sheet reads it (Camelot's PaperDollFrameStats.lua, PaperDollFrame.lua and
+    -- PaperDollFrameConstants.lua). Read once per level, talents and gear worn (snapshot), never for
+    -- a buff. A field whose call the client lacks is left out (the role's default); one it keeps
+    -- secret or that errors is the last one read whole at the same level (keptSheet), or left out.
+    sheet = function() return snapshot("sheet", d.readSheet) end,
+    readSheet = function()
+      local missed = false
+      local function pack(...) return { n = select("#", ...), ... } end
+      local function call(fn, ...)
+        if type(fn) ~= "function" then return nil end
+        local res = pack(pcall(fn, ...))
+        if not res[1] then missed = true return nil end
+        for i = 2, res.n do
+          if isSecret(res[i]) then missed = true return nil end
+        end
+        return unpack(res, 2, res.n)
+      end
+      local function num(v) return type(v) == "number" and v or nil end
+      local L = playerLevel()
+      local out = { level = L }
+      local function stat(i)
+        local _, eff = call(_G.UnitStat, "player", i)
+        return num(eff)
+      end
+      local agi, int, spi = stat(2), stat(4), stat(5)
+      out.int, out.spi = int, spi
+      -- Spell power per school (holy 2 to arcane 7, as PaperDollFrame_SetSpellPower reads it), healing,
+      -- spell crit (a percent, kept as a fraction) and what ten more intellect add to it (the sheet's
+      -- GetSpellCritChanceFromStat, a fraction), spell hit (GetSpellHitModifier and the hit rating's
+      -- bonus, as PaperDollFrame_SetHitChance adds them).
+      if type(_G.GetSpellBonusDamage) == "function" then
+        out.sp = {}
+        for school = 2, 7 do out.sp[school] = num(call(_G.GetSpellBonusDamage, school)) end
+      end
+      out.heal = num(call(_G.GetSpellBonusHealing))
+      local crit = num(call(_G.GetSpellCritChance))
+      out.spellCrit = crit and crit / 100 or nil
+      if int then
+        local a, b = num(call(_G.GetSpellCritChanceFromStat, 4, int)), num(call(_G.GetSpellCritChanceFromStat, 4, int + 10))
+        if a and b then out.spellCritPerInt = (b - a) / 10 end
+        -- The mana ten more intellect give, as the sheet's intellect line counts it: the first
+        -- INTELLECT_BREAK points one each, every point past them MANA_PER_INTELLECT.
+        local per, brk = num(_G.MANA_PER_INTELLECT), num(_G.INTELLECT_BREAK)
+        if per and brk then
+          local function bonus(v) return math.min(brk, v) + (math.max(brk, v) - brk) * per end
+          out.manaPerInt = (bonus(int + 10) - bonus(int)) / 10
+        end
+      end
+      local function hitOf(modifier, rating, index)
+        local mod = num(call(modifier))
+        if not mod then return nil end
+        return mod + (num(call(_G.GetCombatRatingBonus, num(_G[rating]) or index)) or 0)
+      end
+      out.spellHit = hitOf(_G.GetSpellHitModifier, "CR_HIT_SPELL", 8)
+      out.rangedHit = hitOf(_G.GetRangedHitModifier, "CR_HIT_RANGED", 7)
+      out.meleeHit = hitOf(_G.GetHitModifier, "CR_HIT_MELEE", 6)
+      -- Mana (the power type 0 pool), its regen per second out of casting and while casting
+      -- (GetManaRegen), and what a point of spirit gives out of casting (GetManaRegenFromSpirit, over
+      -- the spirit it is for: a share, as the client has no read at ten more).
+      out.mana = num(call(_G.UnitPowerMax, "player", 0))
+      local base, casting = call(_G.GetManaRegen)
+      out.regenBase, out.regenCast = num(base), num(casting)
+      local fromSpirit = num((call(_G.GetManaRegenFromSpirit)))
+      if fromSpirit and spi and spi > 0 then out.regenSpiritPer = fromSpirit / spi end
+      -- A tank's: health and health per stamina, armour and what it cuts from a same-level hit and
+      -- what 100 more would (C_PaperDollInfo.GetArmorEffectiveness, a fraction), a shield in the off
+      -- hand, the chances to dodge, parry and block (percents), the shield's block value, the dodge a
+      -- point of agility gives (GetDodgeChanceFromAttribute, a fraction, over the agility), the
+      -- defense skill with its bonus.
+      out.hp = num(call(_G.UnitHealthMax, "player"))
+      out.hpPerSta = num(call(_G.UnitHPPerStamina, "player"))
+      local _, armor = call(_G.UnitArmor, "player")
+      out.armor = num(armor)
+      local pd = _G.C_PaperDollInfo
+      if type(pd) == "table" then
+        if out.armor then
+          local a = num(call(pd.GetArmorEffectiveness, out.armor, L))
+          local b = num(call(pd.GetArmorEffectiveness, out.armor + 100, L))
+          if a and b then out.armorDR, out.armorDRPer = a, (b - a) / 100 end
+        end
+        local shield = call(pd.OffhandHasShield)
+        if type(shield) == "boolean" then out.shield = shield end
+      end
+      out.dodge, out.parry = num(call(_G.GetDodgeChance)), num(call(_G.GetParryChance))
+      out.block, out.blockValue = num(call(_G.GetBlockChance)), num(call(_G.GetShieldBlock))
+      local fromAgi = num(call(_G.GetDodgeChanceFromAttribute))
+      if fromAgi and agi and agi > 0 then out.dodgePerAgi = fromAgi * 100 / agi end
+      local skill, bonus = call(_G.UnitDefenseSkill, "player")
+      if num(skill) then out.defense = skill + (num(bonus) or 0) end
+      if not missed then
+        keptSheet = { level = L, out = out }
+        return out, true
+      end
+      -- Kept numbers stand in for a read held back, at the same level.
+      if keptSheet and keptSheet.level == L then
+        for k, v in pairs(keptSheet.out) do
+          if out[k] == nil then out[k] = v end
+        end
+      end
+      return out, false
     end,
     -- Forever Leveling BiS's ScoreItem for an item string or a link, by its full link (info): its
     -- score, and true while the client or the addon still loads the item. nil alone for a piece it
@@ -599,6 +703,18 @@ local function sessionEngine()
   return engine
 end
 
+-- GoldCap's weights for the character (GC.ForeverUpgrades.Weigh) on the session's reads: the
+-- role models' numbers (sheet()) only for a role that weighs by them, a melee class's DPS model by
+-- char() alone. read: the DPS model's one tooltip read for the worn main hand's speed.
+local function weighBy(prefs, class, driver, spec, read)
+  local role = spec and spec.role or nil
+  local sheet = nil
+  if type(driver) == "table" and type(driver.sheet) == "function" and (role ~= "melee" or class == "DRUID") then
+    sheet = driver.sheet()
+  end
+  return GC.ForeverUpgrades.Weigh(prefs, class, driver, { read = read, spec = spec, sheet = sheet })
+end
+
 -- Where Forever Leveling BiS last scored no piece at all (the engine's flbFailed): its key, the
 -- scan and the level. Until one of them moves, HERO weighs by GoldCap's weights at once instead of
 -- weighing every piece twice on each change of gold or gear.
@@ -630,14 +746,16 @@ local function plan(skipUsable, noFlb)
       return p
     end
   end
-  local model = driver and source ~= "flbis" and U.ModelFor(driver, class, not skipUsable) or nil
+  local w = source ~= "flbis" and weighBy(prefs, class, driver, p.heroSpec, not skipUsable) or {}
   if not gear then
-    p.r = { slots = {}, loading = 0, noScan = true, model = model }
+    p.r = { slots = {}, loading = 0, noScan = true, model = w.model, weightsFrom = w.from, role = w.role }
   elseif not driver then
     p.r = { slots = {}, loading = 0, noStats = true }
   else
-    p.weights, p.style, p.model = U.WeightsFor(prefs, class, model), wornStyle(driver, prefs, class), model
-    p.opts = { style = p.style, model = model, share = U.Share(prefs) }
+    p.weights, p.style, p.model = w.weights, wornStyle(driver, prefs, class), w.model
+    p.weightsFrom, p.role = w.from, w.role
+    -- The engine weighs by the DPS model alone; a role model's weights are its whole answer.
+    p.opts = { style = p.style, model = w.dps, share = U.Share(prefs) }
     p.gear, p.at = gear, fold.at
   end
   return p
@@ -645,7 +763,10 @@ end
 
 -- The engine's answer with what the plan says besides it; a finished answer with its source.
 local function decorate(r, p)
-  if not p.r then r.at, r.weights, r.style, r.model = p.at, p.weights, p.style, p.model end
+  if not p.r then
+    r.at, r.weights, r.style, r.model = p.at, p.weights, p.style, p.model
+    r.weightsFrom, r.role = p.weightsFrom, p.role
+  end
   r.source, r.flbSpec, r.heroSpec = p.source, p.spec, p.heroSpec
   if p.spec then flbKey() end
   r.flbInfo = p.spec and flbSpec or nil
@@ -695,6 +816,14 @@ end
 -- counts them): info, stats, usable, speed and Forever Leveling BiS's scores.
 function HC.Kept()
   return keptInfo, keptStats, keptUsable, keptSpeed, keptFlb
+end
+
+-- GoldCap's weights for the character now (GC.ForeverUpgrades.Weigh's answer), for /gc weights: nil
+-- on a client that reports no item stats.
+function HC.Weigh()
+  local driver = statsCall() and realDriver() or nil
+  if not driver then return nil end
+  return weighBy(GC.ForeverScan.Prefs(), classFile(), driver, HC.Spec(), false)
 end
 
 -- The session's driver, for /gc weights (GC.ForeverUpgrades.SlashWeights): nil on a client that
@@ -961,8 +1090,8 @@ local function verdict(link, d)
     local lines, failed = U.TooltipVerdict(link, d, U.WeightsFor(nil, class), { style = style, flb = true })
     if not failed then return lines end
   end
-  local model = U.ModelFor(d, class, false)
-  return (U.TooltipVerdict(link, d, U.WeightsFor(prefs, class, model), { style = style, model = model }))
+  local w = weighBy(prefs, class, d, HC.Spec(), false)
+  return (U.TooltipVerdict(link, d, w.weights, { style = style, model = w.dps }))
 end
 
 -- GC.ForeverUpgrades.TooltipVerdict on the client's own reads and the character's own weights:

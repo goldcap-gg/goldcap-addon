@@ -2411,4 +2411,14 @@ GC.Locales.esES = {
   ["Chance to block with a shield"] = "Probabilidad de bloquear con un escudo",
   ["Damage a shield block stops"] = "Daño que detiene un bloqueo con escudo",
   ["Damage of spells of this school only"] = "Solo el daño de hechizos de esta escuela",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "cuerpo a cuerpo",
+  ["ranged"] = "a distancia",
+  ["caster"] = "lanzador de hechizos",
+  ["healer"] = "sanador",
+  ["tank"] = "tanque",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Salen de tu personaje y su especialización, %s, como %s. Cambian cuando sube de nivel, mejora su equipo o gasta puntos de talento. Si cambias un número, el tuyo se queda hasta Restablecer.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Salen de tu personaje, como %s. Cambian cuando sube de nivel, mejora su equipo o gasta puntos de talento. Si cambias un número, el tuyo se queda hasta Restablecer.",
 }

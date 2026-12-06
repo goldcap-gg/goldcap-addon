@@ -190,6 +190,8 @@ describe("HERO tab", function()
     helper.loadModule("Core/ForeverUpgrades.lua", GC)
     helper.loadModule("Core/HeroIndex.lua", GC)
     helper.loadModule("Core/HeroEngine.lua", GC)
+    helper.loadModule("Core/HeroSpec.lua", GC)
+    helper.loadModule("Core/HeroModels.lua", GC)
     helper.loadModule("Core/ForeverRoad.lua", GC)
     -- The guide read already: the cases below look at the tab under it (the guide's own case clears it).
     prefs = { heroGuide = true }
@@ -1164,6 +1166,30 @@ describe("HERO tab", function()
     H.RefreshIfShown(true)
     assert.is_false(shown(p.derived))
     assert.equal("1", W.state(p.boxes.AGI.box).text)
+  end)
+
+  -- A role's model (Core/HeroModels.lua): its own stats, none the class's defaults name besides, the
+  -- spec and role it weighs for in the line under them, its numbers to two decimals.
+  it("shows a caster's weights from its character, names its spec and role, and offers no strength", function()
+    _G.UnitClass = function() return "Shaman", "SHAMAN", 7 end
+    local spec = GC.HeroSpec.Resolve("SHAMAN", { { line = 375, spent = 20, name = "Elemental Combat" } })
+    result.model = GC.HeroModels.Weigh("caster", "SHAMAN", spec, nil)
+    result.heroSpec = spec
+    H.Show()
+    press(top().weights)
+    local p = panel("weights")
+    local shownStats = statsShown(p)
+    assert.equal("INT", shownStats[1])
+    for _, token in ipairs(shownStats) do
+      assert.is_true(token ~= "STR" and token ~= "AGI" and token ~= "AP" and token ~= "DPS", token)
+    end
+    assert.equal("These come from your character and its spec, Elemental Combat, as caster. They change as it levels,"
+      .. " gears up or spends talent points. Change a number and yours stay until Reset.", textOf(p.derived))
+    assert.equal(("%.2f"):format(result.model.weights.MP5), W.state(p.boxes.MP5.box).text)
+    assert.equal("0.5", W.state(p.boxes.STA.box).text)
+    typeInto(p.boxes.STA.box, "0.7")
+    assert.equal(0.7, prefs.weights.SHAMAN.STA)
+    assert.equal(tonumber(("%.2f"):format(result.model.weights.MP5)), prefs.weights.SHAMAN.MP5)
   end)
 
   -- Review, 14.11: with no scan saved the panel showed the plain defaults, and the first number

@@ -2397,7 +2397,7 @@ GC.Locales.frFR = {
   ["%s listed across all versions"] = "%s toutes versions confondues",
   ["requires %d"] = "niveau %d requis",
   -- 0.49.0: HERO's stats for every role, in the stat weights panel.
-  ["Healing done by your spells"] = "Soins de vos sorts",
+  ["Healing done by your spells"] = "Soins de tes sorts",
   ["Ranged attack power from Equip lines"] = "Puissance d'attaque à distance des lignes « Equipé : »",
   ["Attack power in cat and bear forms"] = "Puissance d'attaque en forme de félin et d'ours",
   ["Chance to crit with melee and ranged attacks"] = "Chances de critique en mêlée et à distance",
@@ -2412,4 +2412,14 @@ GC.Locales.frFR = {
   ["Chance to block with a shield"] = "Chances de bloquer avec un bouclier",
   ["Damage a shield block stops"] = "Dégâts qu'arrête un blocage au bouclier",
   ["Damage of spells of this school only"] = "Seulement les dégâts des sorts de cette école",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "corps à corps",
+  ["ranged"] = "distance",
+  ["caster"] = "lanceur de sorts",
+  ["healer"] = "soigneur",
+  ["tank"] = "tank",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Ces valeurs viennent de ton personnage et de sa spécialisation, %s, en tant que %s. Elles changent quand il monte de niveau, s'équipe ou dépense des points de talent. Change un nombre et le tien reste jusqu'à la réinitialisation.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Ces valeurs viennent de ton personnage, en tant que %s. Elles changent quand il monte de niveau, s'équipe ou dépense des points de talent. Change un nombre et le tien reste jusqu'à la réinitialisation.",
 }

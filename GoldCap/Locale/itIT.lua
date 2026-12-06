@@ -2404,4 +2404,14 @@ GC.Locales.itIT = {
   ["Chance to block with a shield"] = "Probabilità di bloccare con uno scudo",
   ["Damage a shield block stops"] = "Danni fermati da un blocco con lo scudo",
   ["Damage of spells of this school only"] = "Solo i danni degli incantesimi di questa scuola",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "mischia",
+  ["ranged"] = "distanza",
+  ["caster"] = "incantatore",
+  ["healer"] = "guaritore",
+  ["tank"] = "difensore",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Vengono dal tuo personaggio e dalla sua specializzazione, %s, come %s. Cambiano quando sale di livello, migliora l'equipaggiamento o spende punti talento. Se cambi un numero, il tuo resta fino a Ripristina.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Vengono dal tuo personaggio, come %s. Cambiano quando sale di livello, migliora l'equipaggiamento o spende punti talento. Se cambi un numero, il tuo resta fino a Ripristina.",
 }

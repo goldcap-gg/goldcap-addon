@@ -91,6 +91,7 @@ Core/HeroIndex.lua
 Core/HeroEngine.lua
 Core/HeroSchedule.lua
 Core/HeroSpec.lua
+Core/HeroModels.lua
 Core/ForeverLoot.lua
 Core/HotSet.lua
 Core/AutoReadout.lua

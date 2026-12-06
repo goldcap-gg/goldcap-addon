@@ -16,6 +16,10 @@ local S = GC.HeroSpec
 S.ROLES = { "melee", "ranged", "caster", "healer", "tank" }
 local ROLE = {}
 for _, r in ipairs(S.ROLES) do ROLE[r] = true end
+-- @localised-keys: each role in the player's language, looked up where it is said (GC.L[word]).
+S.ROLE_WORDS = {
+  melee = "melee", ranged = "ranged", caster = "caster", healer = "healer", tank = "tank",
+}
 
 -- Spell schools as GetSpellBonusDamage counts them (Camelot/PaperDollFrame.lua: 2 holy, the first
 -- after physical, to MAX_SPELL_SCHOOLS 7): the school a caster's spec does most of its damage in.

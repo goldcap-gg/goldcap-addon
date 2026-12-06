@@ -2472,4 +2472,14 @@ GC.Locales.ruRU = {
   ["Chance to block with a shield"] = "Шанс заблокировать щитом",
   ["Damage a shield block stops"] = "Урон, который останавливает блок щитом",
   ["Damage of spells of this school only"] = "Урон только от заклинаний этой школы",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "ближний бой",
+  ["ranged"] = "дальний бой",
+  ["caster"] = "заклинатель",
+  ["healer"] = "лекарь",
+  ["tank"] = "танк",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Эти веса берутся из вашего персонажа и его специализации, %s, как %s. Они меняются, когда он растёт в уровне, меняет снаряжение или тратит очки талантов. Измените число, и ваше останется до сброса.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Эти веса берутся из вашего персонажа, как %s. Они меняются, когда он растёт в уровне, меняет снаряжение или тратит очки талантов. Измените число, и ваше останется до сброса.",
 }
