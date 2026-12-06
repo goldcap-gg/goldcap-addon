@@ -2598,4 +2598,61 @@ GC.Locales.esES = {
   ["Your choice for this slot."] = "Tu elección para esta ranura.",
   ["For later: the set buys only what you can wear at your level."] = "Para más adelante: el conjunto solo compra lo que puedes llevar a tu nivel.",
   ["Another choice for this slot."] = "Otra opción para esta ranura.",
+  -- The FARM tab (WoW: Forever).
+  ["Just now"] =
+    "Ahora mismo",
+  ["%s ago"] =
+    "hace %s",
+  ["shows after %d min"] =
+    "aparece tras %d min",
+  ["in %d min"] =
+    "en %d min",
+  ["under %d min"] =
+    "menos de %d min",
+  ["A loot card pops up for an item worth %s or more, or of rare quality or better."] =
+    "Aparece una tarjeta de botín para un objeto que valga %s o más, o de calidad rara o mejor.",
+  ["Loot cards are off."] =
+    "Las tarjetas de botín están desactivadas.",
+  ["farming for %s"] =
+    "farmeando desde hace %s",
+  ["NOW"] =
+    "AHORA",
+  ["New session"] =
+    "Nueva sesión",
+  ["looted"] =
+    "recogidas",
+  ["if you sell it all there"] =
+    "si lo vendes todo allí",
+  ["Items on the AH"] =
+    "Objetos en la subasta",
+  ["after the AH's %d%% cut"] =
+    "tras la comisión del %d%% de la subasta",
+  ["Best loot"] =
+    "Mejor botín",
+  ["Where"] =
+    "Dónde",
+  ["No items with a price yet."] =
+    "Aún no hay objetos con precio.",
+  ["Sells better on the AH"] =
+    "Se vende mejor en la subasta",
+  ["Sells better at a vendor"] =
+    "Se vende mejor al vendedor",
+  ["Gold an hour, best loot and where you farm show here while you farm."] =
+    "El oro por hora, el mejor botín y dónde farmeas aparecen aquí mientras farmeas.",
+  ["When"] =
+    "Cuándo",
+  ["Time"] =
+    "Tiempo",
+  ["Earned"] =
+    "Ganado",
+  ["Last sessions"] =
+    "Últimas sesiones",
+  ["A session ends after ten minutes without loot, when you log out, or with New session. The last ten are kept."] =
+    "Una sesión termina tras diez minutos sin botín, al cerrar sesión o con Nueva sesión. Se guardan las diez últimas.",
+  ["No finished sessions yet."] =
+    "Aún no hay sesiones terminadas.",
+  ["Nothing farmed yet"] =
+    "Aún no has farmeado nada",
+  ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
+    "Saquea lo que sea y una sesión empieza sola. Aquí verás el oro por hora, tu mejor botín, dónde farmeaste y tus diez últimas sesiones.",
 }

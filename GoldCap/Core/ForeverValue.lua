@@ -233,6 +233,9 @@ GC.ForeverValue.BAGS = { 0, 1, 2, 3, 4, 5 }
 -- vendor takes. Answers the vendor's total (0 for none) and the auction house's, nil when it has
 -- no price for the item or the stack is bound. The bags' totals below and the farm session
 -- (Core/ForeverFarm.lua) price a stack through here alone.
+-- The auction house's cut a stack is priced after, in percent (WoW: Forever's FARM tab says it).
+function GC.ForeverValue.CutPercent() return math.floor((1 - KEEP) * 100 + 0.5) end
+
 function GC.ForeverValue.StackValue(units, vendorUnit, mv, bound)
   local vendorTotal = (type(vendorUnit) == "number" and vendorUnit > 0) and vendorUnit * units or 0
   if bound or type(mv) ~= "number" or mv <= 0 then return vendorTotal, nil end

@@ -323,9 +323,12 @@ function T.Rail(parent)
 
   local buttons = {}
   local prev = logo
+  -- Five tabs or fewer keep their 8px apart; a sixth (WoW: Forever's FARM) closes them to 4, so the
+  -- last still clears the gear in the least window (spec/camelot_toc_spec.lua).
+  local gap = #T.RAIL_ORDER > 5 and T.pad.xs or T.pad.s
   for i, item in ipairs(T.RAIL_ORDER) do
     local b = T.RailButton(frame, item.icon, item.label)
-    b:SetPoint("TOP", prev, "BOTTOM", 0, i == 1 and -LOGO_GAP or -T.pad.s)
+    b:SetPoint("TOP", prev, "BOTTOM", 0, i == 1 and -LOGO_GAP or -gap)
     buttons[item.key] = b
     prev = b
   end

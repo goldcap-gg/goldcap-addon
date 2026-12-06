@@ -118,6 +118,7 @@ describe("skin shapes", function()
     ["GoldCap/UI/Sell/Row.lua"] = 2, -- the row's coin mark: a ring and a coin, 12 and 8px
     ["GoldCap/UI/MinimapButton.lua"] = 1, -- on the minimap
     ["GoldCap/UI/DisenchantMarks.lua"] = 1, -- on the bag's own buttons
+    ["GoldCap/UI/FarmFrame.lua"] = 1, -- FARM's hollow dot before the next session, 8px
   }
 
   it("leaves no window's rounded art to a file named in its own code", function()

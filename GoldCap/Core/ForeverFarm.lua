@@ -22,6 +22,7 @@ local _, GC = ...
 -- Per character, local only (nothing uploads it): GoldCapDB.forever.farm[<character GUID>] =
 --   { v = 1, cur = <session> | nil, past = { <session>, ... } }      past: newest first, at most KEEP
 --   session = { start, lastLoot, loots, coin (copper), lootPlayed (seconds, the session's time),
+--     map = <uiMapID of its first loot> | nil,
 --     last, played, pz = { [uiMapID] = s }      -- the clock, and the time since the last loot
 --     zones = { [uiMapID] = seconds }, items = { [itemID] = { n = units, q = quality, b = true (bound) } },
 --     ended = <epoch of its last loot> | nil }  -- set when it ends, with each item's v and a
@@ -131,6 +132,9 @@ function Farm.Loot(r, now, map, price)
   local s = Farm.Current(r, now, price)
   if not s then
     s = newSession(now)
+    -- Where it started: the zones count time from the second loot on, so a session of one loot
+    -- still says where it was.
+    if type(map) == "number" and map > 0 then s.map = map end
     r.cur = s
   else
     tick(s, now, map)
@@ -192,14 +196,27 @@ local function bySeconds(a, b)
   return a.map < b.map
 end
 
--- The session's figures: time, coin, its items at a vendor, on the auction house after its cut
--- and at the better of the two, how many items the auction house has no price for (gear the player
--- can still sell; poor items it never takes are not counted), gold an hour on `basis` (nil before
--- RATE_SECONDS), and its items and zones, worth and time first.
-function Farm.Totals(s, price, basis)
-  local t = { coin = s.coin or 0, vendor = 0, ah = 0, best = 0, unpriced = 0, seconds = s.lootPlayed or 0,
+-- The session's time at `now`: an ended one's, its first loot to its last; an open one's, what it
+-- would be if a loot came now (Farm.Loot's tick: the time since the clock's last reading counts
+-- unless it is over GC.ForeverRoad's GAP_SECONDS), so a window open on it runs on while the player
+-- farms. Without `now`, the time at the last loot.
+function Farm.LiveSeconds(s, now)
+  local kept = s.lootPlayed or 0
+  if s.ended or type(now) ~= "number" then return kept end
+  local since = type(s.last) == "number" and now - s.last or -1
+  local gap = GC.ForeverRoad.C.GAP_SECONDS
+  return math.max(kept, (s.played or 0) + ((since >= 0 and since <= gap) and since or 0))
+end
+
+-- The session's figures: time (at `now`, Farm.LiveSeconds; at its last loot without `now`), coin,
+-- its items at a vendor, on the auction house after its cut and at the better of the two, how many
+-- items the auction house has no price for (gear the player can still sell; poor items it never
+-- takes are not counted), gold an hour on `basis` (nil before RATE_SECONDS), its items and zones,
+-- worth and time first, and the zone of its first loot (map).
+function Farm.Totals(s, price, basis, now)
+  local t = { coin = s.coin or 0, vendor = 0, ah = 0, best = 0, unpriced = 0, seconds = Farm.LiveSeconds(s, now),
     loots = s.loots or 0, open = s.ended == nil, start = s.start, lastLoot = s.lastLoot, ended = s.ended,
-    items = {}, zones = {} }
+    map = s.map, items = {}, zones = {} }
   for id, it in pairs(s.items or {}) do
     local v, a
     if s.ended then

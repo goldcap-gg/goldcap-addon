@@ -2664,4 +2664,59 @@ GC.Locales.ukUA = {
   ["Your choice for this slot."] = "Ваш вибір для цього слота.",
   ["For later: the set buys only what you can wear at your level."] = "На потім: набір бере лише те, що можна вдягнути на вашому рівні.",
   ["Another choice for this slot."] = "Інший варіант для цього слота.",
+  -- The FARM tab (WoW: Forever).
+  ["Just now"] =
+    "Щойно",
+  ["%s ago"] =
+    "%s тому",
+  ["shows after %d min"] =
+    "з'явиться через %d хв",
+  ["in %d min"] =
+    "через %d хв",
+  ["under %d min"] =
+    "менше %d хв",
+  ["A loot card pops up for an item worth %s or more, or of rare quality or better."] =
+    "Картка здобичі з'являється для предмета вартістю від %s або рідкісної якості й вище.",
+  ["Loot cards are off."] =
+    "Картки здобичі вимкнено.",
+  ["farming for %s"] =
+    "фарм триває %s",
+  ["New session"] =
+    "Нова сесія",
+  ["looted"] =
+    "зібрано",
+  ["if you sell it all there"] =
+    "якщо продати все там",
+  ["Items on the AH"] =
+    "Предмети на аукціоні",
+  ["after the AH's %d%% cut"] =
+    "після комісії аукціону %d%%",
+  ["Best loot"] =
+    "Найкраща здобич",
+  ["Where"] =
+    "Де",
+  ["No items with a price yet."] =
+    "Поки немає предметів із ціною.",
+  ["Sells better on the AH"] =
+    "Вигідніше на аукціоні",
+  ["Sells better at a vendor"] =
+    "Вигідніше в торговця",
+  ["Gold an hour, best loot and where you farm show here while you farm."] =
+    "Золото за годину, найкраща здобич і місця фарму з'являться тут, поки ви фармите.",
+  ["When"] =
+    "Коли",
+  ["Time"] =
+    "Час",
+  ["Earned"] =
+    "Зароблено",
+  ["Last sessions"] =
+    "Останні сесії",
+  ["A session ends after ten minutes without loot, when you log out, or with New session. The last ten are kept."] =
+    "Сесія закінчується після десяти хвилин без здобичі, коли ви виходите з гри або кнопкою Нова сесія. Зберігаються останні десять.",
+  ["No finished sessions yet."] =
+    "Завершених сесій поки немає.",
+  ["Nothing farmed yet"] =
+    "Поки нічого не нафармлено",
+  ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
+    "Підберіть будь-яку здобич, і сесія почнеться сама. Тут будуть золото за годину, ваша найкраща здобич, де ви фармили, і ваші останні десять сесій.",
 }

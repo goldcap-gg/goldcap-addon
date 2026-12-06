@@ -171,6 +171,10 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     ["Services/FarmClient_Camelot.lua"] = "Services/SourcesClient_Camelot.lua",
     ["UI/LootCard_Camelot.lua"] = "UI/DealSound.lua",
     ["UI/SoldFarm_Camelot.lua"] = "UI/SellPace_Camelot.lua",
+    -- The FARM tab: what it shows beside the farm session's rules, and the tab with its rail entry
+    -- after HERO's, so the rail reads HERO then FARM.
+    ["Core/FarmView.lua"] = "Core/ForeverFarm.lua",
+    ["UI/FarmFrame.lua"] = "UI/HeroFrame.lua",
     -- HERO's engine: the scan's index of gear, then the engine that weighs it, after the rules.
     ["Core/HeroIndex.lua"] = "Core/ForeverUpgrades.lua",
     ["Core/HeroEngine.lua"] = "Core/HeroIndex.lua",
@@ -248,5 +252,47 @@ describe("the rail's tabs", function()
     assert.same({ key = "hero", icon = "hero", label = "HERO" }, GC.Theme.RAIL_ORDER[5])
     assert.is_not_nil(GC.Kit.Icons.index.hero)
     assert.equal("Interface\\Icons\\INV_Sword_04", GC.Theme.CLASSIC.icons.hero)
+  end)
+
+  it("gain FARM after HERO on WoW: Forever, drawn with the kit's bag, a bag icon in the Classic skin", function()
+    local GC = helper.loadModule("UI/Theme.lua", {})
+    helper.loadModule("UI/HeroFrame.lua", GC)
+    helper.loadModule("UI/FarmFrame.lua", GC)
+    local keys = {}
+    for i, item in ipairs(GC.Theme.RAIL_ORDER) do keys[i] = item.key end
+    assert.same({ "deals", "sell", "sold", "buy", "hero", "farm" }, keys)
+    assert.same({ key = "farm", icon = "bag", label = "FARM" }, GC.Theme.RAIL_ORDER[6])
+    assert.is_not_nil(GC.Kit.Icons.index.bag)
+    assert.equal("Interface\\Icons\\INV_Misc_Bag_08", GC.Theme.CLASSIC.icons.bag)
+  end)
+
+  -- The rail's buttons stack under the logo and the gear sits at its foot: six of them clear the
+  -- gear in the least window (UI/SniperFrame.lua's 470), and docked, under the host's portrait, in
+  -- the default one (600).
+  it("leave the gear clear with six tabs, in the least window and docked in the default one", function()
+    local W = require("spec.support.wow_frames")
+    local restore = W.install()
+    local GC = helper.loadModule("UI/Theme.lua", {})
+    helper.loadModule("UI/HeroFrame.lua", GC)
+    helper.loadModule("UI/FarmFrame.lua", GC)
+    local rail = GC.Theme.Rail(CreateFrame("Frame"))
+    -- A point's y: SetPoint(point, x, y) or SetPoint(point, relativeTo, relativePoint, x, y).
+    local function y(widget)
+      local p = W.state(widget).points[1]
+      return p[5] or p[3]
+    end
+    local bottom = -y(rail.logo) + W.state(rail.logo).height
+    for _, item in ipairs(GC.Theme.RAIL_ORDER) do
+      bottom = bottom - y(rail.buttons[item.key]) + W.state(rail.buttons[item.key]).height
+    end
+    local gearTop = y(rail.gear) + W.state(rail.gear).height
+    -- Retail's four keep their 8px apart.
+    local retail = helper.loadModule("UI/Theme.lua", {})
+    local four = retail.Theme.Rail(CreateFrame("Frame"))
+    assert.equal(-8, y(four.buttons.sell))
+    assert.equal(-8, y(four.buttons.buy))
+    restore()
+    assert.is_true(bottom + 4 <= 470 - gearTop, ("buttons end at %d, the gear starts at %d"):format(bottom, 470 - gearTop))
+    assert.is_true(bottom + 28 + 4 <= 600 - gearTop, "docked")
   end)
 end)

@@ -95,6 +95,7 @@ Core/HeroModels.lua
 Core/HeroView.lua
 Core/ForeverLoot.lua
 Core/ForeverFarm.lua
+Core/FarmView.lua
 Core/HotSet.lua
 Core/AutoReadout.lua
 Core/DrillQueue.lua
@@ -201,6 +202,7 @@ UI/BuyCapEditor.lua
 UI/BuyFrame.lua
 UI/BuyFrame_Camelot.lua
 UI/HeroFrame.lua
+UI/FarmFrame.lua
 UI/BuyLists.lua
 UI/TsmMoveDialog.lua
 UI/BuyAddBox.lua

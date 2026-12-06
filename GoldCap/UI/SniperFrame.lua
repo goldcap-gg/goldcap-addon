@@ -13855,6 +13855,7 @@ local function setView(v)
   setTabActive(frame.buyTab, v == "buy")
   -- WoW: Forever's HERO (UI/HeroFrame.lua): a rail button and a tab only where that file loaded.
   if frame.heroTab then setTabActive(frame.heroTab, v == "hero") end
+  if frame.farmTab then setTabActive(frame.farmTab, v == "farm") end -- and its FARM (UI/FarmFrame.lua)
   if v == "sell" then
     if GC.Sell.Show then GC.Sell.Show() end
   elseif GC.Sell.Hide then
@@ -13875,6 +13876,12 @@ local function setView(v)
     if GC.Hero and GC.Hero.Show then GC.Hero.Show() end
   elseif GC.Hero and GC.Hero.Hide then
     GC.Hero.Hide()
+  end
+  -- FARM too: it reads the farm record alone.
+  if v == "farm" then
+    if GC.Farm and GC.Farm.Show then GC.Farm.Show() end
+  elseif GC.Farm and GC.Farm.Hide then
+    GC.Farm.Hide()
   end
   -- WoW: Forever's BLACKWATER board follows the rail: up on Deals while it is chosen, gone elsewhere.
   if GC.Blackwater and GC.Blackwater.OnView then GC.Blackwater.OnView(v) end
@@ -13900,6 +13907,7 @@ function GC.Sniper.RefreshRailActive()
   setTabActive(frame.soldTab, view == "sold")
   setTabActive(frame.buyTab, view == "buy")
   if frame.heroTab then setTabActive(frame.heroTab, view == "hero") end
+  if frame.farmTab then setTabActive(frame.farmTab, view == "farm") end
 end
 
 -- ---------------------------------------------------------------------------
@@ -14187,15 +14195,24 @@ local function createFrame()
       setView("hero")
     end)
   end
+  -- And FARM's, where UI/FarmFrame.lua added it.
+  if rail.buttons.farm then
+    rail.buttons.farm:SetScript("OnClick", function()
+      if GC.SettingsUI and GC.SettingsUI.Hide then GC.SettingsUI.Hide() end
+      setView("farm")
+    end)
+  end
   f.rail = rail
   f.dealsTab, f.sellTab, f.soldTab = rail.buttons.deals, rail.buttons.sell, rail.buttons.sold
   f.buyTab = rail.buttons.buy
   f.heroTab = rail.buttons.hero
+  f.farmTab = rail.buttons.farm
   setTabActive(f.dealsTab, true) -- Deals is the default view
   setTabActive(f.sellTab, false)
   setTabActive(f.soldTab, false)
   setTabActive(f.buyTab, false)
   if f.heroTab then setTabActive(f.heroTab, false) end
+  if f.farmTab then setTabActive(f.farmTab, false) end
 
   -- Settings entry lives on the rail now; TitleBar still builds its gear for
   -- other callers, this window just doesn't show two of them.
@@ -14740,6 +14757,18 @@ local function createFrame()
     })
   end
 
+  -- And its FARM tab (UI/FarmFrame.lua), over the same region.
+  if GC.Farm and GC.Farm.Attach then
+    GC.Farm.Attach(f, {
+      panelLeft = WIN.CONTENT_LEFT,
+      panelRightInset = WIN.CONTENT_RIGHT_GUTTER,
+      top = row2Y,
+      bottom = scrollBottom,
+      rowWidth = restoreWidth - WIN.CONTENT_LEFT - WIN.CONTENT_RIGHT_GUTTER,
+      rowHeight = WIN.ROW_HEIGHT,
+    })
+  end
+
   -- WoW: Forever's BLACKWATER board (UI/SniperBlackwater_Camelot.lua): a third chip, and its own
   -- board over the headings and the rows.
   if GC.Blackwater and GC.Blackwater.Attach then
@@ -14774,6 +14803,7 @@ local function createFrame()
     if view == "deals" then f.restampRows() end -- and so can the row cells under them
     if view == "sold" and GC.Sold and GC.Sold.Show then GC.Sold.Show() end -- the same, for Sold
     if view == "hero" and GC.Hero and GC.Hero.Show then GC.Hero.Show() end -- and for HERO
+    if view == "farm" and GC.Farm and GC.Farm.Show then GC.Farm.Show() end -- and FARM
     if GC.AuctionHouseTab and GC.AuctionHouseTab.OnWindowShown then
       pcall(GC.AuctionHouseTab.OnWindowShown)
     end
