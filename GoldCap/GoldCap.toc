@@ -137,6 +137,7 @@ Services/Sell/Cancel.lua
 Services/Sell/Session.lua
 Services/VendorBags.lua
 Services/CraftClient.lua
+Services/TsmMove.lua
 Data/MarketData.lua
 UI/Kit/Tokens.lua
 UI/Kit/Skins.lua
