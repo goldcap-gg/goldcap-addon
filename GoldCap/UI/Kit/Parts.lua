@@ -249,6 +249,15 @@ function KP.HideIcon(slot)
   if slot.count then slot.count:Hide() end
 end
 
+-- An icon drawn quieter: `level` (0 to 1) of its brightness, 1 for full. Darkened, never made
+-- translucent: the edge is a square of the quality's colour under the whole icon, so an icon with
+-- alpha shows it through, and a worn green piece drew as a green square (HERO's rows, 2026-12-06).
+function KP.DimIcon(slot, level)
+  local v = math.max(0, math.min(1, tonumber(level) or 1))
+  slot.icon:SetAlpha(1)
+  slot.icon:SetVertexColor(v, v, v, 1)
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- The price line
 -- ---------------------------------------------------------------------------------------------

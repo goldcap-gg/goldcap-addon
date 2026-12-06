@@ -1161,7 +1161,7 @@ local function layoutStrip(vm, width, y)
     b.tipLink = worn
     b.icon.edge:SetSize(size, size)
     KP.PaintIcon(b.icon, id, id and itemIcon(id) or slotArt(cell.art))
-    b.icon.icon:SetAlpha(cell.dim and 0.4 or (id and 1 or 0.7))
+    KP.DimIcon(b.icon, cell.dim and 0.4 or (id and 1 or 0.7))
     local on = cell.badge and cell.badge.kind == "on"
     local ring = on and Theme.color.green or GC.Kit.Tokens.ink(0.14)
     b.ring:SetColorTexture(ring[1], ring[2], ring[3], on and 0.8 or (ring[4] or 1))
@@ -1399,7 +1399,8 @@ local function paintRow(row, data)
   else
     KP.PaintIcon(row.worn, nil, slotArt(data.art))
   end
-  row.worn.icon:SetAlpha(0.6)
+  -- Quieter than the piece it would give way to, darkened (KP.DimIcon: never see-through).
+  KP.DimIcon(row.worn, 0.6)
   KP.PaintIcon(row.new, o.itemID, itemIcon(o.itemID))
   row.star:SetShown(data.star == true)
   put(row.name, nameOf(o.link, o.itemID))

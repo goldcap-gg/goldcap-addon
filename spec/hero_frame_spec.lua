@@ -484,8 +484,8 @@ describe("HERO tab", function()
       assert.same(rgb(GC.Theme.color.amber), colourOf(slots[8].badge))
       assert.is_nil(badge(1))
       assert.is_nil(badge(10))                                      -- over the budget: no word, a row
-      -- The trinkets not compared, dimmed.
-      assert.equal(0.4, W.state(slots[13].icon.icon).alpha)
+      -- The trinkets not compared, dimmed (darkened, KP.DimIcon).
+      assert.same({ 0.4, 0.4, 0.4, 1 }, W.state(slots[13].icon.icon).vertex)
       -- On the list: green.
       press(plate().add)
       assert.same(rgb(GC.Theme.color.green), colourOf(slots[4].badge))
@@ -525,6 +525,25 @@ describe("HERO tab", function()
       assert.equal("SLOT", textOf(list().heads[1]))
       assert.equal("DPS", textOf(list().heads[3]))
       assert.equal("PRICE", textOf(list().heads[4]))
+    end)
+
+    -- The icon's edge is a square of the quality's colour under the whole icon (KP.NewIcon): an icon
+    -- drawn see-through showed it, and every worn green piece was a green square (owner, 06.12).
+    it("draws what a row's slot wears in its own icon, darkened, never see-through over its edge", function()
+      H.Show()
+      local worn = { ["Webwing Cloak"] = 9015, ["Prospector's Chestpiece"] = 9005, ["Bristlebark Gloves"] = 9010,
+        ["Forest Leather Bracers"] = 9009 }
+      for name, id in pairs(worn) do
+        local icon = W.state(rowOf(name).worn.icon)
+        assert.equal(100000 + id, icon.file)
+        assert.is_true(icon.alpha == nil or icon.alpha == 1, name .. ": the worn icon is see-through")
+        assert.same({ 0.6, 0.6, 0.6, 1 }, icon.vertex)
+      end
+      -- The strip's own: never see-through either.
+      for _, b in ipairs(strip().slots) do
+        local icon = W.state(b.icon.icon)
+        assert.is_true(icon.alpha == nil or icon.alpha == 1)
+      end
     end)
 
     it("ticks a row on the list, puts a piece on with its box and takes it off again", function()
