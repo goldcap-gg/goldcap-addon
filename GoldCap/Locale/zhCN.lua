@@ -2319,4 +2319,6 @@ GC.Locales.zhCN = {
   ["Your main hand's pick is a two-hander."] = "主手推荐的是双手武器。",
   ["lvl %d"] = "%d 级",
   ["up to %s of %s"] = "最多 %s（共 %s）",
+  ["%s on an empty slot"] = "%s（空部位）",
+  ["%s over %s"] = "%s（相比 %s）",
 }

@@ -2437,4 +2437,6 @@ GC.Locales.itIT = {
   ["Your main hand's pick is a two-hander."] = "La scelta per la mano principale è un'arma a due mani.",
   ["lvl %d"] = "liv. %d",
   ["up to %s of %s"] = "fino a %s di %s",
+  ["%s on an empty slot"] = "%s su uno slot vuoto",
+  ["%s over %s"] = "%s rispetto a %s",
 }

@@ -2444,4 +2444,6 @@ GC.Locales.deDE = {
   ["Your main hand's pick is a two-hander."] = "Die Wahl für die Haupthand ist eine Zweihandwaffe.",
   ["lvl %d"] = "St. %d",
   ["up to %s of %s"] = "bis %s von %s",
+  ["%s on an empty slot"] = "%s auf einem leeren Platz",
+  ["%s over %s"] = "%s gegenüber %s",
 }

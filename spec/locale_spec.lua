@@ -677,6 +677,9 @@ describe("locale layer", function()
       "The strip shows what you wear in every slot. A figure under a slot: the auction house has something better for it. Hover a slot to see why it has none.",
       "Tick a row to put it on your Upgrades list, untick it to take it off. The star is GoldCap's pick.",
       "Add to BUY list puts the strongest mix your budget pays for on the list. The percent at the top sets how much of your gold it may spend.",
+      -- The compare tooltip.
+      "%s over %s",
+      "%s on an empty slot",
     }
     for _, code in ipairs(helper.localeCodes()) do
       local loc = helper.loadModule("Locale/Core.lua")

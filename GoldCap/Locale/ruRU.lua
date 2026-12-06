@@ -2505,4 +2505,6 @@ GC.Locales.ruRU = {
   ["Your main hand's pick is a two-hander."] = "Выбор для правой руки: двуручное оружие.",
   ["lvl %d"] = "ур. %d",
   ["up to %s of %s"] = "до %s из %s",
+  ["%s on an empty slot"] = "%s на пустом слоте",
+  ["%s over %s"] = "%s по сравнению с %s",
 }

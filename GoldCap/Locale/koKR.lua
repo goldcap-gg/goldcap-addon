@@ -2361,4 +2361,6 @@ GC.Locales.koKR = {
   ["Your main hand's pick is a two-hander."] = "주장비 추천이 양손 무기입니다.",
   ["lvl %d"] = "%d레벨",
   ["up to %s of %s"] = "%s까지 (보유 %s)",
+  ["%s on an empty slot"] = "%s (빈 슬롯)",
+  ["%s over %s"] = "%s (%s 대비)",
 }

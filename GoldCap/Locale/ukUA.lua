@@ -2509,4 +2509,6 @@ GC.Locales.ukUA = {
   ["Your main hand's pick is a two-hander."] = "Вибір для правої руки: дворучна зброя.",
   ["lvl %d"] = "рів. %d",
   ["up to %s of %s"] = "до %s з %s",
+  ["%s on an empty slot"] = "%s на порожньому слоті",
+  ["%s over %s"] = "%s порівняно з %s",
 }

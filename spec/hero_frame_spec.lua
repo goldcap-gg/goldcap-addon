@@ -15,6 +15,7 @@ local W = require("spec.support.wow_frames")
 describe("HERO tab", function()
   local GC, H, restore, saved, timers, delays, prefs, result, ov, road, builds, views, toggled, windowShown
   local selected, tipShown, tipOwner, tipText, chat, host, snapshots, boughtOn, asked, wornLinks
+  local tipLines, tipLink, compared
   local KEYS = { "UIParent", "C_Item", "C_Timer", "GameTooltip", "HandleModifiedItemClick", "UnitClass", "UnitLevel",
     "GetMoney", "RAID_CLASS_COLORS", "GetClassAtlas", "C_Texture", "C_PaperDollInfo", "GetInventorySlotInfo",
     "GetCoinTextureString", "ChatFrame_OpenChat", "InCombatLockdown", "ITEM_MOD_STRENGTH_SHORT",
@@ -22,7 +23,8 @@ describe("HERO tab", function()
     "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND", "INVTYPE_CHEST", "INVTYPE_HEAD", "INVTYPE_FINGER",
     "INVTYPE_CLOAK", "INVTYPE_HAND", "INVTYPE_FEET", "INVTYPE_WRIST", "INVTYPE_LEGS", "INVTYPE_NECK",
     "INVTYPE_SHOULDER", "INVTYPE_WAIST", "INVTYPE_RANGED", "INVTYPE_TRINKET",
-    "ITEM_QUALITY_COLORS", "GetInventoryItemLink", "time", "RED_FONT_COLOR", "MenuUtil", "ForeverLevelingBiS_API" }
+    "ITEM_QUALITY_COLORS", "GetInventoryItemLink", "time", "RED_FONT_COLOR", "MenuUtil", "ForeverLevelingBiS_API",
+    "GameTooltip_ShowCompareItem" }
   local NOW = 1800000000
 
   local function plain(text) return helper.plain(text) end
@@ -161,6 +163,7 @@ describe("HERO tab", function()
     W.CLIENT_METRICS = true
     timers, delays, builds, views, toggled, windowShown, snapshots, boughtOn = {}, {}, 0, {}, false, true, 0, {}
     selected, tipShown, tipOwner, tipText, chat = nil, false, nil, nil, nil
+    tipLines, tipLink, compared = {}, nil, 0
     wornLinks = { [5] = "|cff1eff00|Hitem:9005::::|h[Old Tunic]|h|r" }
     _G.C_Timer = { After = function(s, fn) delays[#delays + 1] = s; timers[#timers + 1] = fn end }
     _G.UnitClass = function() return "Rogue", "ROGUE", 4 end
@@ -181,13 +184,16 @@ describe("HERO tab", function()
     }
     _G.C_PaperDollInfo = { GetInventorySlotInfo = function(name) return 1, "slot:" .. name, false end }
     _G.GameTooltip = {
-      SetOwner = function(_, owner) tipOwner = owner end, SetHyperlink = function() end,
-      SetText = function(_, text) tipText = text end, AddLine = function() end,
+      SetOwner = function(_, owner) tipOwner = owner; tipLines, tipLink, tipText = {}, nil, nil end,
+      SetHyperlink = function(_, link) tipLink = link end,
+      SetText = function(_, text) tipText = text end,
+      AddLine = function(_, text) tipLines[#tipLines + 1] = plain(text) end,
       ClearAllPoints = function() end, SetPoint = function() end,
       Show = function() tipShown = true end, Hide = function() tipShown = false end,
       IsShown = function() return tipShown end, GetOwner = function() return tipOwner end,
     }
     _G.HandleModifiedItemClick = function() return false end
+    _G.GameTooltip_ShowCompareItem = function(tip) if tip == _G.GameTooltip then compared = compared + 1 end end
     _G.GetCoinTextureString = function(c) return c .. "c" end
     _G.ChatFrame_OpenChat = function(text) chat = text end
     _G.InCombatLockdown = function() return false end
@@ -551,6 +557,101 @@ describe("HERO tab", function()
       assert.is_true(W.state(cloak.slot).wordWrap)
       local q = GC.Theme.QualityColor(101)
       assert.same({ q.r, q.g, q.b }, colourOf(cloak.name))
+    end)
+  end)
+
+  describe("hover and click", function()
+    local function enter(f) W.state(f).scripts.OnEnter(f) end
+    local function leave(f) W.state(f).scripts.OnLeave(f) end
+    local function lit(f) return shown(f.light) end
+    local function slotOf(inv)
+      for _, b in ipairs(strip().slots) do if b.cell.slot == inv then return b end end
+    end
+
+    -- The comparison with what is worn is the game's own, on Shift: GoldCap never calls it.
+    it("shows a row's piece beside the window with what it adds and why, and leaves the comparison to the game", function()
+      H.Show()
+      local cloak = rowOf("Webwing Cloak")
+      enter(cloak)
+      assert.is_true(tipShown)
+      assert.equal(cloak, tipOwner)
+      assert.equal("|cff1eff00|Hitem:101::::|h[Webwing Cloak]|h|r", tipLink)
+      assert.same({ " ", "GOLDCAP HERO", "+0.5 DPS over Old Cloak", "In the best set for your gold." }, tipLines)
+      assert.equal(0, compared)
+      -- The game draws it again while it is up (UpdateTooltip), so Shift pressed over the row compares it.
+      tipLines, tipLink = {}, nil
+      cloak:UpdateTooltip()
+      assert.equal("|cff1eff00|Hitem:101::::|h[Webwing Cloak]|h|r", tipLink)
+      assert.equal("GOLDCAP HERO", tipLines[2])
+      -- Its slot in the strip lights up, and goes dark with the tooltip.
+      assert.is_true(lit(slotOf(15)))
+      assert.is_false(lit(slotOf(5)))
+      leave(cloak)
+      assert.is_false(tipShown)
+      assert.is_false(lit(slotOf(15)))
+    end)
+
+    it("says what a piece adds on an empty slot, and why each kind of row is there", function()
+      H.Show()
+      enter(rowOf("Demon Band"))
+      assert.same({ " ", "GOLDCAP HERO", "+0.4 DPS on an empty slot", "In the best set for your gold." }, tipLines)
+      enter(rowOf("Bristlebark Gloves"))
+      assert.equal("Fits your budget, but the set spends it on stronger buys.", tipLines[4])
+      enter(rowOf("Feet of the Lynx"))
+      assert.equal("Costs more than your budget.", tipLines[4])
+      enter(rowOf("Forest Leather Bracers"))
+      assert.same({ " ", "GOLDCAP HERO", "+0.6 DPS over Old Bracers", "Already yours: equip it, it costs nothing." },
+        tipLines)
+    end)
+
+    it("compares a slot's row from the strip and lights the row; a slot with none says why", function()
+      H.Show()
+      local back = slotOf(15)
+      enter(back)
+      assert.equal(back, tipOwner)
+      assert.equal("|cff1eff00|Hitem:101::::|h[Webwing Cloak]|h|r", tipLink)
+      assert.is_true(lit(rowOf("Webwing Cloak")))
+      tipLink = nil
+      back:UpdateTooltip()
+      assert.equal("|cff1eff00|Hitem:101::::|h[Webwing Cloak]|h|r", tipLink)
+      leave(back)
+      assert.is_false(lit(rowOf("Webwing Cloak")))
+      -- The reasons, under the slot's name.
+      local CASES = {
+        { 6, "Waist", "Better ones need level 22: one level to go." },
+        { 13, "Trinket", "GoldCap does not weigh trinket, shirt and tabard effects." },
+        { 1, "Head", "Nothing on the auction house beats what you wear at your level." },
+      }
+      for _, case in ipairs(CASES) do
+        enter(slotOf(case[1]))
+        assert.equal(case[2], plain(tipText))
+        assert.same({ case[3] }, tipLines)
+      end
+      enter(slotOf(8))                                              -- over the budget: its row
+      assert.equal("|cff1eff00|Hitem:104::::|h[Feet of the Lynx]|h|r", tipLink)
+    end)
+
+    it("scrolls the list to a slot's row on a click, and leaves a modified click to the client", function()
+      ov = aWorld()
+      H.Show()
+      local scroll = list().scroll
+      W.state(scroll).verticalScrollRange = 500
+      local boots = rowOf("Feet of the Lynx")
+      press(slotOf(8))
+      assert.equal(boots.y, scroll:GetVerticalScroll())
+      scroll:SetVerticalScroll(0)
+      _G.HandleModifiedItemClick = function() return true end
+      wornLinks[8] = "|cff1eff00|Hitem:9008::::|h[Old Boots]|h|r"
+      H.Render(result, NOW)
+      press(slotOf(8))
+      assert.equal(0, scroll:GetVerticalScroll())
+    end)
+
+    it("puts out every light at a paint", function()
+      H.Show()
+      enter(rowOf("Webwing Cloak"))
+      H.Render(result, NOW)
+      assert.is_false(lit(slotOf(15)))
     end)
   end)
 

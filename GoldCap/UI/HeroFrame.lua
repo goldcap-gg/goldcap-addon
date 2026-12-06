@@ -377,6 +377,34 @@ local function textTip(owner, text, title)
   GameTooltip:Show()
 end
 
+-- The compare tooltip of a row's piece (an offer, or a bag piece), from `owner` (the row, or its
+-- slot in the strip): the game's own GameTooltip of the piece beside the window, and GoldCap's lines
+-- under it: what it adds over what it replaces, and why it is in the list. The comparison with what
+-- is worn is the game's own: GameTooltip compares an item it shows while the compare modifier is
+-- held (Shift) or the alwaysCompareItems setting is on (TooltipDataRules.FinalizeItemTooltip, live
+-- and Forever). GoldCap never asks for it itself: GameTooltip_ShowCompareItem reaches
+-- C_TooltipComparison.CompareItem, protected in both games (spec/disenchant_frame_spec.lua). The
+-- owner's UpdateTooltip, which GameTooltip runs while it is shown, draws it again, so Shift pressed
+-- over a row compares it there and then.
+local function compareTip(owner, row)
+  if not (GameTooltip and row and row.offer and view.container) then return end
+  local link = row.offer.link or row.offer.itemString
+  if not link then return end
+  Theme.ItemTooltipOutside(owner, view.container:GetParent())
+  GameTooltip:SetHyperlink(link)
+  local B = GC.Kit.Tokens.blizzard
+  local V = GC.HeroView
+  local vm = state.vm or {}
+  local words = V.FigureWords((vm.figure or {}).kind, row.figure or 0)
+  local gain = row.worn and GC.L["%s over %s"]:format(words, nameOf(row.worn, itemIdOf(row.worn)))
+    or GC.L["%s on an empty slot"]:format(words)
+  GameTooltip:AddLine(" ")
+  GameTooltip:AddLine("GOLDCAP HERO", B.goldText[1], B.goldText[2], B.goldText[3])
+  GameTooltip:AddLine(GC.Util.ClientText(gain), B.profit[1], B.profit[2], B.profit[3], true)
+  GameTooltip:AddLine(GC.Util.ClientText(V.WhyText(row)), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)
+  GameTooltip:Show()
+end
+
 local paint -- forward: the whole tab from the last result (below)
 
 -- The list -----------------------------------------------------------------------------------
@@ -957,9 +985,33 @@ end
 
 -- The strip --------------------------------------------------------------------------------------
 
+-- Lights a slot of the strip or a row of the list while the cursor is over the other: a ring of its
+-- own, shown and hidden here (never the hovered thing's own look, which is the engine's HIGHLIGHT).
+-- Every ring goes at each paint and with the tab.
+local function lightOff()
+  for _, b in ipairs(view.strip and view.strip.slots or {}) do b.light:Hide() end
+  for _, row in ipairs(view.list and view.list.rows or {}) do row.light:Hide() end
+end
+
+local function lightSlot(slot)
+  for _, b in ipairs(view.strip.slots) do
+    if b.cell and b.cell.slot == slot then b.light:Show() end
+  end
+end
+
+-- The list's row `i` into sight, when the list scrolls.
+local function scrollTo(i)
+  local l = view.list
+  local row = l.rows[i]
+  if not (row and row:IsShown() and row.y) then return end
+  local range = l.scroll.GetVerticalScrollRange and l.scroll:GetVerticalScrollRange() or 0
+  l.scroll:SetVerticalScroll(math.max(0, math.min(range, row.y)))
+end
+
 -- A slot of the strip: what is worn there in its quality's edge (the client's own empty-slot art
 -- when nothing is), a ring when its row is on the list, and its badge under it. Hover is the
--- engine's HIGHLIGHT; a modified click is the client's (shift links what is worn, ctrl tries it on).
+-- engine's HIGHLIGHT; its tooltip compares its row's piece, or says why it has none; a click shows
+-- its row, and a modified one is the client's (shift links what is worn, ctrl tries it on).
 local function newSlot(parent)
   local b = CreateFrame("Button", nil, parent)
   b:RegisterForClicks("LeftButtonUp")
@@ -968,6 +1020,12 @@ local function newSlot(parent)
   b.ring = b:CreateTexture(nil, "BACKGROUND")
   b.ring:SetPoint("TOPLEFT", b, "TOPLEFT", -1, 1)
   b.ring:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 1, -1)
+  local gold = Theme.color.goldHi
+  b.light = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+  b.light:SetColorTexture(gold[1], gold[2], gold[3], 0.85)
+  b.light:SetPoint("TOPLEFT", b, "TOPLEFT", -HD.RING, HD.RING)
+  b.light:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", HD.RING, -HD.RING)
+  b.light:Hide()
   b.icon = KP.NewIcon(b, HD.SLOT)
   b.icon.edge:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
   local hc = Theme.color.hover
@@ -976,9 +1034,30 @@ local function newSlot(parent)
   b.hover:SetColorTexture(hc[1], hc[2], hc[3], hc[4] or 0.16)
   b.badge = Theme.Num(parent, HD.BADGE, true)
   b.badge:SetJustifyH("CENTER")
+  b:SetScript("OnEnter", function(self)
+    local cell = self.cell
+    if not cell then return end
+    local row = cell.row and view.list.rows[cell.row] or nil
+    if row and row.data and row.data.kind ~= "skeleton" then
+      compareTip(self, row.data)
+      row.light:Show()
+    elseif cell.tip then
+      textTip(self, cell.tip, _G[cell.labelKey or ""] or nil)
+    elseif self.tipLink and GameTooltip then
+      Theme.ItemTooltipOutside(self, view.container:GetParent())
+      GameTooltip:SetHyperlink(self.tipLink)
+      GameTooltip:Show()
+    end
+  end)
+  b:SetScript("OnLeave", function()
+    hideTip()
+    lightOff()
+  end)
+  b.UpdateTooltip = b:GetScript("OnEnter")
   b:SetScript("OnClick", function(self)
     local handle = _G.HandleModifiedItemClick
-    if self.tipLink and type(handle) == "function" then handle(self.tipLink) end
+    if self.tipLink and type(handle) == "function" and handle(self.tipLink) then return end
+    if self.cell and self.cell.row then scrollTo(self.cell.row) end
   end)
   return b
 end
@@ -1111,7 +1190,8 @@ end
 
 -- A row of the list: one grid for every row (box | slot | worn icon, arrow, new icon, name and what
 -- it adds | gain | price). A bag piece has a bag in the box's place; a
--- skeleton stands for a slot still weighed. Hover is the engine's HIGHLIGHT.
+-- skeleton stands for a slot still weighed. Hover is the engine's HIGHLIGHT; the row's tooltip
+-- compares its piece, and its slot in the strip lights up.
 local function newRow(parent)
   local row = CreateFrame("Button", nil, parent)
   row:EnableMouse(true)
@@ -1122,9 +1202,12 @@ local function newRow(parent)
   row.rule:SetHeight(1)
   row.rule:SetPoint("BOTTOMLEFT")
   row.rule:SetPoint("BOTTOMRIGHT")
-  local green = Theme.color.green
+  local green, gold = Theme.color.green, Theme.color.goldHi
   row.bagWash = Theme.Solid(row, "BACKGROUND", { green[1], green[2], green[3], 0.05 })
   row.bagWash:SetAllPoints()
+  row.light = Theme.ShapeTexture(row, "BORDER", "control", { gold[1], gold[2], gold[3], 0.7 }, true)
+  row.light:SetAllPoints()
+  row.light:Hide()
   local hc = Theme.color.hover
   row.hover = row:CreateTexture(nil, "HIGHLIGHT")
   row.hover:SetAllPoints()
@@ -1167,6 +1250,19 @@ local function newRow(parent)
   for i = 1, 4 do
     row.skel[i] = Theme.ShapeTexture(row, "ARTWORK", i == 1 and "control" or "chip", ink)
   end
+  row:SetScript("OnEnter", function(self)
+    local data = self.data
+    if not data or data.kind == "skeleton" then return end
+    compareTip(self, data)
+    lightSlot(data.slot)
+  end)
+  row:SetScript("OnLeave", function()
+    hideTip()
+    lightOff()
+  end)
+  row.UpdateTooltip = function(self)
+    if self.data and self.data.kind ~= "skeleton" then compareTip(self, self.data) end
+  end
   return row
 end
 
@@ -1190,6 +1286,7 @@ local function paintRow(row, data)
   setColor(row.slot, skel and GC.Kit.Tokens.color.text4 or Theme.color.fgMuted)
   row:SetAlpha(data.dim and 0.78 or 1)
   row.bagWash:SetShown(data.kind == "bag")
+  row.light:Hide()
   local show = not skel
   for _, part in ipairs({ row.arrow, row.name }) do part:SetShown(show) end
   if skel then
@@ -2267,6 +2364,7 @@ paint = function()
   readList()
   local vm = GC.HeroView.Build(overview(), { r = r, lines = state.lines, bought = state.bought, level = levelOf() })
   state.vm = vm
+  lightOff()
   local y = layoutTop(vm, r, width) + HD.GAP
   local ready = vm.state == "ready"
   local weighing = vm.state == "loading"
@@ -2319,6 +2417,7 @@ end
 -- The tab went, or the window under it: the live service stops weighing.
 local function close()
   if Prof.on then Prof.Close() end
+  lightOff()
   local L = service()
   if L and L.Close then L.Close() end
 end

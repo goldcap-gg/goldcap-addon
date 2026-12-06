@@ -2434,4 +2434,6 @@ GC.Locales.ptBR = {
   ["Your main hand's pick is a two-hander."] = "A escolha para a mão principal é uma arma de duas mãos.",
   ["lvl %d"] = "nv. %d",
   ["up to %s of %s"] = "até %s de %s",
+  ["%s on an empty slot"] = "%s em um espaço vazio",
+  ["%s over %s"] = "%s sobre %s",
 }

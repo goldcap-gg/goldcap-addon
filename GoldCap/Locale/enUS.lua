@@ -2425,4 +2425,6 @@ GC.Locales.enUS = {
   ["Your main hand's pick is a two-hander."] = "Your main hand's pick is a two-hander.",
   ["lvl %d"] = "lvl %d",
   ["up to %s of %s"] = "up to %s of %s",
+  ["%s on an empty slot"] = "%s on an empty slot",
+  ["%s over %s"] = "%s over %s",
 }
