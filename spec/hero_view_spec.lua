@@ -451,6 +451,32 @@ describe("HeroView", function()
       assert.same({}, v.stale)
     end)
 
+    -- A list line says no slot: a ring both fingers offer goes to the finger the player picked it
+    -- for (opts.chosen), else to the first in the strip's order.
+    it("hands a piece two slots offer to the slot the player chose it for", function()
+      local other = function(group)
+        return { group = group, itemID = 121, itemString = "item:121", link = "|Hitem:121|h[Item 121]|h", unit = 1200,
+          gain = 3, version = "0", twoHand = false }
+      end
+      local band = function(group)
+        return { group = group, itemID = 105, itemString = "item:105", link = "|Hitem:105|h[Item 105]|h", unit = 1500,
+          gain = 4, version = "0", twoHand = false }
+      end
+      local r = { source = "goldcap", model = DPS_MODEL, slots = {
+        { group = "FINGER1", best = band("FINGER1"), alts = { other("FINGER1") }, invSlot = 11 },
+        { group = "FINGER2", best = band("FINGER2"), alts = { other("FINGER2") }, invSlot = 12 } } }
+      local lines = { { i = 121, q = 1, ver = "0" } }
+      local first = V.Build(world(), { r = r, lines = lines, bought = {} })
+      assert.equal(121, first.bySlot[11].offer.itemID)
+      assert.equal(105, first.bySlot[12].offer.itemID)
+      local v = V.Build(world(), { r = r, lines = lines, bought = {}, chosen = { [12] = "item:121" } })
+      assert.equal(105, v.bySlot[11].offer.itemID)
+      assert.is_nil(v.bySlot[11].ticked)
+      assert.equal(121, v.bySlot[12].offer.itemID)
+      assert.is_true(v.bySlot[12].ticked)
+      assert.is_true(v.bySlot[12].yours)
+    end)
+
     it("shows the player's choice on the slot's row as theirs, fills it in the group, and Add counts the slot done", function()
       local lines = { { i = 112, q = 1, ver = "0" } }
       local shut = V.Build(world(), { r = answer(3), lines = lines, bought = {} })

@@ -1158,6 +1158,31 @@ describe("HERO tab", function()
       assert.is_nil(rowOf("Prospector's Chestpiece"))
     end)
 
+    it("keeps a held list's rows under the strip when the weigh line gives way to the plate", function()
+      result.partial = true
+      ov.slots[3].reason, ov.slots[3].offer = "loading", nil
+      H.Show()
+      local before = rowsShown()
+      assert.is_true(shown(H._view.weigh.frame))
+      over(true)
+      t = t + 5
+      result.partial = nil
+      ov.slots[3].reason = "none"                                   -- its skeleton goes: the rows would move
+      H.Render(result, NOW)
+      assert.is_true(watching())
+      assert.is_true(shown(H._view.plate.frame))
+      assert.is_false(shown(H._view.weigh.frame))
+      assert.same(before, rowsShown())
+      local r = H._view.rects
+      assert.is_true(r.list.y >= r.strip.y + r.strip.h, ("the list at %d, the strip ends at %d"):format(r.list.y,
+        r.strip.y + r.strip.h))
+      over(false)
+      frame()
+      t = t + 1
+      runTimers()
+      assert.are_not.same(before, rowsShown())
+    end)
+
     it("paints an answer that moves rows at once while the cursor is on the tab but not on the list", function()
       H.Show()
       overTab(true)
@@ -1421,6 +1446,36 @@ describe("HERO tab", function()
         { i = 121, q = 1, ver = "0" } }, linesOf())
     end)
 
+    -- A list line says no slot: a ring both fingers offer goes to the finger whose radio took it.
+    it("fills the radio of the finger that took a ring both fingers offer, not the first finger", function()
+      local band = cand(105, "Demon Band", 1500, 4, true, "FINGER1")
+      result.slots = {
+        { group = "FINGER1", best = band, alts = { cand(121, "Other Ring", 1200, 3, nil, "FINGER1") }, invSlot = 11 },
+        { group = "FINGER2", best = cand(105, "Demon Band", 1500, 4, nil, "FINGER2"),
+          alts = { cand(121, "Other Ring", 1200, 3, nil, "FINGER2") }, invSlot = 12 } }
+      result.set = { picks = { FINGER1 = band } }
+      H.Show()
+      local function fingerRow(slot)
+        for _, row in ipairs(list().rows) do
+          if shown(row) and row.data.slot == slot and (row.data.kind == "offer" or row.data.kind == "head") then return row end
+        end
+      end
+      click(fingerRow(12))
+      press(rowNamed("Other Ring").radio)
+      assert.same({ { i = 121, q = 1, ver = "0" } }, linesOf())
+      assert.is_true(rowNamed("Other Ring").radio.ticked)            -- the second finger's own
+      click(rowKind("head"))
+      assert.equal("Demon Band", textOf(fingerRow(11).name))
+      assert.is_false(fingerRow(11).box.ticked)
+      assert.equal("Other Ring", textOf(fingerRow(12).name))
+      assert.is_true(fingerRow(12).box.ticked)
+      -- Kept beside the list: the next paint, and the next showing, read it the same.
+      H.Hide()
+      H.Show()
+      assert.equal("Other Ring", textOf(fingerRow(12).name))
+      assert.equal("Demon Band", textOf(fingerRow(11).name))
+    end)
+
     it("shows a shut row with the slot's piece on the list and Your pick when it is not GoldCap's; plate and strip the same open or shut", function()
       withChoices(3)
       H.Show()
@@ -1562,6 +1617,7 @@ describe("HERO tab", function()
         withChoices(3)
         result.slots[1].alts[1] = cand(111, "Cloak of the Uncommonly Verbose Archmagus of the Falcon", 99990000, 4.5)
         H.Show()
+        press(plate().add)                                          -- the plate's third line: slots on the list
         click(rowOf("Webwing Cloak"))
         press(rowNamed("Cloak 2").radio)
         for _, size in ipairs({ { 520, 422 }, { 600, 552 } }) do
@@ -1569,9 +1625,15 @@ describe("HERO tab", function()
           W.state(c).width, W.state(c).height = size[1], size[2]
           H.Render(result, NOW)
           local width, cols, seen = size[1], list().cols, 0
-          for _, rects in pairs(H._view.rects) do
-            assert.is_true(rects.x >= 0 and rects.x + rects.w <= width + 0.001)
+          assert.is_true(shown(plate().held))
+          for name, rects in pairs(H._view.rects) do
+            assert.is_true(rects.x >= 0 and rects.x + rects.w <= width + 0.001, code .. ": " .. name)
+            assert.is_true(rects.y >= 0 and rects.y + rects.h <= size[2] + 0.001, code .. ": " .. name)
           end
+          -- An ordinary name beside its Best set tag: two lines at most.
+          local pick = rowNamed("Webwing Cloak")
+          assert.is_true(pick.name:GetStringHeight() <= 2 * pick.name:GetLineHeight() + 0.001,
+            ("%s %d: Webwing Cloak in more than two lines"):format(code, width))
           for _, row in ipairs(list().rows) do
             if shown(row) and row.data.inGroup then
               seen = seen + 1
@@ -1600,6 +1662,18 @@ describe("HERO tab", function()
             end
           end
           assert.equal(6, seen)
+          -- Shut: the row with the player's piece, its Your pick after the name, before the score.
+          click(rowKind("head"))
+          local mine = rowOf("Cloak 2")
+          assert.is_true(shown(mine.yours))
+          local p = W.state(mine.yours).points[1]
+          assert.is_true(p[4] + mine.yours:GetWidth() <= cols.mainX + cols.mainW + 0.001,
+            ("%s %d: Your pick ends past the name column"):format(code, width))
+          assert.is_true(mine.name:GetStringHeight() <= 2 * mine.name:GetLineHeight() + 0.001)
+          for name, rects in pairs(H._view.rects) do
+            assert.is_true(rects.x >= 0 and rects.x + rects.w <= width + 0.001, code .. ": " .. name)
+          end
+          click(rowOf("Cloak 2"))
         end
       end)
     end

@@ -685,6 +685,7 @@ local function paintCard(c, row)
   end
   if chipWord then
     c.chip:SetLabel(chipWord, chipColour)
+    put(c.chip.text, chipWord)
     c.chip.text:SetWordWrap(false)
     local cw = math.ceil((c.chip.text.GetUnboundedStringWidth and c.chip.text:GetUnboundedStringWidth()
       or c.chip.text:GetStringWidth() or 0)) + 14
@@ -1004,10 +1005,29 @@ local function slotRow(slot)
   return state.vm and state.vm.bySlot and state.vm.bySlot[slot] or nil
 end
 
+-- The slot each piece the player put on the list by hand is for, { [slot] = itemString }: a list
+-- line says no slot, and a ring or a one-hander can be the choice of either of its pair
+-- (GC.HeroView.Build's opts.chosen). Kept beside the Upgrades list (GoldCapDB.forever).
+local function chosenSlots()
+  local p = prefs()
+  if p then
+    if type(p.heroChosen) ~= "table" then p.heroChosen = {} end
+    return p.heroChosen
+  end
+  state.chosen = state.chosen or {}
+  return state.chosen
+end
+
 -- A row's box: its piece on the list, or off it.
 local function toggleRow(row)
   if not (row and row.piece) then return end
-  if row.ticked then listRemove(row.piece, 1) else listAdd(row.piece) end
+  if row.ticked then
+    listRemove(row.piece, 1)
+    chosenSlots()[row.slot] = nil
+  else
+    listAdd(row.piece)
+    chosenSlots()[row.slot] = row.offer and row.offer.itemString or nil
+  end
   paint()
 end
 
@@ -1018,10 +1038,12 @@ local function pickOption(data)
   if not (data and data.piece) then return end
   if data.ticked then
     listRemove(data.piece, 1)
+    chosenSlots()[data.slot] = nil
   else
     local holder = slotRow(data.slot)
     if holder and holder.ticked and holder.piece then listRemove(holder.piece, 1) end
     listAdd(data.piece)
+    chosenSlots()[data.slot] = data.offer and data.offer.itemString or nil
   end
   paint()
 end
@@ -1983,6 +2005,7 @@ end
 -- piece on a shut row.
 local function tag(chip, text, c)
   chip:SetLabel(text, c)
+  put(chip.text, text) -- drawn again after the tab comes back (put)
   chip.text:SetWordWrap(false)
   chip:SetWidth(widthOf(chip.text) + 2 * HD.TAG_PAD)
   chip:Show()
@@ -3435,7 +3458,7 @@ paint = function(mayHold)
   if state.roadDirty then readRoad() end
   readList()
   local vm = GC.HeroView.Build(overview(), { r = r, lines = state.lines, bought = state.bought, level = levelOf(),
-    open = state.open })
+    open = state.open, chosen = chosenSlots() })
   state.vm = vm
   local hold = mayHold == true and state.listVm ~= nil and listOver() and not sameRows(state.listVm, vm)
   lightOff()
@@ -3453,9 +3476,11 @@ paint = function(mayHold)
     y = y + layoutMessage(vm, width, y) + HD.GAP
   end
   y = y + layoutStrip(vm, width, y) + HD.GAP
+  -- A held list keeps its rows, under the strip wherever the strip now stands.
   if hold then
     state.dirty = true
     watchList()
+    layoutList(state.listVm, width, y, height)
   else
     layoutList(vm, width, y, height)
     state.listVm = vm

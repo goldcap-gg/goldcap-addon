@@ -248,30 +248,8 @@ function V.Build(ov, opts)
     end
   end
 
-  -- What the list still buys of each item, handed to the rows that hold it: the set's picks first,
-  -- then the others in the strip's order, one unit a row (a ring listed once is on one finger).
-  local open = {}
-  for _, line in ipairs(lines) do
-    local id = tonumber(line.i)
-    if id then open[id] = math.max(0, (tonumber(line.q) or 0) - (tonumber(bought[id]) or 0)) end
-  end
-  local claim = {}
-  for _, row in ipairs(offers) do claim[#claim + 1] = row end
-  table.sort(claim, function(a, b)
-    if (a.star and 1 or 0) ~= (b.star and 1 or 0) then return a.star == true end
-    return a.order < b.order
-  end)
-  for _, row in ipairs(claim) do
-    local id = row.piece.itemID
-    if (open[id] or 0) > 0 and Up.ListState(lines, bought, row.piece) == "listed" then
-      row.ticked, open[id] = true, open[id] - 1
-    end
-  end
-
-  -- Each slot's choices (the engine's answer, by group), and the player's own: a slot whose offer
-  -- the list does not hold, holding another of its choices, shows that one, ticked, in the strip's
-  -- order, one unit a slot as above. GoldCap's pick for it (setPick) then waits among the choices
-  -- with its star, and the plate and Add still count it.
+  -- Each slot's choices (the engine's answer, by group). GoldCap's pick for a slot (setPick) stays
+  -- its pick whatever the slot shows: the plate and Add count it.
   local resultBy = {}
   for _, s in ipairs(r.slots or {}) do
     if s.group then resultBy[s.group] = s end
@@ -284,19 +262,52 @@ function V.Build(ov, opts)
       if row.star then row.setPick = { piece = row.piece, figure = row.figure, itemString = row.offer.itemString } end
     end
   end
+
+  -- What the list still buys of each item, handed to the rows that hold it, one unit a row (a ring
+  -- listed once is on one finger). A list line says no slot, so: first the slot the player picked
+  -- the piece for (opts.chosen, by slot: its radio or its box), then each slot's own piece, the
+  -- set's picks first, then in the strip's order any other of a slot's choices the list holds.
+  local open = {}
+  for _, line in ipairs(lines) do
+    local id = tonumber(line.i)
+    if id then open[id] = math.max(0, (tonumber(line.q) or 0) - (tonumber(bought[id]) or 0)) end
+  end
+  local function take(row, o)
+    local piece = V.Piece(o)
+    if (open[o.itemID] or 0) <= 0 or Up.ListState(lines, bought, piece) ~= "listed" then return false end
+    open[o.itemID] = open[o.itemID] - 1
+    if o.itemString == row.offer.itemString then
+      row.ticked = true
+    else
+      row.offer, row.piece, row.ticked, row.star, row.why = o, piece, true, false, "chosen"
+      row.yours = true
+      row.over = v.budget ~= nil and (tonumber(o.price) or 0) > v.budget
+      row.figure = V.FigureOf(kind, o)
+    end
+    return true
+  end
+  local chosen = type(opts.chosen) == "table" and opts.chosen or {}
+  for _, row in ipairs(offers) do
+    local want = chosen[row.slot]
+    if want then
+      for _, o in ipairs(row.choices) do
+        if o.itemString == want then take(row, o); break end
+      end
+    end
+  end
+  local claim = {}
+  for _, row in ipairs(offers) do claim[#claim + 1] = row end
+  table.sort(claim, function(a, b)
+    if (a.star and 1 or 0) ~= (b.star and 1 or 0) then return a.star == true end
+    return a.order < b.order
+  end)
+  for _, row in ipairs(claim) do
+    if not row.ticked then take(row, row.offer) end
+  end
   for _, row in ipairs(offers) do
     if not row.ticked then
       for _, o in ipairs(row.choices) do
-        local piece = V.Piece(o)
-        if o.itemString ~= row.offer.itemString and (open[o.itemID] or 0) > 0
-            and Up.ListState(lines, bought, piece) == "listed" then
-          open[o.itemID] = open[o.itemID] - 1
-          row.offer, row.piece, row.ticked, row.star, row.why = o, piece, true, false, "chosen"
-          row.yours = true
-          row.over = v.budget ~= nil and (tonumber(o.price) or 0) > v.budget
-          row.figure = V.FigureOf(kind, o)
-          break
-        end
+        if o.itemString ~= row.offer.itemString and take(row, o) then break end
       end
     end
   end
