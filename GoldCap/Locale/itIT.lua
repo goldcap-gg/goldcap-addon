@@ -2439,4 +2439,6 @@ GC.Locales.itIT = {
   ["up to %s of %s"] = "fino a %s di %s",
   ["%s on an empty slot"] = "%s su uno slot vuoto",
   ["%s over %s"] = "%s rispetto a %s",
+  ["Equip"] = "Indossa",
+  ["You cannot change gear in combat."] = "Non puoi cambiare equipaggiamento in combattimento.",
 }

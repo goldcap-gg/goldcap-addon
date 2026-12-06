@@ -2511,4 +2511,6 @@ GC.Locales.ukUA = {
   ["up to %s of %s"] = "до %s з %s",
   ["%s on an empty slot"] = "%s на порожньому слоті",
   ["%s over %s"] = "%s порівняно з %s",
+  ["Equip"] = "Вдягнути",
+  ["You cannot change gear in combat."] = "У бою не можна змінювати спорядження.",
 }

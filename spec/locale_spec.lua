@@ -680,6 +680,9 @@ describe("locale layer", function()
       -- The compare tooltip.
       "%s over %s",
       "%s on an empty slot",
+      -- Equip on a bag row.
+      "Equip",
+      "You cannot change gear in combat.",
     }
     for _, code in ipairs(helper.localeCodes()) do
       local loc = helper.loadModule("Locale/Core.lua")

@@ -22,7 +22,8 @@ local _, GC = ...
 -- A tab of the GoldCap window as Sold is (UI/SoldFrame.lua): Attach builds its container over the
 -- same region, Show and Hide follow the rail, RefreshIfShown repaints it while it is on screen, and
 -- a re-show writes every string again (docs/addon/AGENTS.md "Text"). It never bids and makes no
--- auction-house call: a tick writes a line of a BUY list, and BUY's own press buys.
+-- auction-house call: a tick writes a line of a BUY list, and BUY's own press buys. Its one client
+-- action is Equip, the player's own click putting on a piece from the bags.
 GC.Hero = GC.Hero or {}
 local Hero = GC.Hero
 
@@ -46,7 +47,7 @@ local HD = {
   HEAD_H = 27, ROW_MIN = 42, ROW_PX = 10, ROW_PY = 5, COL_GAP = 8, CHECK = 22, BOX = 20, BOX_GLYPH = 13,
   SLOT_COL = 66, SLOT_COL_NARROW = 58, GAIN_COL = 46, PRICE_COL = 86, PRICE_COL_NARROW = 78,
   WORN_ICON = 22, NEW_ICON = 28, ARROW = 11, PIECE_GAP = 7, STAR_W = 16, STAR_H = 14, STAR_GAP = 4,
-  STALE_ICON = 22,
+  EQUIP_H = 24, STALE_ICON = 22,
   -- The panels over the tab's right side.
   PANEL_W = 340, PANEL_W_NARROW = 318, PANEL_PAD = 12, PANEL_HEAD_H = 58, PANEL_FOOT_H = 48, PANEL_GUTTER = 22,
   BOX_W = 62, COST_W = 92, PANEL_ICON = 26, LINE_ICON = 22, BTN_H = 26,
@@ -1188,8 +1189,15 @@ local function paintBox(b, on)
   if on then Theme.SetIcon(b.glyph, "check", Theme.color.green) else Theme.SetIcon(b.glyph, "plus", Theme.color.fg) end
 end
 
+-- Whether a piece can be put on now: not in combat, where the game refuses it. A fight's start
+-- (PLAYER_REGEN_DISABLED, state.fight) comes before InCombatLockdown says so, so its word counts too.
+local function canEquip()
+  local f = _G.InCombatLockdown
+  return not (state.fight or (type(f) == "function" and f()))
+end
+
 -- A row of the list: one grid for every row (box | slot | worn icon, arrow, new icon, name and what
--- it adds | gain | price). A bag piece has a bag in the box's place; a
+-- it adds | gain | price). A bag piece has a bag in the box's place and Equip in the price's; a
 -- skeleton stands for a slot still weighed. Hover is the engine's HIGHLIGHT; the row's tooltip
 -- compares its piece, and its slot in the strip lights up.
 local function newRow(parent)
@@ -1244,6 +1252,23 @@ local function newRow(parent)
   setColor(row.price, Theme.color.fg)
   row.over = Theme.Num(row, 9, true)
   setColor(row.over, Theme.color.amber)
+  row.equip = Theme.Button(row, "active", "badge")
+  row.equip:SetHeight(HD.EQUIP_H)
+  -- The player's own click puts the bag piece on, in the row's own slot (a ring or a one-hander in
+  -- the bags can be the pick of both slots of its pair): one call, nothing before it but reading the
+  -- row (docs/addon: the skill's rule 3). A piece that binds when equipped asks the game's own
+  -- question first, as the bags do.
+  row.equip:SetScript("OnClick", function(self)
+    local data = self:GetParent().data
+    local equip = (_G.C_Item and _G.C_Item.EquipItemByName) or _G.EquipItemByName
+    if data and data.offer and data.offer.link and type(equip) == "function" then equip(data.offer.link, data.slot) end
+  end)
+  -- Disabled in combat, it still says why under the cursor.
+  if row.equip.SetMotionScriptsWhileDisabled then row.equip:SetMotionScriptsWhileDisabled(true) end
+  row.equip:HookScript("OnEnter", function(self)
+    if not canEquip() then textTip(self, GC.L["You cannot change gear in combat."]) end
+  end)
+  row.equip:HookScript("OnLeave", hideTip)
   -- Skeleton parts: a square and three bars, the window's ink.
   local ink = GC.Kit.Tokens.ink(0.06)
   row.skel = {}
@@ -1290,7 +1315,7 @@ local function paintRow(row, data)
   local show = not skel
   for _, part in ipairs({ row.arrow, row.name }) do part:SetShown(show) end
   if skel then
-    for _, part in ipairs({ row.box, row.bag, row.star, row.diffs, row.gain, row.price, row.over }) do
+    for _, part in ipairs({ row.box, row.bag, row.star, row.diffs, row.gain, row.price, row.over, row.equip }) do
       part:Hide()
     end
     KP.HideIcon(row.worn)
@@ -1322,7 +1347,11 @@ local function paintRow(row, data)
   if data.kind == "bag" then
     row.price:Hide()
     row.over:Hide()
+    label(row.equip, GC.L["Equip"], 0)
+    row.equip:Show()
+    if canEquip() then row.equip:Enable() else row.equip:Disable() end
   else
+    row.equip:Hide()
     put(row.price, coins(o.price))
     if data.over then put(row.over, GC.Util.Upper(GC.L["Over budget"])) else row.over:Hide() end
   end
@@ -1350,8 +1379,10 @@ local function layoutRow(row, cols)
   local nameH = wrapTo(row.name, textW - starW)
   local diffsH = row.diffs:IsShown() and wrapTo(row.diffs, textW) or 0
   local textH = nameH + (diffsH > 0 and 1 + diffsH or 0)
-  local priceH = 0
-  if data.kind ~= "bag" then
+  local priceH
+  if data.kind == "bag" then
+    priceH = HD.EQUIP_H
+  else
     priceH = heightOf(row.price) + (row.over:IsShown() and 2 + heightOf(row.over) or 0)
   end
   local h = math.max(HD.ROW_MIN, 2 * HD.ROW_PY + math.max(textH, slotH, HD.NEW_ICON, priceH))
@@ -1374,7 +1405,10 @@ local function layoutRow(row, cols)
   if diffsH > 0 then at(row.diffs, row, textX, ty + nameH + 1) end
   local gainW = hug(row.gain)
   at(row.gain, row, cols.gainX + cols.gainW - gainW, mid - math.floor(heightOf(row.gain) / 2))
-  if data.kind ~= "bag" then
+  if data.kind == "bag" then
+    local ew = row.equip:GetWidth() or 0
+    at(row.equip, row, cols.priceX + cols.priceW - ew, mid - math.floor(HD.EQUIP_H / 2))
+  else
     local pw = hug(row.price)
     local py = mid - math.floor(priceH / 2)
     at(row.price, row, cols.priceX + cols.priceW - pw, py)
@@ -1424,6 +1458,7 @@ local function columns(width, rows, n)
       gainW = math.max(gainW, hug(row.gain))
       if row.price:IsShown() then priceW = math.max(priceW, hug(row.price)) end
       if row.over:IsShown() then priceW = math.max(priceW, hug(row.over)) end
+      if row.equip:IsShown() then priceW = math.max(priceW, row.equip:GetWidth() or 0) end
     end
   end
   cols.slotX = cols.checkX + HD.CHECK + HD.COL_GAP
@@ -1518,6 +1553,15 @@ local function layoutList(vm, width, y, bottom)
   view.rowsVisible = visible
   record("list.rows", 0, y + HD.HEAD_H, width, listH)
   f:Show()
+end
+
+-- Combat puts Equip out of reach, and back: only the bag rows' buttons change.
+local function paintEquip()
+  for _, row in ipairs(view.list and view.list.rows or {}) do
+    if row:IsShown() and row.equip:IsShown() then
+      if canEquip() then row.equip:Enable() else row.equip:Disable() end
+    end
+  end
 end
 
 -- The panels -------------------------------------------------------------------------------------
@@ -2402,11 +2446,22 @@ end
 
 -- The tab contract --------------------------------------------------------------------------
 
+-- Combat takes Equip out of reach and gives it back, while the tab is up.
+local function listenCombat(on)
+  local ev = view.events
+  if not ev then return end
+  for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+    if on then pcall(ev.RegisterEvent, ev, event) else pcall(ev.UnregisterEvent, ev, event) end
+  end
+end
+
 -- The tab is up: the live service opens (what it knows now, the rest on its way), the gold toward
 -- a mount is read again, and every string is drawn again after the hide (see put()).
 local function open()
   state.roadDirty = true
   if Prof.on then Prof.Open() end
+  state.fight = nil
+  listenCombat(true)
   local L = service()
   local r = L and L.Open and L.Open() or nil
   view.restamp = true
@@ -2417,6 +2472,7 @@ end
 -- The tab went, or the window under it: the live service stops weighing.
 local function close()
   if Prof.on then Prof.Close() end
+  listenCombat(false)
   lightOff()
   local L = service()
   if L and L.Close then L.Close() end
@@ -2450,6 +2506,11 @@ function Hero.Attach(f, geo)
   container:HookScript("OnHide", close)
   container:HookScript("OnShow", function()
     if not state.showing and view.top then open() end
+  end)
+  view.events = CreateFrame("Frame")
+  view.events:SetScript("OnEvent", function(_, event)
+    state.fight = event == "PLAYER_REGEN_DISABLED"
+    if shown() then paintEquip() end
   end)
   -- The rail's HERO tab says what the tab is for under the cursor. No other tab has a tooltip, and
   -- retail's rail has no HERO tab, so this is HERO's own.

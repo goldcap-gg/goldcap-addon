@@ -15,7 +15,7 @@ local W = require("spec.support.wow_frames")
 describe("HERO tab", function()
   local GC, H, restore, saved, timers, delays, prefs, result, ov, road, builds, views, toggled, windowShown
   local selected, tipShown, tipOwner, tipText, chat, host, snapshots, boughtOn, asked, wornLinks
-  local tipLines, tipLink, compared
+  local tipLines, tipLink, compared, equipped
   local KEYS = { "UIParent", "C_Item", "C_Timer", "GameTooltip", "HandleModifiedItemClick", "UnitClass", "UnitLevel",
     "GetMoney", "RAID_CLASS_COLORS", "GetClassAtlas", "C_Texture", "C_PaperDollInfo", "GetInventorySlotInfo",
     "GetCoinTextureString", "ChatFrame_OpenChat", "InCombatLockdown", "ITEM_MOD_STRENGTH_SHORT",
@@ -163,7 +163,7 @@ describe("HERO tab", function()
     W.CLIENT_METRICS = true
     timers, delays, builds, views, toggled, windowShown, snapshots, boughtOn = {}, {}, 0, {}, false, true, 0, {}
     selected, tipShown, tipOwner, tipText, chat = nil, false, nil, nil, nil
-    tipLines, tipLink, compared = {}, nil, 0
+    tipLines, tipLink, compared, equipped = {}, nil, 0, {}
     wornLinks = { [5] = "|cff1eff00|Hitem:9005::::|h[Old Tunic]|h|r" }
     _G.C_Timer = { After = function(s, fn) delays[#delays + 1] = s; timers[#timers + 1] = fn end }
     _G.UnitClass = function() return "Rogue", "ROGUE", 4 end
@@ -178,6 +178,11 @@ describe("HERO tab", function()
       return (atlas:find("^classicon%-") or atlas == "auctionhouse-icon-favorite") and {} or nil
     end }
     _G.C_Item = {
+      -- The player's click on Equip: what it asked for, and whether its button was still enabled then.
+      EquipItemByName = function(link, slot)
+        local row = H._view.list and H._view.list.rows[1]
+        equipped[#equipped + 1] = { link = link, slot = slot, enabled = row and W.state(row.equip).enabled }
+      end,
       GetItemIconByID = function(id) return 100000 + (tonumber(id) or 0) end,
       GetItemNameByID = function(id) return id == 555 and "Old Pick" or nil end,
       GetItemQualityByID = function() return 2 end,
@@ -652,6 +657,57 @@ describe("HERO tab", function()
       enter(rowOf("Webwing Cloak"))
       H.Render(result, NOW)
       assert.is_false(lit(slotOf(15)))
+    end)
+  end)
+
+  describe("Equip", function()
+    local function bagRow() return rowOf("Forest Leather Bracers") end
+    local function fire(event) W.state(H._view.events).scripts.OnEvent(H._view.events, event) end
+
+    it("puts the bag piece on in its row's slot, at the player's click, the button left as it was", function()
+      H.Show()
+      local b = bagRow().equip
+      assert.is_true(shown(b))
+      assert.equal("Equip", textOf(b.text))
+      assert.is_true(enabled(b))
+      press(b)
+      assert.same({ { link = "|cff1eff00|Hitem:106::::|h[Forest Leather Bracers]|h|r", slot = 9, enabled = true } },
+        equipped)
+      -- Only the bag row has one.
+      assert.is_false(shown(rowOf("Webwing Cloak").equip))
+    end)
+
+    it("is out of reach in a fight and says why under the cursor, and back after it", function()
+      _G.InCombatLockdown = function() return true end
+      H.Show()
+      local b = bagRow().equip
+      assert.is_false(enabled(b))
+      assert.is_true(W.state(b).motionWhileDisabled)
+      W.state(b).hooks.OnEnter(b)
+      assert.equal("You cannot change gear in combat.", plain(tipText))
+      _G.InCombatLockdown = function() return false end
+      fire("PLAYER_REGEN_ENABLED")
+      assert.is_true(enabled(b))
+      tipText = nil
+      W.state(b).hooks.OnEnter(b)
+      assert.is_nil(tipText)
+    end)
+
+    it("goes out of reach at the fight's first word, before the game's lockdown says so", function()
+      H.Show()
+      local ev = H._view.events
+      assert.is_true(ev:IsEventRegistered("PLAYER_REGEN_DISABLED"))
+      assert.is_true(ev:IsEventRegistered("PLAYER_REGEN_ENABLED"))
+      fire("PLAYER_REGEN_DISABLED")
+      assert.is_false(enabled(bagRow().equip))
+      H.Render(result, NOW)                                         -- a paint in the fight keeps it so
+      assert.is_false(enabled(bagRow().equip))
+      fire("PLAYER_REGEN_ENABLED")
+      assert.is_true(enabled(bagRow().equip))
+      -- Closed, the tab hears no fights.
+      H.Hide()
+      assert.is_false(ev:IsEventRegistered("PLAYER_REGEN_DISABLED"))
+      assert.is_false(ev:IsEventRegistered("PLAYER_REGEN_ENABLED"))
     end)
   end)
 

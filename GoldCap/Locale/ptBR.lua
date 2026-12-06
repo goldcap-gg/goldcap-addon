@@ -2436,4 +2436,6 @@ GC.Locales.ptBR = {
   ["up to %s of %s"] = "até %s de %s",
   ["%s on an empty slot"] = "%s em um espaço vazio",
   ["%s over %s"] = "%s sobre %s",
+  ["Equip"] = "Equipar",
+  ["You cannot change gear in combat."] = "Não é possível trocar de equipamento em combate.",
 }

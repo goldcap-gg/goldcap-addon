@@ -2363,4 +2363,6 @@ GC.Locales.koKR = {
   ["up to %s of %s"] = "%s까지 (보유 %s)",
   ["%s on an empty slot"] = "%s (빈 슬롯)",
   ["%s over %s"] = "%s (%s 대비)",
+  ["Equip"] = "착용",
+  ["You cannot change gear in combat."] = "전투 중에는 장비를 바꿀 수 없습니다.",
 }

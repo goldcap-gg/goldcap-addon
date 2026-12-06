@@ -2447,4 +2447,6 @@ GC.Locales.esMX = {
   ["up to %s of %s"] = "hasta %s de %s",
   ["%s on an empty slot"] = "%s en una ranura vacía",
   ["%s over %s"] = "%s sobre %s",
+  ["Equip"] = "Equipar",
+  ["You cannot change gear in combat."] = "No puedes cambiar de equipo en combate.",
 }

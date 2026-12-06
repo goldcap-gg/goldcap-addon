@@ -2447,4 +2447,6 @@ GC.Locales.frFR = {
   ["up to %s of %s"] = "jusqu'à %s sur %s",
   ["%s on an empty slot"] = "%s sur un emplacement vide",
   ["%s over %s"] = "%s par rapport à %s",
+  ["Equip"] = "Équiper",
+  ["You cannot change gear in combat."] = "Impossible de changer d'équipement en combat.",
 }

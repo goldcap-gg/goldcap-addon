@@ -2322,4 +2322,6 @@ GC.Locales.zhTW = {
   ["up to %s of %s"] = "最多 %s（共 %s）",
   ["%s on an empty slot"] = "%s（空部位）",
   ["%s over %s"] = "%s（相比 %s）",
+  ["Equip"] = "裝備",
+  ["You cannot change gear in combat."] = "戰鬥中無法更換裝備。",
 }
