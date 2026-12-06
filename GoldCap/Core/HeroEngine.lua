@@ -536,13 +536,26 @@ end
 
 -- Each group's strongest piece: usable now, over the gold carried or not. M4 (final review): a
 -- level-ahead piece gets the same tooltip check a usable-now one does, not the class table alone.
+-- With weights GoldCap sets from the DPS model the window writes a piece's figure as the DPS it adds,
+-- and a piece that adds none it would write is never offered: not the slot's, not the set's, not a
+-- choice beside them (a rogue was offered a Stamina and Arcane Resistance ring at 0.0 DPS, and
+-- asked that the set skip such pieces too: owner, 06.12). Its gain counts the other stats; it stays
+-- weighed, only not picked. A table of the player's own still ranks by what it says (a tank's
+-- shield).
 function Engine:pick(unit)
   local us = self.us[unit.key]
   us.usable, us.unsure, us.unsureAt, us.picked = {}, false, nil, {}
+  local U = GC.ForeverUpgrades
+  local dpsRun = U.IsDpsModel(self.ctx.model) and U.Derived(self.ctx.weights)
   for _, g in ipairs(unit.groups) do
     local now, later = {}, {}
     for _, c in pairs(us.cands[g.key]) do
-      if c.later then later[#later + 1] = c else now[#now + 1] = c end
+      local offered = not dpsRun or select(2, U.DpsFigure(c.dps)) == 1
+      if offered and c.later then
+        later[#later + 1] = c
+      elseif offered then
+        now[#now + 1] = c
+      end
     end
     table.sort(now, byGain)
     table.sort(later, byGain)
@@ -600,16 +613,10 @@ end
 --   4. when that frontier finds nothing (the strongest is also the cheapest), the next strongest
 --      usable-now items whatever they cost, one version of each and none already shown, so a
 --      slot with thirty pieces never shows one. Their reads share the frontier's FRONTIER_CHECKS.
--- With a DPS model the window writes each piece's figure as the DPS it adds: 2 to 4 take none that
--- adds nothing it would write (a rogue offered a Stamina and Arcane Resistance ring at 0.0 DPS:
--- owner, 06.12). Its gain counts the other stats, so such a piece can still be the strongest or
--- the set's.
 -- noSet: without the set, for a unit shown before the set is made again.
 function Engine:alts(unit, noSet)
   local us, C, skip = self.us[unit.key], GC.ForeverUpgrades.C, self.ctx.skipUsable
   local setPick = not noSet and self.set and self.set.picks or {}
-  local dpsRun = GC.ForeverUpgrades.IsDpsModel(self.ctx.model)
-  local function adds(c) return not dpsRun or select(2, GC.ForeverUpgrades.DpsFigure(c.dps)) == 1 end
   us.usable, us.slots = copy(us.after2 or us.after1), {}
   for _, g in ipairs(unit.groups) do
     local p = us.picked[g.key]
@@ -625,14 +632,14 @@ function Engine:alts(unit, noSet)
       if not best.later then
         local stronger = {}
         for _, c in ipairs(p.later) do
-          if c.gain > best.gain and adds(c) then stronger[#stronger + 1] = c end
+          if c.gain > best.gain then stronger[#stronger + 1] = c end
         end
         add(self:strongest(us, stronger))
       end
       local limit, reads, found = C.ALT_PRICE_STEP * best.unit, 0, false
       for _, c in ipairs(p.now) do
         if #alts >= C.ALTS then break end
-        if c.unit <= limit and adds(c) then
+        if c.unit <= limit then
           if not skip and us.usable[c.itemString] == nil then
             if reads >= C.FRONTIER_CHECKS then break end
             reads = reads + 1
@@ -649,7 +656,7 @@ function Engine:alts(unit, noSet)
         items[best.itemID] = true
         for _, c in ipairs(p.now) do
           if #alts >= C.ALTS then break end
-          if not items[c.itemID] and adds(c) then
+          if not items[c.itemID] then
             if not skip and us.usable[c.itemString] == nil then
               if reads >= C.FRONTIER_CHECKS then break end
               reads = reads + 1

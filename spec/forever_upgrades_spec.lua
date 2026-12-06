@@ -1633,10 +1633,15 @@ describe("ForeverUpgrades", function()
             { MAINHAND = { dps = 20 }, OFFHAND = { dps = 18 } }), 1e-9)
         end
         -- A shield in the empty off hand swings nothing and misses nothing: its stats alone, no figure.
+        -- By the weights GoldCap sets from the model it adds no DPS and is not offered (owner, 06.12);
+        -- by the player's own table of the same weights, it is, for those stats.
         worn[17], statsOf["item:2022"] = nil, DPS(25)
         local m = U.ModelFor(d, "WARRIOR")
         local weights = U.WeightsFor({}, "WARRIOR", m)
-        local shield = bestIn(U.Build(gear({ [2032] = "300:0:0" }), d, weights, nil, { model = m }), "OFFHAND")
+        assert.is_nil(bestIn(U.Build(gear({ [2032] = "300:0:0" }), d, weights, nil, { model = m }), "OFFHAND"))
+        local own = {}
+        for k, v in pairs(weights) do own[k] = v end
+        local shield = bestIn(U.Build(gear({ [2032] = "300:0:0" }), d, own, nil, { model = m }), "OFFHAND")
         assert.is_nil(shield.dps)
         assert.near(500 * weights.ARMOR + 5 * weights.STA, shield.gain, 1e-9)
       end)
@@ -1702,13 +1707,17 @@ describe("ForeverUpgrades", function()
         assert.near(1.1 * 0.8 * 1.05, better.dps, 1e-9)
         assert.near(7 * better.dps, better.gain, 1e-9)                 -- 6.47
         assert.is_nil(main(2082))                                       -- 0.9 x 0.8 x 1.05 x 7 = 5.29
-        -- An empty slot asks for minGain alone, as before: a point of strength, 7 x 0.18.
+        -- An empty slot asks for minGain alone, as before: a point of strength, 7 x 0.18. A Stamina cap
+        -- adds no DPS, so the player's own table of the same weights shows it (GoldCap's offers none).
         items[108] = { loc = "INVTYPE_HEAD", class = 4, sub = 3 }
         statsOf["item:108"] = { ITEM_MOD_STAMINA_SHORT = 3 }
-        local head = bestIn(U.Build(gear({ [108] = "100:0:0" }), d, weights, nil, { model = m }), "HEAD")
+        local own = {}
+        for k, v in pairs(weights) do own[k] = v end
+        assert.is_nil(bestIn(U.Build(gear({ [108] = "100:0:0" }), d, weights, nil, { model = m }), "HEAD"))
+        local head = bestIn(U.Build(gear({ [108] = "100:0:0" }), d, own, nil, { model = m }), "HEAD")
         assert.near(1.5, head.gain, 1e-9)
         statsOf["item:108"] = { ITEM_MOD_STAMINA_SHORT = 2 }
-        assert.is_nil(bestIn(U.Build(gear({ [108] = "100:0:0" }), d, weights, nil, { model = m }), "HEAD"))
+        assert.is_nil(bestIn(U.Build(gear({ [108] = "100:0:0" }), d, own, nil, { model = m }), "HEAD"))
       end)
 
       -- Review, 14.11: with nothing in the main hand the set put the only sword in the off hand.

@@ -782,12 +782,12 @@ describe("HeroEngine", function()
       assert.equal(2, ov.loading)
     end)
 
-    it("offers beside a piece no other choice that adds no DPS when the DPS model weighs, and keeps it on points", function()
+    it("offers no piece that adds no DPS when the DPS model weighs, not even in the set, and does on points", function()
       -- A bare cap worn; the strongest cap, a cheaper one, and a cheaper Stamina cap still (owner,
       -- 06.12: a rogue was offered a Stamina and Arcane Resistance ring at 0.0 DPS).
-      local function choices(model)
-        local w = world(1000, { [901] = { "HEAD", 0 }, [101] = { "HEAD", 10, 600 }, [102] = { "HEAD", 6, 300 },
-          [103] = { "HEAD", 0, 100 } }, { [1] = 901 })
+      local function choices(model, money)
+        local w = world(money or 1000, { [901] = { "HEAD", 0 }, [101] = { "HEAD", 10, 600 },
+          [102] = { "HEAD", 6, 300 }, [103] = { "HEAD", 0, 100 } }, { [1] = 901 })
         w.stats[103], w.scores[103] = { ITEM_MOD_STAMINA_SHORT = 10 }, 5
         local e = H.New(driverOf(w))
         e:Sync(w.gear, model and U.WeightsFor({}, "WARRIOR", model) or W, false, { model = model })
@@ -815,6 +815,12 @@ describe("HeroEngine", function()
       assert.truthy(found)
       assert.is_true(found.gain > 0)
       assert.equal("0.0", (U.DpsFigure(found.dps)))
+      -- Gold for the Stamina cap alone: the set buys it on points, by the DPS model nothing.
+      local _, poor = choices(nil, 150)
+      assert.equal(103, poor:Result().set.picks.HEAD.itemID)
+      local _, poorDps = choices(m, 150)
+      assert.is_nil(poorDps:Result().set.picks.HEAD)
+      assert.equal("over_budget", slotOf(poorDps:Overview(), "HEAD").reason)   -- the DPS caps cost more
     end)
 
     it("measures the gain by the DPS model's worth, and by Forever Leveling BiS's score", function()
