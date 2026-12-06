@@ -9,7 +9,8 @@ local _, GC = ...
 -- wears and carries, and its talent points per tree with Forever Leveling BiS's spec.
 --
 -- Nothing to press. /gc heroprof prints a summary and reads the probes again. /reload writes
---   GoldCapDB.heroProf = { v = 1, sessions = { <the last 8, newest last> }, statKeys, talents, flbis }
+--   GoldCapDB.heroProf = { v = 1, sessions = { <the last 8, newest last> }, statKeys, talents, flbis,
+--     weights, statCensus }  (the stat weights work's reads, below)
 --   session = { started, engine, class, level, builds, byReason, triggers, ms, maxMs, maxReason,
 --     frames = { n, over16, over50, over100, maxMs }, phases = { [phase] = ms }, counts = { [name] = n },
 --     first = <the first build after the load>, last = <the last build>, opens = { <last 20> },
@@ -270,11 +271,166 @@ local function readFlb()
   GoldCapDB.heroProf.flbis = out
 end
 
+-- The stat weights work (HERO v2, step 2) -----------------------------------------------------------
+--
+-- What the role models rest on, read out of combat: each character sheet call
+-- Services/HeroClient_Camelot.lua's sheet() makes, answered as "number", "secret", "nil", "error" or
+-- "absent" (the client lacks it), never the value itself where it is secret; the client's rating
+-- conversions (GetCombatRatingBonusForCombatRatingValue at 100 points); the shipped sheet() read's
+-- fields; the spec and role HERO resolved, with the points per tree; GoldCap's own weights in force
+-- and which are measured, which a default (never Forever Leveling BiS's). And a census of the
+-- stat keys every piece weighed this session answered (the session's kept stats), with one item per
+-- key and, for a key beyond the ten seen in an answer so far, that item's green tooltip lines: whether
+-- the client lists an Equip line's hit, crit, mp5 or defense as a stat, and in percent or in rating.
+
+local function pack(...) return { n = select("#", ...), ... } end
+
+local function isSecret(v)
+  local is = _G.issecretvalue
+  if type(is) ~= "function" then return false end
+  local ok, yes = pcall(is, v)
+  return ok and yes == true
+end
+
+-- A call's answer as a word, and its first value when that is a plain number.
+local function classify(fn, ...)
+  if type(fn) ~= "function" then return "absent" end
+  local res = pack(pcall(fn, ...))
+  if not res[1] then return "error" end
+  for i = 2, res.n do
+    if isSecret(res[i]) then return "secret" end
+  end
+  if res[2] == nil then return "nil" end
+  return type(res[2]) == "number" and "number" or type(res[2]), type(res[2]) == "number" and res[2] or nil
+end
+
+local SHEET_CALLS = {
+  { "UnitStat", "player", 4 }, { "GetSpellBonusDamage", 2 }, { "GetSpellBonusDamage", 6 }, { "GetSpellBonusHealing" },
+  { "GetSpellCritChance" }, { "GetSpellCritChanceFromStat", 4, 100 }, { "GetSpellHitModifier" },
+  { "GetRangedHitModifier" }, { "GetHitModifier" }, { "GetCombatRatingBonus", 6 }, { "GetCombatRatingBonus", 8 },
+  { "UnitPowerMax", "player", 0 }, { "GetManaRegen" }, { "GetManaRegenFromSpirit" }, { "UnitHealthMax", "player" },
+  { "UnitHPPerStamina", "player" }, { "UnitArmor", "player" }, { "GetDodgeChance" }, { "GetParryChance" },
+  { "GetBlockChance" }, { "GetShieldBlock" }, { "GetDodgeChanceFromAttribute" }, { "UnitDefenseSkill", "player" },
+  { "GetCritChance" }, { "UnitAttackPower", "player" }, { "GetAttackPowerForStat", 1, 50 },
+  { "GetCritChanceFromStat", 2, 50 },
+}
+-- The client's ratings by index (Camelot/PaperDollFrame.lua: CR_DEFENSE_SKILL 2 ... CR_CRIT_SPELL 11).
+local RATINGS = { 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }
+-- The keys seen in a real answer before this work (Core/ForeverUpgrades.lua's STAT_KEYS notes).
+local SEEN = { ITEM_MOD_STRENGTH_SHORT = true, ITEM_MOD_AGILITY_SHORT = true, ITEM_MOD_STAMINA_SHORT = true,
+  ITEM_MOD_INTELLECT_SHORT = true, ITEM_MOD_SPIRIT_SHORT = true, RESISTANCE0_NAME = true,
+  ITEM_MOD_DAMAGE_PER_SECOND_SHORT = true, ITEM_MOD_SPELL_POWER_SHORT = true, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = true,
+  ITEM_MOD_SPELL_HEALING_DONE_SHORT = true }
+local CENSUS_TIPS = 24
+
+local function copyNumbers(t)
+  local out = {}
+  for k, v in pairs(type(t) == "table" and t or {}) do
+    if type(v) == "number" or type(v) == "string" or type(v) == "boolean" then out[k] = v end
+  end
+  return out
+end
+
+-- An item's green lines (an Equip line's colour) from its tooltip, as text.
+local function greenLines(itemString)
+  local tip = _G.C_TooltipInfo
+  local data = type(tip) == "table" and select(2, pcall(tip.GetHyperlink, itemString)) or nil
+  local out = {}
+  for _, line in ipairs(type(data) == "table" and type(data.lines) == "table" and data.lines or {}) do
+    local c = type(line) == "table" and line.leftColor or nil
+    local text = type(line) == "table" and line.leftText or nil
+    if type(c) == "table" and (c.g or 0) > 0.9 and (c.r or 1) < 0.3 and type(text) == "string" and not isSecret(text) then
+      out[#out + 1] = text
+    end
+  end
+  return out
+end
+
+local function readWeights()
+  local out = { at = time() }
+  local inCombat = type(_G.InCombatLockdown) == "function" and select(2, pcall(_G.InCombatLockdown)) == true
+  out.combat = inCombat or nil
+  local okL, level = pcall(_G.UnitLevel, "player")
+  out.level = okL and level or nil
+  local ok, _, class = pcall(_G.UnitClass, "player")
+  out.class = ok and class or nil
+  if not inCombat then
+    out.reads = {}
+    for _, c in ipairs(SHEET_CALLS) do
+      local key = table.concat({ unpack(c) }, ",")
+      out.reads[key] = (classify(_G[c[1]], unpack(c, 2)))
+    end
+    local pd = _G.C_PaperDollInfo
+    out.reads["C_PaperDollInfo.GetArmorEffectiveness"] = (classify(type(pd) == "table" and pd.GetArmorEffectiveness,
+      1000, tonumber(level) or 1))
+    out.reads["C_PaperDollInfo.OffhandHasShield"] = (classify(type(pd) == "table" and pd.OffhandHasShield))
+    out.ratings = {}
+    for _, r in ipairs(RATINGS) do
+      local word, v = classify(_G.GetCombatRatingBonusForCombatRatingValue, r, 100)
+      out.ratings[r] = v or word
+    end
+    out.globals = { MANA_PER_INTELLECT = _G.MANA_PER_INTELLECT, INTELLECT_BREAK = _G.INTELLECT_BREAK }
+    -- The shipped read: which of its fields answered, and whether whole.
+    local client = GC.HeroClient
+    local d = client and client.Driver and client.Driver() or nil
+    if d and type(d.readSheet) == "function" then
+      local okS, sheet, whole = pcall(d.readSheet)
+      if okS and type(sheet) == "table" then
+        out.sheet = {}
+        for k, v in pairs(sheet) do out.sheet[k] = type(v) == "table" and "table" or type(v) end
+        out.whole = whole == true
+      end
+    end
+  end
+  local client = GC.HeroClient
+  local spec = client and client.Spec and client.Spec() or nil
+  if type(spec) == "table" then
+    out.spec = { spec = spec.spec, role = spec.role, source = spec.source, tied = spec.tied, answered = spec.answered,
+      points = copyNumbers(spec.points), names = copyNumbers(spec.names), chosen = spec.source == "chosen" or nil,
+      roleChosen = spec.roleChosen }
+  end
+  local okW, w = pcall(function() return client and client.Weigh and client.Weigh() or nil end)
+  if okW and type(w) == "table" then
+    out.weighs = { role = w.role, derived = w.derived or nil, weights = copyNumbers(w.weights), from = copyNumbers(w.from),
+      model = type(w.model) == "table" and (w.model.kind or "dps") or nil }
+  end
+  GoldCapDB.heroProf.weights = out
+end
+
+local function readCensus()
+  local U = GC.ForeverUpgrades
+  local stats = nil
+  if U and U._Kept then stats = select(2, U._Kept()) end
+  local found, tips = {}, 0
+  for itemString, t in pairs(type(stats) == "table" and stats or {}) do
+    if type(t) == "table" then
+      for key in pairs(t) do
+        local e = found[key]
+        if not e then
+          e = { n = 0, sample = itemString, text = type(_G[key]) == "string" and _G[key] or nil }
+          found[key] = e
+        end
+        e.n = e.n + 1
+      end
+    end
+  end
+  for key, e in pairs(found) do
+    if not SEEN[key] and tips < CENSUS_TIPS then
+      tips = tips + 1
+      e.value = type(stats[e.sample]) == "table" and stats[e.sample][key] or nil
+      e.lines = greenLines(e.sample)
+    end
+  end
+  GoldCapDB.heroProf.statCensus = { at = time(), keys = found }
+end
+
 local function readProbes()
   if type(GoldCapDB) ~= "table" or type(GoldCapDB.heroProf) ~= "table" then return end
   pcall(readStatKeys)
   pcall(readTalents)
   pcall(readFlb)
+  pcall(readWeights)
+  pcall(readCensus)
 end
 
 -- The store and the session -----------------------------------------------------------------------
@@ -329,6 +485,8 @@ events:SetScript("OnEvent", function(_, event)
   elseif P.on then
     pcall(readTalents)
     pcall(readFlb)
+    -- Its own reads may still be settling: the weights read a moment after the talent event.
+    if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(1, function() pcall(readWeights) end) end
   end
 end)
 

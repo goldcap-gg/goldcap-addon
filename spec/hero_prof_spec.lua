@@ -8,7 +8,10 @@ local W = require("spec.support.wow_frames")
 describe("the HERO profiler (dev build)", function()
   local GC, P, now, frames, restore, saved
   local KEYS = { "debugprofilestop", "GoldCapDB", "UnitClass", "UnitLevel", "C_Timer", "C_Item", "C_Container",
-    "GetInventoryItemLink", "C_ClassTalents", "C_Traits", "ForeverLevelingBiS_API", "CreateFrame" }
+    "GetInventoryItemLink", "C_ClassTalents", "C_Traits", "ForeverLevelingBiS_API", "CreateFrame", "issecretvalue",
+    "GetSpellCritChance", "GetSpellBonusHealing", "UnitPowerMax", "GetDodgeChance", "InCombatLockdown",
+    "GetCombatRatingBonusForCombatRatingValue", "C_TooltipInfo", "MANA_PER_INTELLECT", "INTELLECT_BREAK",
+    "ITEM_MOD_HIT_RATING_SHORT" }
 
   local function fire(event)
     for _, f in ipairs(frames) do
@@ -171,5 +174,62 @@ describe("the HERO profiler (dev build)", function()
       end
       assert.is_not.equal(2.5, v)
     end
+  end)
+
+  -- The stat weights work's probe: every character sheet read as a word, a secret never kept as a
+  -- value, read out of combat only; the spec, role and GoldCap's weights the client resolved; the
+  -- stat keys the session's pieces answered, with an Equip line's green words for a key not seen yet.
+  it("reads the weights work's calls as words, the spec and weights, and the stat keys' census", function()
+    local SECRET = {}
+    _G.issecretvalue = function(v) return v == SECRET end
+    _G.GetSpellCritChance = function() return 6.5 end
+    _G.GetSpellBonusHealing = function() return SECRET end
+    _G.UnitPowerMax = function() error("no") end
+    _G.GetDodgeChance = function() return nil end
+    _G.GetCombatRatingBonusForCombatRatingValue = function(r, v) return r == 6 and v / 10 or nil end
+    _G.MANA_PER_INTELLECT, _G.INTELLECT_BREAK = 15, 20
+    _G.ITEM_MOD_HIT_RATING_SHORT = "Hit"
+    _G.C_TooltipInfo = { GetHyperlink = function()
+      return { lines = { { leftText = "Belt", leftColor = { r = 1, g = 1, b = 1 } },
+        { leftText = "Equip: Improves your chance to hit by 1%.", leftColor = { r = 0, g = 1, b = 0 } } } }
+    end }
+    local inCombat = true
+    _G.InCombatLockdown = function() return inCombat end
+    GC.ForeverUpgrades._Kept = function()
+      return {}, { ["item:5001"] = { ITEM_MOD_HIT_RATING_SHORT = 1, ITEM_MOD_STAMINA_SHORT = 4 },
+        ["item:5002"] = { ITEM_MOD_STAMINA_SHORT = 2 } }, {}, {}, {}
+    end
+    GC.HeroClient = {
+      Spec = function() return { spec = "fury", role = "melee", source = "talents", points = { 0, 21, 0 },
+        names = { "Arms", "Fury", "Protection" }, answered = true } end,
+      Weigh = function() return { role = "melee", derived = true, weights = { STR = 1.2, AGI = 0.4 }, from = { STR = "measured" } } end,
+      Driver = function() return { readSheet = function() return { level = 20, int = 40, sp = {} }, true end } end,
+    }
+    fire("PLAYER_LOGIN")
+    GC.slashHandlers.heroprof()
+    local w = _G.GoldCapDB.heroProf.weights
+    assert.is_true(w.combat)
+    assert.is_nil(w.reads, "nothing read in combat")
+    assert.same({ "fury", "melee", "talents", 21 }, { w.spec.spec, w.spec.role, w.spec.source, w.spec.points[2] })
+    assert.same({ STR = 1.2, AGI = 0.4 }, w.weighs.weights)
+    inCombat = false
+    GC.slashHandlers.heroprof()
+    w = _G.GoldCapDB.heroProf.weights
+    assert.equal("number", w.reads.GetSpellCritChance)
+    assert.equal("secret", w.reads.GetSpellBonusHealing)
+    assert.equal("error", w.reads["UnitPowerMax,player,0"])
+    assert.equal("nil", w.reads.GetDodgeChance)
+    assert.equal("absent", w.reads.GetManaRegen)
+    assert.equal(10, w.ratings[6])
+    assert.equal("nil", w.ratings[8])
+    assert.same({ MANA_PER_INTELLECT = 15, INTELLECT_BREAK = 20 }, w.globals)
+    assert.same({ level = "number", int = "number", sp = "table" }, w.sheet)
+    assert.is_true(w.whole)
+    local census = _G.GoldCapDB.heroProf.statCensus.keys
+    assert.same({ n = 1, sample = "item:5001", text = "Hit", value = 1,
+      lines = { "Equip: Improves your chance to hit by 1%." } }, census.ITEM_MOD_HIT_RATING_SHORT)
+    assert.equal(2, census.ITEM_MOD_STAMINA_SHORT.n)
+    assert.is_nil(census.ITEM_MOD_STAMINA_SHORT.lines)
+    for _, v in pairs(w.reads) do assert.is_string(v) end
   end)
 end)
