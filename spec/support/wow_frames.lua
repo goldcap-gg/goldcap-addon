@@ -343,6 +343,24 @@ function W.CreateFrame(kind, _, parent)
       if s.scripts.OnDisable then s.scripts.OnDisable(f) end
     end
   end
+  -- GameTooltip (one made from GameTooltipTemplate): its owner and anchor, its lines, and what a
+  -- data accessor filled it with. SetOwner starts it empty, as the client does. The template's
+  -- accessors (SetHyperlink, SetInventoryItem: TooltipDataHandler.lua's AddTooltipDataAccessor)
+  -- clear it and show it with the client's answer; here the answer is the call itself, `item`.
+  if s.kind == "GameTooltip" then
+    s.lines = {}
+    function f:SetOwner(owner, anchor, x, y)
+      s.owner, s.anchor, s.offset, s.lines, s.item = owner, anchor, { x, y }, {}, nil
+    end
+    function f:GetOwner() return s.owner end
+    function f:IsOwned(owner) return s.owner == owner end
+    function f:AddLine(text) s.lines[#s.lines + 1] = text end
+    function f:SetText(text) s.lines = { text } end
+    function f:ClearLines() s.lines = {} end
+    function f:NumLines() return #s.lines end
+    function f:SetHyperlink(link) s.lines, s.item, s.shown = {}, { "hyperlink", link }, true end
+    function f:SetInventoryItem(unit, slot) s.lines, s.item, s.shown = {}, { "inventory", unit, slot }, true end
+  end
   return f
 end
 

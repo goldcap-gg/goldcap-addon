@@ -687,6 +687,8 @@ describe("locale layer", function()
       "Weights from",
       "1 point",
       "%d points",
+      -- The label over what you wear, beside a hovered piece.
+      "You wear",
     }
     for _, code in ipairs(helper.localeCodes()) do
       local loc = helper.loadModule("Locale/Core.lua")

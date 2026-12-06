@@ -2432,4 +2432,6 @@ GC.Locales.enUS = {
   ["%d points"] = "%d points",
   ["1 point"] = "1 point",
   ["Weights from"] = "Weights from",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "You wear",
 }

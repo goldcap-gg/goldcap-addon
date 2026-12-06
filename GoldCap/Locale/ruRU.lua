@@ -2512,4 +2512,6 @@ GC.Locales.ruRU = {
   ["%d points"] = "Очков: %d",
   ["1 point"] = "1 очко",
   ["Weights from"] = "Веса от",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "Надето",
 }

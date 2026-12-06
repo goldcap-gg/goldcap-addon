@@ -2444,4 +2444,6 @@ GC.Locales.itIT = {
   ["%d points"] = "%d punti",
   ["1 point"] = "1 punto",
   ["Weights from"] = "Pesi da",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "Indossi",
 }

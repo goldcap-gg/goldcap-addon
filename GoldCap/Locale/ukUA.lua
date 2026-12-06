@@ -2516,4 +2516,6 @@ GC.Locales.ukUA = {
   ["%d points"] = "Балів: %d",
   ["1 point"] = "1 бал",
   ["Weights from"] = "Ваги від",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "Вдягнено",
 }

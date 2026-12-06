@@ -2450,4 +2450,6 @@ GC.Locales.esES = {
   ["%d points"] = "%d puntos",
   ["1 point"] = "1 punto",
   ["Weights from"] = "Pesos de",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "Llevas",
 }

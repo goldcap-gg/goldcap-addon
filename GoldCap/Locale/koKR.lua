@@ -2368,4 +2368,6 @@ GC.Locales.koKR = {
   ["%d points"] = "%d점",
   ["1 point"] = "1점",
   ["Weights from"] = "가중치 출처",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "착용",
 }

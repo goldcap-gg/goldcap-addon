@@ -359,8 +359,71 @@ function Hero.IsShown() return shown() end
 
 -- Tooltips -------------------------------------------------------------------------------------
 
+-- What is worn in a hovered row's slot, beside the piece (wornTip below), and its label.
+local function hideWorn()
+  if view.wornTip then view.wornTip:Hide() end
+end
+
 local function hideTip()
   if GameTooltip then GameTooltip:Hide() end
+  hideWorn()
+end
+
+-- Whether the game itself compares the piece GameTooltip shows with what is worn: the compare
+-- modifier held (Shift, unless the player bound it elsewhere: DisenchantFrame.lua's comparing) or
+-- the alwaysCompareItems setting on. Blizzard's own test for GameTooltip, TooltipUtil's
+-- ShouldDoItemComparison (Blizzard_SharedXMLGame/Tooltip/TooltipUtil.lua:4-7, live and Forever).
+local function gameCompares()
+  local click, cvar = _G.IsModifiedClick, _G.GetCVarBool
+  if type(click) == "function" and click("COMPAREITEMS") then return true end
+  return type(cvar) == "function" and cvar("alwaysCompareItems") == true
+end
+
+-- The tooltip of what is worn, made once from GameTooltipTemplate. Only GameTooltip itself carries
+-- supportsItemComparison (GameTooltip.xml), so this one never compares; UI/Tooltip.lua writes no
+-- GoldCap lines into it (it is not one of its carriers). SetInventoryItem clears the tooltip
+-- before it fills it, so the words saying it is what you wear sit on a label over its top edge,
+-- as the game's own comparison marks the worn piece (ShoppingTooltipTemplate's CompareHeader,
+-- Forever's GameTooltip.xml:111-127: the same atlas, face and colour, 30 px wider than its words).
+-- The template keeps it on the screen with room above for that label (SharedTooltipTemplate's
+-- clampedToScreen, SharedTooltip_OnLoad's clamp insets); set here again all the same.
+local function wornFrame()
+  if view.wornTip then return view.wornTip end
+  local tip = CreateFrame("GameTooltip", "GoldCapHeroWornTooltip", UIParent, "GameTooltipTemplate")
+  tip:SetClampedToScreen(true)
+  local head = CreateFrame("Frame", nil, tip)
+  head:SetSize(100, 22)
+  head:SetPoint("BOTTOMLEFT", tip, "TOPLEFT", 0, -1)
+  local ground = head:CreateTexture(nil, "BACKGROUND")
+  ground:SetAllPoints()
+  ground:SetAtlas("tooltip-compare-label")
+  local words = head:CreateFontString(nil, "ARTWORK", "GameTooltipText")
+  words:SetPoint("CENTER")
+  local c = GC.Kit.Tokens.blizzard.tipTitle
+  words:SetTextColor(c[1], c[2], c[3], 1)
+  view.wornTip, view.wornHead, view.wornWords = tip, head, words
+  return tip
+end
+
+-- What is worn in `row`'s slot beside GameTooltip, which compareTip has just filled for `owner`:
+-- on the side of it away from the window (ItemTooltipOutside put GameTooltip by its TOPRIGHT left
+-- of the window, else right of it), the tops level. Only while the game is not comparing: with
+-- Shift held, or alwaysCompareItems on, GameTooltip shows what is worn itself, and never both.
+-- None for an empty slot. The client's own call, as its equipment flyout makes it
+-- (Forever's Camelot/EquipmentFlyout.lua:389); GoldCap asks for no comparison.
+local function wornTip(owner, row)
+  if not (row.worn and type(row.slot) == "number") or gameCompares() then return hideWorn() end
+  local tip = wornFrame()
+  tip:SetOwner(owner, "ANCHOR_NONE")
+  tip:ClearAllPoints()
+  if GameTooltip:GetPoint(1) == "TOPRIGHT" then
+    tip:SetPoint("TOPRIGHT", GameTooltip, "TOPLEFT", 0, 0)
+  else
+    tip:SetPoint("TOPLEFT", GameTooltip, "TOPRIGHT", 0, 0)
+  end
+  view.wornWords:SetText(GC.Util.ClientText(GC.L["You wear"]))
+  view.wornHead:SetWidth(view.wornWords:GetStringWidth() + 30)
+  tip:SetInventoryItem("player", row.slot)
 end
 
 -- A line of words for what `owner` is, wrapping, on the side of it the screen has room on; with a
@@ -386,11 +449,11 @@ end
 -- and Forever). GoldCap never asks for it itself: GameTooltip_ShowCompareItem reaches
 -- C_TooltipComparison.CompareItem, protected in both games (spec/disenchant_frame_spec.lua). The
 -- owner's UpdateTooltip, which GameTooltip runs while it is shown, draws it again, so Shift pressed
--- over a row compares it there and then.
+-- over a row compares it there and then. Until then, what is worn in the slot stands beside it
+-- (wornTip), and goes the moment the game compares.
 local function compareTip(owner, row)
-  if not (GameTooltip and row and row.offer and view.container) then return end
-  local link = row.offer.link or row.offer.itemString
-  if not link then return end
+  local link = row and row.offer and (row.offer.link or row.offer.itemString)
+  if not (GameTooltip and link and view.container) then return hideWorn() end
   Theme.ItemTooltipOutside(owner, view.container:GetParent())
   GameTooltip:SetHyperlink(link)
   local B = GC.Kit.Tokens.blizzard
@@ -404,6 +467,7 @@ local function compareTip(owner, row)
   GameTooltip:AddLine(GC.Util.ClientText(gain), B.profit[1], B.profit[2], B.profit[3], true)
   GameTooltip:AddLine(GC.Util.ClientText(V.WhyText(row)), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)
   GameTooltip:Show()
+  wornTip(owner, row)
 end
 
 local paint -- forward: the whole tab from the last result (below)
@@ -1042,7 +1106,10 @@ local function newSlot(parent)
     if row and row.data and row.data.kind ~= "skeleton" then
       compareTip(self, row.data)
       row.light:Show()
-    elseif cell.tip then
+      return
+    end
+    hideWorn()
+    if cell.tip then
       textTip(self, cell.tip, _G[cell.labelKey or ""] or nil)
     elseif self.tipLink and GameTooltip then
       Theme.ItemTooltipOutside(self, view.container:GetParent())

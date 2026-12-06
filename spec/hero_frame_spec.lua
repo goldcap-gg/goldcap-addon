@@ -15,7 +15,7 @@ local W = require("spec.support.wow_frames")
 describe("HERO tab", function()
   local GC, H, restore, saved, timers, delays, prefs, result, ov, road, builds, views, toggled, windowShown
   local selected, tipShown, tipOwner, tipText, chat, host, snapshots, boughtOn, asked, wornLinks
-  local tipLines, tipLink, compared, equipped
+  local tipLines, tipLink, compared, equipped, tipPoints, compareKey, alwaysCompare
   local KEYS = { "UIParent", "C_Item", "C_Timer", "GameTooltip", "HandleModifiedItemClick", "UnitClass", "UnitLevel",
     "GetMoney", "RAID_CLASS_COLORS", "GetClassAtlas", "C_Texture", "C_PaperDollInfo", "GetInventorySlotInfo",
     "GetCoinTextureString", "ChatFrame_OpenChat", "InCombatLockdown", "ITEM_MOD_STRENGTH_SHORT",
@@ -24,7 +24,7 @@ describe("HERO tab", function()
     "INVTYPE_CLOAK", "INVTYPE_HAND", "INVTYPE_FEET", "INVTYPE_WRIST", "INVTYPE_LEGS", "INVTYPE_NECK",
     "INVTYPE_SHOULDER", "INVTYPE_WAIST", "INVTYPE_RANGED", "INVTYPE_TRINKET",
     "ITEM_QUALITY_COLORS", "GetInventoryItemLink", "time", "RED_FONT_COLOR", "MenuUtil", "ForeverLevelingBiS_API",
-    "GameTooltip_ShowCompareItem" }
+    "GameTooltip_ShowCompareItem", "IsModifiedClick", "GetCVarBool" }
   local NOW = 1800000000
 
   local function plain(text) return helper.plain(text) end
@@ -163,7 +163,12 @@ describe("HERO tab", function()
     W.CLIENT_METRICS = true
     timers, delays, builds, views, toggled, windowShown, snapshots, boughtOn = {}, {}, 0, {}, false, true, 0, {}
     selected, tipShown, tipOwner, tipText, chat = nil, false, nil, nil, nil
-    tipLines, tipLink, compared, equipped = {}, nil, 0, {}
+    tipLines, tipLink, compared, equipped, tipPoints = {}, nil, 0, {}, {}
+    -- The game compares GameTooltip's item while the compare modifier is held or alwaysCompareItems
+    -- is on (TooltipUtil.ShouldDoItemComparison): neither, until a case says so.
+    compareKey, alwaysCompare = false, false
+    _G.IsModifiedClick = function(action) return action == "COMPAREITEMS" and compareKey end
+    _G.GetCVarBool = function(name) if name == "alwaysCompareItems" then return alwaysCompare end end
     wornLinks = { [5] = "|cff1eff00|Hitem:9005::::|h[Old Tunic]|h|r" }
     _G.C_Timer = { After = function(s, fn) delays[#delays + 1] = s; timers[#timers + 1] = fn end }
     _G.UnitClass = function() return "Rogue", "ROGUE", 4 end
@@ -193,7 +198,9 @@ describe("HERO tab", function()
       SetHyperlink = function(_, link) tipLink = link end,
       SetText = function(_, text) tipText = text end,
       AddLine = function(_, text) tipLines[#tipLines + 1] = plain(text) end,
-      ClearAllPoints = function() end, SetPoint = function() end,
+      ClearAllPoints = function() tipPoints = {} end,
+      SetPoint = function(_, ...) tipPoints[#tipPoints + 1] = { ... } end,
+      GetPoint = function(_, i) local p = tipPoints[i or 1]; if p then return unpack(p) end end,
       Show = function() tipShown = true end, Hide = function() tipShown = false end,
       IsShown = function() return tipShown end, GetOwner = function() return tipOwner end,
     }
@@ -657,6 +664,140 @@ describe("HERO tab", function()
       enter(rowOf("Webwing Cloak"))
       H.Render(result, NOW)
       assert.is_false(lit(slotOf(15)))
+    end)
+
+    -- What is worn in the slot, beside the piece: the client's own tooltip of the inventory slot, in
+    -- a tooltip of GoldCap's own that never compares.
+    local function worn() return H._view.wornTip end
+    local function wornShown() return worn() ~= nil and shown(worn()) end
+    local function wornItem() return worn() and W.state(worn()).item end
+
+    it("shows what is worn in a row's slot beside the piece on a plain hover, and hides it with the piece", function()
+      local made = {}
+      local create = _G.CreateFrame
+      _G.CreateFrame = function(kind, name, parent, template)
+        if kind == "GameTooltip" then made[#made + 1] = { name = name, template = template } end
+        return create(kind, name, parent, template)
+      end
+      H.Show()
+      local cloak = rowOf("Webwing Cloak")
+      enter(cloak)
+      assert.is_true(tipShown)
+      assert.is_true(wornShown())
+      assert.same({ "inventory", "player", 15 }, wornItem())
+      assert.equal(cloak, worn():GetOwner())
+      assert.equal("ANCHOR_NONE", W.state(worn()).anchor)
+      -- Beside GameTooltip, its top level with GameTooltip's, on screen.
+      assert.same({ { "TOPLEFT", _G.GameTooltip, "TOPRIGHT", 0, 0 } }, W.state(worn()).points)
+      assert.is_true(W.state(worn()).clamped)
+      -- Marked as what is worn.
+      assert.equal("You wear", textOf(H._view.wornWords))
+      assert.is_true(shown(H._view.wornHead))
+      -- Made once, from GameTooltipTemplate, carrying no comparison of its own.
+      assert.same({ { name = "GoldCapHeroWornTooltip", template = "GameTooltipTemplate" } }, made)
+      assert.is_nil(worn().supportsItemComparison)
+      assert.equal(0, compared)
+      -- GameTooltip keeps the piece and GoldCap's lines.
+      assert.equal("|cff1eff00|Hitem:101::::|h[Webwing Cloak]|h|r", tipLink)
+      assert.equal("GOLDCAP HERO", tipLines[2])
+      leave(cloak)
+      assert.is_false(tipShown)
+      assert.is_false(wornShown())
+      -- The bag row's piece is set beside what it would replace, as an offer's is.
+      enter(rowOf("Forest Leather Bracers"))
+      assert.is_true(wornShown())
+      assert.same({ "inventory", "player", 9 }, wornItem())
+      assert.equal(1, #made)
+    end)
+
+    it("shows what is worn from the strip's slot, none for an empty slot or a slot with no row", function()
+      H.Show()
+      local back = slotOf(15)
+      enter(back)
+      assert.is_true(wornShown())
+      assert.same({ "inventory", "player", 15 }, wornItem())
+      assert.equal(back, worn():GetOwner())
+      leave(back)
+      assert.is_false(wornShown())
+      -- A ring for an empty finger: nothing worn to show, from its row or its slot.
+      enter(rowOf("Demon Band"))
+      assert.is_true(tipShown)
+      assert.is_false(wornShown())
+      enter(slotOf(11))
+      assert.is_false(wornShown())
+      -- A slot with no row says why, or shows what it wears in GameTooltip alone; its refresh
+      -- (UpdateTooltip is its OnEnter) takes away what an earlier hover left.
+      enter(slotOf(15))
+      assert.is_true(wornShown())
+      enter(slotOf(1))
+      assert.equal("Nothing on the auction house beats what you wear at your level.", tipLines[1])
+      assert.is_false(wornShown())
+      wornLinks[1] = "|cff1eff00|Hitem:9001::::|h[Old Cap]|h|r"
+      ov.slots[1].reason = nil
+      H.Render(result, NOW)
+      enter(slotOf(15))
+      assert.is_true(wornShown())
+      slotOf(1):UpdateTooltip()
+      assert.equal("|cff1eff00|Hitem:9001::::|h[Old Cap]|h|r", tipLink)
+      assert.is_false(wornShown())
+    end)
+
+    it("leaves what is worn to the game while it compares: Shift held, or alwaysCompareItems on", function()
+      H.Show()
+      local cloak = rowOf("Webwing Cloak")
+      compareKey = true
+      enter(cloak)
+      assert.is_true(tipShown)
+      assert.is_false(wornShown())
+      leave(cloak)
+      compareKey, alwaysCompare = false, true
+      enter(cloak)
+      assert.is_true(tipShown)
+      assert.is_false(wornShown())
+      leave(cloak)
+      assert.equal(0, compared)
+    end)
+
+    it("hands what is worn to the game when Shift goes down mid-hover, and takes it back when it comes up", function()
+      H.Show()
+      local cloak = rowOf("Webwing Cloak")
+      enter(cloak)
+      assert.is_true(wornShown())
+      compareKey = true
+      cloak:UpdateTooltip()                                         -- GameTooltip's own refresh while it is up
+      assert.is_true(tipShown)
+      assert.is_false(wornShown())
+      compareKey = false
+      cloak:UpdateTooltip()
+      assert.is_true(wornShown())
+      -- From the strip the same way.
+      leave(cloak)
+      local back = slotOf(15)
+      enter(back)
+      compareKey = true
+      back:UpdateTooltip()
+      assert.is_false(wornShown())
+    end)
+
+    it("stands on the side of the piece away from the window", function()
+      _G.UIParent = { GetRight = function() return 1600 end, GetEffectiveScale = function() return 1 end }
+      function host:GetTop() return 800 end
+      function host:GetEffectiveScale() return 1 end
+      local right = 1500
+      function host:GetRight() return right end
+      H.Show()
+      local cloak = rowOf("Webwing Cloak")
+      function cloak:GetTop() return 600 end
+      -- No room right of the window: GameTooltip on its left, what is worn further left.
+      enter(cloak)
+      assert.same({ "TOPRIGHT", host, "TOPLEFT", -8, -200 }, tipPoints[1])
+      assert.same({ { "TOPRIGHT", _G.GameTooltip, "TOPLEFT", 0, 0 } }, W.state(worn()).points)
+      leave(cloak)
+      -- Room on the right: both there.
+      right = 900
+      enter(cloak)
+      assert.same({ "TOPLEFT", host, "TOPRIGHT", 8, -200 }, tipPoints[1])
+      assert.same({ { "TOPLEFT", _G.GameTooltip, "TOPRIGHT", 0, 0 } }, W.state(worn()).points)
     end)
   end)
 

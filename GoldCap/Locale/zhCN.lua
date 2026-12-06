@@ -2326,4 +2326,6 @@ GC.Locales.zhCN = {
   ["%d points"] = "%d 点",
   ["1 point"] = "1 点",
   ["Weights from"] = "权重来源",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "当前装备",
 }
