@@ -6,15 +6,49 @@ local function read(path)
   return lines
 end
 
+-- The TOC as a release ships it: the packager removes a #@debug@ block whole, so the files in one
+-- (a dev build's, GoldCap/Dev) are no file of the TOC here.
 local function split(lines)
-  local directives, files = {}, {}
+  local directives, files, debug = {}, {}, false
   for _, l in ipairs(lines) do
     local key, value = l:match("^##%s*([^:]+):%s*(.*)$")
-    if key then directives[key] = value
-    elseif l:match("%S") and not l:match("^#") then files[#files + 1] = l end
+    if l:match("^#@debug@") then debug = true
+    elseif l:match("^#@end%-debug@") then debug = false
+    elseif key then directives[key] = value
+    elseif l:match("%S") and not l:match("^#") and not debug then files[#files + 1] = l end
   end
   return directives, files
 end
+
+-- A dev build's files (GoldCap/Dev: probes, the HERO profiler) load from a raw checkout alone: each
+-- TOC line naming one sits in a #@debug@ block, which the packager removes from a release, and the
+-- packager leaves the folder out of the zip.
+describe("the dev build's files", function()
+  for _, toc in ipairs({ "GoldCap/GoldCap.toc", "GoldCap/GoldCap_Camelot.toc" }) do
+    it("sit only inside a #@debug@ block, in " .. toc, function()
+      local debug, opened = false, 0
+      for _, l in ipairs(read(toc)) do
+        if l:match("^#@debug@") then
+          assert.is_false(debug, "a block inside a block")
+          debug, opened = true, opened + 1
+        elseif l:match("^#@end%-debug@") then
+          assert.is_true(debug, "an end without a start")
+          debug = false
+        elseif l:match("^Dev/") then
+          assert.is_true(debug, l)
+        end
+      end
+      assert.is_false(debug, "a block left open")
+    end)
+  end
+
+  it("are left out of the package", function()
+    local f = assert(io.open(".pkgmeta", "r"))
+    local meta = f:read("*a")
+    f:close()
+    assert.is_truthy(meta:find("\n%s*%-%s*GoldCap/Dev\n"))
+  end)
+end)
 
 describe("GoldCap_Camelot.toc (WoW: Forever)", function()
   it("loads the followed groups' rules, their unsold rounds and the returns log, but not cancel runs or the mail tools", function()

@@ -22,6 +22,12 @@ local _, GC = ...
 -- the client's is Task 9's realDriver.
 GC.ForeverUpgrades = GC.ForeverUpgrades or {}
 
+-- The HERO profiler's hooks. A dev build's GoldCap/Dev/HeroProf.lua fills this very table in place
+-- and turns `on`; in a release `on` stays false, and each hook site costs one field read. Phases
+-- nest (Push, Pop), each counted once: a tooltip read inside a score is the tooltip's time.
+GC.HeroProf = GC.HeroProf or { on = false }
+local Prof = GC.HeroProf
+
 local C = {
   LEVEL_AHEAD = 2,         -- "for later": a required level up to this many above the character's
   MIN_GAIN_SHARE = 0.05,   -- an upgrade beats the worn piece by at least 5% of its score
@@ -1108,13 +1114,18 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
   -- ranked it; nil without a model or a stat the model counts.
   local byGroup, waiting = {}, {}
   local function consider(group, itemID, equipLoc, lot, str, link, stats, minLevel, speed)
+    if Prof.on then Prof.Push("score") end
     local b = base(group, equipLoc)
     if not b then
       waiting[group] = true
+      if Prof.on then Prof.Pop() end
       return
     end
     local score, parts, raw = over(stats, group, equipLoc, speed, b, str, itemID)
-    if score == nil then return end
+    if score == nil then
+      if Prof.on then Prof.Pop() end
+      return
+    end
     local gain = beats(score, b, raw)
     if gain then
       byGroup[group] = byGroup[group] or {}
@@ -1124,10 +1135,15 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
         inSet = false, version = lot.bonus, twoHand = equipLoc == "INVTYPE_2HWEAPON",
         dps = dpsOver(stats, group, equipLoc, speed, b) })
     end
+    if Prof.on then Prof.Pop() end
   end
 
   -- Main-hand lots wait until the build knows which speeds to read (below), when speeds count.
   local mainLots = {}
+  if Prof.on then
+    Prof.Count("build")
+    Prof.Push("walk")
+  end
   for itemID, encoded in pairs(gear.items) do
     local equipLoc, classID, subclassID = driver.instant(itemID)
     local first = GROUP_OF[equipLoc]
@@ -1135,7 +1151,9 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
     if first and not wanted(first, equipLoc, classID, subclassID) then first = nil end
     if second and not wanted(second, equipLoc, classID, subclassID) then second = nil end
     if first or second then
-      for _, lot in ipairs(GC.ForeverGear.Decode(encoded)) do
+      local lots = GC.ForeverGear.Decode(encoded)
+      if Prof.on then Prof.Count("lots", #lots) end
+      for _, lot in ipairs(lots) do
         local str = GC.ForeverGear.ItemString(itemID, lot)
         local minLevel, link = driver.info(str)
         if minLevel == nil then
@@ -1160,11 +1178,13 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
       end
     end
   end
+  if Prof.on then Prof.Pop() end
 
   -- The main hand's speeds, strongest item first: each item's strongest version, weighed at the
   -- worn main hand's speed against what it replaces, ties on the itemID, so the picks that matter
   -- settle in the first builds. A piece with no DPS has no use for its speed. Then every main-hand
   -- lot, with the speed now known or none.
+  if Prof.on then Prof.Push("score") end
   if #mainLots > 0 then
     local gainOf, order = {}, {}
     for _, e in ipairs(mainLots) do
@@ -1184,6 +1204,10 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
     for _, e in ipairs(mainLots) do
       consider("MAINHAND", e[1], e[2], e[3], e[4], e[5], e[6], e[7], speedOfItem(e[1]))
     end
+  end
+  if Prof.on then
+    Prof.Pop()
+    Prof.Push("select")
   end
 
   -- Every order here ends on the item string, so two builds over the same answers show the same
@@ -1260,7 +1284,9 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
         options[g.key] = list
       end
     end
+    if Prof.on then Prof.Push("set") end
     out.set = GC.ForeverUpgrades.BestSet(options, budget)
+    if Prof.on then Prof.Pop() end
     for key, c in pairs(out.set.picks) do
       c.inSet = true
       setPick[key] = c
@@ -1334,6 +1360,7 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
         worn = wornLink(g.key), invSlot = SLOT_OF[g.key] }
     end
   end
+  if Prof.on then Prof.Pop() end
 
   local asked = 0
   for itemID in pairs(loading) do
@@ -1343,6 +1370,7 @@ function GC.ForeverUpgrades.Build(gear, driver, weights, skipUsable, opts)
       driver.requestLoad(itemID)
     end
   end
+  if Prof.on then Prof.Count("request", asked) end
   -- M1 (final review): the exact ids this build is still waiting on, so a caller (the upgrades
   -- window) can tell a GET_ITEM_INFO_RECEIVED it was not waiting for from one that might resolve
   -- something, instead of rebuilding on every arrival regardless.
@@ -1545,6 +1573,7 @@ local function realDriver(getStats)
       return ok and type(link) == "string" and link or nil
     end,
     instant = function(itemID)
+      if Prof.on then Prof.Count("instant") end
       local ok, _, _, _, equipLoc, _, classID, subclassID = pcall(item.GetItemInfoInstant, itemID)
       if ok then return equipLoc, classID, subclassID end
       return nil
@@ -1553,7 +1582,12 @@ local function realDriver(getStats)
       local key = keptKey(itemString)
       local kept = keptInfo[key]
       if kept then return kept[1], kept[2] end
+      if Prof.on then
+        Prof.Count("infoMiss")
+        Prof.Push("client")
+      end
       local ok, name, link, _, _, minLevel = pcall(item.GetItemInfo, itemString)
+      if Prof.on then Prof.Pop() end
       if not (ok and name) then return nil end
       kept = { tonumber(minLevel) or 0, link }
       keptInfo[key] = kept
@@ -1563,7 +1597,15 @@ local function realDriver(getStats)
       local key = keptKey(s)
       local kept = keptStats[key]
       if kept then return kept end
+      if Prof.on then
+        Prof.Count("statsMiss")
+        Prof.Push("client")
+      end
       local ok, t = pcall(getStats, s)
+      if Prof.on then
+        Prof.Pop()
+        if ok and type(t) == "table" and next(t) == nil then Prof.Count("statsEmpty") end
+      end
       if not (ok and type(t) == "table") then return nil end
       keptStats[key] = t
       return t
@@ -1572,7 +1614,15 @@ local function realDriver(getStats)
       local key = keptKey(s) .. "@" .. playerLevel()
       local kept = keptUsable[key]
       if kept ~= nil then return kept end
+      if Prof.on then
+        Prof.Count("usableRead")
+        Prof.Push("tooltip")
+      end
       local u = GC.ForeverUpgrades.TooltipUsable(s)
+      if Prof.on then
+        Prof.Pop()
+        if u == nil then Prof.Count("usableUnsure") end
+      end
       if u ~= nil then keptUsable[key] = u end
       return u
     end,
@@ -1584,7 +1634,12 @@ local function realDriver(getStats)
       if not itemID then return nil end
       local kept = keptSpeed[itemID]
       if kept or not read then return kept end
+      if Prof.on then
+        Prof.Count("speedRead")
+        Prof.Push("tooltip")
+      end
       local v, loaded = GC.ForeverUpgrades.TooltipSpeed(("item:%d"):format(itemID))
+      if Prof.on then Prof.Pop() end
       if not v and loaded then v = C.REF_SPEED end
       if v then keptSpeed[itemID] = v end
       return v
@@ -1662,13 +1717,27 @@ local function realDriver(getStats)
     score = function(s, offHand)
       local api = _G.ForeverLevelingBiS_API
       if type(api) ~= "table" or type(api.ScoreItem) ~= "function" then return nil end
-      if api ~= flbApi then keptFlb, flbApi = {}, api end
+      if api ~= flbApi then
+        if Prof.on and flbApi then Prof.FlbChanged(next(keptFlb) ~= nil) end
+        keptFlb, flbApi = {}, api
+      end
       local key = ("%s|%s|%d"):format(tostring(keptKey(s)), offHand == true and "off" or "main", playerLevel())
       local kept = keptFlb[key]
-      if kept then return kept end
+      if kept then
+        if Prof.on then Prof.Count("flbCached") end
+        return kept
+      end
       local minLevel, link = d.info(s)
       if minLevel == nil or type(link) ~= "string" then return nil, true end
+      if Prof.on then
+        Prof.Count("flbCall")
+        Prof.Push("flbis")
+      end
       local ok, v, wait = pcall(api.ScoreItem, link, offHand == true)
+      if Prof.on then
+        Prof.Pop()
+        if ok and wait == true then Prof.Count("flbWait") end
+      end
       if not ok then return nil end
       if wait ~= true and type(v) == "number" and v == v and math.abs(v) ~= math.huge then keptFlb[key] = v end
       return v, wait == true
@@ -1686,6 +1755,7 @@ local function hookFlb()
   local api = _G.ForeverLevelingBiS_API
   if type(api) ~= "table" or type(api.OnChanged) ~= "function" then return end
   flbHooked = pcall(api.OnChanged, function()
+    if Prof.on then Prof.FlbChanged(next(keptFlb) ~= nil) end
     keptFlb = {}
     local hero, scan = GC.Hero, GC.ForeverScan
     if not (hero and hero.OnFlbChanged and scan and scan.Prefs) then return end
@@ -1713,6 +1783,7 @@ end
 -- again by GoldCap's. r.flbSpec: its spec while it can weigh, whichever source is in force.
 function GC.ForeverUpgrades.Current(skipUsable)
   if not enabled() then return nil end
+  if Prof.on then Prof.BuildStart() end
   hookFlb()
   local U = GC.ForeverUpgrades
   local gear, fold = GC.ForeverScan.Gear()
@@ -1745,7 +1816,14 @@ function GC.ForeverUpgrades.Current(skipUsable)
     end
   end
   r.source, r.flbSpec = source, spec
+  if Prof.on then Prof.BuildEnd(r) end
   return r
+end
+
+-- The session's kept client answers, for the dev build's profiler alone (GoldCap/Dev/HeroProf.lua
+-- counts them): info, stats, usable, speed and Forever Leveling BiS's scores.
+function GC.ForeverUpgrades._Kept()
+  return keptInfo, keptStats, keptUsable, keptSpeed, keptFlb
 end
 
 -- A loss on the game's tooltip, in the client's own red (its "Requires Level" line's): the line
@@ -2089,5 +2167,5 @@ function GC.ForeverUpgrades.SlashWeights(rest)
   else
     GC.Print(GC.L["Stat weights: %s"]:format(GC.ForeverUpgrades.WeightsText(weights)))
   end
-  if GC.Hero and GC.Hero.RefreshIfShown then GC.Hero.RefreshIfShown(true) end
+  if GC.Hero and GC.Hero.RefreshIfShown then GC.Hero.RefreshIfShown(true, "weights") end
 end

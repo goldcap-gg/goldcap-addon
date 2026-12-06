@@ -917,6 +917,8 @@ function GC.ForeverScan._QueueUpgradesUpdate()
   timer.After(0, function()
     local UI = GC.Hero
     local shown = UI ~= nil and UI.IsShown ~= nil and UI.IsShown() == true
+    local prof = GC.HeroProf
+    if prof and prof.on then prof.Reason(shown and "scan" or "scanHidden") end
     local r = U.Current(not shown)
     U.PrintCount(r, GC.ForeverScan._said)
     if shown and UI.Render then UI.Render(r, time()) end

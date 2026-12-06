@@ -81,6 +81,14 @@ Hero._repaint = repaint
 
 local Theme, KP
 
+-- The HERO profiler's hooks (Core/ForeverUpgrades.lua, a dev build's GoldCap/Dev/HeroProf.lua): why
+-- each build ran, and what the paint and the bag walk cost. Off in a release: one field read.
+GC.HeroProf = GC.HeroProf or { on = false }
+local Prof = GC.HeroProf
+local function note(why)
+  if Prof.on then Prof.Reason(why) end
+end
+
 -- Real WoW icons for what the panels count: items and spells both clients have.
 local ICON = {
   carry = "Interface\\Icons\\INV_Misc_Coin_01", bags = "Interface\\Icons\\INV_Misc_Bag_08",
@@ -304,7 +312,9 @@ end
 -- The gold toward a mount (GC.ForeverRoad.Snapshot), read as the tab is built from a new result or
 -- the riding cost changes, not on every paint: it walks the bags.
 local function readRoad()
+  if Prof.on then Prof.Push("bags") end
   state.road = GC.ForeverRoad and GC.ForeverRoad.Snapshot and GC.ForeverRoad.Snapshot() or nil
+  if Prof.on then Prof.Pop() end
 end
 
 local function current()
@@ -1277,7 +1287,7 @@ local function chooseShare(pct)
   local p = prefs()
   if not p then return end
   p.heroShare = pct ~= 100 and pct or nil
-  Hero.RefreshIfShown(true)
+  Hero.RefreshIfShown(true, "share")
 end
 
 local function shareMenu(owner)
@@ -1629,7 +1639,7 @@ local function rebuildSoon()
   state.typeDue = true
   timer.After(HD.TYPE_S, function()
     state.typeDue = nil
-    Hero.RefreshIfShown(true)
+    Hero.RefreshIfShown(true, "weights")
   end)
 end
 
@@ -1709,7 +1719,7 @@ local function setStyle(style)
   local p = prefs()
   if not p then return end
   p.heroStyle = style
-  Hero.RefreshIfShown(true)
+  Hero.RefreshIfShown(true, "style")
 end
 
 -- Where the weights come from, while Forever Leveling BiS is there (GC.ForeverUpgrades.WeightSource,
@@ -1719,7 +1729,7 @@ local function chooseSource(source)
   local p = prefs()
   if not p then return end
   GC.ForeverUpgrades.SetWeightSource(p, source)
-  Hero.RefreshIfShown(true)
+  Hero.RefreshIfShown(true, "source")
 end
 
 local function sourceMenu(owner)
@@ -1772,7 +1782,7 @@ local function newWeights()
       well.box:ClearFocus()
       well:SetBad(false)
     end
-    Hero.RefreshIfShown(true)
+    Hero.RefreshIfShown(true, "weights")
   end)
   return p
 end
@@ -2287,6 +2297,7 @@ end
 
 paint = function()
   if not (view.container and view.doll) then return end
+  if Prof.on then Prof.Push("paint") end
   local r = state.r or { slots = {}, loading = 0 }
   local width, height = currentWidth(), currentHeight()
   readWorn()
@@ -2318,6 +2329,7 @@ paint = function()
   if type(owner) == "table" and owner.isHeroPiece then
     if owner.tipLink and owner:IsVisible() then pieceTip(owner) else GameTooltip:Hide() end
   end
+  if Prof.on then Prof.Pop() end
 end
 
 local function build()
@@ -2379,7 +2391,7 @@ local function chaseSpeed(r)
   repaint.speedLast, repaint.speedDue = n, true
   timer.After(HD.SPEED_S, function()
     repaint.speedDue = false
-    Hero.RefreshIfShown(true)
+    Hero.RefreshIfShown(true, "speed")
   end)
 end
 
@@ -2410,7 +2422,7 @@ local function selfRefresh(r)
     repaint.selfDue = false
     if not shown() then return end
     repaint.selfCount, repaint.selfFrom = repaint.selfCount + 1, loading
-    Hero.RefreshIfShown(true)
+    Hero.RefreshIfShown(true, "self")
   end)
 end
 
@@ -2468,6 +2480,8 @@ function Hero.Show()
   -- guide comes up until the player has read it.
   state.selByHand, view.dressed = nil, nil
   state.guide = not (prefs() or {}).heroGuide
+  if Prof.on then Prof.Open() end
+  note("show")
   local r = current()
   hold(r)
   view.restamp = true -- see put(): every string is drawn again after the hide
@@ -2476,14 +2490,17 @@ function Hero.Show()
 end
 
 function Hero.Hide()
+  if Prof.on and shown() then Prof.Close() end
   repaint.gen, repaint.selfDue = repaint.gen + 1, false
   if view.container then view.container:Hide() end
 end
 
 -- notLoad: a repaint for another reason (the gold carried, a worn piece, a weight), which says
 -- nothing about whether the items still loading answer, so it leaves the storm cap's count alone.
-function Hero.RefreshIfShown(notLoad)
+-- why: what asked, for the dev build's profiler.
+function Hero.RefreshIfShown(notLoad, why)
   if not shown() then return end
+  note(why or (notLoad and "change" or "iteminfo"))
   local r = current()
   local loading = r.loading or 0
   -- A repaint that did not shrink the loading count is one item (or more) that still has not
@@ -2501,39 +2518,41 @@ end
 
 -- One repaint half a second after the first answer, not one per answer; nothing at all while the
 -- tab is not on screen.
-local function repaintSoon(notLoad)
+local function repaintSoon(notLoad, why)
   local timer = _G.C_Timer
   if type(timer) ~= "table" or type(timer.After) ~= "function" then return end
   repaint.pending = true
   timer.After(HD.REPAINT_S, function()
     repaint.pending = false
-    Hero.RefreshIfShown(notLoad)
+    Hero.RefreshIfShown(notLoad, why)
   end)
 end
 
 -- GET_ITEM_INFO_RECEIVED: an item the last build counted as loading may have arrived. An answer for
 -- an item the last build was not waiting on repaints nothing, and a storm that has stopped shrinking
 -- the loading count gives up until the tab is opened again.
-function Hero.OnItemInfo(itemID)
+function Hero.OnItemInfo(itemID, why)
+  if Prof.on then Prof.Trigger(why or "iteminfo") end
   if repaint.pending or not shown() then return end
   if repaint.ids and itemID ~= nil and not repaint.ids[itemID] then return end
   if repaint.stale >= HD.STALE_LIMIT then return end
-  repaintSoon()
+  repaintSoon(nil, why or "iteminfo")
 end
 
 -- PLAYER_MONEY and PLAYER_EQUIPMENT_CHANGED: the gold carried or a worn piece moved, and the slots
 -- are weighed against both. The same single repaint half a second on, only while the tab is up.
-function Hero.OnChange()
+function Hero.OnChange(why)
+  if Prof.on then Prof.Trigger(why or "change") end
   if repaint.pending or not shown() then return end
-  repaintSoon(true)
+  repaintSoon(true, why or "change")
 end
 
 -- Forever Leveling BiS's OnChanged (Core/ForeverUpgrades.lua): it fires as item data loads too, so
 -- while the last build still waits for items it repaints as an arrival does, under the storm cap;
 -- otherwise as a change of gold or gear does.
 function Hero.OnFlbChanged()
-  if (tonumber(state.r and state.r.loading) or 0) > 0 then return Hero.OnItemInfo() end
-  Hero.OnChange()
+  if (tonumber(state.r and state.r.loading) or 0) > 0 then return Hero.OnItemInfo(nil, "flb") end
+  Hero.OnChange("flb")
 end
 
 --- /gc upgrades: the GoldCap window, shown if it is hidden, on HERO. Away from the auction house too.
