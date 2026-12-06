@@ -2,7 +2,15 @@
 
 ## 0.49.0 (unreleased)
 
-- WoW: Forever: HERO opens and updates much faster.
+- WoW: Forever: HERO opens and updates much faster, and a buff wearing off no longer sends it
+  weighing every slot again.
+- WoW: Forever: HERO now ranks gear for your character's spec, read from its talents. Casters,
+  healers, tanks and cat druids get stat weights worked out from their own character, as melee
+  classes already did, and hunters now count ranged attack power.
+- WoW: Forever: your stat weights are kept per character and per spec. Your old weights become the
+  starting weights of each character. `/gc weights spec` and `/gc weights role` show or change
+  what HERO weighs for (a druid's Feral spec can weigh as a tank), and `/gc weights save`, `use`
+  and `sets` keep named sets.
 
 ## 0.48.0 (2026-12-06)
 
