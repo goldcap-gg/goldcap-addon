@@ -49,7 +49,8 @@ local HD = {
   WORN_ICON = 22, NEW_ICON = 28, ARROW = 11, PIECE_GAP = 7, STAR_W = 16, STAR_H = 14, STAR_GAP = 4,
   -- An open slot's group: an option's least height, the foot's, the radio and its dot, the gold edge,
   -- how far the rest of the list fades, and a tag's padding (Best set, Your pick).
-  OPTION_MIN = 38, DONE_H = 34, RADIO = 14, RADIO_RING = 1.5, RADIO_DOT = 6, EDGE_W = 3, FADE = 0.4, TAG_PAD = 7,
+  OPTION_MIN = 38, DONE_H = 34, RADIO = 14, RADIO_RING = 1.5, RADIO_DOT = 6, EDGE_W = 3, RING_W = 1, FADE = 0.4,
+  TAG_PAD = 7,
   EQUIP_H = 24, STALE_ICON = 22,
   -- The panels over the tab's right side.
   PANEL_W = 340, PANEL_W_NARROW = 318, PANEL_PAD = 12, PANEL_HEAD_H = 58, PANEL_FOOT_H = 48, PANEL_GUTTER = 22,
@@ -285,10 +286,6 @@ local function nameOf(link, itemID)
   return (name and name ~= "") and name or GC.L["Unknown item"]
 end
 
-local function qualityOf(itemID)
-  local q = Theme.QualityColor(itemID)
-  return q and { q.r, q.g, q.b } or Theme.color.fg
-end
 
 -- Whether the client has `itemID`'s data (its quality with it): a piece's name and icon edge take
 -- their colour from it. One it has not (never seen, or dropped from its cache since the engine read
@@ -321,6 +318,25 @@ local function loaded(itemID)
     pcall(item.RequestLoadItemDataByID, itemID)
   end
   return false
+end
+
+-- A piece's colour by its quality, from the first that knows it: the quality HERO already holds
+-- (its link's, GC.HeroView's `quality`), the session's memo (Theme.KnownQuality), the client's
+-- cache (Theme.QualityColor asks it); and whether one did. Only when none does is the item asked
+-- for (loaded) and its row painted again when it comes. What a link says goes into the memo, so
+-- the icon's edge (KP.PaintIcon) and every later paint read it while the client has dropped the
+-- item (owner's probe, 2026-12-06: three of four pieces HERO had just drawn were out of the cache).
+local function pieceColour(itemID, q)
+  if itemID and q then Theme.KnowQuality(itemID, q) end
+  q = q or Theme.KnownQuality(itemID)
+  if q == nil then
+    local c = Theme.QualityColor(itemID)
+    if c then return { c.r, c.g, c.b }, true end
+    q = Theme.KnownQuality(itemID)
+    if q == nil then return Theme.color.fg, loaded(itemID) end
+  end
+  local c = q >= 2 and Theme.QualityColor(q, true) or nil
+  return c and { c.r, c.g, c.b } or Theme.color.fg, true
 end
 
 -- The paper doll's empty-slot art for a slot, by its name ("HeadSlot"), or nil.
@@ -616,10 +632,11 @@ local function paintCard(c, row)
   local inner = W - 2 * P
 
   -- The piece: its icon, its name (two lines, a smaller face before a third), where and what.
+  local nameColour, known = pieceColour(id, row.quality)
   KP.PaintIcon(c.icon, id, itemIcon(id))
   place(c.icon.edge, "icon", P, P, HD.CARD_ICON, HD.CARD_ICON)
   local name = nameOf(link, id)
-  if not loaded(id) then waits[id] = true end
+  if not known or (name == GC.L["Unknown item"] and not loaded(id)) then waits[id] = true end
   local nx = P + HD.CARD_ICON + HD.CARD_GAP
   local nw = W - nx - P
   local nameFs, other = c.name, c.nameSmall
@@ -633,7 +650,7 @@ local function paintCard(c, row)
     nh = wrapTo(c.nameSmall, nw)
   end
   other:Hide()
-  setColor(nameFs, qualityOf(id))
+  setColor(nameFs, nameColour)
   place(nameFs, "name", nx, P, nw, nh)
   local item = _G.C_Item
   local okI, _, _, subType, equipLoc, _, classID = pcall(item and item.GetItemInfoInstant or error, link)
@@ -713,12 +730,15 @@ local function paintCard(c, row)
   local wornID = itemIdOf(row.worn)
   local textX = P
   if row.worn then
+    local _, wornKnown = pieceColour(wornID, row.wornQuality)
     KP.PaintIcon(c.worn, wornID, itemIcon(wornID))
     KP.DimIcon(c.worn, 0.8)
     place(c.worn.edge, "wornIcon", P, y, HD.CARD_SMALL, HD.CARD_SMALL)
     textX = P + HD.CARD_SMALL + HD.CARD_GAP
     local wornName = nameOf(row.worn, wornID)
-    if wornID and not loaded(wornID) then waits[wornID] = true end
+    if wornID and (not wornKnown or (wornName == GC.L["Unknown item"] and not loaded(wornID))) then
+      waits[wornID] = true
+    end
     put(c.replaces, GC.L["Replaces %s"]:format(wornName))
   else
     KP.HideIcon(c.worn)
@@ -1839,8 +1859,8 @@ end
 
 local function paintRadio(b, on)
   b.ticked = on and true or false
-  local c = on and Theme.color.green or Theme.color.fgDim
-  b.ring:SetColorTexture(c[1], c[2], c[3], on and 1 or 0.8)
+  local c = on and Theme.color.green or GC.Kit.Tokens.color.text4
+  b.ring:SetColorTexture(c[1], c[2], c[3], 1)
   b.dot:SetShown(on == true)
 end
 
@@ -1894,6 +1914,12 @@ local function newRow(parent)
   Theme.SetIcon(row.caret, "caretUp", Theme.color.goldHi)
   row.wear = Theme.Label(row, 10)
   setColor(row.wear, Theme.color.fgDim)
+  -- The slot's word in the heading face, gold, as the plate's own label reads (the board's head).
+  row.headWord = Theme.Heading(row, 12)
+  setColor(row.headWord, Theme.color.goldHi)
+  row.headWord:SetJustifyH("LEFT")
+  row.headWash = Theme.Solid(row, "BACKGROUND", GC.Kit.Tokens.ink(0.035))
+  row.headWash:SetAllPoints()
   -- Tags after the name: GoldCap's pick in a group, the player's own piece on a shut row.
   row.best = Theme.Chip(row)
   row.yours = Theme.Chip(row)
@@ -1929,7 +1955,8 @@ local function newRow(parent)
     textTip(self, GC.L["GoldCap's pick: part of the strongest mix your gold pays for"])
   end)
   row.star:SetScript("OnLeave", hideTip)
-  row.name = Theme.Label(row, 13)
+  -- A piece's name stronger than its line (the board's Fira Sans 600): Theme.Semibold.
+  row.name = Theme.Semibold(row, 13)
   row.diffs = Theme.Label(row, 11)
   setColor(row.diffs, Theme.color.fgDim)
   row.gain = Theme.Num(row, 13, true)
@@ -2015,7 +2042,8 @@ end
 local function wornText(link)
   local parts = {}
   for _, part in ipairs(GC.ForeverUpgrades.DiffParts(itemStats(link))) do
-    parts[#parts + 1] = ("%s %s"):format(statNumber(part.value), part.name or "")
+    local plain = part.token == "ARMOR" or part.token == "DPS"
+    parts[#parts + 1] = ("%s%s %s"):format(plain and "" or "+", statNumber(part.value), part.name or "")
   end
   return table.concat(parts, ", ")
 end
@@ -2035,8 +2063,9 @@ local function paintRow(row, data)
   row.bagWash:SetShown(kind == "bag" or (kind == "option" and data.ticked == true))
   row.light:Hide()
   row.tipLink = nil
-  for _, part in ipairs({ row.box, row.radio, row.bag, row.caret, row.wear, row.star, row.arrow, row.name, row.diffs,
-    row.gain, row.price, row.over, row.equip, row.best, row.yours, row.hint, row.done, row.opener }) do
+  row.headWash:SetShown(kind == "head")
+  for _, part in ipairs({ row.box, row.radio, row.bag, row.caret, row.wear, row.headWord, row.star, row.arrow, row.name,
+    row.diffs, row.gain, row.price, row.over, row.equip, row.best, row.yours, row.hint, row.done, row.opener }) do
     part:Hide()
   end
   KP.HideIcon(row.worn)
@@ -2051,18 +2080,28 @@ local function paintRow(row, data)
     return
   end
   if kind == "head" then
-    -- The slot, not a piece: its word, what is worn there and what that gives.
-    put(row.slot, GC.Util.Upper(_G[labelKey or ""] or labelKey or ""))
-    setColor(row.slot, Theme.color.goldHi)
+    -- The slot, not a piece: its word, what is worn there and what that gives. The word is the
+    -- client's own: on a Korean or Chinese client in a Latin language only the label face draws it
+    -- (Theme.FONT_LABEL nil, Kit/Fonts.lua), so there it stays in the label's.
+    local word = GC.Util.Upper(_G[labelKey or ""] or labelKey or "")
+    if Theme.FONT_LABEL == nil and not Theme.ClientFonts() then
+      put(row.slot, word)
+      setColor(row.slot, Theme.color.goldHi)
+    else
+      put(row.slot, "")
+      put(row.headWord, word)
+    end
     put(row.wear, GC.L["You wear"])
     row.caret:Show()
     local wornID = itemIdOf(data.worn)
     row.tipLink = data.worn
     if wornID then
-      if not loaded(wornID) then view.rowWaits[wornID] = true end
+      -- Its quality only edges the icon: the name is in the head's own neutral colour.
+      local _, known = pieceColour(wornID, data.wornQuality)
+      if not known then view.rowWaits[wornID] = true end
       KP.PaintIcon(row.new, wornID, itemIcon(wornID))
       put(row.name, nameOf(data.worn, wornID))
-      setColor(row.name, qualityOf(wornID))
+      setColor(row.name, Theme.color.fgMuted)
       local words = wornText(data.worn)
       if words ~= "" then put(row.diffs, words) end
     else
@@ -2089,8 +2128,11 @@ local function paintRow(row, data)
     row.box:Show()
   end
   local wornID = itemIdOf(data.worn)
-  for _, id in ipairs({ o.itemID, not option and wornID or nil }) do
-    if not loaded(id) then view.rowWaits[id] = true end
+  local colour, known = pieceColour(o.itemID, data.quality)
+  if not known then view.rowWaits[o.itemID] = true end
+  if wornID and not option then
+    local _, wornKnown = pieceColour(wornID, data.wornQuality)
+    if not wornKnown then view.rowWaits[wornID] = true end
   end
   -- An option stands under its group's head, which says what is worn and the slot once.
   if option then
@@ -2108,14 +2150,14 @@ local function paintRow(row, data)
   KP.PaintIcon(row.new, o.itemID, itemIcon(o.itemID))
   row.star:SetShown(data.star == true)
   put(row.name, nameOf(o.link, o.itemID))
-  setColor(row.name, qualityOf(o.itemID))
+  setColor(row.name, colour)
   local diffs = diffText(o.diffs)
   if kind == "bag" then
     diffs = GC.Util.Colored(Theme.color.goldHi, GC.L["In your bags:"]) .. (diffs ~= "" and " " .. diffs or "")
   end
   if diffs ~= "" then put(row.diffs, diffs) end
   put(row.gain, GC.HeroView.FigureText(data.figure))
-  setColor(row.gain, (kind == "bag" or data.ticked or data.star) and Theme.color.green or Theme.color.fgMuted)
+  setColor(row.gain, (kind == "bag" or option or data.ticked or data.star) and Theme.color.green or Theme.color.fgMuted)
   if kind == "bag" then
     label(row.equip, GC.L["Equip"], 0)
     row.equip:Show()
@@ -2157,6 +2199,8 @@ local function layoutRow(row, cols)
   end
   if kind == "head" then
     -- The slot's word over "You wear"; what is worn across the rest of the row.
+    local word = row.headWord:IsShown() and row.headWord or row.slot
+    slotH = wrapTo(word, cols.slotW)
     local wearH = wrapTo(row.wear, cols.slotW)
     local slotColH = slotH + 2 + wearH
     local textX = cols.mainX + HD.NEW_ICON + HD.PIECE_GAP
@@ -2168,7 +2212,7 @@ local function layoutRow(row, cols)
     local mid = math.floor(h / 2)
     local cs = HD.ARROW + 3
     at(row.caret, row, cols.checkX + math.floor((HD.CHECK - cs) / 2), mid - math.floor(cs / 2))
-    at(row.slot, row, cols.slotX, mid - math.floor(slotColH / 2))
+    at(word, row, cols.slotX, mid - math.floor(slotColH / 2))
     at(row.wear, row, cols.slotX, mid - math.floor(slotColH / 2) + slotH + 2)
     at(row.new.edge, row, cols.mainX, mid - math.floor(HD.NEW_ICON / 2))
     local ty = mid - math.floor(textH / 2)
@@ -2340,18 +2384,23 @@ local function layoutList(vm, width, y, bottom)
   end
   -- An open slot's group on a panel of its own, lighter than the list, a gold edge down its left.
   local g = vm.open
+  -- The gold edge is a rounded box of gold under the panel's own rounded fill, which stands in from
+  -- it EDGE_W on the left and the ring's width elsewhere (the board's border-left on a rounded box):
+  -- the gold curves into the thin ring at both corners. Both in the window's rounded control shape.
   if not l.groupBg then
-    l.groupBg = Theme.Solid(content, "BACKGROUND", GC.Kit.Tokens.ink(0.055))
-    local gold = Theme.color.goldHi
+    local gold, raised = Theme.color.goldHi, Theme.color.panelHi or Theme.color.panel
+    l.groupEdge = Theme.ShapeTexture(content, "BACKGROUND", "control", { gold[1], gold[2], gold[3], 0.9 })
+    l.groupEdge:SetDrawLayer("BACKGROUND", -2)
+    l.groupBg = Theme.ShapeTexture(content, "BACKGROUND", "control", { raised[1], raised[2], raised[3], 1 })
+    l.groupBg:SetDrawLayer("BACKGROUND", -1)
     l.groupRing = Theme.ShapeTexture(content, "BORDER", "control", { gold[1], gold[2], gold[3], 0.35 }, true)
-    l.groupEdge = Theme.Solid(content, "ARTWORK", { gold[1], gold[2], gold[3], 0.9 })
   end
   if g then
     local gTop = l.rows[g.first].y
     local gH = l.rows[g.last].y + l.rows[g.last].h - gTop
-    at(l.groupBg, content, 0, gTop, width, gH)
+    at(l.groupEdge, content, 0, gTop, width, gH)
+    at(l.groupBg, content, HD.EDGE_W, gTop + HD.RING_W, width - HD.EDGE_W - HD.RING_W, gH - 2 * HD.RING_W)
     at(l.groupRing, content, 0, gTop, width, gH)
-    at(l.groupEdge, content, 0, gTop, HD.EDGE_W, gH)
     l.groupBg:Show()
     l.groupRing:Show()
     l.groupEdge:Show()
@@ -2377,10 +2426,11 @@ local function layoutList(vm, width, y, bottom)
     s.entry = entry
     paintBox(s.box, true)
     KP.PaintIcon(s.icon, entry.itemID, itemIcon(entry.itemID))
-    if not loaded(entry.itemID) then view.rowWaits[entry.itemID] = true end
+    local colour, known = pieceColour(entry.itemID, nil)
+    if not known then view.rowWaits[entry.itemID] = true end
     local name = nameOf(nil, entry.itemID)
     put(s.name, entry.left > 1 and ("%s x%d"):format(name, entry.left) or name)
-    setColor(s.name, qualityOf(entry.itemID))
+    setColor(s.name, colour)
     local textX = HD.ROW_PX + HD.CHECK + HD.COL_GAP + HD.STALE_ICON + HD.PIECE_GAP
     local nh = wrapTo(s.name, width - textX - HD.ROW_PX)
     local rh = math.max(HD.STALE_ICON, nh) + 2 * HD.ROW_PY

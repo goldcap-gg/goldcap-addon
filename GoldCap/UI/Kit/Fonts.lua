@@ -541,6 +541,18 @@ function T.Label(parent, size)
   return fs
 end
 
+--- A Label in the semibold face where GoldCap's own face carries the language (Fira Sans SemiBold,
+-- or the skin's), else in the label face the kit picks (the client's, for Korean and Chinese and in
+-- a Classic skin): a name that should read stronger than its line (HERO's item names, Hoard's title).
+function T.Semibold(parent, size)
+  local fs = T.Label(parent, size)
+  if not clientFonts and T.FONT_LABEL == T.FONT_TEXT then
+    fs:SetFont(T.FONT_TEXT_SEMI, size * T.Scale(), "")
+    widgetFonts[fs] = { role = "label", path = T.FONT_TEXT_SEMI, size = size, flags = "" }
+  end
+  return fs
+end
+
 --- A heading, a button's label or a chip's: the condensed face in GoldCap's own languages, the
 -- client's bold face for its script on Korean and Chinese (T.RefreshFonts). Drawn through
 -- T.ClientFont, because the condensed face has no ▲ or ▼ either.

@@ -210,7 +210,9 @@ describe("HERO tab", function()
     _G.ChatFrame_OpenChat = function(text) chat = text end
     _G.InCombatLockdown = function() return false end
     _G.time = function() return NOW end
-    _G.ITEM_QUALITY_COLORS = { [2] = { r = 0.12, g = 1, b = 0, hex = "|cff1eff00" } }
+    _G.ITEM_QUALITY_COLORS = { [1] = { r = 1, g = 1, b = 1, hex = "|cffffffff" },
+      [2] = { r = 0.12, g = 1, b = 0, hex = "|cff1eff00" }, [3] = { r = 0, g = 0.44, b = 0.87, hex = "|cff0070dd" },
+      [4] = { r = 0.64, g = 0.21, b = 0.93, hex = "|cffa335ee" } }
     _G.ITEM_MOD_STRENGTH_SHORT, _G.ITEM_MOD_AGILITY_SHORT, _G.ITEM_MOD_STAMINA_SHORT = "Strength", "Agility", "Stamina"
     _G.ITEM_MOD_DAMAGE_PER_SECOND_SHORT, _G.RESISTANCE0_NAME = "Damage Per Second", "Armor"
     _G.INVTYPE_WEAPONMAINHAND, _G.INVTYPE_CHEST, _G.INVTYPE_HEAD = "Main Hand", "Chest", "Head"
@@ -950,11 +952,36 @@ describe("HERO tab", function()
       assert.is_false(cardShown())
     end)
 
-    -- A piece the list shows before the client has its data (never seen, or dropped from its cache
-    -- since the engine read it): asked for once, its row painted again in its colour when it comes,
-    -- the cursor on the list or not; a common piece, loaded and white, is never asked for.
-    it("asks once for a row's piece the client has not loaded, and paints the row in its colour when it comes", function()
+    -- A piece's colour comes first from what HERO holds: its link's own quality (Forever's |cnIQ<q>:,
+    -- an older |cffRRGGBB), never the client's cache, which WoW: Forever empties all the time.
+    it("colours a piece by its link's quality at the first paint, the cache empty, and asks the client for nothing", function()
+      uncached[101], uncached[102] = true, true
+      ov.slots[4].offer.link = "|cnIQ3:|Hitem:101::::|h[Webwing Cloak]|h|r"
+      ov.slots[5].offer.link = "|cffa335ee|Hitem:102::::|h[Prospector's Chestpiece]|h|r"
+      H.Show()
+      assert.same({}, requested)
+      local rare, epic = GC.Theme.QualityColor(3, true), GC.Theme.QualityColor(4, true)
+      local cloak, chest = rowOf("Webwing Cloak"), rowOf("Prospector's Chestpiece")
+      assert.same({ rare.r, rare.g, rare.b }, colourOf(cloak.name))
+      assert.same({ rare.r, rare.g, rare.b, 1 }, W.state(cloak.new.edge).color)
+      assert.same({ epic.r, epic.g, epic.b }, colourOf(chest.name))
+      assert.same({ epic.r, epic.g, epic.b, 1 }, W.state(chest.new.edge).color)
+      -- Kept for the session: what reads the cache by the id (the card, the strip) has it too.
+      assert.equal(3, GC.Theme.KnownQuality(101))
+      assert.same(rare, GC.Theme.QualityColor(101))
+      W.state(cloak).scripts.OnEnter(cloak)
+      assert.same({ rare.r, rare.g, rare.b }, colourOf(H._view.card.name))
+      assert.is_nil(H._view.hover.waits[101])
+      assert.same({}, requested)
+    end)
+
+    -- The last resort: a piece whose link says no quality (a bare item string), out of the cache
+    -- and never seen this session: asked for once, its row painted again in its colour when it
+    -- comes, the cursor on the list or not; a common piece, loaded and white, is never asked for.
+    it("asks once for a row's piece nothing knows the quality of, and paints the row in its colour when it comes", function()
       uncached[103], common[102] = true, true
+      ov.slots[7].offer.link = "item:103"
+      ov.slots[5].offer.link = "|cffffffff|Hitem:102::::|h[Prospector's Chestpiece]|h|r"   -- common
       H.Show()
       assert.same({ 103 }, requested)
       local p0 = H._view.paints
@@ -966,24 +993,20 @@ describe("HERO tab", function()
       H.OnItemInfo(103)
       assert.equal(p0 + 2, H._view.paints)
       local q = GC.Theme.QualityColor(103)
-      assert.same({ q.r, q.g, q.b }, colourOf(rowOf("Bristlebark Gloves").name))
-      assert.same({ q.r, q.g, q.b, 1 }, W.state(rowOf("Bristlebark Gloves").new.edge).color)
+      local gloves = rowOf("Unknown item")
+      assert.same({ q.r, q.g, q.b }, colourOf(gloves.name))
+      assert.same({ q.r, q.g, q.b, 1 }, W.state(gloves.new.edge).color)
       H.OnItemInfo(103)                                             -- once only
       H.OnItemInfo(102)                                             -- the chest: loaded, white, never waited on
       H.OnItemInfo(4242)                                            -- on no row
       assert.equal(p0 + 2, H._view.paints)
       assert.same({ 103 }, requested)
       assert.same(rgb(GC.Theme.color.fg), colourOf(rowOf("Prospector's Chestpiece").name))
-      -- Dropped from the cache again later: asked for again, once.
+      -- Known now for the session: dropped from the cache again, nothing is asked.
       uncached[103] = true
       H.Render(result, NOW)
-      H.Render(result, NOW)
-      assert.same({ 103, 103 }, requested)
-      -- The tab shown again asks again for what is still missing.
-      uncached[104] = true
-      H.Hide()
-      H.Show()
-      assert.same({ 103, 103, 103, 104 }, requested)
+      assert.same({ 103 }, requested)
+      assert.same({ q.r, q.g, q.b }, colourOf(rowOf("Unknown item").name))
     end)
 
     it("keeps the card through a paint while the row shows the same piece, and drops it when it does not", function()
@@ -1260,7 +1283,7 @@ describe("HERO tab", function()
         if shown(row) then
           local d = row.data
           local mark
-          if d.kind == "head" then mark = "# " .. textOf(row.slot)
+          if d.kind == "head" then mark = "# " .. textOf(shown(row.headWord) and row.headWord or row.slot)
           elseif d.kind == "done" then mark = "Done"
           elseif d.kind == "option" then
             mark = (row.radio.ticked and "(o) " or "( ) ") .. textOf(row.name)
@@ -1292,7 +1315,59 @@ describe("HERO tab", function()
       return { l, r, t, b }
     end
     before_each(function() _G.INVTYPE_CLOAK = "Back" end)
-    after_each(function() _G.INVTYPE_CLOAK = nil end)
+    after_each(function()
+      _G.INVTYPE_CLOAK = nil
+      W.FACE_WIDTH = nil
+    end)
+    -- Widths as the faces on disk draw them (spec/support/font_metrics.lua): the semibold names and
+    -- the heading face are wider than the regular label face the fakes measure by default.
+    local function realFaces()
+      local Font = require("spec.support.font_metrics")
+      local faces = {}
+      W.FACE_WIDTH = function(path, text, size)
+        local file = tostring(path or ""):match("([^\\/]+%.ttf)$")
+        local bare = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        local icons
+        bare, icons = bare:gsub("|[TA].-|[ta]", "")
+        if not file then return #bare * W.CHAR_W * (size or 12) / 12 + icons * ((size or 12) + 2) end
+        faces[file] = faces[file] or Font.load("GoldCap/Media/" .. file)
+        return faces[file]:width(bare, size or 12) + icons * ((size or 12) + 2)
+      end
+    end
+
+    it("draws the names semibold and the stats regular, the slot's word in the heading face, as the board does", function()
+      withChoices(3)
+      H.Show()
+      local T = GC.Theme
+      local shut = rowOf("Prospector's Chestpiece")
+      assert.equal(T.FONT_TEXT_SEMI, W.state(shut.name).font[1])
+      assert.equal(T.FONT_TEXT, W.state(shut.diffs).font[1])
+      click(rowOf("Webwing Cloak"))
+      local head, option = rowKind("head"), rowNamed("Cloak 1")
+      assert.equal(T.FONT_TEXT_SEMI, W.state(option.name).font[1])
+      assert.equal(T.FONT_TEXT, W.state(option.diffs).font[1])
+      assert.equal(T.FONT_HEADING, W.state(head.headWord).font[1])
+      assert.equal("BACK", textOf(head.headWord))
+      assert.same(rgb(T.color.goldHi), colourOf(head.headWord))
+      assert.equal("", textOf(head.slot))
+      assert.equal(T.FONT_TEXT, W.state(head.wear).font[1])
+      -- What is worn: semibold, in the head's neutral colour, its stats dim and signed as the board's.
+      assert.equal(T.FONT_TEXT_SEMI, W.state(head.name).font[1])
+      assert.same(rgb(T.color.fgMuted), colourOf(head.name))
+      assert.same(rgb(T.color.fgDim), colourOf(head.diffs))
+      -- Every option's score in green, as the board's; the empty radio's ring quiet.
+      for _, row in ipairs(list().rows) do
+        if shown(row) and row.data.kind == "option" then
+          assert.same(rgb(T.color.green), colourOf(row.gain))
+          if not row.radio.ticked then
+            local t4 = GC.Kit.Tokens.color.text4
+            assert.same({ t4[1], t4[2], t4[3], 1 }, W.state(row.radio.ring).color)
+          end
+        end
+      end
+      assert.is_true(shown(head.headWash))
+      assert.is_false(shown(option.headWash))
+    end)
 
     it("opens a slot in its row's place: a head that is the slot, every piece an equal option, GoldCap's pick first", function()
       withChoices(3)
@@ -1336,15 +1411,27 @@ describe("HERO tab", function()
       local head, foot = rowKind("head"), rowKind("done")
       assert.is_true(shown(l.groupBg))
       assert.is_true(shown(l.groupEdge))
-      local bg, edge = W.state(l.groupBg), W.state(l.groupEdge)
-      assert.equal(-head.y, bg.points[1][5])
-      assert.equal(foot.y + foot.h - head.y, bg.height)
-      assert.equal(bg.height, edge.height)
-      assert.equal(H.C.EDGE_W, edge.width)
+      -- The gold edge: a rounded box of gold the whole group's size, the panel's rounded fill over it
+      -- standing in EDGE_W on the left and the ring's width elsewhere, the thin gold ring round both;
+      -- all three in the window's rounded control shape.
+      local bg, edge, ring = W.state(l.groupBg), W.state(l.groupEdge), W.state(l.groupRing)
+      local width, gH = list().frame:GetWidth(), foot.y + foot.h - head.y
+      local function rect(st) return { st.points[1][4], -st.points[1][5], st.width, st.height } end
+      assert.same({ 0, head.y, width, gH }, rect(edge))
+      assert.same({ 0, head.y, width, gH }, rect(ring))
+      assert.same({ H.C.EDGE_W, head.y + H.C.RING_W, width - H.C.EDGE_W - H.C.RING_W, gH - 2 * H.C.RING_W }, rect(bg))
+      local fill, outline = GC.Theme.Shape("control")
+      assert.equal(fill, edge.file)
+      assert.equal(fill, bg.file)
+      assert.equal(outline, ring.file)
+      local gold = GC.Theme.color.goldHi
+      assert.same({ gold[1], gold[2], gold[3] }, { edge.vertex[1], edge.vertex[2], edge.vertex[3] })
+      assert.equal(1, bg.vertex[4])                                 -- opaque: the gold shows only at the edge
+      assert.same({ "BACKGROUND", -2 }, { edge.drawLayer, edge.sublevel })
+      assert.same({ "BACKGROUND", -1 }, { bg.drawLayer, bg.sublevel })
       -- Its own state, not the hover's: the panel is the list's, under every row; each row keeps its
       -- own hover wash over it.
-      assert.equal("BACKGROUND", bg.layer or bg.drawLayer)
-      assert.equal(l.content, bg.parent or l.groupBg:GetParent())
+      assert.equal(l.content, l.groupBg:GetParent())
       for _, row in ipairs(l.rows) do
         if shown(row) and row.data.inGroup then
           assert.equal(1, row:GetAlpha())
@@ -1614,6 +1701,7 @@ describe("HERO tab", function()
           local words = loc.Locales[code]
           GC.L = setmetatable({}, { __index = function(_, k) return words[k] or k end })
         end
+        realFaces()
         withChoices(3)
         result.slots[1].alts[1] = cand(111, "Cloak of the Uncommonly Verbose Archmagus of the Falcon", 99990000, 4.5)
         H.Show()
@@ -1637,8 +1725,8 @@ describe("HERO tab", function()
           for _, row in ipairs(list().rows) do
             if shown(row) and row.data.inGroup then
               seen = seen + 1
-              for _, key in ipairs({ "slot", "wear", "name", "diffs", "gain", "price", "over", "hint", "done", "best",
-                "radio", "caret" }) do
+              for _, key in ipairs({ "slot", "headWord", "wear", "name", "diffs", "gain", "price", "over", "hint", "done",
+                "best", "radio", "caret" }) do
                 local part = row[key]
                 if part and shown(part) then
                   local p = W.state(part).points[1]
@@ -1655,9 +1743,11 @@ describe("HERO tab", function()
                 local p = W.state(row.best).points[1]
                 assert.is_true(p[4] + row.best:GetWidth() <= cols.mainX + cols.mainW + 0.001)
               end
-              -- The slot's word and "You wear" in the slot column.
+              -- The slot's word and "You wear" in the slot column, the word on one line.
               if row.data.kind == "head" then
                 assert.is_true(W.state(row.wear).width <= cols.slotW + 0.001)
+                assert.is_true(W.state(row.headWord).width <= cols.slotW + 0.001)
+                assert.equal(row.headWord:GetLineHeight(), row.headWord:GetStringHeight(), code .. ": the slot's word wraps")
               end
             end
           end

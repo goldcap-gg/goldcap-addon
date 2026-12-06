@@ -457,6 +457,16 @@ function V.Build(ov, opts)
   end
   if total == 0 then total = #(Up.GROUPS or {}) end
   v.progress = { done = done, total = total, items = ov.items }
+
+  -- Each piece's quality and what is worn's, as their links say (GC.Util.LinkQuality): the window
+  -- colours a name by it before it asks the client's cache, which WoW: Forever empties all the time.
+  local linkQuality = GC.Util.LinkQuality
+  for _, list in ipairs({ v.rows, v.slotRows }) do
+    for _, row in ipairs(list) do
+      if row.offer then row.quality = linkQuality(row.offer.link) end
+      if row.worn then row.wornQuality = linkQuality(row.worn) end
+    end
+  end
   return v
 end
 
