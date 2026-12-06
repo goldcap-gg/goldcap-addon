@@ -2270,4 +2270,59 @@ GC.Locales.zhCN = {
   ["this one is the cheapest"] = "这件最便宜",
   ["%s listed across all versions"] = "所有版本共 %s 件",
   ["requires %d"] = "需要等级 %d",
+  -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
+  ["Move from TSM"] =
+    "从 TSM 迁移",
+  ["TSM profile: %s"] =
+    "TSM 配置文件：%s",
+  ["Change profile"] =
+    "换一个配置文件",
+  ["Groups"] =
+    "分组",
+  ["Items"] =
+    "物品",
+  ["Operations"] =
+    "操作",
+  ["Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one."] =
+    "每个分组都会变成一个 BUY 清单。每件物品都带上它在“购买”中的补货数量，以及“购买”或“狙击”中的最高价，作为 GoldCap 为一件物品支付的上限。",
+  ["Lists from your last move: %d. They are updated, not made again."] =
+    "上次迁移的清单：%d。它们会被更新，不会再建一次。",
+  ["Can't be moved: %d"] =
+    "无法迁移：%d",
+  ["Battle pets: %d"] =
+    "战斗宠物：%d",
+  ["Items GoldCap cannot read: %d"] =
+    "GoldCap 读不懂的物品：%d",
+  ["Crafting operations: %d"] =
+    "“制造”操作：%d",
+  ["Mailing operations: %d"] =
+    "“邮寄”操作：%d",
+  ["Vendoring operations: %d"] =
+    "“NPC供应商”操作：%d",
+  ["Warehousing operations: %d"] =
+    "“仓库”操作：%d",
+  ["Other TSM operations: %d"] =
+    "其他 TSM 操作：%d",
+  ["Auctioning operations after the first in a group: %d"] =
+    "分组中第一个之后的“拍卖”操作：%d",
+  ["Auctioning minimum prices that are formulas: %d"] =
+    "以公式写成的“拍卖”最低价：%d",
+  ["GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload."] =
+    "GoldCap 还会为 goldcap.gg 保留一份你的分组及其“拍卖”设置的副本，在你下次 /reload 时保存。",
+  ["Make BUY lists"] =
+    "建立 BUY 清单",
+  ["Asking TSM for prices: %d of %d"] =
+    "正在向 TSM 询价：%d / %d",
+  ["BUY lists made: %d"] =
+    "已建立的 BUY 清单：%d",
+  ["BUY lists updated: %d"] =
+    "已更新的 BUY 清单：%d",
+  ["Items TSM has no price for: %d. BUY uses its own price limit for them."] =
+    "TSM 没有价格的物品：%d。BUY 对它们使用自己的价格上限。",
+  ["TSM is not loaded."] =
+    "TSM 未加载。",
+  ["TSM has not finished loading. Try again in a moment."] =
+    "TSM 尚未加载完毕，请稍后再试。",
+  ["This TSM profile has no groups with items."] =
+    "此 TSM 配置文件中没有含物品的分组。",
 }

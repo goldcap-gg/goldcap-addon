@@ -191,6 +191,7 @@ UI/BuyFrame.lua
 UI/BuyFrame_Camelot.lua
 UI/HeroFrame.lua
 UI/BuyLists.lua
+UI/TsmMoveDialog.lua
 UI/BuyAddBox.lua
 UI/BuySearch.lua
 UI/BuyVendorPanel.lua

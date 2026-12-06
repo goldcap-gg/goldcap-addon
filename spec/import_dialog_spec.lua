@@ -431,4 +431,37 @@ describe("ImportDialog", function()
       assert.is_true(perGroupButton().width >= 204)
     end)
   end)
+
+  -- The way from TSM (UI/TsmMoveDialog.lua): for a new list, while TSM is loaded.
+  describe("Move from TSM", function()
+    local tsmLoaded, opened
+    local function fromTsm() return _G.GoldCapImportDialog.fromTsm end
+
+    before_each(function()
+      tsmLoaded, opened = true, 0
+      GC.TsmMove = { Available = function() return tsmLoaded end }
+      GC.TsmMoveUI = { Open = function() opened = opened + 1 end }
+    end)
+
+    it("is offered for a new list while TSM is loaded, and nowhere else", function()
+      GC.UI.ShowImportDialog({ lists = true })
+      assert.is_true(fromTsm().shown)
+      assert.equal("Move from TSM", fromTsm():GetText())
+      assert.is_true(fromTsm().width >= 120)
+      GC.UI.ShowImportDialog({ lists = true, into = "game-1" })
+      assert.is_false(fromTsm().shown)
+      GC.UI.ShowImportDialog()
+      assert.is_false(fromTsm().shown)
+      tsmLoaded = false
+      GC.UI.ShowImportDialog({ lists = true })
+      assert.is_false(fromTsm().shown)
+    end)
+
+    it("swaps the paste box for the TSM window", function()
+      GC.UI.ShowImportDialog({ lists = true })
+      fromTsm().scripts.OnClick()
+      assert.is_false(_G.GoldCapImportDialog.shown)
+      assert.equal(1, opened)
+    end)
+  end)
 end)

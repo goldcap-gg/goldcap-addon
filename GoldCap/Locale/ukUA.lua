@@ -2459,4 +2459,59 @@ GC.Locales.ukUA = {
   ["this one is the cheapest"] = "цей найдешевший",
   ["%s listed across all versions"] = "%s в усіх версіях",
   ["requires %d"] = "потрібен рівень %d",
+  -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
+  ["Move from TSM"] =
+    "Перенести з TSM",
+  ["TSM profile: %s"] =
+    "Профіль TSM: %s",
+  ["Change profile"] =
+    "Інший профіль",
+  ["Groups"] =
+    "Групи",
+  ["Items"] =
+    "Предмети",
+  ["Operations"] =
+    "Операції",
+  ["Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one."] =
+    "Кожна група стане списком BUY. Кожен предмет переноситься з кількістю поповнення з операції «Покупки» і з максимальною ціною з «Покупок» або «Снайпера»: це найбільше, що GoldCap за нього заплатить.",
+  ["Lists from your last move: %d. They are updated, not made again."] =
+    "Списки з минулого перенесення: %d. Їх буде оновлено, а не створено знову.",
+  ["Can't be moved: %d"] =
+    "Не можна перенести: %d",
+  ["Battle pets: %d"] =
+    "Бойові вихованці: %d",
+  ["Items GoldCap cannot read: %d"] =
+    "Предмети, які GoldCap не може прочитати: %d",
+  ["Crafting operations: %d"] =
+    "Операції «Крафт»: %d",
+  ["Mailing operations: %d"] =
+    "Операції «Відправлення»: %d",
+  ["Vendoring operations: %d"] =
+    "Операції «Продаж торговцю»: %d",
+  ["Warehousing operations: %d"] =
+    "Операції «Складування»: %d",
+  ["Other TSM operations: %d"] =
+    "Інші операції TSM: %d",
+  ["Auctioning operations after the first in a group: %d"] =
+    "Операції «Аукціон» після першої в групі: %d",
+  ["Auctioning minimum prices that are formulas: %d"] =
+    "Мінімальні ціни «Аукціону», задані формулою: %d",
+  ["GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload."] =
+    "GoldCap також зберігає копію ваших груп і налаштувань «Аукціону» для goldcap.gg. Її буде записано під час наступного /reload.",
+  ["Make BUY lists"] =
+    "Створити списки BUY",
+  ["Asking TSM for prices: %d of %d"] =
+    "Запитуємо ціни в TSM: %d з %d",
+  ["BUY lists made: %d"] =
+    "Створено списків BUY: %d",
+  ["BUY lists updated: %d"] =
+    "Оновлено списків BUY: %d",
+  ["Items TSM has no price for: %d. BUY uses its own price limit for them."] =
+    "Предмети без ціни в TSM: %d. Для них BUY бере свою стелю ціни.",
+  ["TSM is not loaded."] =
+    "TSM не завантажено.",
+  ["TSM has not finished loading. Try again in a moment."] =
+    "TSM ще не завантажився. Спробуйте трохи згодом.",
+  ["This TSM profile has no groups with items."] =
+    "У цьому профілі TSM немає груп із предметами.",
 }

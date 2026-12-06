@@ -2456,4 +2456,59 @@ GC.Locales.ruRU = {
   ["this one is the cheapest"] = "этот самый дешёвый",
   ["%s listed across all versions"] = "%s во всех версиях",
   ["requires %d"] = "требуется уровень %d",
+  -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
+  ["Move from TSM"] =
+    "Перенести из TSM",
+  ["TSM profile: %s"] =
+    "Профиль TSM: %s",
+  ["Change profile"] =
+    "Другой профиль",
+  ["Groups"] =
+    "Группы",
+  ["Items"] =
+    "Предметы",
+  ["Operations"] =
+    "Операции",
+  ["Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one."] =
+    "Каждая группа станет списком BUY. Каждый предмет переносится с количеством пополнения из операции «Покупки» и с максимальной ценой из «Покупок» или «Снайпера»: это самое большее, что GoldCap за него заплатит.",
+  ["Lists from your last move: %d. They are updated, not made again."] =
+    "Списки с прошлого переноса: %d. Они обновятся, а не создадутся заново.",
+  ["Can't be moved: %d"] =
+    "Нельзя перенести: %d",
+  ["Battle pets: %d"] =
+    "Боевые питомцы: %d",
+  ["Items GoldCap cannot read: %d"] =
+    "Предметы, которые GoldCap не может прочитать: %d",
+  ["Crafting operations: %d"] =
+    "Операции «Крафт»: %d",
+  ["Mailing operations: %d"] =
+    "Операции «Отправка»: %d",
+  ["Vendoring operations: %d"] =
+    "Операции «Продажа торговцу»: %d",
+  ["Warehousing operations: %d"] =
+    "Операции «Складирование»: %d",
+  ["Other TSM operations: %d"] =
+    "Другие операции TSM: %d",
+  ["Auctioning operations after the first in a group: %d"] =
+    "Операции «Аукцион» после первой в группе: %d",
+  ["Auctioning minimum prices that are formulas: %d"] =
+    "Минимальные цены «Аукциона», заданные формулой: %d",
+  ["GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload."] =
+    "GoldCap также сохраняет копию ваших групп и настроек «Аукциона» для goldcap.gg. Она запишется при следующем /reload.",
+  ["Make BUY lists"] =
+    "Создать списки BUY",
+  ["Asking TSM for prices: %d of %d"] =
+    "Запрашиваем цены у TSM: %d из %d",
+  ["BUY lists made: %d"] =
+    "Создано списков BUY: %d",
+  ["BUY lists updated: %d"] =
+    "Обновлено списков BUY: %d",
+  ["Items TSM has no price for: %d. BUY uses its own price limit for them."] =
+    "Предметы без цены в TSM: %d. Для них BUY берёт свой потолок цены.",
+  ["TSM is not loaded."] =
+    "TSM не загружен.",
+  ["TSM has not finished loading. Try again in a moment."] =
+    "TSM ещё не загрузился. Попробуйте чуть позже.",
+  ["This TSM profile has no groups with items."] =
+    "В этом профиле TSM нет групп с предметами.",
 }
