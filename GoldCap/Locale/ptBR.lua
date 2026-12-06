@@ -2454,8 +2454,9 @@ GC.Locales.ptBR = {
   ["Done"] = "Pronto",
   ["Your pick"] = "Sua escolha",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "Uma peça por espaço vai para sua lista BUY. Clique na marcada para tirar %s.",
-  ["One slot already on your BUY list"] = "Um espaço já na sua lista BUY",
-  ["%d slots already on your BUY list"] = "%d espaços já na sua lista BUY",
+  ["All of them on your BUY list"] = "Todas na sua lista BUY",
+  ["One of them on your BUY list for %s"] = "Uma delas na sua lista BUY por %s",
+  ["%d of them on your BUY list for %s"] = "%d delas na sua lista BUY por %s",
   ["Your choice for this slot."] = "Sua escolha para este espaço.",
   ["Another choice for this slot."] = "Outra opção para este espaço.",
 }

@@ -2463,8 +2463,9 @@ GC.Locales.esES = {
   ["Done"] = "Hecho",
   ["Your pick"] = "Tu elección",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "Una pieza por casilla va a tu lista BUY. Haz clic en la marcada para quitar %s.",
-  ["One slot already on your BUY list"] = "Una casilla ya en tu lista BUY",
-  ["%d slots already on your BUY list"] = "%d casillas ya en tu lista BUY",
+  ["All of them on your BUY list"] = "Todas en tu lista BUY",
+  ["One of them on your BUY list for %s"] = "Una de ellas en tu lista BUY por %s",
+  ["%d of them on your BUY list for %s"] = "%d de ellas en tu lista BUY por %s",
   ["Your choice for this slot."] = "Tu elección para esta ranura.",
   ["Another choice for this slot."] = "Otra opción para esta ranura.",
 }

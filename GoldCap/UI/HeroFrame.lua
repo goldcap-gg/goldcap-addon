@@ -1378,8 +1378,9 @@ end
 -- The plate ---------------------------------------------------------------------------------------
 
 -- The engine's set for the budget, in a gold frame: what it adds (in the figure), the character's
--- DPS before and after with the DPS model, how many pieces and what they cost, what is left of the
--- budget; "Add N to BUY list" (its picks the list lacks) and "Open BUY".
+-- DPS before and after with the DPS model, how many pieces and what they cost, how many of them the
+-- BUY list holds and what those cost, what is left of the budget; "Add N to BUY list" (its picks
+-- the list lacks) and "Open BUY".
 local function createPlate(container)
   local gold = Theme.color.gold
   local p = { frame = Theme.Card(container, { gold[1], gold[2], gold[3], 0.07 }, { gold[1], gold[2], gold[3], 0.55 }) }
@@ -1399,7 +1400,7 @@ local function createPlate(container)
   setColor(p.count, Theme.color.fgMuted)
   p.left = Theme.Label(f, 12)
   p.held = Theme.Label(f, 12)
-  setColor(p.held, Theme.color.fgDim)
+  setColor(p.held, Theme.color.fgMuted)
   setColor(p.left, Theme.color.fgMuted)
   p.note = Theme.Label(f, 11)
   setColor(p.note, Theme.color.amber)
@@ -1465,7 +1466,8 @@ local function layoutPlate(vm, width, y)
   if p.your:IsShown() then yourW, yourH = fitTo(p.your, leftMax) end
   local leftW = math.max(labelW, bigW, yourW)
   local leftH = labelH + (bigH > 0 and 1 + bigH or 0) + (yourH > 0 and 2 + yourH or 0)
-  -- The middle: how many pieces for what, and what is left.
+  -- The middle: how many pieces for what, how many of them the list holds for what (what the
+  -- player has chosen to spend: owner, 06.12), and what is left.
   local midW, midH = 0, 0
   p.rule:SetShown(mid)
   if mid then
@@ -1479,12 +1481,15 @@ local function layoutPlate(vm, width, y)
       setColor(p.left, Theme.color.fgMuted)
     end
     midW = inner - leftW - btnW - 3 * HD.PLATE_GAP - 1
-    local ch, lh = wrapTo(p.count, midW), wrapTo(p.left, midW)
-    midH = ch + 5 + lh
-    -- The slots the list already holds a piece for, GoldCap's or the player's.
-    if (pl.held or 0) > 0 then
-      put(p.held, pl.held == 1 and GC.L["One slot already on your BUY list"]
-        or GC.L["%d slots already on your BUY list"]:format(pl.held))
+    midH = wrapTo(p.count, midW) + 5 + wrapTo(p.left, midW)
+    -- The slots the list already holds a piece for, GoldCap's or the player's, and what they cost;
+    -- all of them: the line above already says what.
+    local held = pl.held or 0
+    if held > 0 then
+      local spent = GC.Util.Colored(Theme.color.fg, coins(pl.heldCost or 0))
+      put(p.held, held >= pl.count and GC.L["All of them on your BUY list"]
+        or held == 1 and GC.L["One of them on your BUY list for %s"]:format(spent)
+        or GC.L["%d of them on your BUY list for %s"]:format(held, spent))
       midH = midH + 5 + wrapTo(p.held, midW)
     else
       p.held:Hide()
@@ -1527,13 +1532,14 @@ local function layoutPlate(vm, width, y)
     local my = HD.PLATE_PY + math.floor((bodyH - midH) / 2)
     at(p.count, f, mx, my)
     record("plate.count", mx, y + my, midW, heightOf(p.count))
-    at(p.left, f, mx, my + heightOf(p.count) + 5)
-    record("plate.left", mx, y + my + heightOf(p.count) + 5, midW, heightOf(p.left))
+    my = my + heightOf(p.count) + 5
     if p.held:IsShown() then
-      local hy = my + heightOf(p.count) + 5 + heightOf(p.left) + 5
-      at(p.held, f, mx, hy)
-      record("plate.held", mx, y + hy, midW, heightOf(p.held))
+      at(p.held, f, mx, my)
+      record("plate.held", mx, y + my, midW, heightOf(p.held))
+      my = my + heightOf(p.held) + 5
     end
+    at(p.left, f, mx, my)
+    record("plate.left", mx, y + my, midW, heightOf(p.left))
   end
   local bx = width - HD.PLATE_PX - btnW
   local by = HD.PLATE_PY + math.floor((bodyH - btnH) / 2)

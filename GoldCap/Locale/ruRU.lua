@@ -2525,8 +2525,9 @@ GC.Locales.ruRU = {
   ["Done"] = "Готово",
   ["Your pick"] = "Ваш выбор",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "В список BUY идёт одна вещь на ячейку. Щёлкните отмеченную, чтобы убрать: %s.",
-  ["One slot already on your BUY list"] = "Одна ячейка уже в списке BUY",
-  ["%d slots already on your BUY list"] = "Ячеек уже в списке BUY: %d",
+  ["All of them on your BUY list"] = "Все уже в списке BUY",
+  ["One of them on your BUY list for %s"] = "Одно из них в списке BUY за %s",
+  ["%d of them on your BUY list for %s"] = "Из них в списке BUY: %d за %s",
   ["Your choice for this slot."] = "Ваш выбор для этого слота.",
   ["Another choice for this slot."] = "Другой вариант для этого слота.",
 }

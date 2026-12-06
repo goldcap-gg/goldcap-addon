@@ -2457,8 +2457,9 @@ GC.Locales.itIT = {
   ["Done"] = "Fatto",
   ["Your pick"] = "Tua scelta",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "Un pezzo per slot va nella tua lista BUY. Clicca quello pieno per togliere %s.",
-  ["One slot already on your BUY list"] = "Uno slot già nella tua lista BUY",
-  ["%d slots already on your BUY list"] = "%d slot già nella tua lista BUY",
+  ["All of them on your BUY list"] = "Tutti nella tua lista BUY",
+  ["One of them on your BUY list for %s"] = "Uno di questi nella tua lista BUY per %s",
+  ["%d of them on your BUY list for %s"] = "%d di questi nella tua lista BUY per %s",
   ["Your choice for this slot."] = "La tua scelta per questo slot.",
   ["Another choice for this slot."] = "Un'altra scelta per questo slot.",
 }

@@ -21,7 +21,8 @@ local _, GC = ...
 --   budget, money, share   the overview's
 --   plate     the engine's set: count, cost, left, gain (in the figure), now and after (the
 --             character's DPS with the DPS model, else nil), pct, missing (its picks the list
---             lacks and has not bought), nothing (no set, or an empty one)
+--             lacks and has not bought), held and heldCost (the slots whose piece is on the list,
+--             what those pieces cost), nothing (no set, or an empty one)
 --   progress  while it weighs: done and total compared slots, items in the scan
 --   notes     lines to say beside the plate: a stale scan, items the service stopped asking for
 --   strip     the slots as the character sheet reads them (STRIP), each { slot, art, group,
@@ -430,9 +431,12 @@ function V.Build(ov, opts)
   -- piece that is not GoldCap's pick, so the set is no longer GoldCap's. A slot the list holds any
   -- piece for is done; Add counts GoldCap's picks for the rest.
   local set = ov.set
-  local plate = { count = 0, cost = 0, left = 0, gain = 0, missing = 0, held = 0 }
+  local plate = { count = 0, cost = 0, left = 0, gain = 0, missing = 0, held = 0, heldCost = 0 }
   for _, row in ipairs(v.slotRows) do
-    if row.ticked then plate.held = plate.held + 1 end
+    if row.ticked then
+      plate.held = plate.held + 1
+      plate.heldCost = plate.heldCost + (tonumber(row.offer.price) or 0)
+    end
     local p = row.setPick
     if row.kind == "offer" and (row.ticked or p) then
       plate.count = plate.count + 1

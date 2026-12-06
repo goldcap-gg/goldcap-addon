@@ -384,6 +384,7 @@ describe("HERO tab", function()
       assert.equal("Add 3 to BUY list", textOf(p.add.text))
       assert.is_true(enabled(p.add))
       assert.is_false(enabled(p.open))                              -- nothing on the list yet
+      assert.is_false(shown(p.held))
     end)
 
     it("adds up the pieces the list makes, names the set the player's, and says what runs over the budget", function()
@@ -392,7 +393,14 @@ describe("HERO tab", function()
       local p = plate()
       assert.equal("YOUR SET", textOf(p.label))
       assert.equal("4 upgrades for 8500c", textOf(p.count))
+      assert.equal("One of them on your BUY list for 2000c", textOf(p.held))
       assert.equal("1500c left of the budget", textOf(p.left))
+      -- What the player has chosen to spend, under the set's cost and over what is left (owner, 06.12).
+      local r = H._view.rects
+      assert.is_true(r["plate.count"].y < r["plate.held"].y and r["plate.held"].y < r["plate.left"].y)
+      press(rowOf("Webwing Cloak").box)                            -- and GoldCap's cloak
+      assert.equal("2 of them on your BUY list for 3000c", textOf(plate().held))
+      press(rowOf("Webwing Cloak").box)
       assert.same(rgb(GC.Theme.color.fgMuted), colourOf(p.left))
       assert.equal("+2.0 DPS", textOf(p.big))
       ov.budget = 8000
@@ -403,6 +411,7 @@ describe("HERO tab", function()
       assert.equal("BEST SET FOR YOUR GOLD", textOf(plate().label))
       assert.equal("3 upgrades for 6500c", textOf(plate().count))
       assert.equal("1500c left of the budget", textOf(plate().left))
+      assert.is_false(shown(plate().held))
     end)
 
     it("puts the set on the Upgrades list, each line capped, and then says it is there", function()
@@ -413,6 +422,7 @@ describe("HERO tab", function()
       assert.same({ [101] = 1050, [105] = 1575, [102] = 4200 }, GC.db.runLineCaps[run().code])
       local p = plate()
       assert.truthy(textOf(p.add.text):find("On your BUY list", 1, true))
+      assert.equal("All of them on your BUY list", textOf(p.held))   -- the line above says what
       assert.is_false(enabled(p.add))
       assert.is_true(enabled(p.open))
       press(p.open)
@@ -1650,7 +1660,7 @@ describe("HERO tab", function()
       assert.same({ plate = textOf(plate().count), held = textOf(plate().held), add = textOf(plate().add.text),
         badge = textOf(strip15().badge) }, open)
       assert.equal("+0.4", open.badge)                              -- the slot's choice, Cloak 2
-      assert.equal("One slot already on your BUY list", open.held)
+      assert.equal("One of them on your BUY list for 800c", open.held)  -- Cloak 2
       -- GoldCap's own pick on the list: no tag.
       press(row.box)
       press(rowOf("Webwing Cloak").box)
@@ -1777,7 +1787,7 @@ describe("HERO tab", function()
         withChoices(3)
         result.slots[1].alts[1] = cand(111, "Cloak of the Uncommonly Verbose Archmagus of the Falcon", 99990000, 4.5)
         H.Show()
-        press(plate().add)                                          -- the plate's third line: slots on the list
+        press(plate().add)                                          -- the plate's second line: what the list holds
         click(rowOf("Webwing Cloak"))
         press(rowNamed("Cloak 2").radio)
         for _, size in ipairs({ { 520, 422 }, { 600, 552 } }) do

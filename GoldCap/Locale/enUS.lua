@@ -2445,8 +2445,9 @@ GC.Locales.enUS = {
   ["Done"] = "Done",
   ["Your pick"] = "Your pick",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "One piece per slot goes on your BUY list. Click the filled one to take %s off.",
-  ["One slot already on your BUY list"] = "One slot already on your BUY list",
-  ["%d slots already on your BUY list"] = "%d slots already on your BUY list",
+  ["All of them on your BUY list"] = "All of them on your BUY list",
+  ["One of them on your BUY list for %s"] = "One of them on your BUY list for %s",
+  ["%d of them on your BUY list for %s"] = "%d of them on your BUY list for %s",
   ["Your choice for this slot."] = "Your choice for this slot.",
   ["Another choice for this slot."] = "Another choice for this slot.",
 }

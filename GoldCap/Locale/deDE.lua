@@ -2464,8 +2464,9 @@ GC.Locales.deDE = {
   ["Done"] = "Fertig",
   ["Your pick"] = "Deine Wahl",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "Ein Teil pro Platz kommt auf deine BUY-Liste. Klick das gefüllte, um %s herunterzunehmen.",
-  ["One slot already on your BUY list"] = "Ein Platz schon auf deiner BUY-Liste",
-  ["%d slots already on your BUY list"] = "%d Plätze schon auf deiner BUY-Liste",
+  ["All of them on your BUY list"] = "Alle auf deiner BUY-Liste",
+  ["One of them on your BUY list for %s"] = "Davon eine auf deiner BUY-Liste für %s",
+  ["%d of them on your BUY list for %s"] = "Davon %d auf deiner BUY-Liste für %s",
   ["Your choice for this slot."] = "Deine Wahl für diesen Platz.",
   ["Another choice for this slot."] = "Eine andere Wahl für diesen Platz.",
 }

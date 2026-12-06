@@ -496,6 +496,7 @@ describe("HeroView", function()
         assert.equal(3, b.plate.count)
         assert.equal(2, b.plate.missing)
         assert.equal(1, b.plate.held)                               -- one slot already on the list
+        assert.equal(900, b.plate.heldCost)                         -- the player's cloak
         assert.same({}, b.stale)
         assert.equal(112, b.bySlot[15].offer.itemID)
       end
@@ -513,7 +514,8 @@ describe("HeroView", function()
     it("adds a slot's piece the list holds beyond GoldCap's set, and goes below nothing left over the budget", function()
       -- The gloves the budget buys alone, on the list: a fourth piece, the set the player's.
       local gloves = V.Build(world(), { r = answer(0), lines = { { i = 103, q = 1, ver = "0" } }, bought = {} }).plate
-      assert.same({ 4, 8500, 1500, true, 1 }, { gloves.count, gloves.cost, gloves.left, gloves.yours, gloves.held })
+      assert.same({ 4, 8500, 1500, true, 1, 2000 },
+        { gloves.count, gloves.cost, gloves.left, gloves.yours, gloves.held, gloves.heldCost })
       assert.near(2.0, gloves.gain, 1e-9)
       -- A dearer budget: the gloves now make the set cost more than it may spend.
       local ov = world()

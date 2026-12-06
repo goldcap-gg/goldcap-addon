@@ -2340,8 +2340,9 @@ GC.Locales.zhTW = {
   ["Done"] = "完成",
   ["Your pick"] = "你的選擇",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "每個部位只有一件進入 BUY 清單。點擊已選中的一項即可移除%s。",
-  ["One slot already on your BUY list"] = "已有 1 個部位在 BUY 清單中",
-  ["%d slots already on your BUY list"] = "已有 %d 個部位在 BUY 清單中",
+  ["All of them on your BUY list"] = "全部已在 BUY 清單中",
+  ["One of them on your BUY list for %s"] = "其中 1 件已在 BUY 清單中，共 %s",
+  ["%d of them on your BUY list for %s"] = "其中 %d 件已在 BUY 清單中，共 %s",
   ["Your choice for this slot."] = "你為這個部位選的裝備。",
   ["Another choice for this slot."] = "這個部位的另一個選擇。",
 }

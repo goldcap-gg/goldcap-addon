@@ -2529,8 +2529,9 @@ GC.Locales.ukUA = {
   ["Done"] = "Готово",
   ["Your pick"] = "Ваш вибір",
   ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "До списку BUY іде одна річ на комірку. Клацніть позначену, щоб прибрати: %s.",
-  ["One slot already on your BUY list"] = "Одна комірка вже у списку BUY",
-  ["%d slots already on your BUY list"] = "Комірок уже у списку BUY: %d",
+  ["All of them on your BUY list"] = "Усі вже у списку BUY",
+  ["One of them on your BUY list for %s"] = "Одне з них у списку BUY за %s",
+  ["%d of them on your BUY list for %s"] = "З них у списку BUY: %d за %s",
   ["Your choice for this slot."] = "Ваш вибір для цього слота.",
   ["Another choice for this slot."] = "Інший варіант для цього слота.",
 }
