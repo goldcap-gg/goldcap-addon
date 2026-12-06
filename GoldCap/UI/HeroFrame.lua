@@ -397,7 +397,7 @@ local function wornFrame()
   local ground = head:CreateTexture(nil, "BACKGROUND")
   ground:SetAllPoints()
   ground:SetAtlas("tooltip-compare-label")
-  local words = head:CreateFontString(nil, "ARTWORK", "GameTooltipText")
+  local words = Theme.ClientFont(head:CreateFontString(nil, "ARTWORK", "GameTooltipText"))
   words:SetPoint("CENTER")
   local c = GC.Kit.Tokens.blizzard.tipTitle
   words:SetTextColor(c[1], c[2], c[3], 1)
@@ -421,7 +421,7 @@ local function wornTip(owner, row)
   else
     tip:SetPoint("TOPLEFT", GameTooltip, "TOPRIGHT", 0, 0)
   end
-  view.wornWords:SetText(GC.Util.ClientText(GC.L["You wear"]))
+  view.wornWords:SetText(GC.L["You wear"])
   view.wornHead:SetWidth(view.wornWords:GetStringWidth() + 30)
   tip:SetInventoryItem("player", row.slot)
 end
