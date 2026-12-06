@@ -156,6 +156,99 @@ describe("HeroEngine", function()
     end
   end
 
+  -- The DPS model's path (GC.ForeverUpgrades.ModelFor, WeightsFor's weights from the character,
+  -- newBench's swapDps): a warrior with weapons that swing, whose numbers the driver's char()
+  -- answers. Each step reads the model and the weights again, as the client's plan does, and the
+  -- engine settles on a fresh Build's answer.
+  local CHAR = { ap = 120, rap = 20, crit = 0.06, apPer = { STR = 2, AGI = 0 }, rapPer = { AGI = 1 },
+    critPer = { AGI = 0.0005 } }
+  local function melee()
+    local w = warrior()
+    w.char = {}
+    for k, v in pairs(CHAR) do w.char[k] = v end
+    w.stats[990].ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 8
+    for n = 1, 4 do w.stats[700 + n].ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 5 + n * 2 end
+    w.stats[712].ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 21
+    w.stats[201].ITEM_MOD_AGILITY_SHORT = 4
+    w.stats[302].ITEM_MOD_ATTACK_POWER_SHORT = 12
+    return w
+  end
+  local function modelled(w)
+    local d = driverOf(w)
+    d.char = function() return w.char end
+    return d
+  end
+  local function byModel(w, a)
+    local m = U.ModelFor(modelled(w), w.class, not a.skip)
+    a.weights, a.opts.model = U.WeightsFor({}, w.class, m), m
+    return m
+  end
+
+  local MODEL_CASES = {
+    { "the gold goes down, then up", { function(w) w.money = 250 end, function(w) w.money = 900 end } },
+    { "a piece is put on, then the old one again",
+      { function(w) w.worn[1] = "item:104" end, function(w) w.worn[1] = "item:901" end } },
+    { "a hand changes, and both hands follow",
+      { function(w) w.worn[16] = "item:704" end, function(w) w.worn[17] = "item:711" end,
+        function(w) w.worn[16], w.worn[17] = "item:712", nil end } },
+    { "the attack power and the crit move", { function(w) w.char.ap = 150 end, function(w) w.char.crit = 0.08 end } },
+    { "the character levels", { function(w) w.level = 21 end } },
+  }
+  for _, case in ipairs(MODEL_CASES) do
+    for _, budget in ipairs({ false, 3, 1 }) do
+      it("by the DPS model, " .. case[1] .. (budget and (" (in budgeted steps of %d ms)"):format(budget) or ""), function()
+        local w = melee()
+        local a = { skip = false, opts = {} }
+        assert.is_not_nil(byModel(w, a), "a model")
+        assert.is_true(U.Derived(a.weights), "weights from the character")
+        local e = H.New(modelled(w))
+        e:Sync(w.gear, a.weights, a.skip, a.opts)
+        settle(e)
+        for i, step in ipairs(case[2]) do
+          step(w, a)
+          byModel(w, a)
+          e:Sync(w.gear, a.weights, a.skip, a.opts)
+          assert.same(U.Build(w.gear, modelled(w), a.weights, a.skip, a.opts), settle(e, budget or nil), "step " .. i)
+        end
+      end)
+    end
+  end
+
+  -- The melee answer as 7e535a10 gave it: every slot's strongest piece, its gain and its DPS, the
+  -- choices beside it, and the set. Whatever changes around the DPS model, a melee character whose
+  -- numbers stay gets these rows.
+  local MELEE_PIN = {
+    "HEAD 103@210:4.180000:0.454286 [102@140:2.560000:0.151429 105@350:7.420000:1.060000]",
+    "NECK 603@210:4.180000:0.454286 [605@350:7.420000:1.060000 602@140:2.560000:0.151429]",
+    "CHEST 203@210:4.180000:0.454286 [205@350:7.420000:1.060000 202@140:2.560000:0.151429 201@70:1.170000:-0.118571]",
+    "HANDS 403@210:4.180000:0.454286 [405@350:7.420000:1.060000 402@140:2.560000:0.151429]",
+    "FEET 302@140:8.920000:1.060000 [303@210:4.180000:0.454286]",
+    "FINGER1 503@210:4.180000:0.454286 [505@350:7.420000:1.060000 502@140:2.560000:0.151429]",
+    "FINGER2 503@210:4.180000:0.454286 [505@350:7.420000:1.060000 502@140:2.560000:0.151429]",
+    "MAINHAND 712@400:112.300000:15.900000 [704@320:48.200000:6.814286 703@240:30.180000:4.240000 702@160:12.160000:1.665714]",
+    "OFFHAND 704@320:55.196000:7.813714 [703@240:45.444000:6.420571 702@160:35.692000:5.027429 701@80:25.940000:3.634286]",
+    "set 890 127.960000 HEAD=102 NECK=603 FEET=302 MAINHAND=712",
+  }
+  it("gives a melee character by the DPS model the answer it gave before the weights work", function()
+    local w = melee()
+    local a = { skip = false, opts = {} }
+    byModel(w, a)
+    local r = U.Build(w.gear, modelled(w), a.weights, a.skip, a.opts)
+    local rows = {}
+    local function c(x)
+      return ("%d@%d:%.6f:%s"):format(x.itemID, x.unit, x.gain, x.dps and ("%.6f"):format(x.dps) or "-")
+    end
+    for _, s in ipairs(r.slots) do
+      local alts = {}
+      for _, x in ipairs(s.alts) do alts[#alts + 1] = c(x) end
+      rows[#rows + 1] = s.group .. " " .. c(s.best) .. " [" .. table.concat(alts, " ") .. "]"
+    end
+    local set = {}
+    for _, x in ipairs(r.set.list) do set[#set + 1] = x.group .. "=" .. x.itemID end
+    rows[#rows + 1] = ("set %d %.6f %s"):format(r.set.cost, r.set.gain, table.concat(set, " "))
+    assert.same(MELEE_PIN, rows)
+  end)
+
   -- The tooltip reads after the weighing spread over calls: a call stops after a step once its
   -- budget is spent, and a step is one unit's picks (with its choices, shown at once), one unit's
   -- set choices, one unit's other choices or the set. The hands are the largest unit: two groups.
