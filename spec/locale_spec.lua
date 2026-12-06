@@ -683,6 +683,10 @@ describe("locale layer", function()
       -- Equip on a bag row.
       "Equip",
       "You cannot change gear in combat.",
+      -- The weights panel: its trees and its source switch.
+      "Weights from",
+      "1 point",
+      "%d points",
     }
     for _, code in ipairs(helper.localeCodes()) do
       local loc = helper.loadModule("Locale/Core.lua")

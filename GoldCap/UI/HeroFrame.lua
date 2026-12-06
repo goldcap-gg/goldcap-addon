@@ -50,7 +50,7 @@ local HD = {
   EQUIP_H = 24, STALE_ICON = 22,
   -- The panels over the tab's right side.
   PANEL_W = 340, PANEL_W_NARROW = 318, PANEL_PAD = 12, PANEL_HEAD_H = 58, PANEL_FOOT_H = 48, PANEL_GUTTER = 22,
-  BOX_W = 62, COST_W = 92, PANEL_ICON = 26, LINE_ICON = 22, BTN_H = 26,
+  BOX_W = 62, COST_W = 92, PANEL_ICON = 26, LINE_ICON = 22, BTN_H = 26, TREE_ICON = 24, TREE_H = 58,
   GUIDE_ICON = 30, GUIDE_COL = 44, GUIDE_PAD = 8, GUIDE_GLYPH = 22,
   -- The container at the default window (720 x 600) until the client has laid it out: 720 less
   -- the rail and the left margin (88) and the scrollbar's gutter (32), 600 less the title bar
@@ -1772,6 +1772,23 @@ local function weightTokens(class, weights, roleWeights)
   return out
 end
 
+-- What ten points of a stat add to the character's DPS by its model (one point of weapon DPS), from
+-- the weights the model sets (never a number the player typed): a stat's weight there is K times
+-- what a point adds. nil for a stat the model does not set, and without the DPS model.
+local function worthHint(token, model, modelWeights, inForce)
+  if not (GC.HeroView.FigureKind(state.r) == "dps" and type(model) == "table" and tonumber(model.K)) then return nil end
+  local computed = GC.ForeverUpgrades.Computed(model)
+  local w = modelWeights[token]
+  if not (computed[token] and type(w) == "number") then return nil end
+  -- A weight the player typed: its own number, not the model's (the panel shows two decimals).
+  local own = inForce[token]
+  if type(own) ~= "number" or (own ~= w and math.abs(own - math.floor(w * 100 + 0.5) / 100) > 0.0051) then
+    return nil
+  end
+  local n = token == "DPS" and 1 or 10
+  return ("%d = %s"):format(n, GC.HeroView.FigureWords("dps", n * w / model.K))
+end
+
 -- A weight typed in its box: read as /gc weights reads one (GC.ForeverUpgrades.ApplyWeights, a comma
 -- taken for the decimal point), into a copy of the weights in force (EditWeights: those from the
 -- character as the boxes show them), so a stat with no box here keeps its own; 0 takes the stat off.
@@ -1799,6 +1816,8 @@ local function newWeightRow(p, token)
   setColor(row.name, Theme.color.fg)
   row.hint = Theme.Label(row.frame, 10)
   setColor(row.hint, Theme.color.fgDim)
+  row.worth = Theme.Label(row.frame, 11)
+  setColor(row.worth, Theme.color.fgMuted)
   row.box = newWell(row.frame, HD.BOX_W)
   row.box:SetPoint("RIGHT", row.frame, "RIGHT", 0, 0)
   row.box.box:SetScript("OnTextChanged", function(self, byUser)
@@ -1823,8 +1842,7 @@ local function setStyle(style)
 end
 
 -- Where the weights come from, while Forever Leveling BiS is there (GC.ForeverUpgrades.WeightSource,
--- prefs.heroWeights): its button in the weights panel offers both in the game's own radio menu, as
--- the share button does, and steps to the other on a client without it. Choosing weighs again.
+-- prefs.heroWeights): the two halves of a switch in the weights panel. Choosing weighs again.
 local function chooseSource(source)
   local p = prefs()
   if not p then return end
@@ -1832,28 +1850,40 @@ local function chooseSource(source)
   Hero.RefreshIfShown(true, "source")
 end
 
-local function sourceMenu(owner)
-  local U = GC.ForeverUpgrades
-  local function sourceOf() return (U.WeightSource(prefs())) end
-  local menu = _G.MenuUtil
-  if not (menu and menu.CreateRadioContextMenu) then
-    return chooseSource(sourceOf() == "flbis" and "goldcap" or "flbis")
-  end
-  local entries = {}
-  for _, e in ipairs({ { U.FLB_NAME, "flbis" }, { "GoldCap", "goldcap" } }) do
-    entries[#entries + 1] = { GC.Util.ClientText(e[1]), e[2] }
-  end
-  menu.CreateRadioContextMenu(owner, function(source) return sourceOf() == source end, chooseSource, unpack(entries))
+-- A talent tree as a small tab: its icon, its name and the points in it.
+local function newTree(parent)
+  local t = { frame = Theme.Card(parent, GC.Kit.Tokens.ink(0), GC.Kit.Tokens.ink(0.08), true) }
+  t.icon = t.frame:CreateTexture(nil, "ARTWORK")
+  t.icon:SetSize(HD.TREE_ICON, HD.TREE_ICON)
+  t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  t.name = Theme.Label(t.frame, 11)
+  t.name:SetJustifyH("CENTER")
+  t.count = Theme.Num(t.frame, 10)
+  t.count:SetJustifyH("CENTER")
+  setColor(t.count, Theme.color.fgDim)
+  return t
 end
 
 local function newWeights()
   local p = newPanel()
   p.rows, p.pool, p.boxes = {}, {}, {}
-  -- With Forever Leveling BiS there: the button that picks the weights' source, and while it weighs,
+  p.trees = { newTree(p.body), newTree(p.body), newTree(p.body) }
+  -- With Forever Leveling BiS there: where the weights come from, as a switch, and while it weighs,
   -- the line that stands in for the stats.
-  p.source = Theme.Button(p.body, "ghost", "plaque")
-  p.source:SetHeight(HD.BTN_H)
-  p.source:SetScript("OnClick", function(self) sourceMenu(self) end)
+  p.fromCap = Theme.Num(p.body, 9, true)
+  p.fromCap:SetJustifyH("LEFT")
+  setColor(p.fromCap, Theme.color.fgDim)
+  p.source = CreateFrame("Frame", nil, p.body)
+  KP.sunkenTrack(p.source)
+  p.sources = {}
+  for i, id in ipairs({ "goldcap", "flbis" }) do
+    local b = Theme.Button(p.source, "segment", "badge")
+    if b.SetGlow then b:SetGlow(false) end
+    b:SetHeight(22)
+    b:SetScript("OnClick", function() chooseSource(id) end)
+    b.id = id
+    p.sources[i] = b
+  end
   p.flb = Theme.Label(p.body, 11)
   setColor(p.flb, Theme.color.fg)
   -- A rogue's main hand: the two ways it is used, in the sunken track of a two-way switch
@@ -1887,6 +1917,71 @@ local function newWeights()
   return p
 end
 
+-- The talent trees, three small tabs across the body, the spec's framed gold: answers their height.
+local function paintTrees(p, inner, y)
+  local trees = GC.HeroView.Trees((state.r or {}).heroSpec, select(2, classOf()))
+  if #trees == 0 then
+    for _, t in ipairs(p.trees) do t.frame:Hide() end
+    return 0
+  end
+  local w = math.floor((inner - 2 * HD.SMALL) / 3)
+  local gold = Theme.color.gold
+  local h = HD.TREE_H
+  for i, t in ipairs(p.trees) do
+    local tree = trees[i] or { name = "", spent = 0 }
+    local on = tree.on
+    if tree.icon then t.icon:SetTexture(tree.icon) else t.icon:SetTexture(134400) end
+    if t.icon.SetDesaturated then t.icon:SetDesaturated(not on) end
+    t.icon:SetAlpha(on and 1 or 0.45)
+    put(t.name, tree.name)
+    setColor(t.name, on and Theme.color.goldHi or Theme.color.fgDim)
+    put(t.count, tree.spent == 1 and GC.L["1 point"] or GC.L["%d points"]:format(tree.spent))
+    t.frame:SetTint(on and { gold[1], gold[2], gold[3], 0.08 } or GC.Kit.Tokens.ink(0),
+      on and { gold[1], gold[2], gold[3], 0.7 } or GC.Kit.Tokens.ink(0.08))
+    local nh = wrapTo(t.name, w - 8)
+    local ph = heightOf(t.count)
+    h = math.max(h, 7 + HD.TREE_ICON + 3 + nh + 2 + ph + 6)
+  end
+  for i, t in ipairs(p.trees) do
+    at(t.frame, p.body, HD.PANEL_PAD + (i - 1) * (w + HD.SMALL), y, w, h)
+    t.icon:ClearAllPoints()
+    t.icon:SetPoint("TOP", t.frame, "TOP", 0, -7)
+    at(t.name, t.frame, 4, 7 + HD.TREE_ICON + 3)
+    t.count:ClearAllPoints()
+    t.count:SetPoint("TOP", t.name, "BOTTOM", 0, -2)
+    t.count:SetWidth(w - 8)
+    t.frame:Show()
+  end
+  return h
+end
+
+-- The source switch, while Forever Leveling BiS can weigh: its heading, and GoldCap's weights or
+-- Forever Leveling BiS's, the one in force filled gold. Answers its height.
+local function paintSource(p, inner, y, chosen)
+  put(p.fromCap, GC.Util.Upper(GC.L["Weights from"]))
+  local capH = heightOf(p.fromCap)
+  at(p.fromCap, p.body, HD.PANEL_PAD, y)
+  local half = math.floor((inner - 2 * HD.SEG_PAD - HD.SEG_GAP) / 2)
+  local words = { goldcap = "GoldCap", flbis = GC.ForeverUpgrades.FLB_NAME }
+  local beside = true
+  for _, b in ipairs(p.sources) do
+    label(b, words[b.id], 0)
+    if (b:GetWidth() or 0) > half then beside = false end
+  end
+  local x, sy = HD.SEG_PAD, HD.SEG_PAD
+  for _, b in ipairs(p.sources) do
+    b:SetVariant(((chosen and "flbis") or "goldcap") == b.id and "primary" or "segment")
+    b:SetWidth(beside and half or inner - 2 * HD.SEG_PAD)
+    at(b, p.source, x, sy)
+    if beside then x = x + half + HD.SEG_GAP else sy = sy + 22 + HD.SEG_GAP end
+  end
+  local trackH = beside and 22 + 2 * HD.SEG_PAD or 2 * 22 + HD.SEG_GAP + 2 * HD.SEG_PAD
+  at(p.source, p.body, HD.PANEL_PAD, y + capH + 4, inner, trackH)
+  p.fromCap:Show()
+  p.source:Show()
+  return capH + 4 + trackH
+end
+
 panelPaint.weights = function(p, width)
   local className, class = classOf()
   local colour = classColour(class)
@@ -1904,17 +1999,19 @@ panelPaint.weights = function(p, width)
     weights, derived = U.WeightsFor(prefs() or {}, class, state.r and state.r.model, state.r and state.r.weightsCtx)
   end
   local y = 4
-  -- Forever Leveling BiS there: its source button first, naming the choice its menu marks; while it
-  -- weighs, its line and no stats. Chosen but no score came back (Current's fallback): the line says
-  -- so above GoldCap's weights, which are the ones in force.
+  local th = paintTrees(p, inner, y)
+  if th > 0 then y = y + th + 10 end
+  -- Forever Leveling BiS there: its switch; while it weighs, its line and no stats. Chosen but no
+  -- score came back (Current's fallback): the line says so above GoldCap's weights, which are the
+  -- ones in force.
   local r = state.r or {}
   local flb = r.source == "flbis" and r.flbSpec ~= nil
   local chosen = r.flbSpec ~= nil and (U.WeightSource(prefs())) == "flbis"
-  p.source:SetShown(r.flbSpec ~= nil)
   if r.flbSpec then
-    label(p.source, GC.L["Stat weights: %s"]:format(chosen and U.FLB_NAME or "GoldCap"), 0)
-    at(p.source, p.body, HD.PANEL_PAD, y)
-    y = y + HD.BTN_H + 8
+    y = y + paintSource(p, inner, y, chosen) + 8
+  else
+    p.fromCap:Hide()
+    p.source:Hide()
   end
   p.flb:SetShown(chosen)
   if chosen then
@@ -1933,6 +2030,7 @@ panelPaint.weights = function(p, width)
   local roleWeights = type(model) == "table" and model.kind == "role" and model.weights or nil
   local byRole = derived and roleWeights ~= nil
   local computed = derived and U.Computed(model) or {}
+  local modelWeights = class and model and (U.WeightsFor(nil, class, model, nil)) or {}
   for i, entry in ipairs(flb and {} or weightTokens(class, weights, roleWeights)) do
     local row = p.pool[entry.token] or newWeightRow(p, entry.token)
     p.pool[entry.token] = row
@@ -1953,13 +2051,23 @@ panelPaint.weights = function(p, width)
     if not box.bad then
       box:SetTint(nil, entry.top and { gold[1], gold[2], gold[3], 0.65 } or GC.Kit.Tokens.ink(0.14))
     end
+    local hint = worthHint(entry.token, model, modelWeights, weights)
+    local worthW = 0
+    if hint then
+      put(row.worth, hint)
+      worthW = hug(row.worth) + HD.SMALL
+    else
+      row.worth:Hide()
+    end
     local textX = HD.PANEL_ICON + 9
-    local textW = inner - textX - HD.BOX_W - HD.GAP
+    local textW = inner - textX - HD.BOX_W - HD.GAP - worthW
     local nh, hh = wrapTo(row.name, textW), wrapTo(row.hint, textW)
     row.name:ClearAllPoints()
     row.name:SetPoint("TOPLEFT", row.frame, "TOPLEFT", textX, -5)
     row.hint:ClearAllPoints()
     row.hint:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -1)
+    row.worth:ClearAllPoints()
+    row.worth:SetPoint("RIGHT", row.frame, "RIGHT", -(HD.BOX_W + HD.SMALL), 0)
     local h = math.max(HD.PANEL_ICON, nh + 1 + hh) + 10
     at(row.frame, p.body, HD.PANEL_PAD, y, inner, h)
     row.frame:Show()

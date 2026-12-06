@@ -280,9 +280,9 @@ describe("HeroView", function()
 
     it("lists the class's three trees in the talent frame's order, the spec's one marked", function()
       assert.same({
-        { name = "Assassination", points = 0, icon = 132292, on = false },
-        { name = "Combat", points = 12, icon = 132090, on = true },
-        { name = "Subtlety", points = 0, icon = 132320, on = false },
+        { name = "Assassination", spent = 0, icon = 132292, on = false },
+        { name = "Combat", spent = 12, icon = 132090, on = true },
+        { name = "Subtlety", spent = 0, icon = 132320, on = false },
       }, V.Trees(COMBAT, "ROGUE"))
       assert.same({}, V.Trees(nil, "ROGUE"))
       assert.same({}, V.Trees(COMBAT, nil))

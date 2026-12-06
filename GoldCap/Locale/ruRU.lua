@@ -2509,4 +2509,7 @@ GC.Locales.ruRU = {
   ["%s over %s"] = "%s по сравнению с %s",
   ["Equip"] = "Надеть",
   ["You cannot change gear in combat."] = "В бою нельзя менять экипировку.",
+  ["%d points"] = "Очков: %d",
+  ["1 point"] = "1 очко",
+  ["Weights from"] = "Веса от",
 }

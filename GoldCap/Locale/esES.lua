@@ -2447,4 +2447,7 @@ GC.Locales.esES = {
   ["%s over %s"] = "%s sobre %s",
   ["Equip"] = "Equipar",
   ["You cannot change gear in combat."] = "No puedes cambiar de equipo en combate.",
+  ["%d points"] = "%d puntos",
+  ["1 point"] = "1 punto",
+  ["Weights from"] = "Pesos de",
 }

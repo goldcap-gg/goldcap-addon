@@ -334,7 +334,7 @@ function V.SpecLine(spec, short)
 end
 
 -- The class's three talent trees for the weights panel, in the talent frame's order: each
--- { name, points, icon (the client's, or nil), on (the tree the spec is) }. Empty without a spec or
+-- { name, spent (its talent points), icon (the client's, or nil), on (the tree the spec is) }. Empty without a spec or
 -- for a class with no trees.
 function V.Trees(spec, class)
   local S = GC.HeroSpec
@@ -343,7 +343,7 @@ function V.Trees(spec, class)
   local out = {}
   for i, t in ipairs(trees) do
     out[i] = { name = (spec.names and spec.names[i]) or U().SpecName(t.spec) or "",
-      points = spec.points and tonumber(spec.points[i]) or 0, icon = spec.icons and spec.icons[i] or nil,
+      spent = spec.points and tonumber(spec.points[i]) or 0, icon = spec.icons and spec.icons[i] or nil,
       on = spec.at == i }
   end
   return out

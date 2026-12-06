@@ -2429,4 +2429,7 @@ GC.Locales.enUS = {
   ["%s over %s"] = "%s over %s",
   ["Equip"] = "Equip",
   ["You cannot change gear in combat."] = "You cannot change gear in combat.",
+  ["%d points"] = "%d points",
+  ["1 point"] = "1 point",
+  ["Weights from"] = "Weights from",
 }

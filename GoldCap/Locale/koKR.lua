@@ -2365,4 +2365,7 @@ GC.Locales.koKR = {
   ["%s over %s"] = "%s (%s 대비)",
   ["Equip"] = "착용",
   ["You cannot change gear in combat."] = "전투 중에는 장비를 바꿀 수 없습니다.",
+  ["%d points"] = "%d점",
+  ["1 point"] = "1점",
+  ["Weights from"] = "가중치 출처",
 }

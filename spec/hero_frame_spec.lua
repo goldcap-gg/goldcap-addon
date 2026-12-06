@@ -815,48 +815,84 @@ describe("HERO tab", function()
         ScoreItem = function() return 1 end }
     end
 
-    it("says Forever Leveling BiS sets the weights while it weighs, and switches to GoldCap's", function()
+    it("says Forever Leveling BiS sets the weights while it weighs, and switches to GoldCap's on the switch", function()
       flbThere()
       result.source, result.flbSpec = "flbis", "beastmastery"
       H.Show()
       press(top().weights)
       local p = panel("weights")
       assert.is_true(shown(p.source))
-      assert.equal("Stat weights: Forever Leveling BiS", textOf(p.source.text))
+      assert.equal("WEIGHTS FROM", textOf(p.fromCap))
+      local goldcap, flb = p.sources[1], p.sources[2]
+      assert.same({ "GoldCap", "Forever Leveling BiS" }, { textOf(goldcap.text), textOf(flb.text) })
+      -- The one in force filled gold.
+      assert.same(rgb(GC.Kit.Tokens.color.primaryText), colourOf(flb.text))
+      assert.same(rgb(GC.Kit.Tokens.color.text3), colourOf(goldcap.text))
       assert.equal("Forever Leveling BiS sets the weights for your spec, Beast Mastery, and your level."
         .. " Change the spec or its weights there: /bis", textOf(p.flb))
       assert.same({}, statsShown(p))
-      -- No MenuUtil here: a press switches to the other and weighs again.
       local before = builds
-      press(p.source)
+      press(goldcap)
       assert.equal("goldcap", prefs.heroWeights)
       assert.is_true(builds > before)
       result.source = "goldcap"
       H.RefreshIfShown(true)
-      assert.equal("Stat weights: GoldCap", textOf(p.source.text))
+      assert.same(rgb(GC.Kit.Tokens.color.primaryText), colourOf(goldcap.text))
       assert.is_false(shown(p.flb))
-      -- Without it, no button.
+      press(flb)
+      assert.is_nil(prefs.heroWeights)                              -- Forever Leveling BiS: the default
+      -- Without it, no switch.
       result.flbSpec = nil
       H.RefreshIfShown(true)
       assert.is_false(shown(p.source))
+      assert.is_false(shown(p.fromCap))
     end)
 
-    it("offers both sources in the game's own radio menu, the one in force ticked", function()
-      flbThere()
-      local menus = {}
-      _G.MenuUtil = { CreateRadioContextMenu = function(owner, isSelected, setSelected, ...)
-        menus[#menus + 1] = { owner = owner, isSelected = isSelected, setSelected = setSelected, entries = { ... } }
-      end }
-      result.source, result.flbSpec = "flbis", "fury"
+    it("shows the class's three talent trees as tabs, the spec's framed gold, with the points in each", function()
       H.Show()
       press(top().weights)
       local p = panel("weights")
-      press(p.source)
-      local m = menus[1]
-      assert.same({ { "Forever Leveling BiS", "flbis" }, { "GoldCap", "goldcap" } }, m.entries)
-      assert.is_true(m.isSelected("flbis"))
-      m.setSelected("goldcap")
-      assert.equal("goldcap", prefs.heroWeights)
+      local names, points, icons = {}, {}, {}
+      for i, t in ipairs(p.trees) do
+        assert.is_true(shown(t.frame))
+        names[i], points[i], icons[i] = textOf(t.name), textOf(t.count), W.state(t.icon).file
+      end
+      assert.same({ "Assassination", "Combat", "Subtlety" }, names)
+      assert.same({ "0 points", "12 points", "0 points" }, points)
+      assert.same({ 132292, 132090, 132320 }, icons)
+      assert.same(rgb(GC.Theme.color.goldHi), colourOf(p.trees[2].name))
+      assert.same(rgb(GC.Theme.color.fgDim), colourOf(p.trees[1].name))
+      -- No spec read yet: no trees.
+      result.heroSpec = nil
+      H.RefreshIfShown(true)
+      assert.is_false(shown(p.trees[1].frame))
+    end)
+
+    it("says what ten points of each stat the model sets add, and nothing for a stat it does not or a number typed", function()
+      local U = GC.ForeverUpgrades
+      result.model = U.DpsModel("ROGUE", { ap = 100, rap = 50, crit = 0.05, apPer = { STR = 1, AGI = 1 }, rapPer = { AGI = 1 },
+        critPer = { AGI = 0.0005 } }, { MAINHAND = { dps = 8, speed = 1.8 }, OFFHAND = { dps = 6 }, RANGED = { dps = 0 } })
+      H.Show()
+      press(top().weights)
+      local p = panel("weights")
+      local function hint(token)
+        for _, r in ipairs(p.rows) do
+          if shown(r.frame) and r.token == token then return shown(r.worth) and textOf(r.worth) or nil end
+        end
+      end
+      -- K is 7: ten Agility at 0.7086 add 1.01 DPS; one weapon DPS at 7.35 adds 1.05.
+      assert.same({ "10 = +1.0 DPS", "10 = +0.9 DPS", "10 = +0.9 DPS", "1 = +1.1 DPS" },
+        { hint("AGI"), hint("STR"), hint("AP"), hint("DPS") })
+      assert.is_nil(hint("STA"))
+      assert.is_nil(hint("ARMOR"))
+      typeInto(p.boxes.AGI.box, "2")
+      runTimers()
+      assert.is_nil(hint("AGI"))
+      assert.equal("10 = +0.9 DPS", hint("STR"))
+      -- Without the DPS model, no hints at all.
+      result.model = { kind = "role", role = "healer", K = 0.2, weights = {} }
+      H.RefreshIfShown(true)
+      assert.is_nil(hint("STR"))
     end)
 
     it("is narrower at the least window", function()

@@ -2448,4 +2448,7 @@ GC.Locales.deDE = {
   ["%s over %s"] = "%s gegenüber %s",
   ["Equip"] = "Anlegen",
   ["You cannot change gear in combat."] = "Im Kampf kannst du keine Ausrüstung wechseln.",
+  ["%d points"] = "%d Punkte",
+  ["1 point"] = "1 Punkt",
+  ["Weights from"] = "Gewichte von",
 }

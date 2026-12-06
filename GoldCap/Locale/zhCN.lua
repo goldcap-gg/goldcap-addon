@@ -2323,4 +2323,7 @@ GC.Locales.zhCN = {
   ["%s over %s"] = "%s（相比 %s）",
   ["Equip"] = "装备",
   ["You cannot change gear in combat."] = "战斗中无法更换装备。",
+  ["%d points"] = "%d 点",
+  ["1 point"] = "1 点",
+  ["Weights from"] = "权重来源",
 }
