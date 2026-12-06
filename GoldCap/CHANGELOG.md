@@ -1,5 +1,16 @@
 # GoldCap
 
+## 0.49.0 (unreleased)
+
+- BUY: if you use TradeSkillMaster, Import now has Move from TSM, which turns your TSM groups into
+  BUY lists in one step. Each group with items becomes a list, and each item comes with its
+  Shopping restock quantity and its Shopping or Sniper maximum price as the most GoldCap pays for
+  one. The window shows first what will move and what stays in TSM: battle pets, and Crafting,
+  Mailing, Vendoring and Warehousing operations. Moving again updates the same lists. /gc tsm opens
+  it too.
+- BUY: a TSM group string with gear kept at an item level now imports, instead of the whole paste
+  being refused. The item level becomes the lowest level BUY buys of that item.
+
 ## 0.48.0 (2026-12-06)
 
 - GoldCap is up to date for patch 12.1.7, so it loads without ticking "Load out of date AddOns".
