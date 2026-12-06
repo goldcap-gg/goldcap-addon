@@ -105,6 +105,7 @@ Core/PurchaseSlot.lua
 Core/PurchaseCall.lua
 Core/ListStrings.lua
 Core/AppRuns.lua
+Core/TsmMigrate.lua
 Core/Caps.lua
 Core/GroupRules.lua
 Core/SellRounds.lua
