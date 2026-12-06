@@ -1045,7 +1045,12 @@ describe("HERO tab", function()
   describe("stability", function()
     local t
     local function paints() return H._view.paints or 0 end
-    local function over(v) W.state(H._view.container).mouseOver = v end
+    -- The cursor over the list's card (the tab around it too), or over the tab outside the list.
+    local function over(v)
+      W.state(H._view.list.frame).mouseOver = v
+      W.state(H._view.container).mouseOver = v
+    end
+    local function overTab(v) W.state(H._view.container).mouseOver = v end
     local function frame() local w = H._view.watch; W.state(w).scripts.OnUpdate(w, 0.016) end
     local function watching() return H._view.watch ~= nil and W.state(H._view.watch).scripts.OnUpdate ~= nil end
     before_each(function()
@@ -1065,22 +1070,65 @@ describe("HERO tab", function()
       assert.same(before, rowsShown())
     end)
 
-    it("paints no answer while the cursor is over the tab, and the last one once it leaves", function()
+    it("paints an answer that keeps every row's piece at once, the cursor on the list or not", function()
       H.Show()
       local p0 = paints()
       over(true)
       t = t + 5
-      for _ = 1, 3 do H.Render(result, NOW) end
-      assert.equal(p0, paints())
-      assert.is_true(watching())
-      frame()                                                       -- still over it
-      assert.equal(p0, paints())
-      over(false)
-      frame()
+      ov.slots[4].offer.dps = 0.9                                   -- the cloak's figure moves, its piece stays
+      H.Render(result, NOW)
+      assert.equal(p0 + 1, paints())
+      assert.equal("+0.9", textOf(rowOf("Webwing Cloak").gain))
+      assert.is_false(watching())
+    end)
+
+    it("fills a skeleton in place under the cursor, the weigh line moving with it", function()
+      result.partial = true
+      ov.slots[3].reason, ov.slots[3].offer = "loading", nil
+      H.Show()
+      local before = rowsShown()
+      local p0 = paints()
+      over(true)
+      t = t + 5
+      ov.slots[3].reason, ov.slots[3].offer = nil, offer(103, "Bristlebark Gloves", 2000, 3, "budget")
+      H.Render(result, NOW)
       assert.equal(p0 + 1, paints())
       assert.is_false(watching())
+      assert.are_not.same(before, rowsShown())
+      assert.is_truthy(rowOf("Webwing Cloak"))
+    end)
+
+    it("holds a list that would show other pieces while the cursor is on it, paints the rest, and the list once it leaves", function()
+      H.Show()
+      local p0 = paints()
+      local before = rowsShown()
+      over(true)
+      t = t + 5
+      ov.slots[5].offer = offer(122, "Robe of the Moccasin", 3000, 9, "set")    -- the chest: another piece
+      H.Render(result, NOW)
+      assert.equal(p0 + 1, paints())                                -- the top, the plate, the strip
+      assert.same(before, rowsShown())                              -- the list as it was
+      assert.is_true(watching())
+      frame()                                                       -- still over it
+      assert.same(before, rowsShown())
+      over(false)
+      frame()
+      assert.is_false(watching())
+      t = t + 1                                                     -- the pace: a second after the last paint
       runTimers()
-      assert.equal(p0 + 1, paints())
+      assert.equal(p0 + 2, paints())
+      assert.is_truthy(rowOf("Robe of the Moccasin"))
+      assert.is_nil(rowOf("Prospector's Chestpiece"))
+    end)
+
+    it("paints an answer that moves rows at once while the cursor is on the tab but not on the list", function()
+      H.Show()
+      overTab(true)
+      t = t + 5
+      ov.slots[5].offer = offer(122, "Robe of the Moccasin", 3000, 9, "set")
+      H.Render(result, NOW)
+      assert.is_truthy(rowOf("Robe of the Moccasin"))
+      assert.is_false(watching())
     end)
 
     it("paints a burst of answers at most once a second, the last one then", function()

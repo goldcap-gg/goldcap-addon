@@ -1526,6 +1526,17 @@ local function lightSlot(slot)
   end
 end
 
+-- The list's row that stands for `slot` (its offer or bag piece), as the list shows it now, and its
+-- index; nil when the slot has no row there. Found by slot: a list held under the cursor keeps the
+-- rows it shows while the strip already paints the newest answer.
+local function listRowOf(slot)
+  for i, row in ipairs(view.list and view.list.rows or {}) do
+    local d = row:IsShown() and row.data or nil
+    if d and d.slot == slot and (d.kind == "offer" or d.kind == "bag") then return row, i end
+  end
+  return nil
+end
+
 -- The list's row `i` into sight, when the list scrolls.
 local function scrollTo(i)
   local l = view.list
@@ -1564,7 +1575,7 @@ local function newSlot(parent)
   b:SetScript("OnEnter", function(self)
     local cell = self.cell
     if not cell then return end
-    local row = cell.row and view.list.rows[cell.row] or nil
+    local row = cell.row and listRowOf(cell.slot) or nil
     if row and row.data and row.data.kind ~= "skeleton" then
       hoverPiece(self, row.data)
       row.light:Show()
@@ -1583,7 +1594,8 @@ local function newSlot(parent)
     if self.tipLink and type(handle) == "function" and handle(self.tipLink) then return end
     if not (self.cell and self.cell.row) then return end
     toggleOpen(self.cell.slot)
-    if self.cell and self.cell.row then scrollTo(self.cell.row) end
+    local _, i = listRowOf(self.cell.slot)
+    if i then scrollTo(i) end
   end)
   return b
 end
@@ -3088,7 +3100,7 @@ end
 local function pieceOf(owner)
   if owner.data then return owner.data end
   local cell = owner.cell
-  local row = cell and cell.row and view.list and view.list.rows[cell.row] or nil
+  local row = cell and cell.row and listRowOf(cell.slot) or nil
   return row and row.data or nil
 end
 
@@ -3117,7 +3129,43 @@ local function clock()
   return type(t) == "function" and t() or nil
 end
 
-paint = function()
+-- Whether the list shows the same rows as `vm` would: each row the same slot and the same piece, or a
+-- skeleton the answer fills in place; the lines below them the same. Values may differ.
+local function rowKey(d)
+  local o = d.offer
+  return (d.kind or "") .. "|" .. tostring(d.slot) .. "|" .. tostring(o and (o.itemString or o.link) or d.worn or "")
+end
+
+local function sameRows(was, now)
+  if not (was and now) or #was.rows ~= #now.rows or #was.stale ~= #now.stale then return false end
+  for i, a in ipairs(was.rows) do
+    local b = now.rows[i]
+    if a.kind == "skeleton" then
+      if a.slot ~= b.slot then return false end
+    elseif rowKey(a) ~= rowKey(b) then
+      return false
+    end
+  end
+  for i, a in ipairs(was.stale) do
+    if a.itemID ~= now.stale[i].itemID then return false end
+  end
+  return true
+end
+
+-- The cursor is over the list's card (its rows, its headings).
+local function listOver()
+  local f = view.list and view.list.frame
+  return f ~= nil and f.IsMouseOver ~= nil and f:IsMouseOver() == true
+end
+
+local watchList -- forward: paints a held list once the cursor leaves it (below)
+
+-- The whole tab from the last answer. `mayHold` (an answer the player did not ask for): while the
+-- cursor is over the list, a list that would show other rows (a row's piece changed, a row came or
+-- went, an open slot's pieces moved) keeps the rows it shows, and is painted once the cursor leaves
+-- it; the rest of the tab (the top, the plate or the weigh line, the strip) and a list that keeps
+-- its rows (a skeleton filled, a figure or a price moved) are painted at once.
+paint = function(mayHold)
   if not (view.container and view.top) then return end
   if Prof.on then Prof.Push("paint") end
   -- The newest answer the service handed over, whoever paints.
@@ -3135,6 +3183,7 @@ paint = function()
   local vm = GC.HeroView.Build(overview(), { r = r, lines = state.lines, bought = state.bought, level = levelOf(),
     open = state.open, all = state.all })
   state.vm = vm
+  local hold = mayHold == true and state.listVm ~= nil and listOver() and not sameRows(state.listVm, vm)
   lightOff()
   local y = layoutTop(vm, r, width) + HD.GAP
   local ready = vm.state == "ready"
@@ -3150,7 +3199,13 @@ paint = function()
     y = y + layoutMessage(vm, width, y) + HD.GAP
   end
   y = y + layoutStrip(vm, width, y) + HD.GAP
-  layoutList(vm, width, y, height)
+  if hold then
+    state.dirty = true
+    watchList()
+  else
+    layoutList(vm, width, y, height)
+    state.listVm = vm
+  end
   paintGuideIfUp()
   paintPanels()
   -- A repaint under a still cursor (the player's own click) can hand the hovered row or slot another
@@ -3163,22 +3218,17 @@ paint = function()
 end
 
 -- Nothing moves under the cursor. What the tab did not ask for (an answer of the live service, the
--- bags) waits while the cursor is anywhere on the tab, and is painted once it leaves; the client's
--- own IsMouseOver is asked every frame while one waits (a child's OnLeave alone misses a cursor
--- leaving through a panel, or the window closing under it). Answers are painted at most every
--- PACE_S, the last one then; the player's own clicks, opening the tab and its first paint paint at
--- once (paint()).
-local function cursorOver()
-  local c = view.container
-  return c ~= nil and c.IsMouseOver ~= nil and c:IsMouseOver() == true
-end
-
+-- bags, an item's data arriving) is painted at most every PACE_S, the last one then, and its list
+-- waits while the cursor is over it if it would show other rows (paint's `mayHold`); the client's
+-- own IsMouseOver is asked every frame while one waits (a row's OnLeave alone misses a cursor
+-- leaving through a panel, or the window closing under it). The player's own clicks, opening the
+-- tab and its first paint paint at once and whole (paint()).
 local requestPaint
 
-local function watchCursor()
+watchList = function()
   if not view.watch then view.watch = CreateFrame("Frame", nil, view.container) end
   view.watch:SetScript("OnUpdate", function(self)
-    if cursorOver() then return end
+    if listOver() then return end
     self:SetScript("OnUpdate", nil)
     requestPaint()
   end)
@@ -3187,7 +3237,6 @@ end
 requestPaint = function()
   if not (state.dirty and shown()) then return end
   if not state.vm then return paint() end
-  if cursorOver() then return watchCursor() end
   local now, last = clock(), state.paintedAt
   local timer = _G.C_Timer
   if now and last and now - last < HD.PACE_S and type(timer) == "table" and type(timer.After) == "function" then
@@ -3200,7 +3249,7 @@ requestPaint = function()
     end
     return
   end
-  paint()
+  paint(true)
 end
 
 local function build()
