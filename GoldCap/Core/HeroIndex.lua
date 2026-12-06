@@ -32,7 +32,7 @@ function I.New(gear, driver)
   for id in pairs(gear.items) do ids[#ids + 1] = id end
   table.sort(ids)
   return setmetatable({ gear = gear, at = gear.at, driver = driver, ids = ids, nextAt = 1, items = {},
-    units = {}, groups = {}, lots = 0 }, Index)
+    units = {}, unitItems = {}, groups = {}, lots = 0 }, Index)
 end
 
 -- Whether this index is `gear`'s: the same table, at the same `at`.
@@ -41,6 +41,9 @@ function Index:For(gear) return self.gear == gear and self.at == gear.at end
 -- Whether every item is read, and how many are not yet.
 function Index:Done() return self.nextAt > #self.ids end
 function Index:Left() return #self.ids - self.nextAt + 1 end
+
+-- How many items of `unit` are read so far.
+function Index:ItemsOf(unit) return self.unitItems[unit] or 0 end
 
 -- Reads items in order until all are read or stop(n), asked after each item with its work (one,
 -- and one per lot decoded), says to stop. stop nil: to the end. True once every item is read.
@@ -70,6 +73,7 @@ function Index:Step(stop)
         end
       end
       self.items[id] = item
+      self.unitItems[unit] = (self.unitItems[unit] or 0) + 1
       self.lots = self.lots + n
       if Prof.on then Prof.Count("lots", n) end
     end

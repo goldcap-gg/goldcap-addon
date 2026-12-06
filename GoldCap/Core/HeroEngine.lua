@@ -10,6 +10,8 @@
 --   e:Sync(gear, weights, skipUsable, opts)   -- what to weigh, as Build's arguments
 --   e:Advance(budgetMs)                       -- nil: to the end; true once no work is left
 --   e:Result()                                -- Build's answer
+--   e:OnItemInfo(itemID), e:Repoll()          -- an item arrived; ask again for what it waits on
+--   e:Unsure()                                -- a verdict the tooltip could not give waits
 --
 -- A unit's lots share item strings, and no other unit's do, so a unit weighed alone reads what a
 -- whole build reads for it: the tooltip checks per slot and the frontier's, in the same order.
@@ -71,8 +73,9 @@ local function fp(v, depth)
   return "{" .. table.concat(parts, ",") .. "}"
 end
 
--- Work units per millisecond of budget when the engine has no clock: about a lot weighed each.
-local WORK_PER_MS = 40
+-- Work units per millisecond of budget when the engine has no clock: about a lot weighed each. A
+-- tooltip read (a verdict, a weapon's speed) counts as TOOLTIP_WORK of them.
+local WORK_PER_MS, TOOLTIP_WORK = 40, 10
 
 -- driver: Build's driver. opts.clock: a clock in milliseconds (debugprofilestop) for Advance's
 -- budget and for how long a verdict the tooltip could not give is kept (opts.keepUnsureS, 10 s);
@@ -80,7 +83,7 @@ local WORK_PER_MS = 40
 function H.New(driver, opts)
   opts = type(opts) == "table" and opts or {}
   local e = setmetatable({ driver = driver, clock = opts.clock, keepUnsureS = opts.keepUnsureS or 10, us = {},
-    arrived = {} }, Engine)
+    arrived = {}, reads = 0 }, Engine)
   -- The loading sink the bench writes to: the unit being weighed takes what it says.
   e.sink = setmetatable({}, { __newindex = function(_, id) if e.sinkTo then e.sinkTo[id] = true end end })
   e.spd = { speeds = {}, asked = {}, reads = 0, wanted = {} }
@@ -209,6 +212,7 @@ function Engine:speedOf(itemID, read)
     sp.wanted[itemID] = true
     if sp.speeds[itemID] == false and not sp.asked[itemID] and sp.reads < GC.ForeverUpgrades.C.SPEED_READS then
       sp.asked[itemID], sp.reads = true, sp.reads + 1
+      self.reads = self.reads + 1
       local v = d.speed(itemID, true)
       if type(v) == "number" and v > 0 then sp.speeds[itemID] = v end
     end
@@ -432,6 +436,7 @@ function Engine:usable(us, c)
   if self.ctx.skipUsable then return c.known == true end
   local s = c.itemString
   if us.usable[s] == nil then
+    self.reads = self.reads + 1
     local u = self.driver.usable(s)
     if u == nil then
       us.unsure = true
@@ -584,7 +589,9 @@ end
 
 -- Whether anything is left to do.
 function Engine:hasWork()
-  if not self.out or not self.idx:Done() or next(self.arrived) ~= nil or self.setDirty then return true end
+  if not self.out or not self.idx:Done() or next(self.arrived) ~= nil or self.setDirty or self.setPending then
+    return true
+  end
   for _, unit in ipairs(units()) do
     local us = self.us[unit.key]
     if us.dirty or us.pick or us.opts or us.alts then return true end
@@ -592,12 +599,23 @@ function Engine:hasWork()
   return false
 end
 
+-- Whether a verdict the tooltip could not give waits in the last answer: with a clock it is asked
+-- again keepUnsureS after it was, by the first Advance after that.
+function Engine:Unsure()
+  for _, unit in ipairs(units()) do
+    if self.us[unit.key].unsure then return true end
+  end
+  return false
+end
+
 -- Runs the work there is, in this order: read the scan's items, take the items that arrived,
--- weigh the units marked, pick in each, make the set, then the choices beside each pick. nil
--- budgetMs: a whole pass, asking again first for everything the last answer waits on (Repoll),
--- as a build does. A budget in milliseconds (counted in work without a clock) stops between
--- steps and goes on at the next call; each unit weighed is shown at once, its choices without the
--- set until the set is made. True once no work is left.
+-- weigh the units marked, pick in each, the set's choices in each and the set, then the choices
+-- beside each pick. nil budgetMs: a whole pass, asking again first for everything the last answer
+-- waits on (Repoll), as a build does. A budget in milliseconds (counted in work without a clock,
+-- a tooltip read as TOOLTIP_WORK) stops after a step once it is spent and goes on at the next
+-- call: a step is a few lots weighed, or one unit's picks, its set choices, its other choices, or
+-- the set itself, so the tooltip reads spread over calls. Each unit weighed is shown at once, its
+-- choices without the set until the set is made. True once no work is left.
 function Engine:Advance(budgetMs)
   local ctx = self.ctx
   if not ctx or ctx.noWeights or ctx.noScan then return true end
@@ -608,21 +626,32 @@ function Engine:Advance(budgetMs)
   end
   if budgetMs == nil then self:Repoll() end
   local now = self.clock and self.clock()
+  local keep = self.keepUnsureS * 1000
   for _, unit in ipairs(units()) do
     local us = self.us[unit.key]
-    if us.unsure and now and us.unsureAt and now - us.unsureAt >= self.keepUnsureS * 1000 then us.pick = true end
+    -- A clock that went back (another addon's debugprofilestart) counts as the time being out.
+    if us.unsure and now and us.unsureAt and (now - us.unsureAt >= keep or now < us.unsureAt) then us.pick = true end
   end
   if not self:hasWork() then return true end
-  if not self.clock then
-    for _, unit in ipairs(units()) do
-      if self.us[unit.key].unsure then self.us[unit.key].pick = true end
+  if not self.passOpen then
+    -- One build for the profiler per pass, however many calls it takes; without a clock, a verdict
+    -- the tooltip could not give is asked again once a pass, never on each call of one.
+    if Prof.on then Prof.Count("build") end
+    self.passOpen = true
+    if not self.clock then
+      for _, unit in ipairs(units()) do
+        if self.us[unit.key].unsure then self.us[unit.key].pick = true end
+      end
     end
   end
   local stop
   if budgetMs then
     if self.clock then
       local t0 = now
-      stop = function() return self.clock() - t0 >= budgetMs end
+      stop = function()
+        local d = self.clock() - t0
+        return d >= budgetMs or d < 0
+      end
     else
       local left = budgetMs * WORK_PER_MS
       stop = function(n)
@@ -631,9 +660,18 @@ function Engine:Advance(budgetMs)
       end
     end
   end
-  -- One build for the profiler per pass, however many calls it takes.
-  if Prof.on and not self.passOpen then Prof.Count("build") end
-  self.passOpen = true
+  -- After a step that may read the tooltip: whether the budget is spent, its reads counted.
+  local mark = self.reads
+  local function spent()
+    local n = (self.reads - mark) * TOOLTIP_WORK
+    mark = self.reads
+    return stop(n)
+  end
+  local function cut()
+    if Prof.on then Prof.Pop() end
+    self:publish()
+    return false
+  end
 
   if not self.idx:Done() then
     if Prof.on then Prof.Push("walk") end
@@ -655,21 +693,13 @@ function Engine:Advance(budgetMs)
     for _, unit in ipairs(units()) do
       local us = self.us[unit.key]
       if us.dirty then
-        if not self:score(unit, stop) then
-          if Prof.on then Prof.Pop() end
-          self:publish()
-          return false
-        end
+        if not self:score(unit, stop) then return cut() end
         if stop then
           -- Shown at once: its picks, and its other choices without the set.
           self:pick(unit)
           self:alts(unit, true)
           us.alts = withSet
-          if stop(0) then
-            if Prof.on then Prof.Pop() end
-            self:publish()
-            return false
-          end
+          if spent() then return cut() end
         end
       end
     end
@@ -677,22 +707,36 @@ function Engine:Advance(budgetMs)
       Prof.Pop()
       Prof.Push("select")
     end
-    local setRedone = self.setDirty
     for _, unit in ipairs(units()) do
       local us = self.us[unit.key]
-      if us.pick then self:pick(unit) end
-      if us.opts then setRedone = true end
+      if us.pick then
+        self:pick(unit)
+        if stop and spent() then return cut() end
+      end
     end
     -- The set spends at most the share of the gold the player chose (opts.share, Budget); its walk
     -- keeps to it too, so its FRONTIER_CHECKS reads go to pieces the set can take. Not on the
-    -- count-only path.
-    if setRedone then
+    -- count-only path. Gold or the share moved: every unit's set choices again. A unit picked
+    -- again: its own. The set is made once each unit's are, and then every unit's other choices.
+    if self.setDirty then
+      self.setDirty, self.setPending = false, true
+      for _, unit in ipairs(units()) do self.us[unit.key].opts = true end
+    end
+    for _, unit in ipairs(units()) do
+      if self.us[unit.key].opts then self.setPending = true end
+    end
+    if self.setPending then
       if withSet then
-        local options = {}
         for _, unit in ipairs(units()) do
           local us = self.us[unit.key]
-          if us.opts or self.setDirty or not us.options then self:options(unit, budget) end
-          for k, list in pairs(us.options) do options[k] = list end
+          if us.opts or not us.options then
+            self:options(unit, budget)
+            if stop and spent() then return cut() end
+          end
+        end
+        local options = {}
+        for _, unit in ipairs(units()) do
+          for k, list in pairs(self.us[unit.key].options) do options[k] = list end
         end
         if Prof.on then Prof.Push("set") end
         self.set = GC.ForeverUpgrades.BestSet(options, budget)
@@ -701,11 +745,16 @@ function Engine:Advance(budgetMs)
         self.set = nil
         for _, unit in ipairs(units()) do self.us[unit.key].opts, self.us[unit.key].options = false, nil end
       end
+      self.setPending = false
+      for _, unit in ipairs(units()) do self.us[unit.key].alts = true end
+      if stop and stop(0) then return cut() end
     end
-    self.setDirty = false
     for _, unit in ipairs(units()) do
       local us = self.us[unit.key]
-      if us.alts or setRedone then self:alts(unit) end
+      if us.alts then
+        self:alts(unit)
+        if stop and spent() then return cut() end
+      end
     end
     if Prof.on then Prof.Pop() end
     if next(self.arrived) == nil then break end
@@ -780,7 +829,14 @@ function Engine:publish()
   end
   for _ in pairs(loading) do out.loading = out.loading + 1 end
   self.loadingIds = loading
-  if self.idx and not self.idx:Done() then out.loading = out.loading + self.idx:Left() end
+  -- Mid-pass (a budget): the items not read yet, and those of each unit still to weigh, so a slot
+  -- not weighed yet never reads as one nothing beats.
+  if self.idx then
+    if not self.idx:Done() then out.loading = out.loading + self.idx:Left() end
+    for _, unit in ipairs(units()) do
+      if self.us[unit.key].dirty then out.loading = out.loading + self.idx:ItemsOf(unit.key) end
+    end
+  end
   -- M1 (final review): the exact ids still loading, so a caller can tell an item it was not waiting
   -- for from one that might resolve something.
   out.loadingIds = loading

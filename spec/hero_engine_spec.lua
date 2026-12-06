@@ -126,9 +126,11 @@ describe("HeroEngine", function()
     { "the style changes", { function(_, a) a.opts.style = "backstab" end, function(_, a) a.opts.style = nil end } },
     { "the count-only path, then the window again", { function(_, a) a.skip = true end, function(_, a) a.skip = false end } },
   }
+  -- Budgets in work without a clock: 3 ms is 120 lots weighed a call, 1 ms 40, about four tooltip
+  -- reads, so the picks, the set's choices and the other choices stop and go on between calls.
   for _, case in ipairs(CASES) do
-    for _, budget in ipairs({ false, 3 }) do
-      it(case[1] .. (budget and " (in budgeted steps)" or ""), function()
+    for _, budget in ipairs({ false, 3, 1 }) do
+      it(case[1] .. (budget and (" (in budgeted steps of %d ms)"):format(budget) or ""), function()
         local w = warrior()
         local a = { weights = W, skip = false, opts = {} }
         local e = H.New(driverOf(w))
@@ -142,6 +144,66 @@ describe("HeroEngine", function()
       end)
     end
   end
+
+  -- The tooltip reads after the weighing spread over calls: a call stops after a step once its
+  -- budget is spent, and a step is one unit's picks (with its choices, shown at once), one unit's
+  -- set choices, one unit's other choices or the set. The hands are the largest unit: two groups.
+  it("spreads the tooltip reads of the picks, the set and the choices over calls under a clock", function()
+    local w = warrior()
+    local now, reads = 0, 0
+    local d = driverOf(w)
+    local usable = d.usable
+    d.usable = function(s) now, reads = now + 1, reads + 1; return usable(s) end
+    local e = H.New(d, { clock = function() return now end })
+    e:Sync(w.gear, W, false, {})
+    local C = U.C
+    local most, calls, total = 0, 0, 0
+    local done
+    repeat
+      calls = calls + 1
+      reads = 0
+      done = e:Advance(2)
+      most, total = math.max(most, reads), total + reads
+    until done or calls > 2000
+    assert.is_true(done, "settles")
+    assert.is_true(total > 3 * most, "spread: " .. most .. " of " .. total)
+    assert.is_true(most <= 2 * (3 * C.TOOLTIP_CHECKS + C.FRONTIER_CHECKS), "one step's reads at most: " .. most)
+    assert.same(fresh(w, W, false, {}), e:Result())
+  end)
+
+  -- Gold moves while the set's choices are half walked: every unit's are walked again for the new
+  -- gold, and the answer is a fresh Build's.
+  it("walks the set's choices again when the gold moves half way through them", function()
+    local w = warrior()
+    local e = H.New(driverOf(w))
+    local opts = {}
+    e:Sync(w.gear, W, false, opts)
+    settle(e)
+    opts.share = 50
+    e:Sync(w.gear, W, false, opts)
+    assert.is_false(e:Advance(0.1), "half way")
+    w.money = 400
+    e:Sync(w.gear, W, false, opts)
+    assert.same(fresh(w, W, false, opts), settle(e, 0.1))
+  end)
+
+  it("says whether a verdict the tooltip could not give waits", function()
+    local w = warrior()
+    local d = driverOf(w)
+    local usable = d.usable
+    local unsure = true
+    d.usable = function(s)
+      if unsure and tonumber(s:match("item:(%d+)")) == 105 then return nil end
+      return usable(s)
+    end
+    local e = H.New(d)
+    e:Sync(w.gear, W, false, {})
+    settle(e)
+    assert.is_true(e:Unsure())
+    unsure = false
+    e:Advance(nil)
+    assert.is_false(e:Unsure())
+  end)
 
   it("weighs by Forever Leveling BiS's scores again when its key moves", function()
     local w = warrior()
