@@ -87,6 +87,8 @@ Core/ForeverFlips.lua
 Core/ForeverGearFlips.lua
 Core/ForeverRoad.lua
 Core/ForeverUpgrades.lua
+Core/HeroIndex.lua
+Core/HeroEngine.lua
 Core/ForeverLoot.lua
 Core/HotSet.lua
 Core/AutoReadout.lua

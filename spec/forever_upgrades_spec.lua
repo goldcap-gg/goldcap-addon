@@ -80,6 +80,8 @@ describe("ForeverUpgrades", function()
   before_each(function()
     GC = helper.loadModule("Core/ForeverGear.lua")
     helper.loadModule("Core/ForeverUpgrades.lua", GC)
+    helper.loadModule("Core/HeroIndex.lua", GC)
+    helper.loadModule("Core/HeroEngine.lua", GC)
     U = GC.ForeverUpgrades
     items, statsOf, usableOf, speedOf, worn, requested, speedReads = {}, {}, {}, {}, {}, {}, {}
   end)
@@ -2225,7 +2227,7 @@ describe("ForeverUpgrades in the client", function()
     _G.ITEM_MOD_STRENGTH_SHORT, _G.ITEM_MOD_STAMINA_SHORT = "Strength", "Stamina"
     GC = helper.loadModule("Core/Util.lua")
     for _, f in ipairs({ "Core/Game.lua", "Core/ForeverFold.lua", "Core/ForeverGear.lua", "Core/ForeverScan.lua",
-        "Core/ForeverUpgrades.lua" }) do
+        "Core/ForeverUpgrades.lua", "Core/HeroIndex.lua", "Core/HeroEngine.lua" }) do
       helper.loadModule(f, GC)
     end
     printed = {}

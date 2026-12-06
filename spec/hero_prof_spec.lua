@@ -120,6 +120,9 @@ describe("the HERO profiler (dev build)", function()
       stats = function() return { ITEM_MOD_STRENGTH_SHORT = 3 } end,
       usable = function() return true end, requestLoad = function() end,
     }
+    -- The engine Build runs, loaded after the login that tagged the session "build".
+    helper.loadModule("Core/HeroIndex.lua", GC)
+    helper.loadModule("Core/HeroEngine.lua", GC)
     P.BuildStart()
     GC.ForeverUpgrades.Build({ v = 2, at = 1, items = { [101] = "100:0:0:0 200:0:0:5" } }, driver, { STR = 1 })
     P.BuildEnd({})

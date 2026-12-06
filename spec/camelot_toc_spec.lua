@@ -164,6 +164,9 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     -- goldcap.gg's gear flips (GCF1's G): its rule, the record of the piece held and SELL's price
     -- for it, after the Blackwater flips.
     ["Core/ForeverGearFlips.lua"] = "Core/ForeverFlips.lua",
+    -- HERO's engine: the scan's index of gear, then the engine that weighs it, after the rules.
+    ["Core/HeroIndex.lua"] = "Core/ForeverUpgrades.lua",
+    ["Core/HeroEngine.lua"] = "Core/HeroIndex.lua",
   }
 
   it("loads the same files in the same order, minus the retail-only files, plus its own", function()

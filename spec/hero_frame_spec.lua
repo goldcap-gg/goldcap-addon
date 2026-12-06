@@ -204,6 +204,8 @@ describe("HERO tab", function()
     helper.loadModule("Core/AppRuns.lua", GC)
     helper.loadModule("Core/ForeverGear.lua", GC)
     helper.loadModule("Core/ForeverUpgrades.lua", GC)
+    helper.loadModule("Core/HeroIndex.lua", GC)
+    helper.loadModule("Core/HeroEngine.lua", GC)
     helper.loadModule("Core/ForeverRoad.lua", GC)
     -- The guide read already: the cases below look at the tab under it (the guide's own case clears it).
     prefs = { heroGuide = true }
