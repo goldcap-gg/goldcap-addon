@@ -3,7 +3,7 @@ local helper = require("spec.spec_helper")
 -- A purchase's cost follows the units when one of the player's characters mails them to another
 -- (Core/Acquisitions.lua's Park and Claim). Park, on the sender at the send, moves the cost off its
 -- books into parked lots; Claim, on the character the mail was addressed to, books each lot as a
--- batch of its own. Pure: no live event calls either yet.
+-- batch of its own. The module alone here; spec/cost_transfer_wiring_spec.lua plays the events.
 describe("cost transfer by mail", function()
   local GC, A, db
 

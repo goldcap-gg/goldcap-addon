@@ -1614,8 +1614,10 @@ end
 --
 -- Units mailed from one of the player's characters to another take their cost with them: Park, on
 -- the sender at the send, moves it off the sender's books into a parked lot, and Claim, on the
--- character the mail was addressed to, books it as a batch of its own. Neither is called from a
--- live event yet.
+-- character the mail was addressed to, books it as a batch of its own. Core/Init.lua calls Park at
+-- MAIL_SEND_SUCCESS, with what Core/HoldingsRecord.lua read off the Send Mail tab at SendMail, and
+-- Claim once a session, as soon as the character's key is whole; Claim also reads the lots the
+-- Companion carries over from the player's other WoW accounts (GoldCap_AppData.transfers).
 --
 -- Store: db.acquisitionTransfers = { v = 1,
 --   lots = { { key, from, to, region, itemID, positionKey, itemName, qty, total, acquiredAt, source,

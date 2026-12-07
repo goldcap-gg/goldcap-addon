@@ -18,6 +18,16 @@
 -- counts toward the bag's size. As in the client, a stack picked up onto the cursor or attached to
 -- the Send Mail tab shows locked in its slot until it is put back or the mail goes.
 --
+-- The Send Mail tab's attachments read back, as both games answered a probe inside the SendMail hook
+-- (07.12): GetSendMailItem(index) answers name, itemID, texture, count and quality, as
+-- Blizzard_MailFrame/MailFrame.lua's SendMailFrame_Update reads it, and GetSendMailItemLink(index) the
+-- attached stack's own hyperlink, the one its locked bag slot still shows. The key the auction house
+-- files a bag stack under: ItemLocation:CreateFromBagAndSlot(bag, slot) and
+-- C_AuctionHouse.GetItemKeyFromItem(location), an ItemKey { itemID, itemLevel, itemSuffix,
+-- battlePetSpeciesID }, of level and suffix 0 unless `opts.itemKeys["<bag>:<slot>"]` gives
+-- { itemLevel, itemSuffix }. Once the mail went (post:succeed) the slots are empty and every call
+-- answers nothing.
+--
 -- Shapes as Blizzard_MailFrame/MailFrame.lua uses them: ClickSendMailItemButton() drops the cursor's
 -- item into the first free attachment (SendMailAttachmentButton_OnDropAny),
 -- ClickSendMailItemButton(index, true) takes attachment `index` back to the bags (a right click,
@@ -143,6 +153,44 @@ function Post.new(opts)
   function api.HasSendMailItem(index)
     return state.attachments[index] ~= nil
   end
+
+  -- What attachment `index` holds: the stack in its bag slot, or the part a split put there.
+  local function attachedStack(index)
+    local a = state.attachments[index]
+    local info = a and state.bags[a.bag] and state.bags[a.bag][a.slot]
+    if not info then return nil end
+    return info, a.split and a.n or info.stackCount
+  end
+
+  function api.GetSendMailItem(index)
+    local info, count = attachedStack(index)
+    if not info then return nil end
+    return info.itemName, info.itemID, info.iconFileID, count, info.quality or 1
+  end
+
+  function api.GetSendMailItemLink(index)
+    local info = attachedStack(index)
+    return info and info.hyperlink or nil
+  end
+
+  local itemKeys = opts.itemKeys or {}
+  api.ItemLocation = {
+    CreateFromBagAndSlot = function(_, bag, slot)
+      return { bagID = bag, slotIndex = slot, GetBagAndSlot = function(location)
+        return location.bagID, location.slotIndex
+      end }
+    end,
+  }
+  api.C_AuctionHouse = {
+    GetItemKeyFromItem = function(location)
+      local bag, slot = location:GetBagAndSlot()
+      local info = state.bags[bag] and state.bags[bag][slot]
+      if not info then error("GetItemKeyFromItem: no item at that location") end
+      local key = itemKeys[bag .. ":" .. slot] or {}
+      return { itemID = info.itemID, itemLevel = key.itemLevel or 0, itemSuffix = key.itemSuffix or 0,
+        battlePetSpeciesID = 0 }
+    end,
+  }
 
   function api.SetSendMailCOD(copper)
     log("SetSendMailCOD", copper)

@@ -544,8 +544,12 @@ end
 -- Mail sends ---------------------------------------------------------------------------------------
 
 -- The mail being sent, from SendMail until the server answers it. One at a time: Send to alts sends
--- a mail only once the one before was answered (Core/MailPress.lua).
-local pendingSend
+-- a mail only once the one before was answered (Core/MailPress.lua). Beside it, never in
+-- `holdings.sends`, what moves the cost of its items (Core/Acquisitions.lua Park): the To field as
+-- typed and each attachment. The next SendMail replaces both: WoW: Forever's client refuses a first
+-- name alone before the mail goes, and then neither MAIL_SEND_SUCCESS nor MAIL_FAILED comes (probe
+-- 07.12), so a refused mail is only ever followed by the player's next try.
+local pendingSend, pendingMail
 
 -- WoW: Forever: the key of recipient `to` (no hyphen). A character of the account (GoldCapDB.charKeyByGuid)
 -- is found by its full name, or by a first name only one of them has, on whichever server its GUID
@@ -569,14 +573,16 @@ end
 
 --- A mail is on its way to `to` with `items` ({ [itemID] = count }) from the character at the
 --- keyboard. A recipient with no realm is on the sender's (GC.Game.RealmName, through the key); on
---- WoW: Forever on the sender's server (foreverRecipient).
+--- WoW: Forever on the sender's server (foreverRecipient). `attachments` (HR.SendAttachments) go
+--- with it to SendSucceeded, under the To field as typed.
 --- False, and nothing waits, for a mail with no item, no recipient, or a sender without a realm.
-function HR.PendingSend(to, items, now)
-  pendingSend = nil
+function HR.PendingSend(to, items, now, attachments)
+  pendingSend, pendingMail = nil, nil
   local ctx = context()
   if not ctx or type(to) ~= "string" then return false end
   to = to:match("^%s*(.-)%s*$")
   if to == "" then return false end
+  local typed = to
   if not to:find("-", 1, true) then
     local forever = GC.Game and GC.Game.IsForever(GC.Game.Passport and GC.Game.Passport())
     if forever then
@@ -589,35 +595,105 @@ function HR.PendingSend(to, items, now)
   local copy = cleanItems(items)
   if not isKey(to) or not copy or next(copy) == nil then return false end
   pendingSend = { from = ctx.char, to = to, region = ctx.region, at = now, items = copy }
+  pendingMail = { typed = typed, attachments = type(attachments) == "table" and attachments or {} }
   return true
 end
 
---- MAIL_SEND_SUCCESS: the mail waiting went. False when none was waiting.
+--- MAIL_SEND_SUCCESS: the mail waiting went. Answers whether it was recorded, and the mail as it
+--- went for Core/Acquisitions.lua's Park: { from, to = the To field as typed, region, at,
+--- attachments }, or nil when none was waiting. A store a newer GoldCap wrote records nothing, and
+--- the mail still went.
 function HR.SendSucceeded(now)
-  local send = pendingSend
-  pendingSend = nil
-  if not send or type(now) ~= "number" then return false end
-  local s = store(true)
-  if not s then return false end
+  local send, mail = pendingSend, pendingMail
+  pendingSend, pendingMail = nil, nil
+  if not send or type(now) ~= "number" then return false, nil end
   send.at = now
+  local sent = mail and { from = send.from, to = mail.typed, region = send.region, at = now,
+    attachments = mail.attachments } or nil
+  local s = store(true)
+  if not s then return false, sent end
   s.sends[#s.sends + 1] = send
   pruneSends(s, now)
-  return true
+  return true, sent
 end
 
 --- MAIL_FAILED and MAIL_CLOSED: the mail waiting did not go, or its answer can no longer be told.
 function HR.SendDropped()
-  pendingSend = nil
+  pendingSend, pendingMail = nil, nil
 end
 
--- The attachments of the Send Mail frame, as { [itemID] = count }.
-local function sendItems()
-  local items = {}
-  if type(GetSendMailItem) ~= "function" then return items end
-  for slot = 1, tonumber(ATTACHMENTS_MAX_SEND) or 12 do
-    local ok, _, itemID, _, count = pcall(GetSendMailItem, slot)
-    if ok and isCount(itemID) then items[itemID] = (items[itemID] or 0) + (isCount(count) and count or 1) end
+-- The bag slot an attachment came from. While SendMail hands the mail to the server its stack is
+-- still in its slot, locked, with the attachment's own hyperlink, in both games (probe 07.12); an
+-- unlocked stack of the same item can sit beside it. So a slot answers by its lock, its link and its
+-- count, and each slot answers one attachment.
+local function lockedSlot(api, link, count, used)
+  if type(link) ~= "string" then return nil end
+  for _, bag in ipairs(C.BAGS) do
+    local ok, slots = pcall(api.GetContainerNumSlots, bag)
+    for slot = 1, ok and tonumber(slots) or 0 do
+      local at = bag .. ":" .. slot
+      if not used[at] then
+        local got, info = pcall(api.GetContainerItemInfo, bag, slot)
+        if got and type(info) == "table" and info.isLocked == true and info.hyperlink == link
+            and info.stackCount == count then
+          used[at] = true
+          return bag, slot
+        end
+      end
+    end
   end
+  return nil
+end
+
+-- The key SELL files an attachment under (GC.Acquisitions.PositionKey): a commodity's by its item, as
+-- the bags' scan remembers it (GC.db.commodityByItem); any other item's by the bag slot it came from,
+-- through GC.Sell._SlotKey, which asks the auction house for that slot's ItemKey (WoW: Forever's
+-- random suffix is in no field of the link it parses). Nil while the save does not know whether the
+-- item is a commodity, or when no slot answers: Park then takes the item's only key on the books.
+local function attachmentKey(itemID, link, count, api, used)
+  local kinds = GC.db and type(GC.db.commodityByItem) == "table" and GC.db.commodityByItem or {}
+  if kinds[itemID] == true then
+    return GC.Acquisitions and GC.Acquisitions.PositionKey and GC.Acquisitions.PositionKey(itemID, nil, true) or nil
+  end
+  if kinds[itemID] ~= false or not api or not (GC.Sell and GC.Sell._SlotKey) then return nil end
+  local bag, slot = lockedSlot(api, link, count, used)
+  if not bag then return nil end
+  local ok, key = pcall(GC.Sell._SlotKey, itemID, link, bag, slot)
+  return ok and type(key) == "string" and key or nil
+end
+
+--- The attachments of the Send Mail tab, read inside the SendMail hook (at MAIL_SEND_SUCCESS every
+--- send-mail call answers nothing): { { itemID, count, link, itemName, positionKey } }, in slot order
+--- with no gaps. `link` is GetSendMailItemLink's, `positionKey` attachmentKey's or nil.
+function HR.SendAttachments()
+  local list = {}
+  if type(GetSendMailItem) ~= "function" then return list end
+  local api = clientContainers()
+  if api and (type(api.GetContainerNumSlots) ~= "function" or type(api.GetContainerItemInfo) ~= "function") then
+    api = nil
+  end
+  local used = {}
+  for slot = 1, tonumber(ATTACHMENTS_MAX_SEND) or 12 do
+    local ok, name, itemID, _, count = pcall(GetSendMailItem, slot)
+    if ok and isCount(itemID) then
+      count = isCount(count) and count or 1
+      local link
+      if type(GetSendMailItemLink) == "function" then
+        local got, value = pcall(GetSendMailItemLink, slot)
+        link = got and type(value) == "string" and value ~= "" and value or nil
+      end
+      list[#list + 1] = { itemID = itemID, count = count, link = link,
+        itemName = type(name) == "string" and name ~= "" and name or nil,
+        positionKey = attachmentKey(itemID, link, count, api, used) }
+    end
+  end
+  return list
+end
+
+-- The attachments as { [itemID] = count }, the shape `holdings.sends[].items` keeps.
+local function itemsOf(attachments)
+  local items = {}
+  for _, a in ipairs(attachments) do items[a.itemID] = (items[a.itemID] or 0) + a.count end
   return items
 end
 
@@ -625,10 +701,15 @@ local sendHooked = false
 
 --- ADDON_LOADED: a post-hook on SendMail keeps the recipient and the attachments, which Blizzard
 --- empties on MAIL_SEND_SUCCESS. Once; nothing where the client has no hooksecurefunc or SendMail.
+--- The mail before it stops waiting first, whatever the read below meets.
 function HR.HookSendMail()
   if sendHooked or type(hooksecurefunc) ~= "function" or type(SendMail) ~= "function" then return false end
   sendHooked = pcall(hooksecurefunc, "SendMail", function(recipient)
-    pcall(function() HR.PendingSend(recipient, sendItems(), time()) end)
+    HR.SendDropped()
+    pcall(function()
+      local attachments = HR.SendAttachments()
+      HR.PendingSend(recipient, itemsOf(attachments), time(), attachments)
+    end)
   end)
   return sendHooked
 end
