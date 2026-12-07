@@ -1225,10 +1225,19 @@ describe("BuyFrame", function()
       helper.loadModule("UI/BuyFrame_Camelot.lua", GC)
       enter(BEAR)
       assert.same({ 10164, 1, "12753" }, { GC.db.runs[code].lines[1].i, GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
+      -- It says, and remembers, the suffix it added: its recent chip adds that suffix again, not the
+      -- whole item (owner, 07.12: a chip of Ranger Leggings of the Monkey made the line any version).
+      local add = GC.Buy._view.add
+      assert.is_truthy(add.note:GetText():find("Added 1× Soldier's Shield of the Bear to ", 1, true))
+      assert.same({ i = 10164, q = 1, n = "Soldier's Shield of the Bear", v = "12753" }, GC.db.buyRecents[1])
+      GC.BuyAddBox.UseRecent(add, GC.db.buyRecents[1])
+      assert.same({ 2, "12753" }, { GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
+      assert.is_truthy(add.note:GetText():find("Added 1× Soldier's Shield of the Bear to ", 1, true))
       enter(OWL .. ", " .. BEAR)
-      assert.same({ 3, "12722,12753" }, { GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
+      assert.same({ 4, "12722,12753" }, { GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
+      assert.is_truthy(add.note:GetText():find("Added 2× Soldier's Shield (2 versions) to ", 1, true))
       enter("10164")
-      assert.equal(4, GC.db.runs[code].lines[1].q)
+      assert.equal(5, GC.db.runs[code].lines[1].q)
       assert.is_nil(GC.db.runs[code].lines[1].ver)
       NAMES[10164] = nil
     end)

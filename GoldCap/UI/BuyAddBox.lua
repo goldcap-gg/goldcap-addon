@@ -78,6 +78,17 @@ local function nameOf(item)
     or tostring(item.itemID)
 end
 
+-- What an added item is called where it buys versions of the item (`ver`): one random suffix by its
+-- own name, the link's or the recent chip's ("Ranger Leggings of the Monkey"), several as the item
+-- and how many, as the row names them (GC.Buy._VersionName). Else the item's name.
+local function shownName(item)
+  local ver = item.ver
+  if type(ver) ~= "string" or ver == "" then return nameOf(item) end
+  local count = select(2, ver:gsub(",", "")) + 1
+  if count > 1 then return (GC.L["%s (%d versions)"]):format(itemName(item.itemID) or tostring(item.itemID), count) end
+  return (type(item.text) == "string" and item.text:match("|h%[(.-)%]|h")) or item.name or nameOf(item)
+end
+
 local function ahOpen()
   return GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen() or false
 end
@@ -238,7 +249,8 @@ end
 
 local function chipLabel(entry)
   if entry.i then
-    local label = GC.Theme.WithQuality(itemName(entry.i) or entry.n or tostring(entry.i), entry.i)
+    local name = entry.v and entry.n or itemName(entry.i) or entry.n or tostring(entry.i)
+    local label = GC.Theme.WithQuality(name, entry.i)
     if (entry.q or 1) > 1 then label = ("%s ×%d"):format(label, entry.q) end
     return label
   end
@@ -488,12 +500,15 @@ function GC.BuyAddBox.AddItems(bar, items, missed)
       ver = item.ver }
   end
   if not (code and GC.AppRuns.AddLines(code, lines)) then return false end
-  for _, item in ipairs(items) do remember({ i = item.itemID, q = item.qty or 1, n = itemName(item.itemID) }) end
+  for _, item in ipairs(items) do
+    remember({ i = item.itemID, q = item.qty or 1, n = item.ver and shownName(item) or itemName(item.itemID),
+      v = item.ver })
+  end
   local label = GC.AppRuns.Label(GC.AppRuns.Get(code))
   local said
   if #items == 1 then
     said = (made and GC.L["Added %d× %s to a new list, %s."] or GC.L["Added %d× %s to %s."])
-      :format(items[1].qty or 1, nameOf(items[1]), label)
+      :format(items[1].qty or 1, shownName(items[1]), label)
   else
     said = (made and GC.L["Added %d items to a new list, %s."] or GC.L["Added %d items to %s."]):format(#items, label)
   end
@@ -553,7 +568,9 @@ end
 --- A recent chip: an item is added again, to where the box adds; a search runs again.
 function GC.BuyAddBox.UseRecent(bar, entry)
   if type(entry) ~= "table" then return false end
-  if entry.i then return GC.BuyAddBox.AddItems(bar, { { itemID = entry.i, qty = entry.q or 1 } }) end
+  if entry.i then
+    return GC.BuyAddBox.AddItems(bar, { { itemID = entry.i, qty = entry.q or 1, ver = entry.v, name = entry.n } })
+  end
   if type(entry.s) ~= "string" then return false end
   bar.feedback = nil
   bar.box:SetText(entry.s)

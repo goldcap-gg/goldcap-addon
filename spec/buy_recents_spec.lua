@@ -11,7 +11,7 @@ describe("BuyRecents", function()
 
   local function keys(list)
     local out = {}
-    for i, e in ipairs(list) do out[i] = e.i and ("i" .. e.i) or ("s:" .. e.s) end
+    for i, e in ipairs(list) do out[i] = e.i and ("i" .. e.i .. (e.v and ("/" .. e.v) or "")) or ("s:" .. e.s) end
     return out
   end
 
@@ -29,6 +29,13 @@ describe("BuyRecents", function()
     { "ignores an empty search", { { i = 1 } }, { s = "   " }, nil, { "i1" } },
     { "drops what is neither an item nor a search", { { i = 1 }, { foo = 1 }, "x", { i = -2 } }, { i = 5 }, nil,
       { "i5", "i1" } },
+    -- WoW: Forever: a random suffix of an item is a chip of its own, beside the item's and another's.
+    { "keeps an item's suffixes and the item itself apart", { { i = 10164 }, { i = 10164, v = "12722" } },
+      { i = 10164, v = "12753" }, nil, { "i10164/12753", "i10164", "i10164/12722" } },
+    { "moves a suffix added again to the front, once", { { i = 10164, v = "12753" }, { i = 1 } },
+      { i = 10164, v = "12753" }, nil, { "i10164/12753", "i1" } },
+    { "drops an item whose versions are not a string", { { i = 1, v = 12753 }, { i = 2, v = "" } }, { i = 3 }, nil,
+      { "i3" } },
   }
   for _, case in ipairs(cases) do
     it(case[1], function() assert.same(case[5], keys(R.Push(case[2], case[3], case[4]))) end)
@@ -45,5 +52,7 @@ describe("BuyRecents", function()
   it("keeps what an item entry carries: its count and the name the client gave it", function()
     local list = R.Push({}, { i = 2589, q = 20, n = "Linen Cloth" })
     assert.same({ { i = 2589, q = 20, n = "Linen Cloth" } }, list)
+    list = R.Push({}, { i = 10164, q = 1, n = "Soldier's Shield of the Bear", v = "12753" })
+    assert.same({ { i = 10164, q = 1, n = "Soldier's Shield of the Bear", v = "12753" } }, list)
   end)
 end)

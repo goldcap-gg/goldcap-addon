@@ -607,6 +607,9 @@ describe("BUY search", function()
       assert.same({ 10164, 2, "12753" }, { bear.i, bear.q, bear.ver })
       assert.same({ 10165, 2 }, { plain.i, plain.q })
       assert.is_nil(plain.ver)
+      -- The recent chip of the suffix adds that suffix again; the plain result's adds the item.
+      assert.same({ i = 10164, q = 2, n = "Soldier's Shield of the Bear", v = "12753" }, GC.db.buyRecents[2])
+      assert.is_nil(GC.db.buyRecents[1].v)
     end)
 
     it("buys the item, any suffix, on retail", function()
@@ -614,6 +617,7 @@ describe("BUY search", function()
       assert.same({ 10164, 2 }, { bear.i, bear.q })
       assert.is_nil(bear.ver)
       assert.is_nil(plain.ver)
+      assert.is_nil(GC.db.buyRecents[2].v)
     end)
   end)
 

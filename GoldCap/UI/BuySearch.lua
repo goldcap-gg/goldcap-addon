@@ -235,10 +235,12 @@ function S.AddToList(id, code, qty)
     made = GC.AppRuns.NewList()
     code = made and made.code
   end
+  local ver = rowVersion(row)
   if not (code and GC.AppRuns.AddLines(code, { { i = row.itemID, q = qty,
-      h = GC.Buy.HaveOf and GC.Buy.HaveOf(row.itemID) or nil, ver = rowVersion(row) } })) then return false end
+      h = GC.Buy.HaveOf and GC.Buy.HaveOf(row.itemID) or nil, ver = ver } })) then return false end
   if type(GC.db) == "table" then
-    GC.db.buyRecents = GC.BuyRecents.Push(GC.db.buyRecents, { i = row.itemID, q = qty, n = row.name })
+    GC.db.buyRecents = GC.BuyRecents.Push(GC.db.buyRecents,
+      { i = row.itemID, q = qty, n = row.name, v = ver })
   end
   GC.Buy._SwapAside(code)
   local label = GC.AppRuns.Label(GC.AppRuns.Get(code))
