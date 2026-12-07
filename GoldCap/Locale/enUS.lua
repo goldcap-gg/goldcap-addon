@@ -1264,6 +1264,7 @@ GC.Locales.enUS = {
   ["+ New"] = "+ New",
   ["Add to favourites"] = "Add to favourites",
   ["Added %d items to %s."] = "Added %d items to %s.",
+  ["%s (%d versions)"] = "%s (%d versions)",
   ["Added %d× %s to %s."] = "Added %d× %s to %s.",
   ["Added %d× %s to a new list, %s."] = "Added %d× %s to a new list, %s.",
   ["Copy as a TSM item list"] = "Copy as a TSM item list",

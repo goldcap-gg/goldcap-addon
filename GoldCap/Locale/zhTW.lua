@@ -1186,6 +1186,7 @@ GC.Locales.zhTW = {
   ["+ New"] = "+ 新增",
   ["Add to favourites"] = "加入收藏",
   ["Added %d items to %s."] = "已將 %d 件物品加入「%s」。",
+  ["%s (%d versions)"] = "%s（%d 個版本）",
   ["Added %d× %s to %s."] = "已將 %d× %s 加入「%s」。",
   ["Added %d× %s to a new list, %s."] = "已將 %d× %s 加入新清單「%s」。",
   ["Copy as a TSM item list"] = "複製為 TSM 物品清單",

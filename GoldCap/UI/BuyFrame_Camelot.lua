@@ -49,3 +49,42 @@ function GC.Buy._VersionOfKey(itemID, lot)
   end
   return GC.Buy._KnownVersion(itemID, lot)
 end
+
+-- A list keeps the version of an item it is given (UI/BuyFrame.lua's stub says why retail does not):
+-- on WoW: Forever a random suffix ("... of the Bear") is one bonus id, so a TSM group of suffixed
+-- greens imports as lines that buy those suffixes alone (Core/ListStrings.lua, Core/TsmMigrate.lua),
+-- where the base item bought any suffix under its cap.
+function GC.Buy._KeepsVersions() return true end
+
+-- A line that buys one version of its item, by the client's own full name for that version
+-- ("Soldier's Shield of the Bear", in the client's language): C_Item.GetItemInfo on the item string
+-- GC.ForeverGear.ItemString makes of the id and its bonus ids, the form HERO probe P2 (13.11) read
+-- the full link's name and stats from in all 9 reads, and the one DEALS names a version by
+-- (GC.Sniper._DealItemString). A line that buys several is the item's name and how many versions,
+-- in every language without cutting it short. Nil for a line of any version, and for one that buys
+-- only the plain item ("0"), which is the item's own name. A version the client has not loaded
+-- answers nil now, and the row shows the item's name until GET_ITEM_INFO_RECEIVED
+-- (GC.Buy.OnItemInfo) paints it again; a name once given is kept for the session, as the item's is.
+function GC.Buy._VersionName(line, itemName)
+  local set = type(line) == "table" and line.version or nil
+  if type(set) ~= "table" then return nil end
+  local keys = {}
+  for key in pairs(set) do keys[#keys + 1] = key end
+  if #keys > 1 then return (GC.L["%s (%d versions)"]):format(itemName(line), #keys) end
+  local key = keys[1]
+  if type(key) ~= "string" or key == "0" or not key:match("^%d[%d%.]*$") or type(line.itemID) ~= "number" then
+    return nil
+  end
+  local itemString = GC.ForeverGear.ItemString(line.itemID, { bonus = key })
+  local names = GC.Buy._versionNames
+  if C_Item and C_Item.GetItemInfo then
+    local ok, name = pcall(C_Item.GetItemInfo, itemString)
+    if ok and type(name) == "string" and name ~= "" then
+      names[itemString] = name
+      return name
+    end
+  end
+  if type(names[itemString]) == "string" then return names[itemString] end
+  GC.Buy._versionsDue[line.itemID] = true
+  return nil
+end

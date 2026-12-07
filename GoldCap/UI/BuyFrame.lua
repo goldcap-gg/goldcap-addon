@@ -971,7 +971,8 @@ local itemNames = {}
 -- GCR1 string or an item added in the game carries none (Core/AppRuns.lua). GetItemInfo answers
 -- nil for an item the client does not have and asks the server for it: the name this session
 -- already had stands in, or else the id, until GET_ITEM_INFO_RECEIVED (GC.Buy.OnItemInfo).
-local function lineName(line)
+-- The ledger and the acquisitions are written with this name, whatever version the line buys.
+function GC.Buy._ItemName(line)
   if line.name then return line.name end
   local id = line.itemID
   if C_Item and C_Item.GetItemInfo then
@@ -985,6 +986,30 @@ local function lineName(line)
   if type(known) == "string" then return known end
   if id and known == nil then itemNames[id] = true end
   return "#" .. tostring(id)
+end
+
+-- Whether a list keeps the version of an item it is given (`ver`, Core/AppRuns.lua): the bonus ids
+-- of a TSM token (Core/ListStrings.lua, Core/TsmMigrate.lua), of a link shift-clicked into the item
+-- box (Core/BuyView.lua), of a variant added from the BUY search. False here: retail's lines buy
+-- any version, as they always have, and a version on one would stop retail BUY from buying
+-- (retail's bonus ids are item levels and upgrades, which the lots of another one never match).
+-- WoW: Forever's, where a version is a random suffix, is in UI/BuyFrame_Camelot.lua.
+function GC.Buy._KeepsVersions() return false end
+
+-- A line's name as the tab shows it when the line buys versions of its item (line.version,
+-- Core/BuyRun.lua), or nil for the item's own name. `itemName(line)` is GC.Buy._ItemName. Nil here;
+-- WoW: Forever's, which names a random suffix, is in UI/BuyFrame_Camelot.lua. A version the client
+-- has not loaded yet marks its item in GC.Buy._versionsDue, and GC.Buy.OnItemInfo paints again
+-- when it comes; GC.Buy._versionNames keeps each version's name once the client gave it.
+function GC.Buy._VersionName() return nil end
+GC.Buy._versionsDue = GC.Buy._versionsDue or {}
+GC.Buy._versionNames = GC.Buy._versionNames or {}
+
+-- What a row, the dock, a line's menu and cap box, the filter and /gc buy call a line: its
+-- version's own name where it buys one ("Soldier's Shield of the Bear", WoW: Forever), else the
+-- item's.
+local function lineName(line)
+  return GC.Buy._VersionName(line, GC.Buy._ItemName) or GC.Buy._ItemName(line)
 end
 
 -- A line this tab can actually spend gold on. Everything else -- a vendor stop, a line the bags
@@ -1742,8 +1767,8 @@ local function settlePurchase(itemID, qty, total, runCode, itemKey)
     if current and runCode == current:Code() then current:RecordPurchase(itemID, qty, total, at) end
     -- A purchase from the BUY search is booked like any other, against no list.
     local listCode = not (GC.BuySearch and GC.BuySearch.IsCode(runCode)) and runCode or nil
-    recordAcquisition(itemID, line and lineName(line) or nil, qty, total, at, listCode, itemKey)
-    recordLedgerBuy(itemID, line and lineName(line) or nil, qty, total, at, listCode, mv)
+    recordAcquisition(itemID, line and GC.Buy._ItemName(line) or nil, qty, total, at, listCode, itemKey)
+    recordLedgerBuy(itemID, line and GC.Buy._ItemName(line) or nil, qty, total, at, listCode, mv)
     -- On its way to the mailbox: HAVE counts it from now on (Core/MailStock.lua, retail only).
     if GC.MailStock then
       local context = GC.Ledger and GC.Ledger.Context and GC.Ledger.Context() or nil
@@ -4913,22 +4938,26 @@ function GC.Buy.RefreshIfShown()
   end
 end
 
---- GET_ITEM_INFO_RECEIVED (Core/Init.lua): an item a row showed by its id has its name now. One
+--- GET_ITEM_INFO_RECEIVED (Core/Init.lua): an item a row showed by its id, or a version of an item
+--- a row showed by the item's name (GC.Buy._versionsDue, WoW: Forever), has its name now. One
 --- repaint a moment after the first such answer, not one per item; an answer for an item no row
 --- is waiting on, or a "no such item", repaints nothing. An item this session had already named
---- being fetched again is noted for `/gc buywait` -- the client had let it go.
+--- being fetched again for no version is noted for `/gc buywait` -- the client had let it go.
 function GC.Buy.OnItemInfo(itemID, success)
+  local due = GC.Buy._versionsDue[itemID] == true
+  GC.Buy._versionsDue[itemID] = nil
   local known = itemNames[itemID]
-  if type(known) == "string" then
-    if GC.BuyWaitDiag then GC.BuyWaitDiag.Note("name", "fetched again", tostring(itemID)) end
+  if known ~= true and not due then
+    if type(known) == "string" and GC.BuyWaitDiag then
+      GC.BuyWaitDiag.Note("name", "fetched again", tostring(itemID))
+    end
     return
   end
-  if known ~= true then return end
   if success == false then
-    itemNames[itemID] = false
+    if known == true then itemNames[itemID] = false end
     return
   end
-  itemNames[itemID] = nil
+  if known == true then itemNames[itemID] = nil end
   local timer = _G.C_Timer
   if GC.Buy._namesDue or not (timer and timer.After) then return end
   GC.Buy._namesDue = true

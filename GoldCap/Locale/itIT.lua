@@ -1264,6 +1264,7 @@ GC.Locales.itIT = {
   ["+ New"] = "+ Nuova",
   ["Add to favourites"] = "Aggiungi ai preferiti",
   ["Added %d items to %s."] = "Aggiunti %d oggetti a %s.",
+  ["%s (%d versions)"] = "%s (%d versioni)",
   ["Added %d× %s to %s."] = "Aggiunti %d× %s a %s.",
   ["Added %d× %s to a new list, %s."] = "Aggiunti %d× %s a una nuova lista, %s.",
   ["Copy as a TSM item list"] = "Copia come lista di oggetti TSM",

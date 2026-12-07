@@ -250,6 +250,16 @@ local function namesText(names)
   return text
 end
 
+--- Core/ListStrings.lua's Parse as the BUY tab reads a paste: a TSM string keeps the versions it
+--- names (`i:10164::1:12753`, one random suffix) where the tab keeps versions (GC.Buy._KeepsVersions:
+--- WoW: Forever), and reads them as the item elsewhere. The import box asks it too, so its "One list
+--- per subgroup" shows for exactly the lists ImportText makes.
+function GC.BuyLists.Parse(text)
+  local buy = GC.Buy
+  local keep = buy ~= nil and buy._KeepsVersions ~= nil and buy._KeepsVersions() == true
+  return GC.ListStrings.Parse(text, { keepVersions = keep })
+end
+
 --- Imports a pasted list: a goldcap.gg run string (GCR1), a TSM string or an Auctionator list,
 --- each list of it as a new list, or every item of it into `into` (one of the player's own lists).
 --- With `perSubgroup` (and no `into`), a TSM group's subgroups are the lists instead of the one list
@@ -271,7 +281,7 @@ function GC.BuyLists.ImportText(text, into, perSubgroup)
     end
     lists = { { name = run.name, lines = run.lines, unresolved = {} } }
   else
-    local parsed, why = GC.ListStrings.Parse(text)
+    local parsed, why = GC.BuyLists.Parse(text)
     if not parsed then return nil, why end
     local lookup = GC.BuyLists.NameLookup()
     lists = {}

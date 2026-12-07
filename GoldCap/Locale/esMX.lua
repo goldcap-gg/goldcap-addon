@@ -1270,6 +1270,7 @@ GC.Locales.esMX = {
   ["+ New"] = "+ Nueva",
   ["Add to favourites"] = "Agregar a favoritos",
   ["Added %d items to %s."] = "Se agregaron %d objetos a %s.",
+  ["%s (%d versions)"] = "%s (%d versiones)",
   ["Added %d× %s to %s."] = "Se agregaron %d× %s a %s.",
   ["Added %d× %s to a new list, %s."] = "Se agregaron %d× %s a una lista nueva: %s.",
   ["Copy as a TSM item list"] = "Copiar como lista de objetos de TSM",

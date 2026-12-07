@@ -1336,6 +1336,7 @@ GC.Locales.ukUA = {
   ["+ New"] = "+ Новий",
   ["Add to favourites"] = "Додати до обраного",
   ["Added %d items to %s."] = "Додано предметів: %d (список «%s»).",
+  ["%s (%d versions)"] = "%s (версій: %d)",
   ["Added %d× %s to %s."] = "Додано: %d× %s (список «%s»).",
   ["Added %d× %s to a new list, %s."] = "Додано: %d× %s (новий список «%s»).",
   ["Copy as a TSM item list"] = "Скопіювати як список предметів TSM",

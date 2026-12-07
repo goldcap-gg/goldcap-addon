@@ -361,6 +361,82 @@ describe("BuyFrame", function()
     end)
   end)
 
+  -- WoW: Forever: a line that buys one random suffix of its item (`ver`, imported from a TSM group or
+  -- added by HERO) is called by that suffix's full name, as the client names the item string
+  -- GC.ForeverGear.ItemString makes (HERO probe P2: id and bonus ids alone name the version). The
+  -- client's C_Item.GetItemInfo takes an id or an item string in both games, and answers nil for one
+  -- it has not loaded, then GET_ITEM_INFO_RECEIVED with the item's id.
+  describe("a line that buys versions of its item", function()
+    local names, timers
+    local BEAR = "item:201::::::::::::1:12753"
+    local function lines()
+      return { { i = 201, q = 1, ver = "12753" }, { i = 202, q = 2, ver = "12722,12753" }, { i = 203, q = 1, ver = "0" },
+        { i = 204, q = 1 } }
+    end
+    before_each(function()
+      names = { [201] = "Soldier's Shield", [202] = "Raider Shortsword", [203] = "Carving Knife", [204] = "Linen Bag",
+        [BEAR] = "Soldier's Shield of the Bear" }
+      timers = {}
+      _G.C_Item.GetItemInfo = function(item) return names[item] end
+      _G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+      GC.AppRuns._set({ run({ lines = lines() }) })
+    end)
+    after_each(function() _G.C_Timer = nil end)
+
+    local function forever()
+      helper.loadModule("Core/ForeverGear.lua", GC)
+      helper.loadModule("UI/BuyFrame_Camelot.lua", GC)
+      GC.Buy.SelectRun("run-1")
+      GC.Buy.RefreshIfShown()
+    end
+
+    it("is the suffix's full name on WoW: Forever, the item and how many for several, the item for the plain one", function()
+      forever()
+      assert.equal("Soldier's Shield of the Bear ×1", plain(rowWithText("Soldier's Shield").reagent:GetText()))
+      assert.equal("Raider Shortsword (2 versions) ×2", plain(rowWithText("Raider Shortsword").reagent:GetText()))
+      assert.equal("Carving Knife ×1", plain(rowWithText("Carving Knife").reagent:GetText()))
+      assert.equal("Linen Bag ×1", plain(rowWithText("Linen Bag").reagent:GetText()))
+      -- The dock names the line it is on the same way; the ledger's name is the item's.
+      pick(rowWithText("Soldier's Shield"))
+      assert.truthy(plain(dock().title:GetText()):find("Soldier's Shield of the Bear", 1, true))
+      assert.equal("Soldier's Shield", GC.Buy._ItemName(lineOfRow(rowWithText("Soldier's Shield"))))
+      -- The filter finds a line by its suffix.
+      GC.Buy._query = "of the bear"
+      GC.Buy.RefreshIfShown()
+      assert.truthy(rowWithText("Soldier's Shield of the Bear"))
+      assert.is_nil(rowWithText("Raider Shortsword"))
+      GC.Buy._query = nil
+    end)
+
+    it("shows the item's name until the client has the suffix's, then paints it once", function()
+      names[BEAR] = nil
+      forever()
+      assert.equal("Soldier's Shield ×1", plain(rowWithText("Soldier's Shield").reagent:GetText()))
+      -- The item's name was the client's all along: only the waiting version repaints, once.
+      names[BEAR] = "Soldier's Shield of the Bear"
+      GC.Buy.OnItemInfo(201, true)
+      GC.Buy.OnItemInfo(201, true)
+      GC.Buy.OnItemInfo(204, true)
+      assert.equal(1, #timers)
+      timers[1]()
+      assert.truthy(rowWithText("Soldier's Shield of the Bear"))
+      -- Kept once given, as an item's name is, when the client answers nil for it again.
+      names[BEAR] = nil
+      GC.Buy.RefreshIfShown()
+      assert.truthy(rowWithText("Soldier's Shield of the Bear"))
+    end)
+
+    it("is the item's name on retail, which keeps no versions", function()
+      GC.Buy.SelectRun("run-1")
+      GC.Buy.RefreshIfShown()
+      assert.is_false(GC.Buy._KeepsVersions())
+      assert.equal("Soldier's Shield ×1", plain(rowWithText("Soldier's Shield").reagent:GetText()))
+      assert.equal("Raider Shortsword ×2", plain(rowWithText("Raider Shortsword").reagent:GetText()))
+      GC.Buy.OnItemInfo(201, true)
+      assert.equal(0, #timers)
+    end)
+  end)
+
   -- HAVE is what the player owns, not what they happen to be carrying: three hundred units in
   -- the bank are three hundred units nobody has to go shopping for.
   it("counts bank stock into HAVE alongside the bags", function()
