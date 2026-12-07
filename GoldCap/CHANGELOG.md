@@ -1,5 +1,13 @@
 # GoldCap
 
+## 0.51.0 (unreleased)
+
+- SELL: what you paid now follows the items you mail to your other characters. Mail a stack you
+  bought to an alt, and from that alt's next login its SELL shows what you paid, while the sender
+  stops counting it. This works in retail and WoW: Forever, and with the GoldCap Companion also
+  between your WoW accounts on the same computer. Items mailed before this update still need Set
+  cost.
+
 ## 0.50.0 (2026-12-07)
 
 - WoW: Forever: a FARM tab in the GoldCap window, under HERO. /gc farm opens it: the session you
