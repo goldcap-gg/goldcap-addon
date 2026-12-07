@@ -2516,4 +2516,61 @@ GC.Locales.koKR = {
   ["Your choice for this slot."] = "이 슬롯에 고른 장비입니다.",
   ["For later: the set buys only what you can wear at your level."] = "나중을 위한 장비: 세트는 지금 레벨에서 착용할 수 있는 것만 삽니다.",
   ["Another choice for this slot."] = "이 슬롯의 다른 선택지입니다.",
+  -- The FARM tab (WoW: Forever).
+  ["Just now"] =
+    "방금",
+  ["%s ago"] =
+    "%s 전",
+  ["shows after %d min"] =
+    "%d분 후 표시",
+  ["in %d min"] =
+    "%d분 남음",
+  ["under %d min"] =
+    "%d분 미만",
+  ["A loot card pops up for an item worth %s or more, or of rare quality or better."] =
+    "%s 이상 가치가 있거나 희귀 등급 이상인 아이템을 얻으면 전리품 카드가 나타납니다.",
+  ["Loot cards are off."] =
+    "전리품 카드가 꺼져 있습니다.",
+  ["farming for %s"] =
+    "%s째 파밍 중",
+  ["NOW"] =
+    "지금",
+  ["New session"] =
+    "새 세션",
+  ["looted"] =
+    "획득함",
+  ["if you sell it all there"] =
+    "모두 상점에 팔면",
+  ["Items on the AH"] =
+    "경매장 가격 아이템",
+  ["after the AH's %d%% cut"] =
+    "경매장 수수료 %d%% 제외",
+  ["Best loot"] =
+    "최고의 전리품",
+  ["Where"] =
+    "장소",
+  ["No items with a price yet."] =
+    "아직 가격이 있는 아이템이 없습니다.",
+  ["Sells better on the AH"] =
+    "경매장에서 더 비싸게 팔립니다",
+  ["Sells better at a vendor"] =
+    "상점에서 더 비싸게 팔립니다",
+  ["Gold an hour, best loot and where you farm show here while you farm."] =
+    "파밍하는 동안 시간당 골드, 최고의 전리품, 파밍 장소가 여기에 표시됩니다.",
+  ["When"] =
+    "언제",
+  ["Time"] =
+    "시간",
+  ["Earned"] =
+    "번 금액",
+  ["Last sessions"] =
+    "최근 세션",
+  ["A session ends after ten minutes without loot, when you log out, or with New session. The last ten are kept."] =
+    "전리품 없이 10분이 지나거나, 로그아웃하거나, 새 세션을 누르면 세션이 끝납니다. 최근 10개가 저장됩니다.",
+  ["No finished sessions yet."] =
+    "아직 끝난 세션이 없습니다.",
+  ["Nothing farmed yet"] =
+    "아직 파밍 기록이 없습니다",
+  ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
+    "무엇이든 전리품을 얻으면 세션이 저절로 시작됩니다. 여기에서 시간당 골드, 최고의 전리품, 파밍한 장소, 최근 10개 세션을 볼 수 있습니다.",
 }

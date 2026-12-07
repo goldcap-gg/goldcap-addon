@@ -2580,4 +2580,61 @@ GC.Locales.enUS = {
   ["Your choice for this slot."] = "Your choice for this slot.",
   ["For later: the set buys only what you can wear at your level."] = "For later: the set buys only what you can wear at your level.",
   ["Another choice for this slot."] = "Another choice for this slot.",
+  -- The FARM tab (WoW: Forever).
+  ["Just now"] =
+    "Just now",
+  ["%s ago"] =
+    "%s ago",
+  ["shows after %d min"] =
+    "shows after %d min",
+  ["in %d min"] =
+    "in %d min",
+  ["under %d min"] =
+    "under %d min",
+  ["A loot card pops up for an item worth %s or more, or of rare quality or better."] =
+    "A loot card pops up for an item worth %s or more, or of rare quality or better.",
+  ["Loot cards are off."] =
+    "Loot cards are off.",
+  ["farming for %s"] =
+    "farming for %s",
+  ["NOW"] =
+    "NOW",
+  ["New session"] =
+    "New session",
+  ["looted"] =
+    "looted",
+  ["if you sell it all there"] =
+    "if you sell it all there",
+  ["Items on the AH"] =
+    "Items on the AH",
+  ["after the AH's %d%% cut"] =
+    "after the AH's %d%% cut",
+  ["Best loot"] =
+    "Best loot",
+  ["Where"] =
+    "Where",
+  ["No items with a price yet."] =
+    "No items with a price yet.",
+  ["Sells better on the AH"] =
+    "Sells better on the AH",
+  ["Sells better at a vendor"] =
+    "Sells better at a vendor",
+  ["Gold an hour, best loot and where you farm show here while you farm."] =
+    "Gold an hour, best loot and where you farm show here while you farm.",
+  ["When"] =
+    "When",
+  ["Time"] =
+    "Time",
+  ["Earned"] =
+    "Earned",
+  ["Last sessions"] =
+    "Last sessions",
+  ["A session ends after ten minutes without loot, when you log out, or with New session. The last ten are kept."] =
+    "A session ends after ten minutes without loot, when you log out, or with New session. The last ten are kept.",
+  ["No finished sessions yet."] =
+    "No finished sessions yet.",
+  ["Nothing farmed yet"] =
+    "Nothing farmed yet",
+  ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
+    "Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions.",
 }

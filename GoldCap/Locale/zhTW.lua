@@ -2475,4 +2475,61 @@ GC.Locales.zhTW = {
   ["Your choice for this slot."] = "你為這個部位選的裝備。",
   ["For later: the set buys only what you can wear at your level."] = "以後再用：套裝只買你目前等級能穿的裝備。",
   ["Another choice for this slot."] = "這個部位的另一個選擇。",
+  -- The FARM tab (WoW: Forever).
+  ["Just now"] =
+    "剛剛",
+  ["%s ago"] =
+    "%s前",
+  ["shows after %d min"] =
+    "%d分鐘後顯示",
+  ["in %d min"] =
+    "%d分鐘後",
+  ["under %d min"] =
+    "不足%d分鐘",
+  ["A loot card pops up for an item worth %s or more, or of rare quality or better."] =
+    "拾取價值%s或以上、或精良以上品質的物品時會彈出拾取卡片。",
+  ["Loot cards are off."] =
+    "拾取卡片已關閉。",
+  ["farming for %s"] =
+    "已刷%s",
+  ["NOW"] =
+    "現在",
+  ["New session"] =
+    "新紀錄",
+  ["looted"] =
+    "已拾取",
+  ["if you sell it all there"] =
+    "全部賣給商人時",
+  ["Items on the AH"] =
+    "物品（拍賣場）",
+  ["after the AH's %d%% cut"] =
+    "扣除拍賣場%d%%手續費後",
+  ["Best loot"] =
+    "最佳拾取",
+  ["Where"] =
+    "地點",
+  ["No items with a price yet."] =
+    "還沒有有價格的物品。",
+  ["Sells better on the AH"] =
+    "在拍賣場賣得更好",
+  ["Sells better at a vendor"] =
+    "賣給商人更好",
+  ["Gold an hour, best loot and where you farm show here while you farm."] =
+    "刷金時，這裡會顯示每小時金幣、最佳拾取和刷金地點。",
+  ["When"] =
+    "時間",
+  ["Time"] =
+    "時長",
+  ["Earned"] =
+    "收入",
+  ["Last sessions"] =
+    "最近紀錄",
+  ["A session ends after ten minutes without loot, when you log out, or with New session. The last ten are kept."] =
+    "十分鐘內沒有拾取、登出或點擊新紀錄時，紀錄結束。保留最近十次。",
+  ["No finished sessions yet."] =
+    "還沒有已結束的紀錄。",
+  ["Nothing farmed yet"] =
+    "還沒有刷過",
+  ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
+    "拾取任何東西都會自動開始紀錄。這裡會顯示每小時金幣、你的最佳拾取、刷金地點和最近十次紀錄。",
 }

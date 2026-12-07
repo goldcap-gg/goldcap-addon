@@ -71,6 +71,8 @@ end
 local window = { open = false, slots = {}, credited = {} }
 FC._window = window
 
+-- The Sold tab's farm card and the FARM tab (UI/FarmFrame.lua), half a second after a loot: a
+-- window of loot clears its slots in one burst.
 local refreshDue = false
 local function refreshSold()
   if refreshDue then return end
@@ -78,6 +80,7 @@ local function refreshSold()
   local function run()
     refreshDue = false
     if GC.Sold and GC.Sold.RefreshIfShown then pcall(GC.Sold.RefreshIfShown) end
+    if GC.Farm and GC.Farm.RefreshIfShown then pcall(GC.Farm.RefreshIfShown) end
   end
   if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(0.5, run) else run() end
 end
@@ -98,6 +101,7 @@ function FC.OnLootOpen(now)
   if not window.open then
     window.open, window.slots, window.credited = true, {}, {}
     Farm.Loot(r, now or time(), FC.Zone(), FC.Price)
+    refreshSold()
   end
   read()
 end
@@ -170,29 +174,44 @@ local function zoneName(map)
 end
 FC.NAMES = { item = itemName, zone = zoneName }
 
--- The figures the Sold tab and /gc farm show: the open session, else the last one; nil before any.
+-- The figures the Sold tab shows: the open session (its time as of now), else the last one; nil
+-- before any.
 function FC.Totals(now)
+  now = now or time()
   local r = FC.Record()
-  local s = r and Farm.Latest(r, now or time(), FC.Price)
-  return s and Farm.Totals(s, FC.Price, Farm.Basis(settings())) or nil
+  local s = r and Farm.Latest(r, now, FC.Price)
+  return s and Farm.Totals(s, FC.Price, Farm.Basis(settings()), now) or nil
 end
 
--- /gc farm [reset]
-function FC.Slash(rest)
+-- What the FARM tab shows (Core/FarmView.lua): nil away from WoW: Forever.
+function FC.View(now)
   local r = FC.Record()
-  if not r then return end
+  if not r then return nil end
+  return GC.FarmView.Build(r, now or time(), FC.Price, settings(), FC.Zone())
+end
+
+-- /gc farm reset and the FARM tab's New session: the open session ends, and the next loot starts
+-- another.
+function FC.Reset()
+  local r = FC.Record()
+  if not r then return false end
+  Farm.Close(r, FC.Price)
+  refreshSold()
+  return true
+end
+
+-- /gc farm [reset]: the GoldCap window on its FARM tab. A line in chat only when the window cannot
+-- open there.
+function FC.Slash(rest)
+  if not FC.Record() then return end
   if (type(rest) == "string" and rest or ""):lower() == "reset" then
-    Farm.Close(r, FC.Price)
+    FC.Reset()
     GC.Print(GC.L["The next loot starts a new farm session."])
-    refreshSold()
     return
   end
+  if GC.Farm and GC.Farm.Open and GC.Farm.Open() then return end
   local t = FC.Totals()
-  if not t then
-    GC.Print(GC.L["No farm session yet: your next loot starts one."])
-    return
-  end
-  for _, line in ipairs(Farm.Lines(t, FC.NAMES, GC.Util.CoinText)) do GC.Print(line) end
+  GC.Print(t and Farm.Lines(t, FC.NAMES, GC.Util.CoinText)[1] or GC.L["No farm session yet: your next loot starts one."])
 end
 
 GC.slashHandlers = GC.slashHandlers or {}

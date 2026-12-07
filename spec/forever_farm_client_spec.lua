@@ -41,7 +41,8 @@ describe("FarmClient (WoW: Forever)", function()
     _G.C_Timer = nil
     GC = helper.loadModule("Core/Util.lua")
     for _, f in ipairs({ "Core/Game.lua", "Core/ForeverFold.lua", "Core/ForeverScan.lua", "Core/ForeverRoad.lua",
-        "Core/ForeverValue.lua", "Core/ForeverLoot.lua", "Core/ForeverFarm.lua", "Services/FarmClient_Camelot.lua" }) do
+        "Core/ForeverValue.lua", "Core/ForeverLoot.lua", "Core/ForeverFarm.lua", "Core/FarmView.lua",
+        "Services/FarmClient_Camelot.lua" }) do
       helper.loadModule(f, GC)
     end
     GC.ForeverValue.VendorUnit = function(id) return ({ [7909] = 10000, [2589] = 13 })[id] end
@@ -114,21 +115,43 @@ describe("FarmClient (WoW: Forever)", function()
     assert.equal(1, #record().past)
   end)
 
-  it("prints the session on /gc farm, and /gc farm reset starts a new one at the next loot", function()
+  it("opens the FARM tab on /gc farm, and /gc farm reset starts a new one at the next loot", function()
     init(16001)
+    local opened = 0
+    GC.Farm = { Open = function() opened = opened + 1; return true end }
     GC.FarmClient.Slash("")
-    assert.equal("No farm session yet: your next loot starts one.", printed[1])
+    assert.equal(1, opened)
+    assert.same({}, printed)                                       -- the tab, not lines in chat
+    -- A window that cannot open: one line, no more.
+    GC.Farm = nil
+    GC.FarmClient.Slash("")
+    assert.same({ "No farm session yet: your next loot starts one." }, printed)
     GC.FarmClient.OnLootOpen(time())
     GC.FarmClient.OnSlotCleared(1)
     printed = {}
     GC.FarmClient.Slash("")
-    assert.equal("Farming now: 0s. Gold an hour shows after 5 minutes of farming.", printed[1])
-    assert.equal("Coin 35c. Items: 0c at a vendor, 0c on the AH after its cut.", printed[2])
+    assert.same({ "Farming now: 0s. Gold an hour shows after 5 minutes of farming." }, printed)
     GC.FarmClient.Slash("RESET")
     assert.equal("The next loot starts a new farm session.", printed[#printed])
     assert.is_nil(record().cur)
     assert.equal(1, #record().past)
     assert.is_function(GC.slashHandlers.farm)
+  end)
+
+  it("hands the FARM tab its model, and New session ends the session as /gc farm reset does", function()
+    init(16001)
+    assert.is_true(GC.FarmClient.View(100).empty)
+    GC.FarmClient.OnLootOpen(100)
+    GC.FarmClient.OnSlotCleared(1, 100)
+    local vm = GC.FarmClient.View(100)
+    assert.equal(35, vm.now.t.coin)
+    assert.equal(21, vm.now.here)                                  -- the zone the player stands in
+    assert.equal(21, record().cur.map)                             -- and the zone the session started in
+    assert.is_true(GC.FarmClient.Reset())
+    assert.is_nil(record().cur)
+    vm = GC.FarmClient.View(100)
+    assert.is_nil(vm.now)
+    assert.equal(1, #vm.past)
   end)
 
   it("does nothing away from WoW: Forever, and writes nothing to the save", function()
@@ -154,7 +177,7 @@ describe("the farm session's wiring", function()
   it("is in WoW: Forever's TOC alone, so retail registers none of its events", function()
     local retail, forever = read("GoldCap/GoldCap.toc"), read("GoldCap/GoldCap_Camelot.toc")
     for _, file in ipairs({ "Core/ForeverFarm.lua", "Services/FarmClient_Camelot.lua", "UI/LootCard_Camelot.lua",
-        "UI/SoldFarm_Camelot.lua" }) do
+        "UI/SoldFarm_Camelot.lua", "Core/FarmView.lua", "UI/FarmFrame.lua" }) do
       assert.is_nil(retail:find(file, 1, true), file)
       assert.truthy(forever:find(file, 1, true), file)
     end

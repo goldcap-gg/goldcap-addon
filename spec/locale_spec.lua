@@ -780,6 +780,38 @@ describe("locale layer", function()
     end
   end)
 
+  -- 0.50.0: WoW: Forever's FARM tab (UI/FarmFrame.lua, Core/FarmView.lua).
+  it("carries the FARM tab's keys in all twelve languages, none cut short and none with a dash", function()
+    local keys = {
+      "NOW", "Just now", "%s ago", "shows after %d min", "in %d min", "under %d min",
+      "A loot card pops up for an item worth %s or more, or of rare quality or better.",
+      "Loot cards are off.", "farming for %s", "New session", "looted", "if you sell it all there",
+      "Items on the AH", "after the AH's %d%% cut", "Best loot", "Where", "No items with a price yet.",
+      "Sells better on the AH", "Sells better at a vendor",
+      "Gold an hour, best loot and where you farm show here while you farm.",
+      "When", "Time", "Earned", "Last sessions",
+      "A session ends after ten minutes without loot, when you log out, or with New session. The last ten are kept.",
+      "No finished sessions yet.", "Nothing farmed yet",
+      "Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions.",
+    }
+    for _, code in ipairs(helper.localeCodes()) do
+      local loc = helper.loadModule("Locale/Core.lua")
+      helper.loadModule("Locale/" .. code .. ".lua", loc)
+      local strings = loc.Locales[code]
+      for _, key in ipairs(keys) do
+        local text = strings[key]
+        assert.is_string(text, code .. " lacks: " .. key)
+        assert.is_true(#text > 0, code .. " is empty: " .. key)
+        assert.is_nil(text:find("\226\128\166", 1, true), code .. " cuts short: " .. key)
+        assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
+        assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)
+      end
+      -- The foot names the button by the language's own word for it.
+      local foot = strings["A session ends after ten minutes without loot, when you log out, or with New session. The last ten are kept."]
+      assert.truthy(foot:find(strings["New session"], 1, true), code .. ": the foot does not name New session")
+    end
+  end)
+
   -- 0.43.0: WoW: Forever's minimum profit, one a DEALS board, and how many items it keeps off.
   it("carries the 0.43.0 minimum profit keys in all twelve languages, none cut short and none with a dash", function()
     local keys = {

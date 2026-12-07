@@ -1,5 +1,12 @@
 # GoldCap
 
+## 0.50.0 (2026-12-07)
+
+- WoW: Forever: a FARM tab in the GoldCap window, under HERO. /gc farm opens it: the session you
+  are farming now with its time and gold an hour running, the coin and what your items fetch at a
+  vendor and on the AH, your best loot with where each sells better, the zones you farmed, and
+  your last ten sessions, each opening its best loot. New session starts a fresh one.
+
 ## 0.49.0 (2026-12-07)
 
 - WoW: Forever: GoldCap keeps your farming. From your first loot it counts the coin and the items
