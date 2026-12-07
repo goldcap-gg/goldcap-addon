@@ -399,6 +399,20 @@ describe("Settings controls", function()
       assert.is_nil(GC.db.settings.sniper.farmBasis)
     end)
 
+    it("turns the farm window on and off from LOOT, off until then", function()
+      local asked = {}
+      GC.FarmMini = { SetOn = function(on) asked[#asked + 1] = on end }
+      GC.SettingsUI.Toggle()
+      local t = toggleOf(_G.GoldCapSniperFrame, "Farm window")
+      assert.is_false(t.checkButton:GetChecked())
+      t.checkButton.scripts.OnClick(t.checkButton)                -- the box flips itself, as the client's does
+      assert.is_true(GC.db.settings.sniper.farmMini)
+      t.checkButton.scripts.OnClick(t.checkButton)
+      assert.is_false(GC.db.settings.sniper.farmMini)
+      assert.same({ true, false }, asked)
+      GC.FarmMini = nil
+    end)
+
     after_each(function() _G.GetBuildInfo = nil end)
 
     it("builds no VENDOR card", function()

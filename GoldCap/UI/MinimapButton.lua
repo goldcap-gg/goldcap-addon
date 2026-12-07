@@ -5,8 +5,8 @@ local _, GC = ...
 -- WoW: Forever since 2026-11-16, where there is no Disenchant window and the button is the deals
 -- board's alone: every Disenchant read below answers nothing there).
 -- It replaces that entry. A left click opens a menu: the deals board (what the addon compartment's
--- entry opens, which stays as it is), Disenchant for an enchanter, and Hide this button; a left drag
--- moves it round the minimap's edge. For a character that knows Disenchant it counts, in a gold pill,
+-- entry opens, which stays as it is), Disenchant for an enchanter, the farm window on WoW: Forever,
+-- and Hide this button; a left drag moves it round the minimap's edge. For a character that knows Disenchant it counts, in a gold pill,
 -- the items queued to disenchant (UI/DisenchantFrame.lua's Counts), painted whenever the window's plan
 -- is read (DisenchantFrame calls Refresh), in combat too: nothing here is protected.
 --
@@ -197,6 +197,8 @@ local function openMenu(self)
       local label = n and n > 0 and GC.L["Disenchant (%d)"]:format(n) or GC.L["Disenchant"]
       root:CreateButton(text(label), function() GC.DisenchantFrame.Toggle() end)
     end
+    -- The farm window over the game, where it is loaded (WoW: Forever, UI/FarmMini_Camelot.lua).
+    if GC.FarmMini then root:CreateButton(text(GC.L["Farm window"]), function() GC.FarmMini.Toggle() end) end
     root:CreateDivider()
     root:CreateButton(text(GC.L["Hide this button"]), function() MB.SetHidden(true) end)
   end)

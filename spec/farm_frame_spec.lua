@@ -8,7 +8,7 @@ local W = require("spec.support.wow_frames")
 -- zones and ends a session; the window (GC.Sniper) and Settings are doubles that remember what they
 -- were asked; C_Timer's ticker is held so a case runs it. The widgets are spec/support/wow_frames.lua's.
 describe("FARM tab", function()
-  local GC, T, F, rec, cfg, here, now, tick, saved, views, toggled, windowShown, settingsOpened, writes
+  local GC, T, F, rec, cfg, here, now, tick, saved, views, toggled, windowShown, settingsOpened, writes, miniOn
   local KEYS = { "C_Item", "C_Timer", "GameTooltip", "GetCoinTextureString", "time", "ITEM_QUALITY_COLORS" }
   local T0 = 1800000000
   local ZONES = { [14] = "Durotar", [17] = "The Barrens" }
@@ -79,6 +79,9 @@ describe("FARM tab", function()
       Toggle = function() toggled = true; windowShown = true end,
     }
     GC.SettingsUI = { Toggle = function() settingsOpened = true end, IsShown = function() return false end }
+    -- The farm window over the game (UI/FarmMini_Camelot.lua): its switch.
+    miniOn = false
+    GC.FarmMini = { IsOn = function() return miniOn end, Toggle = function() miniOn = not miniOn end }
     -- Every string the tab writes, counted: a tick that changes nothing writes nothing.
     writes = 0
     local setText = GC.Theme.Parts.setText
@@ -258,6 +261,23 @@ describe("FARM tab", function()
       -- When counts from its last loot, a minute before the click.
       assert.same({ "1m ago | Durotar | 1m | 38358c | under 5 min" }, rowsShown())
       assert.is_false(shown(view().list.none))
+    end)
+
+    it("turns the farm window on and off from the strip, running or not", function()
+      T.Show()
+      assert.equal("Farm window", view().now.mini.label)
+      assert.is_true(shown(view().now.mini))
+      press(view().now.mini)
+      assert.is_true(miniOn)
+      assert.is_true(T._Words().now.mini)                          -- the NOW strip's button lights up
+      press(view().now.button)                                     -- New session: the idle strip has it too
+      assert.equal("Farm window", view().idle.mini.label)
+      assert.is_true(shown(view().idle.mini))
+      press(view().idle.mini)
+      assert.is_false(miniOn)
+      GC.FarmMini = nil                                            -- not loaded: no button
+      T._Paint(true)
+      assert.is_false(shown(view().idle.mini))
     end)
 
     it("opens a session's best loot under its row, and shuts it on a second click", function()

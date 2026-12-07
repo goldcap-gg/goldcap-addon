@@ -203,6 +203,7 @@ UI/BuyFrame.lua
 UI/BuyFrame_Camelot.lua
 UI/HeroFrame.lua
 UI/FarmFrame.lua
+UI/FarmMini_Camelot.lua
 UI/BuyLists.lua
 UI/TsmMoveDialog.lua
 UI/BuyAddBox.lua
