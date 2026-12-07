@@ -612,6 +612,27 @@ describe("BUY search", function()
       assert.is_nil(GC.db.buyRecents[1].v)
     end)
 
+    -- Added to a list whose line of the item buys any version, the suffix leaves it so, and the note
+    -- that names the suffix says so (owner, 07.12).
+    it("says when the list's line of the item buys any version after a suffix is added", function()
+      helper.loadModule("Core/ForeverGear.lua", GC)
+      helper.loadModule("UI/BuyFrame_Camelot.lua", GC)
+      enter("soldier's shield x2")
+      answer(shields())
+      GC.AppRuns.AddLines("game-1", { { i = 10164, q = 1 } })
+      find(openMenuOf(resultRow("of the Bear")), "List 1").fn()
+      local bear = GC.db.runs["game-1"].lines[2]
+      assert.same({ 10164, 3 }, { bear.i, bear.q })
+      assert.is_nil(bear.ver)
+      local said = panel().status:GetText()
+      assert.is_truthy(said:find("Added 2× Soldier's Shield of the Bear to List 1.", 1, true))
+      assert.is_truthy(said:find("The list buys any version of ", 1, true))
+      -- A suffix added where the line buys that suffix says nothing more.
+      GC.AppRuns.RemoveLine("game-1", 10164)
+      find(openMenuOf(resultRow("of the Bear")), "List 1").fn()
+      assert.is_nil(panel().status:GetText():find("any version", 1, true))
+    end)
+
     it("buys the item, any suffix, on retail", function()
       local bear, plain = addBoth()
       assert.same({ 10164, 2 }, { bear.i, bear.q })

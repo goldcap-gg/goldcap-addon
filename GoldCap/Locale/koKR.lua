@@ -1211,6 +1211,7 @@ GC.Locales.koKR = {
   ["Add to favourites"] = "즐겨찾기에 추가",
   ["Added %d items to %s."] = "아이템 %d개를 %s에 추가했습니다.",
   ["%s (%d versions)"] = "%s (버전 %d개)",
+  ["The list buys any version of %s."] = "목록은 %s의 모든 버전을 구매함.",
   ["Added %d× %s to %s."] = "%d× %s을(를) %s에 추가함.",
   ["Added %d× %s to a new list, %s."] = "%d× %s을(를) 새 목록 %s에 추가함.",
   ["Copy as a TSM item list"] = "TSM 아이템 목록으로 복사",

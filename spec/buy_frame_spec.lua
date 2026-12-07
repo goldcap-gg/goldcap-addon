@@ -1233,12 +1233,22 @@ describe("BuyFrame", function()
       GC.BuyAddBox.UseRecent(add, GC.db.buyRecents[1])
       assert.same({ 2, "12753" }, { GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
       assert.is_truthy(add.note:GetText():find("Added 1× Soldier's Shield of the Bear to ", 1, true))
+      assert.is_nil(add.note:GetText():find("any version", 1, true))
       enter(OWL .. ", " .. BEAR)
       assert.same({ 4, "12722,12753" }, { GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
       assert.is_truthy(add.note:GetText():find("Added 2× Soldier's Shield (2 versions) to ", 1, true))
       enter("10164")
       assert.equal(5, GC.db.runs[code].lines[1].q)
       assert.is_nil(GC.db.runs[code].lines[1].ver)
+      -- The item itself took the line to any version, and the note says so; a suffix added to that
+      -- line leaves it buying any (owner, 07.12: "Added 1× Ranger Leggings of the Monkey" to a line
+      -- of any Ranger Leggings), and says so too.
+      assert.is_truthy(add.note:GetText():find("The list buys any version of Soldier's Shield.", 1, true))
+      enter(BEAR)
+      assert.same({ 6 }, { GC.db.runs[code].lines[1].q })
+      assert.is_nil(GC.db.runs[code].lines[1].ver)
+      assert.is_truthy(add.note:GetText():find("Added 1× Soldier's Shield of the Bear to ", 1, true))
+      assert.is_truthy(add.note:GetText():find("The list buys any version of Soldier's Shield.", 1, true))
       NAMES[10164] = nil
     end)
 

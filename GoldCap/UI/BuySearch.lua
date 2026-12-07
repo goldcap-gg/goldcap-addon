@@ -236,6 +236,7 @@ function S.AddToList(id, code, qty)
     code = made and made.code
   end
   local ver = rowVersion(row)
+  local before = code and GC.AppRuns.LineVer(code, row.itemID)
   if not (code and GC.AppRuns.AddLines(code, { { i = row.itemID, q = qty,
       h = GC.Buy.HaveOf and GC.Buy.HaveOf(row.itemID) or nil, ver = ver } })) then return false end
   if type(GC.db) == "table" then
@@ -246,6 +247,11 @@ function S.AddToList(id, code, qty)
   local label = GC.AppRuns.Label(GC.AppRuns.Get(code))
   note = (made and GC.L["Added %d× %s to a new list, %s."] or GC.L["Added %d× %s to %s."])
     :format(qty, nameOf(row), label)
+  -- A suffix added to a line that buys any version, or the item to one that bought suffixes, leaves
+  -- the line buying any version (GC.AppRuns.AddLines): said, since the note named the suffix.
+  if (ver or type(before) == "string") and GC.AppRuns.LineVer(code, row.itemID) == false then
+    note = note .. " " .. (GC.L["The list buys any version of %s."]):format(itemName(row.itemID) or nameOf(row))
+  end
   GC.Buy._listMeta = {}
   GC.Buy.RefreshIfShown()
   return true

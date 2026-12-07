@@ -1335,6 +1335,7 @@ GC.Locales.ruRU = {
   ["Add to favourites"] = "Добавить в избранное",
   ["Added %d items to %s."] = "Добавлено предметов: %d (список «%s»).",
   ["%s (%d versions)"] = "%s (версий: %d)",
+  ["The list buys any version of %s."] = "Список покупает любую версию: %s.",
   ["Added %d× %s to %s."] = "Добавлено: %d× %s (список «%s»).",
   ["Added %d× %s to a new list, %s."] = "Добавлено: %d× %s (новый список «%s»).",
   ["Copy as a TSM item list"] = "Скопировать как список предметов TSM",

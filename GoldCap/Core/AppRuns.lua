@@ -767,6 +767,17 @@ function GC.AppRuns.AddLines(code, lines)
   return run, #added
 end
 
+--- What the list `code` buys of `itemID`: its line's versions (`ver`), false for a line that buys
+--- any version, nil for no line. An add that names a version can still leave the item's line buying
+--- any (AddLines: the item itself takes any), and the item box and BUY search say so with it.
+function GC.AppRuns.LineVer(code, itemID)
+  local run = GC.AppRuns.Get(code)
+  for _, line in ipairs(type(run) == "table" and type(run.lines) == "table" and run.lines or {}) do
+    if line.i == itemID then return line.ver or false end
+  end
+  return nil
+end
+
 function GC.AppRuns.AddLine(code, itemID, qty)
   if type(itemID) ~= "number" or itemID <= 0 then return nil end
   qty = (type(qty) == "number" and qty > 0) and math.floor(qty) or 1

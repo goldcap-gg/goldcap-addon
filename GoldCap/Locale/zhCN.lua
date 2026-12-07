@@ -1186,6 +1186,7 @@ GC.Locales.zhCN = {
   ["Add to favourites"] = "加入收藏",
   ["Added %d items to %s."] = "已将 %d 件物品加入“%s”。",
   ["%s (%d versions)"] = "%s（%d 个版本）",
+  ["The list buys any version of %s."] = "清单会购买 %s 的任意版本。",
   ["Added %d× %s to %s."] = "已将 %d× %s 加入“%s”。",
   ["Added %d× %s to a new list, %s."] = "已将 %d× %s 加入新清单“%s”。",
   ["Copy as a TSM item list"] = "复制为 TSM 物品列表",

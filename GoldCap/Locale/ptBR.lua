@@ -1263,6 +1263,7 @@ GC.Locales.ptBR = {
   ["Add to favourites"] = "Adicionar aos favoritos",
   ["Added %d items to %s."] = "%d itens adicionados a %s.",
   ["%s (%d versions)"] = "%s (%d versões)",
+  ["The list buys any version of %s."] = "A lista compra qualquer versão de %s.",
   ["Added %d× %s to %s."] = "%d× %s adicionado a %s.",
   ["Added %d× %s to a new list, %s."] = "%d× %s adicionado a uma nova lista, %s.",
   ["Copy as a TSM item list"] = "Copiar como lista de itens do TSM",
