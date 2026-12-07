@@ -71,8 +71,8 @@ end
 local window = { open = false, slots = {}, credited = {} }
 FC._window = window
 
--- The Sold tab's farm card and the FARM tab (UI/FarmFrame.lua), half a second after a loot: a
--- window of loot clears its slots in one burst.
+-- The Sold tab's farm card, the FARM tab (UI/FarmFrame.lua) and the farm window over the game
+-- (UI/FarmMini_Camelot.lua), half a second after a loot: a window of loot clears its slots in one burst.
 local refreshDue = false
 local function refreshSold()
   if refreshDue then return end
@@ -81,6 +81,7 @@ local function refreshSold()
     refreshDue = false
     if GC.Sold and GC.Sold.RefreshIfShown then pcall(GC.Sold.RefreshIfShown) end
     if GC.Farm and GC.Farm.RefreshIfShown then pcall(GC.Farm.RefreshIfShown) end
+    if GC.FarmMini and GC.FarmMini.RefreshIfShown then pcall(GC.FarmMini.RefreshIfShown) end
   end
   if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(0.5, run) else run() end
 end
@@ -151,10 +152,12 @@ function FC.OnPoll(now)
   Farm.Activity(r, type(now) == "number" and now or time(), FC.Zone(), FC.Price)
 end
 
--- PLAYER_ENTERING_WORLD: a login (not a reload) ends the session the logout left open.
+-- PLAYER_ENTERING_WORLD: a login (not a reload) ends the session the logout left open, and the farm
+-- window comes up if the player keeps it on.
 function FC.OnEnteringWorld(isInitialLogin)
   local r = FC.Record()
   if r and isInitialLogin == true then Farm.Close(r, FC.Price) end
+  if GC.FarmMini and GC.FarmMini.Apply then pcall(GC.FarmMini.Apply) end
   if not FC._ticker and _G.C_Timer and _G.C_Timer.NewTicker then
     FC._ticker = _G.C_Timer.NewTicker(Farm.C.POLL_SECONDS, function() FC.OnPoll() end)
   end
@@ -190,6 +193,34 @@ function FC.View(now)
   return GC.FarmView.Build(r, now or time(), FC.Price, settings(), FC.Zone())
 end
 
+-- Free slots in the plain bags, the backpack and bags 1 to NUM_BAG_SLOTS: a bag of another family
+-- (a quiver, an ammo pouch, a soul or herb bag) takes no ordinary loot. nil when the client answers
+-- for none of them.
+function FC.FreeSlots()
+  local container = _G.C_Container
+  if type(container) ~= "table" or type(container.GetContainerNumFreeSlots) ~= "function" then return nil end
+  local free, read = 0, false
+  for bag = 0, tonumber(_G.NUM_BAG_SLOTS) or 4 do
+    local ok, n, family = pcall(container.GetContainerNumFreeSlots, bag)
+    n, family = ok and plain(n) or nil, ok and plain(family) or nil
+    if type(n) == "number" then
+      read = true
+      if family == nil or family == 0 then free = free + n end
+    end
+  end
+  return read and free or nil
+end
+
+-- What the farm window over the game shows (Core/FarmView.lua's Mini), with the free bag slots; nil
+-- away from WoW: Forever or before the client names the character.
+function FC.Mini(now)
+  local r = FC.Record()
+  if not r then return nil end
+  local m = GC.FarmView.Mini(r, now or time(), FC.Price, settings())
+  m.bags = FC.FreeSlots()
+  return m
+end
+
 -- /gc farm reset and the FARM tab's New session: the open session ends, and the next loot starts
 -- another.
 function FC.Reset()
@@ -200,11 +231,16 @@ function FC.Reset()
   return true
 end
 
--- /gc farm [reset]: the GoldCap window on its FARM tab. A line in chat only when the window cannot
--- open there.
+-- /gc farm [reset | mini]: the GoldCap window on its FARM tab; mini shows or hides the farm window over
+-- the game. A line in chat only when the window cannot open there.
 function FC.Slash(rest)
   if not FC.Record() then return end
-  if (type(rest) == "string" and rest or ""):lower() == "reset" then
+  local word = (type(rest) == "string" and rest or ""):lower():match("^%s*(.-)%s*$")
+  if word == "mini" then
+    if GC.FarmMini and GC.FarmMini.Toggle then GC.FarmMini.Toggle() end
+    return
+  end
+  if word == "reset" then
     FC.Reset()
     GC.Print(GC.L["The next loot starts a new farm session."])
     return
@@ -219,7 +255,8 @@ GC.slashHandlers.farm = function(rest) FC.Slash(rest) end
 
 if type(CreateFrame) == "function" then
   local events = CreateFrame("Frame")
-  for _, event in ipairs({ "LOOT_READY", "LOOT_OPENED", "LOOT_SLOT_CLEARED", "LOOT_CLOSED", "PLAYER_ENTERING_WORLD" }) do
+  for _, event in ipairs({ "LOOT_READY", "LOOT_OPENED", "LOOT_SLOT_CLEARED", "LOOT_CLOSED", "PLAYER_ENTERING_WORLD",
+      "BAG_UPDATE_DELAYED" }) do
     pcall(events.RegisterEvent, events, event)
   end
   events:SetScript("OnEvent", function(_, event, ...)
@@ -231,6 +268,9 @@ if type(CreateFrame) == "function" then
       FC.OnLootClosed()
     elseif event == "PLAYER_ENTERING_WORLD" then
       pcall(FC.OnEnteringWorld, (...))
+    elseif event == "BAG_UPDATE_DELAYED" then
+      -- The bags' free slots, on the farm window if it is up.
+      if GC.FarmMini and GC.FarmMini.RefreshIfShown then pcall(GC.FarmMini.RefreshIfShown) end
     end
   end)
   FC._events = events

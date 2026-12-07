@@ -154,6 +154,69 @@ describe("FarmClient (WoW: Forever)", function()
     assert.equal(1, #vm.past)
   end)
 
+  describe("the farm window over the game", function()
+    local savedContainer, savedBags
+    before_each(function()
+      savedContainer, savedBags = _G.C_Container, _G.NUM_BAG_SLOTS
+      _G.NUM_BAG_SLOTS = 4
+    end)
+    after_each(function() _G.C_Container, _G.NUM_BAG_SLOTS = savedContainer, savedBags end)
+
+    -- Bags 0 to 4 as { free, family }; `false` raises.
+    local function bags(list)
+      _G.C_Container = { GetContainerNumFreeSlots = function(bag)
+        local b = list[bag + 1]
+        if b == false then error("no such bag") end
+        if not b then return 0, 0 end
+        return b[1], b[2]
+      end }
+    end
+
+    it("counts the free slots of the plain bags only", function()
+      bags({ { 16, 0 }, { 4, 0 }, { 20, 8 }, false })   -- a bag of family 8 holds no loot; a raising bag counts none
+      assert.equal(20, GC.FarmClient.FreeSlots())
+      bags({ { 3, nil } })
+      assert.equal(3, GC.FarmClient.FreeSlots())
+      _G.C_Container = nil
+      assert.is_nil(GC.FarmClient.FreeSlots())
+      bags({ false, false, false, false, false })
+      assert.is_nil(GC.FarmClient.FreeSlots())
+    end)
+
+    it("hands the window its model with the free slots, nil away from a character", function()
+      init(16001)
+      bags({ { 12, 0 } })
+      assert.same({ state = "none", bags = 12 }, GC.FarmClient.Mini(100))
+      GC.FarmClient.OnLootOpen(100)
+      GC.FarmClient.OnSlotCleared(1, 100)
+      local m = GC.FarmClient.Mini(100)
+      assert.same({ "running", 35, 12 }, { m.state, m.t.coin, m.bags })
+      _G.UnitGUID = function() return nil end
+      assert.is_nil(GC.FarmClient.Mini(100))
+    end)
+
+    it("refreshes the window on loot, toggles it on /gc farm mini, and applies it at login", function()
+      init(16001)
+      local calls = {}
+      GC.FarmMini = {
+        RefreshIfShown = function() calls[#calls + 1] = "refresh" end,
+        Toggle = function() calls[#calls + 1] = "toggle" end,
+        Apply = function() calls[#calls + 1] = "apply" end,
+      }
+      GC.FarmClient.OnLootOpen(100)
+      assert.same({ "refresh" }, calls)
+      GC.FarmClient.Slash("mini")
+      GC.FarmClient.Slash(" MINI ")
+      assert.same({ "refresh", "toggle", "toggle" }, calls)
+      assert.same({}, printed)
+      GC.FarmClient.OnEnteringWorld(false)
+      assert.equal("apply", calls[#calls])
+      GC.FarmMini = nil
+      GC.FarmClient.OnLootClosed()
+      GC.FarmClient.OnLootOpen(200)                                -- without the window: nothing breaks
+    end)
+  end)
+
   it("does nothing away from WoW: Forever, and writes nothing to the save", function()
     init(120007)
     GC.FarmClient.OnLootOpen(100)
