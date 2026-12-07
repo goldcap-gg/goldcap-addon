@@ -103,6 +103,55 @@ describe("BuyView", function()
     end
   end)
 
+  -- WoW: Forever writes a random suffix as one bonus id in the link (the owner's save, 07.12:
+  -- item:10164::::::::20:1488::1:1:12753:1:28:5239), and the suffix renames the item. With
+  -- keepVersions -- the item box asks the BUY tab, which says yes on WoW: Forever alone -- such a
+  -- link's version is the line's; without it, for a link with no bonus id, and for a crafted
+  -- piece's (bonus id 3524 in the bags, none on any of its lots in the owner's scan), the item.
+  describe("ParseAdd with versions kept", function()
+    local GV
+    before_each(function()
+      local GC = helper.loadModule("Core/NameMatch.lua")
+      helper.loadModule("Core/ForeverGear.lua", GC)
+      GV = helper.loadModule("Core/BuyView.lua", GC).BuyView
+    end)
+    local BEAR = "|cnIQ2:|Hitem:10164::::::::20:1488::1:1:12753:1:28:5239:::::|h[Soldier's Shield of the Bear]|h|r"
+    local PLAIN = "|cnIQ2:|Hitem:2140::::::::17:1488::::::::::|h[Carving Knife]|h|r"
+    local CRAFTED = "|cnIQ2:|Hitem:2308::::::::17:1488:::1:3524::::::|h[Fine Leather Gloves]|h|r"
+    -- The client's own names (C_Item.GetItemInfo by id).
+    local OWN = { [10164] = "Soldier's Shield", [2140] = "Carving Knife", [2308] = "Fine Leather Gloves" }
+    local KEEP = { keepVersions = true, itemName = function(id) return OWN[id] end }
+    local cases = {
+      { "a link of a random suffix", BEAR, { itemID = 10164, qty = 1, ver = "12753" }, { itemID = 10164, qty = 1 } },
+      { "a count before it", "3 " .. BEAR, { itemID = 10164, qty = 3, ver = "12753" }, { itemID = 10164, qty = 3 } },
+      { "a link with no bonus id", PLAIN, { itemID = 2140, qty = 1 }, { itemID = 2140, qty = 1 } },
+      { "a crafted piece's link", CRAFTED, { itemID = 2308, qty = 1 }, { itemID = 2308, qty = 1 } },
+      { "an item id", "10164 x2", { itemID = 10164, qty = 2 }, { itemID = 10164, qty = 2 } },
+      { "a name", "Soldier's Shield of the Bear", { name = "Soldier's Shield of the Bear", qty = 1 },
+        { name = "Soldier's Shield of the Bear", qty = 1 } },
+    }
+    for _, case in ipairs(cases) do
+      it(case[1], function()
+        assert.same(case[3], GV.ParseAdd(case[2], KEEP))
+        assert.same(case[4], GV.ParseAdd(case[2]))
+      end)
+    end
+
+    it("reads each of several links' versions", function()
+      local entries = GV.ParseAddMany(BEAR .. ", 2 " .. PLAIN, KEEP)
+      assert.same({ "12753", nil }, { entries[1].ver, entries[2].ver })
+      assert.same({ 10164, 2140 }, { entries[1].itemID, entries[2].itemID })
+      assert.is_nil(GV.ParseAddMany(BEAR)[1].ver)
+    end)
+
+    -- Which link is a suffix is told by its name: without the item's own name it cannot be told,
+    -- and the link adds the item, as before.
+    it("adds the item when the client has not named it", function()
+      assert.same({ itemID = 10164, qty = 1 }, GV.ParseAdd(BEAR, { keepVersions = true, itemName = function() return nil end }))
+      assert.same({ itemID = 10164, qty = 1 }, GV.ParseAdd(BEAR, { keepVersions = true }))
+    end)
+  end)
+
   describe("ParseAddMany", function()
     local LINEN = "|cnIQ1:|Hitem:2589::::::::|h[Linen Cloth]|h|r"
     local WOOL = "|cnIQ1:|Hitem:2592::::::::|h[Wool Cloth]|h|r"

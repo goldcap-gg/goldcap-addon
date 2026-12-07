@@ -262,6 +262,7 @@ describe("BuyFrame", function()
       SetOwner = function() end, IsOwned = function() return true end,
       SetText = function(_, text) all[#all + 1] = text end,
       SetItemByID = function(_, id) all[#all + 1] = "item:" .. tostring(id) end,
+      SetHyperlink = function(_, link) all[#all + 1] = "link:" .. tostring(link) end,
       AddLine = function(_, text, r, g, b)
         lines[#lines + 1] = { text = text, color = { r, g, b } }
         all[#all + 1] = text
@@ -358,6 +359,105 @@ describe("BuyFrame", function()
       GC.Buy.OnItemInfo(105, true)
       assert.equal(0, #timers)
       assert.truthy(rowWithText("#105"))
+    end)
+  end)
+
+  -- WoW: Forever: a line that buys one random suffix of its item (`ver`, imported from a TSM group or
+  -- added by HERO) is called by that suffix's full name, as the client names the item string
+  -- GC.ForeverGear.ItemString makes (HERO probe P2: id and bonus ids alone name the version). The
+  -- client's C_Item.GetItemInfo takes an id or an item string in both games, and answers nil for one
+  -- it has not loaded, then GET_ITEM_INFO_RECEIVED with the item's id.
+  describe("a line that buys versions of its item", function()
+    local names, timers
+    local BEAR = "item:201::::::::::::1:12753"
+    local function lines()
+      return { { i = 201, q = 1, ver = "12753" }, { i = 202, q = 2, ver = "12722,12753" }, { i = 203, q = 1, ver = "0" },
+        { i = 204, q = 1 } }
+    end
+    before_each(function()
+      names = { [201] = "Soldier's Shield", [202] = "Raider Shortsword", [203] = "Carving Knife", [204] = "Linen Bag",
+        [BEAR] = "Soldier's Shield of the Bear" }
+      timers = {}
+      _G.C_Item.GetItemInfo = function(item) return names[item] end
+      _G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+      GC.AppRuns._set({ run({ lines = lines() }) })
+    end)
+    after_each(function() _G.C_Timer = nil end)
+
+    local function forever()
+      helper.loadModule("Core/ForeverGear.lua", GC)
+      helper.loadModule("UI/BuyFrame_Camelot.lua", GC)
+      GC.Buy.SelectRun("run-1")
+      GC.Buy.RefreshIfShown()
+    end
+
+    it("is the suffix's full name on WoW: Forever, the item and how many for several, the item for the plain one", function()
+      forever()
+      assert.equal("Soldier's Shield of the Bear ×1", plain(rowWithText("Soldier's Shield").reagent:GetText()))
+      assert.equal("Raider Shortsword (2 versions) ×2", plain(rowWithText("Raider Shortsword").reagent:GetText()))
+      assert.equal("Carving Knife ×1", plain(rowWithText("Carving Knife").reagent:GetText()))
+      assert.equal("Linen Bag ×1", plain(rowWithText("Linen Bag").reagent:GetText()))
+      -- The dock names the line it is on the same way; the ledger's name is the item's.
+      pick(rowWithText("Soldier's Shield"))
+      assert.truthy(plain(dock().title:GetText()):find("Soldier's Shield of the Bear", 1, true))
+      assert.equal("Soldier's Shield", GC.Buy._ItemName(lineOfRow(rowWithText("Soldier's Shield"))))
+      -- The filter finds a line by its suffix.
+      GC.Buy._query = "of the bear"
+      GC.Buy.RefreshIfShown()
+      assert.truthy(rowWithText("Soldier's Shield of the Bear"))
+      assert.is_nil(rowWithText("Raider Shortsword"))
+      GC.Buy._query = nil
+    end)
+
+    it("shows the item's name until the client has the suffix's, then paints it once", function()
+      names[BEAR] = nil
+      forever()
+      assert.equal("Soldier's Shield ×1", plain(rowWithText("Soldier's Shield").reagent:GetText()))
+      -- The item's name was the client's all along: only the waiting version repaints, once.
+      names[BEAR] = "Soldier's Shield of the Bear"
+      GC.Buy.OnItemInfo(201, true)
+      GC.Buy.OnItemInfo(201, true)
+      GC.Buy.OnItemInfo(204, true)
+      assert.equal(1, #timers)
+      timers[1]()
+      assert.truthy(rowWithText("Soldier's Shield of the Bear"))
+      -- Kept once given, as an item's name is, when the client answers nil for it again.
+      names[BEAR] = nil
+      GC.Buy.RefreshIfShown()
+      assert.truthy(rowWithText("Soldier's Shield of the Bear"))
+    end)
+
+    -- With no lot of the item in view, a row's tooltip was the bare item's (owner, 07.12: "Raider
+    -- Shortsword" over a row named Raider Shortsword of Intellect). The client's GetItemInfo answers
+    -- the full link second.
+    it("shows the one version's own tooltip, the item's for several, and the item's until it loads", function()
+      local BEAR_LINK = "|cff1eff00|Hitem:201::::::::20:1488:::1:12753::::::|h[Soldier's Shield of the Bear]|h|r"
+      _G.C_Item.GetItemInfo = function(item)
+        if item == BEAR and names[BEAR] then return names[BEAR], BEAR_LINK end
+        return names[item]
+      end
+      forever()
+      local _, all = tooltipOn(rowWithText("Soldier's Shield of the Bear"))
+      assert.equal("link:" .. BEAR_LINK, all[1])
+      _, all = tooltipOn(rowWithText("Raider Shortsword"))
+      assert.equal("item:202", all[1])
+      _, all = tooltipOn(rowWithText("Carving Knife"))
+      assert.equal("item:203", all[1])
+      names[BEAR] = nil
+      _, all = tooltipOn(rowWithText("Soldier's Shield"))
+      assert.equal("item:201", all[1])
+    end)
+
+    it("is the item's name on retail, which keeps no versions", function()
+      GC.Buy.SelectRun("run-1")
+      GC.Buy.RefreshIfShown()
+      assert.is_false(GC.Buy._KeepsVersions())
+      assert.equal("Soldier's Shield ×1", plain(rowWithText("Soldier's Shield").reagent:GetText()))
+      assert.equal("Raider Shortsword ×2", plain(rowWithText("Raider Shortsword").reagent:GetText()))
+      local _, all = tooltipOn(rowWithText("Soldier's Shield"))
+      assert.equal("item:201", all[1])
+      GC.Buy.OnItemInfo(201, true)
+      assert.equal(0, #timers)
     end)
   end)
 
@@ -1106,6 +1206,50 @@ describe("BuyFrame", function()
       -- Enter ended the collecting: the next shift-click is somebody else's.
       inserted(LINEN)
       assert.equal("", add.box:GetText())
+    end)
+
+    -- WoW: Forever: a shift-clicked link of a random suffix ("Soldier's Shield of the Bear", one
+    -- bonus id in the link) adds a line that buys that suffix alone; two suffixes of one item are
+    -- one line that buys either, and the item itself, by id, buys any. Retail adds the item.
+    it("adds a shift-clicked random suffix as a line that buys it alone on WoW: Forever, the item on retail", function()
+      local BEAR = "|cnIQ2:|Hitem:10164::::::::20:1488::1:1:12753:1:28:5239:::::|h[Soldier's Shield of the Bear]|h|r"
+      local OWL = "|cnIQ2:|Hitem:10164::::::::20:1488::1:1:12722:1:28:5239:::::|h[Soldier's Shield of the Owl]|h|r"
+      local known = { [2589] = 2589, [2592] = 2592, [10164] = 10164 }
+      _G.C_Item.GetItemInfoInstant = function(id) return known[id] end
+      NAMES[10164] = "Soldier's Shield"
+      enter(BEAR)
+      local code = GC.Buy.CurrentRun():Code()
+      assert.is_nil(GC.db.runs[code].lines[1].ver)
+      GC.AppRuns.RemoveLine(code, 10164)
+      helper.loadModule("Core/ForeverGear.lua", GC)
+      helper.loadModule("UI/BuyFrame_Camelot.lua", GC)
+      enter(BEAR)
+      assert.same({ 10164, 1, "12753" }, { GC.db.runs[code].lines[1].i, GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
+      -- It says, and remembers, the suffix it added: its recent chip adds that suffix again, not the
+      -- whole item (owner, 07.12: a chip of Ranger Leggings of the Monkey made the line any version).
+      local add = GC.Buy._view.add
+      assert.is_truthy(add.note:GetText():find("Added 1× Soldier's Shield of the Bear to ", 1, true))
+      assert.same({ i = 10164, q = 1, n = "Soldier's Shield of the Bear", v = "12753" }, GC.db.buyRecents[1])
+      GC.BuyAddBox.UseRecent(add, GC.db.buyRecents[1])
+      assert.same({ 2, "12753" }, { GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
+      assert.is_truthy(add.note:GetText():find("Added 1× Soldier's Shield of the Bear to ", 1, true))
+      assert.is_nil(add.note:GetText():find("any version", 1, true))
+      enter(OWL .. ", " .. BEAR)
+      assert.same({ 4, "12722,12753" }, { GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
+      assert.is_truthy(add.note:GetText():find("Added 2× Soldier's Shield (2 versions) to ", 1, true))
+      enter("10164")
+      assert.equal(5, GC.db.runs[code].lines[1].q)
+      assert.is_nil(GC.db.runs[code].lines[1].ver)
+      -- The item itself took the line to any version, and the note says so; a suffix added to that
+      -- line leaves it buying any (owner, 07.12: "Added 1× Ranger Leggings of the Monkey" to a line
+      -- of any Ranger Leggings), and says so too.
+      assert.is_truthy(add.note:GetText():find("The list buys any version of Soldier's Shield.", 1, true))
+      enter(BEAR)
+      assert.same({ 6 }, { GC.db.runs[code].lines[1].q })
+      assert.is_nil(GC.db.runs[code].lines[1].ver)
+      assert.is_truthy(add.note:GetText():find("Added 1× Soldier's Shield of the Bear to ", 1, true))
+      assert.is_truthy(add.note:GetText():find("The list buys any version of Soldier's Shield.", 1, true))
+      NAMES[10164] = nil
     end)
 
     it("adds what it can read and names what it cannot", function()

@@ -78,6 +78,17 @@ local function nameOf(item)
     or tostring(item.itemID)
 end
 
+-- What an added item is called where it buys versions of the item (`ver`): one random suffix by its
+-- own name, the link's or the recent chip's ("Ranger Leggings of the Monkey"), several as the item
+-- and how many, as the row names them (GC.Buy._VersionName). Else the item's name.
+local function shownName(item)
+  local ver = item.ver
+  if type(ver) ~= "string" or ver == "" then return nameOf(item) end
+  local count = select(2, ver:gsub(",", "")) + 1
+  if count > 1 then return (GC.L["%s (%d versions)"]):format(itemName(item.itemID) or tostring(item.itemID), count) end
+  return (type(item.text) == "string" and item.text:match("|h%[(.-)%]|h")) or item.name or nameOf(item)
+end
+
 local function ahOpen()
   return GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen() or false
 end
@@ -119,7 +130,7 @@ local function stop(bar)
   bar.selected = 0
 end
 
--- The entries as items the client knows ({ itemID, qty, text }, one per item, in order, the counts
+-- The entries as items the client knows ({ itemID, qty, text, ver? }, one per item, in order, the counts
 -- of a repeated item added up) and what could not be read. A name among several entries is placed
 -- only exactly (UI/BuyLists.lua's NameLookup, the import's), and an id the client does not know is
 -- no item.
@@ -138,8 +149,11 @@ local function resolve(bar, entries)
     end
     if id and byItem[id] then
       byItem[id].qty = byItem[id].qty + (entry.qty or 1)
+      -- Two versions of one item are one line that buys either; the item itself buys any.
+      local had = byItem[id]
+      had.ver = (had.ver and entry.ver) and GC.AppRuns.JoinVer(had.ver, entry.ver) or nil
     elseif id then
-      byItem[id] = { itemID = id, qty = entry.qty or 1, text = entry.text }
+      byItem[id] = { itemID = id, qty = entry.qty or 1, text = entry.text, ver = entry.ver }
       items[#items + 1] = byItem[id]
     else
       missed[#missed + 1] = plainText(entry.text)
@@ -151,7 +165,10 @@ end
 -- What the text in the box is: nil (nothing), "add" (items, bar.items and bar.missed) or "search"
 -- (one name, bar.query and bar.qty, and what it matches in bar.found).
 local function read(bar)
-  local entries = GC.BuyView.ParseAddMany(bar.box:GetText() or "")
+  -- A shift-clicked link of a random suffix adds that suffix on WoW: Forever (Core/BuyView.lua).
+  local buy = GC.Buy
+  local keep = buy ~= nil and buy._KeepsVersions ~= nil and buy._KeepsVersions() == true
+  local entries = GC.BuyView.ParseAddMany(bar.box:GetText() or "", { keepVersions = keep, itemName = itemName })
   bar.items, bar.missed, bar.query, bar.qty = nil, nil, nil, 1
   bar.mode, bar.found = nil, {}
   if entries and #entries == 1 and entries[1].name then
@@ -232,7 +249,8 @@ end
 
 local function chipLabel(entry)
   if entry.i then
-    local label = GC.Theme.WithQuality(itemName(entry.i) or entry.n or tostring(entry.i), entry.i)
+    local name = entry.v and entry.n or itemName(entry.i) or entry.n or tostring(entry.i)
+    local label = GC.Theme.WithQuality(name, entry.i)
     if (entry.q or 1) > 1 then label = ("%s ×%d"):format(label, entry.q) end
     return label
   end
@@ -447,7 +465,7 @@ function GC.BuyAddBox.Layout(bar, width, room)
 end
 
 --- Puts items onto the list Enter adds to (see the header) and says what it did, naming what could
---- not be read. `items` are { itemID, qty }. Returns true when anything was added.
+--- not be read. `items` are { itemID, qty, ver? }. Returns true when anything was added.
 -- What the box did, said under the well for a moment and then out of the list's way.
 local function say(bar, text)
   bar.feedback = text
@@ -476,19 +494,31 @@ function GC.BuyAddBox.AddItems(bar, items, missed)
   local own = type(stored) == "table" and (stored.origin == "game" or stored.origin == "paste")
   local made = not own and GC.AppRuns.NewList() or nil
   local code = own and stored.code or (made and made.code)
-  local lines = {}
+  local lines, before = {}, {}
   for i, item in ipairs(items) do
-    lines[i] = { i = item.itemID, q = item.qty or 1, h = GC.Buy.HaveOf and GC.Buy.HaveOf(item.itemID) or nil }
+    lines[i] = { i = item.itemID, q = item.qty or 1, h = GC.Buy.HaveOf and GC.Buy.HaveOf(item.itemID) or nil,
+      ver = item.ver }
+    before[item.itemID] = code and GC.AppRuns.LineVer(code, item.itemID)
   end
   if not (code and GC.AppRuns.AddLines(code, lines)) then return false end
-  for _, item in ipairs(items) do remember({ i = item.itemID, q = item.qty or 1, n = itemName(item.itemID) }) end
+  for _, item in ipairs(items) do
+    remember({ i = item.itemID, q = item.qty or 1, n = item.ver and shownName(item) or itemName(item.itemID),
+      v = item.ver })
+  end
   local label = GC.AppRuns.Label(GC.AppRuns.Get(code))
   local said
   if #items == 1 then
     said = (made and GC.L["Added %d× %s to a new list, %s."] or GC.L["Added %d× %s to %s."])
-      :format(items[1].qty or 1, nameOf(items[1]), label)
+      :format(items[1].qty or 1, shownName(items[1]), label)
   else
     said = (made and GC.L["Added %d items to a new list, %s."] or GC.L["Added %d items to %s."]):format(#items, label)
+  end
+  -- A version added to a line that buys any, or the item added to a line that bought versions, leaves
+  -- the line buying any version (AddLines), whatever the note named.
+  for _, item in ipairs(items) do
+    if (item.ver or type(before[item.itemID]) == "string") and GC.AppRuns.LineVer(code, item.itemID) == false then
+      said = said .. " " .. (GC.L["The list buys any version of %s."]):format(nameOf(item))
+    end
   end
   if #missed > 0 then said = said .. " " .. (GC.L["Could not read: %s."]):format(table.concat(missed, ", ")) end
   say(bar, said)
@@ -546,7 +576,9 @@ end
 --- A recent chip: an item is added again, to where the box adds; a search runs again.
 function GC.BuyAddBox.UseRecent(bar, entry)
   if type(entry) ~= "table" then return false end
-  if entry.i then return GC.BuyAddBox.AddItems(bar, { { itemID = entry.i, qty = entry.q or 1 } }) end
+  if entry.i then
+    return GC.BuyAddBox.AddItems(bar, { { itemID = entry.i, qty = entry.q or 1, ver = entry.v, name = entry.n } })
+  end
   if type(entry.s) ~= "string" then return false end
   bar.feedback = nil
   bar.box:SetText(entry.s)

@@ -354,6 +354,73 @@ describe("TsmMigrate", function()
     end)
   end)
 
+  -- WoW: Forever: TSM keeps a random-suffix green in a group, in its "specific" mode, as
+  -- `i:<id>::1:<bonus id>` (Core/ListStrings.lua's header). With keepVersions (Services/TsmMove.lua
+  -- asks the BUY tab, which says yes on WoW: Forever alone) the line buys those suffixes alone.
+  describe("the random suffixes of a green, with versions kept", function()
+    local GC
+    before_each(function()
+      GC = helper.loadModule("Core/ListStrings.lua")
+      helper.loadModule("Core/AppRuns.lua", GC)
+      helper.loadModule("Core/TsmMigrate.lua", GC)
+      M = GC.TsmMigrate
+    end)
+
+    local function greens(keep)
+      local snap = tsm()
+      snap.groups.Greens = inherits()
+      snap.groups["Greens`Shields"] = inherits()
+      snap.items["i:10164::1:12753"] = "Greens"
+      snap.items["i:10164::1:12722"] = "Greens"
+      snap.items["i:2140::1:12728"] = "Greens"
+      snap.items["i:2140"] = "Greens"
+      snap.items["i:15210::1:12729"] = "Greens`Shields"
+      snap.keepVersions = keep
+      return snap
+    end
+
+    local function listOf(result, path)
+      for _, list in ipairs(result.lists) do if list.path == path then return list end end
+    end
+
+    it("makes one line per item that buys the suffixes the group keeps, and any when it keeps the item itself", function()
+      local snap = greens(true)
+      snap.operations.Shopping.Stock = op({ restockQuantity = "n", maxPrice = "dbmarket" })
+      snap.groups.Greens.Shopping = { "Stock", override = true }
+      local eval = evaluator({ n = { ["i:10164::1:12753"] = 2, ["i:10164::1:12722"] = 3, ["i:2140"] = 1, ["i:2140::1:12728"] = 1 },
+        dbmarket = { ["i:10164::1:12753"] = 9000, ["i:10164::1:12722"] = 7000, ["i:2140"] = 500, ["i:2140::1:12728"] = 800 } })
+      local plan = M.Plan(snap)
+      local result = runAll(plan, eval)
+      -- The largest restock over the item's strings, the lowest price, and both suffixes.
+      assert.same({ { i = 2140, q = 1, cc = 500 }, { i = 10164, q = 3, cc = 7000, ver = "12722,12753" } },
+        listOf(result, "Greens").lines)
+      assert.same({ { i = 15210, q = 1, cc = nil, ver = "12729" } }, listOf(result, "Greens`Shields").lines)
+      -- The plan says the same, item by item, and what goldcap.gg keeps is the item, as before.
+      assert.equal("12722,12753", plan.groups[2].items[2].ver)
+      local snapshot = M.Snapshot(plan, {})
+      assert.equal("2140,10164", snapshot.groups[2].items)
+    end)
+
+    it("reads every string as the item itself without versions kept, as before", function()
+      for _, keep in ipairs({ false, nil }) do
+        local result = runAll(M.Plan(greens(keep)), evaluator({}))
+        assert.same({ { i = 2140, q = 1 }, { i = 10164, q = 1 } }, listOf(result, "Greens").lines)
+        assert.same({ { i = 15210, q = 1 } }, listOf(result, "Greens`Shields").lines)
+      end
+    end)
+
+    it("never keeps more versions than a line holds, the same ones on every move", function()
+      local snap = tsm()
+      snap.groups.Greens = inherits()
+      for n = 1, 30 do snap.items["i:2140::1:" .. (12700 + n)] = "Greens" end
+      snap.keepVersions = true
+      local first = runAll(M.Plan(snap), evaluator({})).lists[2].lines[1].ver
+      assert.is_true(#first <= 160)
+      assert.equal("12701", first:match("^(%d+)"))
+      assert.equal(first, runAll(M.Plan(snap), evaluator({})).lists[2].lines[1].ver)
+    end)
+  end)
+
   describe("working a few items at a time", function()
     it("does at most as many items as asked, and the same lines as all at once", function()
       local eval = evaluator({ dbmarket = 100 })

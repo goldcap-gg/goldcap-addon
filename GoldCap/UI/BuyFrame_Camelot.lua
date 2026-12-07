@@ -49,3 +49,66 @@ function GC.Buy._VersionOfKey(itemID, lot)
   end
   return GC.Buy._KnownVersion(itemID, lot)
 end
+
+-- A list keeps the version of an item it is given (UI/BuyFrame.lua's stub says why retail does not):
+-- on WoW: Forever a random suffix ("... of the Bear") is one bonus id, so a TSM group of suffixed
+-- greens imports as lines that buy those suffixes alone (Core/ListStrings.lua, Core/TsmMigrate.lua),
+-- where the base item bought any suffix under its cap.
+function GC.Buy._KeepsVersions() return true end
+
+-- The item string of the one version a line buys, or nil for a line of any version, of several,
+-- or of the plain item ("0").
+local function oneVersionString(line)
+  local set = type(line) == "table" and line.version or nil
+  if type(set) ~= "table" or type(line.itemID) ~= "number" then return nil end
+  local only
+  for key in pairs(set) do
+    if only ~= nil then return nil end
+    only = key
+  end
+  if type(only) ~= "string" or only == "0" or not only:match("^%d[%d%.]*$") then return nil end
+  return GC.ForeverGear.ItemString(line.itemID, { bonus = only })
+end
+
+-- A line that buys one version of its item, by the client's own full name for that version
+-- ("Soldier's Shield of the Bear", in the client's language): C_Item.GetItemInfo on the item string
+-- GC.ForeverGear.ItemString makes of the id and its bonus ids, the form HERO probe P2 (13.11) read
+-- the full link's name and stats from in all 9 reads, and the one DEALS names a version by
+-- (GC.Sniper._DealItemString). A line that buys several is the item's name and how many versions,
+-- in every language without cutting it short. Nil for a line of any version, and for one that buys
+-- only the plain item ("0"), which is the item's own name. A version the client has not loaded
+-- answers nil now, and the row shows the item's name until GET_ITEM_INFO_RECEIVED
+-- (GC.Buy.OnItemInfo) paints it again; a name once given is kept for the session, as the item's is.
+function GC.Buy._VersionName(line, itemName)
+  local set = type(line) == "table" and line.version or nil
+  if type(set) ~= "table" then return nil end
+  local count = 0
+  for _ in pairs(set) do count = count + 1 end
+  if count > 1 then return (GC.L["%s (%d versions)"]):format(itemName(line), count) end
+  local itemString = oneVersionString(line)
+  if not itemString then return nil end
+  local names = GC.Buy._versionNames
+  if C_Item and C_Item.GetItemInfo then
+    local ok, name = pcall(C_Item.GetItemInfo, itemString)
+    if ok and type(name) == "string" and name ~= "" then
+      names[itemString] = name
+      return name
+    end
+  end
+  if type(names[itemString]) == "string" then return names[itemString] end
+  GC.Buy._versionsDue[line.itemID] = true
+  return nil
+end
+
+-- The full link of the one version a line buys, so its row's tooltip shows the stats the row names
+-- ("Raider Shortsword of Intellect", not the bare Raider Shortsword) while no lot of the item is in
+-- view: the client's own link for the item string, as DEALS shows a version (GC.Sniper._DealVersion).
+-- Nil for any other line, and while the client has not loaded the version: the row then shows the
+-- item's own tooltip, as before.
+function GC.Buy._VersionLink(line)
+  local itemString = oneVersionString(line)
+  if not (itemString and C_Item and C_Item.GetItemInfo) then return nil end
+  local ok, name, link = pcall(C_Item.GetItemInfo, itemString)
+  if ok and type(name) == "string" and name ~= "" and type(link) == "string" and link ~= "" then return link end
+  return nil
+end

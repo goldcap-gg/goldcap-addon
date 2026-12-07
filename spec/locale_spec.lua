@@ -866,6 +866,33 @@ describe("locale layer", function()
     end
   end)
 
+  -- 0.51.0: on WoW: Forever a BUY line that buys several random suffixes of one item is the item's
+  -- name and how many (UI/BuyFrame_Camelot.lua, which the BUY tab rule above does not read). French
+  -- writes it as English does, so it is held to the count and the name, not to differ.
+  it("carries the 0.51.0 BUY versions key in all twelve languages, none cut short and none with a dash", function()
+    local keys = { "%s (%d versions)" }
+    local f = assert(io.open("GoldCap/UI/BuyFrame_Camelot.lua"))
+    local source = f:read("*a")
+    f:close()
+    for _, key in ipairs(keys) do
+      assert.is_truthy(source:find('GC.L["' .. key .. '"]', 1, true), "UI/BuyFrame_Camelot.lua no longer asks: " .. key)
+    end
+    for _, code in ipairs(helper.localeCodes()) do
+      local loc = helper.loadModule("Locale/Core.lua")
+      helper.loadModule("Locale/" .. code .. ".lua", loc)
+      local strings = loc.Locales[code]
+      for _, key in ipairs(keys) do
+        local text = strings[key]
+        assert.is_string(text, code .. " lacks: " .. key)
+        assert.is_truthy(text:find("%s", 1, true) and text:find("%d", 1, true), code .. " drops the name or the count: " .. key)
+        assert.is_nil(text:find("\226\128\166", 1, true), code .. " cuts short: " .. key)
+        assert.is_nil(text:find("...", 1, true), code .. " cuts short: " .. key)
+        assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
+        assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)
+      end
+    end
+  end)
+
   -- The HERO tab speaks to a French player as tu, as the Sell tab does: its first strings said vous
   -- ("Vous pourrez le porter", "votre classe") while the doll's said tu.
   it("speaks tu in every French string the HERO tab shows", function()

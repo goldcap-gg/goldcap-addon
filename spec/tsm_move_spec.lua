@@ -217,5 +217,25 @@ describe("TsmMove", function()
       move(M.Preview())
       assert.equal("forever", GC.db.tsmMove.game)
     end)
+
+    -- A green TSM keeps by its random suffix (`i:<id>::1:<bonus id>`) comes across as that suffix
+    -- where the BUY tab keeps versions (WoW: Forever's UI/BuyFrame_Camelot.lua), and as the item
+    -- where it does not (retail, or no BUY tab loaded).
+    it("pins the suffixes TSM keeps where the BUY tab keeps versions, and nowhere else", function()
+      local profile = tsm.profile({ "Greens" }, { ["i:10164::1:12753"] = "Greens", ["i:10164::1:12722"] = "Greens",
+        ["i:2589"] = "Greens" })
+      for _, case in ipairs({ { buy = { _KeepsVersions = function() return true end }, ver = "12722,12753" },
+          { buy = { _KeepsVersions = function() return false end } }, { buy = {} }, {} }) do
+        GC.db = { runs = {} }
+        GC.Buy = case.buy
+        tsm.install({ Default = profile }, { prices = { dbmarket = 10 } })
+        local result = move(M.Preview())
+        local lines = GC.db.runs[result.first].lines
+        assert.same({ 2589, 10164 }, { lines[1].i, lines[2].i })
+        assert.is_nil(lines[1].ver)
+        assert.equal(case.ver, lines[2].ver)
+      end
+      GC.Buy = nil
+    end)
   end)
 end)
