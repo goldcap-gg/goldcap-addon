@@ -36,6 +36,14 @@ local function money(amount) return "+" .. formatCell(amount) end
 -- in the loss colour; 0 counts as no loss.
 local function signed(amount) return (amount < 0 and "" or "+") .. formatCell(amount) end
 local function gainColor(amount) return amount < 0 and Theme.color.red or green() end
+-- A profit as a percent of what the units cost, signed as SELL's margin is ("+282%", "-15%", and
+-- "-0%" for a loss under half a percent), and whether it is a loss: GC.SoldLots.Percent's
+-- arithmetic. Nil when the units cost nothing.
+local function percent(net, cost)
+  local pct, loss = GC.SoldLots.Percent(net, cost)
+  if not pct then return nil end
+  return (loss and "-" or "+") .. math.abs(pct) .. "%", loss
+end
 
 -- What a chip says and how wide it is: the kit's pill where there is one, else plain words.
 local function setChip(chip, text, color)
@@ -236,8 +244,10 @@ end
 -- profit on 2 of 3 sales" when only some are, nil when none is.
 local function bannerProfit(summary)
   if summary.profit == nil then return nil end
-  if summary.profitSales >= summary.sales then return (GC.L["%s profit"]):format(signed(summary.profit)) end
-  return (GC.L["%s profit on %d of %d sales"]):format(signed(summary.profit), summary.profitSales, summary.sales)
+  local words = summary.profitSales >= summary.sales and (GC.L["%s profit"]):format(signed(summary.profit))
+    or (GC.L["%s profit on %d of %d sales"]):format(signed(summary.profit), summary.profitSales, summary.sales)
+  local pct = summary.profitCost and percent(summary.profit + summary.profitCost, summary.profitCost)
+  return pct and (words .. " · " .. pct) or words
 end
 
 local function footBits(row)
@@ -309,11 +319,16 @@ function Sold.Paint(row, entry)
       or entry.position.itemName
     row.cells.item:SetText(named)
     -- With what the units cost known, the profit leads on the chip and the line keeps what the sale
-    -- brought; without it the row is as it always was, the money after the cut on the chip.
+    -- brought, what the units cost and the profit as a percent of that, in the chip's colour (the
+    -- player again: "it would be nice to see the paid 4g 3s on these"); without it the row is as it
+    -- always was, the money after the cut on the chip.
     local profit = sold.profit
     if profit then
-      row.itemStock:SetText((GC.L["all %d sold for %s · money in your mailbox"]):format(sold.soldQty,
-        formatCell(sold.net)))
+      local pct, loss = percent(sold.net, sold.cost)
+      local paid = formatCell(sold.cost)
+        .. (pct and (" (" .. GC.Util.Colored(loss and Theme.color.red or green(), pct) .. ")") or "")
+      row.itemStock:SetText((GC.L["all %d sold for %s · paid %s · money in your mailbox"]):format(sold.soldQty,
+        formatCell(sold.net), paid))
     else
       row.itemStock:SetText((GC.L["all %d sold · money in your mailbox"]):format(sold.soldQty))
     end

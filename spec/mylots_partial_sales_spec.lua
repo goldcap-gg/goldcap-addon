@@ -321,6 +321,12 @@ describe("MY LOTS with a part-sold lot", function()
       end
       local function signed(copper) return (copper < 0 and "" or "+") .. GC.Sell._FormatAmount(copper) end
       local function banner() return rowsOf("soldBanner")[1].soldBanner end
+      -- The line of a sold-out row whose cost is known: what it brought, what it cost and the profit
+      -- as a percent of that, in the chip's colour.
+      local function line(qty, netCopper, cost, pct, color)
+        return ("all %d sold for %s · paid %s (%s) · money in your mailbox"):format(qty,
+          GC.Sell._FormatAmount(netCopper), GC.Sell._FormatAmount(cost), GC.Util.Colored(color, pct))
+      end
 
       it("leads a sold-out row with its profit, in green, and keeps what it brought on its line", function()
         OWNED[#OWNED + 1] = WOOL_OUT
@@ -331,13 +337,14 @@ describe("MY LOTS with a part-sold lot", function()
         assert.equal(signed(9500 - 6200), out.soldChip.goldcapText)
         assert.same({ 0, 1, 0, 1 }, out.soldChip.color)
         assert.is_true(out.soldChip.shown)
-        assert.equal("all 62 sold for " .. GC.Sell._FormatAmount(9500) .. " · money in your mailbox", out.itemStock.text)
+        assert.equal(line(62, 9500, 6200, "+53%", GC.Theme.color.green), out.itemStock.text)
         assert.equal("one sale", out.soldNote.text)
         -- The banner keeps the money, and adds the profit of all of it: the sold-out lot and the
         -- part sold of the Shellfish still listed (5 at 1s each).
         local bits = banner()
         assert.equal(net(1045 + 9500) .. " waiting in your mailbox", bits.big.text)
-        assert.equal(signed(3300 + 545) .. " profit", bits.profit.text)
+        -- 3845 on what the wool and those 5 cost, 6200 + 500: 57%.
+        assert.equal(signed(3300 + 545) .. " profit · +57%", bits.profit.text)
         assert.same({ 0, 1, 0, 1 }, bits.profit.color)
         assert.is_true(bits.profit.shown)
       end)
@@ -349,9 +356,10 @@ describe("MY LOTS with a part-sold lot", function()
         local out = rowsOf("soldOut")[1]
         assert.equal("-" .. GC.Sell._FormatAmount(2900), out.soldChip.goldcapText)
         assert.same({ 1, 0, 0, 1 }, out.soldChip.color)
+        assert.equal(line(62, 9500, 12400, "-23%", GC.Theme.color.red), out.itemStock.text)
         -- The Shellfish has no purchase behind it: the banner counts the wool alone, and says so.
         local bits = banner()
-        assert.equal("-" .. GC.Sell._FormatAmount(2900) .. " profit on 1 of 2 sales", bits.profit.text)
+        assert.equal("-" .. GC.Sell._FormatAmount(2900) .. " profit on 1 of 2 sales · -23%", bits.profit.text)
         assert.same({ 1, 0, 0, 1 }, bits.profit.color)
       end)
 
@@ -389,11 +397,11 @@ describe("MY LOTS with a part-sold lot", function()
         local out = rowsOf("soldOut")[1]
         assert.is_false(out.cells.sold.shown)
         assert.is_false(out.soldChip.shown)
-        assert.equal("all 62 sold for " .. GC.Sell._FormatAmount(9500) .. " · money in your mailbox", out.itemStock.text)
+        assert.equal(line(62, 9500, 6200, "+53%", GC.Theme.color.green), out.itemStock.text)
         local row = rowsOf("soldBanner")[1]
         local bits = row.soldBanner
         assert.is_true(bits.profit.shown)
-        assert.equal(signed(3300) .. " profit on 1 of 2 sales", bits.profit.text)
+        assert.equal(signed(3300) .. " profit on 1 of 2 sales · +53%", bits.profit.text)
         local edges = {}
         for _, point in ipairs(bits.profit.points) do edges[point[1]] = point[2] end
         assert.same({ TOPLEFT = row, TOPRIGHT = row }, edges)

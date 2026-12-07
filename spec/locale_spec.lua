@@ -535,7 +535,7 @@ describe("locale layer", function()
   -- 0.51.0: MY LOTS' profit on a SOLD OUT row and in its banner (UI/Sell/Sold.lua). string.format
   -- takes its values in order, so every language keeps English's order of them.
   it("carries the MY LOTS profit keys in all twelve languages, in English's order, none cut short and none with a dash", function()
-    local keys = { "all %d sold for %s · money in your mailbox", "%s profit on %d of %d sales", "%s profit" }
+    local keys = { "all %d sold for %s · paid %s · money in your mailbox", "%s profit on %d of %d sales", "%s profit" }
     local f = assert(io.open("GoldCap/UI/Sell/Sold.lua"))
     local source = f:read("*a")
     f:close()

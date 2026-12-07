@@ -77,7 +77,8 @@ end
 --   more     how many items more brought something,
 --   profit   what the sold rows make over what their units cost, net less cost in whole copper,
 --            added over the positions whose cost is known (nil when none is),
---   profitSales  how many sold rows that profit counts.
+--   profitSales  how many sold rows that profit counts,
+--   profitCost   what the units of those rows cost (nil with no profit), for its percent.
 -- `keep` (optional) narrows the rows counted, by position key (the GROUPS row's pick).
 -- `costing` (optional) is { batches, now }: this character's open purchase batches
 -- (GC.Acquisitions.GetActive) and the time. A position's cost is SoldLots.Cost of ALL its sold
@@ -92,7 +93,7 @@ function SoldLots.Summary(sold, lots, keep, costing)
     if type(lot) == "table" and type(lot.positionKey) == "string" then listedPosition[lot.positionKey] = true end
   end
   local out = { sales = 0, net = nil, soldOut = {}, byAuction = {}, byPosition = {}, chips = {}, more = 0,
-    profit = nil, profitSales = 0 }
+    profit = nil, profitSales = 0, profitCost = nil }
   local outByKey, itemNet, itemOrder = {}, {}, {}
   local now = type(costing) == "table" and costing.now or nil
   local positions, positionOrder = {}, {}
@@ -166,6 +167,7 @@ function SoldLots.Summary(sold, lots, keep, costing)
       position.cost, position.profit = cost, position.net - cost
       out.profit = (out.profit or 0) + position.profit
       out.profitSales = out.profitSales + position.sales
+      out.profitCost = (out.profitCost or 0) + cost
     end
   end
   for _, entry in ipairs(out.soldOut) do
@@ -173,6 +175,16 @@ function SoldLots.Summary(sold, lots, keep, costing)
     entry.cost, entry.profit = position.cost, position.profit
   end
   return out
+end
+
+--- pct, loss: what `net` makes over `cost` as a whole percent of the cost, to the nearest (283 for
+-- 1g 53s on 40s, -15 for 17c on 20c), and whether it loses money at all: a loss under half a percent
+-- rounds to 0 and still loses, as GC.SellPositions.Margin says it. nil unless both are whole and the
+-- cost is above 0 (units that cost nothing make no percent).
+function SoldLots.Percent(net, cost)
+  if not (whole(net) and whole(cost) and cost > 0) then return nil end
+  local over = net - cost
+  return math.floor(over * 100 / cost + 0.5), over < 0
 end
 
 --- Minutes since `soldAt`, the words for it ("51 min ago", "3 h ago"), or nil when not dated.

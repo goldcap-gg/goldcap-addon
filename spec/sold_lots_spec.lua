@@ -242,6 +242,10 @@ describe("Sold lots", function()
           assert.same({ want.cost, want.profit }, { s.soldOut[i].cost, s.soldOut[i].profit }, "row " .. i)
         end
         assert.same({ case.profit, case.profitSales }, { s.profit, s.profitSales })
+        -- What the counted rows cost, for the banner's percent: the costs of the rows that have one.
+        local cost = nil
+        for _, want in ipairs(case.out) do if want.cost then cost = (cost or 0) + want.cost end end
+        assert.equal(cost, s.profitCost)
       end)
     end
 
@@ -321,6 +325,27 @@ describe("Sold lots", function()
         assert.same({ 500, 1900 - 500 }, { s.soldOut[1].cost, s.soldOut[1].profit })
       end)
     end)
+  end)
+
+  -- The profit as a percent of what the units cost (the owner, 2026-12-07: "ещё бы хотел % увидеть
+  -- сколько заработано"), to the nearest whole percent, with the loss said apart.
+  describe("SoldLots.Percent", function()
+    local cases = {
+      { name = "a gain", net = 15300, cost = 4000, pct = 283, loss = false },
+      { name = "a loss", net = 17, cost = 20, pct = -15, loss = true },
+      { name = "the owner's wool", net = 9500, cost = 6200, pct = 53, loss = false },
+      { name = "even", net = 100, cost = 100, pct = 0, loss = false },
+      { name = "a loss under half a percent rounds to 0 and still loses", net = 1995, cost = 2000, pct = 0, loss = true },
+      { name = "units that cost nothing make no percent", net = 500, cost = 0 },
+      { name = "no net", net = nil, cost = 5 },
+      { name = "a cost that is not whole", net = 10, cost = 2.5 },
+    }
+    for _, case in ipairs(cases) do
+      it(case.name, function()
+        local pct, loss = GC.SoldLots.Percent(case.net, case.cost)
+        assert.same({ case.pct, case.loss }, { pct, loss })
+      end)
+    end
   end)
 
   describe("SoldLots.Stamp", function()
