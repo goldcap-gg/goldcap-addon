@@ -2,11 +2,11 @@
 
 ## 0.51.0 (unreleased)
 
-- WoW: Forever: BUY keeps the random suffix of a green. Move from TSM brings a group that holds
-  Soldier's Shield of the Bear as a line that buys that suffix only, where before it bought any
-  suffix under its price, and the list shows the full name. A green you shift-click into the item
-  box, or add to a list from BUY's search, works the same way. Move from TSM again to fix the lists
-  it made before.
+- WoW: Forever: BUY keeps the random suffix of a green. A TSM group that holds Soldier's Shield of
+  the Bear, brought by Move from TSM or pasted into Import, becomes a line that buys that suffix
+  only, where before it bought any suffix under its price, and the list shows the full name. A green
+  you shift-click into the item box, or add to a list from BUY's search, works the same way. Move
+  from TSM or import again to fix the lists made before.
 - SELL: what you paid now follows the items you mail to your other characters. Mail a stack you
   bought to an alt, and from that alt's next login its SELL shows what you paid, while the sender
   stops counting it. This works in retail and WoW: Forever, and with the GoldCap Companion also
