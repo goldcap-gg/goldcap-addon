@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.51.0 (unreleased)
+## 0.51.0 (2026-12-07)
 
 - WoW: Forever: a farm window over the game, for farming with the GoldCap window closed. Small, it
   shows your gold an hour, the session's clock and what you earned, and warns when your bags are
