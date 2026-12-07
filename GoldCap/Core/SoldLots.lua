@@ -2,7 +2,9 @@
 -- gold is collected (GC.SellPositions.NormalizeOwnedLots' second list). A part-sold lot shows its
 -- sold part on its own row; a lot sold out (a sold row with no live row of its auctionID) has a
 -- SOLD OUT row of its own until the mail is taken; and a banner adds up what is waiting in the
--- mailbox. Pure: no API, no saved data. Both games; a client that returns no sold rows shows none.
+-- mailbox, and what it makes over what the units cost where that is known. Pure: no API, no saved
+-- data (the purchase batches come in as an argument). Both games; a client that returns no sold
+-- rows shows none.
 local _, GC = ...
 
 local SoldLots = {}
@@ -41,33 +43,75 @@ function SoldLots.Net(row)
     and GC.SellPositions.Net(1, row.soldTotal) or nil
 end
 
+--- Whether a sold row's gold is still on its way to the mailbox at `now`: its delivery countdown
+-- (`deliverAt`, GC.SellPositions.NormalizeOwnedLots) had not run out. Until then the mailbox holds
+-- the pending invoice, which GC.Acquisitions.ReconcileSale refuses, so the sale has taken nothing
+-- from the purchase batches yet. A row with no countdown, or one past it, may have been booked.
+function SoldLots.OnItsWay(row, now)
+  return type(row) == "table" and whole(row.deliverAt) and whole(now) and row.deliverAt > now
+end
+
+--- What a position's sold units cost: the first `soldQty` of `batches` (its own open purchase
+-- batches, this character's), oldest first, the allocation ReconcileSale books the sale with once
+-- the mail is read (GC.Acquisitions.Allocate). nil unless every unit is covered.
+function SoldLots.Cost(batches, soldQty)
+  if not (GC.Acquisitions and GC.Acquisitions.Allocate) or type(batches) ~= "table" or #batches == 0 then return nil end
+  local allocation = GC.Acquisitions.Allocate(batches, soldQty)
+  if type(allocation) ~= "table" or allocation.coverage ~= "COMPLETE" or not whole(allocation.knownCost) then
+    return nil
+  end
+  return allocation.knownCost
+end
+
 --- The sold side of MY LOTS from `sold` (NormalizeOwnedLots' second list) and `lots` (its first):
 --   sales    how many sold rows there are,
 --   net      what they bring after the cut, added row by row (nil when none says),
 --   soldOut  the lots sold out, one per position in the order first seen: { positionKey, itemID,
---            soldQty, net, sales, soldAt (the latest dated sale) },
+--            soldQty, net, sales, soldAt (the latest dated sale), cost, profit },
 --   byAuction  each live lot's sold part by auctionID: { net, sales, soldAt },
 --   byPosition the sold rows of a position that is still listed under OTHER auctions, by position
 --            key: { soldQty, net, sales, soldAt }. A commodity posted again is a new auction, so
 --            its earlier lots sell out while the item is still on the auction house: that is no
 --            SOLD OUT (owner's Shellfish, 2026-11-22: "all 25 sold" beside 106 still listed).
 --   chips    up to two items by what they brought, most first: { positionKey, itemID, net },
---   more     how many items more brought something.
+--   more     how many items more brought something,
+--   profit   what the sold rows make over what their units cost, net less cost in whole copper,
+--            added over the positions whose cost is known (nil when none is),
+--   profitSales  how many sold rows that profit counts.
 -- `keep` (optional) narrows the rows counted, by position key (the GROUPS row's pick).
-function SoldLots.Summary(sold, lots, keep)
+-- `costing` (optional) is { batches, now }: this character's open purchase batches
+-- (GC.Acquisitions.GetActive) and the time. A position's cost is SoldLots.Cost of ALL its sold
+-- units: every sold row of a position lands in one figure (a SOLD OUT row, or the live row's sold
+-- part with its earlier lots), so FIFO hands each unit out once whatever order the mails are read
+-- in. It is known only when every sold row of the position has a total and its gold still on its
+-- way (SoldLots.OnItsWay), and the batches cover every unit; otherwise `cost` and `profit` are nil.
+function SoldLots.Summary(sold, lots, keep, costing)
   local live, listedPosition = {}, {}
   for _, lot in ipairs(type(lots) == "table" and lots or {}) do
     if type(lot) == "table" and lot.auctionID ~= nil then live[lot.auctionID] = true end
     if type(lot) == "table" and type(lot.positionKey) == "string" then listedPosition[lot.positionKey] = true end
   end
-  local out = { sales = 0, net = nil, soldOut = {}, byAuction = {}, byPosition = {}, chips = {}, more = 0 }
+  local out = { sales = 0, net = nil, soldOut = {}, byAuction = {}, byPosition = {}, chips = {}, more = 0,
+    profit = nil, profitSales = 0 }
   local outByKey, itemNet, itemOrder = {}, {}, {}
+  local now = type(costing) == "table" and costing.now or nil
+  local positions, positionOrder = {}, {}
   for _, row in ipairs(type(sold) == "table" and sold or {}) do
     if type(row) == "table" and type(row.positionKey) == "string" and whole(row.soldQty)
         and (not keep or keep(row.positionKey)) then
       local net = SoldLots.Net(row)
       out.sales = out.sales + 1
       if net then out.net = (out.net or 0) + net end
+      local position = positions[row.positionKey]
+      if not position then
+        position = { soldQty = 0, net = 0, sales = 0, priced = true }
+        positions[row.positionKey] = position
+        positionOrder[#positionOrder + 1] = row.positionKey
+      end
+      position.soldQty = position.soldQty + row.soldQty
+      position.sales = position.sales + 1
+      if net then position.net = position.net + net else position.priced = false end
+      if not SoldLots.OnItsWay(row, now) then position.priced = false end
       local entry
       if live[row.auctionID] then
         entry = out.byAuction[row.auctionID] or { sales = 0 }
@@ -107,6 +151,27 @@ function SoldLots.Summary(sold, lots, keep)
     if index <= 2 then out.chips[#out.chips + 1] = item end
   end
   out.more = math.max(0, #itemOrder - 2)
+
+  local held = {}
+  for _, batch in ipairs(type(costing) == "table" and type(costing.batches) == "table" and costing.batches or {}) do
+    if type(batch) == "table" and positions[batch.positionKey] then
+      held[batch.positionKey] = held[batch.positionKey] or {}
+      held[batch.positionKey][#held[batch.positionKey] + 1] = batch
+    end
+  end
+  for _, key in ipairs(positionOrder) do
+    local position = positions[key]
+    local cost = position.priced and SoldLots.Cost(held[key], position.soldQty) or nil
+    if cost then
+      position.cost, position.profit = cost, position.net - cost
+      out.profit = (out.profit or 0) + position.profit
+      out.profitSales = out.profitSales + position.sales
+    end
+  end
+  for _, entry in ipairs(out.soldOut) do
+    local position = positions[entry.positionKey]
+    entry.cost, entry.profit = position.cost, position.profit
+  end
   return out
 end
 
