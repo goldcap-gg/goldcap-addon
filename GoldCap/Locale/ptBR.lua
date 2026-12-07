@@ -2429,8 +2429,38 @@ GC.Locales.ptBR = {
     "LEILÃO",
   ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
     "Cada item pelo melhor preço entre vendedor e leilão após a taxa, pelo preço do vendedor, ou no leilão após a taxa. As moedas sempre contam.",
-  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
-    "seu farm: ouro por hora, moedas e saque, ou reset para recomeçar",
+  ["your farming: the FARM tab, mini for the window over the game, reset to start anew"] =
+    "seu farm: a aba FARM, mini para a janela sobre o jogo, reset para recomeçar",
+  ["Farm window"] =
+    "Janela de farm",
+  ["A small window over the game with gold an hour while you farm. Drag it anywhere; + on it shows more. /gc farm mini turns it on or off too."] =
+    "Uma janela pequena sobre o jogo com o ouro por hora enquanto você farma. Arraste-a para onde quiser; + nela mostra mais. /gc farm mini também a liga ou desliga.",
+  ["Farm window hidden. /gc farm mini or the minimap button brings it back."] =
+    "Janela de farm oculta. /gc farm mini ou o botão do minimapa a traz de volta.",
+  ["%s earned"] =
+    "%s ganho",
+  ["Paused"] =
+    "Pausado",
+  ["Bags"] =
+    "Bolsas",
+  ["%d free"] =
+    "%d livres",
+  ["Bags full"] =
+    "Bolsas cheias",
+  ["Open FARM"] =
+    "Abrir FARM",
+  ["Show more"] =
+    "Mostrar mais",
+  ["Show less"] =
+    "Mostrar menos",
+  ["Hide"] =
+    "Ocultar",
+  ["About your usual %s"] =
+    "Como de costume (%s)",
+  ["%d%% over your usual %s"] =
+    "%d%% a mais que o normal (%s)",
+  ["%d%% under your usual %s"] =
+    "%d%% a menos que o normal (%s)",
   -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
   ["Move from TSM"] =
     "Trazer do TSM",

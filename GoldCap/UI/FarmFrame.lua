@@ -172,7 +172,7 @@ local function lootWords(rows)
 end
 
 local function words(vm)
-  local d = { empty = vm.empty, past = {} }
+  local d = { empty = vm.empty, past = {}, mini = GC.FarmMini ~= nil and GC.FarmMini.IsOn() or nil }
   if vm.empty then
     d.card = vm.card.on and GC.L["A loot card pops up for an item worth %s or more, or of rare quality or better."]:format(
       coins(vm.card.min)) or GC.L["Loot cards are off."]
@@ -243,6 +243,9 @@ local function createNow(c)
   n.button = Theme.Button(n.frame, "active", "badge")
   n.button:SetHeight(FD.BTN_H)
   n.button:SetScript("OnClick", function() Tab.NewSession() end)
+  n.mini = Theme.Button(n.frame, "ghost", "badge")
+  n.mini:SetHeight(FD.BTN_H)
+  n.mini:SetScript("OnClick", function() Tab.ToggleMini() end)
   n.tiles = {}
   for i = 1, FD.TILES do
     local gold = i == FD.TILES
@@ -298,6 +301,9 @@ local function createIdle(c)
   i.dot:SetSize(FD.DOT, FD.DOT)
   i.title = label(i.frame, 14, Theme.color.fg)
   i.sub = label(i.frame, 11, Theme.color.fgDim)
+  i.mini = Theme.Button(i.frame, "ghost", "badge")
+  i.mini:SetHeight(FD.BTN_H)
+  i.mini:SetScript("OnClick", function() Tab.ToggleMini() end)
   return i
 end
 
@@ -443,11 +449,25 @@ local function layoutLoot(parent, pool, rows, x, y, w, size)
   return #rows > 0 and (y - top - FD.ROW_GAP_LOOT) or 0
 end
 
+-- The farm window's switch on a strip (UI/FarmMini_Camelot.lua: gold while the window is on), as
+-- wide as its words; 0 where the window is not loaded.
+local function miniButton(b, on)
+  if not GC.FarmMini then
+    b:Hide()
+    return 0
+  end
+  b:SetVariant(on and "active" or "ghost")
+  b:Show()
+  return buttonLabel(b, GC.L["Farm window"], 2 * FD.PX)
+end
+
 local function layoutNow(d, W, y)
   local n = view.now
-  -- The strip: NOW, the zone, how long; New session on the right.
+  -- The strip: NOW, the zone, how long; the farm window and New session on the right.
   reveal(n.frame)
   local btnW = buttonLabel(n.button, GC.L["New session"], 2 * FD.PX)
+  local miniW = miniButton(n.mini, d.mini)
+  if miniW > 0 then btnW = btnW + FD.TILE_GAP + miniW end
   put(n.label, upper(GC.L["NOW"]))
   local labelW = hug(n.label)
   local x0 = FD.PX + FD.DOT + FD.TILE_GAP
@@ -468,6 +488,8 @@ local function layoutNow(d, W, y)
   at(n.time, n.frame, x0 + labelW + FD.GAP + zoneW + (zoneW > 0 and FD.TILE_GAP or 0), math.floor((h - timeH) / 2))
   n.button:ClearAllPoints()
   n.button:SetPoint("RIGHT", n.frame, "RIGHT", -FD.PY, 0)
+  n.mini:ClearAllPoints()
+  n.mini:SetPoint("RIGHT", n.button, "LEFT", -FD.TILE_GAP, 0)
   y = y + h + FD.GAP
 
   -- The tiles, as tall as the tallest.
@@ -556,15 +578,19 @@ local function layoutNow(d, W, y)
   return y + cardH
 end
 
-local function layoutIdle(W, y)
+local function layoutIdle(d, W, y)
   local i = view.idle
   reveal(i.frame)
   put(i.title, GC.L["No farm session yet: your next loot starts one."])
   put(i.sub, GC.L["Gold an hour, best loot and where you farm show here while you farm."])
   local x = FD.PX + FD.DOT + FD.GAP
-  local ht = wrapTo(i.title, W - x - FD.PX)
-  local hs = wrapTo(i.sub, W - x - FD.PX)
-  local h = FD.PX + ht + 3 + hs + FD.PX
+  local miniW = miniButton(i.mini, d.mini)
+  local room = W - x - FD.PX - (miniW > 0 and miniW + FD.GAP or 0)
+  local ht = wrapTo(i.title, room)
+  local hs = wrapTo(i.sub, room)
+  local h = math.max(FD.PX + ht + 3 + hs + FD.PX, FD.BTN_H + 2 * FD.PY)
+  i.mini:ClearAllPoints()
+  i.mini:SetPoint("RIGHT", i.frame, "RIGHT", -FD.PY, 0)
   at(i.frame, view.container, 0, y, W, h)
   at(i.title, i.frame, x, FD.PX)
   at(i.sub, i.frame, x, FD.PX + ht + 3)
@@ -756,7 +782,7 @@ local function layout(d)
     y = layoutNow(d.now, W, 0)
   else
     hideNow()
-    y = layoutIdle(W, 0)
+    y = layoutIdle(d, W, 0)
   end
   layoutList(d, W, y + FD.GAP, H)
 end
@@ -849,6 +875,12 @@ end
 -- New session: the open session ends (as /gc farm reset), and the next loot starts another.
 function Tab.NewSession()
   if GC.FarmClient and GC.FarmClient.Reset then GC.FarmClient.Reset() end
+  paint(false)
+end
+
+-- The farm window over the game (UI/FarmMini_Camelot.lua) on or off; its button follows.
+function Tab.ToggleMini()
+  if GC.FarmMini and GC.FarmMini.Toggle then GC.FarmMini.Toggle() end
   paint(false)
 end
 
