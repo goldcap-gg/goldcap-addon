@@ -32,6 +32,11 @@ local function green() return Theme.color.green end
 
 local function money(amount) return "+" .. formatCell(amount) end
 
+-- A profit as the SOLD tab writes one: "+80s" in green, "-20s" (GC.Util.Money's own hyphen-minus)
+-- in the loss colour; 0 counts as no loss.
+local function signed(amount) return (amount < 0 and "" or "+") .. formatCell(amount) end
+local function gainColor(amount) return amount < 0 and Theme.color.red or green() end
+
 -- What a chip says and how wide it is: the kit's pill where there is one, else plain words.
 local function setChip(chip, text, color)
   chip:SetLabel(text, color)
@@ -106,10 +111,21 @@ local function salesLine(sales, soldAt)
 end
 
 --- The sold side of MY LOTS this render (GC.SoldLots.Summary over S.soldLots), narrowed to the
--- group the GROUPS row picked. Kept for the rows to read; nil off MY LOTS.
+-- group the GROUPS row picked, with what the sold units cost from this character's open purchase
+-- batches, the ones GC.Acquisitions.ReconcileSale will book the sales against. Kept for the rows to
+-- read; nil off MY LOTS.
 function Sold.Summarize(onLots)
-  Sold.summary = onLots and GC.SoldLots and GC.SoldLots.Summary(S.soldLots or {}, S.ownedLots or {},
-    S.group and GC.Sell.InPickedGroup or nil) or nil
+  if not (onLots and GC.SoldLots) then
+    Sold.summary = nil
+    return nil
+  end
+  local costing
+  if #(S.soldLots or {}) > 0 and GC.Acquisitions and GC.Acquisitions.GetActive then
+    local context = GC.Ledger and GC.Ledger.Context and GC.Ledger.Context() or nil
+    costing = { batches = context and GC.Acquisitions.GetActive(context) or {}, now = time() }
+  end
+  Sold.summary = GC.SoldLots.Summary(S.soldLots or {}, S.ownedLots or {},
+    S.group and GC.Sell.InPickedGroup or nil, costing)
   return Sold.summary
 end
 
@@ -174,10 +190,16 @@ local function bannerBits(row)
   bits.big = (Theme.Heading or Theme.Label)(row, 16)
   bits.big:SetJustifyH("LEFT")
   bits.big:SetPoint("TOPLEFT", bits.title, "BOTTOMLEFT", 0, -6)
+  -- The profit, under the money: as wide as the card and wrapping inside it, so a narrow window or a
+  -- long language takes a second line and the card grows (Sold.Style), never a cut.
+  bits.profit = Theme.Num(row, 12, true)
+  bits.profit:SetJustifyH("LEFT")
+  bits.profit:SetWordWrap(true)
+  if bits.profit.SetMaxLines then bits.profit:SetMaxLines(0) end
+  bits.profit:Hide()
   for i = 1, 2 do
     local chip = makeChip(row)
-    if i == 1 then chip:SetPoint("TOPLEFT", bits.big, "BOTTOMLEFT", 0, -8)
-    else chip:SetPoint("LEFT", bits.chips[1], "RIGHT", 6, 0) end
+    if i == 2 then chip:SetPoint("LEFT", bits.chips[1], "RIGHT", 6, 0) end
     bits.chips[i] = chip
   end
   bits.more = Theme.Num(row, 10)
@@ -185,6 +207,36 @@ local function bannerBits(row)
   bits.more:SetPoint("LEFT", bits.chips[2], "RIGHT", 8, 0)
   row.soldBanner = bits
   return bits
+end
+
+-- The banner's profit line, when it has one, from the card's own edges under the money (top points
+-- only: a LEFT or RIGHT point pins one line's middle, and a wrapped line would spill), and the
+-- chips under it or under the money. Answers how tall the card stands (Sold.Style).
+local PROFIT_GAP, CHIP_GAP = 4, 8
+local function layoutBanner(row, bits)
+  local function height(fs) return fs.GetStringHeight and fs:GetStringHeight() or 0 end
+  local over, extra = bits.big, 0
+  if bits.profitShown then
+    local y = 12 + height(bits.title) + 6 + height(bits.big) + PROFIT_GAP
+    bits.profit:Show()
+    bits.profit:ClearAllPoints()
+    bits.profit:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -y)
+    bits.profit:SetPoint("TOPRIGHT", row, "TOPRIGHT", -14, -y)
+    -- Set again at the width just anchored: a FontString lays its lines out when its text is set.
+    bits.profit:SetText(bits.profit:GetText() or "")
+    over, extra = bits.profit, PROFIT_GAP + math.ceil(height(bits.profit))
+  end
+  bits.chips[1]:ClearAllPoints()
+  bits.chips[1]:SetPoint("TOPLEFT", over, "BOTTOMLEFT", 0, -CHIP_GAP)
+  return BANNER_H + extra
+end
+
+-- What the banner says of the profit: "+3g 20s profit" when every sale's cost is known, "+3g 20s
+-- profit on 2 of 3 sales" when only some are, nil when none is.
+local function bannerProfit(summary)
+  if summary.profit == nil then return nil end
+  if summary.profitSales >= summary.sales then return (GC.L["%s profit"]):format(signed(summary.profit)) end
+  return (GC.L["%s profit on %d of %d sales"]):format(signed(summary.profit), summary.profitSales, summary.sales)
 end
 
 local function footBits(row)
@@ -255,10 +307,19 @@ function Sold.Paint(row, entry)
     local named = Theme.WithQuality and Theme.WithQuality(entry.position.itemName, sold.itemID)
       or entry.position.itemName
     row.cells.item:SetText(named)
-    row.itemStock:SetText((GC.L["all %d sold · money in your mailbox"]):format(sold.soldQty))
+    -- With what the units cost known, the profit leads on the chip and the line keeps what the sale
+    -- brought; without it the row is as it always was, the money after the cut on the chip.
+    local profit = sold.profit
+    if profit then
+      row.itemStock:SetText((GC.L["all %d sold for %s · money in your mailbox"]):format(sold.soldQty,
+        formatCell(sold.net)))
+    else
+      row.itemStock:SetText((GC.L["all %d sold · money in your mailbox"]):format(sold.soldQty))
+    end
     paintRing(row, 1, true)
-    row.soldChipShown = sold.net ~= nil
-    if sold.net then setChip(row.soldChip, money(sold.net), green()) end
+    row.soldChipShown = profit ~= nil or sold.net ~= nil
+    if profit then setChip(row.soldChip, signed(profit), gainColor(profit))
+    elseif sold.net then setChip(row.soldChip, money(sold.net), green()) end
     row.soldNote:SetText(salesLine(sold.sales, sold.soldAt))
     setColor(row.soldNote, Theme.color.fgDim)
   elseif entry.kind == "soldBanner" then
@@ -269,6 +330,10 @@ function Sold.Paint(row, entry)
     bits.big:SetText(summary.net and (GC.L["%s waiting in your mailbox"]):format(money(summary.net))
       or GC.L["Waiting in your mailbox"])
     setColor(bits.big, green())
+    local profit = bannerProfit(summary)
+    bits.profitShown = profit ~= nil
+    bits.profit:SetText(profit or "")
+    if profit then setColor(bits.profit, gainColor(summary.profit)) end
     for i, chip in ipairs(bits.chips) do
       local item = summary.chips[i]
       bits.chips[i].goldcapShown = item ~= nil
@@ -276,6 +341,7 @@ function Sold.Paint(row, entry)
     end
     bits.more:SetText(summary.more > 0 and (GC.L["+%d more"]):format(summary.more) or "")
     setColor(bits.more, Theme.color.fgDim)
+    bits.height = layoutBanner(row, bits)
   else
     local bits = footBits(row)
     bits.left:SetText(entry.listedNet and (GC.L["STILL ON THE AH %s after the 5%% cut"]):format(
@@ -312,7 +378,8 @@ function Sold.Style(row, entry)
     local g = green()
     row.zebra:SetVertexColor(g[1], g[2], g[3], 0.08)
     row.zebra:Show(); row.cardRing:Show()
-    row.fitHeight = BANNER_H
+    -- Taller by the profit line when it has one (layoutBanner, run as it was painted).
+    row.fitHeight = row.soldBanner and row.soldBanner.height or BANNER_H
   else
     row.zebra:Hide(); row.cardRing:Hide()
     row.fitHeight = FOOT_H
@@ -351,6 +418,7 @@ function Sold.Sync(row, entry)
   local banner = row.soldBanner
   if banner then
     shown(banner.title, kind == "soldBanner"); shown(banner.big, kind == "soldBanner")
+    shown(banner.profit, kind == "soldBanner" and banner.profitShown)
     shown(banner.more, kind == "soldBanner")
     for _, chip in ipairs(banner.chips) do shown(chip, kind == "soldBanner" and chip.goldcapShown) end
   end

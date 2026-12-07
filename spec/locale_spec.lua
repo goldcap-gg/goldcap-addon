@@ -532,6 +532,38 @@ describe("locale layer", function()
     end
   end)
 
+  -- 0.51.0: MY LOTS' profit on a SOLD OUT row and in its banner (UI/Sell/Sold.lua). string.format
+  -- takes its values in order, so every language keeps English's order of them.
+  it("carries the MY LOTS profit keys in all twelve languages, in English's order, none cut short and none with a dash", function()
+    local keys = { "all %d sold for %s · money in your mailbox", "%s profit on %d of %d sales", "%s profit" }
+    local f = assert(io.open("GoldCap/UI/Sell/Sold.lua"))
+    local source = f:read("*a")
+    f:close()
+    for _, key in ipairs(keys) do
+      assert.is_truthy(source:find('GC.L["' .. key .. '"]', 1, true), "UI/Sell/Sold.lua no longer asks: " .. key)
+    end
+    local function order(text)
+      local found = {}
+      for spec in text:gmatch("%%([sd])") do found[#found + 1] = spec end
+      return table.concat(found)
+    end
+    for _, code in ipairs(helper.localeCodes()) do
+      local loc = helper.loadModule("Locale/Core.lua")
+      helper.loadModule("Locale/" .. code .. ".lua", loc)
+      local strings = loc.Locales[code]
+      for _, key in ipairs(keys) do
+        local text = strings[key]
+        assert.is_string(text, code .. " lacks: " .. key)
+        if code ~= "enUS" then assert.are_not.equal(key, text, code .. " is English: " .. key) end
+        assert.equal(order(key), order(text), code .. " moves a value: " .. key)
+        assert.is_nil(text:find("\226\128\166", 1, true), code .. " cuts short: " .. key)
+        assert.is_nil(text:find("...", 1, true), code .. " cuts short: " .. key)
+        assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
+        assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)
+      end
+    end
+  end)
+
   -- The Items board's line under a flip's name (owner, 2026-10-25: two lines a row at most).
   it("carries the Items board row keys in all twelve languages", function()
     local keys = {

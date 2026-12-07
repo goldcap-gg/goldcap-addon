@@ -1,5 +1,13 @@
 # GoldCap
 
+## 0.51.0 (unreleased)
+
+- SELL: MY LOTS shows your profit. A lot that sold out leads with what it made you, what it brought
+  after the AH's 5% cut less what you paid for it, in green, or a loss in red, and its line says
+  what it sold for. The banner over your lots adds up the profit waiting in your mailbox, and says
+  how many sales it counts when some have no known cost. A profit shows only when GoldCap knows
+  what you paid for every unit sold.
+
 ## 0.50.0 (2026-12-07)
 
 - WoW: Forever: a FARM tab in the GoldCap window, under HERO. /gc farm opens it: the session you
