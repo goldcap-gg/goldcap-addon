@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.50.0 (unreleased)
+## 0.50.0 (2026-12-07)
 
 - WoW: Forever: a FARM tab in the GoldCap window, under HERO. /gc farm opens it: the session you
   are farming now with its time and gold an hour running, the coin and what your items fetch at a
