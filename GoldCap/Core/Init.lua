@@ -555,8 +555,58 @@ local function moveCharacter()
   pcall(GC.Game.ReconcileRealmlessSales, GC.db, key)
 end
 
+-- The cost of what one of the player's characters mails another follows the items
+-- (Core/Acquisitions.lua Park and Claim). SELL, once it is built, composes its rows again, so a cost
+-- that moved shows the next time it paints. From an event only, never inside Compose: Compose runs
+-- inside the repost click.
+local function sellRecompose()
+  if GC.SellView and GC.SellView.attached and GC.SellView.attached() and GC.SellCompose
+      and GC.SellCompose.Positions then
+    GC.SellCompose.Positions()
+    GC.SellView.render()
+  end
+end
+
+-- Park: at MAIL_SEND_SUCCESS, with the mail as the SendMail hook read it (GC.HoldingsRecord.SendSucceeded).
+-- `sendSeq` tells this session's sends apart when two go in one second.
+local sendSeq = 0
+local function parkSent(sent)
+  if not (GC.Acquisitions and GC.Acquisitions.Park) or type(sent) ~= "table"
+      or type(sent.attachments) ~= "table" or #sent.attachments == 0 then return end
+  sendSeq = sendSeq + 1
+  pcall(GC.Acquisitions.Park, { from = sent.from, to = sent.to, region = sent.region, at = sent.at, seq = sendSeq,
+    forever = FOREVER, attachments = sent.attachments })
+end
+
+-- Claim: once a session, the lots mailed to this character, from this save and from the player's
+-- other WoW accounts, which the Companion carries in GoldCap_AppData.transfers (read, never written).
+-- It waits for the whole key: the realm on retail, the surname on WoW: Forever, which can arrive
+-- after ADDON_LOADED; no mail reaches a key without it. It runs at the top of every event, after
+-- moveCharacter, so the first event after ADDON_LOADED (PLAYER_ENTERING_WORLD at the latest) claims,
+-- before SELL can compose a row.
+local claimedThisSession = false
+local function claimMailed()
+  if claimedThisSession or not GC.db or not (GC.Acquisitions and GC.Acquisitions.Claim) or not GC.Ledger then
+    return
+  end
+  local context = GC.Ledger.Context()
+  local name = type(context.char) == "string" and context.char:match("^([^%-]+)%-.+$") or nil
+  if not name or not context.region or (FOREVER and not name:find(GC.Game.SURNAME_SEPARATOR, 1, true)) then
+    return
+  end
+  claimedThisSession = true
+  local appData = _G.GoldCap_AppData
+  local shared = type(appData) == "table" and type(appData.transfers) == "table" and appData.transfers or nil
+  local ok, result = pcall(GC.Acquisitions.Claim, { char = context.char, region = context.region, forever = FOREVER },
+    shared, time())
+  if ok and type(result) == "table" and type(result.claimed) == "table" and #result.claimed > 0 then
+    sellRecompose()
+  end
+end
+
 frame:SetScript("OnEvent", function(_, event, ...)
   moveCharacter()
+  claimMailed()
   if event == "ADDON_LOADED" then
     local name = ...
     if name ~= ADDON_NAME then return end
@@ -1202,8 +1252,12 @@ frame:SetScript("OnEvent", function(_, event, ...)
     -- A mail still waiting for the server's answer can no longer be told from one that failed.
     if GC.HoldingsRecord then pcall(GC.HoldingsRecord.SendDropped) end
   elseif event == "MAIL_SEND_SUCCESS" then
-    -- The mail SendMail's hook kept went: its recipient now holds what it carried (both games).
-    if GC.HoldingsRecord then pcall(GC.HoldingsRecord.SendSucceeded, time()) end
+    -- The mail SendMail's hook kept went: its recipient now holds what it carried (both games), and
+    -- the cost of what it carried leaves this character's books for the one it was addressed to.
+    if GC.HoldingsRecord then
+      local ok, _, sent = pcall(GC.HoldingsRecord.SendSucceeded, time())
+      if ok and sent then parkSent(sent) end
+    end
   elseif event == "MAIL_FAILED" then
     if GC.HoldingsRecord then pcall(GC.HoldingsRecord.SendDropped) end
   elseif event == "PLAYER_MONEY" then

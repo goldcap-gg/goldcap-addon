@@ -58,7 +58,7 @@ local function refreshPerGroup(f)
   if not f.perGroup then return end
   local show = false
   if f.lists and not f.into then
-    local parsed = GC.ListStrings and GC.ListStrings.Parse(f.edit:GetText() or "")
+    local parsed = GC.BuyLists and GC.BuyLists.Parse(f.edit:GetText() or "")
     show = parsed and parsed.subgroups ~= nil or false
   end
   local label = GC.Util.ClientText(GC.L["One list per subgroup"])

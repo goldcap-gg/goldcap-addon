@@ -130,6 +130,10 @@ end
 function M.Preview(profile)
   local snap, name = M.Read(profile)
   if not snap then return nil, name end
+  -- On WoW: Forever a green kept in a group by its random suffix comes across as that suffix
+  -- (UI/BuyFrame_Camelot.lua answers true); on retail every string is the item, as before.
+  local buy = GC.Buy
+  snap.keepVersions = buy ~= nil and buy._KeepsVersions ~= nil and buy._KeepsVersions() == true
   local plan = GC.TsmMigrate.Plan(snap)
   plan.profile = name
   local lists, updates = recorded(), 0

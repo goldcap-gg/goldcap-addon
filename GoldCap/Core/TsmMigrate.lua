@@ -24,7 +24,10 @@ local _, GC = ...
 --   BUY lists   one per group that holds items, named after its path ("Herbs: Midnight"). A line per
 --               item: `q` the Shopping operation's restock quantity (1 without one), `cc` its maximum
 --               price for one unit, or the Sniper operation's for a group with no Shopping operation,
---               `minIlvl` the level TSM keeps the item at. A price TSM cannot work out is no `cc`: the
+--               `minIlvl` the level TSM keeps the item at, `ver` with `snap.keepVersions` (WoW: Forever,
+--               Services/TsmMove.lua asks UI/BuyFrame_Camelot.lua) the random suffixes the group keeps
+--               of it (Core/ListStrings.lua's header): none when it keeps the item itself, as TSM's
+--               base string means any. A price TSM cannot work out is no `cc`: the
 --               BUY tab's own limit applies, never a ceiling of nothing. A Shopping price with no
 --               value does not fall back to the Sniper's: TSM's max() skips a missing source, so
 --               without TSM's price data the default Sniper price is the vendor price
@@ -204,12 +207,31 @@ local function lowerLevel(a, b)
   return math.min(a, b)
 end
 
---- Reads a snapshot { groups, items, operations, who? } into what the preview shows and the move
---- uses: { groups = { { path, name, items = { { id, minIlvl?, strings } }, pets, shopping?, sniper?,
---- sell?, skip } } in TSM's order, counts = { groups, items, operations, pets, unreadable,
---- extraAuctioning, floors, modules = { { module, count } } }, notMoved }.
+local KEEP = { keepVersions = true }
+
+-- The versions one item of a group buys, over every string TSM keeps of it in that group (sorted,
+-- so a list too long for a line keeps the same ones each time): the bonus ids of each, joined by
+-- Core/AppRuns.lua's JoinVer; nil, any version, as soon as one string is the item itself.
+local function versionsOf(strings)
+  local ver
+  for i, itemString in ipairs(strings) do
+    local t = GC.ListStrings.Token(itemString, KEEP)
+    local bonus = t and t.bonus
+    if not bonus then return nil end
+    ver = i == 1 and bonus or GC.AppRuns.JoinVer(ver, bonus)
+    if not ver then return nil end
+  end
+  return ver
+end
+
+--- Reads a snapshot { groups, items, operations, who?, keepVersions? } into what the preview shows
+--- and the move uses: { groups = { { path, name, items = { { id, minIlvl?, strings, ver? } }, pets,
+--- shopping?, sniper?, sell?, skip } } in TSM's order, counts = { groups, items, operations, pets,
+--- unreadable, extraAuctioning, floors, modules = { { module, count } } }, notMoved }. `ver` only
+--- with keepVersions: the versions the group keeps of the item (versionsOf).
 function M.Plan(snap)
   local groups = type(snap.groups) == "table" and snap.groups or {}
+  local keepVersions = snap.keepVersions == true
   local byPath, pets, unreadable = {}, {}, 0
   for itemString, path in pairs(type(snap.items) == "table" and snap.items or {}) do
     -- An item of the root or of a group that is gone is no group's (TSM drops it the same way).
@@ -252,6 +274,7 @@ function M.Plan(snap)
     for _, id in ipairs(sortedKeys(byPath[path] or {})) do
       local item = byPath[path][id]
       table.sort(item.strings)
+      if keepVersions then item.ver = versionsOf(item.strings) end
       items[#items + 1] = item
     end
     local group = { path = path, name = M.ListName(path), items = items, pets = pets[path] or 0, skip = {} }
@@ -320,7 +343,7 @@ local function price(expr, itemString, eval)
 end
 
 -- One BUY line for one item of a group, over every variant TSM keeps of it: the most any variant
--- restocks to, and the lowest price any variant may be bought at.
+-- restocks to, the lowest price any variant may be bought at, and the versions Plan kept (nil, any).
 local function lineFor(group, item, eval)
   local q, cc = 1, nil
   for _, itemString in ipairs(item.strings) do
@@ -334,7 +357,7 @@ local function lineFor(group, item, eval)
     end
     if ceiling and (not cc or ceiling < cc) then cc = ceiling end
   end
-  return { i = item.id, q = q, cc = cc, minIlvl = item.minIlvl }
+  return { i = item.id, q = q, cc = cc, minIlvl = item.minIlvl, ver = item.ver }
 end
 
 --- The move's BUY lines, worked out a few items at a time: `eval(expr, itemString)` answers TSM's

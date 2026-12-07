@@ -94,9 +94,10 @@ read_globals = {
   "ClearCursor", "SendMailFrame", "SendMailNameEditBox", "MailFrameTab_OnClick",
   "GetAutoCompleteRealms", "C_AutoComplete", "GetClassAtlas", "GetClassColor",
   -- What each character holds (Core/HoldingsRecord.lua): the guild bank's tabs and their items, the
-  -- character's guild, and the attachments of a mail being sent.
+  -- character's guild, and the attachments of a mail being sent with their links (both games, probe
+  -- 07.12).
   "GetGuildInfo", "GetNumGuildBankTabs", "GetGuildBankTabInfo", "QueryGuildBankTab", "GetGuildBankItemInfo",
-  "GetGuildBankItemLink", "GetSendMailItem", "ATTACHMENTS_MAX_SEND",
+  "GetGuildBankItemLink", "GetSendMailItem", "GetSendMailItemLink", "ATTACHMENTS_MAX_SEND",
   -- GoldCap's page in the game's Options window (UI/OptionsPage.lua): the Settings API it registers
   -- with. GetBindingKey and GetBindingText, for the keys it shows, are declared above.
   "Settings",

@@ -637,6 +637,33 @@ describe("the holdings record", function()
       assert.equal("Other-Argent Dawn", sends()[1].to)
     end)
 
+    -- What moves the cost of the items (Core/Acquisitions.lua Park) goes beside the record, never in it.
+    it("answers the mail as it went, under the To field as typed, with its attachments", function()
+      local attachments = { { itemID = 2589, count = 20, positionKey = "commodity:2589" } }
+      assert.is_true(HR.PendingSend("  alt ", { [2589] = 20 }, NOW, attachments))
+      local wrote, sent = HR.SendSucceeded(NOW + 2)
+      assert.is_true(wrote)
+      assert.same({ from = "Bob-Argent Dawn", to = "alt", region = "eu", at = NOW + 2, attachments = attachments }, sent)
+      assert.same({ { from = "Bob-Argent Dawn", to = "alt-Argent Dawn", region = "eu", at = NOW + 2,
+        items = { [2589] = 20 } } }, sends())
+    end)
+
+    it("answers no mail once it was dropped, or when none waited", function()
+      HR.PendingSend("Alt", { [2589] = 20 }, NOW, { { itemID = 2589, count = 20 } })
+      HR.SendDropped()
+      assert.same({ false }, { HR.SendSucceeded(NOW + 2) })
+      assert.same({ false }, { HR.SendSucceeded(NOW + 3) })
+    end)
+
+    it("answers the mail that went even when a newer GoldCap's store records nothing", function()
+      GC.db.holdings = { v = 2, sends = {} }
+      HR.PendingSend("Alt", { [2589] = 20 }, NOW, { { itemID = 2589, count = 20 } })
+      local wrote, sent = HR.SendSucceeded(NOW + 2)
+      assert.is_false(wrote)
+      assert.same({ { itemID = 2589, count = 20 } }, sent.attachments)
+      assert.same({ v = 2, sends = {} }, GC.db.holdings)
+    end)
+
     it("sends keep 300 and drop 91-day-old ones", function()
       HR.PendingSend("Old-Argent Dawn", { [1] = 1 }, NOW - 91 * DAY)
       HR.SendSucceeded(NOW - 91 * DAY)

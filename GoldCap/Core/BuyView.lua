@@ -128,7 +128,18 @@ end
 -- name either way ("20 Linen Cloth", "Linen Cloth x20", "Linen Cloth 20"). Whether a name can be
 -- looked up is the caller's question: the BUY 2.0 probe found the client resolves almost no typed
 -- names (0 of 15 in retail).
-function GC.BuyView.ParseAdd(text)
+--
+-- With `opts.keepVersions` (UI/BuyAddBox.lua asks GC.Buy._KeepsVersions: WoW: Forever only) a link
+-- of a random suffix also says which version it is, `ver` (Core/ForeverGear.lua's BonusKey: "12753"
+-- for "Soldier's Shield of the Bear"): a line made of it buys that suffix alone, where the item
+-- bought any suffix under its cap. A random suffix renames the item, so a link is one when it
+-- has bonus ids and its name is not the item's own (`opts.itemName(itemID)`, the client's). Any
+-- other link adds the item, as before: a link with no bonus id (a version of "0" would pin every
+-- plain item added on WoW: Forever), one whose name the client has not given, and a crafted
+-- piece's, whose bag link carries bonus id 3524 while its lots on the auction house carry none
+-- (the owner's save, 07.12: every scanned lot of 2308, 2314, 2315 and 2316 was bonus "0"), so a
+-- line pinned to it could never be bought.
+function GC.BuyView.ParseAdd(text, opts)
   if type(text) ~= "string" then return nil end
   -- "×" is two bytes in UTF-8; a pattern class would treat them as two characters and leave half
   -- of it behind. Turned into a plain "x" first, it is matched as one.
@@ -142,7 +153,13 @@ function GC.BuyView.ParseAdd(text)
     local left = text:gsub("|H.-|h.-|h", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", "")
       :gsub("|r", "")
     local count = tonumber(left:match("(%d+)"))
-    return { itemID = tonumber(linkID), qty = (count and count > 0) and count or 1 }
+    local id, ver = tonumber(linkID), nil
+    if type(opts) == "table" and opts.keepVersions == true and type(opts.itemName) == "function" and GC.ForeverGear then
+      local key = GC.ForeverGear.BonusKey(text:match("|H(item:[^|]*)"))
+      local shown, own = text:match("|h%[(.-)%]|h"), opts.itemName(id)
+      if key and key ~= "0" and type(own) == "string" and own ~= "" and shown and shown ~= own then ver = key end
+    end
+    return { itemID = id, qty = (count and count > 0) and count or 1, ver = ver }
   end
   local function item(id, count)
     count = tonumber(count)
@@ -170,10 +187,11 @@ end
 local LINK = "|H.-|h.-|h"
 
 --- Several items at once, as the item box is given them: entries separated by commas, semicolons
---- or line breaks -- outside links -- each read by ParseAdd, in order. Every entry carries its own
---- `text` (trimmed); one ParseAdd refuses is { bad = true, text = ... }. Two links with nothing
---- between them (shift-clicked one after the other) are two items. nil when there is nothing.
-function GC.BuyView.ParseAddMany(text)
+--- or line breaks -- outside links -- each read by ParseAdd (with `opts`), in order. Every entry
+--- carries its own `text` (trimmed); one ParseAdd refuses is { bad = true, text = ... }. Two links
+--- with nothing between them (shift-clicked one after the other) are two items. nil when there is
+--- nothing.
+function GC.BuyView.ParseAddMany(text, opts)
   if type(text) ~= "string" then return nil end
   local links = {}
   local masked = text:gsub(LINK, function(link)
@@ -186,13 +204,13 @@ function GC.BuyView.ParseAddMany(text)
     local _, count = piece:gsub("\1%d+\2", "")
     if count > 1 then
       for n in piece:gmatch("\1(%d+)\2") do
-        local parsed = GC.BuyView.ParseAdd(links[tonumber(n)])
+        local parsed = GC.BuyView.ParseAdd(links[tonumber(n)], opts)
         parsed.text = links[tonumber(n)]
         out[#out + 1] = parsed
       end
     else
       local raw = restore(piece):match("^%s*(.-)%s*$")
-      local parsed = GC.BuyView.ParseAdd(raw)
+      local parsed = GC.BuyView.ParseAdd(raw, opts)
       if parsed then
         parsed.text = raw
         out[#out + 1] = parsed

@@ -361,10 +361,11 @@ function GC.Acquisitions.Record(args)
       or not isStringOrNil(args.positionKey) or not isStringOrNil(args.itemName)
       or not isStringOrNil(args.evidenceKey) or not isStringOrNil(args.character)
       or not isStringOrNil(args.region) or not isStringOrNil(args.runCode)
+      or not isStringOrNil(args.transferKey)
       or (args.targetUnit ~= nil and not isExactInteger(args.targetUnit)) then
     return nil, false
   end
-  if args.evidenceKey == "" then return nil, false end
+  if args.evidenceKey == "" or args.transferKey == "" then return nil, false end
 
   local pending, pendingIndex
   if args.evidenceKey then
@@ -397,6 +398,9 @@ function GC.Acquisitions.Record(args)
     decisionEvidence = args.decisionEvidence,
     character = args.character,
     region = args.region,
+    -- The parked lot a batch was claimed from (Claim): units another character of the player mailed
+    -- here, at that character's cost. Nil for every other batch.
+    transferKey = args.transferKey,
     evidenceKeys = {},
     mailEvidenceKey = nil,
     consumedEvidenceKeys = {},
@@ -1606,6 +1610,310 @@ function GC.Acquisitions.RecordVendorSale(args)
     proceeds = proceeds, profit = profit }
 end
 
+-- Mail between the player's characters -----------------------------------------------------------
+--
+-- Units mailed from one of the player's characters to another take their cost with them: Park, on
+-- the sender at the send, moves it off the sender's books into a parked lot, and Claim, on the
+-- character the mail was addressed to, books it as a batch of its own. Core/Init.lua calls Park at
+-- MAIL_SEND_SUCCESS, with what Core/HoldingsRecord.lua read off the Send Mail tab at SendMail, and
+-- Claim once a session, as soon as the character's key is whole; Claim also reads the lots the
+-- Companion carries over from the player's other WoW accounts (GoldCap_AppData.transfers).
+--
+-- Store: db.acquisitionTransfers = { v = 1,
+--   lots = { { key, from, to, region, itemID, positionKey, itemName, qty, total, acquiredAt, source,
+--     at } },
+--   claimed = { [lot key] = at },
+--   refused = { { at, from, to, region, itemID, positionKey, count, reason } } }
+-- A lot is one source batch's share of one send: `from` the sender's character key, `to` the To
+-- field as typed, `at` the send's time, `acquiredAt` and `source` the batch's own, `total` its
+-- cost. `claimed` marks the lots this save has booked, by `at`. `refused` keeps the last mails that
+-- parked nothing, and why. Made by the first Park, never by a read; a store a newer GoldCap wrote
+-- (v above 1) is left exactly as it is, and nothing parks or claims while it is there.
+--
+-- Exactly once, on both sides. The sender's units leave under the send's consumption key, which
+-- Consume refuses twice and nothing prunes. The receiver's batch carries the lot's key as its
+-- evidence, which Record answers with the batch it already made; and since a hand-entered batch can
+-- be removed with its evidence (RemoveManual), `claimed` keeps the key for as long as the lot can
+-- be offered at all: a lot older than KEEP_SECONDS is never claimed.
+local TRANSFERS = { VERSION = 1, KEEP_SECONDS = 90 * 86400, MAX_LOTS = 500, MAX_CLAIMED = 2000,
+  MAX_REFUSED = 50 }
+GC.Acquisitions.TRANSFERS = TRANSFERS
+
+local function transferStore(create)
+  if not db then return nil end
+  local store = db.acquisitionTransfers
+  if store == nil then
+    if not create then return nil end
+    store = { v = TRANSFERS.VERSION, lots = {}, claimed = {}, refused = {} }
+    db.acquisitionTransfers = store
+    return store
+  end
+  if type(store) ~= "table" or store.v ~= TRANSFERS.VERSION then return nil end
+  store.lots = type(store.lots) == "table" and store.lots or {}
+  store.claimed = type(store.claimed) == "table" and store.claimed or {}
+  store.refused = type(store.refused) == "table" and store.refused or {}
+  return store
+end
+
+local function validLot(lot)
+  return type(lot) == "table" and isNonEmptyString(lot.key) and isNonEmptyString(lot.from)
+    and isNonEmptyString(lot.to) and isNonEmptyString(lot.region) and isPositiveInteger(lot.itemID)
+    and positionKeyMatchesItem(lot.positionKey, lot.itemID) and isStringOrNil(lot.itemName)
+    and isPositiveInteger(lot.qty) and isExactInteger(lot.total) and isExactInteger(lot.acquiredAt)
+    and SOURCES[lot.source] == true and isExactInteger(lot.at)
+end
+
+-- Keeps what is at most KEEP_SECONDS old by `now`: the newest MAX_LOTS lots, MAX_CLAIMED marks and
+-- MAX_REFUSED refusals.
+local function pruneTransfers(store, now)
+  local keep = TRANSFERS.KEEP_SECONDS
+  local lots = {}
+  for _, lot in ipairs(store.lots) do
+    if validLot(lot) and now - lot.at <= keep then lots[#lots + 1] = lot end
+  end
+  table.sort(lots, function(a, b)
+    if a.at ~= b.at then return a.at < b.at end
+    return a.key < b.key
+  end)
+  while #lots > TRANSFERS.MAX_LOTS do table.remove(lots, 1) end
+  store.lots = lots
+
+  local marks = {}
+  for key, at in pairs(store.claimed) do
+    if isNonEmptyString(key) and isExactInteger(at) and now - at <= keep then
+      marks[#marks + 1] = { key = key, at = at }
+    end
+  end
+  table.sort(marks, function(a, b)
+    if a.at ~= b.at then return a.at > b.at end
+    return a.key < b.key
+  end)
+  local claimed = {}
+  for i = 1, math.min(#marks, TRANSFERS.MAX_CLAIMED) do claimed[marks[i].key] = marks[i].at end
+  store.claimed = claimed
+
+  local refused = {}
+  for _, row in ipairs(store.refused) do
+    if type(row) == "table" and isExactInteger(row.at) and now - row.at <= keep then refused[#refused + 1] = row end
+  end
+  while #refused > TRANSFERS.MAX_REFUSED do table.remove(refused, 1) end
+  store.refused = refused
+end
+
+-- The key a mailed item's cost moves under when the sender's attachment came without one: the
+-- item's only key among `lots`, the sender's active batches of it. A keyless batch beside it is
+-- that key's only when the key is the commodity's, which has one identity, as RecordVendorSale reads
+-- it. Else nil and why.
+local function onlyKey(lots, itemID)
+  if #lots == 0 then return nil, "no_cost" end
+  local key, count, keyless = nil, 0, false
+  local seen = {}
+  for _, batch in ipairs(lots) do
+    if isNonEmptyString(batch.positionKey) then
+      if not positionKeyMatchesItem(batch.positionKey, itemID) then return nil, "invalid_position" end
+      if not seen[batch.positionKey] then seen[batch.positionKey], key, count = true, batch.positionKey, count + 1 end
+    else
+      keyless = true
+    end
+  end
+  if count == 0 then return nil, "no_key" end
+  if count > 1 or (keyless and key ~= GC.Acquisitions.PositionKey(itemID, nil, true)) then
+    return nil, "ambiguous_position"
+  end
+  return key
+end
+
+--- At a mail's MAIL_SEND_SUCCESS, on the sender: moves the cost of the units it carried off the
+--- sender's books into parked lots for the character it went to (Claim).
+--- `send` = { from, to, region, at, seq, forever, attachments = { { itemID, positionKey, count,
+--- itemName } } }: `from` the sender's character key, `to` the To field as typed, `at` the time it
+--- went, `seq` its number among this session's sends (two can go in one second), `forever` whether
+--- this is WoW: Forever (GC.Game.IsAddressee). An attachment's `positionKey` is the key SELL files
+--- its stack under, or nil when the client gave none; nil takes the item's only key among the
+--- sender's active batches, and with two keys or none the attachment moves nothing.
+--- Per key, the units move oldest first, at most what the sender's books hold under that key beyond
+--- the item's units on the auction house (listed units are in no bag, so no mail carried them): the
+--- rest of a stack was looted or farmed and has no cost to move. Every key moves through Consume
+--- under its own send key, so the same send parked again moves nothing (status "duplicate"). One
+--- lot per source batch, with that batch's purchase date and source. No ledger row and no realized
+--- row: no money changed hands, and goldcap.gg already counts the player's characters as one.
+--- A mail addressed to the sender itself moves nothing. Returns { status, lots, refused }, status
+--- "parked", "nothing", "duplicate" or "invalid"; each refusal { itemID, positionKey, count,
+--- reason } is also kept in the store unless it was a duplicate.
+function GC.Acquisitions.Park(send)
+  if not db or type(send) ~= "table" or not isNonEmptyString(send.from) or not isNonEmptyString(send.to)
+      or not isNonEmptyString(send.region) or not isExactInteger(send.at) or not isPositiveInteger(send.seq)
+      or type(send.attachments) ~= "table" then
+    return { status = "invalid", lots = {}, refused = {} }
+  end
+  local store = transferStore(true)
+  if not store then return { status = "invalid", lots = {}, refused = {} } end
+  local result = { lots = {}, refused = {} }
+  local duplicates = 0
+  local function refuse(itemID, positionKey, count, reason)
+    local row = { at = send.at, from = send.from, to = send.to, region = send.region, itemID = itemID,
+      positionKey = positionKey, count = count, reason = reason }
+    result.refused[#result.refused + 1] = row
+    if reason == "duplicate" then duplicates = duplicates + 1 else store.refused[#store.refused + 1] = row end
+  end
+  local function finish()
+    pruneTransfers(store, send.at)
+    result.status = #result.lots > 0 and "parked"
+      or (duplicates > 0 and duplicates == #result.refused and "duplicate") or "nothing"
+    return result
+  end
+
+  local forever = send.forever == true
+  if GC.Game and GC.Game.IsAddressee and GC.Game.IsAddressee(send.to, send.from, send.from, forever) then
+    for _, a in ipairs(send.attachments) do
+      if type(a) == "table" then refuse(a.itemID, a.positionKey, a.count, "self") end
+    end
+    return finish()
+  end
+
+  local context = { char = send.from, region = send.region }
+  local byItem = {}
+  for _, batch in ipairs(GC.Acquisitions.GetActive(context)) do
+    byItem[batch.itemID] = byItem[batch.itemID] or {}
+    local lots = byItem[batch.itemID]
+    lots[#lots + 1] = batch
+  end
+
+  -- What each attachment moves under: its own key, or the item's only one. Stacks of one key add up.
+  local wanted, order = {}, {}
+  for _, a in ipairs(send.attachments) do
+    if type(a) ~= "table" or not isPositiveInteger(a.itemID) or not isPositiveInteger(a.count)
+        or not isStringOrNil(a.itemName) or (a.positionKey ~= nil and not positionKeyMatchesItem(a.positionKey, a.itemID)) then
+      refuse(type(a) == "table" and a.itemID or nil, type(a) == "table" and a.positionKey or nil,
+        type(a) == "table" and a.count or nil, "invalid_attachment")
+    else
+      local key, why = a.positionKey, nil
+      if key == nil then key, why = onlyKey(byItem[a.itemID] or {}, a.itemID) end
+      if not key then
+        refuse(a.itemID, nil, a.count, why)
+      else
+        local w = wanted[key]
+        if not w then
+          w = { itemID = a.itemID, positionKey = key, count = 0, itemName = a.itemName }
+          wanted[key] = w
+          order[#order + 1] = key
+        end
+        w.count = safeAdd(w.count, a.count)
+        if not w.count then return { status = "invalid", lots = {}, refused = result.refused } end
+      end
+    end
+  end
+  table.sort(order)
+
+  for _, key in ipairs(order) do
+    local w = wanted[key]
+    local commodity = key == GC.Acquisitions.PositionKey(w.itemID, nil, true)
+    local sendKey = table.concat({ "send", send.region, send.from, ("%d"):format(send.at),
+      ("%d"):format(send.seq), key }, "\1")
+    if db.acquisitionConsumptionEvidence[sendKey] then
+      refuse(w.itemID, key, w.count, "duplicate")
+    else
+      local eligible, ids, held = {}, {}, 0
+      for _, batch in ipairs(byItem[w.itemID] or {}) do
+        if batch.positionKey == key or (commodity and not isNonEmptyString(batch.positionKey)) then
+          eligible[#eligible + 1] = batch
+          ids[batch.id] = true
+          held = safeAdd(held, batch.remainingQty) or held
+        end
+      end
+      -- The item's listed units count against every key of it: the roster names no version, and a
+      -- version's unit taken while it sits listed would leave its sale with nothing to draw on.
+      local take = math.min(w.count, held - unitsOnAuction(w.itemID, context, send.at))
+      if #eligible == 0 then
+        refuse(w.itemID, key, w.count, "no_cost")
+      elseif take <= 0 then
+        refuse(w.itemID, key, w.count, "listed")
+      else
+        local plan = allocationFor(eligible, take)
+        local consumed = plan and plan.coverage == "COMPLETE"
+          and GC.Acquisitions.Consume(key, take, sendKey, send.at, context, plan, { ids = ids }) or nil
+        if not consumed then
+          refuse(w.itemID, key, w.count, "consume_failed")
+        else
+          for _, allocation in ipairs(consumed.allocations) do
+            local batch = batchByID(allocation.batchID)
+            local lot = { key = sendKey .. "\1" .. allocation.batchID, from = send.from, to = send.to,
+              region = send.region, itemID = w.itemID, positionKey = key,
+              itemName = batch and batch.itemName or w.itemName, qty = allocation.quantity,
+              total = allocation.cost, acquiredAt = batch and batch.acquiredAt or send.at,
+              source = batch and batch.source or allocation.source, at = send.at }
+            store.lots[#store.lots + 1] = lot
+            result.lots[#result.lots + 1] = lot
+          end
+        end
+      end
+    end
+  end
+  return finish()
+end
+
+--- Once a session, on the character `context` names ({ char, region, forever }): books the parked
+--- lots addressed to it as batches of its own, at their cost and purchase date, so its SELL and its
+--- sales know what the units cost. It reads this save's lots and `shared` (lots read from another
+--- account's save, or nil); a lot in both is one lot. Addressed to it is GC.Game.IsAddressee, in
+--- the lot's region and from another character, at most KEEP_SECONDS old by `now`. A lot claimed
+--- leaves the store's lots and is marked claimed; one whose cost floors to 0 copper is marked and
+--- books nothing. Returns { claimed = { { key, batchID, qty, total } }, refused = { { key, reason } } }.
+function GC.Acquisitions.Claim(context, shared, now)
+  local result = { claimed = {}, refused = {} }
+  if not db or not validContext(context) or not isExactInteger(now) then return result end
+  local store = transferStore(false)
+  if db.acquisitionTransfers ~= nil and not store then return result end
+  local forever = context.forever == true
+
+  local offered, seen = {}, {}
+  local function offer(lot)
+    if validLot(lot) and not seen[lot.key] then
+      seen[lot.key] = true
+      offered[#offered + 1] = lot
+    end
+  end
+  for _, lot in ipairs(store and store.lots or {}) do offer(lot) end
+  for _, lot in ipairs(type(shared) == "table" and shared or {}) do offer(lot) end
+  table.sort(offered, function(a, b)
+    if a.at ~= b.at then return a.at < b.at end
+    return a.key < b.key
+  end)
+
+  for _, lot in ipairs(offered) do
+    local marked = store and store.claimed[lot.key] ~= nil
+    if not marked and lot.region == context.region and lot.from ~= context.char
+        and now - lot.at <= TRANSFERS.KEEP_SECONDS
+        and GC.Game and GC.Game.IsAddressee and GC.Game.IsAddressee(lot.to, lot.from, context.char, forever) then
+      store = store or transferStore(true)
+      if not store then return result end
+      local batch
+      if lot.total > 0 then
+        batch = GC.Acquisitions.Record({ source = lot.source, itemID = lot.itemID, positionKey = lot.positionKey,
+          itemName = lot.itemName, quantity = lot.qty, total = lot.total, acquiredAt = lot.acquiredAt,
+          evidenceKey = lot.key, transferKey = lot.key, character = context.char, region = context.region })
+      end
+      if lot.total > 0 and not batch then
+        result.refused[#result.refused + 1] = { key = lot.key, reason = "record_refused" }
+      else
+        store.claimed[lot.key] = lot.at
+        result.claimed[#result.claimed + 1] = { key = lot.key, batchID = batch and batch.id or nil,
+          qty = lot.qty, total = lot.total }
+      end
+    end
+  end
+
+  if store then
+    local kept = {}
+    for _, lot in ipairs(store.lots) do
+      if not (type(lot) == "table" and store.claimed[lot.key] ~= nil) then kept[#kept + 1] = lot end
+    end
+    store.lots = kept
+    pruneTransfers(store, now)
+  end
+  return result
+end
+
 --- Converts the unscoped pre-acquisition flip queue without ever pruning or
 -- deleting it. Ledger rows are separately durable evidence: repeated passes
 -- may attach newly-arrived rows, but acquisitionVersion prevents a second flip
@@ -1971,8 +2279,11 @@ function GC.Acquisitions.ReconcileBuy(entry, opts)
     return existing, false
   end
   local resolved, resolvedIndex = pendingWithEvidence(entry.key)
+  -- A batch claimed from a parked lot (Claim) is no purchase of this character's waiting for its
+  -- mail: a purchase of the same item, quantity and total gets a batch of its own.
   local function activeMatch(batch)
     if batch.mailEvidenceKey or batch.repairedPendingID ~= nil or batch.repairEvidenceKey ~= nil
+        or batch.transferKey ~= nil
         or not isPositiveInteger(batch.remainingQty)
         or not isExactInteger(batch.remainingTotal) then return false end
     return compatible(batch, entry)

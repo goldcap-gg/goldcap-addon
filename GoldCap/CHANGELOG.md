@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.51.0 (unreleased)
+## 0.51.0 (2026-12-07)
 
 - WoW: Forever: a farm window over the game, for farming with the GoldCap window closed. Small, it
   shows your gold an hour, the session's clock and what you earned, and warns when your bags are
@@ -8,6 +8,22 @@
   compares with your usual one, New session and Open FARM. Drag it where you want it. Turn it on
   with Farm window in Settings > LOOT, on the FARM tab or in the minimap button's menu, or with
   /gc farm mini.
+- SELL: MY LOTS shows your profit. A lot that sold out leads with what it made you, what it brought
+  after the AH's 5% cut less what you paid for it, in green, or a loss in red, and its line says
+  what it sold for, what you paid and the profit in percent. The banner over your lots adds up the
+  profit waiting in your mailbox with its percent, and says how many sales it counts when some have
+  no known cost. A profit shows while the gold is on its
+  way to your mailbox, and only when GoldCap knows what you paid for every unit sold.
+- WoW: Forever: BUY keeps the random suffix of a green. A TSM group that holds Soldier's Shield of
+  the Bear, brought by Move from TSM or pasted into Import, becomes a line that buys that suffix
+  only, where before it bought any suffix under its price, and the list shows the full name. A green
+  you shift-click into the item box, or add to a list from BUY's search, works the same way. Move
+  from TSM or import again to fix the lists made before.
+- SELL: what you paid now follows the items you mail to your other characters. Mail a stack you
+  bought to an alt, and from that alt's next login its SELL shows what you paid, while the sender
+  stops counting it. This works in retail and WoW: Forever, and with the GoldCap Companion also
+  between your WoW accounts on the same computer. Items mailed before this update still need Set
+  cost.
 
 ## 0.50.0 (2026-12-07)
 

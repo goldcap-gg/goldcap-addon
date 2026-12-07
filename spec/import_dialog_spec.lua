@@ -430,6 +430,38 @@ describe("ImportDialog", function()
       GC.UI.ShowImportDialog({ lists = true })
       assert.is_true(perGroupButton().width >= 204)
     end)
+
+    -- WoW: Forever (GC.Buy._KeepsVersions, UI/BuyFrame_Camelot.lua): a group of suffixed greens
+    -- imports as lines that buy those suffixes, and two suffixes of one item in two subgroups are
+    -- two lists, so the box offers them; on retail the same paste is the item, as before.
+    it("keeps the suffixes a TSM group names where the BUY tab keeps versions, and offers their subgroups", function()
+      local text = "group:Greens`Shields,i:10164::1:12753,group:Greens`Swords,i:10164::1:12722,i:2140::1:12728"
+      GC.UI.ShowImportDialog({ lists = true })
+      local d = _G.GoldCapImportDialog
+      local function typed(t) d.edit:SetText(t); d.edit.scripts.OnTextChanged(d.edit, true) end
+      typed(text); assert.is_false(perGroupButton().shown)
+      GC.Buy._KeepsVersions = function() return true end
+      typed(text); assert.is_true(perGroupButton().shown)
+      perGroupButton().scripts.OnClick()
+      assert.same({ "Imported Greens: Shields with 1 items.", "Imported Greens: Swords with 2 items." }, printed)
+      local shields, swords = GC.AppRuns.Get("game-1"), GC.AppRuns.Get("game-2")
+      assert.same({ i = 10164, q = 1, ver = "12753" }, { i = shields.lines[1].i, q = shields.lines[1].q, ver = shields.lines[1].ver })
+      assert.same({ "12722", "12728" }, { swords.lines[1].ver, swords.lines[2].ver })
+      -- Import makes the one list, with both suffixes on the item's one line.
+      d.edit:SetText(text)
+      importButton().scripts.OnClick()
+      local greens = GC.AppRuns.Get("game-3")
+      assert.equal("Greens", greens.name)
+      assert.same({ 10164, "12722,12753" }, { greens.lines[1].i, greens.lines[1].ver })
+      GC.Buy._KeepsVersions = nil
+      -- Retail: the item, any version.
+      d.edit:SetText(text)
+      importButton().scripts.OnClick()
+      local plain = GC.AppRuns.Get("game-4")
+      assert.same({ 10164, 2140 }, { plain.lines[1].i, plain.lines[2].i })
+      assert.is_nil(plain.lines[1].ver)
+      assert.is_nil(plain.lines[2].ver)
+    end)
   end)
 
   -- The way from TSM (UI/TsmMoveDialog.lua): for a new list, while TSM is loaded.
