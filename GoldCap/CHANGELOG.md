@@ -1,5 +1,14 @@
 # GoldCap
 
+## 0.51.0 (unreleased)
+
+- WoW: Forever: a farm window over the game, for farming with the GoldCap window closed. Small, it
+  shows your gold an hour, the session's clock and what you earned, and warns when your bags are
+  nearly full; + shows more: your best loot, coin and items, free bag slots, how this session
+  compares with your usual one, New session and Open FARM. Drag it where you want it. Turn it on
+  with Farm window in Settings > LOOT, on the FARM tab or in the minimap button's menu, or with
+  /gc farm mini.
+
 ## 0.50.0 (2026-12-07)
 
 - WoW: Forever: a FARM tab in the GoldCap window, under HERO. /gc farm opens it: the session you
