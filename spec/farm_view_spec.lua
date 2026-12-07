@@ -172,6 +172,86 @@ describe("FarmView", function()
     end)
   end)
 
+  describe("the mini window's model", function()
+    -- An ended session of `coin` and nothing else over an hour: its gold an hour is `coin`.
+    local function hour(coin, at)
+      return { start = at, lastLoot = at, ended = at, loots = 2, coin = coin, lootPlayed = 3600, items = {}, zones = {} }
+    end
+
+    for _, c in ipairs({ { 0, "00:00" }, { 551, "09:11" }, { 3725, "1:02:05" }, { -3, "00:00" }, { 59.9, "00:59" } }) do
+      it(("writes %s seconds as %q"):format(tostring(c[1]), c[2]), function()
+        assert.equal(c[2], V.Clock(c[1]))
+      end)
+    end
+
+    it("is nil without a record, and says none before the first loot", function()
+      assert.is_nil(V.Mini(nil, 100, price, nil))
+      assert.same({ state = "none" }, V.Mini(F.Record({}, "P"), 100, price, nil))
+    end)
+
+    it("runs: the clock, how long until gold an hour, the best loot and where", function()
+      local r = farmed(1000, { 120 }, { { 7909, 1, 2 }, { 2589, 10, 1 } }, 50)
+      local m = V.Mini(r, 1120, price, nil)
+      assert.same({ "running", false, "02:00", "2m", "in 3 min", 14 }, { m.state, m.paused, m.clock, m.time, m.wait, m.map })
+      assert.is_nil(m.t.perHour)
+      assert.is_nil(m.ago)
+      assert.is_nil(m.under)
+      assert.same({ 7909, 2589 }, { m.loot[1].id, m.loot[2].id })
+      assert.equal("ah", m.loot[1].at)
+    end)
+
+    it("pauses when the player has stood still past the clock's gap: the clock stands", function()
+      local r = farmed(1000, { 120 }, { { 2589, 1, 1 } })
+      assert.is_false(V.Mini(r, 1120 + 180, price, nil).paused)
+      local m = V.Mini(r, 1120 + 181, price, nil)
+      assert.is_true(m.paused)
+      assert.equal("02:00", m.clock)
+      assert.equal("running", m.state)
+    end)
+
+    it("shows the last session once it ended: when, and the short one's mark", function()
+      local r = farmed(1000, { 120 }, { { 2589, 1, 1 } })
+      F.Close(r, price)
+      local m = V.Mini(r, 1120, price, nil)
+      assert.same({ "ended", false, "Just now", "under 5 min" }, { m.state, m.paused, m.ago, m.under })
+      assert.is_nil(m.wait)
+      assert.equal("2h ago", V.Mini(r, 1120 + 7200, price, nil).ago)
+    end)
+
+    it("ends a session idle for ten minutes as it reads it", function()
+      local r = farmed(1000, { 60 }, { { 2589, 1, 1 } })
+      assert.equal("ended", V.Mini(r, 1060 + 601, price, nil).state)
+      assert.is_nil(r.cur)
+    end)
+
+    it("compares gold an hour with the median of the other sessions that had one, from three of them", function()
+      local r = farmed(0, { 300 }, {}, 25)                          -- 25c in five minutes: 300 an hour
+      r.past = { hour(100, -9000), hour(400, -8000), hour(0, -7000), hour(200, -6000), hour(300, -5000) }
+      r.past[3].lootPlayed = 200                                    -- under five minutes: no gold an hour
+      local m = V.Mini(r, 300, price, nil)
+      assert.equal(300, m.t.perHour)
+      assert.same({ perHour = 250, pct = 20 }, m.usual)
+      r.past = { hour(100, -9000), hour(400, -8000) }
+      assert.is_nil(V.Mini(r, 300, price, nil).usual)
+    end)
+
+    it("leaves the session it shows out of the usual", function()
+      local r = F.Record({}, "P")
+      r.past = { hour(400, -1000), hour(100, -9000), hour(200, -8000), hour(300, -7000) }
+      local m = V.Mini(r, 0, price, nil)
+      assert.equal("ended", m.state)
+      assert.same({ perHour = 200, pct = 100 }, m.usual)
+      table.remove(r.past)
+      assert.is_nil(V.Mini(r, 0, price, nil).usual)
+    end)
+
+    it("has no usual while the shown session has no gold an hour", function()
+      local r = farmed(0, { 60 }, {}, 25)
+      r.past = { hour(100, -9000), hour(200, -8000), hour(300, -7000) }
+      assert.is_nil(V.Mini(r, 60, price, nil).usual)
+    end)
+  end)
+
   describe("when", function()
     for _, c in ipairs({ { 0, "Just now" }, { 59, "Just now" }, { 60, "1m ago" }, { 7200, "2h ago" }, { 3 * 86400, "3d ago" } }) do
       it(("says %q %d seconds after"):format(c[2], c[1]), function()
