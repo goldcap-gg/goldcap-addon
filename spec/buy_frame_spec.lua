@@ -262,6 +262,7 @@ describe("BuyFrame", function()
       SetOwner = function() end, IsOwned = function() return true end,
       SetText = function(_, text) all[#all + 1] = text end,
       SetItemByID = function(_, id) all[#all + 1] = "item:" .. tostring(id) end,
+      SetHyperlink = function(_, link) all[#all + 1] = "link:" .. tostring(link) end,
       AddLine = function(_, text, r, g, b)
         lines[#lines + 1] = { text = text, color = { r, g, b } }
         all[#all + 1] = text
@@ -426,12 +427,35 @@ describe("BuyFrame", function()
       assert.truthy(rowWithText("Soldier's Shield of the Bear"))
     end)
 
+    -- With no lot of the item in view, a row's tooltip was the bare item's (owner, 07.12: "Raider
+    -- Shortsword" over a row named Raider Shortsword of Intellect). The client's GetItemInfo answers
+    -- the full link second.
+    it("shows the one version's own tooltip, the item's for several, and the item's until it loads", function()
+      local BEAR_LINK = "|cff1eff00|Hitem:201::::::::20:1488:::1:12753::::::|h[Soldier's Shield of the Bear]|h|r"
+      _G.C_Item.GetItemInfo = function(item)
+        if item == BEAR and names[BEAR] then return names[BEAR], BEAR_LINK end
+        return names[item]
+      end
+      forever()
+      local _, all = tooltipOn(rowWithText("Soldier's Shield of the Bear"))
+      assert.equal("link:" .. BEAR_LINK, all[1])
+      _, all = tooltipOn(rowWithText("Raider Shortsword"))
+      assert.equal("item:202", all[1])
+      _, all = tooltipOn(rowWithText("Carving Knife"))
+      assert.equal("item:203", all[1])
+      names[BEAR] = nil
+      _, all = tooltipOn(rowWithText("Soldier's Shield"))
+      assert.equal("item:201", all[1])
+    end)
+
     it("is the item's name on retail, which keeps no versions", function()
       GC.Buy.SelectRun("run-1")
       GC.Buy.RefreshIfShown()
       assert.is_false(GC.Buy._KeepsVersions())
       assert.equal("Soldier's Shield ×1", plain(rowWithText("Soldier's Shield").reagent:GetText()))
       assert.equal("Raider Shortsword ×2", plain(rowWithText("Raider Shortsword").reagent:GetText()))
+      local _, all = tooltipOn(rowWithText("Soldier's Shield"))
+      assert.equal("item:201", all[1])
       GC.Buy.OnItemInfo(201, true)
       assert.equal(0, #timers)
     end)

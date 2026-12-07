@@ -1002,6 +1002,10 @@ function GC.Buy._KeepsVersions() return false end
 -- has not loaded yet marks its item in GC.Buy._versionsDue, and GC.Buy.OnItemInfo paints again
 -- when it comes; GC.Buy._versionNames keeps each version's name once the client gave it.
 function GC.Buy._VersionName() return nil end
+-- The link of the one version a line buys, for its row's tooltip while no lot of it is in view (a
+-- lot in view shows its own link), or nil for the item's own tooltip. Nil here; WoW: Forever's is
+-- in UI/BuyFrame_Camelot.lua.
+function GC.Buy._VersionLink() return nil end
 GC.Buy._versionsDue = GC.Buy._versionsDue or {}
 GC.Buy._versionNames = GC.Buy._versionNames or {}
 
@@ -3398,8 +3402,9 @@ local function showLineTooltip(row)
     nextLot, why = GC.BuyLots.Next(lots, line.cap, line.minIlvl, GetMoney and GetMoney() or nil, line.version)
   end
   Theme.ItemTooltipOutside(row, container:GetParent())
-  if nextLot and nextLot.link then
-    GameTooltip:SetHyperlink(nextLot.link)
+  local link = nextLot and nextLot.link or GC.Buy._VersionLink(line)
+  if link then
+    GameTooltip:SetHyperlink(link)
   else
     GameTooltip:SetItemByID(line.itemID)
   end
