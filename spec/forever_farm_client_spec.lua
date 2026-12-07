@@ -240,7 +240,7 @@ describe("the farm session's wiring", function()
   it("is in WoW: Forever's TOC alone, so retail registers none of its events", function()
     local retail, forever = read("GoldCap/GoldCap.toc"), read("GoldCap/GoldCap_Camelot.toc")
     for _, file in ipairs({ "Core/ForeverFarm.lua", "Services/FarmClient_Camelot.lua", "UI/LootCard_Camelot.lua",
-        "UI/SoldFarm_Camelot.lua", "Core/FarmView.lua", "UI/FarmFrame.lua" }) do
+        "UI/SoldFarm_Camelot.lua", "Core/FarmView.lua", "UI/FarmFrame.lua", "UI/FarmMini_Camelot.lua" }) do
       assert.is_nil(retail:find(file, 1, true), file)
       assert.truthy(forever:find(file, 1, true), file)
     end
