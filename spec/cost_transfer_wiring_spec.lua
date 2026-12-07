@@ -30,6 +30,9 @@ describe("cost by mail, wired", function()
     link = "|cnIQ2:|Hitem:9861::::::::20:1488:::1:12732::::::|h[Archer's Gloves of Strength]|h|r" }
   local GLOVES_AGILITY = { id = 9861, name = "Archer's Gloves of Agility", commodity = false, level = 35,
     suffix = 14310, link = "|cnIQ2:|Hitem:9861::::::::20:1488:::1:12730::::::|h[Archer's Gloves of Agility]|h|r" }
+  -- The same link as GLOVES under another ItemKey: only the slot's lock tells the two apart.
+  local GLOVES_TWIN = { id = 9861, name = "Archer's Gloves of Strength", commodity = false, level = 35,
+    suffix = 14311, link = GLOVES.link }
   local KNIFE = { id = 2140, name = "Carving Knife of Healing", commodity = false, level = 11, suffix = 14315,
     link = "|cnIQ2:|Hitem:2140::::::::20:1488:::1:12920::::::|h[Carving Knife of Healing]|h|r" }
 
@@ -364,6 +367,36 @@ describe("cost by mail, wired", function()
       end,
       lots = { { to = "Meolys Yup", positionKey = "item:9861:35:14312:0", qty = 1, total = 2095 } },
       after = { { GLOVES, 0, 0 }, { GLOVES_AGILITY, 1, 1900 }, { KNIFE, 1, 844 } },
+    },
+    {
+      name = "Forever: the attached piece's own slot gives the key, not an unlocked one of the same link before it",
+      char = SCORPY, items = { GLOVES },
+      bags = { { 3, 1, GLOVES_TWIN, 1 }, { 3, 4, GLOVES, 1 } },
+      books = { { GLOVES_TWIN, 1, 1800 }, { GLOVES, 1, 2095 } },
+      play = function()
+        attach(3, 4)
+        send("Meolys Yup")
+        sent()
+      end,
+      lots = { { to = "Meolys Yup", positionKey = "item:9861:35:14312:0", qty = 1, total = 2095 } },
+      after = { { GLOVES, 0, 0 }, { GLOVES_TWIN, 1, 1800 } },
+    },
+    {
+      name = "Forever: three attached and the first two taken back leave a list of one",
+      char = SCORPY, items = { GLOVES, KNIFE },
+      bags = { { 3, 4, GLOVES, 1 }, { 3, 5, GLOVES_AGILITY, 1 }, { 2, 1, KNIFE, 1 } },
+      books = { { GLOVES, 1, 2095 }, { GLOVES_AGILITY, 1, 1900 }, { KNIFE, 1, 844 } },
+      play = function()
+        attach(3, 4)
+        attach(3, 5)
+        attach(2, 1)
+        detach(1)
+        detach(2)
+        send("Meolys Yup")
+        sent()
+      end,
+      lots = { { to = "Meolys Yup", positionKey = "item:2140:11:14315:0", qty = 1, total = 844 } },
+      after = { { GLOVES, 1, 2095 }, { GLOVES_AGILITY, 1, 1900 }, { KNIFE, 0, 0 } },
     },
     {
       name = "Forever: a first name alone is refused by the client, no event comes, and nothing moves",
