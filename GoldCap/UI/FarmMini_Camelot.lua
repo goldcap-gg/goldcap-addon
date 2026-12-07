@@ -96,6 +96,13 @@ end
 local function coins(copper) return GC.Util.CoinText(math.max(0, math.floor(tonumber(copper) or 0))) end
 local function upper(text) return GC.Util.Upper(text) end
 
+-- Shows a frame, noting when it was hidden: its lines are written again once the paint is done
+-- (docs/addon/AGENTS.md "Text").
+local function show(f)
+  if not f:IsShown() then state.revealed = true end
+  f:Show()
+end
+
 -- `region` at `x`, `y` (down) from `parent`'s top left, `w` by `h` when given.
 local function at(region, parent, x, y, w, h)
   region:ClearAllPoints()
@@ -193,7 +200,7 @@ local function words(m)
   for _, r in ipairs(m.loot or {}) do
     d.loot[#d.loot + 1] = { id = r.id, icon = iconOf(r.id) or 134400, name = itemWords(r), value = coins(r.worth), at = r.at }
   end
-  if (t.unpriced or 0) > 0 then
+  if running and (t.unpriced or 0) > 0 then
     d.unpriced = GC.L["%d items have no AH price yet: scan the auction house."]:format(t.unpriced)
   end
   return d
@@ -395,15 +402,26 @@ local function build()
   g.reset:SetScript("OnClick", function() M.NewSession() end)
   g.open = Theme.Button(f, "ghost", "badge")
   g.open:SetScript("OnClick", function() if GC.Farm and GC.Farm.Open then GC.Farm.Open() end end)
+  if g.reset.text then track(g.reset.text) end
+  if g.open.text then track(g.open.text) end
   view.big = g
   return f
 end
 
 -- Laying out ------------------------------------------------------------------------------------------
 
+-- The dot: set only when its state moves, so its breathing is not restarted every second.
+local function setDot(s)
+  if state.dot == s then return end
+  state.dot = s
+  view.frame.dot:SetState(s)
+end
+
+-- Everything hidden: only when the window turns to another size or state, so a tick leaves what
+-- shows on screen (and under the cursor) where it is.
 local function hideAll()
   local f, s, g = view.frame, view.small, view.big
-  f.logo:Hide(); f.brand:Hide(); f.dot:SetState(nil)
+  f.logo:Hide(); f.brand:Hide(); setDot(nil)
   for _, w in ipairs({ s.label, s.clock, s.value, s.sub, s.none, s.pill, s.more, g.zone, g.rule, g.less, g.close,
       g.status, g.clock, g.noneCard, g.hero, g.divider, g.lootHead, g.bagCard, g.unpriced, g.reset, g.open }) do
     w:Hide()
@@ -434,7 +452,7 @@ local function layoutSmall(d)
     local colW = math.max(C.LOGO + 5 + brandW, textW)
     w = math.max(C.MIN_W, P + colW + C.GAP + C.BTN + P)
     h = P + C.LOGO + C.SMALL + textH + P
-    f.logo:Show(); f.brand:Show()
+    show(f.logo); show(f.brand)
     at(f.logo, f, P, P)
     at(s.none, f, P, P + C.LOGO + C.SMALL)
   else
@@ -466,10 +484,11 @@ local function layoutSmall(d)
     at(s.label, f, P, P + math.floor((inner - leftH) / 2))
     local cy = P + math.floor((inner - leftH) / 2) + labelH + C.SMALL
     f.dot:SetPoint("CENTER", f, "TOPLEFT", P + C.DOT / 2, -(cy + math.floor(clockH / 2)))
-    f.dot:SetState(dotState(d))
+    setDot(dotState(d))
     at(s.clock, f, P + C.DOT + C.SMALL, cy)
+    if pillW == 0 then s.pill:Hide() end
     if pillW > 0 then
-      s.pill:Show()
+      show(s.pill)
       at(s.pill, f, P + C.DOT + C.SMALL + clockW + C.SMALL, cy + math.floor((clockH - C.PILL_H) / 2), pillW, C.PILL_H)
       s.pill.text:ClearAllPoints()
       s.pill.text:SetPoint("LEFT", s.pill.icon, "RIGHT", 3, 0)
@@ -479,7 +498,7 @@ local function layoutSmall(d)
     rightAt(s.value, f, right, vy)
     rightAt(s.sub, f, right, vy + valueH + 2)
   end
-  s.more:Show()
+  show(s.more)
   at(s.more, f, w - P - C.BTN + 4, P - 4)
   f:SetSize(w, h)
 end
@@ -508,7 +527,7 @@ local function layoutLoot(rows, x, y, w)
   local top = y
   for i, r in ipairs(rows) do
     local row = g.loot[i]
-    row.frame:Show()
+    show(row.frame)
     row.frame.itemID = r.id
     KP.PaintIcon(row.icon, r.id, r.icon)
     put(row.value, r.value)
@@ -530,7 +549,7 @@ local function layoutLoot(rows, x, y, w)
     row.chip:ClearAllPoints()
     row.chip:SetPoint("RIGHT", row.frame, "RIGHT", 0, 0)
     row.chip:SetSize(chipW, C.CHIP_H)
-    row.chip:Show()
+    show(row.chip)
     y = y + h + C.SMALL + 2
   end
   for i = #rows + 1, #g.loot do g.loot[i].frame:Hide() end
@@ -542,10 +561,10 @@ local function layoutBig(d)
   local P, W = C.PAD, C.BIG_W
   local inner = W - 2 * P
   -- The header: the mark, FARM, the zone; show less and hide on the right.
-  f.logo:Show(); f.brand:Show()
+  show(f.logo); show(f.brand)
   at(f.logo, f, P, math.floor((C.HEAD_H - C.LOGO) / 2) + 1)
   local brandW = hug(f.brand)
-  g.less:Show(); g.close:Show()
+  show(g.less); show(g.close)
   at(g.close, f, W - P - C.BTN + 4, math.floor((C.HEAD_H - C.BTN) / 2) + 1)
   at(g.less, f, W - P - 2 * C.BTN - C.SMALL + 4, math.floor((C.HEAD_H - C.BTN) / 2) + 1)
   local headH = C.HEAD_H
@@ -555,8 +574,10 @@ local function layoutBig(d)
     local _, zh = fitTo(g.zone, math.max(1, W - P - 2 * C.BTN - C.SMALL - C.GAP - zx))
     headH = math.max(headH, zh + 12)
     at(g.zone, f, zx, math.floor((headH - zh) / 2) + 1)
+  else
+    g.zone:Hide()
   end
-  g.rule:Show()
+  show(g.rule)
   at(g.rule, f, 0, headH, W)
   local y = headH + C.GAP
 
@@ -566,7 +587,7 @@ local function layoutBig(d)
     local th = wrapTo(g.noneTitle, inner - 2 * C.PX)
     local sh = wrapTo(g.noneSub, inner - 2 * C.PX)
     local ch = C.PX + th + C.SMALL + sh + C.PX
-    g.noneCard:Show()
+    show(g.noneCard)
     at(g.noneCard, f, P, y, inner, ch)
     at(g.noneTitle, g.noneCard, C.PX, C.PX)
     at(g.noneSub, g.noneCard, C.PX, C.PX + th + C.SMALL)
@@ -580,7 +601,7 @@ local function layoutBig(d)
     local ch = heightOf(g.clock)
     local rowH = math.max(sh, ch, C.DOT)
     f.dot:SetPoint("CENTER", f, "TOPLEFT", P + C.DOT / 2, -(y + math.floor(rowH / 2)))
-    f.dot:SetState(dotState(d))
+    setDot(dotState(d))
     at(g.status, f, P + C.DOT + C.SMALL, y + math.floor((rowH - sh) / 2))
     at(g.clock, f, P + C.DOT + C.SMALL + sw + C.GAP, y + math.floor((rowH - ch) / 2))
     y = y + rowH + C.GAP
@@ -608,7 +629,7 @@ local function layoutBig(d)
       hy = ys[i] + wrapTo(fs, cw)
     end
     local heroH = hy + C.PX
-    g.hero:Show()
+    show(g.hero)
     at(g.hero, f, P, y, inner, heroH)
     at(g.heroLabel, g.hero, C.PX, C.PX)
     at(g.heroValue, g.hero, C.PX, C.PX + hl + C.SMALL)
@@ -618,7 +639,7 @@ local function layoutBig(d)
     -- Coin, items, and what the session earned.
     y = y + pair(g.rows[1], GC.L["Coin"], d.coin, P, y, inner) + C.SMALL
     y = y + pair(g.rows[2], GC.L["Items"], d.items, P, y, inner) + C.SMALL
-    g.divider:Show()
+    show(g.divider)
     at(g.divider, f, P, y, inner)
     y = y + 1 + C.SMALL
     y = y + pair(g.rows[3], GC.L["Earned"], d.earned, P, y, inner) + C.GAP
@@ -631,6 +652,7 @@ local function layoutBig(d)
       y = y + lh + C.SMALL + 2
       y = y + layoutLoot(d.loot, P, y, inner) + C.GAP
     else
+      g.lootHead:Hide()
       layoutLoot({}, P, y, inner)
     end
   end
@@ -646,12 +668,14 @@ local function layoutBig(d)
     local lx = C.PX + C.BAG_ICON + C.SMALL + 2
     local lh = wrapTo(g.bagLabel, math.max(1, inner - lx - vw - C.GAP - C.PX))
     local bh = math.max(C.BAG_ICON, lh, heightOf(g.bagValue)) + 2 * 6
-    g.bagCard:Show()
+    show(g.bagCard)
     at(g.bagCard, f, P, y, inner, bh)
     at(g.bagIcon, g.bagCard, C.PX, math.floor((bh - C.BAG_ICON) / 2))
     at(g.bagLabel, g.bagCard, lx, math.floor((bh - lh) / 2))
     rightAt(g.bagValue, g.bagCard, inner - C.PX, math.floor((bh - heightOf(g.bagValue)) / 2))
     y = y + bh + C.GAP
+  else
+    g.bagCard:Hide()
   end
 
   -- The items without an AH price: gold an hour counts less than it will.
@@ -660,18 +684,21 @@ local function layoutBig(d)
     local uh = wrapTo(g.unpriced, inner)
     at(g.unpriced, f, P, y)
     y = y + uh + C.GAP
+  else
+    g.unpriced:Hide()
   end
 
   -- New session while one runs, and Open FARM.
   -- Sized first: a label is fitted to its button's width as it is set.
-  g.open:Show()
+  show(g.open)
   if d.running then
     local bw = math.floor((inner - C.GAP) / 2)
     at(g.reset, f, P, y, bw, C.ACTION_H)
     at(g.open, f, P + bw + C.GAP, y, inner - bw - C.GAP, C.ACTION_H)
     g.reset:SetLabel(GC.L["New session"])
-    g.reset:Show()
+    show(g.reset)
   else
+    g.reset:Hide()
     at(g.open, f, P, y, inner, C.ACTION_H)
   end
   g.open:SetLabel(GC.L["Open FARM"])
@@ -680,8 +707,14 @@ local function layoutBig(d)
 end
 
 local function layout(d)
-  hideAll()
+  local key = (d.big and "big:" or "small:") .. d.state
+  if key ~= state.key then
+    state.key = key
+    hideAll()
+  end
+  state.revealed = false
   if d.big then layoutBig(d) else layoutSmall(d) end
+  if state.revealed then KP.restamp(view.frame) end
 end
 
 -- Painting --------------------------------------------------------------------------------------------
@@ -717,6 +750,12 @@ end
 function M._Open()
   paint(true)
   KP.restamp(view.frame)
+  -- Once more a frame later: the first frame after the loading screen may be the one that loads a
+  -- font, and text laid out in it is not drawn (docs/addon/AGENTS.md "Text").
+  local timer = _G.C_Timer
+  if timer and timer.After then
+    timer.After(0, function() if M.IsShown() then KP.restamp(view.frame) end end)
+  end
   startTicker()
 end
 

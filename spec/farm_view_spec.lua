@@ -200,13 +200,14 @@ describe("FarmView", function()
       assert.equal("ah", m.loot[1].at)
     end)
 
-    it("pauses when the player has stood still past the clock's gap: the clock stands", function()
+    it("pauses once the player has stood still for two looks: the clock stands there, never goes back", function()
       local r = farmed(1000, { 120 }, { { 2589, 1, 1 } })
-      assert.is_false(V.Mini(r, 1120 + 180, price, nil).paused)
-      local m = V.Mini(r, 1120 + 181, price, nil)
-      assert.is_true(m.paused)
-      assert.equal("02:00", m.clock)
-      assert.equal("running", m.state)
+      local m = V.Mini(r, 1120 + 30, price, nil)
+      assert.same({ false, "02:30" }, { m.paused, m.clock })
+      for _, at in ipairs({ 31, 179, 181, 500 }) do
+        m = V.Mini(r, 1120 + at, price, nil)
+        assert.same({ true, "02:30", "running" }, { m.paused, m.clock, m.state }, tostring(at))
+      end
     end)
 
     it("shows the last session once it ended: when, and the short one's mark", function()

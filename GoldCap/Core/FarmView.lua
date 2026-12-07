@@ -101,7 +101,14 @@ FV.USUAL_MIN = 3
 
 -- The player's usual gold an hour: the median of the ended sessions of `r` that had one, `shown` left
 -- out (the ended session on screen is not compared with itself). nil from fewer than USUAL_MIN.
+local usualMemo = setmetatable({}, { __mode = "k" })
 local function usual(r, shown, price, basis)
+  -- Ended sessions never change: the usual is read again only when the list or the basis moves.
+  local memo = usualMemo[r]
+  if memo and memo.first == r.past[1] and memo.n == #r.past and memo.shown == shown and memo.basis == basis then
+    return memo.value
+  end
+  local value = nil
   local rates = {}
   for _, p in ipairs(r.past or {}) do
     if p ~= shown then
@@ -110,17 +117,24 @@ local function usual(r, shown, price, basis)
     end
   end
   local n = #rates
-  if n < FV.USUAL_MIN then return nil end
-  table.sort(rates)
-  if n % 2 == 1 then return rates[(n + 1) / 2] end
-  return math.floor((rates[n / 2] + rates[n / 2 + 1]) / 2)
+  if n >= FV.USUAL_MIN then
+    table.sort(rates)
+    value = n % 2 == 1 and rates[(n + 1) / 2] or math.floor((rates[n / 2] + rates[n / 2 + 1]) / 2)
+  end
+  usualMemo[r] = { first = r.past[1], n = #r.past, shown = shown, basis = basis, value = value }
+  return value
 end
+
+-- How long after the clock's last reading the window's clock runs on: two of FarmClient's looks.
+-- Past it the player has stood still, and the window stops the clock there (paused) rather than
+-- run it to the clock's gap and then take those minutes back, as the record does.
+FV.STILL_SECONDS = 2 * Farm.C.POLL_SECONDS
 
 --- The window's model for record `r` at `now` (`price` and `cfg` as Build's). nil without a record;
 --- { state = "none" } before the first loot; else the open session, or the last that ended:
 ---   { state = "running" | "ended", t (Totals at now), clock ("09:11"), time ("9m"), map (the zone it
 ---     spent most time in, else the one it started in), loot (best, as Build's),
----     paused (running, and the player has stood still past the clock's gap: the clock stands),
+---     paused (running, and the player has stood still past STILL_SECONDS: the clock stands),
 ---     wait ("in 3 min": running without a gold an hour yet) | nil,
 ---     under ("under 5 min": ended without one) | nil, ago ("2h ago": ended) | nil,
 ---     usual = { perHour, pct (gold an hour against it, rounded) } | nil }
@@ -130,13 +144,14 @@ function FV.Mini(r, now, price, cfg)
   local s = Farm.Latest(r, now, price)
   if not s then return { state = "none" } end
   local basis = Farm.Basis(cfg)
-  local t = Farm.Totals(s, price, basis, now)
+  local still = not s.ended and type(s.last) == "number" and now - s.last > FV.STILL_SECONDS
+  local t = Farm.Totals(s, price, basis, still and s.last + FV.STILL_SECONDS or now)
   local m = {
     state = t.open and "running" or "ended", t = t, clock = FV.Clock(t.seconds), time = Farm.Duration(t.seconds),
     map = (t.zones[1] and t.zones[1].map) or t.map, loot = bestLoot(t), paused = false,
   }
   if t.open then
-    m.paused = type(s.last) == "number" and now - s.last > GC.ForeverRoad.C.GAP_SECONDS
+    m.paused = still
     if not t.perHour then
       m.wait = GC.L["in %d min"]:format(math.max(1, math.ceil((Farm.C.RATE_SECONDS - t.seconds) / 60)))
     end

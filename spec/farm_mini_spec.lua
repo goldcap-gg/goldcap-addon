@@ -120,11 +120,12 @@ describe("the farm window over the game (WoW: Forever)", function()
     for _, k in ipairs(KEYS) do _G[k] = saved[k] end
   end)
 
-  -- Every string on screen whole: one that does not wrap is as wide as its words.
+  -- Every string on screen whole: one that does not wrap is as wide as its words. A button's label,
+  -- anchored to both its edges, is as wide as the button: the kit fits it there.
   local function whole()
     for _, fs in ipairs(view().frame.texts) do
       local s = W.state(fs)
-      if onScreen(fs) and s.wordWrap == false and (s.text or "") ~= "" then
+      if onScreen(fs) and s.wordWrap == false and (s.text or "") ~= "" and fs:GetNumPoints() < 2 then
         assert.is_true(s.width + 0.001 >= fs:GetStringWidth(), ("%q cut"):format(textOf(fs)))
       end
     end
@@ -237,7 +238,7 @@ describe("the farm window over the game (WoW: Forever)", function()
     on()
     now = T0 + 300 + 181
     tick()
-    assert.same({ "PAUSED", "05:00" }, { shownText(view().big.status), shownText(view().big.clock) })
+    assert.same({ "PAUSED", "05:30" }, { shownText(view().big.status), shownText(view().big.clock) })
   end)
 
   it("ends the session on New session, and opens the FARM tab on Open FARM", function()
@@ -290,6 +291,24 @@ describe("the farm window over the game (WoW: Forever)", function()
     assert.is_true(onScreen(view().frame))
     M.Close()
     assert.equal(1, #printed)
+  end)
+
+  it("leaves what shows in place on a tick: the dot keeps breathing, the rows stay", function()
+    farmed()
+    cfg.farmMiniBig = true
+    on()
+    local pulse = view().frame.dot.pulse
+    local plays, row = W.state(pulse).plays, view().big.loot[1].frame
+    local hidden = 0
+    local hide = row.Hide
+    row.Hide = function(...) hidden = hidden + 1; return hide(...) end
+    for i = 1, 3 do
+      now = T0 + 300 + i
+      tick()
+    end
+    assert.equal("05:03", shownText(view().big.clock))
+    assert.equal(plays, W.state(pulse).plays)
+    assert.equal(0, hidden)
   end)
 
   it("keeps the place the player drags it to", function()

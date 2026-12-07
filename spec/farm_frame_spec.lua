@@ -269,6 +269,7 @@ describe("FARM tab", function()
       assert.is_true(shown(view().now.mini))
       press(view().now.mini)
       assert.is_true(miniOn)
+      assert.is_true(T._Words().now.mini)                          -- the NOW strip's button lights up
       press(view().now.button)                                     -- New session: the idle strip has it too
       assert.equal("Farm window", view().idle.mini.label)
       assert.is_true(shown(view().idle.mini))

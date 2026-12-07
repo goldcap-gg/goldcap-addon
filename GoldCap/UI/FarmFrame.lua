@@ -185,7 +185,7 @@ local function words(vm)
       zone = zoneName(n.here) or "", time = GC.L["farming for %s"]:format(n.time),
       rate = n.wait or coins(t.perHour), rateSub = n.wait and n.after or GC.L["%s in %s"]:format(coins(t.total), n.time),
       coin = coins(t.coin), vendor = coins(t.vendor), ah = coins(t.ah), basis = n.basis, loot = lootWords(n.loot),
-      zones = {},
+      zones = {}, mini = d.mini,
     }
     for _, z in ipairs(n.zones) do
       local name = zoneName(z.map)
@@ -797,6 +797,7 @@ local function paint(force)
   local vm = L and L.View and L.View(time()) or nil
   if not vm then return end
   local d = words(vm)
+  state.words = d
   local out = {}
   sigOf(d, out)
   local sig = table.concat(out, " ") .. ("|%dx%d"):format(currentWidth(), currentHeight())
@@ -807,6 +808,7 @@ local function paint(force)
   if state.revealed then KP.restamp(view) end
 end
 Tab._Paint = paint
+function Tab._Words() return state.words end
 
 local function stopTicker()
   if state.ticker and state.ticker.Cancel then state.ticker:Cancel() end
