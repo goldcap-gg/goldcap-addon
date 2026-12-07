@@ -119,7 +119,7 @@ local function stop(bar)
   bar.selected = 0
 end
 
--- The entries as items the client knows ({ itemID, qty, text }, one per item, in order, the counts
+-- The entries as items the client knows ({ itemID, qty, text, ver? }, one per item, in order, the counts
 -- of a repeated item added up) and what could not be read. A name among several entries is placed
 -- only exactly (UI/BuyLists.lua's NameLookup, the import's), and an id the client does not know is
 -- no item.
@@ -138,8 +138,11 @@ local function resolve(bar, entries)
     end
     if id and byItem[id] then
       byItem[id].qty = byItem[id].qty + (entry.qty or 1)
+      -- Two versions of one item are one line that buys either; the item itself buys any.
+      local had = byItem[id]
+      had.ver = (had.ver and entry.ver) and GC.AppRuns.JoinVer(had.ver, entry.ver) or nil
     elseif id then
-      byItem[id] = { itemID = id, qty = entry.qty or 1, text = entry.text }
+      byItem[id] = { itemID = id, qty = entry.qty or 1, text = entry.text, ver = entry.ver }
       items[#items + 1] = byItem[id]
     else
       missed[#missed + 1] = plainText(entry.text)
@@ -151,7 +154,10 @@ end
 -- What the text in the box is: nil (nothing), "add" (items, bar.items and bar.missed) or "search"
 -- (one name, bar.query and bar.qty, and what it matches in bar.found).
 local function read(bar)
-  local entries = GC.BuyView.ParseAddMany(bar.box:GetText() or "")
+  -- A shift-clicked link of a random suffix adds that suffix on WoW: Forever (Core/BuyView.lua).
+  local buy = GC.Buy
+  local keep = buy ~= nil and buy._KeepsVersions ~= nil and buy._KeepsVersions() == true
+  local entries = GC.BuyView.ParseAddMany(bar.box:GetText() or "", { keepVersions = keep, itemName = itemName })
   bar.items, bar.missed, bar.query, bar.qty = nil, nil, nil, 1
   bar.mode, bar.found = nil, {}
   if entries and #entries == 1 and entries[1].name then
@@ -447,7 +453,7 @@ function GC.BuyAddBox.Layout(bar, width, room)
 end
 
 --- Puts items onto the list Enter adds to (see the header) and says what it did, naming what could
---- not be read. `items` are { itemID, qty }. Returns true when anything was added.
+--- not be read. `items` are { itemID, qty, ver? }. Returns true when anything was added.
 -- What the box did, said under the well for a moment and then out of the list's way.
 local function say(bar, text)
   bar.feedback = text
@@ -478,7 +484,8 @@ function GC.BuyAddBox.AddItems(bar, items, missed)
   local code = own and stored.code or (made and made.code)
   local lines = {}
   for i, item in ipairs(items) do
-    lines[i] = { i = item.itemID, q = item.qty or 1, h = GC.Buy.HaveOf and GC.Buy.HaveOf(item.itemID) or nil }
+    lines[i] = { i = item.itemID, q = item.qty or 1, h = GC.Buy.HaveOf and GC.Buy.HaveOf(item.itemID) or nil,
+      ver = item.ver }
   end
   if not (code and GC.AppRuns.AddLines(code, lines)) then return false end
   for _, item in ipairs(items) do remember({ i = item.itemID, q = item.qty or 1, n = itemName(item.itemID) }) end

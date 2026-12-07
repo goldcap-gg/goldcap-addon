@@ -570,6 +570,53 @@ describe("BUY search", function()
     end)
   end)
 
+  -- WoW: Forever files each random suffix of a green under a key of its own, so a result with a
+  -- suffix is that suffix ("Soldier's Shield of the Bear"); its key's sample link says which bonus id
+  -- it is (GC.Buy._VersionOfKey, HERO probe P3). Added to a list there, the line buys it alone.
+  describe("adding a result of a random suffix to a list", function()
+    local BEAR_LINK = "|cnIQ2:|Hitem:10164::::::::20:1488::1:1:12753:1:28:5239:::::|h[Soldier's Shield of the Bear]|h|r"
+    local function shields()
+      return { { itemKey = { itemID = 10164, itemLevel = 20, itemSuffix = 14302, battlePetSpeciesID = 0 },
+                 minPrice = 5000, totalQuantity = 1, containsOwnerItem = false },
+               { itemKey = { itemID = 10165, itemLevel = 20, itemSuffix = 0, battlePetSpeciesID = 0 },
+                 minPrice = 4000, totalQuantity = 1, containsOwnerItem = false } }
+    end
+    before_each(function()
+      info[10164] = { itemName = "Soldier's Shield of the Bear", quality = 2, iconFileID = 5, isCommodity = false, isEquipment = true }
+      info[10165] = { itemName = "Soldier's Shield Plain", quality = 2, iconFileID = 6, isCommodity = false, isEquipment = true }
+      _G.C_AuctionHouse.GetItemKeySampleLink = function(k)
+        if k.itemID == 10164 and k.itemSuffix == 14302 then return BEAR_LINK end
+        if k.itemID == 10165 then return "|cnIQ2:|Hitem:10165::::::::20:1488::::::::::|h[Soldier's Shield Plain]|h|r" end
+        return nil
+      end
+    end)
+
+    local function addBoth()
+      enter("soldier's shield x2")
+      answer(shields())
+      find(openMenuOf(resultRow("of the Bear")), "List 1").fn()
+      find(openMenuOf(resultRow("Shield Plain")), "List 1").fn()
+      local lines = GC.db.runs["game-1"].lines
+      return lines[2], lines[3]
+    end
+
+    it("buys that suffix alone on WoW: Forever, and the item for a result with no suffix", function()
+      helper.loadModule("Core/ForeverGear.lua", GC)
+      helper.loadModule("UI/BuyFrame_Camelot.lua", GC)
+      local bear, plain = addBoth()
+      assert.same({ 10164, 2, "12753" }, { bear.i, bear.q, bear.ver })
+      assert.same({ 10165, 2 }, { plain.i, plain.q })
+      assert.is_nil(plain.ver)
+    end)
+
+    it("buys the item, any suffix, on retail", function()
+      local bear, plain = addBoth()
+      assert.same({ 10164, 2 }, { bear.i, bear.q })
+      assert.is_nil(bear.ver)
+      assert.is_nil(plain.ver)
+    end)
+  end)
+
   describe("adding a result to a list", function()
     before_each(function()
       enter("linen x20")

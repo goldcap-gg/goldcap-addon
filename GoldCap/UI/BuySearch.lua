@@ -207,9 +207,26 @@ local function target()
   return (stored and GC.AppRuns.IsLocal(stored)) and stored or nil
 end
 
+-- The version a row of the results is (`ver`, Core/AppRuns.lua), for a line that buys it alone: on
+-- WoW: Forever a random suffix is a key of its own, so a row with a suffix is that suffix
+-- ("Soldier's Shield of the Bear"), read from the key's sample link (GC.Buy._VersionOfKey, HERO probe
+-- P3). Nil, any version, for a row with none, where the version is unknown, and on retail
+-- (GC.Buy._KeepsVersions).
+local function rowVersion(row)
+  local key = row.itemKey
+  local buy = GC.Buy
+  if type(key) ~= "table" or (key.itemSuffix or 0) == 0 or not (buy._KeepsVersions and buy._KeepsVersions()) then
+    return nil
+  end
+  local ver = buy._VersionOfKey(row.itemID, { itemLevel = key.itemLevel or 0, itemSuffix = key.itemSuffix,
+    species = key.battlePetSpeciesID or 0 })
+  return ver ~= "0" and ver or nil
+end
+
 --- Adds `qty` of the row's item to the list `code`, or to a new list with nil, and says so under the
---- results. That list is the one the search adds to from now on (GC.Buy._SwapAside), and the one
---- "Back" brings up. The search stays on screen. Answers whether it added.
+--- results. A row of a random suffix adds a line that buys that suffix alone (rowVersion). That list
+--- is the one the search adds to from now on (GC.Buy._SwapAside), and the one "Back" brings up. The
+--- search stays on screen. Answers whether it added.
 function S.AddToList(id, code, qty)
   local row = rowById(id)
   if not (row and qty and qty >= 1) then return false end
@@ -219,7 +236,7 @@ function S.AddToList(id, code, qty)
     code = made and made.code
   end
   if not (code and GC.AppRuns.AddLines(code, { { i = row.itemID, q = qty,
-      h = GC.Buy.HaveOf and GC.Buy.HaveOf(row.itemID) or nil } })) then return false end
+      h = GC.Buy.HaveOf and GC.Buy.HaveOf(row.itemID) or nil, ver = rowVersion(row) } })) then return false end
   if type(GC.db) == "table" then
     GC.db.buyRecents = GC.BuyRecents.Push(GC.db.buyRecents, { i = row.itemID, q = qty, n = row.name })
   end

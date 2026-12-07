@@ -1184,6 +1184,31 @@ describe("BuyFrame", function()
       assert.equal("", add.box:GetText())
     end)
 
+    -- WoW: Forever: a shift-clicked link of a random suffix ("Soldier's Shield of the Bear", one
+    -- bonus id in the link) adds a line that buys that suffix alone; two suffixes of one item are
+    -- one line that buys either, and the item itself, by id, buys any. Retail adds the item.
+    it("adds a shift-clicked random suffix as a line that buys it alone on WoW: Forever, the item on retail", function()
+      local BEAR = "|cnIQ2:|Hitem:10164::::::::20:1488::1:1:12753:1:28:5239:::::|h[Soldier's Shield of the Bear]|h|r"
+      local OWL = "|cnIQ2:|Hitem:10164::::::::20:1488::1:1:12722:1:28:5239:::::|h[Soldier's Shield of the Owl]|h|r"
+      local known = { [2589] = 2589, [2592] = 2592, [10164] = 10164 }
+      _G.C_Item.GetItemInfoInstant = function(id) return known[id] end
+      NAMES[10164] = "Soldier's Shield"
+      enter(BEAR)
+      local code = GC.Buy.CurrentRun():Code()
+      assert.is_nil(GC.db.runs[code].lines[1].ver)
+      GC.AppRuns.RemoveLine(code, 10164)
+      helper.loadModule("Core/ForeverGear.lua", GC)
+      helper.loadModule("UI/BuyFrame_Camelot.lua", GC)
+      enter(BEAR)
+      assert.same({ 10164, 1, "12753" }, { GC.db.runs[code].lines[1].i, GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
+      enter(OWL .. ", " .. BEAR)
+      assert.same({ 3, "12722,12753" }, { GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
+      enter("10164")
+      assert.equal(4, GC.db.runs[code].lines[1].q)
+      assert.is_nil(GC.db.runs[code].lines[1].ver)
+      NAMES[10164] = nil
+    end)
+
     it("adds what it can read and names what it cannot", function()
       local add = GC.Buy._view.add
       add.box:SetText("2589 x2, 2592 3; 999999")
