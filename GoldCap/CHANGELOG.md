@@ -1,5 +1,13 @@
 # GoldCap
 
+## 0.51.0 (unreleased)
+
+- WoW: Forever: BUY keeps the random suffix of a green. Move from TSM brings a group that holds
+  Soldier's Shield of the Bear as a line that buys that suffix only, where before it bought any
+  suffix under its price, and the list shows the full name. A green you shift-click into the item
+  box, or add to a list from BUY's search, works the same way. Move from TSM again to fix the lists
+  it made before.
+
 ## 0.50.0 (2026-12-07)
 
 - WoW: Forever: a FARM tab in the GoldCap window, under HERO. /gc farm opens it: the session you
