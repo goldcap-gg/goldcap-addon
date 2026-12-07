@@ -120,6 +120,104 @@ describe("ListStrings", function()
     end)
   end)
 
+  -- WoW: Forever writes a random suffix ("Soldier's Shield of the Bear") as one bonus id, and TSM
+  -- 4.15 keeps such a green in a group as `i:<id>::1:<bonus id>` (its ItemString run on the game's
+  -- own links, 07.12). With keepVersions -- the BUY tab's choice on WoW: Forever only -- the line
+  -- buys that suffix and no other; without it the token is the base item, as it always was.
+  describe("a TSM string with versions kept", function()
+    before_each(function()
+      local GC = helper.loadModule("Core/ListStrings.lua")
+      helper.loadModule("Core/AppRuns.lua", GC)
+      LS = GC.ListStrings
+    end)
+
+    local KEEP = { keepVersions = true }
+    local cases = {
+      -- token, the item with versions kept, the item without
+      { "i:10164::1:12753", { itemID = 10164, qty = 1, ver = "12753" }, { itemID = 10164, qty = 1 } },
+      { "10164::1:12753", { itemID = 10164, qty = 1, ver = "12753" }, { itemID = 10164, qty = 1 } },
+      { "i:10164:0:1:12753", { itemID = 10164, qty = 1, ver = "12753" }, { itemID = 10164, qty = 1 } },
+      -- Two ids are one version, in BonusKey's order; modifiers after the ids are not read.
+      { "i:2140::2:12729:6654", { itemID = 2140, qty = 1, ver = "6654.12729" }, { itemID = 2140, qty = 1 } },
+      { "i:190395::2:1798:1810:1:9:70", { itemID = 190395, qty = 1, ver = "1798.1810" }, { itemID = 190395, qty = 1 } },
+      -- No version in it: the item itself, any version.
+      { "i:10164", { itemID = 10164, qty = 1 }, { itemID = 10164, qty = 1 } },
+      { "10164", { itemID = 10164, qty = 1 }, { itemID = 10164, qty = 1 } },
+      { "i:10164::i25", { itemID = 10164, qty = 1, minIlvl = 25 }, { itemID = 10164, qty = 1, minIlvl = 25 } },
+      { "i:10164::+5", { itemID = 10164, qty = 1 }, { itemID = 10164, qty = 1 } },
+      { "i:10164:12:1:12753", { itemID = 10164, qty = 1 }, { itemID = 10164, qty = 1 } },   -- an old random enchant
+      { "i:10164::2:12753", { itemID = 10164, qty = 1 }, { itemID = 10164, qty = 1 } },     -- one id short
+      { "i:10164::0", { itemID = 10164, qty = 1 }, { itemID = 10164, qty = 1 } },
+      { "i:10164::1:-5", { itemID = 10164, qty = 1 }, { itemID = 10164, qty = 1 } },
+      { "i:10164:", { itemID = 10164, qty = 1 }, { itemID = 10164, qty = 1 } },
+    }
+    for _, case in ipairs(cases) do
+      it(("reads %s as %s with versions kept, as the base item without"):format(case[1], tostring(case[2].ver)), function()
+        assert.same({ case[2] }, LS.Parse(case[1], KEEP).lists[1].items)
+        assert.same({ case[3] }, LS.Parse(case[1]).lists[1].items)
+        assert.same({ case[3] }, LS.Parse(case[1], { keepVersions = false }).lists[1].items)
+      end)
+    end
+
+    it("reads one token's version only when asked", function()
+      assert.same({ id = 10164, bonus = "12753" }, LS.Token("i:10164::1:12753", KEEP))
+      assert.same({ id = 10164 }, LS.Token("i:10164::1:12753"))
+      assert.same({ id = 10164 }, LS.Token("i:10164", KEEP))
+    end)
+
+    it("makes one line of an item's versions, and the item itself anywhere in the group takes any", function()
+      local parsed = LS.Parse("group:Greens,i:10164::1:12753,i:10164::1:12722,i:2140::1:12728", KEEP)
+      assert.same({ { itemID = 10164, qty = 1, ver = "12722,12753" }, { itemID = 2140, qty = 1, ver = "12728" } },
+        parsed.lists[1].items)
+      assert.same({ { itemID = 10164, qty = 1 } }, LS.Parse("i:10164::1:12753,i:10164", KEEP).lists[1].items)
+      assert.same({ { itemID = 10164, qty = 1 } }, LS.Parse("i:10164,i:10164::1:12753", KEEP).lists[1].items)
+      -- A level is the item at any version; the suffix at no level takes any level, as before.
+      assert.same({ { itemID = 10164, qty = 1 } }, LS.Parse("i:10164::1:12753,i:10164::i25", KEEP).lists[1].items)
+      -- The same suffix twice is once.
+      assert.same({ { itemID = 10164, qty = 1, ver = "12753" } },
+        LS.Parse("i:10164::1:12753,i:10164::1:12753", KEEP).lists[1].items)
+    end)
+
+    it("carries an item's versions into its line", function()
+      local parsed = LS.Parse("i:10164::1:12753,i:10164::1:12722,i:2589", KEEP)
+      assert.same({ { i = 10164, q = 1, ver = "12722,12753" }, { i = 2589, q = 1 } }, (LS.Resolve(parsed.lists[1].items)))
+    end)
+
+    -- One list per subgroup gives an item to the last group that names it. By the item alone, the
+    -- Bear in the first group would have been dropped for the Monkey in the second, without a word.
+    it("gives each version to the last group that names it, one list per subgroup", function()
+      local text = "group:Greens`Shields,i:10164::1:12753,i:2589,group:Greens`Swords,i:10164::1:12722,i:2140::1:12728"
+      local parsed = LS.Parse(text, KEEP)
+      assert.same({
+        { name = "Greens: Shields", items = { { itemID = 10164, qty = 1, ver = "12753" }, { itemID = 2589, qty = 1 } } },
+        { name = "Greens: Swords", items = { { itemID = 10164, qty = 1, ver = "12722" }, { itemID = 2140, qty = 1, ver = "12728" } } },
+      }, parsed.subgroups)
+      -- The one list holds every version of the item.
+      assert.same({ itemID = 10164, qty = 1, ver = "12722,12753" }, parsed.lists[1].items[1])
+      -- Without versions the item is the last group's alone, as before.
+      assert.same({
+        { name = "Greens: Shields", items = { { itemID = 2589, qty = 1 } } },
+        { name = "Greens: Swords", items = { { itemID = 10164, qty = 1 }, { itemID = 2140, qty = 1 } } },
+      }, LS.Parse(text).subgroups)
+      -- A version named again later is that later group's; the item itself is its own group's.
+      parsed = LS.Parse("group:R`A,i:10164::1:12753,i:10164,group:R`B,i:10164::1:12753", KEEP)
+      assert.same({ { name = "R: A", items = { { itemID = 10164, qty = 1 } } },
+        { name = "R: B", items = { { itemID = 10164, qty = 1, ver = "12753" } } } }, parsed.subgroups)
+      -- Two versions of one item in two groups are two lists, where by the item they were one.
+      assert.is_nil(LS.Parse("group:R`A,i:10164::1:12753,group:R`B,i:10164::1:12722").subgroups)
+      assert.equal(2, #LS.Parse("group:R`A,i:10164::1:12753,group:R`B,i:10164::1:12722", KEEP).subgroups)
+    end)
+
+    it("never keeps more versions than a line holds, and never reads too many as any", function()
+      local tokens = {}
+      for n = 1, 30 do tokens[n] = "i:2140::1:" .. (12700 + n) end
+      local ver = LS.Parse(table.concat(tokens, ","), KEEP).lists[1].items[1].ver
+      assert.is_string(ver)
+      assert.is_true(#ver <= 160)
+      assert.equal("12701", ver:match("^(%d+)"))
+    end)
+  end)
+
   describe("an Auctionator list", function()
     it("reads the name, exact and plain searches, and the quantity in the fourteenth field", function()
       local parsed = LS.Parse('Cooking^"Plant Protein";;;;;;;;;;;#;;210^Tavern Fixings^"Linen Cloth";;;;;;;;;;;;')
