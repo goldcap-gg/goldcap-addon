@@ -24,8 +24,6 @@ local _, GC = ...
 --   session = { start, lastLoot, loots, coin (copper), lootPlayed (seconds, the session's time),
 --     last, played, pz = { [uiMapID] = s }      -- the clock, and the time since the last loot
 --     zones = { [uiMapID] = seconds }, items = { [itemID] = { n = units, q = quality, b = true (bound) } },
---     miss = <slots cleared that no read of the window held> | nil,
---     cards = <loot cards pushed> | nil, cardError = <the first card failure's text> | nil,
 --     ended = <epoch of its last loot> | nil }  -- set when it ends, with each item's v and a
 GC.ForeverFarm = GC.ForeverFarm or {}
 local Farm = GC.ForeverFarm
@@ -166,11 +164,6 @@ function Farm.Receive(s, id, units, quality, bound)
   if type(quality) == "number" then it.q = quality end
   if bound then it.b = true end
   s.items[id] = it
-end
-
--- A slot cleared that no read of the window held (a diagnostic for the in-game check).
-function Farm.Missed(s)
-  if type(s) == "table" then s.miss = (s.miss or 0) + 1 end
 end
 
 -- What one stack received is worth now, for its card: the vendor's total, the auction house's after

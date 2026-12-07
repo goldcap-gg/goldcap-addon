@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.49.0 (unreleased)
+## 0.49.0 (2026-12-07)
 
 - WoW: Forever: GoldCap keeps your farming. From your first loot it counts the coin and the items
   you take, what they fetch at a vendor and on the AH after its cut, the time you spend at it and

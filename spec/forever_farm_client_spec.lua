@@ -63,12 +63,11 @@ describe("FarmClient (WoW: Forever)", function()
     for slot = 1, 5 do GC.FarmClient.OnSlotCleared(slot, 101) end
     GC.FarmClient.OnSlotCleared(2, 101)                 -- the same slot again: nothing more
     GC.FarmClient.OnLootClosed()
-    GC.FarmClient.OnSlotCleared(9, 102)                 -- a slot no read held
+    GC.FarmClient.OnSlotCleared(9, 102)                 -- a slot no read held: nothing
     local s = record().cur
     assert.equal(1, s.loots)
     assert.equal(35, s.coin)
     assert.same({ [7909] = { n = 1, q = 2 }, [2589] = { n = 3, q = 1 } }, s.items)
-    assert.equal(1, s.miss)
     -- The Aquamarine's one unit fetches 3g 80s after the cut: a card; the cloth does not.
     assert.equal(1, #pushed)
     assert.same({ 7909, 10000, 38000, "icon2", 2 }, { pushed[1].id, pushed[1].vendor, pushed[1].ah,
