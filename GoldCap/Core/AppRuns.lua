@@ -73,11 +73,15 @@ end
 -- The versions of an item a line buys (`ver`, HERO plan 13.11): bonus keys
 -- (Core/ForeverGear.lua's BonusKey: "12718", "0", "6654.12729"), comma-separated, sorted, at most
 -- VER_MAX characters. Absent means any version, as every line before it; the HERO tab pins the
--- versions it picked, so "Add" never buys "... of the Owl" for a "... of the Monkey". Junk reads as
--- absent: there is no version in it to keep.
-local VER_MAX = 64
+-- versions it picked, so "Add" never buys "... of the Owl" for a "... of the Monkey"; an import on
+-- WoW: Forever pins the random suffixes a TSM group names. Junk reads as absent: there is no
+-- version in it to keep. A list of versions too long for VER_MAX keeps the ones that fit, in order,
+-- and never reads as any version: a version left out is one not bought, never one bought by
+-- mistake. 160 holds 26 five-digit bonus IDs; the most versions of one item a browse listed is 24
+-- (Carving Knife, probe 08.11).
+local VER_MAX = 160
 local function verKeys(ver)
-  if type(ver) ~= "string" or ver == "" or #ver > VER_MAX then return nil end
+  if type(ver) ~= "string" or ver == "" then return nil end
   local keys, seen = {}, {}
   for key in ver:gmatch("[^,]+") do
     if not key:match("^%d[%d%.]*$") then return nil end
@@ -88,6 +92,15 @@ local function verKeys(ver)
   end
   if #keys == 0 then return nil end
   table.sort(keys)
+  local length = #keys[1]
+  if length > VER_MAX then return nil end
+  for i = 2, #keys do
+    length = length + 1 + #keys[i]
+    if length > VER_MAX then
+      for j = #keys, i, -1 do keys[j] = nil end
+      break
+    end
+  end
   return keys
 end
 
@@ -115,6 +128,12 @@ local function joinVer(a, b)
   table.sort(keys)
   return table.concat(keys, ",")
 end
+
+--- The versions two lines of one item buy together (`ver`, see verKeys): nil, any version, when
+--- either is nil or junk; else their union, at most VER_MAX characters. Every `ver` a list is given
+--- is built here: Core/ListStrings.lua and Core/TsmMigrate.lua join the suffixes a TSM group names
+--- with it, and UI/BuyAddBox.lua the links shift-clicked into the item box.
+GC.AppRuns.JoinVer = joinVer
 
 local function copyLine(raw)
   if type(raw) ~= "table" then return nil end

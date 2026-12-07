@@ -723,13 +723,30 @@ describe("AppRuns", function()
       assert.is_nil(run.lines[1].ver)
       -- What is not a version is none; a union too long keeps the first line's and what fits.
       local long = {}
-      for n = 1, 9 do long[n] = tostring(12700 + n) end             -- 53 characters: room for one more
+      for n = 1, 25 do long[n] = tostring(12700 + n) end            -- 149 characters: room for one more
       local other = GC.AppRuns.NewList(nil, { { i = 1, q = 1, ver = "12718;drop" }, { i = 2, q = 1, ver = 7 },
         { i = 3, q = 1, ver = table.concat(long, ",") }, { i = 3, q = 1, ver = "12800,12801" } })
       assert.is_nil(other.lines[1].ver)
       assert.is_nil(other.lines[2].ver)
       assert.equal(table.concat(long, ",") .. ",12800", other.lines[3].ver)
-      assert.is_true(#other.lines[3].ver <= 64)
+      assert.is_true(#other.lines[3].ver <= 160)
+    end)
+
+    -- An import on WoW: Forever pins every suffix a TSM group names (Core/ListStrings.lua). A list
+    -- of versions too long for a line once read as no list at all, which is any version: a line
+    -- pinned to thirty suffixes bought every suffix. Too long keeps what fits, never any.
+    it("keeps the versions that fit when a line names too many, and never reads them as any version", function()
+      local many = {}
+      for n = 1, 30 do many[n] = tostring(12700 + n) end            -- 179 characters
+      local run = GC.AppRuns.NewList(nil, { { i = 1, q = 1, ver = table.concat(many, ",") } })
+      local kept = {}
+      for n = 1, 26 do kept[n] = many[n] end                         -- 155 characters
+      assert.equal(table.concat(kept, ","), run.lines[1].ver)
+      -- The join every importer builds `ver` through says the same, and keeps any over a pin.
+      assert.equal(table.concat(kept, ","), GC.AppRuns.JoinVer(table.concat(many, ","), "12701"))
+      assert.equal("12701,12753", GC.AppRuns.JoinVer("12753", "12701"))
+      assert.is_nil(GC.AppRuns.JoinVer("12753", nil))
+      assert.is_nil(GC.AppRuns.JoinVer(nil, "12753"))
     end)
 
     it("adds nothing to a goldcap.gg list", function()
