@@ -69,10 +69,12 @@ function Sold.Farm.Hover(owner, t)
   pair(GC.L["Items at a vendor"], coin(t.vendor))
   pair(GC.L["Items on the AH after its cut"], coin(t.ah))
   if t.perHour then pair(GC.L["Gold an hour"], coin(t.perHour)) end
-  GameTooltip:AddLine(GC.Util.WrapText(tip(Farm.BasisLine(t.basis))), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)
+  -- Broken into lines here, and not again by the client: its wrap flag broke each of ours a second
+  -- time at the tooltip's narrower width, leaving "at the better of" alone on a line.
+  GameTooltip:AddLine(GC.Util.WrapText(tip(Farm.BasisLine(t.basis))), B.tipBody[1], B.tipBody[2], B.tipBody[3], false)
   if t.unpriced > 0 then
     GameTooltip:AddLine(GC.Util.WrapText(tip(GC.L["%d items have no AH price yet: scan the auction house."]:format(
-      t.unpriced))), B.tipHint[1], B.tipHint[2], B.tipHint[3], true)
+      t.unpriced))), B.tipHint[1], B.tipHint[2], B.tipHint[3], false)
   end
   local zones = 0
   for _, z in ipairs(t.zones) do

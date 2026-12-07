@@ -126,7 +126,11 @@ describe("SoldFrame", function()
     function tooltip:IsShown() return self.shown end
     function tooltip:SetItemByID(id) self.itemID = id end
     function tooltip:SetText(text) self.title = text end
-    function tooltip:AddLine(text) self.lines[#self.lines + 1] = text end
+    function tooltip:AddLine(text, _, _, _, wrap)
+      self.lines[#self.lines + 1] = text
+      self.wraps = self.wraps or {}
+      self.wraps[#self.lines] = wrap
+    end
     function tooltip:AddDoubleLine(left, right) self.lines[#self.lines + 1] = left .. " | " .. right end
     function tooltip:Show() self.shown = true end
     function tooltip:Hide() self.shown = false end
@@ -441,6 +445,11 @@ describe("SoldFrame", function()
         card.frame.scripts.OnEnter(card.frame)
         assert.equal("FARMING NOW", tooltip.title)
         assert.equal("Time farmed | 30m", tooltip.lines[1])
+        local basis
+        for i, ln in ipairs(tooltip.lines) do if ln:find("Gold an hour counts", 1, true) then basis = i end end
+        assert.is_truthy(basis)
+        assert.truthy(tooltip.lines[basis]:find("\n", 1, true))   -- broken into lines by GoldCap
+        assert.is_not_true(tooltip.wraps[basis])                -- and not a second time by the client
       end)
 
       it("asks for the riding cost before one is set", function()
