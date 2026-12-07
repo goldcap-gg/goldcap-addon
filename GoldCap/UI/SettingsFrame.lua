@@ -264,7 +264,7 @@ end
 -- Binds a pill toggle to a boolean GC.db.settings.sniper[key]. display() and the OnClick
 -- handler both re-run box:Paint() so the knob/track repaint whether the value changed from
 -- inside this screen (a click) or from outside it (OnShow's refresh loop below).
-local function bindCheckbox(box, key, onWhenUnset)
+local function bindCheckbox(box, key, onWhenUnset, onChange)
   local cb = box.checkButton
 
   local function display()
@@ -279,6 +279,7 @@ local function bindCheckbox(box, key, onWhenUnset)
     local c = cfg()
     if c then c[key] = self:GetChecked() and true or false end
     box:Paint()
+    if onChange and c then onChange(c[key]) end
   end)
 
   display()
@@ -774,11 +775,12 @@ local function build(sniperFrame)
     columns.left[#columns.left + 1] = tooltipCard
   end
 
-  -- LOOT (WoW: Forever): the card for valuable loot (UI/LootCard_Camelot.lua), from what worth, and
-  -- what gold an hour counts the farm session's items at (Core/ForeverFarm.lua). Under TOOLTIPS.
+  -- LOOT (WoW: Forever): the card for valuable loot (UI/LootCard_Camelot.lua), from what worth, what
+  -- gold an hour counts the farm session's items at (Core/ForeverFarm.lua), and the farm window over
+  -- the game (UI/FarmMini_Camelot.lua). Under TOOLTIPS.
   local lootCard
   if isForeverClient() and GC.ForeverFarm then
-    lootCard = card(content, GC.L["LOOT"], 3)
+    lootCard = card(content, GC.L["LOOT"], GC.FarmMini and 4 or 3)
     lootCard:SetPoint("TOPLEFT", tooltipCard, "BOTTOMLEFT", 0, -12)
     lootCard:SetPoint("RIGHT", content, "CENTER", -7, 0)
     columns.left[#columns.left + 1] = lootCard
@@ -1158,7 +1160,7 @@ local function build(sniperFrame)
       GC.L["Cancel only when someone undercuts you by more than this percent. At 0 any undercut counts. Lots far below their value are always queued."])
   end
 
-  local function toggleRow(cardFrame, i, labelText, key, sentence, onWhenUnset)
+  local function toggleRow(cardFrame, i, labelText, key, sentence, onWhenUnset, onChange)
     local box = makeToggle(cardFrame)
     box:SetPoint("TOPRIGHT", -Theme.pad.m, cardFrame.rowY(i))
 
@@ -1168,7 +1170,7 @@ local function build(sniperFrame)
     label:SetText(labelText)
     addRow(cardFrame, label, box, box:GetWidth())
 
-    refreshers[#refreshers + 1] = bindCheckbox(box, key, onWhenUnset)
+    refreshers[#refreshers + 1] = bindCheckbox(box, key, onWhenUnset, onChange)
     attachExplanation({ label, box }, labelText, sentence, boolDefaultLine(key, onWhenUnset))
   end
 
@@ -1232,6 +1234,12 @@ local function build(sniperFrame)
     attachExplanation(widgets, basisText,
       GC.L["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."],
       GC.L["Default: %s"]:format(GC.L["BEST"]))
+    -- Off until turned on; the window shows or goes as the box is clicked.
+    if GC.FarmMini then
+      toggleRow(lootCard, 4, GC.L["Farm window"], "farmMini",
+        GC.L["A small window over the game with gold an hour while you farm. Drag it anywhere; + on it shows more. /gc farm mini turns it on or off too."],
+        false, function(on) GC.FarmMini.SetOn(on) end)
+    end
   end
 
   -- The board no longer has a HOT tier -- it rings on SAFE -- so the toggle follows.

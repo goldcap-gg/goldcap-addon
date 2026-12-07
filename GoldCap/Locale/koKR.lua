@@ -2363,8 +2363,38 @@ GC.Locales.koKR = {
     "경매장",
   ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
     "각 아이템을 상인과 수수료 뺀 경매장 중 더 나은 가격, 상인 가격, 또는 수수료 뺀 경매장 가격으로 계산합니다. 동전은 항상 포함됩니다.",
-  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
-    "내 파밍: 시간당 골드, 동전과 전리품, reset으로 새로 시작",
+  ["your farming: the FARM tab, mini for the window over the game, reset to start anew"] =
+    "내 파밍: FARM 탭, mini로 게임 위 창, reset으로 새로 시작",
+  ["Farm window"] =
+    "파밍 창",
+  ["A small window over the game with gold an hour while you farm. Drag it anywhere; + on it shows more. /gc farm mini turns it on or off too."] =
+    "파밍하는 동안 게임 위에 시간당 골드를 보여 주는 작은 창입니다. 원하는 곳으로 끌어 옮기고, 창의 +를 누르면 더 보입니다. /gc farm mini로도 켜고 끌 수 있습니다.",
+  ["Farm window hidden. /gc farm mini or the minimap button brings it back."] =
+    "파밍 창을 숨겼습니다. /gc farm mini 또는 미니맵 버튼으로 다시 열 수 있습니다.",
+  ["%s earned"] =
+    "%s 벌었음",
+  ["Paused"] =
+    "일시 정지",
+  ["Bags"] =
+    "가방",
+  ["%d free"] =
+    "%d칸 비어 있음",
+  ["Bags full"] =
+    "가방 가득 참",
+  ["Open FARM"] =
+    "FARM 열기",
+  ["Show more"] =
+    "더 보기",
+  ["Show less"] =
+    "간단히 보기",
+  ["Hide"] =
+    "숨기기",
+  ["About your usual %s"] =
+    "평소와 비슷 (%s)",
+  ["%d%% over your usual %s"] =
+    "평소보다 %d%% 많음 (%s)",
+  ["%d%% under your usual %s"] =
+    "평소보다 %d%% 적음 (%s)",
   -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
   ["Move from TSM"] =
     "TSM에서 옮기기",

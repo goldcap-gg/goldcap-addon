@@ -2509,8 +2509,38 @@ GC.Locales.ukUA = {
     "АУКЦІОН",
   ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
     "Кожен предмет за кращою ціною з торговця та аукціону після комісії, за ціною торговця або за ціною аукціону після комісії. Монети рахуються завжди.",
-  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
-    "ваш фарм: золото за годину, монети й здобич, або reset, щоб почати знову",
+  ["your farming: the FARM tab, mini for the window over the game, reset to start anew"] =
+    "ваш фарм: вкладка FARM, mini для вікна поверх гри, reset, щоб почати знову",
+  ["Farm window"] =
+    "Вікно фарму",
+  ["A small window over the game with gold an hour while you farm. Drag it anywhere; + on it shows more. /gc farm mini turns it on or off too."] =
+    "Маленьке вікно поверх гри із золотом за годину, поки ви фармите. Перетягніть його куди зручно; + на ньому показує більше. Увімкнути чи вимкнути його можна й командою /gc farm mini.",
+  ["Farm window hidden. /gc farm mini or the minimap button brings it back."] =
+    "Вікно фарму сховано. Повернути його: /gc farm mini або кнопка біля мінімапи.",
+  ["%s earned"] =
+    "зароблено %s",
+  ["Paused"] =
+    "Пауза",
+  ["Bags"] =
+    "Сумки",
+  ["%d free"] =
+    "вільно: %d",
+  ["Bags full"] =
+    "Сумки повні",
+  ["Open FARM"] =
+    "Відкрити FARM",
+  ["Show more"] =
+    "Показати більше",
+  ["Show less"] =
+    "Показати менше",
+  ["Hide"] =
+    "Сховати",
+  ["About your usual %s"] =
+    "Як зазвичай (%s)",
+  ["%d%% over your usual %s"] =
+    "на %d%% більше, ніж зазвичай (%s)",
+  ["%d%% under your usual %s"] =
+    "на %d%% менше, ніж зазвичай (%s)",
   -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
   ["Move from TSM"] =
     "Перенести з TSM",

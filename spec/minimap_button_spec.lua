@@ -201,6 +201,20 @@ describe("GoldCap minimap button", function()
     assert.is_false(b.pill:IsShown())
   end)
 
+  it("offers the farm window where it is loaded (WoW: Forever), and toggles it", function()
+    GC.DisenchantFrame = nil
+    local farm = 0
+    GC.FarmMini = { Toggle = function() farm = farm + 1 end }
+    login()
+    local b = button()
+    W.state(b).scripts.OnClick(b, "RightButton")
+    assert.same({ "title:GoldCap", "button:Deals board", "button:Farm window", "divider:nil", "button:Hide this button" },
+      entries())
+    menu.entries[3].fn()
+    assert.equal(1, farm)
+    GC.FarmMini = nil
+  end)
+
   it("hides on Hide this button, says how to bring it back, and /gc minimap shows or hides it", function()
     login()
     click()

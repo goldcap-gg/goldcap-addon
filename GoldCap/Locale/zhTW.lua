@@ -2323,8 +2323,38 @@ GC.Locales.zhTW = {
     "拍賣場",
   ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
     "每件物品按商人和扣除手續費後的拍賣場中較高的價格、按商人價格，或按扣除手續費後的拍賣場價格計算。金錢始終計入。",
-  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
-    "你的刷金：每小時金幣、金錢和拾取，或用 reset 重新開始",
+  ["your farming: the FARM tab, mini for the window over the game, reset to start anew"] =
+    "你的刷金：FARM 分頁，mini 開啟遊戲內小視窗，reset 重新開始",
+  ["Farm window"] =
+    "刷金視窗",
+  ["A small window over the game with gold an hour while you farm. Drag it anywhere; + on it shows more. /gc farm mini turns it on or off too."] =
+    "刷金時顯示每小時金幣的遊戲內小視窗。可拖到任意位置；點視窗上的 + 顯示更多。也可用 /gc farm mini 開關。",
+  ["Farm window hidden. /gc farm mini or the minimap button brings it back."] =
+    "刷金視窗已隱藏。用 /gc farm mini 或小地圖按鈕可以重新開啟。",
+  ["%s earned"] =
+    "已賺 %s",
+  ["Paused"] =
+    "已暫停",
+  ["Bags"] =
+    "背包",
+  ["%d free"] =
+    "空 %d 格",
+  ["Bags full"] =
+    "背包已滿",
+  ["Open FARM"] =
+    "打開 FARM",
+  ["Show more"] =
+    "顯示更多",
+  ["Show less"] =
+    "顯示更少",
+  ["Hide"] =
+    "隱藏",
+  ["About your usual %s"] =
+    "與平時相當（%s）",
+  ["%d%% over your usual %s"] =
+    "比平時多 %d%%（%s）",
+  ["%d%% under your usual %s"] =
+    "比平時少 %d%%（%s）",
   -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
   ["Move from TSM"] =
     "從 TSM 遷移",

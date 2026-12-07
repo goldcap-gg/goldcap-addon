@@ -175,6 +175,8 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     -- after HERO's, so the rail reads HERO then FARM.
     ["Core/FarmView.lua"] = "Core/ForeverFarm.lua",
     ["UI/FarmFrame.lua"] = "UI/HeroFrame.lua",
+    -- The farm window over the game: after the FARM tab it opens, its Open FARM button.
+    ["UI/FarmMini_Camelot.lua"] = "UI/FarmFrame.lua",
     -- HERO's engine: the scan's index of gear, then the engine that weighs it, after the rules.
     ["Core/HeroIndex.lua"] = "Core/ForeverUpgrades.lua",
     ["Core/HeroEngine.lua"] = "Core/HeroIndex.lua",

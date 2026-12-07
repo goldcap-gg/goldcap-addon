@@ -2426,8 +2426,38 @@ GC.Locales.enUS = {
     "AH",
   ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
     "Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts.",
-  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
-    "your farming: gold an hour, coin and loot, or reset to start anew",
+  ["your farming: the FARM tab, mini for the window over the game, reset to start anew"] =
+    "your farming: the FARM tab, mini for the window over the game, reset to start anew",
+  ["Farm window"] =
+    "Farm window",
+  ["A small window over the game with gold an hour while you farm. Drag it anywhere; + on it shows more. /gc farm mini turns it on or off too."] =
+    "A small window over the game with gold an hour while you farm. Drag it anywhere; + on it shows more. /gc farm mini turns it on or off too.",
+  ["Farm window hidden. /gc farm mini or the minimap button brings it back."] =
+    "Farm window hidden. /gc farm mini or the minimap button brings it back.",
+  ["%s earned"] =
+    "%s earned",
+  ["Paused"] =
+    "Paused",
+  ["Bags"] =
+    "Bags",
+  ["%d free"] =
+    "%d free",
+  ["Bags full"] =
+    "Bags full",
+  ["Open FARM"] =
+    "Open FARM",
+  ["Show more"] =
+    "Show more",
+  ["Show less"] =
+    "Show less",
+  ["Hide"] =
+    "Hide",
+  ["About your usual %s"] =
+    "About your usual %s",
+  ["%d%% over your usual %s"] =
+    "%d%% over your usual %s",
+  ["%d%% under your usual %s"] =
+    "%d%% under your usual %s",
   -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
   ["Move from TSM"] =
     "Move from TSM",

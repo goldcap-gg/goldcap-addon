@@ -2,6 +2,12 @@
 
 ## 0.51.0 (unreleased)
 
+- WoW: Forever: a farm window over the game, for farming with the GoldCap window closed. Small, it
+  shows your gold an hour, the session's clock and what you earned, and warns when your bags are
+  nearly full; + shows more: your best loot, coin and items, free bag slots, how this session
+  compares with your usual one, New session and Open FARM. Drag it where you want it. Turn it on
+  with Farm window in Settings > LOOT, on the FARM tab or in the minimap button's menu, or with
+  /gc farm mini.
 - SELL: MY LOTS shows your profit. A lot that sold out leads with what it made you, what it brought
   after the AH's 5% cut less what you paid for it, in green, or a loss in red, and its line says
   what it sold for. The banner over your lots adds up the profit waiting in your mailbox, and says
