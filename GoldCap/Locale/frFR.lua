@@ -205,8 +205,6 @@ GC.Locales.frFR = {
     "Objets de vos sacs qui valent plus à l'hôtel des ventes que chez un marchand : %d (%s de plus).",
   ["Items still loading: %d. Open this again in a moment."] =
     "Objets encore en chargement : %d. Rouvre ceci dans un instant.",
-  ["Reading the auction house's items: %d left."] =
-    "Lecture des objets de l'hôtel des ventes : encore %d.",
   ["Loot counting is off. Type /gc loot clear to remove what was recorded."] =
     "Le comptage du butin est désactivé. Tapez /gc loot clear pour supprimer ce qui a été enregistré.",
   ["Loot counting is on."] = "Le comptage du butin est activé.",
@@ -1116,6 +1114,7 @@ GC.Locales.frFR = {
     "bien sous le marché, vitesse de revente inconnue. Clique sur Acheter pour acheter",
   ["No deals in your last scan."] =
     "Aucune affaire dans votre dernier scan.",
+  ["Full scan of the auction house…"] = "Scan complet de l'hôtel des ventes…",
   ["Deals appear as soon as the scan finds them."] =
     "Les bonnes affaires s'affichent dès que le scan les trouve.",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =
@@ -2010,17 +2009,9 @@ GC.Locales.frFR = {
   ["Scan %s ago"] = "Scan d'il y a %s",
   ["Scan again to read each version's own stats."] = "Relance un scan pour lire les caractéristiques propres à chaque version.",
   ["Mount at 40"] = "Monture au niveau 40",
-  ["Best for my gold (%d)"] = "Le mieux pour mon or (%d)",
-  ["Best for my gold"] = "Le mieux pour mon or",
   ["GoldCap's pick: part of the strongest mix your gold pays for"] =
     "Choix de GoldCap : fait partie de la meilleure combinaison que ton or peut payer",
   ["How HERO works"] = "Comment fonctionne HERO",
-  ["A gold frame: the auction house has something better for that slot. Click the slot to see its choices."] =
-    "Un cadre doré : l'hôtel des ventes a mieux pour cet emplacement. Clique sur l'emplacement pour voir les choix.",
-  ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
-    "+ met une pièce sur ta liste Améliorations, sa coche l'en retire. L'étoile est le choix de GoldCap.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
-    "« Le mieux pour mon or » met sur la liste la meilleure combinaison que ton or peut payer, et le pourcentage à côté fixe quelle part de ton or elle peut dépenser. La barre montre ce que coûte la liste et l'or qui reste.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "Ouvre BUY et achète la liste là-bas, à l'hôtel des ventes. « Pondérations » règle ce qui compte pour ta classe.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2028,7 +2019,6 @@ GC.Locales.frFR = {
   ["Open BUY"] = "Ouvrir BUY",
   ["Nothing on the auction house fits the gold you carry yet."] =
     "Rien à l'hôtel des ventes n'est encore à la portée de l'or que tu as.",
-  ["Left after"] = "Reste après",
   ["What counts for a %s"] = "%s : ce qui compte",
   ["The list changes as you type"] = "La liste change pendant que tu tapes",
   ["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."] =
@@ -2053,17 +2043,6 @@ GC.Locales.frFR = {
   ["Upgrades"] = "Améliorations",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
   ["Stat weights"] = "Pondérations",
-  ["Click a slot to see what you can buy for it."] =
-    "Clique sur un emplacement pour voir les achats possibles.",
-  ["Still reading what you wear here. This fills in by itself."] =
-    "Ce que tu portes ici est encore en lecture. Cela se remplira tout seul.",
-  ["You wear %s"] = "Tu portes %s",
-  ["Nothing worn here"] = "Rien d'équipé ici",
-  ["In your list: %d"] = "Dans ta liste : %d",
-  ["Still reading what you wear: the picks may change"] =
-    "Ce que tu portes est encore en lecture : la sélection peut changer",
-  ["List cost"] = "Total de la liste",
-  ["Short by %s"] = "Il te manque %s",
   ["TOOLTIPS"] = "INFOBULLE",
   ["Disenchant value"] = "Valeur au désenchantement",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Sous l'équipement, dans l'infobulle de l'objet : ce que vaut en moyenne un désenchantement aux prix de ton scan.",
@@ -2346,13 +2325,8 @@ GC.Locales.frFR = {
     "Clic : les lignes les plus récentes d'abord, selon le moment où chacune est arrivée sur le tableau. Un autre clic : l'ordre habituel.",
   ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
     "NOUVEAU marque une ligne arrivée sur le tableau après ses premières lignes de cette visite à l'hôtel des ventes, jusqu'à ce qu'elle soit restée une minute sur votre écran.",
-  ["%d%% of my gold"] = "%d%% de mon or",
-  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
-    "Quelle part de l'or que tu as « Le mieux pour mon or » peut dépenser. L'étoile marque le choix de GoldCap pour cette part.",
   ["Nothing on the auction house fits %d%% of your gold yet."] =
     "Rien à l'hôtel des ventes n'est encore à la portée de %d%% de ton or.",
-  ["Best for %d%% of my gold"] = "Le mieux pour %d%% de mon or",
-  ["Best for %d%% of my gold (%d)"] = "Le mieux pour %d%% de mon or (%d)",
   -- HERO weighed by Forever Leveling BiS.
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Forever Leveling BiS fixe les pondérations pour ta spécialisation, %s, et ton niveau. Change la spécialisation ou ses pondérations là-bas : /bis",
@@ -2396,4 +2370,234 @@ GC.Locales.frFR = {
   ["this one is the cheapest"] = "celui-ci est le moins cher",
   ["%s listed across all versions"] = "%s toutes versions confondues",
   ["requires %d"] = "niveau %d requis",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "L'or par heure compte les pièces et les objets au prix du marchand.",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "L'or par heure compte les pièces et les objets à l'HV après sa commission.",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "L'or par heure compte les pièces et chaque objet au meilleur prix entre marchand et HV.",
+  ["Farming now: %s, %s an hour."] =
+    "Farm en cours : %s, %s par heure.",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "Farm en cours : %s. L'or par heure s'affiche après 5 minutes de farm.",
+  ["Last farm: %s, %s an hour."] =
+    "Dernier farm : %s, %s par heure.",
+  ["Last farm: %s, too short for gold an hour."] =
+    "Dernier farm : %s, trop court pour l'or par heure.",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "Pièces %s. Objets : %s chez le marchand, %s à l'HV après sa commission.",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "%d objets n'ont pas encore de prix à l'HV : scanne l'hôtel des ventes.",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "Meilleur butin : %s.",
+  ["Where: %s."] =
+    "Où : %s.",
+  ["Type /gc farm reset to start a new session."] =
+    "Tape /gc farm reset pour commencer une nouvelle session.",
+  ["The next loot starts a new farm session."] =
+    "Le prochain butin commence une nouvelle session de farm.",
+  ["No farm session yet: your next loot starts one."] =
+    "Pas encore de session de farm : ton prochain butin en commence une.",
+  ["LOOT"] =
+    "BUTIN",
+  ["On the AH after its cut"] =
+    "À l'HV après sa commission",
+  ["FARMING NOW"] =
+    "FARM EN COURS",
+  ["LAST FARM"] =
+    "DERNIER FARM",
+  ["%s an hour"] =
+    "%s par heure",
+  ["%s in %s"] =
+    "%s en %s",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "%s pour l'instant : l'or par heure après 5 minutes",
+  ["Time farmed"] =
+    "Temps de farm",
+  ["Coin"] =
+    "Pièces",
+  ["Items at a vendor"] =
+    "Objets chez le marchand",
+  ["Items on the AH after its cut"] =
+    "Objets à l'HV après sa commission",
+  ["Gold an hour"] =
+    "Or par heure",
+  ["Card for valuable loot"] =
+    "Carte pour un butin de valeur",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "Une petite carte quand tu ramasses un objet qui vaut au moins le montant ci-dessous après la commission de l'HV, ou de qualité rare ou mieux. Elle joue ton son d'affaire. Clique dessus pour la fermer.",
+  ["Card for one item worth"] =
+    "Carte dès qu'un objet vaut",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "Le minimum qu'une unité doit rapporter, chez le marchand ou à l'HV après sa commission, pour une carte. Tape-le comme 50s ou 1g.",
+  ["Gold an hour counts items at"] =
+    "L'or par heure compte les objets",
+  ["BEST"] =
+    "MEILLEUR",
+  ["AH"] =
+    "HV",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "Chaque objet au meilleur prix entre marchand et HV après sa commission, au prix du marchand, ou à l'HV après sa commission. Les pièces comptent toujours.",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "ton farm : or par heure, pièces et butin, ou reset pour recommencer",
+  -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
+  ["Move from TSM"] =
+    "Reprendre depuis TSM",
+  ["TSM profile: %s"] =
+    "Profil TSM : %s",
+  ["Change profile"] =
+    "Autre profil",
+  ["Groups"] =
+    "Groupes",
+  ["Items"] =
+    "Objets",
+  ["Operations"] =
+    "Opérations",
+  ["Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one."] =
+    "Chaque groupe devient une liste BUY. Chaque objet arrive avec sa quantité de réapprovisionnement d'Achats et son prix maximum d'Achats ou de Sniper, le plus que GoldCap paiera pour un exemplaire.",
+  ["Lists from your last move: %d. They are updated, not made again."] =
+    "Listes de votre dernière reprise : %d. Elles sont mises à jour, pas recréées.",
+  ["Can't be moved: %d"] =
+    "Impossible à reprendre : %d",
+  ["Battle pets: %d"] =
+    "Mascottes de combat : %d",
+  ["Items GoldCap cannot read: %d"] =
+    "Objets que GoldCap ne sait pas lire : %d",
+  ["Crafting operations: %d"] =
+    "Opérations d'Artisanat : %d",
+  ["Mailing operations: %d"] =
+    "Opérations d'Envoi : %d",
+  ["Vendoring operations: %d"] =
+    "Opérations de Vente : %d",
+  ["Warehousing operations: %d"] =
+    "Opérations d'Entreposage : %d",
+  ["Other TSM operations: %d"] =
+    "Autres opérations TSM : %d",
+  ["Auctioning operations after the first in a group: %d"] =
+    "Opérations de Mise aux Enchères après la première d'un groupe : %d",
+  ["Auctioning minimum prices that are formulas: %d"] =
+    "Prix minimums de Mise aux Enchères écrits en formule : %d",
+  ["GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload."] =
+    "GoldCap garde aussi une copie de vos groupes et de leurs réglages de Mise aux Enchères pour goldcap.gg. Elle est enregistrée à votre prochain /reload.",
+  ["Make BUY lists"] =
+    "Créer les listes BUY",
+  ["Asking TSM for prices: %d of %d"] =
+    "Prix demandés à TSM : %d sur %d",
+  ["BUY lists made: %d"] =
+    "Listes BUY créées : %d",
+  ["BUY lists updated: %d"] =
+    "Listes BUY mises à jour : %d",
+  ["Items TSM has no price for: %d. BUY uses its own price limit for them."] =
+    "Objets sans prix TSM : %d. BUY leur applique son propre plafond de prix.",
+  ["TSM is not loaded."] =
+    "TSM n'est pas chargé.",
+  ["TSM has not finished loading. Try again in a moment."] =
+    "TSM n'a pas fini de se charger. Réessayez dans un instant.",
+  ["This TSM profile has no groups with items."] =
+    "Ce profil TSM n'a aucun groupe avec des objets.",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Soins de tes sorts",
+  ["Ranged attack power from Equip lines"] = "Puissance d'attaque à distance des lignes « Equipé : »",
+  ["Attack power in cat and bear forms"] = "Puissance d'attaque en forme de félin et d'ours",
+  ["Chance to crit with melee and ranged attacks"] = "Chances de critique en mêlée et à distance",
+  ["Chance to hit with melee and ranged attacks"] = "Chances de toucher en mêlée et à distance",
+  ["Chance to crit with spells"] = "Chances de critique des sorts",
+  ["Chance to hit with spells"] = "Chances de toucher des sorts",
+  ["Mana every 5 seconds, even while casting"] = "Du mana toutes les 5 secondes, même en incantation",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Moins de coups et de critiques subis, plus d'esquives, de parades et de blocages",
+  ["Chance to dodge an attack"] = "Chances d'esquiver une attaque",
+  ["Chance to parry an attack"] = "Chances de parer une attaque",
+  ["Chance to block with a shield"] = "Chances de bloquer avec un bouclier",
+  ["Damage a shield block stops"] = "Dégâts qu'arrête un blocage au bouclier",
+  ["Damage of spells of this school only"] = "Seulement les dégâts des sorts de cette école",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "corps à corps",
+  ["ranged"] = "distance",
+  ["caster"] = "lanceur de sorts",
+  ["healer"] = "soigneur",
+  ["tank"] = "tank",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Ces valeurs viennent de ton personnage et de sa spécialisation, %s, en tant que %s. Elles changent quand il monte de niveau, s'équipe ou dépense des points de talent. Change un nombre et le tien reste jusqu'à la réinitialisation.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Ces valeurs viennent de ton personnage, en tant que %s. Elles changent quand il monte de niveau, s'équipe ou dépense des points de talent. Change un nombre et le tien reste jusqu'à la réinitialisation.",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] =
+    "L'équipement est évalué pour %s, en tant que %s, selon ton choix.",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] =
+    "L'équipement est évalué pour %s, en tant que %s : aucun point de talent dépensé pour l'instant.",
+  ["Weighing gear for %s, as %s, from your talents."] =
+    "L'équipement est évalué pour %s, en tant que %s, d'après tes talents.",
+  ["Unknown spec %s. Use one of: %s"] = "Spécialisation inconnue : %s. Utilise l'une de celles-ci : %s",
+  ["Unknown role %s. Use one of: %s"] = "Rôle inconnu : %s. Utilise l'un de ceux-ci : %s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "Aucune pondération enregistrée. Enregistre celles-ci avec /gc weights save <nom>",
+  ["Saved weights: %s"] = "Pondérations enregistrées : %s",
+  ["Saved these weights as %s."] = "Pondérations enregistrées sous %s.",
+  ["No saved weights named %s."] = "Aucune pondération enregistrée nommée %s.",
+  ["Using your weights %s."] = "Tes pondérations %s sont utilisées.",
+  ["%d of %d slots"] = "%d sur %d emplacements",
+  ["%d upgrades for %s"] = "%d améliorations pour %s",
+  ["%s left of the budget"] = "%s restants du budget",
+  ["%s over the budget"] = "%s au-dessus du budget",
+  ["%s points"] = "%s points",
+  ["Add %d to BUY list"] = "Ajouter %d à la liste BUY",
+  ["Add to BUY list puts the strongest mix your budget pays for on the list. The percent at the top sets how much of your gold it may spend."] = "Ajouter à la liste BUY met sur la liste le meilleur mélange que ton budget peut payer. Le pourcentage en haut fixe la part de ton or qu'il peut dépenser.",
+  ["Already yours: equip it, it costs nothing."] = "Déjà à toi : équipe-le, il ne coûte rien.",
+  ["Best set for your gold"] = "Meilleur ensemble pour ton or",
+  ["Your set"] = "Ton ensemble",
+  ["Better ones need level %d: %d levels to go."] = "Les meilleures exigent le niveau %d : encore %d niveaux.",
+  ["Better ones need level %d: one level to go."] = "Les meilleures exigent le niveau %d : encore un niveau.",
+  ["Costs more than your budget."] = "Coûte plus que ton budget.",
+  ["DPS"] = "DPS",
+  ["Each slot fills in as its group is weighed, a few milliseconds a frame. Keep playing: nothing freezes, and closing HERO stops it."] = "Chaque emplacement se remplit dès que son groupe est pesé, quelques millisecondes par image. Continue à jouer : rien ne se fige, et fermer HERO l'arrête.",
+  ["Every upgrade here costs more than your budget: the cheapest is %s."] = "Toutes les améliorations ici coûtent plus que ton budget : la moins chère coûte %s.",
+  ["Fits your budget, but the set spends it on stronger buys."] = "Dans ton budget, mais l'ensemble le dépense pour des achats plus forts.",
+  ["GoldCap does not weigh trinket, shirt and tabard effects."] = "GoldCap ne pèse pas les effets des bijoux, chemises et tabards.",
+  ["In the best set for your gold."] = "Dans le meilleur ensemble pour ton or.",
+  ["In your bags:"] = "Dans tes sacs :",
+  ["On your BUY list"] = "Sur ta liste BUY",
+  ["On your BUY list, not a pick now"] = "Sur ta liste BUY, plus un choix maintenant",
+  ["One upgrade for %s"] = "Une amélioration pour %s",
+  ["Over budget"] = "Hors budget",
+  ["Points"] = "Points",
+  ["Score"] = "Score",
+  ["Slot"] = "Emplacement",
+  ["Still weighing this slot."] = "Cet emplacement est encore en cours de pesée.",
+  ["The strip shows what you wear in every slot. A figure under a slot: the auction house has something better for it. Hover a slot to see why it has none."] = "La bande montre ce que tu portes à chaque emplacement. Un chiffre sous un emplacement : l'hôtel des ventes a mieux pour lui. Survole un emplacement pour voir pourquoi il n'a rien.",
+  ["Tick a row to put it on your Upgrades list, untick it to take it off. The star is GoldCap's pick."] = "Coche une ligne pour la mettre sur ta liste Améliorations, décoche-la pour l'en retirer. L'étoile est le choix de GoldCap.",
+  ["Weighing the auction house"] = "Pesée de l'hôtel des ventes",
+  ["You wear a two-hander, so the off hand stays empty."] = "Tu portes une arme à deux mains, la main gauche reste donc vide.",
+  ["You wear → best buy"] = "Tu portes → meilleur achat",
+  ["Your DPS %s → %s (+%d%%)"] = "Ton DPS %s → %s (+%d%%)",
+  ["Your main hand's pick is a two-hander."] = "Le choix pour la main droite est une arme à deux mains.",
+  ["lvl %d"] = "niv. %d",
+  ["up to %s of %s"] = "jusqu'à %s sur %s",
+  ["Equip"] = "Équiper",
+  ["You cannot change gear in combat."] = "Impossible de changer d'équipement en combat.",
+  ["%d points"] = "%d points",
+  ["1 point"] = "1 point",
+  ["Weights from"] = "Poids de",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "Tu portes",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "Remplace %s",
+  ["Empty slot"] = "Emplacement vide",
+  ["Best set"] = "Meilleur ensemble",
+  ["Click the row for other choices"] = "Clique sur la ligne pour d'autres choix",
+  ["Shift: full tooltips"] = "Maj : infobulles complètes",
+  ["%d more"] = "%d de plus",
+  -- HERO: a slot's other choices under its row.
+  ["Done"] = "Terminé",
+  ["Your pick"] = "Ton choix",
+  ["Level %d"] = "Niveau %d",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "Une pièce par emplacement va sur ta liste BUY. Clique sur celle cochée pour retirer %s.",
+  ["All of them on your BUY list"] = "Toutes sur ta liste BUY",
+  ["One of them on your BUY list for %s"] = "Une d'entre elles sur ta liste BUY pour %s",
+  ["%d of them on your BUY list for %s"] = "%d d'entre elles sur ta liste BUY pour %s",
+  ["Your choice for this slot."] = "Ton choix pour cet emplacement.",
+  ["For later: the set buys only what you can wear at your level."] = "Pour plus tard : l'ensemble n'achète que ce que tu peux porter à ton niveau.",
+  ["Another choice for this slot."] = "Un autre choix pour cet emplacement.",
 }

@@ -789,8 +789,9 @@ local function lowerBought(db, code, itemID, by)
   end
 end
 
---- Replaces the lines of a list made in the game with `lines` ({ i, q, v?, vu?, ver? }, one per item):
---- the craft queue's list (UI/CraftQueueView.lua), which follows the queue. Code, name, caps and
+--- Replaces the lines of a list made in the game with `lines` ({ i, q, v?, vu?, ver?, cc?, minIlvl? }, one
+--- per item): the craft queue's list (UI/CraftQueueView.lua), which follows the queue, and a group moved
+--- from TSM again (Services/TsmMove.lua), whose prices and levels move too. Code, name, caps and
 --- place stay. Where a line now asks for fewer, or went, what each character bought for it goes
 --- down by as much: BUY buys a line's need less the larger of what it sees held and what it bought
 --- for the list (Core/BuyRun.lua), and the units the list no longer asks for are ones a craft used,
@@ -808,7 +809,8 @@ function GC.AppRuns.SetLines(code, lines, keepBought)
   for _, line in ipairs(fresh) do
     local was = old[line.i]
     asked[line.i] = line.q
-    if not (was and was.q == line.q and was.v == line.v and was.vu == line.vu and was.ver == line.ver) then
+    if not (was and was.q == line.q and was.v == line.v and was.vu == line.vu and was.ver == line.ver
+        and was.cc == line.cc and was.minIlvl == line.minIlvl) then
       changed = true
     end
   end

@@ -80,6 +80,8 @@ describe("ForeverUpgrades", function()
   before_each(function()
     GC = helper.loadModule("Core/ForeverGear.lua")
     helper.loadModule("Core/ForeverUpgrades.lua", GC)
+    helper.loadModule("Core/HeroIndex.lua", GC)
+    helper.loadModule("Core/HeroEngine.lua", GC)
     U = GC.ForeverUpgrades
     items, statsOf, usableOf, speedOf, worn, requested, speedReads = {}, {}, {}, {}, {}, {}, {}
   end)
@@ -1282,14 +1284,50 @@ describe("ForeverUpgrades", function()
     local diffs = U.Diff({ ITEM_MOD_STRENGTH_SHORT = 4, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 5.5 },
       { ITEM_MOD_STRENGTH_SHORT = 1, ITEM_MOD_STAMINA_SHORT = 1, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 4 })
     assert.same({ ITEM_MOD_STRENGTH_SHORT = 3, ITEM_MOD_STAMINA_SHORT = -1, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 1.5 }, diffs)
-    assert.same({ { text = "+3 Strength", loss = false, token = "STR" }, { text = "-1 Stamina", loss = true, token = "STA" },
-      { text = "+1.5 DPS", loss = false, token = "DPS" } }, U.DiffParts(diffs))   -- no client name: the token
+    assert.same({
+      { text = "+3 Strength", loss = false, token = "STR", key = "ITEM_MOD_STRENGTH_SHORT", value = 3, name = "Strength" },
+      { text = "-1 Stamina", loss = true, token = "STA", key = "ITEM_MOD_STAMINA_SHORT", value = -1, name = "Stamina" },
+      { text = "+1.5 DPS", loss = false, token = "DPS", key = "ITEM_MOD_DAMAGE_PER_SECOND_SHORT", value = 1.5, name = "DPS" },
+    }, U.DiffParts(diffs))   -- no client name: the token
     _G.ITEM_MOD_STRENGTH_SHORT, _G.ITEM_MOD_STAMINA_SHORT, _G.ITEM_MOD_DAMAGE_PER_SECOND_SHORT = was[1], was[2], was[3]
   end)
 
   -- HERO plan, Finding 3 (2026-11-13): in Classic a point of weapon DPS is worth 14 attack power and
   -- the off hand swings for half. A rogue's or warrior's gun only pulls: its DPS counts for nothing
   -- (14.11, as GearQuest Forever weighs it; a seventh until then).
+  -- One table maps the client's stat keys to GoldCap's stats: every stat has its keys, each key is
+  -- one of the client's own strings, and spell power counts for damage and healing alike, said once.
+  it("reads every stat through the one table of the client's keys, spell power for damage and healing", function()
+    local seen = {}
+    for _, row in ipairs(U.STAT_KEYS) do
+      assert.is_truthy(row[1]:match("^ITEM_MOD_[%u%d_]+_SHORT$") or row[1] == "RESISTANCE0_NAME", row[1])
+      assert.is_nil(seen[row[1]], row[1] .. " twice")
+      seen[row[1]] = true
+      assert.is_true(#row >= 2, row[1])
+    end
+    for _, token in ipairs(U.TOKEN_ORDER) do
+      assert.is_true(#U.TOKENS[token] >= 1, token)
+      assert.is_truthy(U.TokenKey(token), token)
+    end
+    assert.same({ "ITEM_MOD_SPELL_POWER_SHORT", "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT" }, U.TOKENS.SP)
+    assert.same({ "ITEM_MOD_SPELL_POWER_SHORT", "ITEM_MOD_SPELL_HEALING_DONE_SHORT" }, U.TOKENS.HEAL)
+    assert.equal("ITEM_MOD_SPELL_HEALING_DONE_SHORT", U.TokenKey("HEAL"))
+    assert.equal("ITEM_MOD_SPELL_POWER_SHORT", U.TokenKey("SP"))
+    -- "of Healing" (13.11): 9 healing, 3 damage, 1 intellect; "of Magic": 5 spell power.
+    local healing = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 9, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 3, ITEM_MOD_INTELLECT_SHORT = 1 }
+    local magic = { ITEM_MOD_SPELL_POWER_SHORT = 5, ITEM_MOD_INTELLECT_SHORT = 1 }
+    local healer = { HEAL = 1, SP = 0.25, INT = 2 }
+    assert.near(9 + 0.75 + 2, (U.Score(healing, healer)), 1e-9)
+    local score, parts = U.Score(magic, healer)
+    assert.near(5 + 1.25 + 2, score, 1e-9)
+    assert.same(magic, parts)
+    _G.ITEM_MOD_SPELL_POWER_SHORT, _G.ITEM_MOD_INTELLECT_SHORT = "Spell Power", "Intellect"
+    finally(function() _G.ITEM_MOD_SPELL_POWER_SHORT, _G.ITEM_MOD_INTELLECT_SHORT = nil, nil end)
+    local said = {}
+    for _, part in ipairs(U.DiffParts(U.Diff(parts, {}))) do said[#said + 1] = part.text end
+    assert.same({ "+1 Intellect", "+5 Spell Power" }, said)
+  end)
+
   it("weighs off-hand DPS at half and a rogue's gun at nothing", function()
     local w = { DPS = 7 }
     local dps = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10 }
@@ -1595,10 +1633,15 @@ describe("ForeverUpgrades", function()
             { MAINHAND = { dps = 20 }, OFFHAND = { dps = 18 } }), 1e-9)
         end
         -- A shield in the empty off hand swings nothing and misses nothing: its stats alone, no figure.
+        -- By the weights GoldCap sets from the model it adds no DPS and is not offered (owner, 06.12);
+        -- by the player's own table of the same weights, it is, for those stats.
         worn[17], statsOf["item:2022"] = nil, DPS(25)
         local m = U.ModelFor(d, "WARRIOR")
         local weights = U.WeightsFor({}, "WARRIOR", m)
-        local shield = bestIn(U.Build(gear({ [2032] = "300:0:0" }), d, weights, nil, { model = m }), "OFFHAND")
+        assert.is_nil(bestIn(U.Build(gear({ [2032] = "300:0:0" }), d, weights, nil, { model = m }), "OFFHAND"))
+        local own = {}
+        for k, v in pairs(weights) do own[k] = v end
+        local shield = bestIn(U.Build(gear({ [2032] = "300:0:0" }), d, own, nil, { model = m }), "OFFHAND")
         assert.is_nil(shield.dps)
         assert.near(500 * weights.ARMOR + 5 * weights.STA, shield.gain, 1e-9)
       end)
@@ -1664,13 +1707,17 @@ describe("ForeverUpgrades", function()
         assert.near(1.1 * 0.8 * 1.05, better.dps, 1e-9)
         assert.near(7 * better.dps, better.gain, 1e-9)                 -- 6.47
         assert.is_nil(main(2082))                                       -- 0.9 x 0.8 x 1.05 x 7 = 5.29
-        -- An empty slot asks for minGain alone, as before: a point of strength, 7 x 0.18.
+        -- An empty slot asks for minGain alone, as before: a point of strength, 7 x 0.18. A Stamina cap
+        -- adds no DPS, so the player's own table of the same weights shows it (GoldCap's offers none).
         items[108] = { loc = "INVTYPE_HEAD", class = 4, sub = 3 }
         statsOf["item:108"] = { ITEM_MOD_STAMINA_SHORT = 3 }
-        local head = bestIn(U.Build(gear({ [108] = "100:0:0" }), d, weights, nil, { model = m }), "HEAD")
+        local own = {}
+        for k, v in pairs(weights) do own[k] = v end
+        assert.is_nil(bestIn(U.Build(gear({ [108] = "100:0:0" }), d, weights, nil, { model = m }), "HEAD"))
+        local head = bestIn(U.Build(gear({ [108] = "100:0:0" }), d, own, nil, { model = m }), "HEAD")
         assert.near(1.5, head.gain, 1e-9)
         statsOf["item:108"] = { ITEM_MOD_STAMINA_SHORT = 2 }
-        assert.is_nil(bestIn(U.Build(gear({ [108] = "100:0:0" }), d, weights, nil, { model = m }), "HEAD"))
+        assert.is_nil(bestIn(U.Build(gear({ [108] = "100:0:0" }), d, own, nil, { model = m }), "HEAD"))
       end)
 
       -- Review, 14.11: with nothing in the main hand the set put the only sword in the off hand.
@@ -2197,8 +2244,16 @@ describe("ForeverUpgrades in the client", function()
   local CHAR_KEYS = { "GetCritChance", "UnitAttackPower", "UnitRangedAttackPower", "UnitStat", "GetAttackPowerForStat",
     "GetRangedAttackPowerForStat", "GetCritChanceFromStat", "issecretvalue" }
   local KEYS = { "C_Item", "UnitLevel", "UnitClass", "GetInventoryItemLink", "C_TooltipInfo", "GetItemStats",
-    "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_STAMINA_SHORT", "GetMoney", "SPEED", "ForeverLevelingBiS_API" }
+    "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_STAMINA_SHORT", "GetMoney", "SPEED", "ForeverLevelingBiS_API",
+    "C_ClassTalents", "C_Traits", "UnitGUID", "UnitName", "UnitNameUnmodified" }
   for _, k in ipairs(CHAR_KEYS) do KEYS[#KEYS + 1] = k end
+  -- The role models' reads (realDriver's sheet()): none unless a case puts them.
+  local SHEET_KEYS = { "GetSpellBonusDamage", "GetSpellBonusHealing", "GetSpellCritChance", "GetSpellCritChanceFromStat",
+    "GetSpellHitModifier", "GetRangedHitModifier", "GetHitModifier", "GetCombatRatingBonus", "UnitPowerMax",
+    "GetManaRegen", "GetManaRegenFromSpirit", "MANA_PER_INTELLECT", "INTELLECT_BREAK", "UnitHealthMax",
+    "UnitHPPerStamina", "UnitArmor", "C_PaperDollInfo", "GetDodgeChance", "GetParryChance", "GetBlockChance",
+    "GetShieldBlock", "GetDodgeChanceFromAttribute", "UnitDefenseSkill" }
+  for _, k in ipairs(SHEET_KEYS) do KEYS[#KEYS + 1] = k end
 
   local function init(interface)
     GC.ForeverScan.Init(db, { passport = function() return { interface = interface, region = 90, realm = "Forever" } end })
@@ -2221,11 +2276,14 @@ describe("ForeverUpgrades in the client", function()
     _G.UnitClass = function() return "Warrior", "WARRIOR", 1 end
     _G.GetInventoryItemLink = function() return nil end
     _G.C_TooltipInfo, _G.GetItemStats, _G.GetMoney = nil, nil, nil
+    _G.C_ClassTalents, _G.C_Traits, _G.UnitGUID, _G.UnitName, _G.UnitNameUnmodified = nil, nil, nil, nil, nil
+    for _, k in ipairs(SHEET_KEYS) do _G[k] = nil end
     for _, k in ipairs(CHAR_KEYS) do _G[k] = nil end
     _G.ITEM_MOD_STRENGTH_SHORT, _G.ITEM_MOD_STAMINA_SHORT = "Strength", "Stamina"
     GC = helper.loadModule("Core/Util.lua")
     for _, f in ipairs({ "Core/Game.lua", "Core/ForeverFold.lua", "Core/ForeverGear.lua", "Core/ForeverScan.lua",
-        "Core/ForeverUpgrades.lua" }) do
+        "Core/ForeverUpgrades.lua", "Core/HeroIndex.lua", "Core/HeroEngine.lua", "Core/HeroSpec.lua",
+        "Core/HeroModels.lua", "Services/HeroClient_Camelot.lua" }) do
       helper.loadModule(f, GC)
     end
     printed = {}
@@ -2473,13 +2531,109 @@ describe("ForeverUpgrades in the client", function()
     assert.same({ STR = 2, AGI = 0.5, STA = 0.5, AP = 0.5, ARMOR = 0.01 }, db.forever.weights.WARRIOR)
     assert.equal("Stat weights: Strength 2, AGI 0.5, Stamina 0.5, ARMOR 0.01, AP 0.5", printed[2])
     GC.ForeverUpgrades.SlashWeights("LUCK 3")
-    assert.equal("Unknown stat LUCK. Use one of: STR, AGI, STA, INT, SPI, ARMOR, DPS, AP, SP", printed[3])
+    assert.equal("Unknown stat LUCK. Use one of: STR, AGI, STA, INT, SPI, ARMOR, DPS, AP, SP, HEAL, RAP, FERALAP, CRIT, HIT, SPELLCRIT, " ..
+      "SPELLHIT, MP5, DEF, DODGE, PARRY, BLOCK, BLOCKVALUE, HOLY, FIRE, NATURE, FROST, SHADOW, ARCANE", printed[3])
     GC.ForeverUpgrades.SlashWeights("STR lots")
-    assert.equal("Unknown stat STR lots. Use one of: STR, AGI, STA, INT, SPI, ARMOR, DPS, AP, SP", printed[4])
+    assert.equal("Unknown stat STR lots. Use one of: STR, AGI, STA, INT, SPI, ARMOR, DPS, AP, SP, HEAL, RAP, FERALAP, CRIT, HIT, SPELLCRIT, " ..
+      "SPELLHIT, MP5, DEF, DODGE, PARRY, BLOCK, BLOCKVALUE, HOLY, FIRE, NATURE, FROST, SHADOW, ARCANE", printed[4])
     assert.equal(2, db.forever.weights.WARRIOR.STR)          -- a refused line changes nothing
     GC.ForeverUpgrades.SlashWeights("reset")
     assert.is_nil(db.forever.weights.WARRIOR)
     assert.equal(printed[1], printed[5])
+  end)
+
+  -- 0.49.0: the player's own weights are kept per character and per spec. The account's old table for
+  -- the class (prefs.weights) is each character's starting set, for the spec its talents give it when
+  -- it is first seen with them, once; the old table stays in the save. Until the talents are said it
+  -- is read, never written; only with no key at all is it written, as before.
+  it("carries the account's weights for the class to each character's spec once, and keeps the old table", function()
+    local U = GC.ForeverUpgrades
+    local prefs = { weightsV = 4, weights = { WARRIOR = { STR = 2, STA = 1 } } }
+    local fury = { char = "Ana Lane-6949", spec = "fury", settled = true }
+    local early = { char = "Ana Lane-6949", spec = "arms", settled = false }
+    assert.same({ STR = 2, STA = 1 }, U.WeightsFor(prefs, "WARRIOR", nil, early))
+    assert.is_nil(prefs.heroChars, "nothing written before the talents are said")
+    assert.same({ STR = 2, STA = 1 }, U.WeightsFor(prefs, "WARRIOR", nil, fury))
+    assert.same({ STR = 2, STA = 1 }, prefs.heroChars["Ana Lane-6949"].sets.fury)
+    assert.is_true(prefs.heroChars["Ana Lane-6949"].seeded)
+    assert.same({ STR = 2, STA = 1 }, prefs.weights.WARRIOR, "the old table stays")
+    -- Another spec of hers starts from GoldCap's; her fury set is hers alone.
+    local prot = { char = "Ana Lane-6949", spec = "protection", settled = true }
+    assert.same(U.DEFAULT_WEIGHTS.WARRIOR, U.WeightsFor(prefs, "WARRIOR", nil, prot))
+    U.SetWeights(prefs, "WARRIOR", fury, { STR = 3 })
+    assert.same({ STR = 3 }, U.WeightsFor(prefs, "WARRIOR", nil, fury))
+    assert.same({ STR = 2, STA = 1 }, prefs.weights.WARRIOR)
+    -- Reset: GoldCap's again, never the old table a second time.
+    U.SetWeights(prefs, "WARRIOR", fury, nil)
+    assert.same(U.DEFAULT_WEIGHTS.WARRIOR, U.WeightsFor(prefs, "WARRIOR", nil, fury))
+    assert.is_nil(prefs.heroChars["Ana Lane-6949"].sets)
+    -- Another warrior of the account starts from the old table too, for its own spec.
+    local alt = { char = "Bo Reed-6949", spec = "arms", settled = true }
+    assert.same({ STR = 2, STA = 1 }, U.WeightsFor(prefs, "WARRIOR", nil, alt))
+    -- A number typed before the talents are said: this character's, for the spec in force, from a
+    -- copy of the old table; the old table untouched, Reset included.
+    local third = { char = "Cy Moor-6949", spec = "arms", settled = false }
+    U.SetWeights(prefs, "WARRIOR", third, { STR = 2, STA = 1, AGI = 1 })
+    assert.same({ STR = 2, STA = 1, AGI = 1 }, prefs.heroChars["Cy Moor-6949"].sets.arms)
+    U.SetWeights(prefs, "WARRIOR", third, nil)
+    assert.same(U.DEFAULT_WEIGHTS.WARRIOR, U.WeightsFor(prefs, "WARRIOR", nil, third))
+    assert.same({ STR = 2, STA = 1 }, prefs.weights.WARRIOR)
+    -- With no key (the client has not said who this is): the class's table, read and written.
+    U.SetWeights(prefs, "WARRIOR", { spec = "arms", settled = true }, { STR = 5 })
+    assert.same({ STR = 5 }, prefs.weights.WARRIOR)
+    assert.same({ STR = 5 }, U.WeightsFor(prefs, "WARRIOR", nil, nil))
+  end)
+
+  -- The account's table is moved by the old moves first (weightsV 4), then carried: a table that only
+  -- ever held the class's defaults is gone before any character could start from it.
+  it("carries the account's weights only after the old moves, so a defaults table is never carried", function()
+    local U = GC.ForeverUpgrades
+    local defaults = {}
+    for k, v in pairs(U.DEFAULT_WEIGHTS.ROGUE) do defaults[k] = v end
+    local prefs = { weights = { ROGUE = defaults, MAGE = { INT = 1, DPS = 0.5 } } }
+    local ctx = { char = "Ana Lane-6949", spec = "combat", settled = true }
+    local w = U.WeightsFor(prefs, "ROGUE", nil, ctx)
+    assert.same(U.DEFAULT_WEIGHTS.ROGUE, w)
+    assert.is_nil(prefs.heroChars["Ana Lane-6949"].sets)
+    assert.equal(4, prefs.weightsV)
+    assert.same({ INT = 1, DPS = 2 }, U.WeightsFor(prefs, "MAGE", nil, { char = "Mo Vale-6949", spec = "frost", settled = true }))
+  end)
+
+  it("keeps named sets per class, used by any character and spec of it", function()
+    local U = GC.ForeverUpgrades
+    local prefs = { weightsV = 4 }
+    local fury = { char = "Ana Lane-6949", spec = "fury", settled = true }
+    local prot = { char = "Ana Lane-6949", spec = "protection", settled = true }
+    assert.is_true(U.SaveSet(prefs, "WARRIOR", fury, "Pull", { STR = 1, STA = 2 }))
+    assert.same({ "Pull" }, U.SetNames(prefs, "WARRIOR"))
+    assert.same({}, U.SetNames(prefs, "MAGE"))
+    local used, name = U.UseSet(prefs, "WARRIOR", prot, "pull")
+    assert.same({ STR = 1, STA = 2 }, used)
+    assert.equal("Pull", name)
+    assert.same({ STR = 1, STA = 2 }, U.WeightsFor(prefs, "WARRIOR", nil, prot))
+    assert.equal("Pull", prefs.heroChars["Ana Lane-6949"].named.protection)
+    -- A copy: the set saved stays as it was when the character's weights change.
+    U.SetWeights(prefs, "WARRIOR", prot, { STR = 9 })
+    assert.same({ STR = 1, STA = 2 }, prefs.heroSets.WARRIOR.Pull)
+    assert.is_nil(prefs.heroChars["Ana Lane-6949"].named.protection)
+    assert.is_nil((U.UseSet(prefs, "WARRIOR", prot, "Nope")))
+    assert.is_false(U.SaveSet(prefs, "WARRIOR", prot, "", {}))
+  end)
+
+  -- No point spent is no spec yet: the talents may not have loaded at login. Until they name a tree
+  -- (or the player names one), the class's table stays in force and nothing is carried.
+  it("waits for the talents to name a tree, or the player to, before keeping weights per spec", function()
+    local U, S = GC.ForeverUpgrades, GC.HeroSpec
+    assert.is_nil(U.WeightsCtx(nil))
+    local none = S.Resolve("WARRIOR", {})
+    none.char = "Ana Lane-6949"
+    assert.same({ char = "Ana Lane-6949", spec = "arms", settled = false }, U.WeightsCtx(none))
+    local fury = S.Resolve("WARRIOR", { { line = 256, spent = 5 } })
+    fury.char = "Ana Lane-6949"
+    assert.is_true(U.WeightsCtx(fury).settled)
+    local chosen = S.Resolve("WARRIOR", nil, { spec = "protection" })
+    assert.same({ spec = "protection", settled = true }, { spec = U.WeightsCtx(chosen).spec, settled = U.WeightsCtx(chosen).settled })
+    assert.is_false(U.WeightsCtx(S.Resolve("WARRIOR", nil)).settled)
   end)
 
   -- Finding 3 (13.11): the old DPS default of 2 rode along in every table /gc weights saved. It moves
@@ -2574,13 +2728,193 @@ describe("ForeverUpgrades in the client", function()
     GC.ForeverUpgrades.SlashWeights("reset")
     assert.is_nil(db.forever.weights.ROGUE)
     assert.equal(said, printed[#printed])
-    -- A buff and a debuff count; a client without one of the reads has no model, and the defaults.
+    -- A buff alone moves nothing: the numbers are read again for a level, the talents or a piece put
+    -- on, never for a buff (the lag of 06.12). A piece put on reads them again, the buff and the
+    -- debuff up then with them.
     _G.UnitAttackPower = function() return 126, 30, -10 end
+    assert.near(9, GC.ForeverUpgrades.Current().model.base, 1e-9)
+    _G.GetInventoryItemLink = function(_, slot) if slot == 1 then return "|Hitem:101|h[Cap]|h" end end
     assert.near(146 / 14, GC.ForeverUpgrades.Current().model.base, 1e-9)
+    -- A client without one of the reads has no model, and the defaults.
     _G.GetRangedAttackPowerForStat = nil
     r = GC.ForeverUpgrades.Current()
     assert.is_nil(r.model)
     assert.same(GC.ForeverUpgrades.DEFAULT_WEIGHTS.ROGUE, r.weights)
+  end)
+
+  -- The talent trees as the client's own talent frame reads them (C_ClassTalents, C_Traits): the
+  -- spec with the most points, a tree the currency read leaves out at 0, read again only after a
+  -- talent event, and a read that does not answer keeps the last one.
+  it("weighs for the spec the talent points chose, read as the client's talent frame reads them", function()
+    local spent, calls = { [11] = 3, [12] = 21 }, 0
+    _G.C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+    _G.C_Traits = {
+      GetConfigInfo = function(id) return id == 7 and { treeIDs = { 1117 } } or nil end,
+      GetGroupDisplayInfoByTreeID = function()
+        calls = calls + 1
+        return { { groupID = 11, skillLineID = 26, orderIndex = 0, displayName = "Arms", icon = 132355 },
+          { groupID = 12, skillLineID = 256, orderIndex = 1, displayName = "Fury", icon = 132347 },
+          { groupID = 13, skillLineID = 257, orderIndex = 2, displayName = "Protection", icon = 132341 } }
+      end,
+      GetGroupCurrencyInfo = function(_, ids)
+        local out = {}
+        for _, id in ipairs(ids) do
+          if spent[id] then out[#out + 1] = { traitNodeGroupID = id, currencyInfos = { { spent = spent[id] } } } end
+        end
+        return out
+      end,
+    }
+    init(16001)
+    local s = GC.ForeverUpgrades.Current().heroSpec
+    assert.same({ "fury", "melee", "talents", "Fury" }, { s.spec, s.role, s.source, s.name })
+    assert.same({ 3, 21, 0 }, s.points)
+    assert.same({ 132355, 132347, 132341 }, s.icons)
+    GC.ForeverUpgrades.Current()
+    assert.equal(1, calls, "read once")
+    spent = { [13] = 31 }
+    assert.equal("fury", GC.ForeverUpgrades.Current().heroSpec.spec, "no talent event: as read")
+    GC.HeroClient.OnCharacterEvent("PLAYER_TALENT_UPDATE")
+    s = GC.ForeverUpgrades.Current().heroSpec
+    assert.same({ "protection", "tank" }, { s.spec, s.role })
+    _G.C_ClassTalents.GetActiveConfigID = function() return nil end
+    GC.HeroClient.OnCharacterEvent("TRAIT_CONFIG_UPDATED")
+    assert.equal("protection", GC.ForeverUpgrades.Current().heroSpec.spec, "no answer: the last read")
+  end)
+
+  -- A mage weighs as a caster (no talents: its levelling spec, frost) by the character sheet's
+  -- numbers: spell power of its school, spell crit and what intellect adds to it, spell hit, mana and
+  -- its regen. A read kept secret as the numbers are read again keeps the last ones; a client with
+  -- none of the reads weighs by the role's typical numbers and says so.
+  it("weighs a caster by the character sheet's numbers, keeps them through a secret, and says what is a default", function()
+    local SECRET, crit = 999, 6
+    _G.UnitClass = function() return "Mage", "MAGE", 8 end
+    _G.UnitLevel = function() return 40 end
+    _G.UnitStat = function(_, i) return 100, ({ 20, 30, 40, 120, 80 })[i], 0, 0 end
+    _G.GetSpellBonusDamage = function(school) return school == 5 and 50 or 40 end
+    _G.GetSpellBonusHealing = function() return 40 end
+    _G.GetSpellCritChance = function() return crit end
+    _G.GetSpellCritChanceFromStat = function(_, v) return v * 0.0003 end
+    _G.GetSpellHitModifier = function() return 1 end
+    _G.GetCombatRatingBonus = function() return 0 end
+    _G.UnitPowerMax = function() return 2000 end
+    _G.GetManaRegen = function() return 10, 1 end
+    _G.GetManaRegenFromSpirit = function() return 8, 0 end
+    _G.MANA_PER_INTELLECT, _G.INTELLECT_BREAK = 15, 20
+    _G.issecretvalue = function(v) return v == SECRET end
+    init(16001)
+    local r = GC.ForeverUpgrades.Current()
+    local M = GC.HeroModels
+    assert.equal("caster", r.role)
+    assert.equal("frost", r.heroSpec.spec)
+    local E, share = 450, 0.5 / 2180
+    local critW = E * 0.005 / 1.03
+    local int = M.K.caster * (0.03 * critW + E * share * 15)
+    assert.near(int, r.weights.INT, 1e-5)
+    assert.equal("measured", r.weightsFrom.INT)
+    assert.equal("measured", r.weightsFrom.SPELLCRIT)
+    assert.equal("default", r.weightsFrom.STA)
+    assert.is_nil(r.model.dps)
+    -- A piece put on, the crit secret: the last numbers stand.
+    _G.GetInventoryItemLink = function(_, slot) if slot == 1 then return "|Hitem:101|h[Cap]|h" end end
+    crit = SECRET
+    assert.near(int, GC.ForeverUpgrades.Current().weights.INT, 1e-5)
+    -- A client with none of the reads: the typical caster's numbers, each a default.
+    for _, k in ipairs(SHEET_KEYS) do _G[k] = nil end
+    GC.HeroClient.OnCharacterEvent("PLAYER_TALENT_UPDATE")
+    r = GC.ForeverUpgrades.Current()
+    assert.equal("caster", r.role)
+    for _, token in ipairs({ "INT", "SPI", "MP5", "SPELLCRIT", "SP" }) do
+      assert.equal("default", r.weightsFrom[token], token)
+    end
+  end)
+
+  -- /gc weights for a character the client names: its spec and role said, chosen and given back to
+  -- the talents; a number typed kept for this character and spec; named sets saved and used.
+  it("says the spec and role, takes the player's own per character, and keeps named sets", function()
+    init(16001)
+    GC.Game.CharacterKey = function() return "Ana Lane-6949" end
+    local spent = { [12] = 21 }
+    _G.C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+    _G.C_Traits = {
+      GetConfigInfo = function() return { treeIDs = { 1117 } } end,
+      GetGroupDisplayInfoByTreeID = function()
+        return { { groupID = 11, skillLineID = 26, displayName = "Arms" },
+          { groupID = 12, skillLineID = 256, displayName = "Fury" },
+          { groupID = 13, skillLineID = 257, displayName = "Protection" } }
+      end,
+      GetGroupCurrencyInfo = function(_, ids)
+        local out = {}
+        for _, id in ipairs(ids) do
+          if spent[id] then out[#out + 1] = { traitNodeGroupID = id, currencyInfos = { { spent = spent[id] } } } end
+        end
+        return out
+      end,
+    }
+    local U = GC.ForeverUpgrades
+    U.SlashWeights("spec")
+    assert.equal("Weighing gear for Fury, as melee, from your talents.", printed[#printed])
+    U.SlashWeights("spec protection")
+    assert.equal("Weighing gear for Protection, as tank, your choice.", printed[#printed])
+    assert.equal("protection", db.forever.heroChars["Ana Lane-6949"].spec)
+    U.SlashWeights("role melee")
+    assert.equal("Weighing gear for Protection, as melee, your choice.", printed[#printed])
+    U.SlashWeights("role healer")
+    assert.equal("Unknown role healer. Use one of: melee, tank", printed[#printed])
+    U.SlashWeights("spec shadow")
+    assert.equal("Unknown spec shadow. Use one of: Arms, Fury, Protection", printed[#printed])
+    U.SlashWeights("spec auto")
+    U.SlashWeights("role auto")
+    assert.equal("Weighing gear for Fury, as melee, from your talents.", printed[#printed])
+    -- A number typed is this character's, for fury.
+    U.SlashWeights("str 2")
+    assert.equal(2, db.forever.heroChars["Ana Lane-6949"].sets.fury.STR)
+    assert.is_nil((db.forever.weights or {}).WARRIOR)
+    U.SlashWeights("sets")
+    assert.equal("No saved weights yet. Save these with /gc weights save <name>", printed[#printed])
+    U.SlashWeights("save Pull")
+    assert.equal("Saved these weights as Pull.", printed[#printed])
+    U.SlashWeights("reset")
+    assert.is_nil(db.forever.heroChars["Ana Lane-6949"].sets)
+    U.SlashWeights("use nope")
+    assert.same({ "No saved weights named nope.", "Saved weights: Pull" }, { printed[#printed - 1], printed[#printed] })
+    U.SlashWeights("use pull")
+    assert.equal("Using your weights Pull.", printed[#printed - 1])
+    assert.equal(2, db.forever.heroChars["Ana Lane-6949"].sets.fury.STR)
+  end)
+
+  -- The talent events and a level up read the numbers again; the gold, a buff or the crit moving
+  -- read nothing, so the weights and the engine's key stay and nothing is weighed again.
+  it("reads the character's numbers again for its talents, its level and its gear, never for a buff", function()
+    local reads, level, ap = 0, 20, 126
+    _G.UnitClass = function() return "Rogue", "ROGUE", 4 end
+    _G.UnitLevel = function() return level end
+    _G.GetCritChance = function() reads = reads + 1; return 14 end
+    _G.UnitAttackPower = function() return ap, 0, 0 end
+    _G.UnitRangedAttackPower = function() return 139, 0, 0 end
+    _G.UnitStat = function(_, i) if i == 1 then return 41, 41 elseif i == 2 then return 71, 71 end end
+    _G.GetAttackPowerForStat = function(_, v) return v end
+    _G.GetRangedAttackPowerForStat = function(_, v) return v end
+    _G.GetCritChanceFromStat = function(i, v) return i == 2 and 0.1 + (v - 71) * 0.0015 or 0 end
+    init(16001)
+    local first = GC.ForeverUpgrades.Current()
+    assert.equal(1, reads)
+    ap = 180
+    _G.GetCritChance = function() reads = reads + 1; return 30 end
+    local again = GC.ForeverUpgrades.Current()
+    assert.equal(1, reads, "a buff reads nothing")
+    assert.same(first.model, again.model)
+    assert.same(first.weights, again.weights)
+    GC.HeroClient.OnCharacterEvent("TRAIT_CONFIG_UPDATED")
+    assert.near(180 / 14, GC.ForeverUpgrades.Current().model.base, 1e-9)
+    assert.equal(2, reads, "the talents read again")
+    level = 21
+    GC.ForeverUpgrades.Current()
+    assert.equal(3, reads, "a level reads again")
+    _G.GetInventoryItemLink = function(_, slot) if slot == 5 then return "|Hitem:101|h[Cap]|h" end end
+    GC.ForeverUpgrades.Current()
+    assert.equal(4, reads, "a piece put on reads again")
+    GC.ForeverUpgrades.Current()
+    assert.equal(4, reads)
   end)
 
   -- Every one of these reads is SecretWhenUnitStatsRestricted in Forever: where the client keeps unit
@@ -2601,7 +2935,9 @@ describe("ForeverUpgrades in the client", function()
     init(16001)
     local before = GC.ForeverUpgrades.Current().model
     assert.near(0.145565, before.crit, 1e-9)
-    -- Secret, then an error: the same numbers both times.
+    -- Secret, then an error, as a piece is put on (the numbers are read again): the same numbers
+    -- both times.
+    _G.GetInventoryItemLink = function(_, slot) if slot == 1 then return "|Hitem:101|h[Cap]|h" end end
     _G.GetCritChance = function() return SECRET end
     _G.UnitAttackPower = function() return 200, 0, 0 end
     local m = GC.ForeverUpgrades.Current().model
@@ -2656,7 +2992,8 @@ describe("ForeverUpgrades in the client", function()
     GC.ForeverUpgrades.SlashWeights("STR")
     assert.equal("STR needs a number, for example /gc weights STR 1.5", printed[#printed])
     GC.ForeverUpgrades.SlashWeights("STR lots")
-    assert.equal("Unknown stat STR lots. Use one of: STR, AGI, STA, INT, SPI, ARMOR, DPS, AP, SP",
+    assert.equal("Unknown stat STR lots. Use one of: STR, AGI, STA, INT, SPI, ARMOR, DPS, AP, SP, HEAL, RAP, FERALAP, CRIT, HIT, SPELLCRIT, " ..
+      "SPELLHIT, MP5, DEF, DODGE, PARRY, BLOCK, BLOCKVALUE, HOLY, FIRE, NATURE, FROST, SHADOW, ARCANE",
       printed[#printed])
   end)
 

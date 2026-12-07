@@ -7,6 +7,30 @@ describe("Util", function()
     GC = helper.loadModule("Core/Util.lua")
   end)
 
+  -- An item link's own quality, without the client's cache (HERO colours a piece by it first).
+  describe("LinkQuality", function()
+    local saved
+    before_each(function() saved = _G.ITEM_QUALITY_COLORS end)
+    after_each(function() _G.ITEM_QUALITY_COLORS = saved end)
+
+    it("reads Forever's quality code and an older link's colour, and nothing from a bare item string", function()
+      _G.ITEM_QUALITY_COLORS = nil
+      local Q = GC.Util.LinkQuality
+      assert.equal(3, Q("|cnIQ3:|Hitem:14188::::::::20:::::::::|h[Sentry Cloak]|h|r"))
+      assert.equal(2, Q("|cnIQ2:|Hitem:5780::::|h[Murloc Scale Belt]|h|r"))
+      assert.equal(4, Q("|cffa335ee|Hitem:19019::::|h[Thunderfury]|h|r"))
+      assert.equal(1, Q("|cFFFFFFFF|Hitem:2589::::|h[Linen Cloth]|h|r"))
+      assert.is_nil(Q("item:14188::::::::20"))
+      assert.is_nil(Q("|cff123456|Hitem:1::::|h[Odd]|h|r"))
+      assert.is_nil(Q(nil))
+    end)
+
+    it("matches an older link's colour to the client's own quality colours first", function()
+      _G.ITEM_QUALITY_COLORS = { [5] = { r = 1, g = 0.5, b = 0, hex = "|cff123456" } }
+      assert.equal(5, GC.Util.LinkQuality("|cff123456|Hitem:1::::|h[Odd]|h|r"))
+    end)
+  end)
+
   -- One guarded client call (the code review, 2026-10-27: six files carried a copy): its first
   -- answer, false kept as false; nil when the function is missing or raises.
   describe("WrapText", function()

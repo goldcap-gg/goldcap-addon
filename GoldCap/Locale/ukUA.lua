@@ -198,7 +198,6 @@ GC.Locales.ukUA = {
     "Предметів у сумках, що на аукціоні коштують більше, ніж у торговця: %d (на %s більше).",
   ["Items still loading: %d. Open this again in a moment."] =
     "Ще завантажується предметів: %d. Відкрийте це знову за мить.",
-  ["Reading the auction house's items: %d left."] = "Читаємо предмети аукціону: лишилося %d.",
   ["Loot counting is off. Type /gc loot clear to remove what was recorded."] =
     "Підрахунок здобичі вимкнено. Введіть /gc loot clear, щоб видалити записане.",
   ["Loot counting is on."] = "Підрахунок здобичі увімкнено.",
@@ -1094,6 +1093,7 @@ GC.Locales.ukUA = {
     "набагато нижче за ринок, швидкість перепродажу невідома. Натисніть «Купити»",
   ["No deals in your last scan."] =
     "Немає угод в останньому скані.",
+  ["Full scan of the auction house…"] = "Повне сканування аукціону…",
   ["Deals appear as soon as the scan finds them."] =
     "Угоди з’являться, щойно скан їх знайде.",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =
@@ -2075,17 +2075,9 @@ GC.Locales.ukUA = {
   ["Scan %s ago"] = "Сканування %s тому",
   ["Scan again to read each version's own stats."] = "Проскануйте ще раз, щоб прочитати характеристики кожної версії.",
   ["Mount at 40"] = "Скакун до 40 рівня",
-  ["Best for my gold (%d)"] = "Найкраще на моє золото (%d)",
-  ["Best for my gold"] = "Найкраще на моє золото",
   ["GoldCap's pick: part of the strongest mix your gold pays for"] =
     "Вибір GoldCap: частина найсильнішого набору, який можна купити за ваше золото",
   ["How HERO works"] = "Як працює HERO",
-  ["A gold frame: the auction house has something better for that slot. Click the slot to see its choices."] =
-    "Золота рамка: на аукціоні є щось краще для цього слота. Натисніть на слот, щоб побачити варіанти.",
-  ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
-    "+ додає річ до списку «Покращення», галочка прибирає її. Зірка позначає вибір GoldCap.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
-    "«Найкраще на моє золото» додає до списку найсильніший набір, який можна купити за ваше золото, а відсоток поруч задає, яку частину золота можна витратити. Смуга внизу показує ціну списку й залишок золота.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "Відкрийте BUY і купіть список там, на аукціоні. Кнопка «Ваги характеристик» задає, що важливо для вашого класу.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2093,7 +2085,6 @@ GC.Locales.ukUA = {
   ["Open BUY"] = "Відкрити BUY",
   ["Nothing on the auction house fits the gold you carry yet."] =
     "На аукціоні поки немає нічого, на що вистачить вашого золота.",
-  ["Left after"] = "Залишиться",
   ["What counts for a %s"] = "%s: що важливо",
   ["The list changes as you type"] = "Список змінюється, поки ви вводите",
   ["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."] =
@@ -2118,16 +2109,6 @@ GC.Locales.ukUA = {
   ["Upgrades"] = "Покращення",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
   ["Stat weights"] = "Ваги характеристик",
-  ["Click a slot to see what you can buy for it."] =
-    "Натисніть на слот, щоб побачити, що для нього можна купити.",
-  ["Still reading what you wear here. This fills in by itself."] =
-    "Те, що тут надягнуто, ще зчитується. Заповниться само собою.",
-  ["You wear %s"] = "Надягнуто: %s",
-  ["Nothing worn here"] = "Тут нічого не надягнуто",
-  ["In your list: %d"] = "У вашому списку: %d",
-  ["Still reading what you wear: the picks may change"] = "Надягнуте ще зчитується: добірка може змінитися",
-  ["List cost"] = "Сума списку",
-  ["Short by %s"] = "Бракує %s",
   ["TOOLTIPS"] = "ПІДКАЗКА",
   ["Disenchant value"] = "Ціна розпилення",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Під спорядженням у підказці предмета: скільки в середньому дає одне розпилення за цінами вашого скану.",
@@ -2410,13 +2391,8 @@ GC.Locales.ukUA = {
     "Клік: спершу найновіші рядки, за часом, коли кожен з'явився на дошці. Ще клік: звичайний порядок.",
   ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
     "НОВЕ позначає рядок, що з'явився на дошці після її перших рядків за цей захід на аукціон, доки він не пробуде на екрані хвилину.",
-  ["%d%% of my gold"] = "%d%% мого золота",
-  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
-    "Скільки золота при собі може витратити «Найкраще на моє золото». Зірка позначає вибір GoldCap на цю суму.",
   ["Nothing on the auction house fits %d%% of your gold yet."] =
     "На аукціоні поки немає нічого, на що вистачить %d%% вашого золота.",
-  ["Best for %d%% of my gold"] = "Найкраще на %d%% мого золота",
-  ["Best for %d%% of my gold (%d)"] = "Найкраще на %d%% мого золота (%d)",
   -- HERO weighed by Forever Leveling BiS.
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Ваги характеристик для вашої спеціалізації (%s) і рівня задає Forever Leveling BiS. Спеціалізацію й ваги змінюйте в ньому: /bis",
@@ -2459,4 +2435,233 @@ GC.Locales.ukUA = {
   ["this one is the cheapest"] = "цей найдешевший",
   ["%s listed across all versions"] = "%s в усіх версіях",
   ["requires %d"] = "потрібен рівень %d",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "Золото за годину рахує монети й предмети за ціною торговця.",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "Золото за годину рахує монети й предмети за ціною аукціону після комісії.",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "Золото за годину рахує монети й кожен предмет за кращою ціною з торговця та аукціону.",
+  ["Farming now: %s, %s an hour."] =
+    "Фарм триває: %s, %s за годину.",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "Фарм триває: %s. Золото за годину з'явиться після 5 хвилин фарму.",
+  ["Last farm: %s, %s an hour."] =
+    "Останній фарм: %s, %s за годину.",
+  ["Last farm: %s, too short for gold an hour."] =
+    "Останній фарм: %s, надто коротко для золота за годину.",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "Монети %s. Предмети: %s у торговця, %s на аукціоні після комісії.",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "Предметів без ціни аукціону: %d. Проскануйте аукціон.",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "Найкраща здобич: %s.",
+  ["Where: %s."] =
+    "Де: %s.",
+  ["Type /gc farm reset to start a new session."] =
+    "Введіть /gc farm reset, щоб почати нову сесію.",
+  ["The next loot starts a new farm session."] =
+    "Наступна здобич почне нову сесію фарму.",
+  ["No farm session yet: your next loot starts one."] =
+    "Сесії фарму ще немає: її почне ваша наступна здобич.",
+  ["LOOT"] =
+    "ЗДОБИЧ",
+  ["On the AH after its cut"] =
+    "На аукціоні після комісії",
+  ["FARMING NOW"] =
+    "ФАРМ ТРИВАЄ",
+  ["LAST FARM"] =
+    "ОСТАННІЙ ФАРМ",
+  ["%s an hour"] =
+    "%s за годину",
+  ["%s in %s"] =
+    "%s за %s",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "%s поки що: золото за годину після 5 хвилин",
+  ["Time farmed"] =
+    "Час фарму",
+  ["Coin"] =
+    "Монети",
+  ["Items at a vendor"] =
+    "Предмети у торговця",
+  ["Items on the AH after its cut"] =
+    "Предмети на аукціоні після комісії",
+  ["Gold an hour"] =
+    "Золото за годину",
+  ["Card for valuable loot"] =
+    "Картка цінної здобичі",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "Маленька картка, коли ви підбираєте предмет, що вартий щонайменше суми нижче після комісії аукціону, або рідкісної якості й вище. Грає ваш звук угоди. Клацніть, щоб закрити.",
+  ["Card for one item worth"] =
+    "Картка від ціни за штуку",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "Скільки щонайменше має коштувати одна штука у торговця або на аукціоні після комісії, щоб показати картку. Вводьте як 50s або 1g.",
+  ["Gold an hour counts items at"] =
+    "Золото за годину рахує предмети",
+  ["BEST"] =
+    "НАЙКРАЩЕ",
+  ["AH"] =
+    "АУКЦІОН",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "Кожен предмет за кращою ціною з торговця та аукціону після комісії, за ціною торговця або за ціною аукціону після комісії. Монети рахуються завжди.",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "ваш фарм: золото за годину, монети й здобич, або reset, щоб почати знову",
+  -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
+  ["Move from TSM"] =
+    "Перенести з TSM",
+  ["TSM profile: %s"] =
+    "Профіль TSM: %s",
+  ["Change profile"] =
+    "Інший профіль",
+  ["Groups"] =
+    "Групи",
+  ["Items"] =
+    "Предмети",
+  ["Operations"] =
+    "Операції",
+  ["Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one."] =
+    "Кожна група стане списком BUY. Кожен предмет переноситься з кількістю поповнення з операції «Покупки» і з максимальною ціною з «Покупок» або «Снайпера»: це найбільше, що GoldCap за нього заплатить.",
+  ["Lists from your last move: %d. They are updated, not made again."] =
+    "Списки з минулого перенесення: %d. Їх буде оновлено, а не створено знову.",
+  ["Can't be moved: %d"] =
+    "Не можна перенести: %d",
+  ["Battle pets: %d"] =
+    "Бойові вихованці: %d",
+  ["Items GoldCap cannot read: %d"] =
+    "Предмети, які GoldCap не може прочитати: %d",
+  ["Crafting operations: %d"] =
+    "Операції «Крафт»: %d",
+  ["Mailing operations: %d"] =
+    "Операції «Відправлення»: %d",
+  ["Vendoring operations: %d"] =
+    "Операції «Продаж торговцю»: %d",
+  ["Warehousing operations: %d"] =
+    "Операції «Складування»: %d",
+  ["Other TSM operations: %d"] =
+    "Інші операції TSM: %d",
+  ["Auctioning operations after the first in a group: %d"] =
+    "Операції «Аукціон» після першої в групі: %d",
+  ["Auctioning minimum prices that are formulas: %d"] =
+    "Мінімальні ціни «Аукціону», задані формулою: %d",
+  ["GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload."] =
+    "GoldCap також зберігає копію ваших груп і налаштувань «Аукціону» для goldcap.gg. Її буде записано під час наступного /reload.",
+  ["Make BUY lists"] =
+    "Створити списки BUY",
+  ["Asking TSM for prices: %d of %d"] =
+    "Запитуємо ціни в TSM: %d з %d",
+  ["BUY lists made: %d"] =
+    "Створено списків BUY: %d",
+  ["BUY lists updated: %d"] =
+    "Оновлено списків BUY: %d",
+  ["Items TSM has no price for: %d. BUY uses its own price limit for them."] =
+    "Предмети без ціни в TSM: %d. Для них BUY бере свою стелю ціни.",
+  ["TSM is not loaded."] =
+    "TSM не завантажено.",
+  ["TSM has not finished loading. Try again in a moment."] =
+    "TSM ще не завантажився. Спробуйте трохи згодом.",
+  ["This TSM profile has no groups with items."] =
+    "У цьому профілі TSM немає груп із предметами.",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Лікування від ваших заклинань",
+  ["Ranged attack power from Equip lines"] = "Сила атаки дальнього бою з ефектів надягнутих речей",
+  ["Attack power in cat and bear forms"] = "Сила атаки в подобі кота й ведмедя",
+  ["Chance to crit with melee and ranged attacks"] = "Шанс криту в ближньому й дальньому бою",
+  ["Chance to hit with melee and ranged attacks"] = "Шанс влучання в ближньому й дальньому бою",
+  ["Chance to crit with spells"] = "Шанс криту заклинаннями",
+  ["Chance to hit with spells"] = "Шанс влучання заклинаннями",
+  ["Mana every 5 seconds, even while casting"] = "Мана кожні 5 секунд, навіть під час заклинань",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Менше пропущених ударів і критів, більше ухилень, парирувань і блоків",
+  ["Chance to dodge an attack"] = "Шанс ухилитися від атаки",
+  ["Chance to parry an attack"] = "Шанс парирувати атаку",
+  ["Chance to block with a shield"] = "Шанс заблокувати щитом",
+  ["Damage a shield block stops"] = "Шкода, яку зупиняє блок щитом",
+  ["Damage of spells of this school only"] = "Шкода лише від заклинань цієї школи",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "ближній бій",
+  ["ranged"] = "дальній бій",
+  ["caster"] = "заклинач",
+  ["healer"] = "цілитель",
+  ["tank"] = "танк",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Ці ваги беруться з вашого персонажа та його спеціалізації, %s, як %s. Вони змінюються, коли він росте в рівні, змінює спорядження чи витрачає очки талантів. Змініть число, і ваше залишиться до скидання.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "Ці ваги беруться з вашого персонажа, як %s. Вони змінюються, коли він росте в рівні, змінює спорядження чи витрачає очки талантів. Змініть число, і ваше залишиться до скидання.",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] = "Спорядження оцінюється для %s, як %s, за вашим вибором.",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] =
+    "Спорядження оцінюється для %s, як %s: очки талантів ще не витрачено.",
+  ["Weighing gear for %s, as %s, from your talents."] =
+    "Спорядження оцінюється для %s, як %s, за вашими талантами.",
+  ["Unknown spec %s. Use one of: %s"] = "Невідома спеціалізація %s. Використайте одну з: %s",
+  ["Unknown role %s. Use one of: %s"] = "Невідома роль %s. Використайте одну з: %s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "Збережених ваг поки немає. Збережіть ці: /gc weights save <назва>",
+  ["Saved weights: %s"] = "Збережені ваги: %s",
+  ["Saved these weights as %s."] = "Ці ваги збережено як %s.",
+  ["No saved weights named %s."] = "Немає збережених ваг із назвою %s.",
+  ["Using your weights %s."] = "Використовуються ваші ваги %s.",
+  ["%d of %d slots"] = "Слотів: %d з %d",
+  ["%d upgrades for %s"] = "Покращень: %d за %s",
+  ["%s left of the budget"] = "Залишилося з бюджету: %s",
+  ["%s over the budget"] = "Понад бюджет: %s",
+  ["%s points"] = "%s бал.",
+  ["Add %d to BUY list"] = "Додати %d до списку BUY",
+  ["Add to BUY list puts the strongest mix your budget pays for on the list. The percent at the top sets how much of your gold it may spend."] = "Додати до списку BUY: кладе до списку найсильніший набір, який оплачує ваш бюджет. Відсоток угорі задає, яку частину вашого золота можна витратити.",
+  ["Already yours: equip it, it costs nothing."] = "Уже ваше: вдягніть, це нічого не коштує.",
+  ["Best set for your gold"] = "Найкращий набір на ваше золото",
+  ["Your set"] = "Ваш набір",
+  ["Better ones need level %d: %d levels to go."] = "Кращі потребують рівня %d: залишилося рівнів: %d.",
+  ["Better ones need level %d: one level to go."] = "Кращі потребують рівня %d: залишився один рівень.",
+  ["Costs more than your budget."] = "Дорожче за ваш бюджет.",
+  ["DPS"] = "DPS",
+  ["Each slot fills in as its group is weighed, a few milliseconds a frame. Keep playing: nothing freezes, and closing HERO stops it."] = "Кожен слот заповнюється, коли зважено його групу, по кілька мілісекунд за кадр. Грайте далі: нічого не зависає, а закриття HERO зупиняє зважування.",
+  ["Every upgrade here costs more than your budget: the cheapest is %s."] = "Усі покращення тут дорожчі за ваш бюджет: найдешевше коштує %s.",
+  ["Fits your budget, but the set spends it on stronger buys."] = "Вкладається в бюджет, але набір витрачає його на сильніші покупки.",
+  ["GoldCap does not weigh trinket, shirt and tabard effects."] = "GoldCap не враховує ефекти аксесуарів, сорочок і гербових накидок.",
+  ["In the best set for your gold."] = "У найкращому наборі на ваше золото.",
+  ["In your bags:"] = "У сумках:",
+  ["On your BUY list"] = "У вашому списку BUY",
+  ["On your BUY list, not a pick now"] = "У вашому списку BUY, але вже не вибір",
+  ["One upgrade for %s"] = "Одне покращення за %s",
+  ["Over budget"] = "Понад бюджет",
+  ["Points"] = "Бали",
+  ["Score"] = "Оцінка",
+  ["Slot"] = "Слот",
+  ["Still weighing this slot."] = "Цей слот ще зважується.",
+  ["The strip shows what you wear in every slot. A figure under a slot: the auction house has something better for it. Hover a slot to see why it has none."] = "Смуга показує, що вдягнено в кожному слоті. Число під слотом: на аукціоні є щось краще. Наведіть на слот, щоб дізнатися, чому там нічого немає.",
+  ["Tick a row to put it on your Upgrades list, untick it to take it off. The star is GoldCap's pick."] = "Позначте рядок, щоб додати його до списку Покращення, зніміть позначку, щоб прибрати. Зірка: вибір GoldCap.",
+  ["Weighing the auction house"] = "Зважуємо аукціон",
+  ["You wear a two-hander, so the off hand stays empty."] = "У вас дворучна зброя, тому ліва рука залишається порожньою.",
+  ["You wear → best buy"] = "Вдягнено → найкраща покупка",
+  ["Your DPS %s → %s (+%d%%)"] = "Ваш DPS %s → %s (+%d%%)",
+  ["Your main hand's pick is a two-hander."] = "Вибір для правої руки: дворучна зброя.",
+  ["lvl %d"] = "рів. %d",
+  ["up to %s of %s"] = "до %s з %s",
+  ["Equip"] = "Вдягнути",
+  ["You cannot change gear in combat."] = "У бою не можна змінювати спорядження.",
+  ["%d points"] = "Балів: %d",
+  ["1 point"] = "1 бал",
+  ["Weights from"] = "Ваги від",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "Вдягнено",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "Замінює %s",
+  ["Empty slot"] = "Порожній слот",
+  ["Best set"] = "Найкращий набір",
+  ["Click the row for other choices"] = "Клацніть рядок: інші варіанти",
+  ["Shift: full tooltips"] = "Shift: повні підказки",
+  ["%d more"] = "ще %d",
+  -- HERO: a slot's other choices under its row.
+  ["Done"] = "Готово",
+  ["Your pick"] = "Ваш вибір",
+  ["Level %d"] = "Рівень %d",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "До списку BUY іде одна річ на комірку. Клацніть позначену, щоб прибрати: %s.",
+  ["All of them on your BUY list"] = "Усі вже у списку BUY",
+  ["One of them on your BUY list for %s"] = "Одне з них у списку BUY за %s",
+  ["%d of them on your BUY list for %s"] = "З них у списку BUY: %d за %s",
+  ["Your choice for this slot."] = "Ваш вибір для цього слота.",
+  ["For later: the set buys only what you can wear at your level."] = "На потім: набір бере лише те, що можна вдягнути на вашому рівні.",
+  ["Another choice for this slot."] = "Інший варіант для цього слота.",
 }

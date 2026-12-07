@@ -177,7 +177,6 @@ GC.Locales.enUS = {
     "Items in your bags that fetch more on the auction house than at a vendor: %d (%s more).",
   ["Items still loading: %d. Open this again in a moment."] =
     "Items still loading: %d. Open this again in a moment.",
-  ["Reading the auction house's items: %d left."] = "Reading the auction house's items: %d left.",
   ["Last post may still go up. Wait a minute"] = "Last post may still go up. Wait a minute",
   ["Level 40 reached: %s to go."] = "Level 40 reached: %s to go.",
   ["Listed at or under the price you set on goldcap.gg (group: %s)"] =
@@ -1117,6 +1116,7 @@ GC.Locales.enUS = {
   ["far under the market, resale speed unknown. Click Buy to purchase"] =
     "far under the market, resale speed unknown. Click Buy to purchase",
   ["No deals in your last scan."] = "No deals in your last scan.",
+  ["Full scan of the auction house…"] = "Full scan of the auction house…",
   ["Deals appear as soon as the scan finds them."] = "Deals appear as soon as the scan finds them.",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =
     "GoldCap looks for items listed cheaper than they are worth. SCAN looks again.",
@@ -1994,17 +1994,9 @@ GC.Locales.enUS = {
   ["Scan %s ago"] = "Scan %s ago",
   ["Scan again to read each version's own stats."] = "Scan again to read each version's own stats.",
   ["Mount at 40"] = "Mount at 40",
-  ["Best for my gold (%d)"] = "Best for my gold (%d)",
-  ["Best for my gold"] = "Best for my gold",
   ["GoldCap's pick: part of the strongest mix your gold pays for"] =
     "GoldCap's pick: part of the strongest mix your gold pays for",
   ["How HERO works"] = "How HERO works",
-  ["A gold frame: the auction house has something better for that slot. Click the slot to see its choices."] =
-    "A gold frame: the auction house has something better for that slot. Click the slot to see its choices.",
-  ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
-    "+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
-    "Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -2012,7 +2004,6 @@ GC.Locales.enUS = {
   ["Open BUY"] = "Open BUY",
   ["Nothing on the auction house fits the gold you carry yet."] =
     "Nothing on the auction house fits the gold you carry yet.",
-  ["Left after"] = "Left after",
   ["What counts for a %s"] = "What counts for a %s",
   ["The list changes as you type"] = "The list changes as you type",
   ["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."] =
@@ -2037,15 +2028,6 @@ GC.Locales.enUS = {
   ["Upgrades"] = "Upgrades",
   -- The HERO tab as the character sheet (Task 8b): the doll, the slot panel and the bar.
   ["Stat weights"] = "Stat weights",
-  ["Click a slot to see what you can buy for it."] = "Click a slot to see what you can buy for it.",
-  ["Still reading what you wear here. This fills in by itself."] =
-    "Still reading what you wear here. This fills in by itself.",
-  ["You wear %s"] = "You wear %s",
-  ["Nothing worn here"] = "Nothing worn here",
-  ["In your list: %d"] = "In your list: %d",
-  ["Still reading what you wear: the picks may change"] = "Still reading what you wear: the picks may change",
-  ["List cost"] = "List cost",
-  ["Short by %s"] = "Short by %s",
   ["TOOLTIPS"] = "TOOLTIPS",
   ["Disenchant value"] = "Disenchant value",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices.",
@@ -2327,13 +2309,8 @@ GC.Locales.enUS = {
     "Click: the newest rows first, by when each came onto the board. Click again: the usual order.",
   ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
     "NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute.",
-  ["%d%% of my gold"] = "%d%% of my gold",
-  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
-    "How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it.",
   ["Nothing on the auction house fits %d%% of your gold yet."] =
     "Nothing on the auction house fits %d%% of your gold yet.",
-  ["Best for %d%% of my gold"] = "Best for %d%% of my gold",
-  ["Best for %d%% of my gold (%d)"] = "Best for %d%% of my gold (%d)",
   -- HERO weighed by Forever Leveling BiS.
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis",
@@ -2375,4 +2352,232 @@ GC.Locales.enUS = {
   ["this one is the cheapest"] = "this one is the cheapest",
   ["%s listed across all versions"] = "%s listed across all versions",
   ["requires %d"] = "requires %d",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "Gold an hour counts the coin and the items at a vendor.",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "Gold an hour counts the coin and the items on the AH after its cut.",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "Gold an hour counts the coin and each item at the better of a vendor and the AH.",
+  ["Farming now: %s, %s an hour."] =
+    "Farming now: %s, %s an hour.",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "Farming now: %s. Gold an hour shows after 5 minutes of farming.",
+  ["Last farm: %s, %s an hour."] =
+    "Last farm: %s, %s an hour.",
+  ["Last farm: %s, too short for gold an hour."] =
+    "Last farm: %s, too short for gold an hour.",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "Coin %s. Items: %s at a vendor, %s on the AH after its cut.",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "%d items have no AH price yet: scan the auction house.",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "Best loot: %s.",
+  ["Where: %s."] =
+    "Where: %s.",
+  ["Type /gc farm reset to start a new session."] =
+    "Type /gc farm reset to start a new session.",
+  ["The next loot starts a new farm session."] =
+    "The next loot starts a new farm session.",
+  ["No farm session yet: your next loot starts one."] =
+    "No farm session yet: your next loot starts one.",
+  ["LOOT"] =
+    "LOOT",
+  ["On the AH after its cut"] =
+    "On the AH after its cut",
+  ["FARMING NOW"] =
+    "FARMING NOW",
+  ["LAST FARM"] =
+    "LAST FARM",
+  ["%s an hour"] =
+    "%s an hour",
+  ["%s in %s"] =
+    "%s in %s",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "%s so far: gold an hour after 5 minutes",
+  ["Time farmed"] =
+    "Time farmed",
+  ["Coin"] =
+    "Coin",
+  ["Items at a vendor"] =
+    "Items at a vendor",
+  ["Items on the AH after its cut"] =
+    "Items on the AH after its cut",
+  ["Gold an hour"] =
+    "Gold an hour",
+  ["Card for valuable loot"] =
+    "Card for valuable loot",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it.",
+  ["Card for one item worth"] =
+    "Card for one item worth",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g.",
+  ["Gold an hour counts items at"] =
+    "Gold an hour counts items at",
+  ["BEST"] =
+    "BEST",
+  ["AH"] =
+    "AH",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts.",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "your farming: gold an hour, coin and loot, or reset to start anew",
+  -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
+  ["Move from TSM"] =
+    "Move from TSM",
+  ["TSM profile: %s"] =
+    "TSM profile: %s",
+  ["Change profile"] =
+    "Change profile",
+  ["Groups"] =
+    "Groups",
+  ["Items"] =
+    "Items",
+  ["Operations"] =
+    "Operations",
+  ["Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one."] =
+    "Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one.",
+  ["Lists from your last move: %d. They are updated, not made again."] =
+    "Lists from your last move: %d. They are updated, not made again.",
+  ["Can't be moved: %d"] =
+    "Can't be moved: %d",
+  ["Battle pets: %d"] =
+    "Battle pets: %d",
+  ["Items GoldCap cannot read: %d"] =
+    "Items GoldCap cannot read: %d",
+  ["Crafting operations: %d"] =
+    "Crafting operations: %d",
+  ["Mailing operations: %d"] =
+    "Mailing operations: %d",
+  ["Vendoring operations: %d"] =
+    "Vendoring operations: %d",
+  ["Warehousing operations: %d"] =
+    "Warehousing operations: %d",
+  ["Other TSM operations: %d"] =
+    "Other TSM operations: %d",
+  ["Auctioning operations after the first in a group: %d"] =
+    "Auctioning operations after the first in a group: %d",
+  ["Auctioning minimum prices that are formulas: %d"] =
+    "Auctioning minimum prices that are formulas: %d",
+  ["GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload."] =
+    "GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload.",
+  ["Make BUY lists"] =
+    "Make BUY lists",
+  ["Asking TSM for prices: %d of %d"] =
+    "Asking TSM for prices: %d of %d",
+  ["BUY lists made: %d"] =
+    "BUY lists made: %d",
+  ["BUY lists updated: %d"] =
+    "BUY lists updated: %d",
+  ["Items TSM has no price for: %d. BUY uses its own price limit for them."] =
+    "Items TSM has no price for: %d. BUY uses its own price limit for them.",
+  ["TSM is not loaded."] =
+    "TSM is not loaded.",
+  ["TSM has not finished loading. Try again in a moment."] =
+    "TSM has not finished loading. Try again in a moment.",
+  ["This TSM profile has no groups with items."] =
+    "This TSM profile has no groups with items.",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "Healing done by your spells",
+  ["Ranged attack power from Equip lines"] = "Ranged attack power from Equip lines",
+  ["Attack power in cat and bear forms"] = "Attack power in cat and bear forms",
+  ["Chance to crit with melee and ranged attacks"] = "Chance to crit with melee and ranged attacks",
+  ["Chance to hit with melee and ranged attacks"] = "Chance to hit with melee and ranged attacks",
+  ["Chance to crit with spells"] = "Chance to crit with spells",
+  ["Chance to hit with spells"] = "Chance to hit with spells",
+  ["Mana every 5 seconds, even while casting"] = "Mana every 5 seconds, even while casting",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] =
+    "Fewer hits and crits taken, more dodges, parries and blocks",
+  ["Chance to dodge an attack"] = "Chance to dodge an attack",
+  ["Chance to parry an attack"] = "Chance to parry an attack",
+  ["Chance to block with a shield"] = "Chance to block with a shield",
+  ["Damage a shield block stops"] = "Damage a shield block stops",
+  ["Damage of spells of this school only"] = "Damage of spells of this school only",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "melee",
+  ["ranged"] = "ranged",
+  ["caster"] = "caster",
+  ["healer"] = "healer",
+  ["tank"] = "tank",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset.",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] = "Weighing gear for %s, as %s, your choice.",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] =
+    "Weighing gear for %s, as %s: no talent points spent yet.",
+  ["Weighing gear for %s, as %s, from your talents."] = "Weighing gear for %s, as %s, from your talents.",
+  ["Unknown spec %s. Use one of: %s"] = "Unknown spec %s. Use one of: %s",
+  ["Unknown role %s. Use one of: %s"] = "Unknown role %s. Use one of: %s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "No saved weights yet. Save these with /gc weights save <name>",
+  ["Saved weights: %s"] = "Saved weights: %s",
+  ["Saved these weights as %s."] = "Saved these weights as %s.",
+  ["No saved weights named %s."] = "No saved weights named %s.",
+  ["Using your weights %s."] = "Using your weights %s.",
+  ["%d of %d slots"] = "%d of %d slots",
+  ["%d upgrades for %s"] = "%d upgrades for %s",
+  ["%s left of the budget"] = "%s left of the budget",
+  ["%s over the budget"] = "%s over the budget",
+  ["%s points"] = "%s points",
+  ["Add %d to BUY list"] = "Add %d to BUY list",
+  ["Add to BUY list puts the strongest mix your budget pays for on the list. The percent at the top sets how much of your gold it may spend."] = "Add to BUY list puts the strongest mix your budget pays for on the list. The percent at the top sets how much of your gold it may spend.",
+  ["Already yours: equip it, it costs nothing."] = "Already yours: equip it, it costs nothing.",
+  ["Best set for your gold"] = "Best set for your gold",
+  ["Your set"] = "Your set",
+  ["Better ones need level %d: %d levels to go."] = "Better ones need level %d: %d levels to go.",
+  ["Better ones need level %d: one level to go."] = "Better ones need level %d: one level to go.",
+  ["Costs more than your budget."] = "Costs more than your budget.",
+  ["DPS"] = "DPS",
+  ["Each slot fills in as its group is weighed, a few milliseconds a frame. Keep playing: nothing freezes, and closing HERO stops it."] = "Each slot fills in as its group is weighed, a few milliseconds a frame. Keep playing: nothing freezes, and closing HERO stops it.",
+  ["Every upgrade here costs more than your budget: the cheapest is %s."] = "Every upgrade here costs more than your budget: the cheapest is %s.",
+  ["Fits your budget, but the set spends it on stronger buys."] = "Fits your budget, but the set spends it on stronger buys.",
+  ["GoldCap does not weigh trinket, shirt and tabard effects."] = "GoldCap does not weigh trinket, shirt and tabard effects.",
+  ["In the best set for your gold."] = "In the best set for your gold.",
+  ["In your bags:"] = "In your bags:",
+  ["On your BUY list"] = "On your BUY list",
+  ["On your BUY list, not a pick now"] = "On your BUY list, not a pick now",
+  ["One upgrade for %s"] = "One upgrade for %s",
+  ["Over budget"] = "Over budget",
+  ["Points"] = "Points",
+  ["Score"] = "Score",
+  ["Slot"] = "Slot",
+  ["Still weighing this slot."] = "Still weighing this slot.",
+  ["The strip shows what you wear in every slot. A figure under a slot: the auction house has something better for it. Hover a slot to see why it has none."] = "The strip shows what you wear in every slot. A figure under a slot: the auction house has something better for it. Hover a slot to see why it has none.",
+  ["Tick a row to put it on your Upgrades list, untick it to take it off. The star is GoldCap's pick."] = "Tick a row to put it on your Upgrades list, untick it to take it off. The star is GoldCap's pick.",
+  ["Weighing the auction house"] = "Weighing the auction house",
+  ["You wear a two-hander, so the off hand stays empty."] = "You wear a two-hander, so the off hand stays empty.",
+  ["You wear → best buy"] = "You wear → best buy",
+  ["Your DPS %s → %s (+%d%%)"] = "Your DPS %s → %s (+%d%%)",
+  ["Your main hand's pick is a two-hander."] = "Your main hand's pick is a two-hander.",
+  ["lvl %d"] = "lvl %d",
+  ["up to %s of %s"] = "up to %s of %s",
+  ["Equip"] = "Equip",
+  ["You cannot change gear in combat."] = "You cannot change gear in combat.",
+  ["%d points"] = "%d points",
+  ["1 point"] = "1 point",
+  ["Weights from"] = "Weights from",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "You wear",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "Replaces %s",
+  ["Empty slot"] = "Empty slot",
+  ["Best set"] = "Best set",
+  ["Click the row for other choices"] = "Click the row for other choices",
+  ["Shift: full tooltips"] = "Shift: full tooltips",
+  ["%d more"] = "%d more",
+  -- HERO: a slot's other choices under its row.
+  ["Done"] = "Done",
+  ["Your pick"] = "Your pick",
+  ["Level %d"] = "Level %d",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "One piece per slot goes on your BUY list. Click the filled one to take %s off.",
+  ["All of them on your BUY list"] = "All of them on your BUY list",
+  ["One of them on your BUY list for %s"] = "One of them on your BUY list for %s",
+  ["%d of them on your BUY list for %s"] = "%d of them on your BUY list for %s",
+  ["Your choice for this slot."] = "Your choice for this slot.",
+  ["For later: the set buys only what you can wear at your level."] = "For later: the set buys only what you can wear at your level.",
+  ["Another choice for this slot."] = "Another choice for this slot.",
 }

@@ -32,9 +32,27 @@ end
 -- right after that call. Every other caller leaves this at its default (false) and keeps the
 -- paint exactly where it always was.
 
+-- `lots`, the player's lots as Owned.lua reads them (GC.SellPositions.NormalizeOwnedLots), still up
+-- at `now`. One past its end (expiresAt) sold or lapsed, and a lapsed one comes back by mail into
+-- the bags. The list is read again only from the client's own-auctions list, which SELL is drawn
+-- before and away from the auction house: a lot kept past its end counted its piece twice once it
+-- was back, listed and in the bags, against the one cost it has ("no cost for 1", owner's save,
+-- WoW: Forever, 2026-12-06). A lot whose end is not known stays. The same table when none ended.
+function Compose.LiveLots(lots, now)
+  if type(lots) ~= "table" or type(now) ~= "number" then return lots end
+  local kept, ended = {}, false
+  for _, lot in ipairs(lots) do
+    if type(lot.expiresAt) == "number" and lot.expiresAt <= now then ended = true else kept[#kept + 1] = lot end
+  end
+  return ended and kept or lots
+end
+
 function Compose.Positions(skipPaint)
   if not S.quotesSeeded then Quotes.Seed() end
   local scope = context()
+  -- The player's lots still up: one past its end is gone, and its piece may already be back in the
+  -- bags the walk below counts. Every reader of the list after this sees it without the lot.
+  S.ownedLots = Compose.LiveLots(S.ownedLots, time())
   Bags.Scan()
 
   -- A craft happens away from the auction house, where the client will not say whether the

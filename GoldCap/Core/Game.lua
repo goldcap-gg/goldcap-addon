@@ -264,7 +264,7 @@ end
 --   - a `char` or `character` field (ledger, gold, lots, acquisitions, returns seen, deposits posts),
 --     and a holdings send's `from` and `to`: this region's, or with no region;
 --   - a table keyed "X", "X<region>" or "X\1<region>" (craft.chars, mailStock.chars, holdings.chars,
---     buyProgress, hoard.room, foreverDeposits.streaks);
+--     buyProgress, hoard.room, foreverDeposits.streaks, forever.heroChars);
 --   - a string that starts "<region>\1X\1": a scope key (GC.Acquisitions.ScopeKey) as a table key
 --     (acquisitionActivity) or a `scopeKey` field, and a mail occurrence's `identity`, which must
 --     move with its `char` or a mail still in the box is read as a new one.
@@ -277,7 +277,7 @@ end
 -- ---------------------------------------------------------------------------------------------
 
 GC.Game.CHAR_TABLES = { "craft.chars", "mailStock.chars", "holdings.chars", "buyProgress", "hoard.room",
-  "foreverDeposits.streaks" }
+  "foreverDeposits.streaks", "forever.heroChars" }
 
 local function charTables(db)
   local set = {}

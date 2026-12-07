@@ -1,5 +1,47 @@
 # GoldCap
 
+## 0.49.0 (2026-12-07)
+
+- WoW: Forever: GoldCap keeps your farming. From your first loot it counts the coin and the items
+  you take, what they fetch at a vendor and on the AH after its cut, the time you spend at it and
+  where, and works out your gold an hour. Type /gc farm to see it, or look at the new card on the
+  Sold tab. Ten minutes without loot, or logging out, ends a session; /gc farm reset starts a new
+  one. Your last ten sessions are kept on your computer.
+- WoW: Forever: a small card shows when you loot something worth 1g or more, or of rare quality
+  or better: its icon, what it fetches at a vendor and on the AH, and what to do with it, with your
+  deal sound. Drag it where you want it and it shows there from then on; click it to close it.
+  Turn it off or change the amount in Settings, under LOOT, where you also choose how gold an
+  hour counts your items.
+- BUY: if you use TradeSkillMaster, Import now has Move from TSM, which turns your TSM groups into
+  BUY lists in one step. Each group with items becomes a list, and each item comes with its
+  Shopping restock quantity and its Shopping or Sniper maximum price as the most GoldCap pays for
+  one. The window shows first what will move and what stays in TSM: battle pets, and Crafting,
+  Mailing, Vendoring and Warehousing operations. Moving again updates the same lists. /gc tsm opens
+  it too.
+- BUY: a TSM group string with gear kept at an item level now imports, instead of the whole paste
+  being refused. The item level becomes the lowest level BUY buys of that item.
+- WoW: Forever: HERO is redesigned as one screen. The best set for your gold sits on top with
+  what it adds and costs, a strip shows every slot with the upgrade waiting for it, and one list
+  holds every buy, ticked when it is on your BUY list. Click a slot to pick another piece for it,
+  and the set on top adds up your picks. Hover a piece to see what it adds over what you wear, and
+  equip a better piece from your bags right from the list.
+- WoW: Forever: HERO opens and updates much faster, and a buff wearing off no longer sends it
+  weighing every slot again.
+- WoW: Forever: HERO now ranks gear for your character's spec, read from its talents. Casters,
+  healers, tanks and cat druids get stat weights worked out from their own character, as melee
+  classes already did, and hunters now count ranged attack power.
+- WoW: Forever: your stat weights are kept per character and per spec. Your old weights become the
+  starting weights of each character. `/gc weights spec` and `/gc weights role` show or change
+  what HERO weighs for (a druid's Feral spec can weigh as a tank), and `/gc weights save`, `use`
+  and `sets` keep named sets.
+- DEALS in WoW: Forever: while a scan runs and nothing is on the board yet, it says a full scan is
+  under way, with a turning loading ring, so you can tell the scan is working.
+- DEALS in WoW: Forever: on a busy evening, when the auction house takes minutes to hand over the
+  rest of a full scan, GoldCap no longer mistakes it for a new scan, so the next one is not put off,
+  and it reads a big auction house faster.
+- SELL: an auction of yours that ran out and came back by mail is no longer counted twice, listed
+  and in your bags, so its row shows what you paid again instead of "no cost for 1".
+
 ## 0.48.0 (2026-12-06)
 
 - GoldCap is up to date for patch 12.1.7, so it loads without ticking "Load out of date AddOns".

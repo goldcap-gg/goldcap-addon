@@ -43,9 +43,10 @@ local C = {
   STAGE_SETTLE_SECONDS = 2,
   -- How long after the request the rest of a list handed over in stages is still this scan's: the
   -- first 1024 or 2048 rows come at once, the rest 52 to 64 seconds after the request (owner's
-  -- journal, 2026-11-23). Till then the full scan is on (FullListOn), and the rest does not stamp
-  -- the throttle again.
-  REST_WAIT_SECONDS = 150,
+  -- journal, 2026-11-23), 89 to 178 seconds on a busy evening (2026-12-06: the rest at 178 s was
+  -- taken for a new list, so "Scanning…" went early and the next full scan waited 3 minutes more).
+  -- Till then the full scan is on (FullListOn), and the rest does not stamp the throttle again.
+  REST_WAIT_SECONDS = 300,
   BROWSE_WAIT_SECONDS = 180,       -- a wide pass on a busy auction house, behind the arbiter
   -- A cut replicate read merges into the saved fold (below) only while the saved fold is no
   -- older than this: otherwise every item they share would keep the OLD fold's price forever, as
@@ -888,10 +889,8 @@ function GC.ForeverScan._SayDone(summary)
   -- /gc upgrades pass nothing and always print in full.
   local said = GC.ForeverScan._said
   if GC.ForeverValue and GC.ForeverValue.PrintBags then GC.ForeverValue.PrintBags(nil, said) end
-  -- Plan 3e: how many upgrades the scan holds for this character's gear, when there are any --
-  -- queued rather than called here (see _QueueUpgradesUpdate below): Core/ForeverUpgrades.lua's
-  -- Build is a synchronous, potentially ~140-tooltip-read walk, and this line runs on the very
-  -- frame that just froze the fold and refreshed Sniper.
+  -- Plan 3e: the HERO tab weighs the new scan (see _QueueUpgradesUpdate below), never on this
+  -- frame, which just froze the fold and refreshed Sniper.
   GC.ForeverScan._QueueUpgradesUpdate()
   if GC.Data and GC.Data.CompanionShares and GC.Data.CompanionShares() and not said.shared then
     said.shared = true
@@ -899,28 +898,16 @@ function GC.ForeverScan._SayDone(summary)
   end
 end
 
--- Final review (re-review 2026-09-27): PrintCount and RefreshIfShown used to each run their own
--- Core/ForeverUpgrades.lua Build synchronously, right here, on top of the fold freeze, the Sniper
--- refresh and PrintBags already on this frame -- and paid for the tooltip pass (up to ~140
--- C_TooltipInfo.GetHyperlink calls) twice over whenever the upgrades window happened to be open.
--- One Build now, off this frame with C_Timer.After(0, ...) -- the idiom Core/Init.lua's OnTick and
--- UI/AuctionHouseTab.lua's tab-add already use -- feeds both the chat count and, only while the
--- HERO tab (UI/HeroFrame.lua) is on screen, its render. Off screen, there is nothing to render, so Build's own
--- tooltip pass is skipped too (its skipUsable argument): usability then comes only from the class
--- armour/weapon tables and CanDualWield (Core/ForeverUpgrades.lua's ClassAllows/canDualWield), the
--- same fallback a level-ahead pick already trusts.
-function GC.ForeverScan._QueueUpgradesUpdate()
-  local U = GC.ForeverUpgrades
-  if not (U and U.PrintCount and U.Current) then return end
-  local timer = _G.C_Timer
-  if type(timer) ~= "table" or type(timer.After) ~= "function" then return end
-  timer.After(0, function()
-    local UI = GC.Hero
-    local shown = UI ~= nil and UI.IsShown ~= nil and UI.IsShown() == true
-    local r = U.Current(not shown)
-    U.PrintCount(r, GC.ForeverScan._said)
-    if shown and UI.Render then UI.Render(r, time()) end
-  end)
+-- A saved scan, or its late links read (kind "late"), handed to HERO's live service
+-- (Services/HeroClient_Camelot.lua's OnScan, WoW: Forever only): while the HERO tab is up it weighs
+-- the scan a few milliseconds a frame, paints it as it comes, and says the count in chat once done
+-- (PrintCount). While the tab is hidden the scan only marks it: nothing is weighed and no line is
+-- said until it opens. A build here once read every lot of the scan, and up to ~140 tooltips, in one
+-- frame after each scan, the tab up or not (re-review 2026-09-27, HERO v2 2026-12-06).
+function GC.ForeverScan._QueueUpgradesUpdate(kind)
+  local live = GC.HeroClient
+  if not (live and live.OnScan) then return end
+  live.OnScan(kind or "scan")
 end
 
 -- Bumped by every "started" and "done": a deferred post-scan block runs only if nothing newer
@@ -958,7 +945,7 @@ local function notify(kind, a, b)
     GC.Print(GC.L["The auction house did not answer the full scan. Scanning by browsing instead"])
   elseif kind == "late" then
     -- Gear rows whose links loaded after the save: the upgrades are built again, once, if any did.
-    if type(a) == "table" and (a.found or 0) > 0 then GC.ForeverScan._QueueUpgradesUpdate() end
+    if type(a) == "table" and (a.found or 0) > 0 then GC.ForeverScan._QueueUpgradesUpdate("late") end
   elseif kind == "progress" then
     if GC.Sniper and GC.Sniper.SetScanStatus then
       -- Each line holds the status line for a second, against the board's other writers; the
@@ -1409,7 +1396,17 @@ end
 function GC.ForeverScan.Request(reason)
   local s = scanner(); local r = s and s:Request(reason) or nil; repaint(); return r
 end
-function GC.ForeverScan.OnReplicateUpdate() local s = scanner(); if s then s:OnReplicateUpdate(); repaint() end end
+-- The client fires the dump's event once a stage lands and again for each item whose data loads:
+-- 86 to 92 thousand times in one read of a 380 thousand lot house (owner's journal, 2026-12-06).
+-- The toolbar is repainted only when the event moves the scanner (its state, or whether the full
+-- list is still this scan's); the 0.25 s tick keeps the rest of it fresh.
+function GC.ForeverScan.OnReplicateUpdate()
+  local s = scanner()
+  if not s then return end
+  local state, full = s:State(), s:FullListOn()
+  s:OnReplicateUpdate()
+  if s:State() ~= state or s:FullListOn() ~= full then repaint() end
+end
 -- Every pass between full scans also moves the Deals board's live view (GC.ForeverDeals.OnBrowsePass),
 -- before the scanner takes the pass: a full scan's pass then lands in a new fold, which starts
 -- the view anew. Not at Blackwater: what it lists is not the fold's house.

@@ -203,7 +203,6 @@ GC.Locales.koKR = {
   ["Items in your bags that fetch more on the auction house than at a vendor: %d (%s more)."] =
     "상인보다 경매장에서 더 비싼 가방 속 아이템: %d개 (%s 더).",
   ["Items still loading: %d. Open this again in a moment."] = "아직 불러오는 아이템: %d개. 잠시 후 다시 여세요.",
-  ["Reading the auction house's items: %d left."] = "경매장 아이템을 읽는 중: %d개 남음.",
   ["Loot counting is off. Type /gc loot clear to remove what was recorded."] =
     "전리품 집계가 꺼져 있습니다. 기록된 내용을 지우려면 /gc loot clear를 입력하세요.",
   ["Loot counting is on."] = "전리품 집계가 켜져 있습니다.",
@@ -1063,6 +1062,7 @@ GC.Locales.koKR = {
     "시세보다 훨씬 낮음, 재판매 속도는 알 수 없음. Buy를 눌러 구매하세요",
   ["No deals in your last scan."] =
     "최근 스캔에 거래가 없습니다.",
+  ["Full scan of the auction house…"] = "경매장 전체를 검색하는 중…",
   ["Deals appear as soon as the scan finds them."] =
     "스캔에서 찾는 즉시 거래가 표시됩니다.",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =
@@ -1933,16 +1933,8 @@ GC.Locales.koKR = {
   ["Scan %s ago"] = "%s 전 스캔",
   ["Scan again to read each version's own stats."] = "다시 스캔하면 버전마다 고유한 능력치를 읽습니다.",
   ["Mount at 40"] = "40레벨 탈것",
-  ["Best for my gold (%d)"] = "내 골드에 맞는 최선 (%d개)",
-  ["Best for my gold"] = "내 골드에 맞는 최선",
   ["GoldCap's pick: part of the strongest mix your gold pays for"] = "GoldCap 추천: 보유 골드로 살 수 있는 가장 강한 조합의 일부",
   ["How HERO works"] = "HERO 사용법",
-  ["A gold frame: the auction house has something better for that slot. Click the slot to see its choices."] =
-    "금색 테두리: 경매장에 그 부위에 더 좋은 장비가 있습니다. 부위를 클릭하면 선택지를 볼 수 있습니다.",
-  ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
-    "+를 누르면 장비가 업그레이드 목록에 담기고, 체크 표시를 누르면 빠집니다. 별은 GoldCap 추천입니다.",
-  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
-    "내 골드에 맞는 최선은 보유 골드로 살 수 있는 가장 강한 조합을 목록에 담고, 옆의 퍼센트 버튼으로 골드를 얼마까지 쓸지 정합니다. 아래 막대에 목록 비용과 남는 골드가 표시됩니다.",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "BUY를 열어 경매장에서 목록을 구매하세요. 능력치 가중치에서 직업에 중요한 능력치를 정할 수 있습니다.",
   ["HERO: gear upgrades for your character from the auction house"] =
@@ -1950,7 +1942,6 @@ GC.Locales.koKR = {
   ["Open BUY"] = "BUY 열기",
   ["Nothing on the auction house fits the gold you carry yet."] =
     "아직 경매장에 가진 골드로 살 수 있는 것이 없습니다.",
-  ["Left after"] = "구매 후 잔액",
   ["What counts for a %s"] = "%s에게 중요한 능력치",
   ["The list changes as you type"] = "입력하는 대로 목록이 바뀝니다",
   ["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."] =
@@ -1975,14 +1966,6 @@ GC.Locales.koKR = {
   ["Upgrades"] = "업그레이드",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
   ["Stat weights"] = "능력치 가중치",
-  ["Click a slot to see what you can buy for it."] = "부위를 클릭하면 살 수 있는 장비를 볼 수 있습니다.",
-  ["Still reading what you wear here. This fills in by itself."] = "이 부위의 착용 장비를 아직 읽는 중입니다. 자동으로 채워집니다.",
-  ["You wear %s"] = "착용 중: %s",
-  ["Nothing worn here"] = "착용한 장비 없음",
-  ["In your list: %d"] = "내 목록: %d개",
-  ["Still reading what you wear: the picks may change"] = "착용 장비를 아직 읽는 중: 선택이 바뀔 수 있음",
-  ["List cost"] = "목록 합계",
-  ["Short by %s"] = "%s 부족",
   ["TOOLTIPS"] = "툴팁",
   ["Disenchant value"] = "마력 추출 가치",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "아이템 툴팁의 장비 아래: 스캔 가격 기준으로 마력 추출 한 번의 평균 가치입니다.",
@@ -2264,12 +2247,7 @@ GC.Locales.koKR = {
     "클릭: 목록에 들어온 시점 기준으로 가장 새로운 줄부터 표시합니다. 다시 클릭: 원래 순서.",
   ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
     "신규는 이번 경매장 방문에서 목록의 첫 줄들 이후에 들어온 줄에 붙으며, 화면에 1분 동안 표시되면 사라집니다.",
-  ["%d%% of my gold"] = "내 골드의 %d%%",
-  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
-    "내 골드에 맞는 최선이 보유 골드 중 얼마까지 쓸 수 있는지 정합니다. 별은 그 금액에 맞는 GoldCap 추천입니다.",
   ["Nothing on the auction house fits %d%% of your gold yet."] = "아직 경매장에 보유 골드의 %d%%로 살 수 있는 것이 없습니다.",
-  ["Best for %d%% of my gold"] = "내 골드의 %d%%에 맞는 최선",
-  ["Best for %d%% of my gold (%d)"] = "내 골드의 %d%%에 맞는 최선 (%d개)",
   -- HERO weighed by Forever Leveling BiS.
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Forever Leveling BiS가 내 전문화(%s)와 레벨에 맞는 능력치 가중치를 정합니다. 전문화와 가중치는 그곳에서 바꾸세요: /bis",
@@ -2311,4 +2289,231 @@ GC.Locales.koKR = {
   ["this one is the cheapest"] = "이것이 최저가",
   ["%s listed across all versions"] = "모든 버전 %s개",
   ["requires %d"] = "요구 레벨 %d",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "시간당 골드는 동전과 아이템을 상인 가격으로 계산합니다.",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "시간당 골드는 동전과 아이템을 수수료 뺀 경매장 가격으로 계산합니다.",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "시간당 골드는 동전과 각 아이템을 상인과 경매장 중 더 나은 가격으로 계산합니다.",
+  ["Farming now: %s, %s an hour."] =
+    "파밍 중: %s, 시간당 %s.",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "파밍 중: %s. 시간당 골드는 5분 파밍 후에 표시됩니다.",
+  ["Last farm: %s, %s an hour."] =
+    "지난 파밍: %s, 시간당 %s.",
+  ["Last farm: %s, too short for gold an hour."] =
+    "지난 파밍: %s, 시간당 골드를 내기에는 너무 짧습니다.",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "동전 %s. 아이템: 상인 %s, 수수료 뺀 경매장 %s.",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "경매장 가격이 아직 없는 아이템 %d개: 경매장을 스캔하세요.",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "최고 전리품: %s.",
+  ["Where: %s."] =
+    "장소: %s.",
+  ["Type /gc farm reset to start a new session."] =
+    "/gc farm reset을 입력하면 새 세션을 시작합니다.",
+  ["The next loot starts a new farm session."] =
+    "다음 전리품부터 새 파밍 세션이 시작됩니다.",
+  ["No farm session yet: your next loot starts one."] =
+    "아직 파밍 세션이 없습니다: 다음 전리품부터 시작됩니다.",
+  ["LOOT"] =
+    "전리품",
+  ["On the AH after its cut"] =
+    "수수료 뺀 경매장",
+  ["FARMING NOW"] =
+    "파밍 중",
+  ["LAST FARM"] =
+    "지난 파밍",
+  ["%s an hour"] =
+    "시간당 %s",
+  ["%s in %s"] =
+    "%s, %s 동안",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "지금까지 %s: 시간당 골드는 5분 후",
+  ["Time farmed"] =
+    "파밍 시간",
+  ["Coin"] =
+    "동전",
+  ["Items at a vendor"] =
+    "상인 가격 아이템",
+  ["Items on the AH after its cut"] =
+    "수수료 뺀 경매장 가격 아이템",
+  ["Gold an hour"] =
+    "시간당 골드",
+  ["Card for valuable loot"] =
+    "귀한 전리품 카드",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "경매장 수수료를 뺀 값이 아래 금액 이상인 아이템이나 희귀 이상 품질의 아이템을 획득하면 작은 카드를 띄웁니다. 거래 알림음이 울립니다. 클릭하면 닫힙니다.",
+  ["Card for one item worth"] =
+    "카드를 띄울 개당 가치",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "카드를 띄우려면 한 개가 상인이나 수수료 뺀 경매장에서 받아야 할 최소 금액입니다. 50s나 1g처럼 입력하세요.",
+  ["Gold an hour counts items at"] =
+    "시간당 골드의 아이템 계산",
+  ["BEST"] =
+    "최고",
+  ["AH"] =
+    "경매장",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "각 아이템을 상인과 수수료 뺀 경매장 중 더 나은 가격, 상인 가격, 또는 수수료 뺀 경매장 가격으로 계산합니다. 동전은 항상 포함됩니다.",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "내 파밍: 시간당 골드, 동전과 전리품, reset으로 새로 시작",
+  -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
+  ["Move from TSM"] =
+    "TSM에서 옮기기",
+  ["TSM profile: %s"] =
+    "TSM 프로필: %s",
+  ["Change profile"] =
+    "다른 프로필",
+  ["Groups"] =
+    "그룹",
+  ["Items"] =
+    "아이템",
+  ["Operations"] =
+    "작업",
+  ["Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one."] =
+    "각 그룹이 BUY 목록이 됩니다. 각 아이템은 쇼핑의 재입고 수량과, 쇼핑 또는 스나이퍼의 최대 가격을 GoldCap이 하나에 지불하는 최고가로 가져옵니다.",
+  ["Lists from your last move: %d. They are updated, not made again."] =
+    "지난번에 옮긴 목록: %d. 새로 만들지 않고 갱신합니다.",
+  ["Can't be moved: %d"] =
+    "옮길 수 없음: %d",
+  ["Battle pets: %d"] =
+    "전투 애완동물: %d",
+  ["Items GoldCap cannot read: %d"] =
+    "GoldCap이 읽을 수 없는 아이템: %d",
+  ["Crafting operations: %d"] =
+    "제작 작업: %d",
+  ["Mailing operations: %d"] =
+    "우편 작업: %d",
+  ["Vendoring operations: %d"] =
+    "상인 판매 작업: %d",
+  ["Warehousing operations: %d"] =
+    "창고 작업: %d",
+  ["Other TSM operations: %d"] =
+    "기타 TSM 작업: %d",
+  ["Auctioning operations after the first in a group: %d"] =
+    "그룹에서 첫 번째 다음의 경매 작업: %d",
+  ["Auctioning minimum prices that are formulas: %d"] =
+    "공식으로 된 경매 최소 가격: %d",
+  ["GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload."] =
+    "GoldCap은 그룹과 그 경매 설정의 사본도 goldcap.gg를 위해 보관합니다. 다음 /reload 때 저장됩니다.",
+  ["Make BUY lists"] =
+    "BUY 목록 만들기",
+  ["Asking TSM for prices: %d of %d"] =
+    "TSM에 가격 문의 중: %d / %d",
+  ["BUY lists made: %d"] =
+    "만든 BUY 목록: %d",
+  ["BUY lists updated: %d"] =
+    "갱신한 BUY 목록: %d",
+  ["Items TSM has no price for: %d. BUY uses its own price limit for them."] =
+    "TSM 가격이 없는 아이템: %d. 이 아이템에는 BUY 자체의 가격 상한이 적용됩니다.",
+  ["TSM is not loaded."] =
+    "TSM이 로드되지 않았습니다.",
+  ["TSM has not finished loading. Try again in a moment."] =
+    "TSM이 아직 로드 중입니다. 잠시 후 다시 시도하세요.",
+  ["This TSM profile has no groups with items."] =
+    "이 TSM 프로필에는 아이템이 든 그룹이 없습니다.",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "주문 치유량",
+  ["Ranged attack power from Equip lines"] = "착용 효과의 원거리 전투력",
+  ["Attack power in cat and bear forms"] = "표범 및 곰 변신 상태의 전투력",
+  ["Chance to crit with melee and ranged attacks"] = "근접 및 원거리 공격의 치명타 확률",
+  ["Chance to hit with melee and ranged attacks"] = "근접 및 원거리 공격의 적중률",
+  ["Chance to crit with spells"] = "주문 극대화 확률",
+  ["Chance to hit with spells"] = "주문 적중률",
+  ["Mana every 5 seconds, even while casting"] = "5초마다 마나 회복, 주문 시전 중에도",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] = "받는 공격과 치명타 감소, 회피, 무기 막기, 방패 막기 증가",
+  ["Chance to dodge an attack"] = "공격을 회피할 확률",
+  ["Chance to parry an attack"] = "공격을 무기 막기할 확률",
+  ["Chance to block with a shield"] = "방패로 막을 확률",
+  ["Damage a shield block stops"] = "방패 막기가 막는 피해량",
+  ["Damage of spells of this school only"] = "이 계열 주문의 피해량만",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "근접 공격",
+  ["ranged"] = "원거리 공격",
+  ["caster"] = "주문 공격",
+  ["healer"] = "치유 전담",
+  ["tank"] = "방어 전담",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "이 값은 캐릭터와 전문화 %s에서 %s 역할로 나옵니다. 레벨이 오르거나 장비를 바꾸거나 특성 점수를 쓰면 바뀝니다. 숫자를 바꾸면 초기화할 때까지 직접 정한 값이 유지됩니다.",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "이 값은 캐릭터에서 %s 역할로 나옵니다. 레벨이 오르거나 장비를 바꾸거나 특성 점수를 쓰면 바뀝니다. 숫자를 바꾸면 초기화할 때까지 직접 정한 값이 유지됩니다.",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] = "%s 전문화, %s 역할로 장비를 평가합니다. 직접 고른 설정입니다.",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] =
+    "%s 전문화, %s 역할로 장비를 평가합니다. 아직 특성 점수를 쓰지 않았습니다.",
+  ["Weighing gear for %s, as %s, from your talents."] = "특성에 따라 %s 전문화, %s 역할로 장비를 평가합니다.",
+  ["Unknown spec %s. Use one of: %s"] = "알 수 없는 전문화: %s. 다음 중 하나를 쓰세요: %s",
+  ["Unknown role %s. Use one of: %s"] = "알 수 없는 역할: %s. 다음 중 하나를 쓰세요: %s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "저장한 가중치가 없습니다. /gc weights save <이름> 으로 저장하세요",
+  ["Saved weights: %s"] = "저장한 가중치: %s",
+  ["Saved these weights as %s."] = "이 가중치를 %s(으)로 저장했습니다.",
+  ["No saved weights named %s."] = "%s(이)라는 이름으로 저장한 가중치가 없습니다.",
+  ["Using your weights %s."] = "저장한 가중치 %s을(를) 사용합니다.",
+  ["%d of %d slots"] = "%d/%d 슬롯",
+  ["%d upgrades for %s"] = "업그레이드 %d개, %s",
+  ["%s left of the budget"] = "예산 중 %s 남음",
+  ["%s over the budget"] = "예산보다 %s 초과",
+  ["%s points"] = "%s점",
+  ["Add %d to BUY list"] = "BUY 목록에 %d개 추가",
+  ["Add to BUY list puts the strongest mix your budget pays for on the list. The percent at the top sets how much of your gold it may spend."] = "BUY 목록에 추가는 예산으로 살 수 있는 가장 강한 조합을 목록에 넣습니다. 위쪽의 퍼센트로 골드 중 얼마를 쓸지 정합니다.",
+  ["Already yours: equip it, it costs nothing."] = "이미 가진 장비: 착용하세요, 비용이 들지 않습니다.",
+  ["Best set for your gold"] = "내 골드로 살 수 있는 최고 세트",
+  ["Your set"] = "내 세트",
+  ["Better ones need level %d: %d levels to go."] = "더 나은 장비는 %d레벨 필요: %d레벨 남음.",
+  ["Better ones need level %d: one level to go."] = "더 나은 장비는 %d레벨 필요: 1레벨 남음.",
+  ["Costs more than your budget."] = "예산보다 비쌉니다.",
+  ["DPS"] = "DPS",
+  ["Each slot fills in as its group is weighed, a few milliseconds a frame. Keep playing: nothing freezes, and closing HERO stops it."] = "각 슬롯은 그룹이 평가되는 대로 채워지며, 프레임당 몇 밀리초만 씁니다. 계속 플레이하세요: 아무것도 멈추지 않고, HERO를 닫으면 중단됩니다.",
+  ["Every upgrade here costs more than your budget: the cheapest is %s."] = "이 슬롯의 모든 업그레이드가 예산보다 비쌉니다: 가장 싼 것은 %s입니다.",
+  ["Fits your budget, but the set spends it on stronger buys."] = "예산 안이지만, 세트가 더 강한 구매에 예산을 씁니다.",
+  ["GoldCap does not weigh trinket, shirt and tabard effects."] = "GoldCap은 장신구, 속옷, 휘장의 효과를 평가하지 않습니다.",
+  ["In the best set for your gold."] = "내 골드로 살 수 있는 최고 세트에 포함.",
+  ["In your bags:"] = "가방 안:",
+  ["On your BUY list"] = "BUY 목록에 있음",
+  ["On your BUY list, not a pick now"] = "BUY 목록에 있지만 지금은 추천 아님",
+  ["One upgrade for %s"] = "업그레이드 1개, %s",
+  ["Over budget"] = "예산 초과",
+  ["Points"] = "점수",
+  ["Score"] = "평가",
+  ["Slot"] = "슬롯",
+  ["Still weighing this slot."] = "이 슬롯은 아직 평가 중입니다.",
+  ["The strip shows what you wear in every slot. A figure under a slot: the auction house has something better for it. Hover a slot to see why it has none."] = "스트립은 각 슬롯에 착용한 장비를 보여줍니다. 슬롯 아래 숫자: 경매장에 더 나은 것이 있습니다. 슬롯에 마우스를 올리면 없는 이유를 볼 수 있습니다.",
+  ["Tick a row to put it on your Upgrades list, untick it to take it off. The star is GoldCap's pick."] = "행을 체크하면 업그레이드 목록에 넣고, 체크를 풀면 뺍니다. 별은 GoldCap 추천입니다.",
+  ["Weighing the auction house"] = "경매장 평가 중",
+  ["You wear a two-hander, so the off hand stays empty."] = "양손 무기를 착용 중이라 보조장비 슬롯은 비어 있습니다.",
+  ["You wear → best buy"] = "착용 → 최고의 구매",
+  ["Your DPS %s → %s (+%d%%)"] = "내 DPS %s → %s (+%d%%)",
+  ["Your main hand's pick is a two-hander."] = "주장비 추천이 양손 무기입니다.",
+  ["lvl %d"] = "%d레벨",
+  ["up to %s of %s"] = "%s까지 (보유 %s)",
+  ["Equip"] = "착용",
+  ["You cannot change gear in combat."] = "전투 중에는 장비를 바꿀 수 없습니다.",
+  ["%d points"] = "%d점",
+  ["1 point"] = "1점",
+  ["Weights from"] = "가중치 출처",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "착용",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "%s 대체",
+  ["Empty slot"] = "빈 슬롯",
+  ["Best set"] = "최고 세트",
+  ["Click the row for other choices"] = "행을 클릭하면 다른 선택지",
+  ["Shift: full tooltips"] = "Shift: 전체 툴팁",
+  ["%d more"] = "%d개 더",
+  -- HERO: a slot's other choices under its row.
+  ["Done"] = "완료",
+  ["Your pick"] = "내 선택",
+  ["Level %d"] = "%d레벨",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "부위마다 한 개만 BUY 목록에 들어갑니다. 채워진 항목을 클릭하면 %s 부위를 뺍니다.",
+  ["All of them on your BUY list"] = "모두 BUY 목록에 있음",
+  ["One of them on your BUY list for %s"] = "그중 1개는 BUY 목록에 있음, %s",
+  ["%d of them on your BUY list for %s"] = "그중 %d개는 BUY 목록에 있음, %s",
+  ["Your choice for this slot."] = "이 슬롯에 고른 장비입니다.",
+  ["For later: the set buys only what you can wear at your level."] = "나중을 위한 장비: 세트는 지금 레벨에서 착용할 수 있는 것만 삽니다.",
+  ["Another choice for this slot."] = "이 슬롯의 다른 선택지입니다.",
 }

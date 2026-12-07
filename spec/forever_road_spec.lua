@@ -31,6 +31,21 @@ describe("ForeverRoad", function()
 
   after_each(function() for k, v in pairs(saved) do _G[k] = v end end)
 
+  -- { last, played, now } -> { added, played }: the clock's one rule, shared with the farm session.
+  local ADVANCE = {
+    { nil, nil, 100, 0, 0 },     -- a first reading counts nothing
+    { 100, 50, 280, 180, 230 },  -- three minutes: still play
+    { 100, 50, 281, 0, 50 },     -- a second more: time away
+    { 100, 50, 90, 0, 50 },      -- a clock that went back counts nothing
+  }
+  for i, c in ipairs(ADVANCE) do
+    it(("advances the played clock, case %d"):format(i), function()
+      local clock = { last = c[1], played = c[2] }
+      assert.equal(c[4], R.Advance(clock, c[3]))
+      assert.same({ last = c[3], played = c[5] }, clock)
+    end)
+  end
+
   it("reads money the way players type it", function()
     assert.equal(125000, R.ParseMoney("12g 50s"))
     assert.equal(125000, R.ParseMoney(" 12G50S "))

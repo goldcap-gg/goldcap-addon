@@ -126,7 +126,11 @@ describe("SoldFrame", function()
     function tooltip:IsShown() return self.shown end
     function tooltip:SetItemByID(id) self.itemID = id end
     function tooltip:SetText(text) self.title = text end
-    function tooltip:AddLine(text) self.lines[#self.lines + 1] = text end
+    function tooltip:AddLine(text, _, _, _, wrap)
+      self.lines[#self.lines + 1] = text
+      self.wraps = self.wraps or {}
+      self.wraps[#self.lines] = wrap
+    end
     function tooltip:AddDoubleLine(left, right) self.lines[#self.lines + 1] = left .. " | " .. right end
     function tooltip:Show() self.shown = true end
     function tooltip:Hide() self.shown = false end
@@ -415,6 +419,37 @@ describe("SoldFrame", function()
         end
         assert.same({ "Gold you carry | 47g 18s", "Your bags | 34g 92s", "Riding cost | 90g", " ",
           "At your pace you reach it at level 12." }, shown)
+      end)
+
+      it("adds the farm session's card: gold an hour, its best item, the total and time, and the sums on hover", function()
+        for _, f in ipairs({ "Core/ForeverRoad.lua", "Core/ForeverValue.lua", "Core/ForeverFarm.lua", "UI/SoldFrame.lua",
+            "UI/SoldFarm_Camelot.lua" }) do
+          helper.loadModule(f, GC)
+        end
+        GC.Sold.Attach(region("Frame"), { panelLeft = 88, panelRightInset = 32, top = -36, bottom = 12,
+          rowWidth = 600, rowHeight = 32 })
+        GC.ForeverRoad.Snapshot = function() return { money = 1, bags = 1, cost = 900000 } end
+        local t = { open = true, seconds = 1800, coin = 300, vendor = 500, ah = 9500, best = 9700, total = 10000,
+          perHour = 20000, basis = "best", unpriced = 0, zones = {},
+          items = { { id = 7909, n = 2, q = 2, vendor = 400, ah = 9500, best = 9500 } } }
+        GC.FarmClient = { Totals = function() return t end, NAMES = { zone = function() return nil end } }
+        _G.C_Item = { GetItemNameByID = function() return "Aquamarine" end, GetItemIconByID = function() return 135 end }
+        show()
+        local card = view().cards[5]
+        assert.is_true(card.frame:IsShown())
+        assert.equal("FARMING NOW", card.label:GetText())
+        assert.equal("2g an hour", visibleText(card.value:GetText()))
+        assert.equal("Aquamarine x2", card.name:GetText())
+        assert.equal(135, card.icon.texture)
+        assert.equal("1g in 30m", visibleText(card.sub:GetText()))
+        card.frame.scripts.OnEnter(card.frame)
+        assert.equal("FARMING NOW", tooltip.title)
+        assert.equal("Time farmed | 30m", tooltip.lines[1])
+        local basis
+        for i, ln in ipairs(tooltip.lines) do if ln:find("Gold an hour counts", 1, true) then basis = i end end
+        assert.is_truthy(basis)
+        assert.truthy(tooltip.lines[basis]:find("\n", 1, true))   -- broken into lines by GoldCap
+        assert.is_not_true(tooltip.wraps[basis])                -- and not a second time by the client
       end)
 
       it("asks for the riding cost before one is set", function()

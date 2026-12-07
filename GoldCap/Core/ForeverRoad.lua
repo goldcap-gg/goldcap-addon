@@ -52,14 +52,23 @@ function GC.ForeverRoad.Plain(copper)
   return ("%dc"):format(c)
 end
 
+-- The played-time clock's one rule, here and in the farm session (Core/ForeverFarm.lua): a reading
+-- at `now` adds the time since the clock's last reading to `c.played` when that is at most
+-- GAP_SECONDS; a longer silence is time away and adds nothing. Answers the seconds it added.
+function GC.ForeverRoad.Advance(c, now)
+  local added = 0
+  if type(c.last) == "number" and now >= c.last and now - c.last <= C.GAP_SECONDS then
+    added = now - c.last
+  end
+  c.played = (c.played or 0) + added
+  c.last = now
+  return added
+end
+
 -- One reading of a character's clock: `now` epoch seconds, `money` copper, `progress` its level
 -- plus the share of the level done (20.5 = halfway through 20).
 function GC.ForeverRoad.Tick(c, now, money, progress)
-  if type(c.last) == "number" and now >= c.last and now - c.last <= C.GAP_SECONDS then
-    c.played = (c.played or 0) + (now - c.last)
-  end
-  c.played = c.played or 0
-  c.last = now
+  GC.ForeverRoad.Advance(c, now)
   c.samples = type(c.samples) == "table" and c.samples or {}
   local lastSample = c.samples[#c.samples]
   local lastPlayed = lastSample and tonumber(lastSample:match("^(%d+)")) or nil
@@ -274,5 +283,5 @@ function GC.ForeverRoad.Slash(rest)
   for _, line in ipairs(GC.ForeverRoad.Lines(GC.ForeverRoad.Snapshot())) do GC.Print(line) end
   if GC.Sold and GC.Sold.RefreshIfShown then GC.Sold.RefreshIfShown() end
   -- And the HERO tab's mount tile and panel (UI/HeroFrame.lua), where one is up.
-  if GC.Hero and GC.Hero.RefreshIfShown then GC.Hero.RefreshIfShown(true) end
+  if GC.Hero and GC.Hero.RefreshIfShown then GC.Hero.RefreshIfShown(true, "mount") end
 end

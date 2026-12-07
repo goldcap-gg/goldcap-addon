@@ -202,7 +202,6 @@ GC.Locales.zhCN = {
   ["Items in your bags that fetch more on the auction house than at a vendor: %d (%s more)."] =
     "背包中在拍卖行比卖给商人更值钱的物品：%d 件（多 %s）。",
   ["Items still loading: %d. Open this again in a moment."] = "仍在加载的物品：%d 件。请稍后再打开。",
-  ["Reading the auction house's items: %d left."] = "正在读取拍卖行的物品：还剩 %d 件。",
   ["Loot counting is off. Type /gc loot clear to remove what was recorded."] =
     "掉落统计已关闭。输入 /gc loot clear 可删除已记录的内容。",
   ["Loot counting is on."] = "掉落统计已开启。",
@@ -1039,6 +1038,7 @@ GC.Locales.zhCN = {
     "远低于市场价，转售速度未知。点击购买",
   ["No deals in your last scan."] =
     "上次扫描没有交易。",
+  ["Full scan of the auction house…"] = "正在完整扫描拍卖行…",
   ["Deals appear as soon as the scan finds them."] =
     "扫描一找到交易就会显示。",
   ["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."] =
@@ -1896,23 +1896,14 @@ GC.Locales.zhCN = {
   ["Scan %s ago"] = "%s 前扫描",
   ["Scan again to read each version's own stats."] = "重新扫描以读取每个版本各自的属性。",
   ["Mount at 40"] = "40 级坐骑",
-  ["Best for my gold (%d)"] = "我的金币能买的最佳（%d 件）",
-  ["Best for my gold"] = "我的金币能买的最佳",
   ["GoldCap's pick: part of the strongest mix your gold pays for"] = "GoldCap 推荐：你的金币买得起的最强组合中的一件",
   ["How HERO works"] = "HERO 使用说明",
-  ["A gold frame: the auction house has something better for that slot. Click the slot to see its choices."] =
-    "金色边框：拍卖行有适合这个部位的更好装备。点击该部位查看可选装备。",
-  ["+ puts a piece on your Upgrades list, its check takes it off. The star is GoldCap's pick."] =
-    "+ 把装备加入你的“装备升级”清单，勾选标记则把它移出。星标是 GoldCap 的推荐。",
-  ["Best for my gold puts the strongest mix your gold pays for on the list, and the percent beside it sets how much of your gold it may spend. The bar shows what the list costs and the gold left."] =
-    "“我的金币能买的最佳”会把你的金币买得起的最强组合加入清单，旁边的百分比决定它可以用掉多少金币。底部栏显示清单总价和剩余金币。",
   ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
     "打开 BUY，在拍卖行里买下清单。“属性权重”决定哪些属性对你的职业重要。",
   ["HERO: gear upgrades for your character from the auction house"] = "HERO：在拍卖行为你的角色找装备升级",
   ["Open BUY"] = "打开 BUY",
   ["Nothing on the auction house fits the gold you carry yet."] =
     "拍卖行上暂时没有你身上的金币买得起的装备。",
-  ["Left after"] = "购买后剩余",
   ["What counts for a %s"] = "%s看重的属性",
   ["The list changes as you type"] = "列表随输入即时变化",
   ["Strength, Agility, Attack Power and DPS come from your character and change as it levels and gears up. Change a number and yours stay until Reset."] =
@@ -1937,14 +1928,6 @@ GC.Locales.zhCN = {
   ["Upgrades"] = "装备升级",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
   ["Stat weights"] = "属性权重",
-  ["Click a slot to see what you can buy for it."] = "点击一个部位，查看可以为它购买的装备。",
-  ["Still reading what you wear here. This fills in by itself."] = "仍在读取这个部位穿戴的装备，读完会自动填入。",
-  ["You wear %s"] = "当前穿戴：%s",
-  ["Nothing worn here"] = "此部位未装备物品",
-  ["In your list: %d"] = "清单中：%d 件",
-  ["Still reading what you wear: the picks may change"] = "仍在读取你穿戴的装备：选择可能会变",
-  ["List cost"] = "清单总价",
-  ["Short by %s"] = "还差 %s",
   ["TOOLTIPS"] = "鼠标提示",
   ["Disenchant value"] = "分解价值",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "装备的物品提示下方：按你扫描的价格，分解一次平均值多少。",
@@ -2224,12 +2207,7 @@ GC.Locales.zhCN = {
     "点击：按进入面板的时间，最新的行排在最前。再点一次：恢复平常的顺序。",
   ["NEW marks a row that came onto the board after its first rows of this visit to the auction house, until it has been on your screen for a minute."] =
     "“新”标记本次打开拍卖行后、在面板最初那批行之后进入面板的行，在你的屏幕上显示满一分钟后消失。",
-  ["%d%% of my gold"] = "我的金币的 %d%%",
-  ["How much of the gold you carry Best for my gold may spend. The star marks GoldCap's pick for it."] =
-    "“我的金币能买的最佳”可以花掉身上金币的多少。星标是 GoldCap 在这个额度内的推荐。",
   ["Nothing on the auction house fits %d%% of your gold yet."] = "拍卖行上暂时没有你身上 %d%% 的金币买得起的装备。",
-  ["Best for %d%% of my gold"] = "我的金币 %d%% 能买的最佳",
-  ["Best for %d%% of my gold (%d)"] = "我的金币 %d%% 能买的最佳（%d 件）",
   -- HERO weighed by Forever Leveling BiS.
   ["Forever Leveling BiS sets the weights for your spec, %s, and your level. Change the spec or its weights there: /bis"] =
     "Forever Leveling BiS 按你的专精（%s）和等级设定属性权重。专精和权重请在它里面修改：/bis",
@@ -2270,4 +2248,230 @@ GC.Locales.zhCN = {
   ["this one is the cheapest"] = "这件最便宜",
   ["%s listed across all versions"] = "所有版本共 %s 件",
   ["requires %d"] = "需要等级 %d",
+  ["Gold an hour counts the coin and the items at a vendor."] =
+    "每小时金币按商人价格计算金钱和物品。",
+  ["Gold an hour counts the coin and the items on the AH after its cut."] =
+    "每小时金币按拍卖行扣除手续费后的价格计算金钱和物品。",
+  ["Gold an hour counts the coin and each item at the better of a vendor and the AH."] =
+    "每小时金币按商人和拍卖行中较高的价格计算金钱和每件物品。",
+  ["Farming now: %s, %s an hour."] =
+    "正在刷：%s，每小时 %s。",
+  ["Farming now: %s. Gold an hour shows after 5 minutes of farming."] =
+    "正在刷：%s。刷满 5 分钟后显示每小时金币。",
+  ["Last farm: %s, %s an hour."] =
+    "上次刷：%s，每小时 %s。",
+  ["Last farm: %s, too short for gold an hour."] =
+    "上次刷：%s，时间太短，无法算出每小时金币。",
+  ["Coin %s. Items: %s at a vendor, %s on the AH after its cut."] =
+    "金钱 %s。物品：商人 %s，拍卖行扣除手续费后 %s。",
+  ["%d items have no AH price yet: scan the auction house."] =
+    "%d 件物品还没有拍卖行价格：请扫描拍卖行。",
+  ["%s x%d (%s)"] =
+    "%s x%d (%s)",
+  ["Best loot: %s."] =
+    "最佳拾取：%s。",
+  ["Where: %s."] =
+    "地点：%s。",
+  ["Type /gc farm reset to start a new session."] =
+    "输入 /gc farm reset 开始新的记录。",
+  ["The next loot starts a new farm session."] =
+    "下一次拾取将开始新的刷金记录。",
+  ["No farm session yet: your next loot starts one."] =
+    "还没有刷金记录：你的下一次拾取会开始一次。",
+  ["LOOT"] =
+    "拾取",
+  ["On the AH after its cut"] =
+    "拍卖行扣除手续费后",
+  ["FARMING NOW"] =
+    "正在刷",
+  ["LAST FARM"] =
+    "上次刷",
+  ["%s an hour"] =
+    "每小时 %s",
+  ["%s in %s"] =
+    "%s，用时 %s",
+  ["%s so far: gold an hour after 5 minutes"] =
+    "目前 %s：5 分钟后显示每小时金币",
+  ["Time farmed"] =
+    "刷金时间",
+  ["Coin"] =
+    "金钱",
+  ["Items at a vendor"] =
+    "物品（商人价）",
+  ["Items on the AH after its cut"] =
+    "物品（拍卖行扣除手续费后）",
+  ["Gold an hour"] =
+    "每小时金币",
+  ["Card for valuable loot"] =
+    "贵重拾取卡片",
+  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
+    "拾取到扣除拍卖行手续费后至少值下方金额的物品，或稀有及以上品质的物品时，显示一张小卡片，并播放你的交易提示音。点击即可关闭。",
+  ["Card for one item worth"] =
+    "单件价值达到多少显示卡片",
+  ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
+    "显示卡片所需的单件最低价值，按商人或扣除手续费后的拍卖行价格计算。可输入 50s 或 1g。",
+  ["Gold an hour counts items at"] =
+    "每小时金币的物品计价",
+  ["BEST"] =
+    "最佳",
+  ["AH"] =
+    "拍卖行",
+  ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
+    "每件物品按商人和扣除手续费后的拍卖行中较高的价格、按商人价格，或按扣除手续费后的拍卖行价格计算。金钱始终计入。",
+  ["your farming: gold an hour, coin and loot, or reset to start anew"] =
+    "你的刷金：每小时金币、金钱和拾取，或用 reset 重新开始",
+  -- Moving from TSM (UI/TsmMoveDialog.lua, UI/ImportDialog.lua).
+  ["Move from TSM"] =
+    "从 TSM 迁移",
+  ["TSM profile: %s"] =
+    "TSM 配置文件：%s",
+  ["Change profile"] =
+    "换一个配置文件",
+  ["Groups"] =
+    "分组",
+  ["Items"] =
+    "物品",
+  ["Operations"] =
+    "操作",
+  ["Each group becomes a BUY list. Each item comes with its Shopping restock quantity, and with its Shopping or Sniper maximum price as the most GoldCap pays for one."] =
+    "每个分组都会变成一个 BUY 清单。每件物品都带上它在“购买”中的补货数量，以及“购买”或“狙击”中的最高价，作为 GoldCap 为一件物品支付的上限。",
+  ["Lists from your last move: %d. They are updated, not made again."] =
+    "上次迁移的清单：%d。它们会被更新，不会再建一次。",
+  ["Can't be moved: %d"] =
+    "无法迁移：%d",
+  ["Battle pets: %d"] =
+    "战斗宠物：%d",
+  ["Items GoldCap cannot read: %d"] =
+    "GoldCap 读不懂的物品：%d",
+  ["Crafting operations: %d"] =
+    "“制造”操作：%d",
+  ["Mailing operations: %d"] =
+    "“邮寄”操作：%d",
+  ["Vendoring operations: %d"] =
+    "“NPC供应商”操作：%d",
+  ["Warehousing operations: %d"] =
+    "“仓库”操作：%d",
+  ["Other TSM operations: %d"] =
+    "其他 TSM 操作：%d",
+  ["Auctioning operations after the first in a group: %d"] =
+    "分组中第一个之后的“拍卖”操作：%d",
+  ["Auctioning minimum prices that are formulas: %d"] =
+    "以公式写成的“拍卖”最低价：%d",
+  ["GoldCap also keeps a copy of your groups and their Auctioning settings for goldcap.gg. It is saved at your next /reload."] =
+    "GoldCap 还会为 goldcap.gg 保留一份你的分组及其“拍卖”设置的副本，在你下次 /reload 时保存。",
+  ["Make BUY lists"] =
+    "建立 BUY 清单",
+  ["Asking TSM for prices: %d of %d"] =
+    "正在向 TSM 询价：%d / %d",
+  ["BUY lists made: %d"] =
+    "已建立的 BUY 清单：%d",
+  ["BUY lists updated: %d"] =
+    "已更新的 BUY 清单：%d",
+  ["Items TSM has no price for: %d. BUY uses its own price limit for them."] =
+    "TSM 没有价格的物品：%d。BUY 对它们使用自己的价格上限。",
+  ["TSM is not loaded."] =
+    "TSM 未加载。",
+  ["TSM has not finished loading. Try again in a moment."] =
+    "TSM 尚未加载完毕，请稍后再试。",
+  ["This TSM profile has no groups with items."] =
+    "此 TSM 配置文件中没有含物品的分组。",
+  -- 0.49.0: HERO's stats for every role, in the stat weights panel.
+  ["Healing done by your spells"] = "法术治疗量",
+  ["Ranged attack power from Equip lines"] = "来自“装备：”效果的远程攻击强度",
+  ["Attack power in cat and bear forms"] = "猎豹和熊形态下的攻击强度",
+  ["Chance to crit with melee and ranged attacks"] = "近战和远程攻击的爆击几率",
+  ["Chance to hit with melee and ranged attacks"] = "近战和远程攻击的命中几率",
+  ["Chance to crit with spells"] = "法术爆击几率",
+  ["Chance to hit with spells"] = "法术命中几率",
+  ["Mana every 5 seconds, even while casting"] = "每5秒恢复法力值，施法时也有效",
+  ["Fewer hits and crits taken, more dodges, parries and blocks"] = "受到的命中和爆击更少，躲闪、招架和格挡更多",
+  ["Chance to dodge an attack"] = "躲闪攻击的几率",
+  ["Chance to parry an attack"] = "招架攻击的几率",
+  ["Chance to block with a shield"] = "用盾牌格挡的几率",
+  ["Damage a shield block stops"] = "盾牌格挡挡下的伤害",
+  ["Damage of spells of this school only"] = "仅限该系法术的伤害",
+  -- 0.49.0: HERO weighs for the character's spec and role.
+  ["melee"] = "近战",
+  ["ranged"] = "远程",
+  ["caster"] = "法系",
+  ["healer"] = "治疗",
+  ["tank"] = "坦克",
+  ["These come from your character and its spec, %s, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "这些权重来自你的角色及其专精%s，按%s计算。角色升级、更换装备或分配天赋点时会改变。修改某个数字后，你的数值会一直保留，直到重置。",
+  ["These come from your character, as %s. They change as it levels, gears up or spends talent points. Change a number and yours stay until Reset."] =
+    "这些权重来自你的角色，按%s计算。角色升级、更换装备或分配天赋点时会改变。修改某个数字后，你的数值会一直保留，直到重置。",
+  -- 0.49.0: /gc weights names the spec and role, and keeps named sets.
+  ["Weighing gear for %s, as %s, your choice."] = "按专精%s、%s评估装备，这是你的选择。",
+  ["Weighing gear for %s, as %s: no talent points spent yet."] = "按专精%s、%s评估装备：还没有分配天赋点。",
+  ["Weighing gear for %s, as %s, from your talents."] = "根据你的天赋，按专精%s、%s评估装备。",
+  ["Unknown spec %s. Use one of: %s"] = "未知的专精%s。请使用以下之一：%s",
+  ["Unknown role %s. Use one of: %s"] = "未知的职责%s。请使用以下之一：%s",
+  ["No saved weights yet. Save these with /gc weights save <name>"] =
+    "还没有保存的权重。用 /gc weights save <名称> 保存当前权重",
+  ["Saved weights: %s"] = "已保存的权重：%s",
+  ["Saved these weights as %s."] = "已将这些权重保存为%s。",
+  ["No saved weights named %s."] = "没有名为%s的已保存权重。",
+  ["Using your weights %s."] = "正在使用你的权重%s。",
+  ["%d of %d slots"] = "已评估 %d / %d 个部位",
+  ["%d upgrades for %s"] = "%d 件升级，共 %s",
+  ["%s left of the budget"] = "预算剩余 %s",
+  ["%s over the budget"] = "超出预算 %s",
+  ["%s points"] = "%s 分",
+  ["Add %d to BUY list"] = "将 %d 件加入 BUY 清单",
+  ["Add to BUY list puts the strongest mix your budget pays for on the list. The percent at the top sets how much of your gold it may spend."] = "加入 BUY 清单会把你的预算能买到的最强组合放进清单。顶部的百分比决定它可以花掉你多少金币。",
+  ["Already yours: equip it, it costs nothing."] = "已经是你的：装备它，不花钱。",
+  ["Best set for your gold"] = "你的金币能买的最佳套装",
+  ["Your set"] = "你的套装",
+  ["Better ones need level %d: %d levels to go."] = "更好的装备需要 %d 级：还差 %d 级。",
+  ["Better ones need level %d: one level to go."] = "更好的装备需要 %d 级：还差 1 级。",
+  ["Costs more than your budget."] = "超出你的预算。",
+  ["DPS"] = "DPS",
+  ["Each slot fills in as its group is weighed, a few milliseconds a frame. Keep playing: nothing freezes, and closing HERO stops it."] = "每个部位在其组别评估完成后填入，每帧只占几毫秒。继续游戏：不会卡顿，关闭 HERO 即停止。",
+  ["Every upgrade here costs more than your budget: the cheapest is %s."] = "这里所有升级都超出你的预算：最便宜的是 %s。",
+  ["Fits your budget, but the set spends it on stronger buys."] = "在预算之内，但套装把预算花在了更强的购买上。",
+  ["GoldCap does not weigh trinket, shirt and tabard effects."] = "GoldCap 不评估饰品、衬衣和战袍的效果。",
+  ["In the best set for your gold."] = "属于你的金币能买的最佳套装。",
+  ["In your bags:"] = "在你的背包中：",
+  ["On your BUY list"] = "已在你的 BUY 清单上",
+  ["On your BUY list, not a pick now"] = "在你的 BUY 清单上，但现在不是推荐",
+  ["One upgrade for %s"] = "1 件升级，共 %s",
+  ["Over budget"] = "超出预算",
+  ["Points"] = "分数",
+  ["Score"] = "评分",
+  ["Slot"] = "部位",
+  ["Still weighing this slot."] = "这个部位仍在评估中。",
+  ["The strip shows what you wear in every slot. A figure under a slot: the auction house has something better for it. Hover a slot to see why it has none."] = "这一排显示你每个部位穿着的装备。部位下方的数字：拍卖行有更好的。把鼠标移到部位上可以看到没有推荐的原因。",
+  ["Tick a row to put it on your Upgrades list, untick it to take it off. The star is GoldCap's pick."] = "勾选一行把它加入装备升级清单，取消勾选即移除。星标是 GoldCap 的推荐。",
+  ["Weighing the auction house"] = "正在评估拍卖行",
+  ["You wear a two-hander, so the off hand stays empty."] = "你装备着双手武器，所以副手留空。",
+  ["You wear → best buy"] = "当前装备 → 最佳购买",
+  ["Your DPS %s → %s (+%d%%)"] = "你的 DPS %s → %s（+%d%%）",
+  ["Your main hand's pick is a two-hander."] = "主手推荐的是双手武器。",
+  ["lvl %d"] = "%d 级",
+  ["up to %s of %s"] = "最多 %s（共 %s）",
+  ["Equip"] = "装备",
+  ["You cannot change gear in combat."] = "战斗中无法更换装备。",
+  ["%d points"] = "%d 点",
+  ["1 point"] = "1 点",
+  ["Weights from"] = "权重来源",
+  -- HERO: the label over what you wear, beside a hovered piece.
+  ["You wear"] = "当前装备",
+  -- HERO's card for a hovered piece.
+  ["Replaces %s"] = "替换%s",
+  ["Empty slot"] = "空栏位",
+  ["Best set"] = "最佳套装",
+  ["Click the row for other choices"] = "点击该行查看其他选择",
+  ["Shift: full tooltips"] = "Shift：完整提示",
+  ["%d more"] = "还有 %d 件",
+  -- HERO: a slot's other choices under its row.
+  ["Done"] = "完成",
+  ["Your pick"] = "你的选择",
+  ["Level %d"] = "%d级",
+  ["One piece per slot goes on your BUY list. Click the filled one to take %s off."] = "每个部位只有一件进入 BUY 清单。点击已选中的一项即可移除%s。",
+  ["All of them on your BUY list"] = "全部已在 BUY 清单中",
+  ["One of them on your BUY list for %s"] = "其中 1 件已在 BUY 清单中，共 %s",
+  ["%d of them on your BUY list for %s"] = "其中 %d 件已在 BUY 清单中，共 %s",
+  ["Your choice for this slot."] = "你为这个部位选的装备。",
+  ["For later: the set buys only what you can wear at your level."] = "以后再用：套装只买你当前等级能穿的装备。",
+  ["Another choice for this slot."] = "这个部位的另一个选择。",
 }

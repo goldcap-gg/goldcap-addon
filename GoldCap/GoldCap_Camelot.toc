@@ -87,7 +87,14 @@ Core/ForeverFlips.lua
 Core/ForeverGearFlips.lua
 Core/ForeverRoad.lua
 Core/ForeverUpgrades.lua
+Core/HeroIndex.lua
+Core/HeroEngine.lua
+Core/HeroSchedule.lua
+Core/HeroSpec.lua
+Core/HeroModels.lua
+Core/HeroView.lua
 Core/ForeverLoot.lua
+Core/ForeverFarm.lua
 Core/HotSet.lua
 Core/AutoReadout.lua
 Core/DrillQueue.lua
@@ -110,6 +117,7 @@ Core/PurchaseSlot.lua
 Core/PurchaseCall.lua
 Core/ListStrings.lua
 Core/AppRuns.lua
+Core/TsmMigrate.lua
 Core/Caps.lua
 Core/GroupRules.lua
 Core/SellRounds.lua
@@ -140,6 +148,9 @@ Services/Sell/Session.lua
 Services/CraftClient.lua
 Services/CraftClient_Camelot.lua
 Services/SourcesClient_Camelot.lua
+Services/FarmClient_Camelot.lua
+Services/HeroClient_Camelot.lua
+Services/TsmMove.lua
 UI/Kit/Tokens.lua
 UI/Kit/Skins.lua
 UI/Kit/Icons.lua
@@ -162,6 +173,7 @@ UI/OptionsPage.lua
 UI/VendorListDialog.lua
 UI/SniperInspector.lua
 UI/DealSound.lua
+UI/LootCard_Camelot.lua
 UI/SniperFrame.lua
 UI/SniperFrame_Camelot.lua
 UI/SniperGearLoop_Camelot.lua
@@ -183,12 +195,14 @@ UI/Sell/PostPanel.lua
 UI/Sell/Keys.lua
 UI/SoldFrame.lua
 UI/SellPace_Camelot.lua
+UI/SoldFarm_Camelot.lua
 UI/SoldReceipt.lua
 UI/BuyCapEditor.lua
 UI/BuyFrame.lua
 UI/BuyFrame_Camelot.lua
 UI/HeroFrame.lua
 UI/BuyLists.lua
+UI/TsmMoveDialog.lua
 UI/BuyAddBox.lua
 UI/BuySearch.lua
 UI/BuyVendorPanel.lua

@@ -797,6 +797,24 @@ describe("AppRuns", function()
         assert.is_nil(run.lines[1].ver)
       end)
 
+      -- A group moved from TSM again: its max price or its item level moved, nothing else.
+      it("counts a changed ceiling or item level as a change", function()
+        local run = GC.AppRuns.NewList(nil, { { i = 190395, q = 1, cc = 9000, minIlvl = 610 } })
+        run.updatedAt = 5
+        local _, changed = GC.AppRuns.SetLines(run.code, { { i = 190395, q = 1, cc = 9000, minIlvl = 610 } })
+        assert.is_false(changed)
+        _, changed = GC.AppRuns.SetLines(run.code, { { i = 190395, q = 1, cc = 8000, minIlvl = 610 } })
+        assert.is_true(changed)
+        assert.equal(8000, run.lines[1].cc)
+        _, changed = GC.AppRuns.SetLines(run.code, { { i = 190395, q = 1, cc = 8000, minIlvl = 600 } })
+        assert.is_true(changed)
+        assert.equal(600, run.lines[1].minIlvl)
+        _, changed = GC.AppRuns.SetLines(run.code, { { i = 190395, q = 1 } })
+        assert.is_true(changed)
+        assert.is_nil(run.lines[1].cc)
+        assert.is_nil(run.lines[1].minIlvl)
+      end)
+
       it("never rewrites a pasted list or a goldcap.gg one", function()
         GC.db.runs.p = { code = "p", origin = "paste", updatedAt = 1, lines = { { i = 1, q = 1 } } }
         GC.db.runs.a = { code = "a", origin = "app", updatedAt = 1, lines = { { i = 1, q = 1 } } }

@@ -121,8 +121,15 @@ describe("WoW: Forever", function()
     set(api.refreshRows, "content", { SetHeight = function() end })
     set(api.refreshRows, "createRow", fakeRow)
     api.scrolledTo = nil
+    api.spinner = { shown = false, shows = 0 }
+    function api.spinner:IsShown() return self.shown end
+    function api.spinner:SetShown(on)
+      if on and not self.shown then self.shows = self.shows + 1 end
+      self.shown = on and true or false
+    end
     set(show, "frame", {
       scroll = { SetVerticalScroll = function(_, value) api.scrolledTo = value end },
+      emptySpinner = api.spinner,
       emptyText = { SetText = function(_, text) api.emptyText = text end,
         Show = function() end, Hide = function() api.emptyText = nil end },
       status = { SetText = function(_, text) api.status = text end, GetText = function() return api.status end },
@@ -197,7 +204,10 @@ describe("WoW: Forever", function()
       api.GC.Sniper._SetBoard(board)
       for _ = 1, 3 do -- every tick of the scan says the same thing
         api.GC.Sniper._UpdateEmptyState(0)
-        assert.is_truthy(api.emptyText:find("Scanning the auction house…", 1, true))
+        assert.is_truthy(api.emptyText:find("Full scan of the auction house…", 1, true))
+        -- The loading ring turns under it (owner, 2026-12-06), shown once, not started over each tick.
+        assert.is_true(api.spinner.shown)
+        assert.equal(1, api.spinner.shows)
         assert.is_truthy(api.emptyText:find("Deals appear as soon as the scan finds them.", 1, true))
         assert.is_nil(api.emptyText:find("No deals in your last scan.", 1, true))
       end
@@ -205,8 +215,11 @@ describe("WoW: Forever", function()
     busy = false
     api.GC.Sniper._UpdateEmptyState(0)
     assert.is_truthy(api.emptyText:find("No deals in your last scan.", 1, true))
-    api.GC.Sniper._UpdateEmptyState(2) -- rows win over any message
+    assert.is_false(api.spinner.shown)
+    busy = true
+    api.GC.Sniper._UpdateEmptyState(2) -- rows win over any message, and the ring with it
     assert.is_nil(api.emptyText)
+    assert.is_false(api.spinner.shown)
   end)
 
   -- Owner, WoW: Forever 2026-11-23: Auto on, the scan's two commodity rows refused by their Checks
@@ -224,7 +237,7 @@ describe("WoW: Forever", function()
     assert.same({}, ids(api.renderList()))
     api.GC.Sniper._UpdateEmptyState(0)
     assert.is_truthy(api.emptyText:find("2 refused by live checks.", 1, true))
-    assert.is_truthy(api.emptyText:find("Scanning the auction house…", 1, true))
+    assert.is_truthy(api.emptyText:find("Full scan of the auction house…", 1, true))
     busy = false
     api.GC.Sniper._UpdateEmptyState(0)
     assert.is_truthy(api.emptyText:find("No deals passed the safety checks right now.", 1, true))

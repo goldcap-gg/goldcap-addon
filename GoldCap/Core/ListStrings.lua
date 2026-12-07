@@ -8,7 +8,9 @@ local _, GC = ...
 --   TSM: a group's items, `i:2589,i:2592`, which TSM imports into a group and Auctionator into a
 --     list. The accepted tokens are TSM's own (`DecodeGroupExportHelper`, as goldcap.gg reads them
 --     in packages/tsm's parseItemList): `i:<id>` or a bare id, either with bonus ids after a colon
---     (the base item is kept), `p:<species>` (a battle pet: skipped and counted), `group:<path>`
+--     (the base item is kept) or at an item level (TSM's ItemString.ToLevel writes `i:<id>::i<level>`:
+--     the item, with the level as the line's minimum; an older `::+n` or `::-n` is the base item),
+--     `p:<species>` (a battle pet, also at a level: skipped and counted), `group:<path>`
 --     (a group: the last step of its paths' common prefix names the list, and a string with
 --     two or more groups under that prefix can also be read as one list per group). TSM 4.10's packed export (letters, digits and
 --     parentheses only, deflated) is not read: Lua 5.1 has no inflate, and goldcap.gg/list can
@@ -22,19 +24,46 @@ GC.ListStrings = {}
 
 local function trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 
--- One TSM token: { id = n }, { pet = true }, { group = path }, or nil when it is not one.
+-- What follows an item's id in a TSM token: nothing or bonus ids (true), or a level item string's
+-- tail (TSM's ItemString.IsLevel: `:<random enchant>:` then `i`, `+` or `-` and digits). Only `i`
+-- is a level; TSM writes no `+` or `-` any more, and those read as the base item. Nil: not a token.
+local function itemTail(rest)
+  if rest == "" or rest:match("^:[%d:%-]*$") then return true end
+  local kind, digits = rest:match("^:[%d%-]*:([i%+%-])(%d+)$")
+  if not kind then return nil end
+  local level = kind == "i" and #digits <= 4 and tonumber(digits) or nil
+  return (level and level > 0) and level or true
+end
+
+-- One TSM token: { id = n, minIlvl = level or nil }, { pet = true }, { group = path }, or nil when it
+-- is not one.
 local function tsmToken(tok)
   local path = tok:match("^group:(.*)$")
   if path then return { group = trim(path) } end
   local id, rest = tok:match("^i:(%d+)(.*)$")
   if not id then id, rest = tok:match("^(%d+)(.*)$") end
-  if id and (rest == "" or rest:match("^:[%d:%-]*$")) and #id <= 9 then
+  local tail = id and #id <= 9 and itemTail(rest)
+  if tail then
     local n = tonumber(id)
-    if n and n > 0 then return { id = n } end
+    if n and n > 0 then return { id = n, minIlvl = tail ~= true and tail or nil } end
     return nil
   end
-  if tok:match("^p:%d+$") or tok:match("^p:%d+:[%d:%-]*$") then return { pet = true } end
+  if tok:match("^p:%d+$") or tok:match("^p:%d+:[%d:%-]*$") or tok:match("^p:%d+:i%d+$") then return { pet = true } end
   return nil
+end
+
+--- One token of a TSM item or group string, read as TSM writes it: { id, minIlvl? }, { pet = true },
+--- { group = path } or nil. Core/TsmMigrate.lua reads TSM's own saved item strings with it.
+function GC.ListStrings.Token(tok)
+  if type(tok) ~= "string" then return nil end
+  return tsmToken(trim(tok))
+end
+
+-- Two variants of one item made one: any level either lists will do, so the lower is the minimum,
+-- and a variant with no level takes any level.
+local function lowerLevel(a, b)
+  if a == nil or b == nil then return nil end
+  return math.min(a, b)
 end
 
 local function split(text, sep)
@@ -98,9 +127,13 @@ local function bySubgroup(seq, prefix)
         lists[entry.key] = list
         order[#order + 1] = list
       end
-      if not list.seen[entry.id] then
-        list.seen[entry.id] = true
-        list.items[#list.items + 1] = { itemID = entry.id, qty = 1 }
+      local item = list.seen[entry.id]
+      if item then
+        item.minIlvl = lowerLevel(item.minIlvl, entry.minIlvl)
+      else
+        item = { itemID = entry.id, qty = 1, minIlvl = entry.minIlvl }
+        list.seen[entry.id] = item
+        list.items[#list.items + 1] = item
       end
     end
   end
@@ -112,6 +145,7 @@ end
 local function parseTsm(text)
   if text:find("^", 1, true) then return nil end
   local items, skipped = {}, { pets = 0, groups = 0 }
+  local byId = {}
   local paths, seq, current = {}, {}, { steps = {}, key = "" }
   local started = false
   for _, raw in ipairs(split(text, ",")) do
@@ -126,8 +160,15 @@ local function parseTsm(text)
           paths[#paths + 1] = current.steps
         end
         if t.id then
-          items[#items + 1] = { itemID = t.id, qty = 1 }
-          seq[#seq + 1] = { id = t.id, key = current.key, steps = current.steps }
+          local item = byId[t.id]
+          if item then
+            item.minIlvl = lowerLevel(item.minIlvl, t.minIlvl)
+          else
+            item = { itemID = t.id, qty = 1, minIlvl = t.minIlvl }
+            byId[t.id] = item
+            items[#items + 1] = item
+          end
+          seq[#seq + 1] = { id = t.id, key = current.key, steps = current.steps, minIlvl = t.minIlvl }
         else
           skipped.pets = skipped.pets + 1
         end
@@ -202,7 +243,7 @@ end
 
 --- Reads a TSM item or group string, or an Auctionator shopping list export. Returns
 --- { format = "tsm"|"auctionator", subgroups = like lists, TSM only, present when two or more groups
---- hold items, lists = { { name = string|nil, items = { { itemID, qty } or
+--- hold items, lists = { { name = string|nil, items = { { itemID, qty, minIlvl? } or
 --- { name, qty } } } }, skipped = { pets, groups } }, or nil and why: "empty", "tsm_packed" (TSM's
 --- deflated export, which this cannot unpack) or "unknown".
 function GC.ListStrings.Parse(text)
@@ -243,7 +284,7 @@ function GC.ListStrings.NameIndex()
   return index
 end
 
---- The items of one parsed list as lines ({ i, q }), in order, plus every name `lookup` could not
+--- The items of one parsed list as lines ({ i, q, minIlvl? }), in order, plus every name `lookup` could not
 --- turn into exactly one item. `lookup(name)` answers an item id, false (more than one item goes by
 --- that name) or nil (unknown).
 function GC.ListStrings.Resolve(items, lookup)
@@ -255,7 +296,7 @@ function GC.ListStrings.Resolve(items, lookup)
       if type(found) == "number" and found > 0 then id = found end
     end
     if id then
-      lines[#lines + 1] = { i = id, q = item.qty or 1 }
+      lines[#lines + 1] = { i = id, q = item.qty or 1, minIlvl = item.minIlvl }
     elseif item.name and not seen[key(item.name)] then
       seen[key(item.name)] = true
       unresolved[#unresolved + 1] = item.name
