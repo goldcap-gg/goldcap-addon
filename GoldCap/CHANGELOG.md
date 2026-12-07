@@ -7,6 +7,11 @@
   suffix under its price, and the list shows the full name. A green you shift-click into the item
   box, or add to a list from BUY's search, works the same way. Move from TSM again to fix the lists
   it made before.
+- SELL: what you paid now follows the items you mail to your other characters. Mail a stack you
+  bought to an alt, and from that alt's next login its SELL shows what you paid, while the sender
+  stops counting it. This works in retail and WoW: Forever, and with the GoldCap Companion also
+  between your WoW accounts on the same computer. Items mailed before this update still need Set
+  cost.
 
 ## 0.50.0 (2026-12-07)
 
