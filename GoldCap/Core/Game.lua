@@ -622,15 +622,6 @@ local function keyParts(key)
   return key:match("^([^%-]+)%-(.+)$")
 end
 
--- WoW: Forever: whether a first name typed alone (`first`, folded) reaches the character named
--- `name` when `from` (both folded full names, or a first name while a surname is unknown) sent it.
--- Whether Forever's To field takes a first name, and whose mail it is when two characters share
--- one, is not known yet: the mail probe asks the client. Until it answers, a first name alone
--- reaches no one.
-local function firstNameReaches(_first, _name, _from)
-  return false
-end
-
 --- Whether a mail addressed `to`, the To field as typed, by the character `from` reaches the
 --- character `char` (`from` and `char` are character keys, GC.Game.CharacterKey).
 --- Retail: the name and the realm, whatever the case, spaces, hyphens or apostrophes, so
@@ -638,16 +629,15 @@ end
 --- WoW: Forever (`forever` true): the full name, "Name Surname", whatever the case and whatever
 --- server number follows it, typed or in the key: full names are unique in a region, and two
 --- characters of one realm can carry different server numbers. A key whose surname is not known
---- yet is reached by no full name, and a first name alone goes through firstNameReaches.
+--- yet is reached by no full name. A first name typed alone reaches no one: Forever's client
+--- refuses it ("Please enter a full character name.", probe 07.12), so no such mail ever goes.
 function GC.Game.IsAddressee(to, from, char, forever)
   local charName, charRest = keyParts(char)
   if type(to) ~= "string" or not charName then return false end
   if forever then
     local typed = nameKey(to:match("^[^%-]*"))
-    if typed == "" then return false end
-    if not typed:find(" ", 1, true) then
-      return firstNameReaches(typed, nameKey(charName), nameKey(keyParts(from) or ""))
-    end
+    -- Forever's client refuses a first name alone, probe 07.12: the mail never leaves.
+    if typed == "" or not typed:find(" ", 1, true) then return false end
     return typed == nameKey(charName)
   end
   local name, dash, realm = to:match("^%s*([^%-]*)(%-?)(.*)$")

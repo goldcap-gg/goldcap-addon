@@ -3,7 +3,8 @@ local helper = require("spec.spec_helper")
 -- Whom a mail reaches (Core/Game.lua's IsAddressee): the To field as the player typed it, against
 -- a character key, so a parked lot is claimed by the character it was mailed to and no other.
 -- Retail compares the name and the realm whatever their case and spacing; WoW: Forever compares the
--- full name and ignores the server number; a first name typed alone reaches no one yet.
+-- full name and ignores the server number; a first name typed alone reaches no one, since Forever's
+-- client refuses to send it (probe 07.12).
 describe("IsAddressee", function()
   local GC
 
@@ -64,7 +65,7 @@ describe("IsAddressee", function()
       { "Ilsa Vorne-6949", "Ilsa Vorne-6946", true, "a wrong server number typed" },
       { "Ilsa Vorn", "Ilsa Vorne-6946", false, "another surname" },
       { "Ilsa Vorne", "Ilsa-6946", false, "a key whose surname is not known yet" },
-      { "Ilsa", "Ilsa Vorne-6946", false, "a first name alone reaches no one yet" },
+      { "Ilsa", "Ilsa Vorne-6946", false, "a first name alone: the client refuses it" },
       { "Ilsa", "Ilsa-6946", false, "a first name alone, a key without its surname" },
       { "", "Ilsa Vorne-6946", false, "nothing typed" },
       { "Ilsa Vorne", "Ilsa Vorne", false, "a key without its server" },
