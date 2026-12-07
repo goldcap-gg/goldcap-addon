@@ -199,16 +199,16 @@ end
 function FC.FreeSlots()
   local container = _G.C_Container
   if type(container) ~= "table" or type(container.GetContainerNumFreeSlots) ~= "function" then return nil end
-  local free, read = 0, false
+  local free, answered = 0, false
   for bag = 0, tonumber(_G.NUM_BAG_SLOTS) or 4 do
     local ok, n, family = pcall(container.GetContainerNumFreeSlots, bag)
     n, family = ok and plain(n) or nil, ok and plain(family) or nil
     if type(n) == "number" then
-      read = true
+      answered = true
       if family == nil or family == 0 then free = free + n end
     end
   end
-  return read and free or nil
+  return answered and free or nil
 end
 
 -- What the farm window over the game shows (Core/FarmView.lua's Mini), with the free bag slots; nil

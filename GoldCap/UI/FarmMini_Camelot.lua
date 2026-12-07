@@ -232,8 +232,8 @@ local function num(parent, size, c, bold)
   return fs
 end
 
--- A small square button of a kit glyph on the engine's hover wash, with a tooltip of `words`.
-local function glyphButton(parent, glyph, words, onClick)
+-- A small square button of a kit glyph on the engine's hover wash, with a tooltip of `tipWords()`.
+local function glyphButton(parent, glyph, tipWords, onClick)
   local b = KP.plate(parent, Tokens.ink(0.16), "badge")
   b:SetSize(C.BTN, C.BTN)
   b.glyph = b:CreateTexture(nil, "ARTWORK")
@@ -241,7 +241,7 @@ local function glyphButton(parent, glyph, words, onClick)
   b.glyph:SetPoint("CENTER", b, "CENTER", 0, 0)
   Theme.SetIcon(b.glyph, glyph, Theme.color.fgMuted)
   b:SetScript("OnClick", onClick)
-  b:SetScript("OnEnter", function(self) tip(self, words()) end)
+  b:SetScript("OnEnter", function(self) tip(self, tipWords()) end)
   b:SetScript("OnLeave", KP.hideTip)
   return b
 end
