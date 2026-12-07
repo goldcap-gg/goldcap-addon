@@ -519,3 +519,144 @@ function GC.Game.ReconcileRealmlessSales(db, char, reconcile)
   db.realmSalesReconciled[char] = true
   return applied
 end
+
+-- ---------------------------------------------------------------------------------------------
+-- Names as a player types them, in a mail's To field, against a character key. The case rule
+-- came from Core/Alts.lua, which only the retail TOC loads, so that WoW: Forever folds a name the
+-- same way.
+-- ---------------------------------------------------------------------------------------------
+
+-- Upper and lower case for the letters of the realms GoldCap's languages play on, as code points:
+-- ASCII; Latin-1 Supplement (U+00C0 to U+00DE and U+0020 above, but × and ÷); Latin Extended-A,
+-- whose pairs are an upper case even and its lower case odd, but from U+0139 to U+0148 and U+0179
+-- to U+017E the other way round (ı, İ, ĸ, ŉ, ſ have no pair there); and Cyrillic (U+0410 to U+042F
+-- and U+0020 above, U+0400 to U+040F and U+0050 above, and the pairs from U+0490, Ukrainian Ґ, to
+-- U+04BF, upper even). Lua's own upper and lower stop at ASCII. The client documents C_Intl.ToLower
+-- and ToUpper in both games, locale-dependent and allowed to return nothing, and nothing measured
+-- them; a name compared on one character and typed on another must fold the same way, so this
+-- table is the one rule.
+local EVEN_UPPER = { { 0x0100, 0x012F }, { 0x0132, 0x0137 }, { 0x014A, 0x0177 }, { 0x0490, 0x04BF } }
+local ODD_UPPER = { { 0x0139, 0x0148 }, { 0x0179, 0x017E } }
+
+local function within(code, ranges)
+  for _, r in ipairs(ranges) do
+    if code >= r[1] and code <= r[2] then return true end
+  end
+  return false
+end
+
+local function lowerCode(code)
+  if (code >= 0x41 and code <= 0x5A) or (code >= 0xC0 and code <= 0xDE and code ~= 0xD7)
+    or (code >= 0x0410 and code <= 0x042F) then
+    return code + 0x20
+  end
+  if code >= 0x0400 and code <= 0x040F then return code + 0x50 end
+  if (within(code, EVEN_UPPER) and code % 2 == 0) or (within(code, ODD_UPPER) and code % 2 == 1) then
+    return code + 1
+  end
+  return code
+end
+
+local function upperCode(code)
+  if (code >= 0x61 and code <= 0x7A) or (code >= 0xE0 and code <= 0xFE and code ~= 0xF7)
+    or (code >= 0x0430 and code <= 0x044F) then
+    return code - 0x20
+  end
+  if code >= 0x0450 and code <= 0x045F then return code - 0x50 end
+  if (within(code, EVEN_UPPER) and code % 2 == 1) or (within(code, ODD_UPPER) and code % 2 == 0) then
+    return code - 1
+  end
+  return code
+end
+
+-- One UTF-8 character.
+local CHAR = "[%z\1-\127\192-\255][\128-\191]*"
+
+-- `s` with each character of one or two bytes put through `map` on its code point; longer ones
+-- (no case among them here) as they are.
+local function mapChars(s, map)
+  return (s:gsub(CHAR, function(ch)
+    local b1, b2 = ch:byte(1, 2)
+    local code
+    if #ch == 1 then
+      code = b1
+    elseif #ch == 2 then
+      code = (b1 - 0xC0) * 64 + (b2 - 0x80)
+    else
+      return ch
+    end
+    local mapped = map(code)
+    if mapped == code then return ch end
+    if mapped < 0x80 then return string.char(mapped) end
+    return string.char(0xC0 + math.floor(mapped / 64), 0x80 + mapped % 64)
+  end))
+end
+
+--- `s` in lower case, for comparing names whatever case they were typed in.
+function GC.Game.Lower(s)
+  return mapChars(s, lowerCode)
+end
+
+--- `s` with its first letter in upper case and the rest as it is.
+function GC.Game.UpperFirst(s)
+  local first, rest = s:match("^(" .. CHAR .. ")(.*)$")
+  if not first then return s end
+  return mapChars(first, upperCode) .. rest
+end
+
+--- A realm as typed or listed, for comparing: lower case, without spaces, hyphens or apostrophes
+--- (the client's own names drop spaces, "Azjol-Nerub" is AzjolNerub, and Mal'Ganis keeps its own).
+function GC.Game.RealmKey(realm)
+  return (GC.Game.Lower(realm):gsub("[%s%-']", ""):gsub("\226\128\153", ""))
+end
+
+-- A name as compared: lower case, runs of white space as one space, none at either end.
+local function nameKey(name)
+  return (GC.Game.Lower(name):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+end
+
+-- A character key's name and what follows its first hyphen: the realm on retail, the server number
+-- on WoW: Forever. A name never holds a hyphen; a realm's can ("Azjol-Nerub").
+local function keyParts(key)
+  if type(key) ~= "string" then return nil end
+  return key:match("^([^%-]+)%-(.+)$")
+end
+
+-- WoW: Forever: whether a first name typed alone (`first`, folded) reaches the character named
+-- `name` when `from` (both folded full names, or a first name while a surname is unknown) sent it.
+-- Whether Forever's To field takes a first name, and whose mail it is when two characters share
+-- one, is not known yet: the mail probe asks the client. Until it answers, a first name alone
+-- reaches no one.
+local function firstNameReaches(_first, _name, _from)
+  return false
+end
+
+--- Whether a mail addressed `to`, the To field as typed, by the character `from` reaches the
+--- character `char` (`from` and `char` are character keys, GC.Game.CharacterKey).
+--- Retail: the name and the realm, whatever the case, spaces, hyphens or apostrophes, so
+--- "Veolis-TarrenMill" reaches "Veolis-Tarren Mill"; a name with no realm is on `from`'s realm.
+--- WoW: Forever (`forever` true): the full name, "Name Surname", whatever the case and whatever
+--- server number follows it, typed or in the key: full names are unique in a region, and two
+--- characters of one realm can carry different server numbers. A key whose surname is not known
+--- yet is reached by no full name, and a first name alone goes through firstNameReaches.
+function GC.Game.IsAddressee(to, from, char, forever)
+  local charName, charRest = keyParts(char)
+  if type(to) ~= "string" or not charName then return false end
+  if forever then
+    local typed = nameKey(to:match("^[^%-]*"))
+    if typed == "" then return false end
+    if not typed:find(" ", 1, true) then
+      return firstNameReaches(typed, nameKey(charName), nameKey(keyParts(from) or ""))
+    end
+    return typed == nameKey(charName)
+  end
+  local name, dash, realm = to:match("^%s*([^%-]*)(%-?)(.*)$")
+  name = name:match("^(.-)%s*$")
+  if name == "" or name:find("%s") then return false end
+  if dash == "" then
+    local _, fromRealm = keyParts(from)
+    realm = fromRealm
+  end
+  if not realm or GC.Game.RealmKey(realm) == "" then return false end
+  return GC.Game.Lower(name) == GC.Game.Lower(charName) and GC.Game.RealmKey(realm) == GC.Game.RealmKey(charRest)
+end
