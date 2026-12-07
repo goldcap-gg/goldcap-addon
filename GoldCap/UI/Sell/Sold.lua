@@ -217,8 +217,9 @@ local function layoutBanner(row, bits)
   local function height(fs) return fs.GetStringHeight and fs:GetStringHeight() or 0 end
   local over, extra = bits.big, 0
   if bits.profitShown then
+    -- Shown before they are measured: a pooled row that was another kind had them hidden (Sold.Sync).
+    bits.title:Show(); bits.big:Show(); bits.profit:Show()
     local y = 12 + height(bits.title) + 6 + height(bits.big) + PROFIT_GAP
-    bits.profit:Show()
     bits.profit:ClearAllPoints()
     bits.profit:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -y)
     bits.profit:SetPoint("TOPRIGHT", row, "TOPRIGHT", -14, -y)
