@@ -9,8 +9,9 @@
   one. Your last ten sessions are kept on your computer.
 - WoW: Forever: a small card shows when you loot something worth 1g or more, or of rare quality
   or better: its icon, what it fetches at a vendor and on the AH, and what to do with it, with your
-  deal sound. Click it to close it. Turn it off or change the amount in Settings, under LOOT,
-  where you also choose how gold an hour counts your items.
+  deal sound. Drag it where you want it and it shows there from then on; click it to close it.
+  Turn it off or change the amount in Settings, under LOOT, where you also choose how gold an
+  hour counts your items.
 - BUY: if you use TradeSkillMaster, Import now has Move from TSM, which turns your TSM groups into
   BUY lists in one step. Each group with items becomes a list, and each item comes with its
   Shopping restock quantity and its Shopping or Sniper maximum price as the most GoldCap pays for

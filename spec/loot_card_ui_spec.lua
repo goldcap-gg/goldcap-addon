@@ -16,6 +16,9 @@ describe("the loot card (WoW: Forever)", function()
       if k == "SetScript" then return function(self, n, f) self.scripts[n] = f end end
       if k == "GetStringWidth" or k == "GetStringHeight" or k == "GetWidth" then return function() return 12 end end
       if k == "IsMouseOver" then return function() return false end end
+      if k == "SetPoint" then return function(self, ...) self.at = { ... } end end
+      if k == "StartMoving" then return function(self) self.moving = true end end
+      if k == "StopMovingOrSizing" then return function(self) self.moving = false end end
       if k == "CreateTexture" or k == "CreateFontString" then return function() return fake() end end
       return function() end
     end })
@@ -75,5 +78,30 @@ describe("the loot card (WoW: Forever)", function()
     assert.equal(2, played)
     f.scripts.OnUpdate(f, GC.LootCard.HOLD + 1)        -- its time runs out
     assert.is_false(f:IsShown())
+  end)
+
+  it("moves where the player drags it, stays open after the drag, and keeps the spot", function()
+    GC.db = { settings = { sniper = {} } }
+    GC.LootCard.Push(card(7909, 1, 10000, nil))
+    local f = GC.LootCard._Frame()
+    assert.same({ "TOP", _G.UIParent, "TOP", 0, -200 }, f.at)
+    f.GetLeft, f.GetTop = function() return 300.4 end, function() return 700.6 end
+    f.scripts.OnMouseDown(f)
+    f.scripts.OnDragStart(f)
+    assert.is_true(f.moving)
+    f.scripts.OnDragStop(f)
+    f.scripts.OnMouseUp(f)                              -- the end of the drag is not a click
+    assert.is_true(f:IsShown())
+    assert.same({ x = 300, y = 701 }, GC.db.settings.sniper.lootCardAt)
+    assert.same({ "TOPLEFT", _G.UIParent, "BOTTOMLEFT", 300, 701 }, f.at)
+    f.scripts.OnMouseDown(f)
+    f.scripts.OnMouseUp(f)                              -- a plain click still closes it
+    assert.is_false(f:IsShown())
+  end)
+
+  it("shows at the kept spot when it is built", function()
+    GC.db = { settings = { sniper = { lootCardAt = { x = 40, y = 500 } } } }
+    GC.LootCard.Push(card(7909, 1, 10000, nil))
+    assert.same({ "TOPLEFT", _G.UIParent, "BOTTOMLEFT", 40, 500 }, GC.LootCard._Frame().at)
   end)
 end)

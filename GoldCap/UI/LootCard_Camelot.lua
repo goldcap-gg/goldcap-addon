@@ -7,7 +7,8 @@ local _, GC = ...
 -- draws as the DEALS card does (UI/DealCard.lua): the dark popup ground with its gold top edge, the
 -- GoldCap mark, the item's icon and name in its quality's colour, its worth, and the verdict the
 -- item's tooltip gives (GC.Tooltip.ItemLines). It plays the player's deal sound, stays HOLD
--- seconds (while the pointer is not on it), fades, and a click closes it. No protected call.
+-- seconds (while the pointer is not on it), fades, and a click closes it. The player can drag it
+-- elsewhere: it shows there from then on (settings.sniper.lootCardAt). No protected call.
 GC.LootCard = GC.LootCard or {}
 local LC = GC.LootCard
 
@@ -18,7 +19,22 @@ local queue = { waiting = {} }
 LC._queue = queue
 local card
 
+local function settings() return GC.db and GC.db.settings and GC.db.settings.sniper or nil end
+
 local function paint(fs, c) fs:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
+
+-- Where the player put the card: its top left corner over the screen's bottom left, so a taller
+-- card grows downwards from that spot. Until the first drag, the top centre of the screen.
+local function anchor(f)
+  local cfg = settings()
+  local at = cfg and cfg.lootCardAt
+  f:ClearAllPoints()
+  if type(at) == "table" and type(at.x) == "number" and type(at.y) == "number" then
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", at.x, at.y)
+  else
+    f:SetPoint("TOP", UIParent, "TOP", 0, -200)
+  end
+end
 
 local function line(f, size, num)
   local T = GC.Theme
@@ -35,8 +51,11 @@ local function build()
   f:Hide()
   f:SetFrameStrata("HIGH")
   f:SetWidth(W)
-  f:SetPoint("TOP", UIParent, "TOP", 0, -200)
+  anchor(f)
   f:EnableMouse(true)
+  f:SetMovable(true)
+  f:SetClampedToScreen(true)
+  f:RegisterForDrag("LeftButton")
   f.bg = T.Solid(f, "BACKGROUND", B.popup)
   f.bg:SetAllPoints()
   T.EdgeBorder(f, B.popupBorder)
@@ -60,7 +79,22 @@ local function build()
     f.facts[i] = { left = left, right = right }
   end
   f.notes = {}
-  f:SetScript("OnMouseUp", function() LC.Dismiss() end)
+  -- A press that turns into a drag moves the card and keeps it; only a plain click closes it.
+  local dragged = false
+  f:SetScript("OnMouseDown", function() dragged = false end)
+  f:SetScript("OnDragStart", function(self)
+    dragged = true
+    self:StartMoving()
+  end)
+  f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local x, y, cfg = self:GetLeft(), self:GetTop(), settings()
+    if cfg and type(x) == "number" and type(y) == "number" then
+      cfg.lootCardAt = { x = math.floor(x + 0.5), y = math.floor(y + 0.5) }
+    end
+    anchor(self)
+  end)
+  f:SetScript("OnMouseUp", function() if not dragged then LC.Dismiss() end end)
   f:SetScript("OnUpdate", function(self, elapsed)
     if self.IsMouseOver and self:IsMouseOver() then
       self.left = HOLD
