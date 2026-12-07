@@ -2,6 +2,11 @@
 
 ## 0.51.0 (unreleased)
 
+- SELL: MY LOTS shows your profit. A lot that sold out leads with what it made you, what it brought
+  after the AH's 5% cut less what you paid for it, in green, or a loss in red, and its line says
+  what it sold for. The banner over your lots adds up the profit waiting in your mailbox, and says
+  how many sales it counts when some have no known cost. A profit shows while the gold is on its
+  way to your mailbox, and only when GoldCap knows what you paid for every unit sold.
 - WoW: Forever: BUY keeps the random suffix of a green. A TSM group that holds Soldier's Shield of
   the Bear, brought by Move from TSM or pasted into Import, becomes a line that buys that suffix
   only, where before it bought any suffix under its price, and the list shows the full name. A green

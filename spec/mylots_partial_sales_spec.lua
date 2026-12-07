@@ -13,10 +13,12 @@ describe("MY LOTS with a part-sold lot", function()
   local function region(kind, parent)
     local v = { __frame = true, kind = kind, parent = parent, shown = true, points = {}, scripts = {}, children = {} }
     if parent then parent.children[#parent.children + 1] = v end
-    function v:SetPoint() end
-    function v:ClearAllPoints() end
+    function v:SetPoint(...) self.points[#self.points + 1] = { ... } end
+    function v:ClearAllPoints() self.points = {} end
     function v:SetSize() end function v:SetWidth() end function v:SetHeight() end
     function v:SetText(t) self.text = t end function v:GetText() return self.text or "" end
+    -- A line's height, as a FontString answers once its text is set; one line here.
+    function v:GetStringHeight() return (self.text or "") ~= "" and 14 or 0 end
     function v:SetLabel(t) self.label = t end
     function v:SetVariant(name) self.variant = name end
     function v:SetScript(n, f) self.scripts[n] = f end
@@ -305,6 +307,100 @@ describe("MY LOTS with a part-sold lot", function()
       local foot = rowsOf("soldFoot")[1]
       assert.equal("STILL ON THE AH " .. GC.Sell._FormatAmount(2090) .. " after the 5% cut", foot.soldFoot.left.text)
       assert.matches("Sold-out lots leave once you open the mail", foot.soldFoot.right.text, 1, true)
+    end)
+
+    -- The profit (owner's player, 2026-12-07: "I want to brag about how awesome i just did when
+    -- something sold"): from what the sold units cost in this character's purchases, oldest first.
+    describe("with what the units cost", function()
+      local WOOL_OUT = { auctionID = 7002, itemKey = { itemID = OTHER }, quantity = 62, status = 1,
+        buyoutAmount = 10000, timeLeftSeconds = 3500 }
+      local function bought(itemID, qty, total)
+        assert.is_table(GC.Acquisitions.Record({ source = "auction_house", itemID = itemID,
+          positionKey = "commodity:" .. itemID, itemName = "x", quantity = qty, total = total, acquiredAt = NOW - 3600,
+          character = "Owner-Dentarg", region = "eu" }))
+      end
+      local function signed(copper) return (copper < 0 and "" or "+") .. GC.Sell._FormatAmount(copper) end
+      local function banner() return rowsOf("soldBanner")[1].soldBanner end
+
+      it("leads a sold-out row with its profit, in green, and keeps what it brought on its line", function()
+        OWNED[#OWNED + 1] = WOOL_OUT
+        bought(OTHER, 62, 6200)
+        bought(SHELLFISH, 15, 1500)
+        readRoster()
+        local out = rowsOf("soldOut")[1]
+        assert.equal(signed(9500 - 6200), out.soldChip.goldcapText)
+        assert.same({ 0, 1, 0, 1 }, out.soldChip.color)
+        assert.is_true(out.soldChip.shown)
+        assert.equal("all 62 sold for " .. GC.Sell._FormatAmount(9500) .. " · money in your mailbox", out.itemStock.text)
+        assert.equal("one sale", out.soldNote.text)
+        -- The banner keeps the money, and adds the profit of all of it: the sold-out lot and the
+        -- part sold of the Shellfish still listed (5 at 1s each).
+        local bits = banner()
+        assert.equal(net(1045 + 9500) .. " waiting in your mailbox", bits.big.text)
+        assert.equal(signed(3300 + 545) .. " profit", bits.profit.text)
+        assert.same({ 0, 1, 0, 1 }, bits.profit.color)
+        assert.is_true(bits.profit.shown)
+      end)
+
+      it("shows a loss with a minus, in the loss colour, and says on how many sales the banner counts it", function()
+        OWNED[#OWNED + 1] = WOOL_OUT
+        bought(OTHER, 62, 12400)
+        readRoster()
+        local out = rowsOf("soldOut")[1]
+        assert.equal("-" .. GC.Sell._FormatAmount(2900), out.soldChip.goldcapText)
+        assert.same({ 1, 0, 0, 1 }, out.soldChip.color)
+        -- The Shellfish has no purchase behind it: the banner counts the wool alone, and says so.
+        local bits = banner()
+        assert.equal("-" .. GC.Sell._FormatAmount(2900) .. " profit on 1 of 2 sales", bits.profit.text)
+        assert.same({ 1, 0, 0, 1 }, bits.profit.color)
+      end)
+
+      it("leaves a row whose cost is not known as it always was, and the banner without a profit", function()
+        OWNED[#OWNED + 1] = WOOL_OUT
+        bought(OTHER, 30, 3000) -- 30 of the 62 sold: not all of them
+        readRoster()
+        local out = rowsOf("soldOut")[1]
+        assert.equal(net(9500), out.soldChip.goldcapText)
+        assert.equal("all 62 sold · money in your mailbox", out.itemStock.text)
+        local bits = banner()
+        assert.is_false(bits.profit.shown)
+        assert.equal(84, rowsOf("soldBanner")[1].fitHeight)
+      end)
+
+      it("shows no profit for a lot whose gold has been delivered, which its mail may have booked", function()
+        local delivered = {}
+        for k, v in pairs(WOOL_OUT) do delivered[k] = v end
+        delivered.timeLeftSeconds = nil
+        OWNED[#OWNED + 1] = delivered
+        bought(OTHER, 62, 6200)
+        readRoster()
+        assert.equal(net(9500), rowsOf("soldOut")[1].soldChip.goldcapText)
+        assert.is_false(banner().profit.shown)
+      end)
+
+      -- The narrowest window sheds SOLD SO FAR (UI/Sell/List.lua's DECK_SHED), and the row's chip with
+      -- it; the banner keeps the profit, on a line from the card's left edge to its right that wraps,
+      -- with the card growing to hold it and the chips moved under it.
+      it("keeps the banner's profit whole in the narrow window, the card growing to hold it", function()
+        OWNED[#OWNED + 1] = WOOL_OUT
+        bought(OTHER, 62, 6200)
+        GC.SellUI.rowWidth = 560
+        readRoster()
+        local out = rowsOf("soldOut")[1]
+        assert.is_false(out.cells.sold.shown)
+        assert.is_false(out.soldChip.shown)
+        assert.equal("all 62 sold for " .. GC.Sell._FormatAmount(9500) .. " · money in your mailbox", out.itemStock.text)
+        local row = rowsOf("soldBanner")[1]
+        local bits = row.soldBanner
+        assert.is_true(bits.profit.shown)
+        assert.equal(signed(3300) .. " profit on 1 of 2 sales", bits.profit.text)
+        local edges = {}
+        for _, point in ipairs(bits.profit.points) do edges[point[1]] = point[2] end
+        assert.same({ TOPLEFT = row, TOPRIGHT = row }, edges)
+        assert.equal(0, bits.profit.maxLines)
+        assert.equal(bits.profit, bits.chips[1].points[1][2])
+        assert.equal(84 + 4 + 14, row.fitHeight)
+      end)
     end)
 
     -- A window too narrow for SOLD SO FAR sheds the column (UI/Sell/List.lua's DECK_SHED), and its

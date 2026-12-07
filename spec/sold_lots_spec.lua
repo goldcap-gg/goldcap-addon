@@ -36,8 +36,9 @@ describe("Sold lots", function()
         assert.same({ positionKey = "commodity:13545", itemID = SHELLFISH, quantity = 10, unitPrice = 220,
           auctionID = 198344858, firstSeenAt = 500, isCommodity = true, expiresAt = 500 + 28776,
           soldQty = 5, soldTotal = 1100 }, lots[1])
+        -- A sold row's time left is its gold's delivery ("Delivered in: %s"), kept as when it lands.
         assert.same({ { auctionID = 198344858, itemID = SHELLFISH, positionKey = "commodity:13545",
-          isCommodity = true, soldQty = 5, soldTotal = 1100, seenAt = 500 } }, sold)
+          isCommodity = true, soldQty = 5, soldTotal = 1100, seenAt = 500, deliverAt = 500 + 3591 } }, sold)
       end)
     end
 
@@ -164,6 +165,161 @@ describe("Sold lots", function()
         function(key) return key == "commodity:44" end)
       assert.equal(1, summary.sales)
       assert.equal("commodity:44", summary.soldOut[1].positionKey)
+    end)
+  end)
+
+  -- What the sold units made (owner's player, 2026-12-07: "no one can see my profit info on this
+  -- screen (including me)"): the cost of a position's sold units from this character's open
+  -- purchase batches, oldest first, as GC.Acquisitions.ReconcileSale will book them, and the profit
+  -- over what they brought after the cut. Known only when every unit is covered, every row has a
+  -- total and its gold is still on its way: a row past its delivery may already be booked.
+  describe("SoldLots.Summary with the cost of what sold", function()
+    local NOW = 1795000000
+    local function key(id) return "commodity:" .. id end
+    -- A sold row whose gold lands `deliverIn` seconds from NOW (nil: no countdown).
+    local function row(auctionID, id, qty, total, deliverIn)
+      return { auctionID = auctionID, positionKey = key(id), itemID = id, soldQty = qty, soldTotal = total,
+        deliverAt = deliverIn and NOW + deliverIn or nil }
+    end
+    -- Purchases of item `id`, oldest first: { qty, total } each, a day apart.
+    local function bought(id, lots)
+      for i, lot in ipairs(lots) do
+        assert.is_table(GC.Acquisitions.Record({ source = "auction_house", itemID = id, positionKey = key(id),
+          itemName = "Item " .. id, quantity = lot[1], total = lot[2], acquiredAt = NOW - 86400 * (10 - i),
+          character = context.char, region = context.region }))
+      end
+    end
+    local function summary(sold, lots)
+      return GC.SoldLots.Summary(sold, lots or {}, nil,
+        { batches = GC.Acquisitions.GetActive(context), now = NOW })
+    end
+
+    before_each(function()
+      GC.Acquisitions.Init({})
+    end)
+
+    local cases = {
+      { name = "complete: three of ten bought at 1s each, sold for 6s",
+        bought = { [43] = { { 10, 1000 } } }, sold = { row(2, 43, 3, 600, 3000) },
+        out = { { cost = 300, profit = 570 - 300 } }, profit = 270, profitSales = 1 },
+      { name = "the oldest purchase first, then the next",
+        bought = { [43] = { { 2, 200 }, { 5, 1500 } } }, sold = { row(2, 43, 4, 2000, 3000) },
+        out = { { cost = 200 + 600, profit = 1900 - 800 } }, profit = 1100, profitSales = 1 },
+      { name = "partial: two bought, three sold, so no profit",
+        bought = { [43] = { { 2, 200 } } }, sold = { row(2, 43, 3, 600, 3000) },
+        out = { { cost = nil, profit = nil } }, profit = nil, profitSales = 0 },
+      { name = "unknown: nothing bought", bought = {}, sold = { row(2, 43, 3, 600, 3000) },
+        out = { { cost = nil, profit = nil } }, profit = nil, profitSales = 0 },
+      { name = "a loss: bought for 10s, sold for 10s, the cut makes it -50c",
+        bought = { [43] = { { 1, 1000 } } }, sold = { row(2, 43, 1, 1000, 3000) },
+        out = { { cost = 1000, profit = -50 } }, profit = -50, profitSales = 1 },
+      { name = "several sold-out lots of one item: one SOLD OUT row, its units costed once",
+        bought = { [43] = { { 10, 1000 } } }, sold = { row(2, 43, 2, 400, 3000), row(3, 43, 3, 600, 1200) },
+        out = { { cost = 500, profit = 380 + 570 - 500 } }, profit = 450, profitSales = 2 },
+      { name = "two items: each its own cost, the banner adds them",
+        bought = { [43] = { { 1, 100 } }, [44] = { { 1, 300 } } },
+        sold = { row(2, 43, 1, 200, 3000), row(3, 44, 1, 200, 3000) },
+        out = { { cost = 100, profit = 90 }, { cost = 300, profit = -110 } }, profit = -20, profitSales = 2 },
+      { name = "one item without a cost: the banner counts the other, on one of two sales",
+        bought = { [44] = { { 1, 100 } } }, sold = { row(2, 43, 1, 200, 3000), row(3, 44, 1, 200, 3000) },
+        out = { { cost = nil, profit = nil }, { cost = 100, profit = 90 } }, profit = 90, profitSales = 1 },
+      { name = "a row with no total: its item has no profit",
+        bought = { [43] = { { 10, 1000 } } }, sold = { row(2, 43, 2, 400, 3000), row(3, 43, 3, nil, 3000) },
+        out = { { cost = nil, profit = nil } }, profit = nil, profitSales = 0 },
+      { name = "a row past its delivery may already be booked: its item has no profit",
+        bought = { [43] = { { 10, 1000 } } }, sold = { row(2, 43, 2, 400, 3000), row(3, 43, 3, 600, 0) },
+        out = { { cost = nil, profit = nil } }, profit = nil, profitSales = 0 },
+      { name = "a row with no countdown: no profit",
+        bought = { [43] = { { 10, 1000 } } }, sold = { row(2, 43, 3, 600, nil) },
+        out = { { cost = nil, profit = nil } }, profit = nil, profitSales = 0 },
+    }
+    for _, case in ipairs(cases) do
+      it(case.name, function()
+        for id, lots in pairs(case.bought) do bought(id, lots) end
+        local s = summary(case.sold)
+        assert.equal(#case.out, #s.soldOut)
+        for i, want in ipairs(case.out) do
+          assert.same({ want.cost, want.profit }, { s.soldOut[i].cost, s.soldOut[i].profit }, "row " .. i)
+        end
+        assert.same({ case.profit, case.profitSales }, { s.profit, s.profitSales })
+      end)
+    end
+
+    it("costs another variant of the item nothing: the position's own purchases only", function()
+      assert.is_table(GC.Acquisitions.Record({ source = "auction_house", itemID = 9861, positionKey = "item:9861:35:14312:0",
+        itemName = "Archer's Gloves", quantity = 1, total = 500, acquiredAt = NOW - 3600,
+        character = context.char, region = context.region }))
+      local s = summary({ { auctionID = 2, positionKey = "item:9861:35:0:0", itemID = 9861, soldQty = 1,
+        soldTotal = 2000, deliverAt = NOW + 3000 } })
+      assert.is_nil(s.soldOut[1].profit)
+      assert.is_nil(s.profit)
+    end)
+
+    -- A part-sold lot of an item and an earlier lot of it sold out: Summary puts both on the item
+    -- still listed (no SOLD OUT row), so its sold units are one figure, from the front of FIFO,
+    -- and the live lot's own units are not counted.
+    it("counts a part-sold lot and an earlier sold-out lot of one item once, with no SOLD OUT row", function()
+      bought(43, { { 4, 400 }, { 10, 2000 } })
+      local s = summary({ row(9, 43, 2, 400, 3000), row(5, 43, 3, 600, 1200) },
+        { { auctionID = 9, positionKey = key(43), quantity = 6 } })
+      assert.equal(0, #s.soldOut)
+      assert.equal(380, s.byAuction[9].net)
+      assert.equal(570, s.byPosition[key(43)].net)
+      -- 5 units: the 4 at 1s and 1 at 2s.
+      assert.same({ 380 + 570 - (400 + 200), 2 }, { s.profit, s.profitSales })
+    end)
+
+    it("has no profit without the batches (the deck badge's count)", function()
+      bought(43, { { 10, 1000 } })
+      local s = GC.SoldLots.Summary({ row(2, 43, 3, 600, 3000) }, {})
+      assert.is_nil(s.soldOut[1].profit)
+      assert.same({ nil, 0 }, { s.profit, s.profitSales })
+    end)
+
+    -- The figure MY LOTS shows is the one the SOLD tab books once the mail is read: ReconcileSale's
+    -- cost, and its profit less the cut (Core/SoldView.lua's LocalRow), on amounts whose 5% is whole.
+    describe("against the booking", function()
+      local function observe()
+        assert.is_table(GC.Acquisitions.ObserveOwnedPosition(key(43), 43, "Item 43", context.char, context.region,
+          NOW - 7200, 1000))
+      end
+      local function book(qty, total, at)
+        return GC.Acquisitions.ReconcileSale({ kind = "sale", source = "mail", key = "mail:" .. at, itemName = "Item 43",
+          qty = qty, total = total, at = at, char = context.char, region = context.region, pending = false })
+      end
+
+      it("shows the profit the mail books later", function()
+        bought(43, { { 2, 300 }, { 4, 1600 } })
+        observe()
+        local s = summary({ row(2, 43, 3, 3000, 3000) })
+        local booked = book(3, 3000, NOW + 3000)
+        assert.equal("applied", booked.status)
+        assert.equal(booked.cost, s.soldOut[1].cost)
+        assert.equal(booked.profit - 3000 * 5 / 100, s.soldOut[1].profit)
+      end)
+
+      -- Booked while its row is still on the list (its delivery run out, the mail read): its units
+      -- are gone from the batches, and the next ones are not its cost.
+      it("shows no profit for a row whose sale is already booked", function()
+        bought(43, { { 1, 100 }, { 1, 5000 } })
+        observe()
+        assert.equal("applied", book(1, 2000, NOW - 60).status)
+        -- What the batches hold now is the later purchase, which is not what this sale cost.
+        local left = GC.Acquisitions.GetActive(context)
+        assert.same({ 1, 5000 }, { #left, left[1].remainingTotal })
+        local s = summary({ row(2, 43, 1, 2000, -60) })
+        assert.is_nil(s.soldOut[1].profit)
+      end)
+
+      -- An earlier sale's mail booked and left in the inbox does not blank a new sale on its way:
+      -- the new one is costed from the units left.
+      it("costs a new sale on its way from what an earlier booked sale left", function()
+        bought(43, { { 1, 100 }, { 1, 500 } })
+        observe()
+        assert.equal("applied", book(1, 2000, NOW - 4000).status)
+        local s = summary({ row(3, 43, 1, 2000, 3000) })
+        assert.same({ 500, 1900 - 500 }, { s.soldOut[1].cost, s.soldOut[1].profit })
+      end)
     end)
   end)
 

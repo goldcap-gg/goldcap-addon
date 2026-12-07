@@ -157,9 +157,13 @@ GC.SellPositions.AUCTION_SOLD = AUCTION_SOLD
 -- 5 Shellfish sold, buyoutAmount 1100 the sale's total, and 10 still up at 220 each), so the live
 -- lot of a sold row's auctionID carries `soldQty` and `soldTotal` (nil while nothing sold): listed
 -- plus sold is what went up. A sold row is { auctionID, itemID, positionKey, isCommodity, soldQty,
--- soldTotal (nil when the client gives none), seenAt }, MY LOTS' SOLD OUT and its banner
+-- soldTotal (nil when the client gives none), seenAt, deliverAt }, MY LOTS' SOLD OUT and its banner
 -- (Core/SoldLots.lua); never a lot, so nothing that reads lots (the cancel queue, the upload,
 -- the deck count) can take it for one.
+-- `deliverAt` is when its gold reaches the mailbox, nil without a countdown: a sold row's time
+-- left is the delivery's (Blizzard's AuctionHouseUtil.FormatTimeLeftTooltip writes it with
+-- AUCTION_HOUSE_TIME_LEFT_FORMAT_SOLD, "Delivered in: %s", both games), and until then the mail
+-- is the pending invoice ("seller_temp_invoice", AUCTION_INVOICE_PENDING_FUNDS_COLON).
 function GC.SellPositions.NormalizeOwnedLots(auctionInfos, seenAt)
   local lots, sold = {}, {}
   for _, auction in ipairs(auctionInfos or {}) do
@@ -169,7 +173,8 @@ function GC.SellPositions.NormalizeOwnedLots(auctionInfos, seenAt)
       if positionKey and positive(auction.auctionID) and exact(seenAt or 0) then
         sold[#sold + 1] = { auctionID = auction.auctionID, itemID = itemID, positionKey = positionKey,
           isCommodity = isCommodity == true, soldQty = quantity,
-          soldTotal = positive(auction.buyoutAmount) and auction.buyoutAmount or nil, seenAt = seenAt or 0 }
+          soldTotal = positive(auction.buyoutAmount) and auction.buyoutAmount or nil, seenAt = seenAt or 0,
+          deliverAt = positive(auction.timeLeftSeconds) and (seenAt or 0) + auction.timeLeftSeconds or nil }
       end
     else
       local unitPrice = lotUnit(auction)
