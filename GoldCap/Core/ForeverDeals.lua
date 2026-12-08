@@ -8,8 +8,9 @@ local _, GC = ...
 -- and EvaluateCeilingLot, routed by UI/SniperFrame.lua), and the Sniper's own buy window buys.
 --
 -- Kind "vendor" ("Below vendor"): the fold's price levels under what a vendor pays for one
--- (GC.ForeverValue.VendorUnit, C_Item.GetItemInfo's sellPrice). Buying pays no cut and a vendor
--- charges no fee, so the profit is exact: vendor - price, per unit. Ceiling: vendor - 1.
+-- (C_Item.GetItemInfo's sellPrice as the client gives it this session,
+-- GC.ForeverValue.ConfirmedVendorUnit, never one kept from before a hotfix). Buying pays no cut and
+-- a vendor charges no fee, so the profit is exact: vendor - price, per unit. Ceiling: vendor - 1.
 -- Only the fold's five cheapest levels are seen, so qty can be short of what the live book
 -- holds; the Check reads the book itself. On the Items board a buy is one lot, so a row there
 -- must clear the minimum profit in its cheapest lot alone (oneBuyAdmits).
@@ -365,6 +366,17 @@ local function itemLead(itemID, e, ctx, admits)
   local vendorRow, noVendor
   if type(vendor) == "number" and vendor > 0 then
     vendorRow = belowVendor(itemID, e, vendor)
+    -- A "Below vendor" row stands only on the price the client gives this session: a kept one may
+    -- be from before a hotfix (Maker's Spark, kept at 2g50s, listed at 60s, a vendor paying 50s;
+    -- 2026-12-08). Asked only of an item the kept price makes a row of; while the client has not
+    -- answered, no row (ctx.confirmedVendorFor waits for it).
+    if vendorRow and ctx.confirmedVendorFor then
+      local confirmed = ctx.confirmedVendorFor(itemID)
+      if confirmed ~= vendor then
+        vendorRow = confirmed and belowVendor(itemID, e, confirmed) or nil
+        vendor = confirmed or vendor
+      end
+    end
   else
     noVendor = true
   end
@@ -833,15 +845,18 @@ local function liveTake(itemID, l, now, settled)
 end
 
 -- What a build asks the client, and how: the ctx GC.ForeverDeals.Build takes, the items the
--- client would not quote a deposit for (filled as it runs), and whether an answer is kept.
+-- client would not quote a deposit for (filled as it runs), whether an answer is kept, and the
+-- items whose kept vendor price would make a "Below vendor" row and wait for the client's own
+-- (filled as it runs).
 local function context(fold, settings)
   local value = GC.ForeverValue
   local known = value.Known or function() return false end
   -- Whether this build may ask the client about an item: never about one whose answer is kept (it
-  -- is read without asking), and about at most ASKS_PER_BUILD of the rest.
+  -- is read without asking), and about at most ASKS_PER_BUILD of the rest. `confirm`: a kept
+  -- answer the client has not given this session, for a row it would make, on the same budget.
   local budget, asks = C.ASKS_PER_BUILD, {}
-  local function ask(itemID)
-    if known(itemID) then return false end
+  local function ask(itemID, confirm)
+    if known(itemID) and not confirm then return false end
     local may = asks[itemID]
     if may == nil then
       may = budget > 0
@@ -854,8 +869,18 @@ local function context(fold, settings)
   -- as one with no vendor price is.
   local noDeposit = {}
   local depositOf = value.CommodityDeposit
+  local unconfirmed = {}
+  local confirmedOf = value.ConfirmedVendorUnit
   return {
     vendorFor = function(itemID) return value.VendorUnit(itemID, ask(itemID)) end,
+    -- The vendor price the client gave this session: read for free first, then asked within the
+    -- budget. An item it has not answered for is waited for.
+    confirmedVendorFor = confirmedOf and function(itemID)
+      local vendor, sure = confirmedOf(itemID, false)
+      if not sure and ask(itemID, true) then vendor, sure = confirmedOf(itemID) end
+      if not sure then unconfirmed[itemID] = true end
+      return vendor
+    end or nil,
     qualityFor = value.Quality and function(itemID) return value.Quality(itemID, ask(itemID)) end or nil,
     salesFor = GC.Data and GC.Data.ForeverSales,
     roomFor = GC.ForeverDeals.Room,
@@ -882,7 +907,7 @@ local function context(fold, settings)
       end
       return { value = e.value, p50 = e.p50, source = "own" }
     end,
-  }, noDeposit, known
+  }, noDeposit, known, unconfirmed
 end
 
 -- The board from the capped `rows`: a row bought out or dropped stays off, one bought from shows
@@ -939,8 +964,9 @@ end
 -- vendor price. A kept answer with no vendor price in it is an answer: such an item is not waited
 -- for. An item key the client had not cached: asking was the request (GetItemKeyInfo), and its
 -- answer (ITEM_KEY_ITEM_INFO_RECEIVED) is read by a build inside the same wait. Past it, the item
--- has no row until the next fold asks again.
-local function await(missing, noDeposit, unsure, known, now, wait)
+-- has no row until the next fold asks again. `unconfirmed`: items whose kept vendor price would
+-- make a row, waited for until the client gives its own (GC.ForeverValue.ConfirmedVendorUnit).
+local function await(missing, noDeposit, unconfirmed, unsure, known, now, wait)
   local item, asked = _G.C_Item, 0
   local function request(itemID)
     if requested[itemID] == nil and asked < C.REQUEST_PER_BUILD
@@ -955,6 +981,7 @@ local function await(missing, noDeposit, unsure, known, now, wait)
     if not known(itemID) then request(itemID) end
   end
   for itemID in pairs(noDeposit) do request(itemID) end
+  for itemID in pairs(unconfirmed) do request(itemID) end
   for _, itemID in ipairs(unsure) do
     keyAsked[itemID] = keyAsked[itemID] or now
     wait(itemID, keyAsked[itemID] + C.REQUEST_WAIT_SECONDS)
@@ -967,7 +994,7 @@ local function rebuild(fold, now)
   -- long ago, and their Under market rows never came for that fold.
   if foldChanged(fold) then keyAsked = {} end
   local settings = GC.db and GC.db.settings and GC.db.settings.sniper or {}
-  local ctx, noDeposit, known = context(fold, settings)
+  local ctx, noDeposit, known, unconfirmed = context(fold, settings)
   -- Every floor the passes read is made an entry now: the whole view is read.
   local v = viewOf(fold)
   for itemID, o in pairs(v.items) do
@@ -979,7 +1006,7 @@ local function rebuild(fold, now)
   dirty, unitsDue, patchWait = {}, {}, {}
   local kept, byItem = board(fold, rows)
   local waitUntil, waiting = 0, {}
-  await(missing, noDeposit, unsure, known, now, function(itemID, untilAt)
+  await(missing, noDeposit, unconfirmed, unsure, known, now, function(itemID, untilAt)
     waiting[itemID] = true
     waitUntil = math.max(waitUntil, untilAt)
   end)
@@ -1004,7 +1031,7 @@ end
 -- (GC.ForeverDeals.OnItemInfo), never the whole fold.
 local function patch(fold, now)
   local settings = GC.db and GC.db.settings and GC.db.settings.sniper or {}
-  local ctx, noDeposit, known = context(fold, settings)
+  local ctx, noDeposit, known, unconfirmed = context(fold, settings)
   local admits = boardAdmits(ctx.minimumProfit, ctx)
   local cands, under, missing, unsure = cache.cands, cache.under, {}, {}
   local items = dirty
@@ -1023,7 +1050,7 @@ local function patch(fold, now)
   end
   cache.rows, cache.byItem = board(fold, capped(cands))
   settle(cache.byItem)
-  await(missing, noDeposit, unsure, known, now, function(itemID, untilAt)
+  await(missing, noDeposit, unconfirmed, unsure, known, now, function(itemID, untilAt)
     patchWait[itemID] = untilAt
   end)
 end
@@ -1232,11 +1259,12 @@ function GC.ForeverDeals.CeilingFor(itemID)
     depositUnit = row.depositUnit, minimumProfit = GC.ForeverDeals.MinimumProfit(settings, row.board),
     maxUnits = maxUnits }
   -- A gear flip (Core/ForeverGearFlips.lua): the window's floor, the post, the usual price, and
-  -- read now its 24-hour deposit (the vendor price as it is known now, else the row's, which a known
-  -- one made) and whether a piece is held, so a buy a moment ago counts.
+  -- read now its 24-hour deposit (the vendor price the client gave this session, asking it nothing,
+  -- else the row's, which such a price made) and whether a piece is held, so a buy a moment ago
+  -- counts.
   if row.forever == "gearflip" and GC.ForeverGearFlips then
     local F = GC.ForeverGearFlips
-    local vendor = F.VendorUnit(itemID)
+    local vendor = F.ConfirmedVendorUnit(itemID, false)
     out.flip = { floorUnit = row.floorUnit, postUnit = row.postUnit, refUnit = row.refUnit,
       depositUnit = vendor and F.Deposit(vendor) or row.depositUnit, held = F.HeldNow(itemID) }
   end

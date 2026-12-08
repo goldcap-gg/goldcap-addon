@@ -213,6 +213,21 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     end
     for _, f in ipairs(retailF) do assert.is_nil(FOREVER_ONLY[f], f) end
   end)
+
+  -- 2026-12-08: a buy waits for the vendor price the client gives this session
+  -- (GC.ForeverValue.ConfirmedVendorUnit). Of the files retail loads, only the one that defines it
+  -- and the Deals board read it, and retail never builds that board (GC.ForeverScan.Enabled).
+  it("reads the vendor price the client gives this session on retail nowhere but the board it never builds", function()
+    local readers = {}
+    for _, f in ipairs(retailF) do
+      local h = assert(io.open("GoldCap/" .. f, "r"))
+      local text = h:read("*a")
+      h:close()
+      if text:find("ConfirmedVendorUnit", 1, true) then readers[#readers + 1] = f end
+    end
+    table.sort(readers)
+    assert.same({ "Core/ForeverDeals.lua", "Core/ForeverValue.lua" }, readers)
+  end)
 end)
 
 -- The AddOns list groups by category: GoldCap sits under "Auctions" beside Auctionator, with

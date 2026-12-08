@@ -5,7 +5,7 @@ local helper = require("spec.spec_helper")
 -- kind "gearflip"). The figures are the site's test: a usual price of 200g, a buy line of 140g, a
 -- post price of 190g, held 5 days; a vendor price of 19s91c, so one 24-hour deposit of 11s97c.
 describe("Forever gear flips", function()
-  local GC, D, F, saved, clock, gear, carried, vendor
+  local GC, D, F, saved, clock, gear, carried, vendor, unanswered, askedWith
   local CHAR = "Aya-Firemaw"
   local POST, DEPOSIT = 1900000, 1197
 
@@ -40,7 +40,14 @@ describe("Forever gear flips", function()
     carried = {}
     GC.ForeverScan = { Enabled = function() return true end, Fold = function() return saved end,
       Root = function() return {} end }
-    GC.ForeverValue = { VendorUnit = function(id) return vendor[id] end, CommodityDepositUnit = function() return nil end }
+    -- A kept price the client has not given this session is in `unanswered`.
+    unanswered = {}
+    GC.ForeverValue = { VendorUnit = function(id) return vendor[id] end, CommodityDepositUnit = function() return nil end,
+      ConfirmedVendorUnit = function(id, ask)
+        askedWith = ask
+        if unanswered[id] then return nil, false end
+        return vendor[id], true
+      end }
     GC.Data = { ForeverGear = function(id) return gear[id] end,
       ForeverGearRule = function() return { buyPct = 70, postPct = 95, holdDays = 5 } end }
     GC.db = { settings = { sniper = {} }, commodityByItem = {} }
@@ -172,6 +179,14 @@ describe("Forever gear flips", function()
       assert.equal(1500, D.CeilingFor(30001).flip.depositUnit)
       vendor[30001] = nil
       assert.equal(DEPOSIT, D.CeilingFor(30001).flip.depositUnit)
+    end)
+
+    -- A price kept from an earlier session may be from before a hotfix (2026-12-08): only the one
+    -- the client gave this session moves the deposit, and the Check asks the client nothing.
+    it("keeps the row's deposit over a kept price the client has not given this session", function()
+      vendor[30001], unanswered[30001] = 2500, true
+      assert.equal(DEPOSIT, D.CeilingFor(30001).flip.depositUnit)
+      assert.is_false(askedWith)
     end)
 
     it("buys the lot in the window, one piece, of whatever version, with every other lot at or over the post", function()

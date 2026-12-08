@@ -65,6 +65,16 @@ local function trace(tag)
   if GC.Util and GC.Util.Trace then GC.Util.Trace(tag) end
 end
 
+-- goldcap.gg's gear flips' screen of a lot (Core/ForeverGearFlips.lua's Sighting), for the whole
+-- reads and the ring alike. A lot in the window that waits on the vendor price the client gives
+-- this session has its answer read the moment it comes (GC.ForeverDeals.OnItemInfo, below), while
+-- the client holds the item.
+local function flipSighting(F, itemID, unit)
+  local flip, asked = F.Sighting(itemID, unit, time())
+  if asked then G.asked[itemID] = true end
+  return flip
+end
+
 -- ClickUp 1an60dzy9nt: a key far under what its own version sold for on the house (GCF1's V,
 -- GC.ForeverItemMarket's gear rule). It is screened against the dearest version's median first,
 -- so the version -- the key's sample link, which the client answers right after the browse (HERO
@@ -84,7 +94,7 @@ local function marketFor(itemID, key, unit)
   -- "Under market" row of it either.
   local F = GC.ForeverGearFlips
   if F then
-    local flip = F.Sighting(itemID, unit, time())
+    local flip = flipSighting(F, itemID, unit)
     if flip == false then return nil end
     if flip then
       flip.key = { itemLevel = key.itemLevel or 0, itemSuffix = key.itemSuffix or 0 }
@@ -184,7 +194,10 @@ function S._GearMarketFresh(itemID)
 end
 
 local rounds = Loop.New({
-  vendorFor = function(itemID) return GC.ForeverValue.VendorUnit(itemID, false) end,
+  -- A lot is under the vendor price the client gave this session: a kept one may be from before a
+  -- hotfix (Core/ForeverValue.lua). A lot under the kept one alone is asked about (askAbout).
+  vendorFor = function(itemID) return (GC.ForeverValue.ConfirmedVendorUnit(itemID, false)) end,
+  keptFor = function(itemID) return GC.ForeverValue.VendorUnit(itemID, false) end,
   known = function(itemID) return GC.ForeverValue.Known(itemID) end,
   listed = function(itemID) return GC.ForeverDeals.Listed(itemID) end,
   marketFor = marketFor,
@@ -277,12 +290,14 @@ function S._GearRingDue(sniper)
   return true
 end
 
--- The client is asked about an item with no kept vendor price: asking loads it, and its answer
--- (GET_ITEM_INFO_RECEIVED, below) is kept for every round after.
+-- The client is asked about an item with no kept vendor price, or one it has not given this
+-- session: asking loads it, and its answer (GET_ITEM_INFO_RECEIVED, below) is kept for every round
+-- after.
 local function askAbout(list)
   for i = 1, #list do
     local itemID = list[i]
-    if not GC.ForeverValue.VendorUnit(itemID) and not GC.ForeverValue.Known(itemID) then
+    local _, answered = GC.ForeverValue.ConfirmedVendorUnit(itemID)
+    if not answered then
       G.asked[itemID] = true
       if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
     end
@@ -372,7 +387,7 @@ local function ringRows(tail)
     local unit, qty = type(row) == "table" and row.minPrice or nil, type(row) == "table" and row.totalQuantity or nil
     if type(itemID) == "number" and type(unit) == "number" and unit > 0 and type(qty) == "number" and qty > 0
         and D.ForeverGear(itemID) then
-      local flip = F.Sighting(itemID, unit, time())
+      local flip = flipSighting(F, itemID, unit)
       if type(flip) == "table" then
         flip.key = { itemLevel = key.itemLevel or 0, itemSuffix = key.itemSuffix or 0 }
         local list = ringNext[itemID]

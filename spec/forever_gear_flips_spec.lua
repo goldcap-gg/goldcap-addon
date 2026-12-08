@@ -34,6 +34,7 @@ describe("ForeverGearFlips", function()
     F.Char = function() return CHAR end
     F.CountOf = function(itemID) return carried[itemID] or 0 end
     F.VendorUnit = function() return 1991 end
+    F.ConfirmedVendorUnit = function() return 1991 end
   end)
 
   it("keeps its constants", function()
@@ -150,7 +151,7 @@ describe("ForeverGearFlips", function()
 
     -- A deposit of 0 for a vendor price nobody knows would overstate what the piece makes.
     it("makes no sighting of an item whose vendor price nobody knows", function()
-      F.VendorUnit = function() return nil end
+      F.ConfirmedVendorUnit = function() return nil end
       assert.is_nil(F.Sighting(30001, 1400000, NOW))
     end)
 
@@ -177,14 +178,30 @@ describe("ForeverGearFlips", function()
         assert.equal(1500, F.Sighting(30001, 1400000, NOW).deposit)
       end)
 
-      it("as kept, before the client's", function()
+      -- A hotfix may reprice an item at a vendor with the game version unchanged (Maker's Spark,
+      -- 2026-12-08): a price kept from an earlier session is not one a buy stands on.
+      it("as the client gives it this session, over one kept from before", function()
         GC.db.foreverItemInfo = { [30001] = 1991 * 8 + 4 }
-        assert.equal(1197, F.Sighting(30001, 1400000, NOW).deposit)
+        assert.equal(1500, F.Sighting(30001, 1400000, NOW).deposit)
+        assert.equal(2500 * 8 + 4, GC.db.foreverItemInfo[30001])
       end)
 
-      it("and makes no sighting while neither knows it", function()
+      it("and makes no sighting on a kept price alone while the client has not answered, saying it asked", function()
+        GC.db.foreverItemInfo = { [30001] = 1991 * 8 + 4 }
         sellPrice = nil
-        assert.is_nil(F.Sighting(30001, 1400000, NOW))
+        assert.same({ nil, true }, { F.Sighting(30001, 1400000, NOW) })
+        assert.equal(1991, F.VendorUnit(30001)) -- SELL's bound still has the kept one
+      end)
+
+      it("and makes no sighting while neither knows it, saying it asked", function()
+        sellPrice = nil
+        assert.same({ nil, true }, { F.Sighting(30001, 1400000, NOW) })
+      end)
+
+      it("and waits on nothing for a lot outside the window", function()
+        GC.db.foreverItemInfo = { [30001] = 1991 * 8 + 4 }
+        sellPrice = nil
+        assert.same({}, { F.Sighting(30001, 1400001, NOW) })
       end)
     end)
   end)
