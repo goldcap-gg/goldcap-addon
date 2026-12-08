@@ -302,6 +302,17 @@ local function addBatch(position, batch)
   position.itemName = position.itemName or batch.itemName
 end
 
+-- What a position's held units are costed from: its own batches, then the lots of it bought on
+-- another computer (Core/SiteLots.lua), which the allocator draws last. Those lots are kept out of
+-- `batches`: they hold no stock here, and nothing that books or retires reads them.
+local function costBatches(position)
+  if not position.siteLots then return position.batches end
+  local all = {}
+  for _, batch in ipairs(position.batches) do all[#all + 1] = batch end
+  for _, batch in ipairs(position.siteLots) do all[#all + 1] = batch end
+  return all
+end
+
 local function addPending(position, pending)
   position.pendingAcquisitions[#position.pendingAcquisitions + 1] = pending
   position.facts.pendingPurchase = true
@@ -398,7 +409,7 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
   end
   local heldQty = physicalQty > 0 and physicalQty or position.trackedQty
   position.heldQty = heldQty
-  local allocation = heldQty > 0 and GC.Acquisitions.Allocate(position.batches, heldQty)
+  local allocation = heldQty > 0 and GC.Acquisitions.Allocate(costBatches(position), heldQty)
   if allocation then
     position.allocations, position.knownQty, position.knownCost = allocation.allocations,
       allocation.knownQty, allocation.knownCost
@@ -913,9 +924,9 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
     position.profitAtHold = holdUnit
   end
 
-  local skipped = 0
+  local skipped, costed = 0, costBatches(position)
   for _, ownedLot in ipairs(position.ownedLots) do
-    ownedLot.allocation = GC.Acquisitions.AllocateRange(position.batches, skipped, ownedLot.quantity)
+    ownedLot.allocation = GC.Acquisitions.AllocateRange(costed, skipped, ownedLot.quantity)
     skipped = add(skipped, ownedLot.quantity) or skipped
   end
 end
@@ -954,14 +965,23 @@ function GC.SellPositions.Build(args)
       known[record.itemID][#known[record.itemID] + 1] = record
     end
   end
+  -- A lot bought on another computer (`siteLot`, Core/SiteLots.lua's Costing) only costs a position
+  -- that is here for another reason: it is no stock, no identity and no row of its own.
+  local siteLots = {}
   for _, batch in ipairs(args.acquisitions or {}) do
-    if identityBatch(batch, context) then
-      known[batch.itemID] = known[batch.itemID] or {}
-      known[batch.itemID][#known[batch.itemID] + 1] = batch
-    end
-    if compatibleBatch(batch, context) then
-      scoped[batch.itemID] = scoped[batch.itemID] or {}
-      scoped[batch.itemID][#scoped[batch.itemID] + 1] = batch
+    if type(batch) == "table" and batch.siteLot == true then
+      if compatibleBatch(batch, context) and type(batch.positionKey) == "string" then
+        siteLots[#siteLots + 1] = batch
+      end
+    else
+      if identityBatch(batch, context) then
+        known[batch.itemID] = known[batch.itemID] or {}
+        known[batch.itemID][#known[batch.itemID] + 1] = batch
+      end
+      if compatibleBatch(batch, context) then
+        scoped[batch.itemID] = scoped[batch.itemID] or {}
+        scoped[batch.itemID][#scoped[batch.itemID] + 1] = batch
+      end
     end
   end
   for _, ownedLot in ipairs(args.ownedLots or {}) do
@@ -1215,6 +1235,13 @@ function GC.SellPositions.Build(args)
       end
     end
   end
+  for _, batch in ipairs(siteLots) do
+    local position = positions[batch.positionKey]
+    if position and position.itemID == batch.itemID then
+      position.siteLots = position.siteLots or {}
+      position.siteLots[#position.siteLots + 1] = batch
+    end
+  end
   local result = {}
   for _, position in pairs(positions) do
     -- A merchant purchase is cost basis for a craft, not stock to sell: with none of it in the
@@ -1450,7 +1477,7 @@ function GC.SellPositions.BuildPostPlan(position, bagState, freshQuote, opts)
   local quantity, quantityWhy, paceCovered = GC.SellPositions.PostQuantity(position, opts and opts.overrideQuantity,
     most, unit, opts and opts.durationIndex)
   if quantity <= 0 then return nil, "enough_listed", GC.SellPositions.ListedAtOrBelow(position, unit) end
-  local allocation = GC.Acquisitions.AllocateRange(position.batches, position.listedQty or 0, quantity)
+  local allocation = GC.Acquisitions.AllocateRange(costBatches(position), position.listedQty or 0, quantity)
   local complete = allocation ~= nil and allocation.coverage == "COMPLETE"
   -- Measured AFTER SilverUp, against the final number this plan will actually list at -- the
   -- caller's warning has to describe the price that gets sent, not the one before rounding.

@@ -120,8 +120,8 @@ end
 
 --- The sold side of MY LOTS this render (GC.SoldLots.Summary over S.soldLots), narrowed to the
 -- group the GROUPS row picked, with what the sold units cost from this character's open purchase
--- batches, the ones GC.Acquisitions.ReconcileSale will book the sales against. Kept for the rows to
--- read; nil off MY LOTS.
+-- batches, the ones GC.Acquisitions.ReconcileSale will book the sales against, and after them what
+-- it bought on another computer (GC.SiteLots.Costing). Kept for the rows to read; nil off MY LOTS.
 function Sold.Summarize(onLots)
   if not (onLots and GC.SoldLots) then
     Sold.summary = nil
@@ -130,7 +130,9 @@ function Sold.Summarize(onLots)
   local costing
   if #(S.soldLots or {}) > 0 and GC.Acquisitions and GC.Acquisitions.GetActive then
     local context = GC.Ledger and GC.Ledger.Context and GC.Ledger.Context() or nil
-    costing = { batches = context and GC.Acquisitions.GetActive(context) or {}, now = time() }
+    local batches = context and (GC.SiteLots and GC.SiteLots.Costing(context, { S.soldLots, S.ownedLots, S.bagStock })
+      or GC.Acquisitions.GetActive(context)) or {}
+    costing = { batches = batches, now = time() }
   end
   Sold.summary = GC.SoldLots.Summary(S.soldLots or {}, S.ownedLots or {},
     S.group and GC.Sell.InPickedGroup or nil, costing)
