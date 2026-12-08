@@ -352,7 +352,7 @@ describe("Forever lots the auction house refused as gone", function()
     refuse(ITEM_NOT_FOUND)
     assert.is_false(GC.Sniper._LotDead(501))
     assert.are_not.equal(LINE, d.written[#d.written])
-    assert.is_nil(saved.foreverDeadLots)
+    assert.is_nil(GC.db.foreverDeadLots)
   end)
 
   -- The open question (Discord #help, 2026-12-07): does the server go on listing a lot it refused?
@@ -402,7 +402,7 @@ describe("Forever lots the auction house refused as gone", function()
     assert.are_not.equal(LINE, d.written[#d.written])
     local lots = upvalue(GC.Sniper.OnCommodityPriceUpdated, "driver").itemLots(42)
     assert.equal(501, lots[1].auctionID)
-    assert.is_nil(saved.foreverDeadLots)
+    assert.is_nil(GC.db.foreverDeadLots)
   end)
 
   -- Where the bid and the error reach it: the capture's one PlaceBid hook, before it asks whose bid
