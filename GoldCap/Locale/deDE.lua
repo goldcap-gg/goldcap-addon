@@ -2692,4 +2692,30 @@ GC.Locales.deDE = {
     "Loote irgendetwas, und eine Sitzung beginnt von selbst. Hier siehst du Gold pro Stunde, deine beste Beute, wo du gefarmt hast und deine letzten zehn Sitzungen.",
   ["Already gone: someone bought it first, or the auction house no longer has it"] =
     "Schon weg: jemand hat es zuerst gekauft, oder das Auktionshaus hat es nicht mehr",
+  ["Weapons"] =
+    "Waffen",
+  ["Cloth"] =
+    "Stoff",
+  ["Leather"] =
+    "Leder",
+  ["Mail"] =
+    "Kette",
+  ["Plate and other armor"] =
+    "Platte und andere Rüstung",
+  ["Recipes"] =
+    "Rezepte",
+  ["Pets"] =
+    "Haustiere",
+  ["Other items"] =
+    "Andere Gegenstände",
+  ["All items"] =
+    "Alle Gegenstände",
+  ["%d kinds"] =
+    "%d Arten",
+  ["Show on ITEMS"] =
+    "Auf ITEMS zeigen",
+  ["Show everything"] =
+    "Alles zeigen",
+  ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
+    "Wähle, was die ITEMS-Tafel zeigt. Zwischen den Scans liest der Sniper nur die angehakten Waffen und Rüstungen, so tauchen ihre Deals früher auf. Rezepte, Haustiere und andere Gegenstände kommen weiter aus dem vollen Scan alle 15 Minuten: Abhaken blendet sie nur aus. Angepinnte Gegenstände werden immer gezeigt.",
 }

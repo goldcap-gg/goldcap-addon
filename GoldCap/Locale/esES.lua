@@ -2691,4 +2691,30 @@ GC.Locales.esES = {
     "Saquea lo que sea y una sesión empieza sola. Aquí verás el oro por hora, tu mejor botín, dónde farmeaste y tus diez últimas sesiones.",
   ["Already gone: someone bought it first, or the auction house no longer has it"] =
     "Ya no está: alguien lo compró antes, o la casa de subastas ya no lo tiene",
+  ["Weapons"] =
+    "Armas",
+  ["Cloth"] =
+    "Tela",
+  ["Leather"] =
+    "Cuero",
+  ["Mail"] =
+    "Malla",
+  ["Plate and other armor"] =
+    "Placas y otras armaduras",
+  ["Recipes"] =
+    "Recetas",
+  ["Pets"] =
+    "Mascotas",
+  ["Other items"] =
+    "Otros objetos",
+  ["All items"] =
+    "Todos los objetos",
+  ["%d kinds"] =
+    "%d tipos",
+  ["Show on ITEMS"] =
+    "Mostrar en ITEMS",
+  ["Show everything"] =
+    "Mostrar todo",
+  ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
+    "Elige qué muestra el tablero ITEMS. Entre escaneos, el sniper solo lee las armas y armaduras que marques, así sus ofertas aparecen antes. Las recetas, mascotas y otros objetos siguen llegando del escaneo completo cada 15 minutos: desmarcarlos solo los oculta. Los objetos fijados se muestran siempre.",
 }

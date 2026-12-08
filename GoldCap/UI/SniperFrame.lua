@@ -2562,6 +2562,16 @@ function GC.Sniper._ItemsBoardWords()
     GC.L["Flips: gear, pets and recipes priced against the region reference from your import. Sale speed goes unmeasured, so these never clear SAFE. The buy is your call, and GoldCap only checks them while this board is open."]
 end
 
+-- The button at the right end of the board tabs' row (`owner.lackToggle`): retail's "Only what I
+-- lack", up on the Items board of realm rows alone. WoW: Forever puts its kinds menu in the slot
+-- (UI/SniperFrame_Camelot.lua).
+function GC.Sniper._PaintBoardToggle(owner)
+  local lack = owner.lackToggle
+  local shown = GC.Sniper._RealmBoard()
+  if shown then lack:Show() else lack:Hide() end
+  lack:SetVariant(GC.Sniper._OnlyLack() and "active" or "ghost")
+end
+
 -- Re-derives both board chips from the setting and from the Items store's own size. Same
 -- contract as refreshAutoButton/refreshScanButton/refreshVerifyButton: driven off refreshRows
 -- and the 0.25s ticker through it, rather than hooked into every place a realm row can land,
@@ -2592,11 +2602,9 @@ function GC.Sniper._PaintBoardChips(target)
   -- "Only what I lack" is the Items board's (of realm rows) alone. The gold line beside the chips
   -- ends where the toggle begins while it is up, and at the window's edge otherwise: anchored to
   -- the hidden toggle it would lose the room the line needs to be drawn at all.
-  local lack = owner.lackToggle
-  if not lack then return end
-  local shown = GC.Sniper._RealmBoard()
-  if shown then lack:Show() else lack:Hide() end
-  lack:SetVariant(GC.Sniper._OnlyLack() and "active" or "ghost")
+  -- None yet on the frame's first paint, which comes before the toggle is made.
+  if not owner.lackToggle then return end
+  GC.Sniper._PaintBoardToggle(owner)
   GC.Sniper._LayoutBoardRow(owner)
 end
 

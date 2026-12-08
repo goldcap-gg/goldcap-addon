@@ -2567,4 +2567,30 @@ GC.Locales.zhCN = {
     "拾取任何东西都会自动开始记录。这里会显示每小时金币、你的最佳拾取、刷金地点和最近十次记录。",
   ["Already gone: someone bought it first, or the auction house no longer has it"] =
     "已经没了：有人先买走了，或拍卖行已没有这件物品",
+  ["Weapons"] =
+    "武器",
+  ["Cloth"] =
+    "布甲",
+  ["Leather"] =
+    "皮甲",
+  ["Mail"] =
+    "锁甲",
+  ["Plate and other armor"] =
+    "板甲及其他护甲",
+  ["Recipes"] =
+    "配方",
+  ["Pets"] =
+    "宠物",
+  ["Other items"] =
+    "其他物品",
+  ["All items"] =
+    "全部物品",
+  ["%d kinds"] =
+    "%d 类",
+  ["Show on ITEMS"] =
+    "在 ITEMS 显示",
+  ["Show everything"] =
+    "全部显示",
+  ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
+    "选择 ITEMS 面板显示哪些物品。两次扫描之间，狙击只读取你勾选的武器和护甲，因此它们的交易出现得更快。配方、宠物和其他物品仍来自每 15 分钟一次的完整扫描：取消勾选只会隐藏它们。置顶的物品始终显示。",
 }
