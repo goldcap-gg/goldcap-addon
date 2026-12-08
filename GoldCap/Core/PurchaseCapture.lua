@@ -142,6 +142,9 @@ local function onCommodityConfirm(itemID, quantity)
 end
 
 local function onPlaceBid(auctionID, total)
+  -- Every bid, whoever made it, first: an ItemNotFound that answers it marks its lot gone
+  -- (GC.Sniper._LotBid, WoW: Forever's UI/SniperFrame_Camelot.lua; nothing on retail).
+  if GC.Sniper and GC.Sniper._LotBid then GC.Sniper._LotBid(auctionID) end
   if ownsAuction(auctionID) then return end
   local result = itemResults[auctionID]
   if not result or not isPositiveInteger(result.itemID) then return end

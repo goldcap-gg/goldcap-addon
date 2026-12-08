@@ -2683,4 +2683,6 @@ GC.Locales.itIT = {
     "Ancora niente farm",
   ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
     "Raccogli un bottino qualsiasi e una sessione parte da sola. Qui vedrai l'oro all'ora, il tuo bottino migliore, dove hai fatto farm e le tue ultime dieci sessioni.",
+  ["Already gone: someone bought it first, or the auction house no longer has it"] =
+    "Già sparito: qualcuno l'ha comprato prima, o la casa d'aste non ce l'ha più",
 }

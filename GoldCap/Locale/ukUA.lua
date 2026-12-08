@@ -2753,4 +2753,6 @@ GC.Locales.ukUA = {
     "Поки нічого не нафармлено",
   ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
     "Підберіть будь-яку здобич, і сесія почнеться сама. Тут будуть золото за годину, ваша найкраща здобич, де ви фармили, і ваші останні десять сесій.",
+  ["Already gone: someone bought it first, or the auction house no longer has it"] =
+    "Вже немає: хтось купив раніше, або на аукціоні його більше немає",
 }

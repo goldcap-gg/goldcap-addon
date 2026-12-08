@@ -2680,4 +2680,6 @@ GC.Locales.ptBR = {
     "Nada farmado ainda",
   ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
     "Saqueie qualquer coisa e uma sessão começa sozinha. Aqui você verá o ouro por hora, seu melhor saque, onde farmou e suas dez últimas sessões.",
+  ["Already gone: someone bought it first, or the auction house no longer has it"] =
+    "Já foi: alguém comprou antes, ou a casa de leilões não tem mais",
 }

@@ -1092,6 +1092,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
     -- BUY 2.0 week 2: a gear line's read, matched by the tab against the key it sent.
     if GC.Buy and GC.Buy.OnItemResults then GC.Buy.OnItemResults(itemKey) end
     if GC.PurchaseCapture then GC.PurchaseCapture.OnItemSearchResults(itemKey) end
+    -- WoW: Forever: where a bid's lot is looked up, and the record of the lots refused as gone
+    -- (UI/SniperFrame_Camelot.lua; nothing on retail).
+    if GC.Sniper._LotsAnswered then GC.Sniper._LotsAnswered(itemKey) end
   elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
     local itemID = ...
     if GC.Sniper.scanner then
@@ -1169,6 +1172,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if GC.Sell.OnAuctionHouseError then
       GC.Sell.OnAuctionHouseError(errorCode)
     end
+    -- WoW: Forever: "The item was not found." just after a bid, from either window, marks that bid's
+    -- lot gone before either window hears the error (GC.Sniper._LotRefused, UI/SniperFrame_Camelot.lua;
+    -- nothing on retail): the Deals window's answer to it asks the mark.
+    if GC.Sniper._LotRefused then GC.Sniper._LotRefused(errorCode) end
     -- A BUY bid out (a gear line) takes the error as its answer; the two windows never have a bid
     -- out at once (GC.Buy.BidOut, GC.Sniper.BidOut), so the Deals window's waits are not its.
     if not (GC.Buy and GC.Buy.OnAuctionHouseError and GC.Buy.OnAuctionHouseError(errorCode)) then
