@@ -130,7 +130,7 @@ function Sold.Summarize(onLots)
   local costing
   if #(S.soldLots or {}) > 0 and GC.Acquisitions and GC.Acquisitions.GetActive then
     local context = GC.Ledger and GC.Ledger.Context and GC.Ledger.Context() or nil
-    local batches = context and (GC.SiteLots and GC.SiteLots.Costing(context, { S.soldLots, S.ownedLots, S.bagStock })
+    local batches = context and (GC.SiteLots and GC.SiteLots.Costing(context, { S.soldLots or {}, S.ownedLots or {}, S.bagStock or {} })
       or GC.Acquisitions.GetActive(context)) or {}
     costing = { batches = batches, now = time() }
   end

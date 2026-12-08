@@ -109,7 +109,7 @@ function Compose.Positions(skipPaint)
   end
   -- The costing view: the character's own batches, then what it bought on another computer that
   -- goldcap.gg still holds open (Core/SiteLots.lua), which Build only costs with.
-  local batches = GC.SiteLots and GC.SiteLots.Costing(scope, { S.bagStock, S.ownedLots, S.soldLots })
+  local batches = GC.SiteLots and GC.SiteLots.Costing(scope, { S.bagStock or {}, S.ownedLots or {}, S.soldLots or {} })
     or GC.Acquisitions and GC.Acquisitions.GetActive and GC.Acquisitions.GetActive(scope) or {}
   for _, batch in ipairs(batches) do
     stats[batch.itemID] = stats[batch.itemID] or (GC.Data and GC.Data.GetItemValue and GC.Data.GetItemValue(batch.itemID) or nil)

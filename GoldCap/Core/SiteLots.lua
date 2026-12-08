@@ -109,8 +109,9 @@ end
 --- The costing view of `context`'s character: its own active purchase batches
 --- (GC.Acquisitions.GetActive) and after them the site's lots of it that are not this computer's.
 --- `seen` is a list of lists of { itemID, positionKey } the character holds (bag stock, owned
---- lots, sold rows): with the own batches' keys, they say which position an item's lot costs, the
---- item's only key (GC.Acquisitions.OnlyKey). For the readers that only show a cost; never for one
+--- lots, sold rows): with the own active batches' keys, they say which position an item's lot
+--- costs, the item's only key (GC.Acquisitions.OnlyKey). A version sold down to nothing is not
+--- held, and does not count. For the readers that only show a cost; never for one
 --- that books it.
 function SiteLots.Costing(context, seen)
   local acq = GC.Acquisitions
@@ -126,7 +127,6 @@ function SiteLots.Costing(context, seen)
     end
   end
   for _, batch in ipairs(batches) do note(batch.itemID, batch.positionKey) end
-  for _, record in ipairs(acq.GetIdentityEvidence(context)) do note(record.itemID, record.positionKey) end
   for _, list in ipairs(seen or {}) do
     for _, record in ipairs(type(list) == "table" and list or {}) do
       if type(record) == "table" then note(record.itemID, record.positionKey) end

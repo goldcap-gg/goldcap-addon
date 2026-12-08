@@ -368,6 +368,20 @@ describe("cost of what another computer bought (GoldCap_AppData.openLots)", func
         assert.equal("UNKNOWN", positionOf("item:222:626:0:0").coverage)
       end)
 
+      -- A version sold down to nothing is not held: it does not make the item's key ambiguous.
+      it("costs the piece held when another version of it was sold out here", function()
+        setup({ openLots = { lot({ i = GEAR, o = 1, t = 5000 }) } })
+        local spent = assert(GC.Acquisitions.Record({ source = "auction_house", itemID = GEAR,
+          positionKey = "item:222:619:0:0", itemName = "Item 222", quantity = 1, total = 4000,
+          acquiredAt = NOW - 7200, character = ME, region = REGION }))
+        spent.remainingQty, spent.remainingTotal = 0, 0
+        kinds[GEAR] = false
+        stack(1, GEAR, 1, BONUSED)
+        slotKeys["0:1"] = itemKey(GEAR, 626)
+        compose()
+        assert.equal("COMPLETE", positionOf("item:222:626:0:0").coverage)
+      end)
+
       it("costs an item kept under its plain key", function()
         setup({ openLots = { lot({ i = 42, o = 1, t = 700 }) } })
         kinds[42] = false
@@ -458,6 +472,29 @@ describe("cost of what another computer bought (GoldCap_AppData.openLots)", func
       assert.equal("COMPLETE", p.coverage)
       assert.equal("COMPLETE", p.ownedLots[1].allocation.coverage)
       assert.equal(3000, p.ownedLots[1].allocation.knownCost)
+    end)
+
+    -- The player's report: "cost basis incomplete. Set costs to get repost advice". With a fresh
+    -- price on the book, the listed lot gets its advice, weighed against what it cost.
+    it("gives a listed lot repost advice at the other computer's cost", function()
+      for _, appData in ipairs({ {}, { openLots = { lot({ o = 20, t = 3000 }) } } }) do
+        setup(appData)
+        OWNED = { { auctionID = 9, itemKey = { itemID = ORE }, quantity = 20, status = 0, buyoutAmount = 300,
+          timeLeftSeconds = 40000 } }
+        GC.SellState.quotesSeeded = true
+        GC.SellState.quotes[ORE] = 250
+        readRoster()
+        local p = ore()
+        if appData.openLots then
+          assert.equal("COMPLETE", p.coverage)
+          assert.equal(150, p.knownCost / p.knownQty)
+          assert.is_table(p.recommendation)
+          assert.is_string(p.recommendation.action)
+        else
+          assert.equal("NO_COST", p.status)
+          assert.is_nil(p.recommendation)
+        end
+      end
     end)
   end)
 end)

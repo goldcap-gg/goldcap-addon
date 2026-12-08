@@ -91,6 +91,10 @@ describe("MY LOTS with a part-sold lot", function()
     helper.loadModule("Core/BagStock.lua", GC)
     helper.loadModule("Core/SellPositions.lua", GC)
     helper.loadModule("Core/SoldLots.lua", GC)
+    -- The costing view SELL and MY LOTS read (GC.SiteLots.Costing), with no openLots key from the
+    -- Companion: every figure below is 0.51.1's.
+    helper.loadModule("Core/SiteLots.lua", GC)
+    GC.SiteLots.Adopt({ writtenAt = 1 })
     helper.loadModule("UI/SellViewModel.lua", GC)
     helper.loadSell(GC)
     GC.Acquisitions.Init({})
