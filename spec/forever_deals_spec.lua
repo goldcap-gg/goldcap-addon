@@ -1255,3 +1255,127 @@ describe("ForeverDeals, what a build asks the client", function()
     assert.equal(0, distinct(infoAsked)) -- kept now: not asked again
   end)
 end)
+
+-- A player and the owner, 2026-12-08 (#bug-reports, "Below Vendor"): DEALS listed Maker's Spark
+-- (273128) "Below vendor 73%, +65g" at 60s each. The owner's save kept its vendor price at 2g50s
+-- (25000 * 8 + 2) on 1.60.1; the client answered 50s and a merchant paid 50s, a hotfix having
+-- repriced it with the game version unchanged. A "Below vendor" row stands only on the price the
+-- client gives this session; until it answers, the item has no such row.
+describe("ForeverDeals, a vendor price kept from before the session", function()
+  local SPARK = 273128
+  -- 30 at 60s under 20 at 1g; two prices, so no "Under market" row competes.
+  local BOOK = "6000,50,5,;0x30 4000x20|0,4000,2"
+  local GC, D, saved, held, answer, infoCalls, requests
+
+  before_each(function()
+    GC = helper.loadModule("Core/Util.lua")
+    for _, m in ipairs({ "Core/DealMath.lua", "Core/FullScan.lua", "Core/ForeverFold.lua", "Core/Flips.lua",
+      "Core/ForeverValue.lua", "Core/ForeverDeals.lua" }) do
+      helper.loadModule(m, GC)
+    end
+    D = GC.ForeverDeals
+    saved = { at = 5000, items = { [SPARK] = BOOK }, itemCount = 1 }
+    GC.ForeverScan = { Enabled = function() return true end, Fold = function() return saved end }
+    GC.db = { settings = { sniper = { watchPins = {} } }, commodityByItem = { [SPARK] = true },
+      foreverItemInfo = { [SPARK] = 25000 * 8 + 2 } }
+    held, answer, infoCalls, requests = false, 5000, 0, {}
+    _G.C_Item = {
+      IsItemDataCachedByID = function(id) return id == SPARK and held end,
+      GetItemInfo = function(id)
+        infoCalls = infoCalls + 1
+        if id ~= SPARK or not held then return nil end
+        return "Maker's Spark", "|cff1eff00|Hitem:273128::::::::60:::::|h[Maker's Spark]|h|r", 2, 60, 1,
+          "Tradeskill", "Other", 200, "", 7137590, answer, 7, 11, 0, 0, nil, true
+      end,
+      RequestLoadItemDataByID = function(id) requests[#requests + 1] = id end,
+    }
+  end)
+
+  after_each(function() _G.C_Item = nil end)
+
+  -- { what, the client holds it, what it answers, a "Below vendor" row }
+  local cases = {
+    { "the client answers 50s: no row", true, 5000, false },
+    { "the client answers 2g50s: the row, up to 2g49s99", true, 25000, true },
+    { "the client has not answered yet: no row this build", false, 25000, false },
+  }
+  for _, c in ipairs(cases) do
+    it(c[1], function()
+      held, answer = c[2], c[3]
+      D.Rows(1000)
+      local row = D.CeilingFor(SPARK)
+      if c[4] then
+        assert.same({ "vendor", 24999 }, { row.kind, row.ceilingUnit })
+      else
+        assert.is_nil(row)
+      end
+    end)
+  end
+
+  for _, c in ipairs({ { 5000, false }, { 25000, true } }) do
+    it(("asks the client, waits for it, and builds on its answer of %d"):format(c[1]), function()
+      D.Rows(1000)
+      assert.is_nil(D.CeilingFor(SPARK))
+      assert.equal(1, infoCalls)                  -- the build's one question about it
+      assert.same({ SPARK }, requests)
+      held, answer = true, c[1]
+      D.OnItemInfo(SPARK)                         -- GET_ITEM_INFO_RECEIVED
+      assert.equal(c[1] * 8 + 2, GC.db.foreverItemInfo[SPARK])
+      assert.is_true(D.Due(1005))
+      assert.is_true(D.Refresh(1005))
+      assert.equal(c[2], D.CeilingFor(SPARK) ~= nil)
+    end)
+  end
+
+  -- Retail loads this file and builds no board: nothing here reaches the client there.
+  it("asks the client nothing on retail", function()
+    GC.ForeverScan.Enabled = function() return false end
+    held = true
+    assert.same({}, D.Rows(1000))
+    assert.is_false(D.Refresh(1005))
+    D.OnItemInfo(SPARK)
+    assert.equal(0, infoCalls)
+    assert.same({}, requests)
+    assert.equal(25000 * 8 + 2, GC.db.foreverItemInfo[SPARK])
+  end)
+
+  it("asks nothing about an item the kept price makes no row of", function()
+    saved = { at = 5000, items = { [SPARK] = "26000,50,5,;0x30 4000x20|0,4000,2" }, itemCount = 1 }
+    D.Rows(1000)
+    assert.is_nil(D.CeilingFor(SPARK))
+    assert.equal(0, infoCalls)
+    assert.same({}, requests)
+  end)
+end)
+
+-- The same guarantee as 2026-11-13's, with the client's IsItemDataCachedByID there: of a scan
+-- whose every kept price would make a row, a build asks no more than its budgets allow.
+describe("ForeverDeals, kept prices the client has not given this session", function()
+  it("are asked about within ASKS_PER_BUILD, and requested within REQUEST_PER_BUILD", function()
+    local GC = helper.loadModule("Core/Util.lua")
+    for _, m in ipairs({ "Core/DealMath.lua", "Core/FullScan.lua", "Core/ForeverFold.lua", "Core/Flips.lua",
+      "Core/ForeverValue.lua", "Core/ForeverDeals.lua" }) do
+      helper.loadModule(m, GC)
+    end
+    local items, kept, asked, requests = {}, {}, {}, 0
+    for id = 1, 5000 do
+      items[id] = "100,10,1,;0x10"
+      kept[id] = 200 * 8 + 1
+    end
+    local saved = { at = 5000, items = items, itemCount = 5000 }
+    GC.ForeverScan = { Enabled = function() return true end, Fold = function() return saved end }
+    GC.db = { settings = { sniper = { watchPins = {} } }, commodityByItem = {}, foreverItemInfo = kept }
+    _G.C_Item = {
+      IsItemDataCachedByID = function() return false end,
+      GetItemInfo = function(id) asked[id] = true; return nil end,
+      RequestLoadItemDataByID = function() requests = requests + 1 end,
+    }
+    GC.ForeverDeals.Rows(1000)
+    local n = 0
+    for _ in pairs(asked) do n = n + 1 end
+    assert.equal(GC.ForeverDeals.C.ASKS_PER_BUILD, n)
+    assert.equal(GC.ForeverDeals.C.REQUEST_PER_BUILD, requests)
+    assert.same({}, GC.ForeverDeals.Rows(1000))
+    _G.C_Item = nil
+  end)
+end)

@@ -112,6 +112,86 @@ GC.Sniper._noColumns = { trend = true }
 -- onto a second (owner, 2026-12-01).
 if GC.SniperInspector then GC.SniperInspector._plainKind = true end
 
+-- A lot the auction house answered "The item was not found." to (Core/DeadLots.lua says what was
+-- seen): the bid it answers is the one made just before, whoever made it (Core/PurchaseCapture.lua's
+-- hook tells GC.Sniper._LotBid each one), and Core/Init.lua hands GC.Sniper._LotRefused the error
+-- before either window hears it. The lot is gone for the rest of the session: every reader of an
+-- item search's lots passes it over (UI/SniperFrame.lua's driver.itemLots and driver.itemResult),
+-- and the buy window that bid on it offers Check (GC.Sniper.OnAuctionHouseError). The save keeps a
+-- record of it, with every later answer to a search of its key (GoldCapDB.foreverDeadLots).
+local Dead, Loop = GC.DeadLots, GC.ForeverGearLoop
+if Dead and Loop then
+  local lots = Dead.New()
+  -- The item keys the client answered last, newest first, as { key, text }: a bid's lot is looked
+  -- up in their results. WoW: Forever bids only on a lot its last item search holds.
+  local answered, KEEP_KEYS = {}, 4
+
+  -- What the client's results show of `auctionID`, under the keys answered last.
+  local function lotOf(auctionID)
+    local api = C_AuctionHouse
+    if not (api and api.GetNumItemSearchResults and api.GetItemSearchResultInfo) then return nil end
+    for _, a in ipairs(answered) do
+      local okN, n = pcall(api.GetNumItemSearchResults, a.key)
+      for i = 1, (okN and type(n) == "number") and n or 0 do
+        local ok, info = pcall(api.GetItemSearchResultInfo, a.key, i)
+        if ok and type(info) == "table" and info.auctionID == auctionID then
+          return { key = a.text, itemID = a.key.itemID, buyout = info.buyoutAmount }
+        end
+      end
+    end
+    return nil
+  end
+
+  -- After the call, in the click that made it.
+  function GC.Sniper._LotBid(auctionID)
+    lots:Bid(auctionID, GetTime(), lotOf(auctionID))
+  end
+
+  function GC.Sniper._LotDead(auctionID)
+    return lots:IsDead(auctionID)
+  end
+
+  function GC.Sniper._LotsAnswered(itemKey)
+    if type(itemKey) ~= "table" or type(itemKey.itemID) ~= "number" then return end
+    local text = Loop.KeyText(itemKey)
+    for i = #answered, 1, -1 do
+      if answered[i].text == text then table.remove(answered, i) end
+    end
+    table.insert(answered, 1, { key = itemKey, text = text })
+    while #answered > KEEP_KEYS do table.remove(answered) end
+    -- Read through only for a key the record follows.
+    if not Dead.Watching(GC.db, text) then return end
+    local listed = {}
+    local okN, n = pcall(C_AuctionHouse.GetNumItemSearchResults, itemKey)
+    for i = 1, (okN and type(n) == "number") and n or 0 do
+      local ok, info = pcall(C_AuctionHouse.GetItemSearchResultInfo, itemKey, i)
+      if ok and type(info) == "table" and info.auctionID then listed[info.auctionID] = true end
+    end
+    Dead.Searched(GC.db, time(), text, listed)
+  end
+
+  -- Answers the auctionID it marks, or nil.
+  function GC.Sniper._LotRefused(code)
+    local enum = Enum and Enum.AuctionHouseError
+    if not (enum and enum.ItemNotFound ~= nil and code == enum.ItemNotFound) then return nil end
+    local auctionID, lot = lots:Refused(GetTime())
+    if not auctionID then return nil end
+    lot = lot or {}
+    Dead.Note(GC.db, time(), auctionID, lot.key, lot.buyout)
+    -- A find of the gear loop lost at the buy: its line in the loop's journal, and for a gear flip
+    -- the gear flips' count, as the buy itself is ("bought", UI/SniperGearLoop_Camelot.lua).
+    local row = lot.itemID and GC.ForeverDeals and GC.ForeverDeals.LiveRow and GC.ForeverDeals.LiveRow(lot.itemID)
+    if row then
+      Loop.NoteOutcome(GC.db, lot.itemID, "goneAtBuy")
+      if row.forever == "gearflip" then Loop.GearStep(GC.db, time(), lot.itemID, row.unitPrice, "goneAtBuy") end
+    end
+    if GC.Util and GC.Util.Trace then
+      GC.Util.Trace(("dead lot: %d %s at %s"):format(auctionID, tostring(lot.key), tostring(lot.buyout)))
+    end
+    return auctionID
+  end
+end
+
 -- The ITEMS board's rows say one thing under the name, all alike: the item's kind, its item level
 -- and how many of its version are up (Core/DealWeek.lua's UnderName), then its collection mark. How
 -- many are up leaves the name ("x1 of 6"), and how often a lot sells is the SELLS column's. Every

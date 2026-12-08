@@ -2690,4 +2690,6 @@ GC.Locales.deDE = {
     "Noch nichts gefarmt",
   ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
     "Loote irgendetwas, und eine Sitzung beginnt von selbst. Hier siehst du Gold pro Stunde, deine beste Beute, wo du gefarmt hast und deine letzten zehn Sitzungen.",
+  ["Already gone: someone bought it first, or the auction house no longer has it"] =
+    "Schon weg: jemand hat es zuerst gekauft, oder das Auktionshaus hat es nicht mehr",
 }

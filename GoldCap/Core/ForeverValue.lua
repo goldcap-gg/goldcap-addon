@@ -13,9 +13,9 @@ GC.ForeverValue.KEEP = KEEP
 -- The client forgets. On WoW: Forever (owner's client, 2026-11-10, a probe of 56 board builds from
 -- one unchanged scan) C_Item.GetItemInfo answered for an item at one build and not at the next,
 -- five seconds on: the items with a quality went 138 to 184 and back, the Deals board's rows 2 to
--- 8 and back, and 2,740 of 4,710 items had none whenever they were asked. A vendor price and a
--- quality are the item's own and never change, so the first answer is kept with the account
--- (GoldCapDB.foreverItemInfo, [itemID] = sellPrice * 8 + quality).
+-- 8 and back, and 2,740 of 4,710 items had none whenever they were asked. So the last answer is
+-- kept with the account (GoldCapDB.foreverItemInfo, [itemID] = sellPrice * 8 + quality) and stands
+-- in while the client has none.
 --
 -- ...and read first. Asking again cost more than the answer is worth: the board asked the client
 -- about every item of the scan, 5,800, at every build, every five seconds after a scan, and the
@@ -24,6 +24,13 @@ GC.ForeverValue.KEEP = KEEP
 -- 2026-11-13, diag/deals-stutter-probe). The client is asked only about an item with no kept
 -- answer, and not at all when the caller says `ask == false` (the board's build, which asks a
 -- bounded number itself).
+--
+-- A kept answer is not the item's for good: a hotfix may reprice an item at a vendor with the game
+-- version unchanged. Maker's Spark (273128) was kept at 2g50s on 1.60.1 while the client and a
+-- merchant paid 50s, and DEALS listed it "Below vendor" at 60s (a player and the owner,
+-- 2026-12-08). So once a session the kept answer is read against the client's own, for free
+-- whenever the client holds the item (C_Item.IsItemDataCachedByID, no request), and the client's
+-- wins. A buy waits for that (ConfirmedVendorUnit): the kept answer alone never makes one.
 --
 -- Kept per game version (GoldCapDB.foreverItemInfoVersion, GetBuildInfo's first answer): a patch
 -- may reprice an item at a vendor. Answers kept before the version was stamped are this version's.
@@ -42,26 +49,54 @@ local function keptAnswers()
   return type(db.foreverItemInfo) == "table" and db.foreverItemInfo or nil
 end
 
-local function itemInfo(itemID, ask)
+-- The items whose answer the client gave this session (true), and those it held and still gave none
+-- for (false): each is read for free once a session, not at every board build. Not saved.
+local compared = {}
+
+-- Whether the client holds the item, asking nothing. A client without the call holds nothing.
+local function holds(itemID)
+  local item = _G.C_Item
+  if type(item) ~= "table" or type(item.IsItemDataCachedByID) ~= "function" then return false end
+  local ok, cached = pcall(item.IsItemDataCachedByID, itemID)
+  return ok and cached == true
+end
+
+-- The client's own answer, kept in place of any earlier one. For an item the client does not hold,
+-- the call is a request: it answers nothing now and GET_ITEM_INFO_RECEIVED follows.
+local function clientInfo(itemID, answers)
+  local item = _G.C_Item
+  if type(item) ~= "table" or type(item.GetItemInfo) ~= "function" then return nil end
+  local ok, _, _, quality, _, _, _, _, _, _, _, sellPrice = pcall(item.GetItemInfo, itemID)
+  if ok and type(quality) == "number" and quality >= 0 and quality < 8 then
+    sellPrice = type(sellPrice) == "number" and sellPrice > 0 and math.floor(sellPrice) or 0
+    compared[itemID] = true
+    if GC.db then
+      GC.db.foreverItemInfo = answers or {}
+      GC.db.foreverItemInfo[itemID] = sellPrice * 8 + quality
+    end
+    return quality, sellPrice
+  end
+  if ok and type(sellPrice) == "number" and sellPrice > 0 then return nil, sellPrice end
+  return nil
+end
+
+-- `confirm`: a kept answer the client has not given this session is asked for too, unless
+-- `ask == false` (ConfirmedVendorUnit).
+local function itemInfo(itemID, ask, confirm)
   if type(itemID) ~= "number" then return nil end
   local answers = keptAnswers()
   local kept = answers and answers[itemID]
-  if type(kept) == "number" then return kept % 8, math.floor(kept / 8) end
-  if ask == false then return nil end
-  local item = _G.C_Item
-  if type(item) == "table" and type(item.GetItemInfo) == "function" then
-    local ok, _, _, quality, _, _, _, _, _, _, _, sellPrice = pcall(item.GetItemInfo, itemID)
-    if ok and type(quality) == "number" and quality >= 0 and quality < 8 then
-      sellPrice = type(sellPrice) == "number" and sellPrice > 0 and math.floor(sellPrice) or 0
-      if GC.db then
-        GC.db.foreverItemInfo = answers or {}
-        GC.db.foreverItemInfo[itemID] = sellPrice * 8 + quality
-      end
-      return quality, sellPrice
+  if type(kept) == "number" then
+    local held = compared[itemID] == nil and holds(itemID)
+    if held or (confirm and ask ~= false and compared[itemID] ~= true) then
+      local quality, sellPrice = clientInfo(itemID, answers)
+      if quality then return quality, sellPrice end
+      if held then compared[itemID] = false end
     end
-    if ok and type(sellPrice) == "number" and sellPrice > 0 then return nil, sellPrice end
+    return kept % 8, math.floor(kept / 8)
   end
-  return nil
+  if ask == false then return nil end
+  return clientInfo(itemID, answers)
 end
 
 -- Whether an answer about the item is kept: its vendor price (none at all included) and quality
@@ -89,11 +124,27 @@ local function vendorRefuses(itemID)
   return noVendor[itemID] == true
 end
 
--- `ask` (optional): false reads only a kept answer and never asks the client.
-function GC.ForeverValue.VendorUnit(itemID, ask)
-  local _, sellPrice = itemInfo(itemID, ask)
+local function vendorPrice(itemID, sellPrice)
   if type(sellPrice) == "number" and sellPrice > 0 and not vendorRefuses(itemID) then return sellPrice end
   return nil
+end
+
+-- `ask` (optional): false never asks the client: a kept answer, read against the client's own
+-- while it holds the item, or nil.
+function GC.ForeverValue.VendorUnit(itemID, ask)
+  local _, sellPrice = itemInfo(itemID, ask)
+  return vendorPrice(itemID, sellPrice)
+end
+
+-- What a vendor pays for one, for a buy: only once the client has given its own answer this
+-- session, never on a kept answer alone. Until then the client is asked (for an item it does not
+-- hold, a request: a caller with a budget passes `ask == false` past it) and the price is nil.
+-- The second answer says whether the client has answered: true with no price is an item no
+-- merchant buys, which is not waited for.
+function GC.ForeverValue.ConfirmedVendorUnit(itemID, ask)
+  local _, sellPrice = itemInfo(itemID, ask, true)
+  if compared[itemID] ~= true then return nil, false end
+  return vendorPrice(itemID, sellPrice), true
 end
 
 -- The item's quality (0 poor, 1 common, ...) from the same C_Item.GetItemInfo answer VendorUnit

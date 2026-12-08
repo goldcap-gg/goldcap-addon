@@ -94,10 +94,19 @@ end
 
 -- What a vendor pays for one, the deposit's base: the kept answer (GC.ForeverValue), else the
 -- client's own (C_Item.GetItemInfo's sell price, kept once it answers; for an item it does not hold
--- yet it answers nothing and loads it). nil while neither knows.
+-- yet it answers nothing and loads it). nil while neither knows. SELL's bound reads it.
 function M.VendorUnit(itemID)
   local value = GC.ForeverValue
   return value and value.VendorUnit and value.VendorUnit(itemID) or nil
+end
+
+-- The same, for a buy: only the price the client gave this session (GC.ForeverValue's
+-- ConfirmedVendorUnit), never one kept from before a hotfix. Asks the client as VendorUnit does,
+-- unless `ask == false`. nil until it answers; the second answer says whether it has.
+function M.ConfirmedVendorUnit(itemID, ask)
+  local value = GC.ForeverValue
+  if not (value and value.ConfirmedVendorUnit) then return nil, false end
+  return value.ConfirmedVendorUnit(itemID, ask)
 end
 
 --- The least a lot of an item whose usual price is `usual` may cost: 5% of it, rounded up.
@@ -301,14 +310,16 @@ end
 --- list the item, the lot is outside its window, or nobody knows what a vendor pays for it (the item
 --- is judged as before); false when G lists it and a piece is held (the screen ends there); else the
 --- sighting, { kind = "gearflip", usual, buy, floor, post, deposit, holdDays }, any suffix and no
---- version read.
+--- version read. The deposit is on the vendor price the client gave this session (ConfirmedVendorUnit),
+--- asked for only once the lot is in the window: until it answers, no sighting, and a second answer,
+--- true, says the client was asked.
 function M.Sighting(itemID, unit, now)
   local rule = M.Rule(itemID)
   if not rule then return nil end
   if M.Held(M.Char(), itemID, now or time()) then return false end
   if not (whole(unit) and unit >= rule.floor and unit <= rule.buy) then return nil end
-  local vendor = M.VendorUnit(itemID)
-  if not whole(vendor) then return nil end
+  local vendor, answered = M.ConfirmedVendorUnit(itemID)
+  if not whole(vendor) then return nil, answered == false end
   return { kind = "gearflip", usual = rule.usual, buy = rule.buy, floor = rule.floor, post = rule.post,
     deposit = M.Deposit(vendor), holdDays = rule.holdDays }
 end

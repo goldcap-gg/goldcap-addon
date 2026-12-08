@@ -47,7 +47,8 @@ L.C = {
   -- rings a round adding 4 s to it with no throttling. A lot of a piece the flips buy is seen within
   -- one part's read, 11 s at most, rather than once a round (60 to 78 s).
   RING = { name = "ring", itemClassFilters = { { classID = 2 }, { classID = 4 } }, filters = { 9, 10 } },
-  -- Items a page may ask the client about when no vendor price is kept for them. Asking is a load
+  -- Items a page may ask the client about when no vendor price is kept for them, or one is kept that
+  -- the client has not given this session and a lot is under. Asking is a load
   -- (Core/ForeverValue.lua): thousands at once made 130-200 ms frames (owner's client, 2026-11-13).
   -- At about 0.6 s a page a new install learns the ~4,700 unloaded armor items over a few rounds,
   -- and the answers are kept in the save from then on.
@@ -89,7 +90,11 @@ function L.KeyText(key)
 end
 
 --- One round's bookkeeping. `driver`:
----   vendorFor(itemID)  what a vendor pays for one, from the kept answers only; nil when none is kept
+---   vendorFor(itemID)  what a vendor pays for one, once the client gave it this session
+---                      (GC.ForeverValue.ConfirmedVendorUnit, asking nothing); nil before that, or
+---                      when none is paid. A lot is judged under it alone
+---   keptFor(itemID)    (optional) what a vendor pays for one as the kept answers say, confirmed or
+---                      not: a lot under it whose vendorFor is nil is asked about, not judged
 ---   known(itemID)      whether an answer about the item is kept (a kept "no vendor price" included)
 ---   listed(itemID)     whether the board already shows a row of the item (optional)
 ---   marketFor(itemID, key, unit)  (optional, ClickUp 1an60dzy9nt) the key's version judged against
@@ -114,8 +119,9 @@ function L.New(driver)
 
   -- A page of browse rows. Answers:
   --   under    the rows cheaper than the vendor price, each { itemID, key, unit, qty, vendor };
-  --   ask      items with no kept answer the client may be asked about now (ASKS_PER_PAGE at most,
-  --            each once a session);
+  --   ask      items the client may be asked about now (ASKS_PER_PAGE at most, each once a
+  --            session): those with no kept answer, and those under a kept vendor price the client
+  --            has not given this session (a hotfix may have changed it since);
   --   market   the rows far under what their version sells for, each { itemID, key, unit, qty,
   --            market } (`market`: driver.marketFor's answer).
   function obj:Fold(rows)
@@ -167,11 +173,15 @@ function L.New(driver)
               seen[#seen + 1] = variant
               under[#under + 1] = { itemID = itemID, key = key, unit = unit, qty = qty, vendor = vendor }
             end
-          elseif not driver.known(itemID) then
-            round.unknown = round.unknown + 1
-            if not asked[itemID] and #ask < L.C.ASKS_PER_PAGE then
-              asked[itemID] = true
-              ask[#ask + 1] = itemID
+          else
+            local kept = driver.keptFor and driver.keptFor(itemID) or nil
+            local waits = whole(kept) and unit < kept
+            if waits or not driver.known(itemID) then
+              if not waits then round.unknown = round.unknown + 1 end
+              if not asked[itemID] and #ask < L.C.ASKS_PER_PAGE then
+                asked[itemID] = true
+                ask[#ask + 1] = itemID
+              end
             end
           end
         end
@@ -325,7 +335,7 @@ end
 
 --- The gear flips' count (ClickUp 1an60e0083n), made by its first note: where the lots of the pieces
 --- goldcap.gg's gear flips buy are lost between the loop's find and the buy.
----   gear = { since, open, rings, found, again, checked, left, late, gone, armed, bought,
+---   gear = { since, open, rings, found, again, checked, left, late, gone, armed, bought, goneAtBuy,
 ---            ["refused:<reason>"] }
 --- `open`: the seconds the auction house stood open while G listed pieces; `rings`: the whole rings
 --- (C.RING) read, so the loop's own running time; `found`: the lots of a piece new on the board, and
@@ -333,11 +343,12 @@ end
 --- visit to the auction house). The rest count a lot once, whatever the sessions and the Checks:
 --- `checked` its Check went out; `left` it was let go before one, its row gone from the board or
 --- moved (bought by somebody else, or another lot settled the row); `late` it waited
---- HIT_WAIT_SECONDS for one; and what the Check and the player made of it (NoteOutcome's outcomes).
+--- HIT_WAIT_SECONDS for one; and what the Check and the player made of it (NoteOutcome's outcomes):
+--- `goneAtBuy` the player's buy got "The item was not found." (UI/SniperFrame_Camelot.lua).
 --- A lot can count under more than one: refused while its keys were unread, then armed.
 --- `gearLots` keeps the lots found, by "item:unit", for GEAR_LOT_SECONDS: { at, <step> = true }.
 local GEAR_COUNTS = { open = true, rings = true, found = true, again = true, checked = true, left = true,
-  late = true, gone = true, armed = true, bought = true }
+  late = true, gone = true, armed = true, bought = true, goneAtBuy = true }
 local function gearCount(what)
   return type(what) == "string" and (GEAR_COUNTS[what] or what:find("^refused:") ~= nil)
 end
@@ -382,7 +393,8 @@ function L.GearStep(root, at, itemID, unit, what)
 end
 
 --- What became of the newest find of the item: "gone" (its Check found no lot), "armed" (Buy is
---- ready), "refused:<reason>", "bought". The same outcome twice in a row is written once.
+--- ready), "refused:<reason>", "bought", "goneAtBuy" (the buy was answered "The item was not
+--- found."). The same outcome twice in a row is written once.
 function L.NoteOutcome(root, itemID, outcome)
   local j = L.Journal(root, false)
   if not j or type(itemID) ~= "number" or type(outcome) ~= "string" then return end

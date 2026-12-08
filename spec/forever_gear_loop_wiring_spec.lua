@@ -91,10 +91,17 @@ describe("Forever gear loop wiring", function()
     GC.db = { settings = { sniper = { sound = true } }, commodityByItem = {} }
     GC.ForeverScan = { Enabled = function() return true end, IsBusy = function() return state.scanBusy end,
       Fold = function() return state.fold end }
+    -- Every kept price is the client's own this session, but those in `state.unanswered`: kept from
+    -- an earlier session, the client not having given its own yet.
     GC.ForeverValue = {
       VendorUnit = function(id, ask)
         if ask ~= false then state.asks = (state.asks or 0) + 1 end
         return vendor[id]
+      end,
+      ConfirmedVendorUnit = function(id, ask)
+        if ask ~= false then state.asks = (state.asks or 0) + 1 end
+        if vendor[id] ~= nil and state.unanswered and state.unanswered[id] then return nil, false end
+        return vendor[id], vendor[id] ~= nil
       end,
       Known = function(id) return vendor[id] ~= nil end,
       Quality = function(id) state.kept = id end,
@@ -626,6 +633,33 @@ describe("Forever gear loop wiring", function()
     end)
   end)
 
+  -- 2026-12-08: a vendor price kept from an earlier session may be from before a hotfix.
+  describe("a key under a vendor price the client has not given this session", function()
+    it("is no row, is asked of the client once, and is a row on the next page once it answers", function()
+      state.unanswered = { [3021] = true }
+      advance(2.25)
+      answer({ row(3021, 20, 0, 2200, 1) }, false, true)
+      assert.is_nil(GC.ForeverDeals.LiveRow(3021))
+      assert.equal(1, state.loaded)
+      assert.equal(3021, state.lastLoad)
+      state.unanswered = nil
+      GC.ForeverDeals.OnItemInfo(3021)          -- GET_ITEM_INFO_RECEIVED
+      assert.equal(3021, state.kept)
+      assert.is_true(turn())
+      assert.equal("more", sent[2])
+      answer({ row(3021, 20, 0, 2200, 1) }, true)
+      assert.equal(2200, GC.ForeverDeals.LiveRow(3021).unitPrice)
+      assert.equal(1, state.loaded)
+    end)
+
+    it("is not asked about when its lot is over the kept price", function()
+      state.unanswered = { [3021] = true }
+      advance(2.25)
+      answer({ row(3021, 20, 0, 2500, 1) }, false, true)
+      assert.is_nil(state.loaded)
+    end)
+  end)
+
   -- ClickUp 1an60dzy9nt: a key far under what its own version sold for.
   describe("a key under what its version sells for", function()
     before_each(function()
@@ -752,6 +786,21 @@ describe("Forever gear loop wiring", function()
       assert.is_true(turn())
       assert.matches("^50000 30001/60/14299 1300000 g2000000 [%d.]+ ring$", GC.db.foreverGearLoop.hits[1])
       assert.same({ since = 50000, finds = 1, only = 0 }, GC.db.foreverGearLoop.ring)
+    end)
+
+    -- 2026-12-08: a vendor price kept from an earlier session may be from before a hotfix. A piece
+    -- in the window waits on the client's own; its answer is read when it comes, while the client
+    -- holds the item, and the next read sees the piece.
+    it("waits on the vendor price the client gives this session, reads it at the event, then is a row", function()
+      state.unanswered = { [30001] = true }
+      answer({ row(30001, 60, 14299, 1300000, 1) }, false, true)
+      assert.is_nil(GC.ForeverDeals.LiveRow(30001))
+      state.unanswered = nil
+      GC.ForeverDeals.OnItemInfo(30001)          -- GET_ITEM_INFO_RECEIVED
+      assert.equal(30001, state.kept)
+      assert.is_true(turn())
+      answer({ row(30001, 60, 14299, 1300000, 1) }, true)
+      assert.equal("gearflip", GC.ForeverDeals.LiveRow(30001).forever)
     end)
 
     it("is a gear flip row of a whole read too, and leaves a key outside the window to the item's other rules", function()

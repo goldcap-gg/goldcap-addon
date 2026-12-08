@@ -143,6 +143,9 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     ["Core/ForeverPace.lua"] = "Core/SellRounds.lua",
     -- The deposits lost to expired and cancelled lots, beside the returns log that feeds it.
     ["Core/ForeverDeposits.lua"] = "Core/MailReturns.lua",
+    -- The lots the auction house answered "The item was not found." to: beside the capture whose
+    -- bid hook tells it each bid.
+    ["Core/DeadLots.lua"] = "Core/PurchaseCapture.lua",
     -- What SELL shows of the pace: the duration buttons, the lines, the 24 h mark.
     ["UI/SellPace_Camelot.lua"] = "UI/SoldFrame.lua",
     -- The HERO tab, with its rail entry: after BUY, the tab whose lists it writes.
@@ -212,6 +215,21 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
       assert.equal(at[after] + 1, at[file], file)
     end
     for _, f in ipairs(retailF) do assert.is_nil(FOREVER_ONLY[f], f) end
+  end)
+
+  -- 2026-12-08: a buy waits for the vendor price the client gives this session
+  -- (GC.ForeverValue.ConfirmedVendorUnit). Of the files retail loads, only the one that defines it
+  -- and the Deals board read it, and retail never builds that board (GC.ForeverScan.Enabled).
+  it("reads the vendor price the client gives this session on retail nowhere but the board it never builds", function()
+    local readers = {}
+    for _, f in ipairs(retailF) do
+      local h = assert(io.open("GoldCap/" .. f, "r"))
+      local text = h:read("*a")
+      h:close()
+      if text:find("ConfirmedVendorUnit", 1, true) then readers[#readers + 1] = f end
+    end
+    table.sort(readers)
+    assert.same({ "Core/ForeverDeals.lua", "Core/ForeverValue.lua" }, readers)
   end)
 end)
 

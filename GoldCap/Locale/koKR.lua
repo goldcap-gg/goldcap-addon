@@ -2607,4 +2607,6 @@ GC.Locales.koKR = {
     "아직 파밍 기록이 없습니다",
   ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
     "무엇이든 전리품을 얻으면 세션이 저절로 시작됩니다. 여기에서 시간당 골드, 최고의 전리품, 파밍한 장소, 최근 10개 세션을 볼 수 있습니다.",
+  ["Already gone: someone bought it first, or the auction house no longer has it"] =
+    "이미 사라짐. 누군가 먼저 샀거나 경매장에 더 이상 없습니다",
 }

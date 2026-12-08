@@ -552,6 +552,8 @@ describe("A tainted auction house ticker never reaches a purchase click", functi
       GC.ForeverScan.Enabled = function() return true end
       GC.ForeverScan.Fold = function() return fold end
       GC.ForeverValue.VendorUnit = function() return vendor end
+      -- The client's own answer, this session, once it has loaded the item.
+      GC.ForeverValue.ConfirmedVendorUnit = function() return vendor, vendor ~= nil end
       GC.ForeverValue.CommodityDepositUnit = function() return nil end
       GC.db.commodityByItem = GC.db.commodityByItem or {}
       GC.db.commodityByItem[LINEN] = true
