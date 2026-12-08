@@ -85,12 +85,13 @@ describe("Forever gear loop wiring", function()
 
     GC = helper.loadModule("Core/Util.lua")
     for _, m in ipairs({ "Core/DealMath.lua", "Core/FullScan.lua", "Core/BookPass.lua", "Core/KeyPoll.lua",
-      "Core/ForeverFold.lua", "Core/ForeverDeals.lua", "Core/ForeverGearLoop.lua", "Core/DrillQueue.lua" }) do
+      "Core/ForeverFold.lua", "Core/ForeverDeals.lua", "Core/ForeverGearLoop.lua", "Core/ForeverKinds.lua",
+      "Core/DrillQueue.lua" }) do
       helper.loadModule(m, GC)
     end
     GC.db = { settings = { sniper = { sound = true } }, commodityByItem = {} }
     GC.ForeverScan = { Enabled = function() return true end, IsBusy = function() return state.scanBusy end,
-      Fold = function() return state.fold end }
+      Fold = function() return state.fold end, Prefs = function() return state.prefs end }
     -- Every kept price is the client's own this session, but those in `state.unanswered`: kept from
     -- an earlier session, the client not having given its own yet.
     GC.ForeverValue = {
@@ -521,6 +522,83 @@ describe("Forever gear loop wiring", function()
     end)
   end)
 
+  -- The kinds menu on ITEMS (Core/ForeverKinds.lua, GoldCapDB.forever.itemsKinds): the loop reads
+  -- the ticked gear alone.
+  describe("the kinds ticked on ITEMS", function()
+    local function untick(...)
+      local off = {}
+      for _, kind in ipairs({ ... }) do off[kind] = false end
+      state.prefs = { itemsKinds = off }
+    end
+    local function filterOf(query)
+      local f = query.itemClassFilters[1]
+      return f.classID .. "/" .. tostring(f.subClassID)
+    end
+
+    it("reads weapons alone, round after round, with only weapons of the gear ticked", function()
+      untick("cloth", "leather", "mail", "rest")
+      advance(2.25)
+      assert.same({ { classID = 2 } }, sent[1].itemClassFilters)
+      assert.is_true(answer({ row(1, 5, 0, 10, 1) }, true, true))
+      advance(0.75)
+      assert.same({ { classID = 2 } }, sent[2].itemClassFilters)  -- the next round: weapons again
+      assert.equal(1, #GC.db.foreverGearLoop.rounds)
+      assert.matches("^%d+ [%d.]+ 1 1 ", GC.db.foreverGearLoop.rounds[1])  -- one row on one page
+    end)
+
+    it("skips the parts left unticked", function()
+      untick("weapons", "leather", "rest")
+      advance(2.25)
+      local order = {}
+      for _ = 1, 3 do
+        order[#order + 1] = filterOf(sent[#sent])
+        answer({}, true, true)
+        advance(0.75)
+      end
+      assert.same({ "4/1", "4/3", "4/1" }, order)
+      assert.equal(1, #GC.db.foreverGearLoop.rounds)
+    end)
+
+    it("sends nothing with no gear ticked", function()
+      untick("weapons", "cloth", "leather", "mail", "rest")
+      for _ = 1, 40 do advance(0.25) end
+      assert.equal(0, #sent)
+      assert.equal(0, #(GC.db.foreverGearLoop and GC.db.foreverGearLoop.rounds or {}))
+    end)
+
+    it("gives the round up when a kind is unticked mid-round, and starts over at the first ticked part", function()
+      advance(2.25)
+      answer({}, true, true)                       -- weapons read whole
+      advance(0.75)
+      assert.equal("4/1", filterOf(sent[2]))       -- cloth on the wire
+      untick("cloth")
+      advance(0.25)
+      answer({}, true, true)                       -- cloth's answer, late
+      for _ = 1, 16 do
+        advance(0.75)
+        answer({}, true, true)
+      end
+      assert.same({ { classID = 2 } }, sent[3].itemClassFilters)
+      for i = 3, #sent do assert.are_not.equal("4/1", filterOf(sent[i])) end
+      for _, line in ipairs(GC.db.foreverGearLoop.rounds) do
+        assert.matches("^%d+ [%d.]+ 0 4 ", line)   -- only whole rounds of the four parts ticked
+      end
+    end)
+
+    it("gives the round up for a change made while the buy window holds it, and sends nothing until it closes", function()
+      advance(2.25)
+      answer({ row(1, 5, 0, 10, 1) }, false, true) -- weapons, not yet whole
+      state.window = true
+      untick("weapons")
+      local before = #sent
+      for _ = 1, 8 do advance(0.5) end
+      assert.equal(before, #sent)
+      state.window = false
+      for _ = 1, 12 do advance(0.25) end
+      assert.equal("4/1", filterOf(sent[before + 1]))
+    end)
+  end)
+
   it("anybody else's browse ends the round: the list is theirs", function()
     advance(2.25)
     answer({ row(1, 5, 0, 10, 1) }, false, true)
@@ -704,7 +782,7 @@ describe("Forever gear loop wiring", function()
       answer({ row(15210, 16, 14302, 1000, 1), row(15211, 16, 14310, 100, 1) }, true)  -- weapons read whole
       assert.is_true(endRoundWith())                                                    -- armor: the round ends
       assert.equal(1, S._gear.unread)
-      assert.matches(" 1 1$", GC.db.foreverGearLoop.rounds[1])                         -- one find, one unread
+      assert.matches("^%d+ [%d.]+ %d+ %d+ %d+ %d+ 1 1 %d+$", GC.db.foreverGearLoop.rounds[1]) -- one find, one unread
       assert.is_nil(GC.ForeverDeals.LiveRow(15211))
     end)
 
@@ -776,6 +854,33 @@ describe("Forever gear loop wiring", function()
       assert.equal(1, #GC.db.foreverGearLoop.rounds)
     end)
 
+    -- The kinds menu on ITEMS (Core/ForeverKinds.lua): the ring reads the ticked gear alone.
+    it("rings only the ticked classes and subclasses, with the same qualities", function()
+      state.prefs = { itemsKinds = { weapons = false, leather = false, mail = false, rest = false } }
+      advance(0.25)                       -- the change gives the round up, the ring on the wire too
+      answer({}, true, true)              -- its answer, late: no ring's
+      for _ = 1, 12 do advance(0.25) end  -- the rest after a round given up
+      local q = sent[#sent]
+      assert.is_true(isRing(q))
+      assert.same({ 9, 10 }, q.filters)
+      assert.same({ { classID = 4, subClassID = 1 } }, q.itemClassFilters)
+      answer({}, true, true)
+      advance(0.75)
+      assert.is_false(isRing(sent[#sent]))
+      assert.same({ { classID = 4, subClassID = 1 } }, sent[#sent].itemClassFilters)
+    end)
+
+    it("counts the keys its rings read in the round's line", function()
+      answer({ row(30001, 30, 0, 3000000, 1), row(30002, 30, 0, 3000000, 1), row(30003, 30, 0, 3000000, 1) },
+        true, true)                       -- the first ring: three keys
+      for _ = 1, 9 do
+        advance(0.75)
+        answer({}, true, true)
+      end
+      assert.equal(1, #GC.db.foreverGearLoop.rounds)
+      assert.matches("^%d+ [%d.]+ %d+ %d+ %d+ %d+ %d+ %d+ 3$", GC.db.foreverGearLoop.rounds[1])
+    end)
+
     it("is a gear flip row the ring sees in the window, any suffix, with no version read, its Check on that key", function()
       answer({ row(30001, 60, 14299, 1300000, 1), row(30001, 60, 14300, 7000, 1) }, false, true)
       assert.equal(0, state.versionReads)   -- the ring judges the gear flips alone
@@ -833,7 +938,7 @@ describe("Forever gear loop wiring", function()
       answer({ row(30001, 60, 14300, 7000, 1) }, true)           -- weapons read whole
       assert.is_true(endRoundWith())
       assert.equal("gearflip", GC.ForeverDeals.LiveRow(30001).forever)
-      assert.matches(" 1 0$", GC.db.foreverGearLoop.rounds[1])   -- counted with the finds under market
+      assert.matches("^%d+ [%d.]+ %d+ %d+ %d+ %d+ 1 0 %d+$", GC.db.foreverGearLoop.rounds[1]) -- with the finds under market
     end)
 
     -- A lot only the ring saw, after the whole read of its part: the round's end keeps it, with no
