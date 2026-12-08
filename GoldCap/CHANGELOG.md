@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.51.1 (unreleased)
+## 0.51.1 (2026-12-08)
 
 - WoW: Forever: DEALS no longer lists an item as Below vendor after a game update lowered what a
   vendor pays for it. GoldCap now checks the price the game gives today.
