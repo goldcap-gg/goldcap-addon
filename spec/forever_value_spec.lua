@@ -157,8 +157,8 @@ describe("ForeverValue", function()
   -- The client forgets. On WoW: Forever (owner's client, 2026-11-10, a probe of 56 board builds
   -- from one unchanged scan) C_Item.GetItemInfo answered for an item at one build and not at the
   -- next, five seconds on: the items with a quality went 138 to 184 and back, the board's rows 2
-  -- to 8 and back, and 2,740 of 4,710 items never had one when asked. A vendor price and a quality
-  -- are the item's own and never change, so the first answer is kept.
+  -- to 8 and back, and 2,740 of 4,710 items never had one when asked. So the answer is kept, and
+  -- stands in while the client has none.
   it("keeps an item's vendor price and quality once the client has answered", function()
     GC.db = {}
     local answers = true
@@ -249,6 +249,115 @@ describe("ForeverValue", function()
     answers = false
     assert.is_nil(GC.ForeverValue.VendorUnit(7))
     assert.equal(2, GC.ForeverValue.Quality(7))
+  end)
+
+  -- A player and the owner, 2026-12-08: DEALS listed Maker's Spark (273128) "Below vendor 73%" at
+  -- 60s. The owner's save kept it at 2g50s (25000 * 8 + 2) on 1.60.1; the client answered 50s and a
+  -- merchant paid 50s: a hotfix had repriced it with the game version unchanged. The kept answer is
+  -- read against the client's own once a session, for free while the client holds the item, and a
+  -- buy (ConfirmedVendorUnit) stands only on the client's own.
+  describe("a kept answer the client may since have changed", function()
+    local SPARK = 273128
+    local held, answer, infoCalls
+    before_each(function()
+      GC.db = { foreverItemInfo = { [SPARK] = 25000 * 8 + 2 } }
+      held, answer, infoCalls = false, { 5000, 2 }, 0
+      -- The client's calls as Blizzard documents them: IsItemDataCachedByID asks nothing, and
+      -- GetItemInfo of an item the client does not hold answers nothing and loads it.
+      _G.C_Item = {
+        IsItemDataCachedByID = function(id) return id == SPARK and held end,
+        GetItemInfo = function(id)
+          infoCalls = infoCalls + 1
+          if id ~= SPARK or not held or not answer then return nil end
+          return "Maker's Spark", "|cff1eff00|Hitem:273128::::::::60:::::|h[Maker's Spark]|h|r", answer[2], 60, 1,
+            "Tradeskill", "Other", 200, "", 7137590, answer[1], 7, 11, 0, 0, nil, true
+        end,
+      }
+    end)
+
+    -- { what, client holds it, its sell price and quality, the read's `ask`,
+    --   then VendorUnit, Quality, the kept answer after, ConfirmedVendorUnit(id, false), GetItemInfo calls }
+    local cases = {
+      { "held at 50s: the client's price, kept in place of 2g50s",
+        true, { 5000, 2 }, false, 5000, 2, 5000 * 8 + 2, { 5000, true }, 1 },
+      { "held at 2g50s: the kept price, now the client's own",
+        true, { 25000, 2 }, false, 25000, 2, 25000 * 8 + 2, { 25000, true }, 1 },
+      { "held with another quality: the client's quality too",
+        true, { 25000, 3 }, false, 25000, 3, 25000 * 8 + 3, { 25000, true }, 1 },
+      { "held, and no merchant buys it now: no price, and that is an answer",
+        true, { 0, 2 }, false, nil, 2, 0 * 8 + 2, { nil, true }, 1 },
+      { "not held, read without asking: the kept price, not the client's, and nothing asked",
+        false, { 5000, 2 }, false, 25000, 2, 25000 * 8 + 2, { nil, false }, 0 },
+      { "not held, read for a tooltip: the kept price, and nothing asked",
+        false, { 5000, 2 }, nil, 25000, 2, 25000 * 8 + 2, { nil, false }, 0 },
+    }
+    for _, c in ipairs(cases) do
+      it(c[1], function()
+        held, answer = c[2], c[3]
+        assert.equal(c[5], GC.ForeverValue.VendorUnit(SPARK, c[4]))
+        assert.equal(c[6], GC.ForeverValue.Quality(SPARK, c[4]))
+        assert.equal(c[7], GC.db.foreverItemInfo[SPARK])
+        assert.same(c[8], { GC.ForeverValue.ConfirmedVendorUnit(SPARK, false) })
+        assert.equal(c[9], infoCalls)
+      end)
+    end
+
+    it("reads the client once a session, however often the board reads the item", function()
+      held = true
+      for _ = 1, 5 do
+        assert.equal(5000, GC.ForeverValue.VendorUnit(SPARK, false))
+        assert.equal(2, GC.ForeverValue.Quality(SPARK, false))
+        assert.equal(5000, (GC.ForeverValue.ConfirmedVendorUnit(SPARK, false)))
+      end
+      assert.equal(1, infoCalls)
+    end)
+
+    it("takes the client's price once it holds the item, later in the session", function()
+      assert.equal(25000, GC.ForeverValue.VendorUnit(SPARK, false))
+      held = true
+      assert.equal(5000, GC.ForeverValue.VendorUnit(SPARK, false))
+      assert.equal(5000 * 8 + 2, GC.db.foreverItemInfo[SPARK])
+    end)
+
+    it("asks the client for a buy, and confirms the price once it answers", function()
+      assert.same({ nil, false }, { GC.ForeverValue.ConfirmedVendorUnit(SPARK) })
+      assert.equal(1, infoCalls)                -- the request
+      assert.equal(25000, GC.ForeverValue.VendorUnit(SPARK, false))
+      held = true                               -- GET_ITEM_INFO_RECEIVED
+      assert.same({ 5000, true }, { GC.ForeverValue.ConfirmedVendorUnit(SPARK, false) })
+      assert.equal(5000 * 8 + 2, GC.db.foreverItemInfo[SPARK])
+    end)
+
+    it("keeps the kept answer while the client holds the item and answers nothing, and reads it once", function()
+      held, answer = true, nil
+      assert.equal(25000, GC.ForeverValue.VendorUnit(SPARK, false))
+      assert.equal(25000, GC.ForeverValue.VendorUnit(SPARK, false))
+      assert.equal(1, infoCalls)
+      assert.same({ nil, false }, { GC.ForeverValue.ConfirmedVendorUnit(SPARK, false) })
+      assert.equal(25000 * 8 + 2, GC.db.foreverItemInfo[SPARK])
+    end)
+
+    it("reads nothing of an item with no kept answer when told not to, held or not", function()
+      GC.db.foreverItemInfo = nil
+      held = true
+      assert.same({ nil, false }, { GC.ForeverValue.ConfirmedVendorUnit(SPARK, false) })
+      assert.is_nil(GC.ForeverValue.VendorUnit(SPARK, false))
+      assert.equal(0, infoCalls)
+      assert.same({ 5000, true }, { GC.ForeverValue.ConfirmedVendorUnit(SPARK) })
+      assert.equal(5000 * 8 + 2, GC.db.foreverItemInfo[SPARK])
+    end)
+
+    it("reads the client again in a new session", function()
+      held = true
+      assert.equal(5000, GC.ForeverValue.VendorUnit(SPARK, false))
+      local G = helper.loadModule("Core/Util.lua")
+      helper.loadModule("Core/Flips.lua", G)
+      helper.loadModule("Core/ForeverValue.lua", G)
+      G.db = GC.db
+      answer = { 25000, 2 }
+      assert.equal(25000, G.ForeverValue.VendorUnit(SPARK, false))
+      assert.equal(2, infoCalls)
+    end)
   end)
 
   -- A player and the owner, 2026-12-05: the client answers 125 for Blinding Powder (the owner's

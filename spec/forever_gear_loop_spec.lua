@@ -94,6 +94,86 @@ describe("ForeverGearLoop", function()
     end)
   end)
 
+  -- 2026-12-08: a vendor price kept from an earlier session may be from before a hotfix (Maker's
+  -- Spark, kept at 2g50s, a vendor paying 50s). A lot is under the price the client gives this
+  -- session; one under the kept price alone is asked about, within ASKS_PER_PAGE, and not judged.
+  -- The driver as UI/SniperGearLoop_Camelot.lua binds it, on Core/ForeverValue.lua and a client
+  -- whose calls are shaped as Blizzard documents them.
+  describe("a vendor price kept from before the session", function()
+    local SWORD = 3021
+    local held, answer, infoCalls
+
+    local function real()
+      helper.loadModule("Core/ForeverValue.lua", GC)
+      local V = GC.ForeverValue
+      return L.New({
+        vendorFor = function(id) return (V.ConfirmedVendorUnit(id, false)) end,
+        keptFor = function(id) return V.VendorUnit(id, false) end,
+        known = function(id) return V.Known(id) end,
+      })
+    end
+
+    before_each(function()
+      GC.db = { foreverItemInfo = { [SWORD] = 2426 * 8 + 2 } }
+      held, answer, infoCalls = false, 2426, 0
+      _G.C_Item = {
+        IsItemDataCachedByID = function(id) return id == SWORD and held end,
+        GetItemInfo = function(id)
+          infoCalls = infoCalls + 1
+          if id ~= SWORD or not held then return nil end
+          return "Militia Shortsword", "link", 2, 20, 15, "Weapon", "One-Handed Swords", 1, "INVTYPE_WEAPON",
+            135274, answer, 2, 7, 2, 0, nil, false
+        end,
+      }
+    end)
+    after_each(function() _G.C_Item = nil end)
+
+    -- { what, the client holds it, its price, the lot, under, asked }
+    local cases = {
+      { "the client gives a lower price: the lot is not under it", true, 1000, 2200, {}, {} },
+      { "the client gives the kept price: the lot is under it", true, 2426, 2200, { "3021/20/0 2200" }, {} },
+      { "the client has not answered: not judged, and asked about", false, 2426, 2200, {}, { SWORD } },
+      { "the client has not answered and the lot is over the kept price: not asked about", false, 2426, 2500, {}, {} },
+    }
+    for _, c in ipairs(cases) do
+      it(c[1], function()
+        held, answer = c[2], c[3]
+        local loop = real()
+        loop:BeginRound(100)
+        local under, ask = loop:Fold({ row(SWORD, 20, 0, c[4], 1) })
+        local got = {}
+        for _, u in ipairs(under) do got[#got + 1] = L.KeyText(u.key) .. " " .. u.unit end
+        assert.same(c[5], got)
+        assert.same(c[6], ask)
+        assert.equal(c[2] and 1 or 0, infoCalls)  -- read for free when held, never asked from here
+      end)
+    end
+
+    it("judges the lot once the client answers, asked once a session", function()
+      local loop = real()
+      loop:BeginRound(100)
+      local _, ask = loop:Fold({ row(SWORD, 20, 0, 2200, 1) })
+      assert.same({ SWORD }, ask)
+      held = true                               -- GET_ITEM_INFO_RECEIVED
+      local under, again = loop:Fold({ row(SWORD, 20, 0, 2200, 1) })
+      assert.equal(1, #under)
+      assert.equal(2426, under[1].vendor)
+      assert.same({}, again)
+    end)
+
+    it("asks about at most ASKS_PER_PAGE a page", function()
+      local rows = {}
+      for i = 1, L.C.ASKS_PER_PAGE + 10 do
+        GC.db.foreverItemInfo[9000 + i] = 500 * 8 + 2
+        rows[i] = row(9000 + i, 10, 0, 5, 1)
+      end
+      local loop = real()
+      loop:BeginRound(100)
+      local _, ask = loop:Fold(rows)
+      assert.equal(L.C.ASKS_PER_PAGE, #ask)
+    end)
+  end)
+
   describe("a round", function()
     it("ends with what it read and the items it saw under the vendor price", function()
       vendor = { [2140] = 401, [3021] = 2426 }

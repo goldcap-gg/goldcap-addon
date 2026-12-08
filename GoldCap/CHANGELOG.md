@@ -1,5 +1,10 @@
 # GoldCap
 
+## 0.51.1 (unreleased)
+
+- WoW: Forever: DEALS no longer lists an item as Below vendor after a game update lowered what a
+  vendor pays for it. GoldCap now checks the price the game gives today.
+
 ## 0.51.0 (2026-12-07)
 
 - WoW: Forever: a farm window over the game, for farming with the GoldCap window closed. Small, it
