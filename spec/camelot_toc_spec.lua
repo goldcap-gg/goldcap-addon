@@ -143,6 +143,9 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     ["Core/ForeverPace.lua"] = "Core/SellRounds.lua",
     -- The deposits lost to expired and cancelled lots, beside the returns log that feeds it.
     ["Core/ForeverDeposits.lua"] = "Core/MailReturns.lua",
+    -- The lots the auction house answered "The item was not found." to: beside the capture whose
+    -- bid hook tells it each bid.
+    ["Core/DeadLots.lua"] = "Core/PurchaseCapture.lua",
     -- What SELL shows of the pace: the duration buttons, the lines, the 24 h mark.
     ["UI/SellPace_Camelot.lua"] = "UI/SoldFrame.lua",
     -- The HERO tab, with its rail entry: after BUY, the tab whose lists it writes.

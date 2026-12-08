@@ -2691,4 +2691,6 @@ GC.Locales.frFR = {
     "Rien farmé pour l'instant",
   ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
     "Ramasse n'importe quel butin et une session commence d'elle-même. Ici, tu verras l'or par heure, ton meilleur butin, où tu as farmé et tes dix dernières sessions.",
+  ["Already gone: someone bought it first, or the auction house no longer has it"] =
+    "Déjà parti : quelqu'un l'a acheté avant, ou l'hôtel des ventes ne l'a plus",
 }

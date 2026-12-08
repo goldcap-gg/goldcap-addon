@@ -2749,4 +2749,6 @@ GC.Locales.ruRU = {
     "Пока ничего не нафармлено",
   ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
     "Подберите любую добычу, и сессия начнётся сама. Здесь будут золото в час, ваша лучшая добыча, где вы фармили и ваши последние десять сессий.",
+  ["Already gone: someone bought it first, or the auction house no longer has it"] =
+    "Уже нет: кто-то купил раньше, или на аукционе его больше нет",
 }

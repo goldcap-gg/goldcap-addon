@@ -3644,6 +3644,13 @@ driver = {
   itemResult = function(itemID)
     local key = driver.lastSearchKey[itemID] or C_AuctionHouse.MakeItemKey(itemID)
     local info = C_AuctionHouse.GetItemSearchResultInfo(key, 1)
+    -- A lot the auction house refused as gone (GC.Sniper._LotDead, WoW: Forever) is read as not
+    -- listed: an answer of nothing else is the listing gone.
+    local i = 1
+    while info and GC.Sniper._LotDead(info.auctionID) do
+      i = i + 1
+      info = C_AuctionHouse.GetItemSearchResultInfo(key, i)
+    end
     if not info or not info.buyoutAmount or info.buyoutAmount == 0 then return nil end
     if not info.quantity or info.quantity <= 0 then return nil end
     -- An item search row groups identical auctions, and info.buyoutAmount is what ONE of them
@@ -3745,7 +3752,9 @@ driver = {
   -- it, and a cap of 100g fired on 150 bags at 1,800g each (review, 2026-09-27).
   --
   -- The player's own listings are skipped. Buying one is impossible, and letting one become
-  -- the "cheapest comparable lot" would have the addon offer the player their own auction.
+  -- the "cheapest comparable lot" would have the addon offer the player their own auction. So is
+  -- a lot the auction house refused as gone (GC.Sniper._LotDead, WoW: Forever): every decision on
+  -- the item is made on what is left, as if it were not listed.
   itemLots = function(itemID)
     -- The key the drill SENT, never a freshly-made bare one (driver.lastSearchKey above): the
     -- client answers about the key a query was made with, so reading a different one is either
@@ -3759,7 +3768,7 @@ driver = {
     for i = 1, n do
       local info = C_AuctionHouse.GetItemSearchResultInfo(key, i)
       if info and info.auctionID and info.buyoutAmount and info.buyoutAmount > 0
-          and not info.containsOwnerItem then
+          and not info.containsOwnerItem and not GC.Sniper._LotDead(info.auctionID) then
         lots[#lots + 1] = {
           auctionID = info.auctionID,
           buyout = info.buyoutAmount,
@@ -8617,9 +8626,13 @@ end
 -- lots the gear loop had read of the item's other keys, and whether it had read them lately
 -- (evaluateLiveItemDeal's `otherKey`, `fresh`): once either has changed, the click sends a Check of
 -- its own. A refusal that waits for that read is a gear flip's too. A piece whose search read its
--- whole market (`oneKey`) never weighed that freshness, so it does not count for it.
+-- whole market (`oneKey`) never weighed that freshness, so it does not count for it. Nor does an
+-- answer naming a lot the auction house has refused as gone since (GC.Sniper._LotDead): the window
+-- Checks again and BUY in the list opens it, and that Check passes the lot over.
 function GC.Sniper._PrewarmStands(itemID, data)
   local decision = type(data) == "table" and data.decision
+  local candidate = type(decision) == "table" and decision.candidate
+  if type(candidate) == "table" and GC.Sniper._LotDead(candidate.auctionID) then return false end
   if not (type(decision) == "table" and (decision.forever == "gearflip" or decision.waiting)) then return true end
   return GC.Sniper._GearOtherKeyFloor(itemID, data.searched) == data.otherKey
     and (data.oneKey == true or GC.Sniper._GearMarketFresh(itemID) == data.fresh)
@@ -9991,6 +10004,16 @@ function GC.Sniper._OneClickOn() return false end
 -- no searches, and asks nothing of it.
 function GC.Sniper._PrewarmLatest() return true end
 
+-- The lots the auction house answered "The item was not found." to a bid on (Core/DeadLots.lua).
+-- UI/SniperFrame_Camelot.lua keeps them for WoW: Forever: told each bid (Core/PurchaseCapture.lua's
+-- hook) and each answer to an item search (Core/Init.lua), it marks the bid's lot at the refusal
+-- (Core/Init.lua, before either window hears it), and the lot readers (driver.itemLots,
+-- driver.itemResult) pass a marked lot over. Retail keeps no such lots.
+function GC.Sniper._LotBid() end
+function GC.Sniper._LotsAnswered() end
+function GC.Sniper._LotRefused() return nil end
+function GC.Sniper._LotDead() return false end
+
 -- The window armed on a realm lot, on a client that bids only on a lot its search still holds: the
 -- auction house's search stays the lot's from the arm to the click, or to the arm's own expiry
 -- (LIM.ARM_TIMEOUT_SECONDS moves the stage on), as the BUY tab holds its own (GC.Buy.HoldsSearch).
@@ -10852,8 +10875,22 @@ function GC.Sniper.OnAuctionHouseError(errorCode)
   -- of waiting out its timeout, and leaves Cancel (and the keys) as the way out; nothing is resolved.
   local open = dialog and dialog.row
   if open and open.purchaseStage == "buying" and open.purchaseDeal and not open.purchaseDeal.isCommodity then
-    setDialogStatus(text, 1, 0.3, 0.3)
-    GC.Sniper._MarkStuck(open, open.purchaseToken)
+    local lot = open.purchaseDeal.auctionID
+    if GC.Sniper._LotDead(lot) then
+      -- WoW: Forever: this bid's own "The item was not found." (Core/Init.lua had the lot marked
+      -- before this ran, GC.Sniper._LotRefused). Nothing was bought and nothing of it is still on
+      -- its way, so the purchase is let go here: the window says what happened in its own words and
+      -- offers Check, whose search passes the lot over (driver.itemLots) and arms the next one while
+      -- it is still a deal. Never a bid from here: the Check is the player's next press. Let go in
+      -- `pendingAuction` too, or a later read with the lot passed over would take it as bought
+      -- (driver.onDeal).
+      pendingAuction[lot] = nil
+      text = GC.L["Already gone: someone bought it first, or the auction house no longer has it"] .. GC.L[". Check again"]
+      armCheck(open, open.deal, { status = "WATCH", reasons = { "live_verification_required" } }, text, false)
+    else
+      setDialogStatus(text, 1, 0.3, 0.3)
+      GC.Sniper._MarkStuck(open, open.purchaseToken)
+    end
   end
 
   -- Every live Check waiting on a search result, retired exactly as its own timeout retires
@@ -11194,7 +11231,15 @@ local function planDialogPrimaryClick()
   end
   -- WoW: Forever: a lot that has left the client's item results is not bid on -- the bid would go
   -- nowhere (GC.Sniper._LotLeftSearch). This click becomes its Check, as a settling commodity's
-  -- does above: no purchase call, the lot searched again, Buy armed on what comes back.
+  -- does above: no purchase call, the lot searched again, Buy armed on what comes back. So does a
+  -- click on a lot the auction house has refused as gone since this window armed on it, in either
+  -- window (GC.Sniper._LotDead): its Check passes the lot over.
+  if candidate and GC.Sniper._LotDead(candidate.auctionID) then
+    dialog.primaryBtn:Disable()
+    setDialogStatus(GC.L["checking live price..."])
+    startRequery(row, deal)
+    return
+  end
   if GC.Sniper._LotLeftSearch(row, deal, candidate) then
     row.lotSearchedAgain = candidate.auctionID
     dialog.primaryBtn:Disable()

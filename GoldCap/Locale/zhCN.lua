@@ -2565,4 +2565,6 @@ GC.Locales.zhCN = {
     "还没有刷过",
   ["Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions."] =
     "拾取任何东西都会自动开始记录。这里会显示每小时金币、你的最佳拾取、刷金地点和最近十次记录。",
+  ["Already gone: someone bought it first, or the auction house no longer has it"] =
+    "已经没了：有人先买走了，或拍卖行已没有这件物品",
 }

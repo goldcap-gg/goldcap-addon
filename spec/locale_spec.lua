@@ -925,6 +925,31 @@ describe("locale layer", function()
     end
   end)
 
+  -- 0.51.1: on WoW: Forever the buy window's line when the auction house answers a bid "The item
+  -- was not found." (UI/SniperFrame.lua's GC.Sniper.OnAuctionHouseError).
+  it("carries the 0.51.1 gone lot key in all twelve languages, none cut short and none with a dash", function()
+    local keys = { "Already gone: someone bought it first, or the auction house no longer has it" }
+    local f = assert(io.open("GoldCap/UI/SniperFrame.lua"))
+    local source = f:read("*a")
+    f:close()
+    for _, key in ipairs(keys) do
+      assert.is_truthy(source:find('GC.L["' .. key .. '"]', 1, true), "UI/SniperFrame.lua no longer asks: " .. key)
+    end
+    for _, code in ipairs(helper.localeCodes()) do
+      local loc = helper.loadModule("Locale/Core.lua")
+      helper.loadModule("Locale/" .. code .. ".lua", loc)
+      local strings = loc.Locales[code]
+      for _, key in ipairs(keys) do
+        local text = strings[key]
+        assert.is_string(text, code .. " lacks: " .. key)
+        assert.is_nil(text:find("\226\128\166", 1, true), code .. " cuts short: " .. key)
+        assert.is_nil(text:find("...", 1, true), code .. " cuts short: " .. key)
+        assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
+        assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)
+      end
+    end
+  end)
+
   -- The HERO tab speaks to a French player as tu, as the Sell tab does: its first strings said vous
   -- ("Vous pourrez le porter", "votre classe") while the doll's said tu.
   it("speaks tu in every French string the HERO tab shows", function()

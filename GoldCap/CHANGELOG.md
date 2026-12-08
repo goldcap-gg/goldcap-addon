@@ -4,6 +4,9 @@
 
 - WoW: Forever: DEALS no longer lists an item as Below vendor after a game update lowered what a
   vendor pays for it. GoldCap now checks the price the game gives today.
+- WoW: Forever: a lot the auction house says is gone ("The item was not found.") is no longer
+  offered again. The buy window says the lot is already gone and offers Check, and DEALS moves on
+  to the next lot while it is still a deal, or says the deal is over.
 
 ## 0.51.0 (2026-12-07)
 

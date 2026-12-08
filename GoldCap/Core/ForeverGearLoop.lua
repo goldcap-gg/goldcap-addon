@@ -335,7 +335,7 @@ end
 
 --- The gear flips' count (ClickUp 1an60e0083n), made by its first note: where the lots of the pieces
 --- goldcap.gg's gear flips buy are lost between the loop's find and the buy.
----   gear = { since, open, rings, found, again, checked, left, late, gone, armed, bought,
+---   gear = { since, open, rings, found, again, checked, left, late, gone, armed, bought, goneAtBuy,
 ---            ["refused:<reason>"] }
 --- `open`: the seconds the auction house stood open while G listed pieces; `rings`: the whole rings
 --- (C.RING) read, so the loop's own running time; `found`: the lots of a piece new on the board, and
@@ -343,11 +343,12 @@ end
 --- visit to the auction house). The rest count a lot once, whatever the sessions and the Checks:
 --- `checked` its Check went out; `left` it was let go before one, its row gone from the board or
 --- moved (bought by somebody else, or another lot settled the row); `late` it waited
---- HIT_WAIT_SECONDS for one; and what the Check and the player made of it (NoteOutcome's outcomes).
+--- HIT_WAIT_SECONDS for one; and what the Check and the player made of it (NoteOutcome's outcomes):
+--- `goneAtBuy` the player's buy got "The item was not found." (UI/SniperFrame_Camelot.lua).
 --- A lot can count under more than one: refused while its keys were unread, then armed.
 --- `gearLots` keeps the lots found, by "item:unit", for GEAR_LOT_SECONDS: { at, <step> = true }.
 local GEAR_COUNTS = { open = true, rings = true, found = true, again = true, checked = true, left = true,
-  late = true, gone = true, armed = true, bought = true }
+  late = true, gone = true, armed = true, bought = true, goneAtBuy = true }
 local function gearCount(what)
   return type(what) == "string" and (GEAR_COUNTS[what] or what:find("^refused:") ~= nil)
 end
@@ -392,7 +393,8 @@ function L.GearStep(root, at, itemID, unit, what)
 end
 
 --- What became of the newest find of the item: "gone" (its Check found no lot), "armed" (Buy is
---- ready), "refused:<reason>", "bought". The same outcome twice in a row is written once.
+--- ready), "refused:<reason>", "bought", "goneAtBuy" (the buy was answered "The item was not
+--- found."). The same outcome twice in a row is written once.
 function L.NoteOutcome(root, itemID, outcome)
   local j = L.Journal(root, false)
   if not j or type(itemID) ~= "number" or type(outcome) ~= "string" then return end
