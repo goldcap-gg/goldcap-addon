@@ -1,5 +1,14 @@
 # GoldCap
 
+## 0.53.0 (unreleased)
+
+- WoW: Forever: choose what DEALS' ITEMS board shows. The new button at the right of the board tabs
+  ticks Weapons, Cloth, Leather, Mail, Plate and other armor, Recipes, Pets and Other items, several
+  at once. Between scans the sniper reads only the weapons and armor you tick, so with fewer ticked
+  it comes back to each of them several times as often. Recipes, pets and other items still come
+  from the full scan every 15 minutes; unticking them only hides them. Pinned items always show, and
+  your choice is kept.
+
 ## 0.52.0 (2026-12-09)
 
 - Playing on two computers with the GoldCap Companion: SELL and MY LOTS now know what the items you
