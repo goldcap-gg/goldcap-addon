@@ -75,6 +75,12 @@ GC.SellState = {
   -- never kept as its own list with an index. A confirmed cancel makes the lot vanish from
   -- GetOwnedAuctions, so the entry drops out of the very next build on its own.
   cancelEntries = {}, cancelSkipped = {},
+  -- What the last compose built the positions from, for a price answer to price them again
+  -- without composing (Services/Sell/Compose.lua's Reprice): GC.SellPositions.Build's input and its
+  -- second answer, the items whose market figures it read, the positions it made and a key of what
+  -- else it read. `bagsMoved`: the bags changed since (GC.Sell.OnBagsChanged).
+  composeArgs = nil, composeBasis = nil, composeLooked = nil, composedPositions = nil, composeInputs = nil,
+  bagsMoved = false,
   bagStock = {},
   -- itemIDs whose OWNED lots could not be told commodity-from-item yet (Owned.Classify).
   -- Read by GC.Sell.OnItemKeyInfo, which re-keys those lots the moment the client learns the
@@ -147,8 +153,10 @@ GC.SellState = {
   -- `passEndedAt` is when the last whole pass ended, which times the next (Walk.lua's
   -- scheduleNextWalk) and survives the auction house closing; `fullPass` marks the walk running as
   -- one; `visit` is a Refresh for the auction house opening or the tab being shown (Walk.Begin).
+  -- `sent` counts every message this tab has put on the auction house (a price check, the
+  -- listings query, the bulk batch): GC.Sell.OnThrottleReady answers whether its turn sent one.
   refresh = { generation = 0, phase = "idle", queue = {}, index = 0, pending = nil, awaiting = nil,
-    drain = {}, priority = {} },
+    drain = {}, priority = {}, sent = 0 },
   walkRepeatToken = 0, watchdogToken = 0, quoteExpiryGeneration = 0,
   -- The armed post, cancel and removal: the row each stands on and what its first click pinned.
   postingRow = nil, postingPin = nil,

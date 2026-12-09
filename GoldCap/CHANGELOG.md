@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.53.0 (unreleased)
+## 0.53.0 (2026-12-09)
 
 - WoW: Forever: choose what DEALS' ITEMS board shows. The new button at the right of the board tabs
   ticks Weapons, Cloth, Leather, Mail, Plate and other armor, Recipes, Pets and Other items, several
@@ -8,6 +8,11 @@
   it comes back to each of them several times as often. Recipes, pets and other items still come
   from the full scan every 15 minutes; unticking them only hides them. Pinned items always show, and
   your choice is kept.
+- SELL no longer stutters on each price it checks. While a scan runs, SELL keeps checking prices
+  instead of waiting for the scan to finish its pass; with SELL open, that pass takes a little
+  longer.
+- Opening the auction house and the end of a scan no longer freeze the game for a moment. On WoW:
+  Forever, DEALS builds its board in the background and shows the new rows once they are ready.
 - The GoldCap panel beside the profession window can be closed. The × at its top right puts it
   away, and a small GoldCap button at the window's edge brings it back. GoldCap remembers your
   choice.

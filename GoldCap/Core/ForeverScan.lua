@@ -1409,10 +1409,14 @@ function GC.ForeverScan.OnReplicateUpdate()
 end
 -- Every pass between full scans also moves the Deals board's live view (GC.ForeverDeals.OnBrowsePass),
 -- before the scanner takes the pass: a full scan's pass then lands in a new fold, which starts
--- the view anew. Not at Blackwater: what it lists is not the fold's house.
+-- the view anew. Not at Blackwater: what it lists is not the fold's house. The scan's own pass
+-- (`browsing`, which the scanner saves as a fold a few frames later whether it ended or was given
+-- up) is `own`: the board builds no rows from it on the fold it is about to replace.
 local function toBoard(s, book, whole)
   if s:Neutral() then return end
-  if GC.ForeverDeals and GC.ForeverDeals.OnBrowsePass then GC.ForeverDeals.OnBrowsePass(book, whole) end
+  if GC.ForeverDeals and GC.ForeverDeals.OnBrowsePass then
+    GC.ForeverDeals.OnBrowsePass(book, whole, s:State() == "browsing")
+  end
 end
 function GC.ForeverScan.OnBrowsePassDone(book)
   local s = scanner()

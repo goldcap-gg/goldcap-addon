@@ -66,6 +66,18 @@ describe("ForeverDeals live view from browse passes", function()
     assert.equal(4000, saved.at)
   end)
 
+  -- Owner's client, 2026-12-09 (diag/ah-open-lag): the scan's own pass patched the fold the scan
+  -- replaced 0.3 s later, 59 ms thrown away. The view takes what it read; no row is built from it.
+  it("builds no row from a full scan's own pass on the fold that scan replaces", function()
+    local book = pass({}, "classes", { [2589] = { 60, 51 }, [2592] = { 100, 49 } })
+    assert.equal(1, D.OnBrowsePass(book, true, true))
+    assert.is_false(D.Refresh(clock))
+    assert.is_nil(rows()[2589])
+    saved = { at = 4100, itemCount = 2, rev = 2, items = saved.items } -- the scan's new fold
+    assert.is_true(D.Refresh(clock))
+    assert.is_false(D.Refresh(clock))
+  end)
+
   it("builds again only the items whose floor moved", function()
     D.OnBrowsePass(pass({}, "classes", { [2589] = { 60, 51 }, [2592] = { 100, 50 } }), true)
     vendorCalls = 0

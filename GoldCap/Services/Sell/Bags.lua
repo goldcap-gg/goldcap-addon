@@ -407,6 +407,8 @@ end
 -- which recaches before any Post can be pressed. A GC.Sell field, not a top-level local
 -- (UI/SellFrame.lua's headroom, where it was written).
 function GC.Sell.OnBagsChanged()
+  -- The next price answer composes the list whole, as it did before it only priced (Compose.Reprice).
+  S.bagsMoved = true
   if not Walk.Shown() then return end
   local snapshot = GC.Sell._BagSnapshot()
   for _, position in ipairs(S.positions) do

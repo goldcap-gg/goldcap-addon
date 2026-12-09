@@ -396,6 +396,10 @@ local fullScanToken = 0
 -- some on the next tail slice.
 local streamRows = {}      -- rows (RowsFromBrowse's { itemID, count, buyoutStack } shape) accumulated across every page of the CURRENT scan pass
 local streamRowsCount = 0  -- #streamRows already handed to EvaluateDelta -- its fromIndex on the next call
+-- Each item's best row of the CURRENT pass (GC.FullScan.EvaluateDelta's `best`), which the pass's
+-- end evaluates alone (applyFullScanResults), and the rows its pages screened, which the pass's end
+-- makes the board's filtered count. Table fields: this file is at its 200-local ceiling.
+GC.Sniper._passBest, GC.Sniper._passScreened = {}, 0
 
 -- Purchase-flow bookkeeping. A row is "pinned" (activeItemID[itemID] = true) from the
 -- first arming click until the purchase resolves, so refreshRows() never repurposes it
@@ -636,8 +640,9 @@ local autoScanTicker
 -- speeding up any one of them cannot silently stop the other two. Starts on the watch loop --
 -- it is the latency-sensitive one, and the browse scan is a marathon either way. The order is
 -- the rotation, so it is a table rather than three booleans: adding a fourth consumer must not
--- mean rewriting the arbiter's branching.
-local SLOT_ORDER = { "watch", "verify" }
+-- mean rewriting the arbiter's branching. "sell" is the Sell tab's pricing walk, a member only while
+-- the tab is on screen, where the other two stand down (GC.Sniper.OnThrottleReady, step 5).
+local SLOT_ORDER = { "watch", "verify", "sell" }
 local slotTurn = 1
 -- True only for the instant a grant is open. Core/Scanner.lua's advance() reads this through
 -- driver.mayScan and will not send outside it, which is what stops it chaining result -> send
@@ -2284,8 +2289,8 @@ end
 
 -- WoW: Forever: a fold landed (Core/ForeverScan.lua), or the vendor prices a row was waiting on
 -- have loaded (GC.ForeverDeals.Refresh, on the board clock in OnAuctionHouseShow, `fromClock`):
--- the board reads GC.ForeverDeals.Rows, so it repaints. The clock rebuilds every 5 s for half a
--- minute after a fold, just as the player starts acting on its rows, so it moves the readout's
+-- the board reads GC.ForeverDeals.Rows, so it repaints. The clock builds rows again as answers come
+-- after a fold, just as the player starts acting on its rows, so it moves the readout's
 -- figures only while the line still shows the readout: never over "checking live price...", a
 -- quote or a buy's note (review 2026-11-06; the file's rule above refreshPassStatus).
 function GC.Sniper.OnForeverFold(fromClock)
@@ -4121,12 +4126,15 @@ end
 -- and whether a deal this pass did not report is a deal that is GONE or merely one this pass
 -- could not see.
 local function applyFullScanResults(rowsList, groupCount, kind)
-  local screened
   local previous = scanDeals
   local seen = {}
   for _, row in ipairs(rowsList) do seen[row.itemID] = true end
-  scanDeals, screened = GC.FullScan.Evaluate(rowsList, GC.Data.GetItemValue, GC.db.settings.sniper, 100)
-  GC.Sniper._screenedCount = screened or 0
+  -- The pass's deals from each item's best row alone (GC.FullScan.BestRows): the pages already
+  -- evaluated every row, and counted what they screened (onRows). Every row again was the whole
+  -- pass's work in one frame, 200-290 ms on a WoW: Forever house (owner's client, 2026-12-09).
+  scanDeals = GC.FullScan.Evaluate(GC.FullScan.BestRows(GC.Sniper._passBest), GC.Data.GetItemValue,
+    GC.db.settings.sniper, 100)
+  GC.Sniper._screenedCount = GC.Sniper._passScreened
   -- A classes pass browses four item classes; the wide pass browses everything. Replacing the
   -- board wholesale from a classes pass therefore DELETED every out-of-class find the last
   -- wide pass made -- a BoE the sniper flagged vanished a few seconds later, with nothing
@@ -4210,10 +4218,11 @@ local function applyFullScanResults(rowsList, groupCount, kind)
   if #pingDeals > 0 then pingNewHotDeals(pingDeals) end
   refreshStaleText() -- B: refresh on every completed scan, not just AH open
   -- T6: the streaming counters only make sense within one scan pass -- the reconcile above
-  -- just replaced scanDeals wholesale from the full rows list, so whatever EvaluateDelta had
+  -- just replaced scanDeals wholesale from the pass's best rows, so whatever EvaluateDelta had
   -- already walked is moot. Reset here (the scan's one completion point) rather than in
   -- every caller.
   streamRows, streamRowsCount = {}, 0
+  GC.Sniper._passBest, GC.Sniper._passScreened = {}, 0
   -- Live price caps, addon task 4: a capped commodity whose floor THIS pass's own book shows
   -- at or under the player's cap goes straight to the drill queue, same priority = 1, cap =
   -- true the key poll's onHit already gives a capped realm item below -- the book pass is the
@@ -4573,9 +4582,10 @@ GC.Sniper._bookPass = GC.BookPass.New({
     local tailRows = GC.FullScan.RowsFromBrowse(tail, GC.Data.GetItemValue, GC.db.settings.sniper)
     for _, row in ipairs(tailRows) do streamRows[#streamRows + 1] = row end
     local deltaDeals, newRowsCount, deltaScreened = GC.FullScan.EvaluateDelta(
-      streamRows, streamRowsCount, GC.Data.GetItemValue, GC.db.settings.sniper)
+      streamRows, streamRowsCount, GC.Data.GetItemValue, GC.db.settings.sniper, GC.Sniper._passBest)
     streamRowsCount = newRowsCount
     GC.Sniper._screenedCount = (GC.Sniper._screenedCount or 0) + (deltaScreened or 0)
+    GC.Sniper._passScreened = GC.Sniper._passScreened + (deltaScreened or 0)
     for _, deal in ipairs(deltaDeals) do deal.stale = true end
     local pingDeals = GC.FullScan.CollectNewHot(deltaDeals, seenHotDeals)
     GC.Sniper._churnSeq = GC.Sniper._churnSeq + 1
@@ -5103,6 +5113,8 @@ local function startFullScan(kindOverride)
   fullScanToken = fullScanToken + 1
   lastBrowseEventAt = 0
   streamRows, streamRowsCount = {}, 0
+  -- Each item's best row of this pass (GC.FullScan.EvaluateDelta), which its end evaluates.
+  GC.Sniper._passBest, GC.Sniper._passScreened = {}, 0
   GC.Sniper._screenedCount = 0
   mode = "fullscan"
   -- Caps fixes 3b, round 1: the Commodities board has just switched stores. A cap row put on
@@ -9863,6 +9875,17 @@ function GC.Sniper.OnThrottleReady()
   -- check), and a drill-down verdict lands in the exact same verdicts table via stampVerdict --
   -- so "the verify walk keeps running only for rows that have no drill-down verdict" (design
   -- doc §3) is already true with no further guard needed here.
+  --
+  -- And the Sell tab's pricing walk, while the tab is on screen. A pass that is not Auto's goes on
+  -- paging behind the tab: WoW: Forever's scan asks for one after reading the full list
+  -- (Core/ForeverScan.lua), and the tab switch only stops a pass when Auto is off. Core/Init.lua
+  -- hands the readiness event to this arbiter first and to the Sell tab after it, so with the watch
+  -- loop and the verify walk standing down the pass took every slot, and the walk read the flag
+  -- false behind each page: twenty seconds of a tab pricing nothing (owner's Sell journal,
+  -- 2026-12-09, `yield not-ready` while the scan was browsing). As a member here it gets every
+  -- other turn. It is asked by trying, like the verify walk: GC.Sell.OnThrottleReady answers
+  -- whether it sent, and a turn it could not use (a key not cached yet, a post on the wire, the
+  -- player busy) goes to the pass in the same call. It claims under its own name, as ever.
   for step = 0, #SLOT_ORDER - 1 do
     local index = (slotTurn - 1 + step) % #SLOT_ORDER + 1
     local who = SLOT_ORDER[index]
@@ -9872,8 +9895,10 @@ function GC.Sniper.OnThrottleReady()
       if scanner and scanner.Wants and view == "deals" and scanner:Wants() then
         served = GC.Sniper._GrantWatchSlot()
       end
-    else
+    elseif who == "verify" then
       served = stepVerifyWalk()
+    elseif view == "sell" and GC.Sell and GC.Sell.OnThrottleReady then
+      served = GC.Sell.OnThrottleReady() == true
     end
     if served then
       slotTurn = index % #SLOT_ORDER + 1
@@ -9882,7 +9907,7 @@ function GC.Sniper.OnThrottleReady()
     end
   end
 
-  -- Neither of the two wanted the turn the pass just yielded, so it is the pass's after all.
+  -- None of the tail wanted the turn the pass just yielded, so it is the pass's after all.
   -- This is what keeps "alternate" from manufacturing idle slots: a tail with nothing to do
   -- never costs the scan a page.
   if passWants and GC.Sniper._bookPass:OnThrottleReady() then

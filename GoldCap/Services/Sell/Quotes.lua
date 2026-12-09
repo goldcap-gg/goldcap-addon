@@ -253,7 +253,10 @@ function GC.Sell.TrySendBulk(playerBusy)
   }, "sell", function() return GC.Sniper.CurrentView() == "sell" end, playerBusy) and true or false
   -- Asked once per press. A batch that could not go this second (a pass paging, the throttle
   -- shut) is asked for again by the ticker; one that went is not repeated until the next press.
-  if sent then S.refresh.bulkWanted, S.refresh.bulkSent = false, true end
+  if sent then
+    S.refresh.bulkWanted, S.refresh.bulkSent = false, true
+    S.refresh.sent = (S.refresh.sent or 0) + 1
+  end
   return sent
 end
 

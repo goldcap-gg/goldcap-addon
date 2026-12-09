@@ -19,6 +19,7 @@ function Owned.Request()
     GC.SellJournal.Note("owned-asked", "flag=" .. (GC.Util and GC.Util.ThrottleState and GC.Util.ThrottleState() or "?"))
     C_AuctionHouse.QueryOwnedAuctions({})
     if GC.Util and GC.Util.NoteSend then GC.Util.NoteSend("owned") end
+    S.refresh.sent = (S.refresh.sent or 0) + 1
     return true, false
   end
   return false, false
@@ -26,8 +27,14 @@ end
 
 
 function Owned.OnReady()
-  Compose.Positions()
-  View.render()
+  -- The tab not on screen composes nothing for its lots, as the visit that asked for them composed
+  -- nothing (GC.Sell.Refresh): a whole compose is 33-83 ms on the owner's save. The lots themselves
+  -- are read already (GC.Sell.OnOwnedAuctions above), for DEALS' held count; the rows are composed
+  -- when the tab is shown.
+  if not Walk.Parked() then
+    Compose.Positions()
+    View.render()
+  end
   if S.refresh.phase == "owned" then
     -- Progress is stamped ONLY by the phase that was actually waiting for this. OWNED_AUCTIONS_
     -- UPDATED and AUCTION_CANCELED fire on their own schedule -- a lot expiring, a cancel from

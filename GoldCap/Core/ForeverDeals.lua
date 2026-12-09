@@ -66,8 +66,14 @@ local C = {
   -- the item no more than this long before the scan did.
   FLOOR_CROWD_MAX_AGE_SECONDS = 6 * 3600,
   ROW_CAP = 100,                     -- per board, as UI/SniperFrame.lua's WIN.ROW_CAP
-  REBUILD_SECONDS = 5,               -- at most this often, once something a build waited for arrives
+  -- Items no build could ask about yet (past the budgets below) are built again ASKS_PER_BUILD at
+  -- a time, at most this often: the pace the client saw when an arrival rebuilt the whole board.
+  FEED_SECONDS = 5,
   REQUEST_PER_BUILD = 100,           -- item-data requests per build
+  -- A build of the board on the client: this much of a frame's own work a slice (debugprofilestop),
+  -- the clock read every BUILD_CLOCK_EVERY items (rebuild).
+  BUILD_BUDGET_MS = 6,
+  BUILD_CLOCK_EVERY = 8,
   -- Client questions per build about items with no kept answer (GC.ForeverValue.Known). A build
   -- asked about all 5,800 items of a scan, and the client answered by loading again every one it
   -- had dropped: ~3,800 item loads and two or three 130-200 ms frames a build (owner's client,
@@ -511,36 +517,65 @@ end
 -- ctx.minimumProfit: { commodities = n, items = n }, each board's own (or one number for both).
 -- under (board -> itemID -> true): the items whose every candidate that board's minimum turned
 -- away, kept by item as `cands` is, so a patch moves the count as a build would.
-function GC.ForeverDeals.Build(fold, ctx)
-  local rows, missing, unsure, floorOnly = {}, {}, {}, 0
-  local cands = { commodities = {}, items = {} }
-  local under = { commodities = {}, items = {} }
-  if type(fold) ~= "table" or type(fold.items) ~= "table" or type(ctx) ~= "table" then
-    return rows, missing, unsure, floorOnly, cands, under
-  end
-  local admits = boardAdmits(ctx.minimumProfit, ctx)
-  local overlay = type(ctx.overlay) == "table" and ctx.overlay or {}
-  local function take(itemID, encoded, own)
-    local e, onlyFloor = decodeEntry(encoded, fold.at)
-    if not e then return end
-    if onlyFloor and own then floorOnly = floorOnly + 1 end
-    local row, noVendor, notSure, below = itemLead(itemID, e, ctx, admits)
-    if row then cands[row.board][itemID] = row end
-    if below then under[below][itemID] = true end
-    if noVendor then missing[#missing + 1] = itemID end
-    if notSure then unsure[#unsure + 1] = itemID end
-  end
-  for itemID, encoded in pairs(fold.items) do
-    local o = overlay[itemID]
-    if o == nil then take(itemID, encoded, true) elseif o then take(itemID, o, true) end
-  end
+--
+-- A build goes item by item (buildStep), so the board can build a fold a slice a frame (rebuild):
+-- `read(itemID)` is the entry the board reads for an item, nil for none; the items are the fold's,
+-- then those `overlay` lists that the fold lacks, as they were when the build began.
+local function newBuild(fold, ctx, overlay, read)
+  local keys = {}
+  for itemID in pairs(fold.items) do keys[#keys + 1] = itemID end
+  local own = #keys
   for itemID, o in pairs(overlay) do
-    if o and fold.items[itemID] == nil then take(itemID, o, false) end
+    if o and fold.items[itemID] == nil then keys[#keys + 1] = itemID end
   end
-  rows = capped(cands)
-  table.sort(missing)
-  table.sort(unsure)
-  return rows, missing, unsure, floorOnly, cands, under
+  return { fold = fold, ctx = ctx, read = read, keys = keys, own = own, i = 1, floorOnly = 0,
+    admits = boardAdmits(ctx.minimumProfit, ctx), missing = {}, unsure = {},
+    cands = { commodities = {}, items = {} }, under = { commodities = {}, items = {} } }
+end
+
+-- The build's next items, until `over()` says the slice is spent (all of them without one). True
+-- once every item is built.
+local function buildStep(b, over)
+  local keys, ctx, admits = b.keys, b.ctx, b.admits
+  while b.i <= #keys do
+    local i = b.i
+    b.i = i + 1
+    local itemID = keys[i]
+    local encoded = b.read(itemID)
+    local e, onlyFloor
+    if encoded then e, onlyFloor = decodeEntry(encoded, b.fold.at) end
+    if e then
+      if onlyFloor and i <= b.own then b.floorOnly = b.floorOnly + 1 end
+      local row, noVendor, notSure, below = itemLead(itemID, e, ctx, admits)
+      if row then b.cands[row.board][itemID] = row end
+      if below then b.under[below][itemID] = true end
+      if noVendor then b.missing[#b.missing + 1] = itemID end
+      if notSure then b.unsure[#b.unsure + 1] = itemID end
+    end
+    if over and over() then return b.i > #keys end
+  end
+  return true
+end
+
+-- What Build answers, from a build every item of which is built.
+local function buildRows(b)
+  table.sort(b.missing)
+  table.sort(b.unsure)
+  return capped(b.cands), b.missing, b.unsure, b.floorOnly, b.cands, b.under
+end
+
+function GC.ForeverDeals.Build(fold, ctx)
+  if type(fold) ~= "table" or type(fold.items) ~= "table" or type(ctx) ~= "table" then
+    return {}, {}, {}, 0, { commodities = {}, items = {} }, { commodities = {}, items = {} }
+  end
+  local overlay = type(ctx.overlay) == "table" and ctx.overlay or {}
+  local b = newBuild(fold, ctx, overlay, function(itemID)
+    local o = overlay[itemID]
+    if o == nil then return fold.items[itemID] end
+    return o or nil
+  end)
+  buildStep(b)
+  return buildRows(b)
 end
 
 -- The client, for Rows. Guarded: a missing API answers "unknown", never an error. Asked the way
@@ -563,22 +598,23 @@ local function realIsCommodity(itemID)
   return answer
 end
 
--- `unsure`: how many items the last build left waiting on the client's commodity answer.
--- `reask`: the auction house opened since (GC.ForeverDeals.OnAuctionHouseShow), so they are asked
--- again at the next Refresh.
 -- `from`: the fold table the rows were built from (Drop reads the entry a row came from).
-local cache = { at = nil, itemCount = nil, rev = nil, from = nil, groups = nil, builtAt = 0, waitUntil = 0,
-  rows = {}, byItem = {}, unsure = 0, reask = false, floorOnly = 0, entries = 0 }
+local cache = { at = nil, itemCount = nil, rev = nil, from = nil, groups = nil,
+  rows = {}, byItem = {}, floorOnly = 0, entries = 0 }
 -- keyAsked: when each unsure item's key was first asked, for this fold only (rebuild wipes it when
 -- the fold changes, OnAuctionHouseShow when the auction house opens).
 local requested, dropped, keyAsked = {}, {}, {}
--- awaited: the items the last build had no answer for (a vendor price and quality the client has
--- not loaded, an item key it has not answered for, a deposit it would not quote), and `arrived`,
--- set when the client hands one of them over (GC.ForeverDeals.OnItemInfo). The board clock
--- rebuilds only then: rebuilding every 5 s while anything was outstanding rebuilt the whole scan
--- for nothing, a 90-130 ms frame each time, for a minute after every scan (owner's client,
--- 2026-11-13, diag/deals-stutter-probe).
-local awaited, arrived = {}, false
+-- unsureItems: the items the board left waiting on the client's commodity answer (itemID -> true),
+-- kept by the build and every patch since. The auction house opening asks about them again
+-- (GC.ForeverDeals.OnAuctionHouseShow).
+-- backlog: items a build waited for but could not ask about, its budgets spent (ASKS_PER_BUILD,
+-- REQUEST_PER_BUILD), and the unsure items the auction house opening asks about again: the board
+-- clock builds them again ASKS_PER_BUILD at a time, once every FEED_SECONDS (from `fedAt`).
+-- An answer about any item the board waits for builds that item again (patchWait, OnItemInfo),
+-- never the whole fold: an arrival, and every opening with an unsure item, rebuilt all of it, a
+-- 115-177 ms frame each time (owner's client, 2026-12-09, diag/ah-open-lag); before that, every 5 s
+-- while anything was outstanding (2026-11-13, diag/deals-stutter-probe).
+local unsureItems, backlog, fedAt = {}, {}, 0
 -- bought: units the player bought from a row that took less than it found, per item, kept with the
 -- entry the row came from (as `dropped`). A rebuild makes new row objects from the same fold, and
 -- a count kept on the old row was lost: the next rebuild showed the whole row again, at its whole
@@ -614,7 +650,8 @@ local passRows, inClasses = {}, {}
 local passView
 -- dirty: items whose entry changed in a way that can add, drop or reprice a row, for the board
 -- clock's next patch. unitsDue: items whose units alone changed. patchWait: itemID -> until when
--- a patch waits for the client's answer about it (vendor price, item key, deposit).
+-- the board waits for the client's answer about it (vendor price, item key, deposit), asked by the
+-- last build or a patch since.
 local dirty, unitsDue, patchWait = {}, {}, {}
 -- copies: a build's row -> the copy of it the board shows, and the units bought from it then.
 local copies = setmetatable({}, { __mode = "k" })
@@ -884,9 +921,10 @@ local function liveTake(itemID, l, now, settled)
 end
 
 -- What a build asks the client, and how: the ctx GC.ForeverDeals.Build takes, the items the
--- client would not quote a deposit for (filled as it runs), whether an answer is kept, and the
+-- client would not quote a deposit for (filled as it runs), whether an answer is kept, the
 -- items whose kept vendor price would make a "Below vendor" row and wait for the client's own
--- (filled as it runs).
+-- (filled as it runs), and whether the build asked the client about an item (its answer is on
+-- its way: GET_ITEM_INFO_RECEIVED).
 local function context(fold, settings)
   local value = GC.ForeverValue
   local known = value.Known or function() return false end
@@ -949,7 +987,7 @@ local function context(fold, settings)
       end
       return { value = e.value, p50 = e.p50, source = "own" }
     end,
-  }, noDeposit, known, unconfirmed
+  }, noDeposit, known, unconfirmed, function(itemID) return asks[itemID] == true end
 end
 
 -- The board from the capped `rows`: a row bought out or dropped stays off, one bought from shows
@@ -999,25 +1037,31 @@ local function board(fold, rows)
 end
 
 -- Ask the client about items whose vendor price it has not loaded, once each: the answer
--- (GET_ITEM_INFO_RECEIVED) fills C_Item.GetItemInfo, and a later build reads it. `wait(itemID,
--- untilTime)` is told, for each item waited for, the last moment an answer could still be picked
--- up -- REQUEST_WAIT_SECONDS after the latest request (or after now, for an item past this build's
--- request budget, which the next build asks about). An item still unpriced after that has no
--- vendor price. A kept answer with no vendor price in it is an answer: such an item is not waited
--- for. An item key the client had not cached: asking was the request (GetItemKeyInfo), and its
--- answer (ITEM_KEY_ITEM_INFO_RECEIVED) is read by a build inside the same wait. Past it, the item
--- has no row until the next fold asks again. `unconfirmed`: items whose kept vendor price would
--- make a row, waited for until the client gives its own (GC.ForeverValue.ConfirmedVendorUnit).
-local function await(missing, noDeposit, unconfirmed, unsure, known, now, wait)
-  local item, asked = _G.C_Item, 0
+-- (GET_ITEM_INFO_RECEIVED) fills C_Item.GetItemInfo, and the patch it brings reads it. Each item
+-- waited for goes to `waitFor`: an item the client was asked about (a request, or the build's own
+-- question, `asked`) waits until REQUEST_WAIT_SECONDS after the latest request or now; one past
+-- both budgets goes to the backlog, which the board clock asks about later. An item still unpriced
+-- after its wait has no vendor price. A kept answer with no vendor price in it is an answer: such
+-- an item is not waited for. An item key the client had not cached: asking was the request
+-- (GetItemKeyInfo), and its answer (ITEM_KEY_ITEM_INFO_RECEIVED) is read inside the same wait. Past
+-- it, the item has no row until the next fold, or the auction house opening, asks again.
+-- `unconfirmed`: items whose kept vendor price would make a row, waited for until the client gives
+-- its own (GC.ForeverValue.ConfirmedVendorUnit).
+local function waitFor(itemID, untilAt, coming)
+  if coming then patchWait[itemID] = untilAt else backlog[itemID] = true end
+end
+
+local function await(missing, noDeposit, unconfirmed, unsure, known, asked, now)
+  local item, sent = _G.C_Item, 0
   local function request(itemID)
-    if requested[itemID] == nil and asked < C.REQUEST_PER_BUILD
+    if requested[itemID] == nil and sent < C.REQUEST_PER_BUILD
         and item and type(item.RequestLoadItemDataByID) == "function" then
       requested[itemID] = now
-      asked = asked + 1
+      sent = sent + 1
       pcall(item.RequestLoadItemDataByID, itemID)
     end
-    wait(itemID, (requested[itemID] or now) + C.REQUEST_WAIT_SECONDS)
+    waitFor(itemID, (requested[itemID] or now) + C.REQUEST_WAIT_SECONDS,
+      requested[itemID] ~= nil or asked(itemID))
   end
   for _, itemID in ipairs(missing) do
     if not known(itemID) then request(itemID) end
@@ -1026,39 +1070,46 @@ local function await(missing, noDeposit, unconfirmed, unsure, known, now, wait)
   for itemID in pairs(unconfirmed) do request(itemID) end
   for _, itemID in ipairs(unsure) do
     keyAsked[itemID] = keyAsked[itemID] or now
-    wait(itemID, keyAsked[itemID] + C.REQUEST_WAIT_SECONDS)
+    waitFor(itemID, keyAsked[itemID] + C.REQUEST_WAIT_SECONDS, true)
   end
 end
 
-local function rebuild(fold, now)
-  -- Each fold waits for its own unsure items. A stamp kept from an earlier fold (once a session,
-  -- 2026-11-06 and before) gave a new fold's items no wait at all when the first ask had run out
-  -- long ago, and their Under market rows never came for that fold.
-  if foldChanged(fold) then keyAsked = {} end
-  local settings = GC.db and GC.db.settings and GC.db.settings.sniper or {}
-  local ctx, noDeposit, known, unconfirmed = context(fold, settings)
-  -- Every floor the passes read is made an entry now: the whole view is read.
-  local v = viewOf(fold)
-  for itemID, o in pairs(v.items) do
-    if type(o) == "table" then entryOf(fold, itemID) end
-  end
-  ctx.overlay = v.items
-  local rows, missing, unsure, floorOnly, cands, under = GC.ForeverDeals.Build(fold, ctx)
-  -- This build read every entry of the view: nothing is left for a patch.
-  dirty, unitsDue, patchWait = {}, {}, {}
+local function currentFold()
+  if not (GC.ForeverScan and GC.ForeverScan.Enabled and GC.ForeverScan.Enabled()) then return nil end
+  return GC.ForeverScan.Fold and GC.ForeverScan.Fold() or nil
+end
+
+-- Everything foldChanged compares, as one key: a build under way is for the fold and the settings
+-- it began with.
+local function foldKey(fold)
+  return table.concat({ tostring(fold.at), tostring(fold.itemCount), tostring(fold.rev), tostring(groupsRev()),
+    tostring(qualityFloor()), minimumsKey(), select(2, kindsNow()) }, "|")
+end
+
+-- The build of the board under way, a slice a frame (rebuild); nil while none is.
+local job
+
+-- A build every item of which is built goes on the board in one step: the rows, the waits, the
+-- figures the readout reads, all at once, so nothing reads the board half old and half new. What
+-- a pass moved or an answer brought while it ran stays in `dirty`, for the next patch.
+local function finish(j)
+  job = nil
+  local fold, now = j.fold, j.now
+  local rows, missing, unsure, floorOnly, cands, under = buildRows(j.b)
+  patchWait, backlog, unsureItems = {}, {}, {}
   local kept, byItem = board(fold, rows)
-  local waitUntil, waiting = 0, {}
-  await(missing, noDeposit, unconfirmed, unsure, known, now, function(itemID, untilAt)
-    waiting[itemID] = true
-    waitUntil = math.max(waitUntil, untilAt)
-  end)
-  awaited, arrived = waiting, false
+  await(missing, j.noDeposit, j.unconfirmed, unsure, j.known, j.asked, now)
+  for _, itemID in ipairs(unsure) do
+    unsureItems[itemID] = true
+    -- The auction house opened while the build ran: what it asked before then went nowhere.
+    if j.reask then backlog[itemID] = true end
+  end
+  fedAt = j.reask and 0 or now + C.FEED_SECONDS
   cache.at, cache.itemCount, cache.rev, cache.from = fold.at, fold.itemCount, fold.rev, fold
   cache.groups, cache.quality, cache.minimums = groupsRev(), qualityFloor(), minimumsKey()
   cache.kinds = select(2, kindsNow())
-  cache.builtAt, cache.waitUntil, cache.rows, cache.byItem, cache.cands = now, waitUntil, kept, byItem, cands
+  cache.rows, cache.byItem, cache.cands = kept, byItem, cands
   cache.under = under
-  cache.unsure, cache.reask = #unsure, false
   local entries = fold.itemCount
   if type(entries) ~= "number" then
     entries = 0
@@ -1068,13 +1119,77 @@ local function rebuild(fold, now)
   settle(byItem)
 end
 
--- The board clock's answer to a browse pass: the rows of the items whose entry moved (`dirty`)
--- built again, every other row as it stands. The client is asked only about those items, within
--- the same budgets a whole build has; an answer that comes about one of them makes it dirty again
--- (GC.ForeverDeals.OnItemInfo), never the whole fold.
+local step
+
+-- Builds the board for `fold` again, every item of it. On the client (its clock,
+-- debugprofilestop, and C_Timer) a slice a frame, BUILD_BUDGET_MS each, from the next frame on,
+-- the board showing its last rows until the new ones replace them in one step (finish), which
+-- repaints it (GC.Sniper.OnForeverFold): in one go, 5,800 items were one 128-177 ms frame at every
+-- new scan and at the first opening of a session (owner's client, 2026-12-09, diag/ah-open-lag).
+-- Every slice runs on a timer of its own, never in the caller's execution: the deal tables the
+-- board writes are what a Buy click reads, and a render asking for the rows may run inside the
+-- auction house ticker (3c taint fix). Without the client's clock, all at once, as before. A build
+-- for the same fold and settings already under way is left to finish. True when the board changed
+-- now.
+local function rebuild(fold, now)
+  local key = foldKey(fold)
+  if job and job.fold == fold and job.key == key then return false end
+  -- Each fold waits for its own unsure items. A stamp kept from an earlier fold (once a session,
+  -- 2026-11-06 and before) gave a new fold's items no wait at all when the first ask had run out
+  -- long ago, and their Under market rows never came for that fold.
+  if foldChanged(fold) then keyAsked = {} end
+  local settings = GC.db and GC.db.settings and GC.db.settings.sniper or {}
+  local ctx, noDeposit, known, unconfirmed, asked = context(fold, settings)
+  -- One context for the whole build: its ask budget is the build's, however many slices it takes.
+  local v = viewOf(fold)
+  -- The build reads every entry of the view as it goes: what moves from here on is patched after.
+  dirty, unitsDue = {}, {}
+  local j = { fold = fold, key = key, now = now, noDeposit = noDeposit, known = known,
+    unconfirmed = unconfirmed, asked = asked,
+    b = newBuild(fold, ctx, v.items, function(itemID) return entryOf(fold, itemID) end) }
+  job = j
+  local timer = _G.C_Timer
+  if type(_G.debugprofilestop) == "function" and type(timer) == "table" and type(timer.After) == "function" then
+    timer.After(0, function() step(j) end)
+    return false
+  end
+  buildStep(j.b)
+  finish(j)
+  return true
+end
+
+-- One slice of the build `j`, while it is still the one under way, and once every item is built,
+-- in a frame of its own, the swap and the repaint. A fold or a setting that changed since it began
+-- starts the build again for what the board is now.
+step = function(j)
+  if job ~= j then return end
+  local fold = currentFold()
+  if fold ~= j.fold or foldKey(fold) ~= j.key then
+    job = nil
+    if fold then rebuild(fold, time()) end
+    return
+  end
+  if not j.built then
+    local clock = _G.debugprofilestop
+    local started, n = clock(), 0
+    j.built = buildStep(j.b, function()
+      n = n + 1
+      return n % C.BUILD_CLOCK_EVERY == 0 and clock() - started >= C.BUILD_BUDGET_MS
+    end)
+    _G.C_Timer.After(0, function() step(j) end)
+    return
+  end
+  finish(j)
+  if GC.Sniper and GC.Sniper.OnForeverFold then GC.Sniper.OnForeverFold(true) end
+end
+
+-- The board clock's answer to a browse pass, an answer the board waited for, or the backlog's
+-- turn: the rows of the items in `dirty` built again, every other row as it stands. The client is
+-- asked only about those items, within the same budgets a whole build has; an answer that comes
+-- about one of them makes it dirty again (GC.ForeverDeals.OnItemInfo), never the whole fold.
 local function patch(fold, now)
   local settings = GC.db and GC.db.settings and GC.db.settings.sniper or {}
-  local ctx, noDeposit, known, unconfirmed = context(fold, settings)
+  local ctx, noDeposit, known, unconfirmed, asked = context(fold, settings)
   local admits = boardAdmits(ctx.minimumProfit, ctx)
   local cands, under, missing, unsure = cache.cands, cache.under, {}, {}
   local items = dirty
@@ -1082,6 +1197,7 @@ local function patch(fold, now)
   for itemID in pairs(items) do
     cands.commodities[itemID], cands.items[itemID] = nil, nil
     under.commodities[itemID], under.items[itemID] = nil, nil
+    patchWait[itemID], backlog[itemID], unsureItems[itemID] = nil, nil, nil
     local e = decodeEntry(entryOf(fold, itemID), fold.at)
     if e then
       local row, noVendor, notSure, below = itemLead(itemID, e, ctx, admits)
@@ -1093,9 +1209,21 @@ local function patch(fold, now)
   end
   cache.rows, cache.byItem = board(fold, capped(cands))
   settle(cache.byItem)
-  await(missing, noDeposit, unconfirmed, unsure, known, now, function(itemID, untilAt)
-    patchWait[itemID] = untilAt
-  end)
+  await(missing, noDeposit, unconfirmed, unsure, known, asked, now)
+  for _, itemID in ipairs(unsure) do unsureItems[itemID] = true end
+end
+
+-- The backlog's next ASKS_PER_BUILD items, made dirty for a patch, once every FEED_SECONDS: a
+-- patch asks about as many as a build may.
+local function feed(now)
+  if next(backlog) == nil or now < fedAt then return end
+  fedAt = now + C.FEED_SECONDS
+  local n = 0
+  for itemID in pairs(backlog) do
+    if n >= C.ASKS_PER_BUILD then break end
+    dirty[itemID] = true
+    n = n + 1
+  end
 end
 
 -- The units now up of items whose floor did not move, on their rows as they stand.
@@ -1109,50 +1237,42 @@ local function applyUnits()
   unitsDue = {}
 end
 
-local function currentFold()
-  if not (GC.ForeverScan and GC.ForeverScan.Enabled and GC.ForeverScan.Enabled()) then return nil end
-  return GC.ForeverScan.Fold and GC.ForeverScan.Fold() or nil
-end
-
-function GC.ForeverDeals.Due(now)
+-- Whether the board is not built for its fold and settings yet: the board clock's next Refresh
+-- builds it whole, unless that build is already under way (rebuild).
+function GC.ForeverDeals.Due()
   local fold = currentFold()
   if not fold then return cache.at ~= nil end
-  if foldChanged(fold) or cache.reask then return true end
-  now = now or time()
-  return arrived and now < cache.waitUntil and now - cache.builtAt >= C.REBUILD_SECONDS
+  return foldChanged(fold) or not cache.cands
 end
 
 -- The client handed over an item (GET_ITEM_INFO_RECEIVED, ITEM_KEY_ITEM_INFO_RECEIVED; Core/Init.lua).
--- One the last build waited for makes the board due; its vendor price and quality are kept now,
--- while the client still holds them. The rebuild itself stays the board clock's (UI/SniperFrame.lua):
--- it writes the deal tables a Buy click reads.
+-- One the board waits for is built again at the board clock's next Refresh (a patch of it alone);
+-- its vendor price and quality are kept now, while the client still holds them. The patch itself
+-- stays the board clock's (UI/SniperFrame.lua): it writes the deal tables a Buy click reads.
 function GC.ForeverDeals.OnItemInfo(itemID)
-  local untilAt = patchWait[itemID]
-  if untilAt then
-    patchWait[itemID] = nil
-    if time() < untilAt then dirty[itemID] = true end
-  end
-  if not awaited[itemID] then
-    if untilAt and GC.ForeverValue and GC.ForeverValue.Quality then GC.ForeverValue.Quality(itemID) end
-    return
-  end
-  arrived = true
+  local untilAt, behind = patchWait[itemID], backlog[itemID]
+  if not (untilAt or behind) then return end
+  patchWait[itemID], backlog[itemID] = nil, nil
+  if behind or time() < untilAt then dirty[itemID] = true end
   if GC.ForeverValue and GC.ForeverValue.Quality then GC.ForeverValue.Quality(itemID) end
 end
 
--- The board's rows. Rebuilt here only for a fold it has not built yet -- the scan that landed it
--- repaints straight away (Core/ForeverScan.lua), so that rebuild runs in the scan's own execution.
--- The rebuilds that pick up vendor prices as they load are GC.ForeverDeals.Refresh's, on the
--- board's own clock (UI/SniperFrame.lua, OnAuctionHouseShow). Not in whatever render asks first:
--- the deal tables this makes are what a Buy click reads, and a render also runs inside the
--- auction house ticker, whose execution WoW: Forever's beta caught tainted (3c taint fix).
+-- The board's rows, as last built. A fold it has not built yet starts its build here -- the scan
+-- that landed it repaints straight away (Core/ForeverScan.lua) -- which on the client runs a slice
+-- a frame on timers of its own and repaints the board when it is done (rebuild); without the
+-- client's clock it builds at once, in the scan's own execution. The patches that pick up vendor
+-- prices as they load are GC.ForeverDeals.Refresh's, on the board's own clock (UI/SniperFrame.lua,
+-- OnAuctionHouseShow). Not in whatever render asks first: the deal tables this makes are what a
+-- Buy click reads, and a render also runs inside the auction house ticker, whose execution WoW:
+-- Forever's beta caught tainted (3c taint fix).
 function GC.ForeverDeals.Rows(now)
   now = now or time()
   local fold = currentFold()
   if not fold then
+    job = nil
     cache.at, cache.itemCount, cache.rev, cache.from = nil, nil, nil, nil
-    cache.rows, cache.byItem, cache.waitUntil = {}, {}, 0
-    cache.unsure, cache.reask, cache.under = 0, false, nil
+    cache.rows, cache.byItem, cache.under = {}, {}, nil
+    unsureItems, backlog, patchWait = {}, {}, {}
     found, looked, liveUnder = {}, false, {}
     return cache.rows
   end
@@ -1160,17 +1280,17 @@ function GC.ForeverDeals.Rows(now)
   return cache.rows
 end
 
--- Rebuilds when due (a new fold, or vendor prices still loading); else builds again the rows of
--- the items a browse pass moved (patch), or puts the units it saw on their rows. True when the
--- board changed, so the caller repaints.
+-- Rebuilds when due (a new fold or setting); else builds again the rows of the items a browse
+-- pass moved, an answer came for, or the backlog's turn brings (patch), or puts the units a pass
+-- saw on their rows. True when the board changed, so the caller repaints.
 function GC.ForeverDeals.Refresh(now)
   now = now or time()
   local fold = currentFold()
   if not fold then return false end
-  if GC.ForeverDeals.Due(now) or not cache.cands then
-    rebuild(fold, now)
-    return true
-  end
+  -- While a build is under way nothing is patched: its rows replace the board in one step, and
+  -- what moved meanwhile is patched after.
+  if GC.ForeverDeals.Due() then return rebuild(fold, now) end
+  feed(now)
   if next(dirty) ~= nil then
     patch(fold, now)
     return true
@@ -1193,7 +1313,11 @@ end
 -- is one version, not the item's floor: the item is listed, its floor stays as it is.
 -- Only tables are written here; the rows are built on the board clock (Refresh). Answers how
 -- many items' entries moved.
-function GC.ForeverDeals.OnBrowsePass(book, whole)
+-- `own`: the full scan's own pass (Core/ForeverScan.lua's toBoard), whose fold lands a few frames
+-- later and is built whole. The view still takes what it read, but no row is built again on the
+-- fold it replaces: a patch of every item the pass moved, thrown away 0.3 s later, was 59 ms at the
+-- end of a scan (owner's client, 2026-12-09, diag/ah-open-lag).
+function GC.ForeverDeals.OnBrowsePass(book, whole, own)
   local fold = currentFold()
   if not (fold and type(book) == "table") then return 0 end
   -- A pass given up is no lap: what its rows bring counts with the last whole one.
@@ -1208,7 +1332,9 @@ function GC.ForeverDeals.OnBrowsePass(book, whole)
   local function set(itemID, entry, fromFloor, toFloor)
     v.items[itemID] = entry
     moved = moved + 1
-    if shown(itemID) or (toFloor and (not fromFloor or toFloor < fromFloor)) then dirty[itemID] = true end
+    if own then return end
+    -- While a build is under way `shown` reads the board it replaces: every moved item is patched.
+    if job or shown(itemID) or (toFloor and (not fromFloor or toFloor < fromFloor)) then dirty[itemID] = true end
   end
   for itemID, row in pairs(book) do
     local prev = passRows[itemID]
@@ -1234,8 +1360,8 @@ function GC.ForeverDeals.OnBrowsePass(book, whole)
         if was ~= floor then set(itemID, { floor = floor, qty = row.qty }, was, floor) end
       end
       -- A variant's units, or gear's, are one version's too.
-      if not row.variants and type(row.qty) == "number" and (not prev or prev.qty ~= row.qty) and shown(itemID)
-          and not isGear(fold.items[itemID]) then
+      if not own and not row.variants and type(row.qty) == "number" and (not prev or prev.qty ~= row.qty)
+          and (job or shown(itemID)) and not isGear(fold.items[itemID]) then
         unitsDue[itemID] = row.qty
       end
     end
@@ -1265,13 +1391,17 @@ end
 -- made there -- the window opened from the minimap, or the fold a scan committed as the auction
 -- house closed -- waited 30 s on a question nobody was asked. At the next visit, with the same
 -- fold, nothing was due, and the board had no Under market row the whole visit (review,
--- 2026-11-06). The items that build left unsure get a wait of their own now, asked at the board
--- clock's next Refresh (UI/SniperFrame.lua), never here: that rebuild writes the deal tables a
--- Buy click reads.
+-- 2026-11-06). The items the board left unsure get a wait of their own now, asked at the board
+-- clock's next Refresh (UI/SniperFrame.lua), never here: that patch writes the deal tables a Buy
+-- click reads. Those items alone, through the backlog: the whole board built again at every
+-- opening with one item unsure was a 140-177 ms frame (owner's client, 2026-12-09).
 function GC.ForeverDeals.OnAuctionHouseShow()
-  if cache.unsure == 0 or not currentFold() then return end
+  -- A build under way asks again, once it is done, about what it leaves unsure (finish).
+  if job then job.reask = true end
+  if next(unsureItems) == nil or not currentFold() then return end
   keyAsked = {}
-  cache.reask = true
+  for itemID in pairs(unsureItems) do backlog[itemID] = true end
+  fedAt = 0
 end
 
 -- The rows as last built, never building: for what the auction house ticker paints (the ITEMS

@@ -658,6 +658,7 @@ function Walk.Advance()
     S.refresh.sending = true
     Quotes.driver.send(itemID)
     S.refresh.sending = nil
+    S.refresh.sent = (S.refresh.sent or 0) + 1
     scheduleQuoteTimeout(S.refresh.pending)
   else
     -- Armed once per item, not once per poke: OnThrottleReady drives this function again while
@@ -703,7 +704,8 @@ function Walk.Begin()
   Walk.Advance()
 end
 
-function GC.Sell.OnThrottleReady()
+-- The tab's turn on the one throttled slot: GC.Sell.OnThrottleReady (Services/Sell/Session.lua).
+function Walk.Turn()
   -- A bulk fill that a press asked for goes before anything else this tab sends. It was tried
   -- only at the press itself and from a once-a-second ticker, and lost both ways: at the press
   -- the throttle was still shut by the walk's own search in flight, and after it the walk took
@@ -797,7 +799,8 @@ local function quoteResolved(kind, itemID, unit, levels)
       listings = summary.listings, totalQty = summary.totalQty,
       levels = levels }, time())
   end
-  Compose.Positions()
+  -- This answer's positions priced again, not every position composed again (Compose.Reprice).
+  Compose.Reprice(itemID)
   View.render()
   Walk.Advance()
 end
