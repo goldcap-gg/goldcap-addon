@@ -2285,8 +2285,8 @@ end
 
 -- WoW: Forever: a fold landed (Core/ForeverScan.lua), or the vendor prices a row was waiting on
 -- have loaded (GC.ForeverDeals.Refresh, on the board clock in OnAuctionHouseShow, `fromClock`):
--- the board reads GC.ForeverDeals.Rows, so it repaints. The clock rebuilds every 5 s for half a
--- minute after a fold, just as the player starts acting on its rows, so it moves the readout's
+-- the board reads GC.ForeverDeals.Rows, so it repaints. The clock builds rows again as answers come
+-- after a fold, just as the player starts acting on its rows, so it moves the readout's
 -- figures only while the line still shows the readout: never over "checking live price...", a
 -- quote or a buy's note (review 2026-11-06; the file's rule above refreshPassStatus).
 function GC.Sniper.OnForeverFold(fromClock)

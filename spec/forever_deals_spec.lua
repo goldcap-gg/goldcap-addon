@@ -697,10 +697,13 @@ describe("ForeverDeals", function()
   end)
 
   describe("Rows, CeilingFor, Drop, Due", function()
-    local saved, requests, clock
+    local saved, requests, clock, realTime
 
     before_each(function()
       requests, clock = {}, 1000
+      -- The client's clock: OnItemInfo reads it for whether a wait has run out.
+      realTime = _G.time
+      _G.time = function() return clock end
       saved = { at = 5000, items = { [2589] = "8,355,5,;0x5 1x10 3x40 1x100 2x200" } }
       GC.ForeverScan = { Enabled = function() return true end, Fold = function() return saved end }
       GC.db = { settings = { sniper = { minimumProfitCopper = 50000, watchPins = {} } }, commodityByItem = { [2589] = true } }
@@ -708,7 +711,7 @@ describe("ForeverDeals", function()
       _G.C_Item = { RequestLoadItemDataByID = function(id) requests[#requests + 1] = id end }
     end)
 
-    after_each(function() _G.C_Item = nil end)
+    after_each(function() _G.C_Item, _G.time = nil, realTime end)
 
     it("answers nothing on retail", function()
       GC.ForeverScan.Enabled = function() return false end
@@ -725,10 +728,9 @@ describe("ForeverDeals", function()
       D.Rows(clock + 1)
       assert.equal(1, #requests)           -- cached: no second request, no rebuild
       vendor[2589] = 13
-      assert.is_false(D.Due(clock + 5))    -- loaded, but nothing said so yet
+      assert.is_false(D.Refresh(clock + 5)) -- loaded, but nothing said so yet
       D.OnItemInfo(2589)                   -- GET_ITEM_INFO_RECEIVED
-      assert.is_true(D.Due(clock + 5))
-      -- A render does not rebuild for a vendor price (it may run in the auction house ticker);
+      -- A render does not build for a vendor price (it may run in the auction house ticker);
       -- the board's own clock does, through Refresh.
       assert.equal(0, #D.Rows(clock + 5))
       assert.is_true(D.Refresh(clock + 5))
@@ -739,17 +741,34 @@ describe("ForeverDeals", function()
 
     -- Owner's client, 2026-11-13 (diag/deals-stutter-probe): the clock rebuilt the whole scan every
     -- 5 s while anything was outstanding, 90-130 ms a build, for a minute after every scan.
-    it("rebuilds for an item it waits on only once the client hands it over, and stops waiting", function()
+    it("builds an item it waits on again only once the client hands it over, and stops waiting", function()
       D.Rows(clock)
-      assert.is_false(D.Due(clock + 5))    -- nothing arrived: nothing to rebuild for
-      assert.is_false(D.Refresh(clock + 5))
+      assert.is_false(D.Refresh(clock + 5)) -- nothing arrived: nothing to build
       D.OnItemInfo(2589)                   -- arrived, still with no vendor price
-      assert.is_false(D.Due(clock + 4))    -- not twice inside 5 s
-      assert.is_true(D.Refresh(clock + 5))
-      assert.is_false(D.Due(clock + 10))   -- the arrival was spent on that build
+      assert.is_true(D.Refresh(clock + 1))
+      assert.is_false(D.Refresh(clock + 2)) -- the arrival was spent on that patch
+      D.OnItemInfo(2589)                   -- the patch waits for it again, inside the same wait
+      assert.is_true(D.Refresh(clock + 2))
+      clock = clock + 40
+      D.OnItemInfo(2589)                   -- asked 40 s ago: treated as no vendor price
+      assert.is_false(D.Refresh(clock))
+    end)
+
+    -- Owner's client, 2026-12-09 (diag/ah-open-lag): an arrival rebuilt the whole board, 115-155 ms.
+    it("builds again only the item an answer came for: every other row stays the one shown", function()
+      vendor[2590] = 13
+      saved = { at = 5000, items = { [2589] = saved.items[2589], [2590] = saved.items[2589] } }
+      GC.db.commodityByItem[2590] = true
+      local shown = D.Rows(clock)
+      assert.equal(1, #shown)
+      local other = shown[1]
+      vendor[2589] = 13
       D.OnItemInfo(2589)
-      assert.is_true(D.Due(clock + 10))
-      assert.is_false(D.Due(clock + 40))   -- asked 40 s ago: treated as no vendor price
+      assert.is_true(D.Refresh(clock + 1))
+      local byItem = {}
+      for _, r in ipairs(D.Rows(clock + 1)) do byItem[r.itemID] = r end
+      assert.equal(8, byItem[2589].unitPrice)
+      assert.equal(other, byItem[2590])
     end)
 
     it("is not made due by an item its last build did not wait for", function()
@@ -757,7 +776,7 @@ describe("ForeverDeals", function()
       assert.equal(1, #D.Rows(clock))
       D.OnItemInfo(2589)                   -- priced already: not waited for
       D.OnItemInfo(4242)                   -- not on the board at all
-      assert.is_false(D.Due(clock + 5))
+      assert.is_false(D.Refresh(clock + 5))
     end)
 
     it("rebuilds when a new fold lands", function()
@@ -1013,9 +1032,10 @@ describe("ForeverDeals", function()
       withClient({}, {})
       saved = { at = 5000, items = { [2592] = "30,100,5,;0x3 10x3 60x24 10x30 10x40|70,80,5" } }
       D.Rows(clock)
-      assert.is_false(D.Refresh(clock + 5))         -- no answer: nothing to rebuild for
+      assert.is_false(D.Refresh(clock + 5))         -- no answer: nothing to build
+      clock = clock + 40
       D.OnItemInfo(2592)                            -- one past the wait changes nothing
-      assert.is_false(D.Due(clock + 40))
+      assert.is_false(D.Refresh(clock))
       _G.C_AuctionHouse = nil
     end)
 
@@ -1039,13 +1059,14 @@ describe("ForeverDeals", function()
       assert.equal(0, #D.Rows(clock))              -- the window opened from the minimap
       assert.is_false(D.Due(clock + 40))           -- its wait ran out; nobody was asked
       client.open = true                           -- 20 minutes later, the auction house
+      clock = clock + 1200
       D.OnAuctionHouseShow()
-      assert.is_true(D.Due(clock + 1200))
-      assert.is_true(D.Refresh(clock + 1200))      -- the board clock asks, now for real
+      assert.is_false(D.Due())                     -- that item alone, not the whole board
+      assert.is_true(D.Refresh(clock))             -- the board clock asks, now for real
       assert.is_nil(D.CeilingFor(2592))
       client.answer()                              -- ITEM_KEY_ITEM_INFO_RECEIVED
       D.OnItemInfo(2592)
-      assert.is_true(D.Refresh(clock + 1205))      -- inside the new wait
+      assert.is_true(D.Refresh(clock + 5))         -- inside the new wait
       assert.equal("market", D.CeilingFor(2592).kind)
       _G.C_AuctionHouse = nil
     end)
@@ -1060,7 +1081,6 @@ describe("ForeverDeals", function()
       assert.equal(0, #D.Rows(clock + 1200))       -- asked; the answer is not in yet
       client.answer()
       D.OnItemInfo(2592)
-      assert.is_true(D.Due(clock + 1205))
       assert.is_true(D.Refresh(clock + 1205))
       assert.equal("market", D.CeilingFor(2592).kind)
       _G.C_AuctionHouse = nil
@@ -1222,7 +1242,7 @@ end)
 -- ~3,800 items, with two or three 130-200 ms frames after each build. A kept answer is read
 -- without asking, and the rest are asked about a bounded number at a time.
 describe("ForeverDeals, what a build asks the client", function()
-  local GC, D, saved, infoAsked, requests, loaded
+  local GC, D, saved, infoAsked, requests, loaded, realTime
 
   local function bigFold(n)
     local items = {}
@@ -1253,9 +1273,11 @@ describe("ForeverDeals, what a build asks the client", function()
       end,
       RequestLoadItemDataByID = function(id) requests[#requests + 1] = id end,
     }
+    realTime = _G.time
+    _G.time = function() return 1000 end
   end)
 
-  after_each(function() _G.C_Item = nil end)
+  after_each(function() _G.C_Item, _G.time = nil, realTime end)
 
   it("asks about at most ASKS_PER_BUILD items with no kept answer, and requests at most REQUEST_PER_BUILD", function()
     D.Rows(1000)
@@ -1271,7 +1293,24 @@ describe("ForeverDeals, what a build asks the client", function()
     D.Rows(1000)
     assert.equal(0, distinct(infoAsked))
     assert.equal(0, #requests)
-    assert.is_false(D.Due(1005))
+    assert.is_false(D.Refresh(1005))
+  end)
+
+  -- An arrival used to rebuild the whole board, and that rebuild asked about the next items; with
+  -- an arrival building only its own item, the items past the budgets are asked about on a clock
+  -- of their own, no faster than the client saw them before.
+  it("asks about the items past its budgets later, ASKS_PER_BUILD at a time, once every FEED_SECONDS", function()
+    D.Rows(1000)
+    local first = infoAsked
+    assert.equal(D.C.ASKS_PER_BUILD, distinct(first))
+    infoAsked, requests = {}, {}
+    assert.is_false(D.Refresh(1000 + D.C.FEED_SECONDS - 1))
+    assert.equal(0, distinct(infoAsked))
+    assert.is_true(D.Refresh(1000 + D.C.FEED_SECONDS))
+    assert.equal(D.C.ASKS_PER_BUILD, distinct(infoAsked))
+    for id in pairs(infoAsked) do assert.is_nil(first[id]) end -- none the build asked about
+    assert.equal(D.C.REQUEST_PER_BUILD, #requests)
+    assert.is_false(D.Refresh(1000 + D.C.FEED_SECONDS + 1))
   end)
 
   it("takes a kept answer with no vendor price for an answer: nothing requested, nothing waited for", function()
@@ -1280,7 +1319,7 @@ describe("ForeverDeals, what a build asks the client", function()
     D.Rows(1000)
     assert.equal(0, #requests)
     D.OnItemInfo(1)
-    assert.is_false(D.Due(1005))
+    assert.is_false(D.Refresh(1005))
   end)
 
   it("keeps an arrival's answer and makes the board due for it", function()
@@ -1290,7 +1329,6 @@ describe("ForeverDeals, what a build asks the client", function()
     loaded[1] = true
     D.OnItemInfo(1)                       -- GET_ITEM_INFO_RECEIVED
     assert.equal(3 * 8 + 1, GC.db.foreverItemInfo[1])
-    assert.is_true(D.Due(1005))
     assert.is_true(D.Refresh(1005))
     infoAsked = {}
     D.Rows(1006)
@@ -1307,7 +1345,7 @@ describe("ForeverDeals, a vendor price kept from before the session", function()
   local SPARK = 273128
   -- 30 at 60s under 20 at 1g; two prices, so no "Under market" row competes.
   local BOOK = "6000,50,5,;0x30 4000x20|0,4000,2"
-  local GC, D, saved, held, answer, infoCalls, requests
+  local GC, D, saved, held, answer, infoCalls, requests, realTime
 
   before_each(function()
     GC = helper.loadModule("Core/Util.lua")
@@ -1331,9 +1369,11 @@ describe("ForeverDeals, a vendor price kept from before the session", function()
       end,
       RequestLoadItemDataByID = function(id) requests[#requests + 1] = id end,
     }
+    realTime = _G.time
+    _G.time = function() return 1000 end
   end)
 
-  after_each(function() _G.C_Item = nil end)
+  after_each(function() _G.C_Item, _G.time = nil, realTime end)
 
   -- { what, the client holds it, what it answers, a "Below vendor" row }
   local cases = {
@@ -1363,7 +1403,6 @@ describe("ForeverDeals, a vendor price kept from before the session", function()
       held, answer = true, c[1]
       D.OnItemInfo(SPARK)                         -- GET_ITEM_INFO_RECEIVED
       assert.equal(c[1] * 8 + 2, GC.db.foreverItemInfo[SPARK])
-      assert.is_true(D.Due(1005))
       assert.is_true(D.Refresh(1005))
       assert.equal(c[2], D.CeilingFor(SPARK) ~= nil)
     end)
