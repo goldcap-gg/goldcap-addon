@@ -944,6 +944,42 @@ local function onlyIdleVendorLots(position)
   return true
 end
 
+-- A position as Build grouped it, before decoratePosition wrote on it: its own fields, its facts
+-- and each of its lots copied, as decoratePosition writes on those (a lot's cancel and raise
+-- verdicts, its allocation); what it only reads -- batches, sources, evidence -- is shared.
+-- decoratePosition leaves behind what a branch it did not take would have cleared (facts.raise, a
+-- lot's raisePct), so a position is decorated again only from one of these (GC.SellPositions.Reprice).
+local function undecorated(position)
+  local copy, facts, lots = {}, {}, {}
+  for key, value in pairs(position) do copy[key] = value end
+  for key, value in pairs(position.facts) do facts[key] = value end
+  for i, lot in ipairs(position.ownedLots) do
+    local copied = {}
+    for key, value in pairs(lot) do copied[key] = value end
+    lots[i] = copied
+  end
+  copy.facts, copy.ownedLots = facts, lots
+  return copy
+end
+
+local function decorateWith(position, args)
+  decoratePosition(position, args.quotes or {}, args.statsByItemID or {}, args.now,
+    args.quoteMaxAge, args.chosenUnits, args.scanProjects, args.rules, args.defaultPrice, args.cancelForfeit,
+    args.oneLevelPerItem == true, type(args.salesFor) == "function" and args.salesFor or nil,
+    type(args.relistDeposit) == "function" and args.relistDeposit or nil,
+    type(args.gearFlipFor) == "function" and args.gearFlipFor or nil)
+end
+
+-- What Build answers as its second value, for GC.SellPositions.Reprice, by position key: each
+-- decorated position as it was before decorating (`undecorated`), the quote it was decorated with
+-- (`quoted`, the table itself: GC.QuoteCache.Set writes a new one on every answer) and the price the
+-- seller had typed for it (`chosen`, which a typed price changes without a compose).
+local function newBasis() return { undecorated = {}, quoted = {}, chosen = {} } end
+
+local function chosenFor(args, key)
+  return type(args.chosenUnits) == "table" and key ~= nil and args.chosenUnits[key] or nil
+end
+
 function GC.SellPositions.Build(args)
   args = args or {}
   local context = args.context
@@ -1242,23 +1278,68 @@ function GC.SellPositions.Build(args)
       position.siteLots[#position.siteLots + 1] = batch
     end
   end
-  local result = {}
-  for _, position in pairs(positions) do
+  local result, basis, quotes = {}, newBasis(), args.quotes or {}
+  for key, position in pairs(positions) do
     -- A merchant purchase is cost basis for a craft, not stock to sell: with none of it in the
     -- bags or on the auction house, a position made only of vendor lots has nothing to act on
     -- here, and (an old save may hold many) would otherwise sit among the rows a player acts on.
     if not onlyIdleVendorLots(position) then
-      decoratePosition(position, args.quotes or {}, args.statsByItemID or {}, args.now,
-        args.quoteMaxAge, args.chosenUnits, args.scanProjects, args.rules, args.defaultPrice, args.cancelForfeit,
-        args.oneLevelPerItem == true, type(args.salesFor) == "function" and args.salesFor or nil,
-        type(args.relistDeposit) == "function" and args.relistDeposit or nil,
-        type(args.gearFlipFor) == "function" and args.gearFlipFor or nil)
+      basis.undecorated[key] = undecorated(position)
+      basis.quoted[key] = quotes[position.quoteKey or position.itemID]
+      basis.chosen[key] = chosenFor(args, key)
+      decorateWith(position, args)
       result[#result + 1] = position
     end
   end
   for _, unresolvedPosition in ipairs(unresolvedRows) do result[#result + 1] = unresolvedPosition end
   table.sort(result, stablePositionOrder)
-  return result
+  return result, basis
+end
+
+--- The positions Build made, priced again for quotes that moved, without grouping anything again.
+-- `positions` and `basis` are what Build answered; `args` is what it was handed, now carrying the
+-- time and the quotes to price at. A position is decorated again, from its undecorated copy, when
+-- its quote is not the one it was decorated with, when that quote turned fresh or stale since, when
+-- the seller typed another price for it, or when its item is in `touched` (item IDs whose market
+-- figures moved); every other one only takes its quote's new age, which the walk, the expiry timer
+-- and the rows read. The result equals
+-- Build(args) but for what moves over hours, decoratePosition's other uses of `now`: a sale tape
+-- going stale and a gear flip's hold, which the next whole compose picks up (the quote expiry
+-- runs one within two minutes while any price is fresh). Answers the new list, in Build's order,
+-- and the positions decorated again.
+--
+-- What it is for: the Sell tab's pricing walk answers one item about every second, and composing
+-- every position again for each answer -- the bags, the purchase records, the ledger -- froze the
+-- game 45-80 ms a time on the owner's save (AH opening probe, 2026-12-09).
+function GC.SellPositions.Reprice(positions, basis, args, touched)
+  local quotes, now, maxAge = args.quotes or {}, args.now, args.quoteMaxAge
+  local list, again = {}, {}
+  for i, position in ipairs(positions) do
+    local key = position.positionKey
+    local raw = not position.unresolved and key ~= nil and basis.undecorated[key] or nil
+    list[i] = position
+    if raw then
+      local quoteID = position.quoteKey or position.itemID
+      local quote = quotes[quoteID]
+      local redo = quote ~= basis.quoted[key] or chosenFor(args, key) ~= basis.chosen[key]
+        or (touched ~= nil and touched[position.itemID] == true)
+      if not redo then
+        local fresh, display, age = quoteInfo(quotes, quoteID, now, maxAge)
+        if fresh ~= position.freshMarketUnit or display ~= position.displayMarketUnit then
+          redo = true
+        else
+          position.quoteAge = age
+        end
+      end
+      if redo then
+        local copy = undecorated(raw)
+        decorateWith(copy, args)
+        basis.quoted[key], basis.chosen[key] = quote, chosenFor(args, key)
+        list[i], again[#again + 1] = copy, copy
+      end
+    end
+  end
+  return list, again
 end
 
 --- What listing at `unit` would mean for this position: under the underprice floor, under what

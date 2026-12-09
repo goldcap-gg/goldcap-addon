@@ -75,6 +75,12 @@ GC.SellState = {
   -- never kept as its own list with an index. A confirmed cancel makes the lot vanish from
   -- GetOwnedAuctions, so the entry drops out of the very next build on its own.
   cancelEntries = {}, cancelSkipped = {},
+  -- What the last compose built the positions from, for a price answer to price them again
+  -- without composing (Services/Sell/Compose.lua's Reprice): GC.SellPositions.Build's input and its
+  -- second answer, the items whose market figures it read, the positions it made and a key of what
+  -- else it read. `bagsMoved`: the bags changed since (GC.Sell.OnBagsChanged).
+  composeArgs = nil, composeBasis = nil, composeLooked = nil, composedPositions = nil, composeInputs = nil,
+  bagsMoved = false,
   bagStock = {},
   -- itemIDs whose OWNED lots could not be told commodity-from-item yet (Owned.Classify).
   -- Read by GC.Sell.OnItemKeyInfo, which re-keys those lots the moment the client learns the

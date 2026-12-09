@@ -47,12 +47,71 @@ function Compose.LiveLots(lots, now)
   return ended and kept or lots
 end
 
+-- WoW: Forever's sale pace (Core/ForeverPace.lua, which only GoldCap_Camelot.toc loads): how many
+-- of each item one post lists, and which posts go up for 24 h, before the queue reads them. This
+-- visit's posts certain to be ours count as listed until the owned list holds them, and then drop
+-- out of S.pacePosted: a lot that sells or is cancelled off that list later is no longer up, and
+-- must not count again. Each item's run of lots that came back unsold since its last sale, on this
+-- character, is Core/ForeverDeposits.lua's (also Camelot only); without it every item reads none.
+-- nil without the module (retail).
+local function paceContext(scope, now)
+  if not GC.ForeverPace then return nil end
+  return { hoursOf = GC.GroupRules and GC.GroupRules.HoursOf, settingIndex = GC.Flips.PostDurationIndex(),
+    slowOn = GC.Sell.SlowSellersOn(), recent = S.pacePosted,
+    streakFor = function(itemID)
+      if GC.ForeverDeposits then return GC.ForeverDeposits.Streak(itemID, scope, now) end
+      return 0, 0, nil
+    end }
+end
+
+-- What a position takes after GC.SellPositions decorated it: its sale pace (above), and its name --
+-- "" is no name (S.knownNames says why): the name this position was last shown under, else the
+-- client's for the item, else "Item N" until it loads.
+local function finishPosition(position, paceCtx)
+  if paceCtx then
+    GC.ForeverPace.Decorate(position, paceCtx)
+    local key = position.positionKey
+    if type(key) == "string" and S.pacePosted[key] then S.pacePosted[key] = position.paceRecent end
+  end
+  if position.itemID then
+    local key, name = position.positionKey or position.itemID, position.itemName
+    if type(name) == "string" and name ~= "" then S.knownNames[key] = name
+    else position.itemName = S.knownNames[key] or itemName(position.itemID) end
+  end
+end
+
+-- The count on the tab and the two queues, from the positions as they now stand. The count is
+-- stamped here rather than by a second pass from SellableCount() -- see that function for why a
+-- fresh compose per label-read was wasteful (a six-bag scan plus every Acquisitions/Ledger walk, on
+-- a tab that may not even be the one currently shown). The deck switch is each caller's to repaint.
+local function settle()
+  local sellable = 0
+  for _, position in ipairs(S.positions) do
+    if (position.bagQty or 0) > 0 then sellable = sellable + 1 end
+  end
+  sellableCount = sellable
+  Compose.Queue()
+  Compose.CancelQueue()
+end
+
+-- What a compose read besides the quotes, as far as a price answer can tell it moved without one:
+-- the player's lots and the bag stock (each a new table when read again) and the purchase records
+-- (appended to). A bag change between composes is GC.Sell.OnBagsChanged's S.bagsMoved.
+local function inputsKey()
+  local db = GC.db
+  local bought = type(db) == "table" and type(db.acquisitions) == "table" and #db.acquisitions or 0
+  local pending = type(db) == "table" and type(db.acquisitionPending) == "table" and #db.acquisitionPending or 0
+  return tostring(S.ownedLots) .. "|" .. tostring(S.bagStock) .. "|" .. bought .. "|" .. pending
+end
+
 function Compose.Positions(skipPaint)
   if not S.quotesSeeded then Quotes.Seed() end
   local scope = context()
   -- The player's lots still up: one past its end is gone, and its piece may already be back in the
   -- bags the walk below counts. Every reader of the list after this sees it without the lot.
   S.ownedLots = Compose.LiveLots(S.ownedLots, time())
+  -- Read now: a bag change from here on is the next compose's (Compose.Reprice).
+  S.bagsMoved = false
   Bags.Scan()
 
   -- A craft happens away from the auction house, where the client will not say whether the
@@ -99,13 +158,17 @@ function Compose.Positions(skipPaint)
     for _, waiting in ipairs(GC.Sell._waitingStock or {}) do seen[#seen + 1] = { itemID = waiting.itemID } end
     GC.Acquisitions.RepairSuffixKeys(seen, scope)
   end
-  local stats = {}
+  -- `looked`: the items whose market figures were read, which a price answer reads again for its
+  -- own item (Compose.Reprice).
+  local stats, looked = {}, {}
   for _, lot in ipairs(S.ownedLots) do
     stats[lot.itemID] = GC.Data and GC.Data.GetItemValue and GC.Data.GetItemValue(lot.itemID) or nil
+    looked[lot.itemID] = true
   end
   for _, stock in ipairs(S.bagStock) do
     stats[stock.itemID] = stats[stock.itemID]
       or (GC.Data and GC.Data.GetItemValue and GC.Data.GetItemValue(stock.itemID) or nil)
+    looked[stock.itemID] = true
   end
   -- The costing view: the character's own batches, then what it bought on another computer that
   -- goldcap.gg still holds open (Core/SiteLots.lua), which Build only costs with.
@@ -113,6 +176,7 @@ function Compose.Positions(skipPaint)
     or GC.Acquisitions and GC.Acquisitions.GetActive and GC.Acquisitions.GetActive(scope) or {}
   for _, batch in ipairs(batches) do
     stats[batch.itemID] = stats[batch.itemID] or (GC.Data and GC.Data.GetItemValue and GC.Data.GetItemValue(batch.itemID) or nil)
+    looked[batch.itemID] = true
   end
   local pending = GC.Acquisitions and GC.Acquisitions.GetPending and GC.Acquisitions.GetPending(scope) or {}
   local activities = GC.Acquisitions and GC.Acquisitions.GetActivities and GC.Acquisitions.GetActivities(scope) or {}
@@ -138,7 +202,7 @@ function Compose.Positions(skipPaint)
   if GC.SellRounds then
     GC.SellRounds.Ingest(GC.MailReturns and GC.MailReturns.Entries() or (GC.db and GC.db.mailReturns), time())
   end
-  S.positions = GC.SellPositions.Build({ acquisitions = batches, identityEvidence = identityEvidence,
+  local args = { acquisitions = batches, identityEvidence = identityEvidence,
     pendingAcquisitions = pending,
     activities = activities, sellerEvidence = sellerEvidence, ownedLots = S.ownedLots,
     bagStock = S.bagStock, quotes = S.quotes, statsByItemID = stats, context = scope, now = time(),
@@ -181,46 +245,13 @@ function Compose.Positions(skipPaint)
     -- both; without SellRounds every position reads zero rounds.
     rules = GC.GroupRules and { ruleFor = GC.GroupRules.RuleFor,
       roundsFor = GC.SellRounds and GC.SellRounds.Rounds or function() return 0 end } or nil,
-    quoteMaxAge = SELL_QUOTE_ACTION_AGE })
-  -- WoW: Forever's sale pace (Core/ForeverPace.lua, which only GoldCap_Camelot.toc loads): how many
-  -- of each item one post lists, and which posts go up for 24 h, before the queue below reads them.
-  -- This visit's posts certain to be ours count as listed until the owned list holds them, and
-  -- then drop out of S.pacePosted: a lot that sells or is cancelled off that list later is no
-  -- longer up, and must not count again. Each item's run of lots that came back unsold since its
-  -- last sale, on this character, is Core/ForeverDeposits.lua's (also Camelot only); without it
-  -- every item reads none.
-  if GC.ForeverPace then
-    local now = time()
-    local ctx = { hoursOf = GC.GroupRules and GC.GroupRules.HoursOf, settingIndex = GC.Flips.PostDurationIndex(),
-      slowOn = GC.Sell.SlowSellersOn(), recent = S.pacePosted,
-      streakFor = function(itemID)
-        if GC.ForeverDeposits then return GC.ForeverDeposits.Streak(itemID, scope, now) end
-        return 0, 0, nil
-      end }
-    for _, position in ipairs(S.positions) do
-      GC.ForeverPace.Decorate(position, ctx)
-      local key = position.positionKey
-      if type(key) == "string" and S.pacePosted[key] then S.pacePosted[key] = position.paceRecent end
-    end
-  end
-  -- Stamped in the same walk this function already does over every position, rather than a
-  -- second pass triggered from SellableCount() -- see that function for why a fresh compose
-  -- per label-read was wasteful (a six-bag scan plus every Acquisitions/Ledger walk, on a tab
-  -- that may not even be the one currently shown).
-  local sellable = 0
-  for _, position in ipairs(S.positions) do
-    -- "" is no name (S.knownNames says why): the name this position was last shown under, else
-    -- the client's for the item, else "Item N" until it loads.
-    if position.itemID then
-      local key, name = position.positionKey or position.itemID, position.itemName
-      if type(name) == "string" and name ~= "" then S.knownNames[key] = name
-      else position.itemName = S.knownNames[key] or itemName(position.itemID) end
-    end
-    if (position.bagQty or 0) > 0 then sellable = sellable + 1 end
-  end
-  sellableCount = sellable
-  Compose.Queue()
-  Compose.CancelQueue()
+    quoteMaxAge = SELL_QUOTE_ACTION_AGE }
+  S.positions, S.composeBasis = GC.SellPositions.Build(args)
+  local paceCtx = paceContext(scope, time())
+  for _, position in ipairs(S.positions) do finishPosition(position, paceCtx) end
+  -- What a price answer prices again from (Compose.Reprice), and what it checks has not moved.
+  S.composeArgs, S.composeLooked, S.composedPositions, S.composeInputs = args, looked, S.positions, inputsKey()
+  settle()
   -- The deck switch's two counts are read straight off `positions`, so they have to be
   -- repainted whenever `positions` moves. `container.paintDeckSwitch` (now behind View.paintDeck)
   -- was exported for exactly this and then never called by anybody: the switch was painted once
@@ -228,6 +259,38 @@ function Compose.Positions(skipPaint)
   -- own two buttons. So it sat at "TO POST 0 · MY LOTS 0" above a full list -- and that zero is
   -- what made a fixed bag-stock bug look like it was still broken, twice, to two different readers.
   if not skipPaint then View.paintDeck() end
+end
+
+-- A price answer (Services/Sell/Walk.lua's quoteResolved): the positions priced again for it
+-- (GC.SellPositions.Reprice), not composed again. Composing every position for each answer -- the
+-- bags, the purchase records, the ledger, every position's prices -- froze the game 45-80 ms an
+-- answer on the owner's save, about once a second for the whole walk (AH opening probe,
+-- 2026-12-09). `quoteID` is the answer's: an item ID, or a variant's key. The whole compose still
+-- runs when there is none to start from, or when what it reads besides the quotes moved since
+-- (inputsKey, S.bagsMoved) -- a bag change reached the list with the next answer before, and still
+-- does.
+function Compose.Reprice(quoteID)
+  local args, basis = S.composeArgs, S.composeBasis
+  if not (args and basis) or S.positions ~= S.composedPositions or S.bagsMoved
+      or inputsKey() ~= S.composeInputs then
+    return Compose.Positions()
+  end
+  local now = time()
+  args.now, args.quotes, args.chosenUnits = now, S.quotes, S.priceOverrides
+  -- The answer's own item: Walk.lua has just recorded what it saw (GC.Data.RecordLiveObservation),
+  -- which its market figures may read. A variant's answer records nothing.
+  local touched
+  if type(quoteID) == "number" and S.composeLooked[quoteID] then
+    args.statsByItemID[quoteID] = GC.Data and GC.Data.GetItemValue and GC.Data.GetItemValue(quoteID) or nil
+    touched = { [quoteID] = true }
+  end
+  local again
+  S.positions, again = GC.SellPositions.Reprice(S.positions, basis, args, touched)
+  S.composedPositions = S.positions
+  local paceCtx = paceContext(context(), now)
+  for _, position in ipairs(again) do finishPosition(position, paceCtx) end
+  settle()
+  View.paintDeck()
 end
 
 -- The posting queue, rebuilt from THESE positions every time -- never kept as a separate stateful

@@ -797,7 +797,8 @@ local function quoteResolved(kind, itemID, unit, levels)
       listings = summary.listings, totalQty = summary.totalQty,
       levels = levels }, time())
   end
-  Compose.Positions()
+  -- This answer's positions priced again, not every position composed again (Compose.Reprice).
+  Compose.Reprice(itemID)
   View.render()
   Walk.Advance()
 end
