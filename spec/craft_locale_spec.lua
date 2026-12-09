@@ -8,6 +8,9 @@ local KEYS = {
   -- The strip under the open recipe's reagents.
   "Reagents cost %s", "One craft sells for %s after the auction house cut", "Profit %s",
   "No GoldCap price for %s",
+  -- The panel's cross and the GoldCap button a closed panel leaves.
+  "Hide this panel", "The GoldCap button at the window's edge brings it back.",
+  "Show the GoldCap panel: Worth crafting and your craft queue.",
   -- The panel's Worth crafting list.
   "Worth crafting", "Best profit a craft", "reagents at their cheapest quality", "Costs %s, sells for %s",
   "%d a craft. Costs %s, sells for %s", "about %s a day", "Slow seller", "Add one craft to the queue",

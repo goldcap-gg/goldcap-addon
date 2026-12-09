@@ -8,6 +8,9 @@
   it comes back to each of them several times as often. Recipes, pets and other items still come
   from the full scan every 15 minutes; unticking them only hides them. Pinned items always show, and
   your choice is kept.
+- The GoldCap panel beside the profession window can be closed. The × at its top right puts it
+  away, and a small GoldCap button at the window's edge brings it back. GoldCap remembers your
+  choice.
 
 ## 0.52.0 (2026-12-09)
 
