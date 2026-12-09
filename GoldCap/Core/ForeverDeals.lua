@@ -70,6 +70,10 @@ local C = {
   -- a time, at most this often: the pace the client saw when an arrival rebuilt the whole board.
   FEED_SECONDS = 5,
   REQUEST_PER_BUILD = 100,           -- item-data requests per build
+  -- A build of the board on the client: this much of a frame's own work a slice (debugprofilestop),
+  -- the clock read every BUILD_CLOCK_EVERY items (rebuild).
+  BUILD_BUDGET_MS = 6,
+  BUILD_CLOCK_EVERY = 8,
   -- Client questions per build about items with no kept answer (GC.ForeverValue.Known). A build
   -- asked about all 5,800 items of a scan, and the client answered by loading again every one it
   -- had dropped: ~3,800 item loads and two or three 130-200 ms frames a build (owner's client,
@@ -513,36 +517,65 @@ end
 -- ctx.minimumProfit: { commodities = n, items = n }, each board's own (or one number for both).
 -- under (board -> itemID -> true): the items whose every candidate that board's minimum turned
 -- away, kept by item as `cands` is, so a patch moves the count as a build would.
-function GC.ForeverDeals.Build(fold, ctx)
-  local rows, missing, unsure, floorOnly = {}, {}, {}, 0
-  local cands = { commodities = {}, items = {} }
-  local under = { commodities = {}, items = {} }
-  if type(fold) ~= "table" or type(fold.items) ~= "table" or type(ctx) ~= "table" then
-    return rows, missing, unsure, floorOnly, cands, under
-  end
-  local admits = boardAdmits(ctx.minimumProfit, ctx)
-  local overlay = type(ctx.overlay) == "table" and ctx.overlay or {}
-  local function take(itemID, encoded, own)
-    local e, onlyFloor = decodeEntry(encoded, fold.at)
-    if not e then return end
-    if onlyFloor and own then floorOnly = floorOnly + 1 end
-    local row, noVendor, notSure, below = itemLead(itemID, e, ctx, admits)
-    if row then cands[row.board][itemID] = row end
-    if below then under[below][itemID] = true end
-    if noVendor then missing[#missing + 1] = itemID end
-    if notSure then unsure[#unsure + 1] = itemID end
-  end
-  for itemID, encoded in pairs(fold.items) do
-    local o = overlay[itemID]
-    if o == nil then take(itemID, encoded, true) elseif o then take(itemID, o, true) end
-  end
+--
+-- A build goes item by item (buildStep), so the board can build a fold a slice a frame (rebuild):
+-- `read(itemID)` is the entry the board reads for an item, nil for none; the items are the fold's,
+-- then those `overlay` lists that the fold lacks, as they were when the build began.
+local function newBuild(fold, ctx, overlay, read)
+  local keys = {}
+  for itemID in pairs(fold.items) do keys[#keys + 1] = itemID end
+  local own = #keys
   for itemID, o in pairs(overlay) do
-    if o and fold.items[itemID] == nil then take(itemID, o, false) end
+    if o and fold.items[itemID] == nil then keys[#keys + 1] = itemID end
   end
-  rows = capped(cands)
-  table.sort(missing)
-  table.sort(unsure)
-  return rows, missing, unsure, floorOnly, cands, under
+  return { fold = fold, ctx = ctx, read = read, keys = keys, own = own, i = 1, floorOnly = 0,
+    admits = boardAdmits(ctx.minimumProfit, ctx), missing = {}, unsure = {},
+    cands = { commodities = {}, items = {} }, under = { commodities = {}, items = {} } }
+end
+
+-- The build's next items, until `over()` says the slice is spent (all of them without one). True
+-- once every item is built.
+local function buildStep(b, over)
+  local keys, ctx, admits = b.keys, b.ctx, b.admits
+  while b.i <= #keys do
+    local i = b.i
+    b.i = i + 1
+    local itemID = keys[i]
+    local encoded = b.read(itemID)
+    local e, onlyFloor
+    if encoded then e, onlyFloor = decodeEntry(encoded, b.fold.at) end
+    if e then
+      if onlyFloor and i <= b.own then b.floorOnly = b.floorOnly + 1 end
+      local row, noVendor, notSure, below = itemLead(itemID, e, ctx, admits)
+      if row then b.cands[row.board][itemID] = row end
+      if below then b.under[below][itemID] = true end
+      if noVendor then b.missing[#b.missing + 1] = itemID end
+      if notSure then b.unsure[#b.unsure + 1] = itemID end
+    end
+    if over and over() then return b.i > #keys end
+  end
+  return true
+end
+
+-- What Build answers, from a build every item of which is built.
+local function buildRows(b)
+  table.sort(b.missing)
+  table.sort(b.unsure)
+  return capped(b.cands), b.missing, b.unsure, b.floorOnly, b.cands, b.under
+end
+
+function GC.ForeverDeals.Build(fold, ctx)
+  if type(fold) ~= "table" or type(fold.items) ~= "table" or type(ctx) ~= "table" then
+    return {}, {}, {}, 0, { commodities = {}, items = {} }, { commodities = {}, items = {} }
+  end
+  local overlay = type(ctx.overlay) == "table" and ctx.overlay or {}
+  local b = newBuild(fold, ctx, overlay, function(itemID)
+    local o = overlay[itemID]
+    if o == nil then return fold.items[itemID] end
+    return o or nil
+  end)
+  buildStep(b)
+  return buildRows(b)
 end
 
 -- The client, for Rows. Guarded: a missing API answers "unknown", never an error. Asked the way
@@ -1041,26 +1074,37 @@ local function await(missing, noDeposit, unconfirmed, unsure, known, asked, now)
   end
 end
 
-local function rebuild(fold, now)
-  -- Each fold waits for its own unsure items. A stamp kept from an earlier fold (once a session,
-  -- 2026-11-06 and before) gave a new fold's items no wait at all when the first ask had run out
-  -- long ago, and their Under market rows never came for that fold.
-  if foldChanged(fold) then keyAsked = {} end
-  local settings = GC.db and GC.db.settings and GC.db.settings.sniper or {}
-  local ctx, noDeposit, known, unconfirmed, asked = context(fold, settings)
-  -- Every floor the passes read is made an entry now: the whole view is read.
-  local v = viewOf(fold)
-  for itemID, o in pairs(v.items) do
-    if type(o) == "table" then entryOf(fold, itemID) end
-  end
-  ctx.overlay = v.items
-  local rows, missing, unsure, floorOnly, cands, under = GC.ForeverDeals.Build(fold, ctx)
-  -- This build read every entry of the view, and waits anew for what it could not answer.
-  dirty, unitsDue, patchWait, backlog, unsureItems = {}, {}, {}, {}, {}
+local function currentFold()
+  if not (GC.ForeverScan and GC.ForeverScan.Enabled and GC.ForeverScan.Enabled()) then return nil end
+  return GC.ForeverScan.Fold and GC.ForeverScan.Fold() or nil
+end
+
+-- Everything foldChanged compares, as one key: a build under way is for the fold and the settings
+-- it began with.
+local function foldKey(fold)
+  return table.concat({ tostring(fold.at), tostring(fold.itemCount), tostring(fold.rev), tostring(groupsRev()),
+    tostring(qualityFloor()), minimumsKey(), select(2, kindsNow()) }, "|")
+end
+
+-- The build of the board under way, a slice a frame (rebuild); nil while none is.
+local job
+
+-- A build every item of which is built goes on the board in one step: the rows, the waits, the
+-- figures the readout reads, all at once, so nothing reads the board half old and half new. What
+-- a pass moved or an answer brought while it ran stays in `dirty`, for the next patch.
+local function finish(j)
+  job = nil
+  local fold, now = j.fold, j.now
+  local rows, missing, unsure, floorOnly, cands, under = buildRows(j.b)
+  patchWait, backlog, unsureItems = {}, {}, {}
   local kept, byItem = board(fold, rows)
-  await(missing, noDeposit, unconfirmed, unsure, known, asked, now)
-  for _, itemID in ipairs(unsure) do unsureItems[itemID] = true end
-  fedAt = now + C.FEED_SECONDS
+  await(missing, j.noDeposit, j.unconfirmed, unsure, j.known, j.asked, now)
+  for _, itemID in ipairs(unsure) do
+    unsureItems[itemID] = true
+    -- The auction house opened while the build ran: what it asked before then went nowhere.
+    if j.reask then backlog[itemID] = true end
+  end
+  fedAt = j.reask and 0 or now + C.FEED_SECONDS
   cache.at, cache.itemCount, cache.rev, cache.from = fold.at, fold.itemCount, fold.rev, fold
   cache.groups, cache.quality, cache.minimums = groupsRev(), qualityFloor(), minimumsKey()
   cache.kinds = select(2, kindsNow())
@@ -1073,6 +1117,70 @@ local function rebuild(fold, now)
   end
   cache.floorOnly, cache.entries = floorOnly or 0, entries
   settle(byItem)
+end
+
+local step
+
+-- Builds the board for `fold` again, every item of it. On the client (its clock,
+-- debugprofilestop, and C_Timer) a slice a frame, BUILD_BUDGET_MS each, from the next frame on,
+-- the board showing its last rows until the new ones replace them in one step (finish), which
+-- repaints it (GC.Sniper.OnForeverFold): in one go, 5,800 items were one 128-177 ms frame at every
+-- new scan and at the first opening of a session (owner's client, 2026-12-09, diag/ah-open-lag).
+-- Every slice runs on a timer of its own, never in the caller's execution: the deal tables the
+-- board writes are what a Buy click reads, and a render asking for the rows may run inside the
+-- auction house ticker (3c taint fix). Without the client's clock, all at once, as before. A build
+-- for the same fold and settings already under way is left to finish. True when the board changed
+-- now.
+local function rebuild(fold, now)
+  local key = foldKey(fold)
+  if job and job.fold == fold and job.key == key then return false end
+  -- Each fold waits for its own unsure items. A stamp kept from an earlier fold (once a session,
+  -- 2026-11-06 and before) gave a new fold's items no wait at all when the first ask had run out
+  -- long ago, and their Under market rows never came for that fold.
+  if foldChanged(fold) then keyAsked = {} end
+  local settings = GC.db and GC.db.settings and GC.db.settings.sniper or {}
+  local ctx, noDeposit, known, unconfirmed, asked = context(fold, settings)
+  -- One context for the whole build: its ask budget is the build's, however many slices it takes.
+  local v = viewOf(fold)
+  -- The build reads every entry of the view as it goes: what moves from here on is patched after.
+  dirty, unitsDue = {}, {}
+  local j = { fold = fold, key = key, now = now, noDeposit = noDeposit, known = known,
+    unconfirmed = unconfirmed, asked = asked,
+    b = newBuild(fold, ctx, v.items, function(itemID) return entryOf(fold, itemID) end) }
+  job = j
+  local timer = _G.C_Timer
+  if type(_G.debugprofilestop) == "function" and type(timer) == "table" and type(timer.After) == "function" then
+    timer.After(0, function() step(j) end)
+    return false
+  end
+  buildStep(j.b)
+  finish(j)
+  return true
+end
+
+-- One slice of the build `j`, while it is still the one under way, and once every item is built,
+-- in a frame of its own, the swap and the repaint. A fold or a setting that changed since it began
+-- starts the build again for what the board is now.
+step = function(j)
+  if job ~= j then return end
+  local fold = currentFold()
+  if fold ~= j.fold or foldKey(fold) ~= j.key then
+    job = nil
+    if fold then rebuild(fold, time()) end
+    return
+  end
+  if not j.built then
+    local clock = _G.debugprofilestop
+    local started, n = clock(), 0
+    j.built = buildStep(j.b, function()
+      n = n + 1
+      return n % C.BUILD_CLOCK_EVERY == 0 and clock() - started >= C.BUILD_BUDGET_MS
+    end)
+    _G.C_Timer.After(0, function() step(j) end)
+    return
+  end
+  finish(j)
+  if GC.Sniper and GC.Sniper.OnForeverFold then GC.Sniper.OnForeverFold(true) end
 end
 
 -- The board clock's answer to a browse pass, an answer the board waited for, or the backlog's
@@ -1129,13 +1237,8 @@ local function applyUnits()
   unitsDue = {}
 end
 
-local function currentFold()
-  if not (GC.ForeverScan and GC.ForeverScan.Enabled and GC.ForeverScan.Enabled()) then return nil end
-  return GC.ForeverScan.Fold and GC.ForeverScan.Fold() or nil
-end
-
--- Whether the board clock's next Refresh builds the whole board again: a fold, or a setting the
--- board is built for, it has not built yet.
+-- Whether the board is not built for its fold and settings yet: the board clock's next Refresh
+-- builds it whole, unless that build is already under way (rebuild).
 function GC.ForeverDeals.Due()
   local fold = currentFold()
   if not fold then return cache.at ~= nil end
@@ -1154,16 +1257,19 @@ function GC.ForeverDeals.OnItemInfo(itemID)
   if GC.ForeverValue and GC.ForeverValue.Quality then GC.ForeverValue.Quality(itemID) end
 end
 
--- The board's rows. Rebuilt here only for a fold it has not built yet -- the scan that landed it
--- repaints straight away (Core/ForeverScan.lua), so that rebuild runs in the scan's own execution.
--- The rebuilds that pick up vendor prices as they load are GC.ForeverDeals.Refresh's, on the
--- board's own clock (UI/SniperFrame.lua, OnAuctionHouseShow). Not in whatever render asks first:
--- the deal tables this makes are what a Buy click reads, and a render also runs inside the
--- auction house ticker, whose execution WoW: Forever's beta caught tainted (3c taint fix).
+-- The board's rows, as last built. A fold it has not built yet starts its build here -- the scan
+-- that landed it repaints straight away (Core/ForeverScan.lua) -- which on the client runs a slice
+-- a frame on timers of its own and repaints the board when it is done (rebuild); without the
+-- client's clock it builds at once, in the scan's own execution. The patches that pick up vendor
+-- prices as they load are GC.ForeverDeals.Refresh's, on the board's own clock (UI/SniperFrame.lua,
+-- OnAuctionHouseShow). Not in whatever render asks first: the deal tables this makes are what a
+-- Buy click reads, and a render also runs inside the auction house ticker, whose execution WoW:
+-- Forever's beta caught tainted (3c taint fix).
 function GC.ForeverDeals.Rows(now)
   now = now or time()
   local fold = currentFold()
   if not fold then
+    job = nil
     cache.at, cache.itemCount, cache.rev, cache.from = nil, nil, nil, nil
     cache.rows, cache.byItem, cache.under = {}, {}, nil
     unsureItems, backlog, patchWait = {}, {}, {}
@@ -1181,10 +1287,9 @@ function GC.ForeverDeals.Refresh(now)
   now = now or time()
   local fold = currentFold()
   if not fold then return false end
-  if GC.ForeverDeals.Due() then
-    rebuild(fold, now)
-    return true
-  end
+  -- While a build is under way nothing is patched: its rows replace the board in one step, and
+  -- what moved meanwhile is patched after.
+  if GC.ForeverDeals.Due() then return rebuild(fold, now) end
   feed(now)
   if next(dirty) ~= nil then
     patch(fold, now)
@@ -1228,7 +1333,8 @@ function GC.ForeverDeals.OnBrowsePass(book, whole, own)
     v.items[itemID] = entry
     moved = moved + 1
     if own then return end
-    if shown(itemID) or (toFloor and (not fromFloor or toFloor < fromFloor)) then dirty[itemID] = true end
+    -- While a build is under way `shown` reads the board it replaces: every moved item is patched.
+    if job or shown(itemID) or (toFloor and (not fromFloor or toFloor < fromFloor)) then dirty[itemID] = true end
   end
   for itemID, row in pairs(book) do
     local prev = passRows[itemID]
@@ -1255,7 +1361,7 @@ function GC.ForeverDeals.OnBrowsePass(book, whole, own)
       end
       -- A variant's units, or gear's, are one version's too.
       if not own and not row.variants and type(row.qty) == "number" and (not prev or prev.qty ~= row.qty)
-          and shown(itemID) and not isGear(fold.items[itemID]) then
+          and (job or shown(itemID)) and not isGear(fold.items[itemID]) then
         unitsDue[itemID] = row.qty
       end
     end
@@ -1290,6 +1396,8 @@ end
 -- click reads. Those items alone, through the backlog: the whole board built again at every
 -- opening with one item unsure was a 140-177 ms frame (owner's client, 2026-12-09).
 function GC.ForeverDeals.OnAuctionHouseShow()
+  -- A build under way asks again, once it is done, about what it leaves unsure (finish).
+  if job then job.reask = true end
   if next(unsureItems) == nil or not currentFold() then return end
   keyAsked = {}
   for itemID in pairs(unsureItems) do backlog[itemID] = true end
