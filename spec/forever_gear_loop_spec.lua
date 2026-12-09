@@ -307,9 +307,14 @@ describe("ForeverGearLoop", function()
       for i = 1, L.C.KEEP_ROUNDS + 3 do
         L.NoteRound(root, 1000 + i, { seconds = 19.25, rows = 13963, pages = 29, underCount = 2, unknown = 40 })
       end
+      -- Thirty: the three runs of the kinds menu's in-game check (a minute of weapons rounds, a
+      -- minute of cloth, two of everything) all stay in it.
+      assert.equal(30, L.C.KEEP_ROUNDS)
       assert.equal(L.C.KEEP_ROUNDS, #root.foreverGearLoop.rounds)
-      assert.equal(("%d 19.2 13963 29 2 40 0 0"):format(1000 + L.C.KEEP_ROUNDS + 3),
+      assert.equal(("%d 19.2 13963 29 2 40 0 0 0"):format(1000 + L.C.KEEP_ROUNDS + 3),
         root.foreverGearLoop.rounds[L.C.KEEP_ROUNDS])
+      L.NoteRound(root, 3000, { seconds = 1, ringKeys = 7 })
+      assert.matches(" 7$", root.foreverGearLoop.rounds[L.C.KEEP_ROUNDS])
       L.NoteHit(root, 2000, "3021/20/0", 2200, 2426, 0.75)
       assert.equal("2000 3021/20/0 2200 v2426 0.8", root.foreverGearLoop.hits[1])
       L.NoteHit(root, 2001, "15210/16/14299", 1800, 6000, 0.5, "market")

@@ -59,7 +59,9 @@ L.C = {
   -- A hit with this little of that wait left is urgent: its Check goes ahead of the next page
   -- (GC.DrillQueue.SlotTurn, UI/SniperGearLoop_Camelot.lua's GC.Sniper._GearShare).
   URGENT_SECONDS = 10,
-  KEEP_ROUNDS = 10,
+  -- Thirty rounds: a minute of weapons-only rounds (about 8 pages each, Core/ForeverKinds.lua), a
+  -- minute of cloth and two of everything, the kinds menu's in-game check, all stay in the journal.
+  KEEP_ROUNDS = 30,
   KEEP_HITS = 30,
   -- How long the gear flips' count remembers a lot it found (L.GearFind): the longest a lot stands.
   GEAR_LOT_SECONDS = 48 * 3600,
@@ -280,7 +282,7 @@ end
 
 --- The save's journal of the loop (GoldCapDB.foreverGearLoop, made by the first round, only on
 --- Forever): the last rounds and the last lots found, for reading how the loop does in the game.
----   { v = 1, rounds = { "at seconds rows pages under unknown market unread" },
+---   { v = 1, rounds = { "at seconds rows pages under unknown market unread ringKeys" },
 ---     hits = { "at key unit vVendor|mMedian|gUsual checkedAfter [=outcome ...]" } }
 --- A gear flip's find (Core/ForeverGearFlips.lua) is "g" and its usual price; its rounds count it
 --- under `market`. A find the ring saw first (C.RING) ends in " ring". `ring` (made by the first ring
@@ -291,6 +293,10 @@ end
 --- `unread`: keys cheap enough for their dearest version whose own version the client did not say
 --- (no sample link yet), so a round with no market find can be told from one that could not look.
 --- A round line before 0.33.0 has neither; a find's outcomes (NoteOutcome) follow it.
+--- `ringKeys`: the keys the round's last whole ring read (C.RING, or the ticked gear's alone,
+--- Core/ForeverKinds.lua): one ring's, so rounds of any choice compare. 0 with no ring; a line before
+--- 0.53.0 has none. A narrowed armor ring sends subclass and quality
+--- filters together, which no probe had measured: this is how the game says it answers them.
 function L.Journal(root, create)
   if type(root) ~= "table" then return nil end
   local j = root.foreverGearLoop
@@ -312,7 +318,7 @@ function L.NoteRound(root, at, figures)
   if not j or type(figures) ~= "table" then return end
   keep(j.rounds, ("%d %.1f %d %d %d %d"):format(at, figures.seconds or 0, figures.rows or 0,
     figures.pages or 0, figures.underCount or 0, figures.unknown or 0)
-    .. (" %d %d"):format(figures.marketCount or 0, figures.unread or 0), L.C.KEEP_ROUNDS)
+    .. (" %d %d %d"):format(figures.marketCount or 0, figures.unread or 0, figures.ringKeys or 0), L.C.KEEP_ROUNDS)
 end
 
 -- `ref`: what a vendor pays, for kind "market" the version's median sale, for kind "gearflip" the

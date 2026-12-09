@@ -2685,4 +2685,30 @@ GC.Locales.itIT = {
     "Raccogli un bottino qualsiasi e una sessione parte da sola. Qui vedrai l'oro all'ora, il tuo bottino migliore, dove hai fatto farm e le tue ultime dieci sessioni.",
   ["Already gone: someone bought it first, or the auction house no longer has it"] =
     "Già sparito: qualcuno l'ha comprato prima, o la casa d'aste non ce l'ha più",
+  ["Weapons"] =
+    "Armi",
+  ["Cloth"] =
+    "Stoffa",
+  ["Leather"] =
+    "Cuoio",
+  ["Mail"] =
+    "Maglia",
+  ["Plate and other armor"] =
+    "Piastre e altre armature",
+  ["Recipes"] =
+    "Ricette",
+  ["Pets"] =
+    "Mascotte",
+  ["Other items"] =
+    "Altri oggetti",
+  ["All items"] =
+    "Tutti gli oggetti",
+  ["%d kinds"] =
+    "%d tipi",
+  ["Show on ITEMS"] =
+    "Mostra su ITEMS",
+  ["Show everything"] =
+    "Mostra tutto",
+  ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
+    "Scegli cosa mostra la bacheca ITEMS. Tra una scansione e l'altra lo sniper legge solo le armi e le armature spuntate, così le loro offerte arrivano prima. Ricette, mascotte e altri oggetti arrivano sempre dalla scansione completa ogni 15 minuti: togliere la spunta li nasconde soltanto. Gli oggetti fissati si vedono sempre.",
 }

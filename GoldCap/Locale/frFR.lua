@@ -2693,4 +2693,30 @@ GC.Locales.frFR = {
     "Ramasse n'importe quel butin et une session commence d'elle-même. Ici, tu verras l'or par heure, ton meilleur butin, où tu as farmé et tes dix dernières sessions.",
   ["Already gone: someone bought it first, or the auction house no longer has it"] =
     "Déjà parti : quelqu'un l'a acheté avant, ou l'hôtel des ventes ne l'a plus",
+  ["Weapons"] =
+    "Armes",
+  ["Cloth"] =
+    "Tissu",
+  ["Leather"] =
+    "Cuir",
+  ["Mail"] =
+    "Mailles",
+  ["Plate and other armor"] =
+    "Plaques et autres armures",
+  ["Recipes"] =
+    "Recettes",
+  ["Pets"] =
+    "Mascottes",
+  ["Other items"] =
+    "Autres objets",
+  ["All items"] =
+    "Tous les objets",
+  ["%d kinds"] =
+    "%d types",
+  ["Show on ITEMS"] =
+    "Afficher sur ITEMS",
+  ["Show everything"] =
+    "Tout afficher",
+  ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
+    "Choisissez ce qu'affiche le tableau ITEMS. Entre deux scans, le sniper ne lit que les armes et armures cochées, leurs affaires apparaissent donc plus tôt. Les recettes, mascottes et autres objets viennent toujours du scan complet toutes les 15 minutes : les décocher ne fait que les masquer. Les objets épinglés s'affichent toujours.",
 }

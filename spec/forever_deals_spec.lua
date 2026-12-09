@@ -1173,6 +1173,48 @@ describe("ForeverDeals", function()
       assert.is_nil(D.BuyLimits(nil, 10000, "vendor"))
     end)
   end)
+
+  -- The kinds menu on ITEMS (Core/ForeverKinds.lua): no row of a kind the player unticked, a pin
+  -- excepted, and COMMODITIES as it is. Items 1, 2 and 3 are one vendor row each: 1 and 2 at 51c a
+  -- unit over the 20c ITEMS holds each unit to, 3 a commodity at 1c a unit, 32c in all.
+  describe("the kinds ticked on ITEMS", function()
+    local ENTRY = "49,727,50,;0x32 1x695|0,1,2"
+    local KIND = { "weapons", "recipes", "other" }
+    local function kindOf(id) return KIND[id] end
+    local function boards(rows)
+      local out = {}
+      for _, r in ipairs(rows) do out[r.itemID] = r.board end
+      return out
+    end
+    local function three() return fold({ [1] = ENTRY, [2] = ENTRY, [3] = ENTRY }) end
+
+    before_each(function()
+      vendor = { [1] = 100, [2] = 100, [3] = 50 }
+      commodity = { [1] = false, [2] = false, [3] = true }
+    end)
+
+    it("shows every kind with nothing unticked", function()
+      assert.same({ [1] = "items", [2] = "items", [3] = "commodities" },
+        boards(D.Build(three(), ctx({ kindOf = kindOf }))))
+    end)
+
+    it("leaves an unticked kind off ITEMS, and COMMODITIES as it is", function()
+      assert.same({ [1] = "items", [3] = "commodities" },
+        boards(D.Build(three(), ctx({ kindOf = kindOf, kinds = { weapons = true } }))))
+    end)
+
+    it("shows a pinned item whatever its kind", function()
+      assert.same({ [1] = "items", [2] = "items", [3] = "commodities" },
+        boards(D.Build(three(), ctx({ kindOf = kindOf, kinds = { weapons = true }, watchPins = { 2 } }))))
+    end)
+
+    it("counts no unticked kind under the ITEMS minimum", function()
+      local _, _, _, _, _, under = D.Build(three(), ctx({ kindOf = kindOf, kinds = { weapons = true },
+        minimumProfit = { commodities = 20, items = 100000 } }))
+      assert.is_true(under.items[1])
+      assert.is_nil(under.items[2])
+    end)
+  end)
 end)
 
 -- Owner's client, 2026-11-13 (diag/deals-stutter-probe): a build asked the client about every item

@@ -2751,4 +2751,30 @@ GC.Locales.ruRU = {
     "Подберите любую добычу, и сессия начнётся сама. Здесь будут золото в час, ваша лучшая добыча, где вы фармили и ваши последние десять сессий.",
   ["Already gone: someone bought it first, or the auction house no longer has it"] =
     "Уже нет: кто-то купил раньше, или на аукционе его больше нет",
+  ["Weapons"] =
+    "Оружие",
+  ["Cloth"] =
+    "Ткань",
+  ["Leather"] =
+    "Кожа",
+  ["Mail"] =
+    "Кольчуга",
+  ["Plate and other armor"] =
+    "Латы и прочая броня",
+  ["Recipes"] =
+    "Рецепты",
+  ["Pets"] =
+    "Питомцы",
+  ["Other items"] =
+    "Прочее",
+  ["All items"] =
+    "Все предметы",
+  ["%d kinds"] =
+    "Типов: %d",
+  ["Show on ITEMS"] =
+    "Показывать на ПРЕДМЕТАХ",
+  ["Show everything"] =
+    "Показывать всё",
+  ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
+    "Выберите, что показывает доска ПРЕДМЕТЫ. Между сканами снайпер читает только отмеченные оружие и броню, поэтому сделки по ним находятся быстрее. Рецепты, питомцы и прочие предметы по-прежнему приходят из полного скана раз в 15 минут: снятая галочка их только прячет. Закреплённые предметы видны всегда.",
 }

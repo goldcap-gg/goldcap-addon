@@ -258,6 +258,38 @@ local function qualityAdmits(itemID, ctx)
     { lowestQuality = ctx.lowestQuality, watchPins = ctx.watchPins })
 end
 
+-- The kinds the player ticked on ITEMS (Core/ForeverKinds.lua, the menu in
+-- UI/SniperFrame_Camelot.lua): a set, nil while nothing is unticked or on retail, and its key for
+-- foldChanged ("" there). A player asked for weapons, armor, recipes and so on, several at once; the
+-- owner chose «на доске ровно то, что выбрано» (09.12.2026).
+local function kindsNow()
+  local K = GC.ForeverKinds
+  if not K then return nil, "" end
+  local scan = GC.ForeverScan
+  local ticked = K.Ticked(scan and scan.Prefs and scan.Prefs() or nil)
+  return K.Narrowed(ticked) and ticked or nil, K.Key(ticked)
+end
+
+-- An item's kind from the client (C_Item.GetItemInfoInstant, which needs no load). Guarded: a
+-- missing API makes the kind "other".
+local function realKindOf(itemID)
+  local item = _G.C_Item
+  local classID, subClassID
+  if item and type(item.GetItemInfoInstant) == "function" then
+    local ok, _, _, _, _, _, c, sc = pcall(item.GetItemInfoInstant, itemID)
+    if ok then classID, subClassID = c, sc end
+  end
+  return GC.ForeverKinds.Of(classID, subClassID)
+end
+
+-- Whether ITEMS shows a row of the item: everything shows while `kinds` is nil, a pin always
+-- (as qualityAdmits excepts it), else only a kind ticked.
+local function kindShown(itemID, kinds, kindOf, watchPins)
+  if not kinds then return true end
+  if GC.DealMath.Pinned(itemID, { watchPins = watchPins }) then return true end
+  return kinds[kindOf(itemID)] == true
+end
+
 local function underMarket(itemID, e, ctx, isCommodity)
   if not qualityAdmits(itemID, ctx) then return nil end
   local sold = ctx.salesFor and ctx.salesFor(itemID) or nil
@@ -408,6 +440,9 @@ local function itemLead(itemID, e, ctx, admits)
   -- (CeilingFor) and SELL hold one row to one minimum. Asked only once there is a candidate.
   isCommodity()
   local board = boardOf(commodity)
+  -- A kind unticked on ITEMS has no row there and is not counted under its minimum; nor is the
+  -- client asked about it for this build (a tick back rebuilds, and asks then).
+  if board == "items" and not kindShown(itemID, ctx.kinds, ctx.kindOf, ctx.watchPins) then return nil end
   local admit = admits[board]
   local row
   if groupRow and GC.DealMath.BoardAdmits(groupRow, admit) then
@@ -677,6 +712,8 @@ local function foldChanged(fold)
     or cache.quality ~= qualityFloor()
     -- Either board's minimum changed in SETTINGS: the same, at once.
     or cache.minimums ~= minimumsKey()
+    -- A kind ticked or unticked on ITEMS: the same, at once.
+    or cache.kinds ~= select(2, kindsNow())
 end
 
 -- A dropped row stays off while the fold still holds the very entry it was built from, under the
@@ -755,6 +792,8 @@ end
 -- A live row is always on ITEMS, so `admit` carries the ITEMS minimum. nil and true when that
 -- minimum alone turned the sighting away (the count under the minimum, UnderMinimum).
 function GC.ForeverDeals._LiveRow(itemID, l, admit)
+  -- A kind unticked on ITEMS (`admit.kinds`): no row, and no count under the minimum.
+  if not kindShown(itemID, admit.kinds, admit.kindOf, admit.watchPins) then return nil end
   if l.kind == "gearflip" then
     local F = GC.ForeverGearFlips
     if not F then return nil end
@@ -801,7 +840,7 @@ end
 local function liveAdmit()
   local settings = GC.db and GC.db.settings and GC.db.settings.sniper or {}
   return { minimumProfitCopper = GC.ForeverDeals.MinimumProfit(settings, "items"), watchPins = settings.watchPins,
-    lowestQuality = settings.lowestQuality }
+    lowestQuality = settings.lowestQuality, kinds = (kindsNow()), kindOf = realKindOf }
 end
 
 local function unlist(itemID)
@@ -899,6 +938,9 @@ local function context(fold, settings)
     minimumProfit = minimums(settings),
     watchPins = settings.watchPins,
     lowestQuality = settings.lowestQuality,
+    -- The kinds ticked on ITEMS: nil while nothing is unticked.
+    kinds = (kindsNow()),
+    kindOf = realKindOf,
     referenceFor = function(itemID, e)
       if GC.Data and GC.Data.ForeverReference then
         -- A floor-only entry's own figure is only its floor, so the crowd's is taken however the
@@ -1013,6 +1055,7 @@ local function rebuild(fold, now)
   awaited, arrived = waiting, false
   cache.at, cache.itemCount, cache.rev, cache.from = fold.at, fold.itemCount, fold.rev, fold
   cache.groups, cache.quality, cache.minimums = groupsRev(), qualityFloor(), minimumsKey()
+  cache.kinds = select(2, kindsNow())
   cache.builtAt, cache.waitUntil, cache.rows, cache.byItem, cache.cands = now, waitUntil, kept, byItem, cands
   cache.under = under
   cache.unsure, cache.reask = #unsure, false
@@ -1401,7 +1444,8 @@ end
 function GC.ForeverDeals.LiveBest(itemID, sightings, now)
   local best, bestProfit
   local settings = GC.db and GC.db.settings and GC.db.settings.sniper or {}
-  local admit = { minimumProfitCopper = GC.ForeverDeals.MinimumProfit(settings, "items"), watchPins = settings.watchPins }
+  local admit = { minimumProfitCopper = GC.ForeverDeals.MinimumProfit(settings, "items"), watchPins = settings.watchPins,
+    kinds = (kindsNow()), kindOf = realKindOf }
   local below
   for _, s in ipairs(type(sightings) == "table" and sightings or {}) do
     local answer

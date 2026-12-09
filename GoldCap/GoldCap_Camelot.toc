@@ -84,6 +84,7 @@ Data/ForeverNoVendor.lua
 Core/ForeverItemMarket.lua
 Core/ForeverDeals.lua
 Core/ForeverGearLoop.lua
+Core/ForeverKinds.lua
 Core/ForeverDisenchant.lua
 Core/ForeverFlips.lua
 Core/ForeverGearFlips.lua

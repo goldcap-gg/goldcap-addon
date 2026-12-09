@@ -17,6 +17,11 @@ local _, GC = ...
 -- flips buy, in their window (GC.ForeverDeals.LiveGearFlip, Core/ForeverGearFlips.lua). It buys
 -- nothing: a purchase is the player's click in the buy window, as for every other row.
 --
+-- Only the gear the player ticked on ITEMS is read (Core/ForeverKinds.lua, the menu in
+-- UI/SniperFrame_Camelot.lua): the parts left unticked are skipped, the ring reads the ticked classes
+-- and subclasses alone, and with no gear ticked the loop stands down. Weapons alone are a round of
+-- about 8 pages instead of 56.
+--
 -- One browse list serves everybody, so the loop keeps to the arbiter's rules:
 --   * it sends only in a turn GC.Sniper.OnThrottleReady hands it, one message a turn, in the
 --     pass's place of the pass/tail alternation or in turn with the Checks and drills
@@ -29,8 +34,9 @@ local _, GC = ...
 --   * anybody else's browse sent while a round is out ends the round (the list is theirs now);
 --   * a keys batch of ours waits for the class being read, and goes between two classes.
 local Loop = GC.ForeverGearLoop
+local K = GC.ForeverKinds
 local S = GC.Sniper
-if not (Loop and S and GC.BookPass and GC.ForeverDeals and GC.ForeverValue) then return end
+if not (Loop and K and S and GC.BookPass and GC.ForeverDeals and GC.ForeverValue) then return end
 
 local LIM = {
   STALL_SECONDS = 20,   -- a page not answered in this long is not coming: the round ends
@@ -58,7 +64,11 @@ local LIM = {
 
 local G = { on = false, classAt = 1, active = nil, sent = false, outAt = nil, stopping = false,
   sending = false, run = 1, nextAt = 0, pokeAt = 0, ringAt = -LIM.RING_SECONDS, asked = {}, passes = {},
-  round = 0, ringBefore = nil, ringRun = 0, ringFrom = nil }
+  round = 0, ringBefore = nil, ringRun = 0, ringFrom = nil,
+  -- The kinds ticked on ITEMS (Core/ForeverKinds.lua): their key, the set, the first part they read
+  -- (nil with no gear ticked), and the keys of the round's last whole ring (`ringRead`: of the ring
+  -- being read), for its journal line.
+  kindsKey = nil, ticked = nil, firstPart = nil, ringKeys = 0, ringRead = 0 }
 S._gear = G
 
 local function trace(tag)
@@ -376,6 +386,7 @@ local ringNext, ringSight, ringSightAt, partReadAt = {}, {}, nil, {}
 -- searching that key. Nothing else is judged here: under the vendor price and under market are the
 -- whole reads', which read these keys too.
 local function ringRows(tail)
+  G.ringRead = G.ringRead + (type(tail) == "table" and #tail or 0)
   noteFlipKeys(tail)
   local D, F = GC.Data, GC.ForeverGearFlips
   if not (D and D.ForeverGear and F and F.Sighting and type(tail) == "table") then return end
@@ -456,7 +467,7 @@ local function endRound()
     nameFrom(itemID, keys)
   end
   local gone = GC.ForeverDeals.LiveKeep(seen)
-  figures.unread = G.unread
+  figures.unread, figures.ringKeys = G.unread, G.ringKeys
   Loop.NoteRound(GC.db, time(), figures)
   trace(("gear: round %.1f s, %d rows, %d under vendor, %d under market, %d unknown, %d gone"):format(figures.seconds,
     figures.rows, figures.underCount, figures.marketCount or 0, figures.unknown, gone))
@@ -488,9 +499,12 @@ local function classDone()
   for itemID, variants in pairs(rounds:Tracked()) do nameFrom(itemID, variants) end
   partReadAt[G.classAt] = G.classFrom
   weighRingFinds(G.classAt, G.classFrom)
-  G.classAt = G.classAt + 1
-  if G.classAt > #Loop.C.PARTS then
-    G.classAt = 1
+  -- The next part the player ticked on ITEMS; past the last, the round is read whole.
+  local nextPart = K.NextPart(G.ticked, G.classAt)
+  if nextPart then
+    G.classAt = nextPart
+  else
+    G.classAt = G.firstPart
     endRound()
   end
   G.nextAt = GetTime() + LIM.GAP_SECONDS
@@ -503,6 +517,7 @@ local function ringDone()
   Loop.NoteGear(GC.db, time(), "rings")
   dropUnlisted(RING_SLOT, G.ringRun)
   readFrom[RING_SLOT] = G.ringFrom
+  G.ringKeys = G.ringRead
   ringSight, ringSightAt, ringNext = ringNext, G.ringFrom, {}
   for itemID in pairs(waiting) do
     if flipClass[itemID] == RING_SLOT then
@@ -576,6 +591,8 @@ end
 -- and a purchase under way, were not up (G.Hold).
 function G.MayRun(playerBusy, windowAside)
   if not G.on or not S._AutoOnItems(windowAside) then return false end
+  -- No gear ticked on ITEMS: nothing for the loop to read.
+  if not G.firstPart then return false end
   local scan = GC.ForeverScan
   if not (scan and scan.Enabled and scan.Enabled()) then return false end
   if scan.IsBusy() or not scan.Fold() then return false end
@@ -791,8 +808,29 @@ local function addOpen(now, closing)
   if ringWanted() then Loop.NoteGear(GC.db, time(), "open", seconds) end
 end
 
+-- The kinds ticked on ITEMS, read off the save each tick (the menu writes it, UI/SniperFrame_Camelot.lua).
+-- A change gives the round up: what it read was of the old choice. The ring is made again for the
+-- new one, and the next round starts at its first part.
+local function readKinds()
+  local scan = GC.ForeverScan
+  local ticked = K.Ticked(scan and scan.Prefs and scan.Prefs() or nil)
+  local key = K.Key(ticked)
+  if key == G.kindsKey then return end
+  -- A page of ours on the wire is waited for, as every stop waits (G.stopping): given up now, the
+  -- list would be free for a keys batch, which would take the page's answer for its own. Its answer
+  -- gives the round up (S._GearBrowse), and the next tick takes the new choice.
+  if G.active and G.sent and onWire() then
+    G.stopping = true
+    return
+  end
+  if G.kindsKey then G.Abort("kinds") end
+  G.kindsKey, G.ticked, G.firstPart = key, ticked, K.NextPart(ticked, 0)
+  G.ring = newPass(K.Ring(ticked) or Loop.C.RING, ringRows, ringDone)
+end
+
 function G.Tick()
   if not G.on then return end
+  readKinds()
   local now = GetTime()
   addOpen(now)
   if G.active then
@@ -827,15 +865,15 @@ function G.Tick()
     if not rounds:InRound() then
       rounds:BeginRound(now)
       G.round = G.round + 1
-      G.unread = 0
-      G.classAt = 1
+      G.unread, G.ringKeys = 0, 0
+      G.classAt = G.firstPart
       partReadAt = {}
     end
     -- The ring goes once before each part while G lists pieces; then the part.
     if G.ringBefore ~= G.classAt and ringWanted() then
       G.ringBefore = G.classAt
       G.active = G.ring
-      G.ringRun, G.ringFrom, ringNext = G.ringRun + 1, now, {}
+      G.ringRun, G.ringFrom, ringNext, G.ringRead = G.ringRun + 1, now, {}, 0
     else
       G.active = G.passes[G.classAt]
       G.classFrom = now

@@ -2755,4 +2755,30 @@ GC.Locales.ukUA = {
     "Підберіть будь-яку здобич, і сесія почнеться сама. Тут будуть золото за годину, ваша найкраща здобич, де ви фармили, і ваші останні десять сесій.",
   ["Already gone: someone bought it first, or the auction house no longer has it"] =
     "Вже немає: хтось купив раніше, або на аукціоні його більше немає",
+  ["Weapons"] =
+    "Зброя",
+  ["Cloth"] =
+    "Тканина",
+  ["Leather"] =
+    "Шкіра",
+  ["Mail"] =
+    "Кольчуга",
+  ["Plate and other armor"] =
+    "Лати й інша броня",
+  ["Recipes"] =
+    "Рецепти",
+  ["Pets"] =
+    "Улюбленці",
+  ["Other items"] =
+    "Інше",
+  ["All items"] =
+    "Усі предмети",
+  ["%d kinds"] =
+    "Типів: %d",
+  ["Show on ITEMS"] =
+    "Показувати на ПРЕДМЕТАХ",
+  ["Show everything"] =
+    "Показувати все",
+  ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
+    "Виберіть, що показує дошка ПРЕДМЕТИ. Між скануваннями снайпер читає лише позначені зброю та броню, тож угоди з ними знаходяться швидше. Рецепти, улюбленці й інші предмети, як і раніше, надходять із повного сканування раз на 15 хвилин: зняте позначення їх лише ховає. Закріплені предмети видно завжди.",
 }

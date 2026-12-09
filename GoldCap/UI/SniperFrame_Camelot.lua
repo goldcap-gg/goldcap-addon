@@ -225,3 +225,99 @@ function GC.Sniper._DealItemString(deal)
   end
   return GC.ForeverGear.ItemString(deal.itemID, { bonus = version })
 end
+
+-- DEALS' ITEMS board narrowed to kinds of item (Core/ForeverKinds.lua): a menu at the right end of
+-- the board tabs, in the slot of retail's "Only what I lack", which Forever never shows. A player
+-- asked for weapons, armor, recipes and so on, several at once (Discord, 09.12.2026). The menu only
+-- writes the save: the board is built again (GC.ForeverDeals' foldChanged) and the gear loop starts
+-- a round of the new choice (UI/SniperGearLoop_Camelot.lua) on their own clocks.
+local Kinds = GC.ForeverKinds
+
+local function kindLabel(kind)
+  if kind == "weapons" then return GC.L["Weapons"] end
+  if kind == "cloth" then return GC.L["Cloth"] end
+  if kind == "leather" then return GC.L["Leather"] end
+  if kind == "mail" then return GC.L["Mail"] end
+  if kind == "rest" then return GC.L["Plate and other armor"] end
+  if kind == "recipes" then return GC.L["Recipes"] end
+  if kind == "pets" then return GC.L["Pets"] end
+  return GC.L["Other items"]
+end
+
+-- What the button says (Kinds.Face): everything, the one kind ticked, or how many are.
+local function faceText(face)
+  if face == "all" then return GC.L["All items"] end
+  if type(face) == "number" then return GC.L["%d kinds"]:format(face) end
+  return kindLabel(face)
+end
+
+local function kindsSave()
+  local scan = GC.ForeverScan
+  return scan and scan.Prefs and scan.Prefs() or nil
+end
+
+local function openKinds(button)
+  local menu = _G.MenuUtil
+  if not (menu and menu.CreateContextMenu) then return end
+  local text = GC.Util.ClientText
+  menu.CreateContextMenu(button, function(_, root)
+    root:CreateTitle(text(GC.L["Show on ITEMS"]))
+    for _, kind in ipairs(Kinds.LIST) do
+      -- A checkbox keeps the menu open (MenuResponse.Refresh): several kinds in one visit.
+      root:CreateCheckbox(text(kindLabel(kind)),
+        function() return Kinds.Ticked(kindsSave())[kind] == true end,
+        function()
+          if Kinds.Toggle(kindsSave(), kind) then GC.Sniper._PaintBoardChips() end
+        end)
+    end
+    root:CreateButton(text(GC.L["Show everything"]), function()
+      Kinds.TickAll(kindsSave())
+      GC.Sniper._PaintBoardChips()
+    end)
+  end)
+end
+
+local function makeKindsButton(owner, retail)
+  local button = GC.Theme.Button(owner.boardChips.items, "ghost", "plaque")
+  button:SetSize(150, retail:GetHeight())
+  button:SetUppercase(true)
+  -- As wide as its widest face in the player's language: the row is laid out once for it.
+  local faces = { faceText("all") }
+  for _, kind in ipairs(Kinds.LIST) do faces[#faces + 1] = kindLabel(kind) end
+  for n = 2, #Kinds.LIST - 1 do faces[#faces + 1] = faceText(n) end
+  button:FitLabels(faces, 96)
+  button:SetScript("OnClick", function(self) openKinds(self) end)
+  -- HookScript: the kit's button keeps its own hover on OnEnter and OnLeave.
+  button:HookScript("OnEnter", function(self)
+    local tip = _G.GameTooltip
+    if not tip then return end
+    tip:SetOwner(self, GC.Theme.TooltipAnchor and GC.Theme.TooltipAnchor(self) or "ANCHOR_RIGHT")
+    tip:SetText(GC.Util.ClientText(GC.L["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."]),
+      1, 1, 1, 1, true)
+    tip:Show()
+  end)
+  button:HookScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+  return button
+end
+
+-- The slot's paint (GC.Sniper._PaintBoardChips): the kinds button in it whenever it is not already,
+-- up on ITEMS alone, saying what the board shows and lit while something is unticked.
+function GC.Sniper._PaintBoardToggle(owner)
+  if not (Kinds and owner.lackToggle) then return end
+  local button = owner.kindsButton
+  if owner.lackToggle ~= button then
+    button = button or makeKindsButton(owner, owner.lackToggle)
+    owner.kindsButton = button
+    owner.lackToggle:Hide()
+    owner.lackToggle = button
+    owner._boardRowLayout = nil
+  end
+  local ticked = Kinds.Ticked(kindsSave())
+  if GC.Sniper._Board() == "items" then button:Show() else button:Hide() end
+  local face = faceText(Kinds.Face(ticked))
+  if button.kindsFace ~= face then
+    button.kindsFace = face
+    button:SetLabel(face)
+  end
+  button:SetVariant(Kinds.Narrowed(ticked) and "active" or "ghost")
+end

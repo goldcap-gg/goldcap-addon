@@ -160,8 +160,10 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     ["UI/SniperGearLoop_Camelot.lua"] = "UI/SniperFrame_Camelot.lua",
     -- DEALS' BLACKWATER board: after the other Forever DEALS file it sits beside.
     ["UI/SniperBlackwater_Camelot.lua"] = "UI/SniperGearLoop_Camelot.lua",
+    -- The kinds DEALS' ITEMS board is narrowed to: beside the gear loop whose parts they are.
+    ["Core/ForeverKinds.lua"] = "Core/ForeverGearLoop.lua",
     -- What gear disenchants into, for the tooltip: with the other Forever value rules.
-    ["Core/ForeverDisenchant.lua"] = "Core/ForeverGearLoop.lua",
+    ["Core/ForeverDisenchant.lua"] = "Core/ForeverKinds.lua",
     -- Flips through the neutral Blackwater house: with the other Forever value rules.
     ["Core/ForeverFlips.lua"] = "Core/ForeverDisenchant.lua",
     -- goldcap.gg's gear flips (GCF1's G): its rule, the record of the piece held and SELL's price

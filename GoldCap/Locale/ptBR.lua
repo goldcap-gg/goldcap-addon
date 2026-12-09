@@ -2682,4 +2682,30 @@ GC.Locales.ptBR = {
     "Saqueie qualquer coisa e uma sessão começa sozinha. Aqui você verá o ouro por hora, seu melhor saque, onde farmou e suas dez últimas sessões.",
   ["Already gone: someone bought it first, or the auction house no longer has it"] =
     "Já foi: alguém comprou antes, ou a casa de leilões não tem mais",
+  ["Weapons"] =
+    "Armas",
+  ["Cloth"] =
+    "Tecido",
+  ["Leather"] =
+    "Couro",
+  ["Mail"] =
+    "Malha",
+  ["Plate and other armor"] =
+    "Placa e outras armaduras",
+  ["Recipes"] =
+    "Receitas",
+  ["Pets"] =
+    "Mascotes",
+  ["Other items"] =
+    "Outros itens",
+  ["All items"] =
+    "Todos os itens",
+  ["%d kinds"] =
+    "%d tipos",
+  ["Show on ITEMS"] =
+    "Mostrar em ITEMS",
+  ["Show everything"] =
+    "Mostrar tudo",
+  ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
+    "Escolha o que o quadro ITEMS mostra. Entre as varreduras, o sniper lê só as armas e armaduras marcadas, então as ofertas delas aparecem antes. Receitas, mascotes e outros itens continuam vindo da varredura completa a cada 15 minutos: desmarcá-los só os esconde. Itens fixados sempre aparecem.",
 }

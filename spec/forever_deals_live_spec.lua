@@ -216,4 +216,59 @@ describe("ForeverDeals live rows", function()
       assert.is_nil(rowOf(15210))
     end)
   end)
+  -- The kinds menu on ITEMS (Core/ForeverKinds.lua): a live row is of a kind ticked, or a pin.
+  -- Item 3021 is a weapon (2/7), 4000 cloth (4/1).
+  describe("the kinds ticked on ITEMS", function()
+    local prefs, clientItem
+    local CLASS = { [3021] = { 2, 7 }, [4000] = { 4, 1 } }
+
+    before_each(function()
+      helper.loadModule("Core/ForeverGearLoop.lua", GC)
+      helper.loadModule("Core/ForeverKinds.lua", GC)
+      prefs = {}
+      GC.ForeverScan.Prefs = function() return prefs end
+      clientItem = _G.C_Item
+      _G.C_Item = { GetItemInfoInstant = function(id)
+        local c = CLASS[id]
+        return id, nil, nil, nil, nil, c and c[1], c and c[2]
+      end }
+    end)
+
+    after_each(function() _G.C_Item = clientItem end)
+
+    it("makes no live row of an unticked kind", function()
+      prefs.itemsKinds = { weapons = false }
+      assert.is_nil(D.Live(3021, 2200, 3, 2426, clock))
+      assert.is_nil(rowOf(3021))
+    end)
+
+    it("makes none from a round's sightings of an unticked kind either", function()
+      prefs.itemsKinds = { weapons = false }
+      assert.is_nil(D.LiveBest(3021, { { unit = 2200, qty = 3, vendor = 2426 } }, clock))
+      assert.is_nil(rowOf(3021))
+    end)
+
+    it("makes one of a pinned item whatever its kind", function()
+      prefs.itemsKinds = { weapons = false }
+      GC.db.settings.sniper.watchPins = { 3021 }
+      assert.equal("new", D.Live(3021, 2200, 3, 2426, clock))
+    end)
+
+    it("makes one of a kind still ticked", function()
+      prefs.itemsKinds = { weapons = false }
+      assert.equal("new", D.Live(4000, 2200, 3, 2426, clock))
+    end)
+
+    it("takes a live row off once its kind is unticked, and it does not come back", function()
+      assert.equal("new", D.Live(3021, 2200, 3, 2426, clock))
+      assert.is_not_nil(rowOf(3021))
+      prefs.itemsKinds = { weapons = false }
+      assert.is_true(D.Due(clock))
+      assert.is_true(D.Refresh(clock))
+      assert.is_nil(rowOf(3021))
+      prefs.itemsKinds = nil
+      assert.is_true(D.Refresh(clock))
+      assert.is_nil(rowOf(3021))
+    end)
+  end)
 end)

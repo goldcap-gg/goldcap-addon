@@ -2673,4 +2673,30 @@ GC.Locales.enUS = {
     "Loot anything and a session starts on its own. Here you will see gold an hour, your best loot, where you farmed, and your last ten sessions.",
   ["Already gone: someone bought it first, or the auction house no longer has it"] =
     "Already gone: someone bought it first, or the auction house no longer has it",
+  ["Weapons"] =
+    "Weapons",
+  ["Cloth"] =
+    "Cloth",
+  ["Leather"] =
+    "Leather",
+  ["Mail"] =
+    "Mail",
+  ["Plate and other armor"] =
+    "Plate and other armor",
+  ["Recipes"] =
+    "Recipes",
+  ["Pets"] =
+    "Pets",
+  ["Other items"] =
+    "Other items",
+  ["All items"] =
+    "All items",
+  ["%d kinds"] =
+    "%d kinds",
+  ["Show on ITEMS"] =
+    "Show on ITEMS",
+  ["Show everything"] =
+    "Show everything",
+  ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
+    "Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show.",
 }

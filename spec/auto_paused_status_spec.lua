@@ -26,7 +26,8 @@ describe("the status line of a paused Auto", function()
     end
     if forever then
       for _, m in ipairs({ "Core/DealMath.lua", "Core/FullScan.lua", "Core/ForeverFold.lua", "Core/ForeverDeals.lua",
-        "Core/ForeverGearLoop.lua", "Core/ForeverValue.lua", "UI/SniperGearLoop_Camelot.lua" }) do
+        "Core/ForeverGearLoop.lua", "Core/ForeverKinds.lua", "Core/ForeverValue.lua",
+        "UI/SniperGearLoop_Camelot.lua" }) do
         helper.loadModule(m, GC)
       end
       assert.truthy(GC.Sniper._gear, "the gear loop did not load")

@@ -2609,4 +2609,30 @@ GC.Locales.koKR = {
     "무엇이든 전리품을 얻으면 세션이 저절로 시작됩니다. 여기에서 시간당 골드, 최고의 전리품, 파밍한 장소, 최근 10개 세션을 볼 수 있습니다.",
   ["Already gone: someone bought it first, or the auction house no longer has it"] =
     "이미 사라짐. 누군가 먼저 샀거나 경매장에 더 이상 없습니다",
+  ["Weapons"] =
+    "무기",
+  ["Cloth"] =
+    "천",
+  ["Leather"] =
+    "가죽",
+  ["Mail"] =
+    "사슬",
+  ["Plate and other armor"] =
+    "판금 및 기타 방어구",
+  ["Recipes"] =
+    "제조법",
+  ["Pets"] =
+    "애완동물",
+  ["Other items"] =
+    "기타 아이템",
+  ["All items"] =
+    "모든 아이템",
+  ["%d kinds"] =
+    "%d종류",
+  ["Show on ITEMS"] =
+    "ITEMS에 표시",
+  ["Show everything"] =
+    "모두 표시",
+  ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
+    "ITEMS 보드에 표시할 것을 고르세요. 스캔 사이에 스나이퍼는 선택한 무기와 방어구만 읽으므로 그 거래가 더 빨리 나타납니다. 제조법, 애완동물, 기타 아이템은 계속 15분마다 전체 스캔에서 옵니다. 선택을 해제하면 숨기기만 합니다. 고정한 아이템은 항상 표시됩니다.",
 }

@@ -140,6 +140,9 @@ local function pinned(itemID, cfg)
   end
   return false
 end
+-- Whether the item is pinned (`cfg.watchPins`): WoW: Forever's ITEMS board shows a pin whatever
+-- kind of item the player narrowed it to (Core/ForeverDeals.lua).
+GC.DealMath.Pinned = pinned
 
 function GC.DealMath.BoardAdmits(deal, cfg)
   local minimum = type(cfg) == "table" and cfg.minimumProfitCopper or nil
