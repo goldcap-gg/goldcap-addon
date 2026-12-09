@@ -2,7 +2,8 @@ local _, GC = ...
 
 -- Retail's profession window: a GoldCap panel beside it, on the recipes page, as the owner approved
 -- it (canvas version 17, 2026-10-26). Top to bottom:
--- - the header: the GoldCap mark and brand, and a chip with the open profession's icon and name;
+-- - the header: the GoldCap mark and brand, a chip with the open profession's icon and name, and a
+--   cross that closes the panel (P.SetHidden);
 -- - This recipe: the recipe the window shows, the icon of what it makes with its crafting quality,
 --   how the queue holds it (crafts to make, or the target a restock keeps), and three figures:
 --   what the reagents the player picked cost (a slot with nothing allocated at its cheapest priced
@@ -27,6 +28,11 @@ local _, GC = ...
 -- character's own recipes, never a guild's, a linked list or an NPC's. Its events are its own
 -- (Core/Collection.lua's shape: each registered under pcall), so Core/Init.lua is not touched.
 -- Every line it draws is drawn again whenever it shows again (docs/addon/AGENTS.md "Text").
+--
+-- The player can close it: the cross in its header puts it away, in the save, and leaves a small
+-- GoldCap button where it stood, at the window's edge, that brings it back (a player's request,
+-- 2026-12-09: beside the window it took half of their screen). While it is closed nothing of it is
+-- read or painted.
 GC.CraftPanel = GC.CraftPanel or {}
 local P = GC.CraftPanel
 local U = GC.Theme.Parts
@@ -44,10 +50,13 @@ local setText, colour, wrapping, heightOf, track, restamp = U.setText, U.colour,
 -- two; BADGE_H, BADGE_PAD, BADGE_GAP: the Queue's count after its word, the room either side of its
 -- figures. A Worth crafting row: ROW_PAD and ROW_PAD_Y its margins, ROW_GAP between rows, ROW_ICON
 -- its item, COL_GAP between its columns, ADD and ADD_ICON the "+", PACE_H the pace chip, NAME_MIN
--- the least room its name gets; BAR: the scroll's bar right of the list. The rest are font sizes.
+-- the least room its name gets; BAR: the scroll's bar right of the list. CLOSE and CLOSE_ICON: the
+-- header's cross and the cross drawn in it; TAB and TAB_LOGO: the GoldCap button a closed panel
+-- leaves and the mark on it. The rest are font sizes.
 local LAYOUT = {
   WIDTH = 320, PAD = 11, GAP = 8, LINE_GAP = 2,
   HEAD_H = 24, LOGO = 20, BRAND = 15, BRAND_GAP = 6, CHIP_H = 18, CHIP_ICON = 13, CHIP_PAD = 6,
+  CLOSE = 20, CLOSE_ICON = 12, TAB = 32, TAB_LOGO = 22,
   CARD_PAD = 8, ICON = 28, ICON_GAP = 7, BLOCK_GAP = 7, CELL_GAP = 4, CELL_PAD = 6, CELL_PAD_Y = 5,
   BUTTON_H = 22, BUTTON_GAP = 5, BUTTON_PAD = 8, GLYPH = 10, GLYPH_GAP = 5,
   SEG_H = 21, SEG_PAD = 2, BADGE_H = 13, BADGE_PAD = 4, BADGE_GAP = 5,
@@ -962,8 +971,86 @@ end
 -- The header and the foot
 -- ---------------------------------------------------------------------------------------------
 
--- The GoldCap mark and the brand as the Hoard's header draws them (Parts.newBrand), and the open
--- profession's chip at the right, its icon round as Blizzard's portraits are.
+-- ---------------------------------------------------------------------------------------------
+-- Closing the panel: the cross in its header, and the GoldCap button that brings it back
+-- ---------------------------------------------------------------------------------------------
+
+--- Whether the player closed the panel: kept in the save, beside the list's own switches, until the
+--- GoldCap button at the window's edge brings it back.
+function P.Hidden()
+  return type(GC.db) == "table" and GC.db.craftPanelHidden == true
+end
+
+--- Closes the panel (true) or brings it back (false), and draws the window's side as it now is.
+--- The control clicked hides with the click, and OnLeave is not reliably delivered to a frame
+--- hidden under a stationary cursor (docs/addon/AGENTS.md "Buttons and hover"): its tooltip goes
+--- here.
+function P.SetHidden(hidden)
+  if type(GC.db) ~= "table" then return end
+  GC.db.craftPanelHidden = hidden and true or nil
+  local tip = _G.GameTooltip
+  if tip then tip:Hide() end
+  P.Refresh()
+end
+
+-- The tooltip of the cross and of the GoldCap button: what a click does, in the game tooltip's own
+-- colours.
+local function hintTip(owner, title, line)
+  local tip = _G.GameTooltip
+  if not tip then return end
+  local B = GC.Kit.Tokens.blizzard
+  tip:SetOwner(owner, "ANCHOR_RIGHT")
+  tip:SetText(GC.Util.ClientText(title), 1, 1, 1, 1, true)
+  tip:AddLine(GC.Util.WrapText(GC.Util.ClientText(line)), B.tipLabel[1], B.tipLabel[2], B.tipLabel[3], true)
+  tip:Show()
+end
+
+local function hideTip()
+  local tip = _G.GameTooltip
+  if tip then tip:Hide() end
+end
+
+-- The GoldCap button a closed panel leaves where it stood (P.Place: past WoW: Forever's side tabs
+-- too): the GoldCap mark on a small plate of the window's colour in a gold ring, the engine's wash
+-- under the cursor. Its look is its own regions, never a child frame (docs/addon/AGENTS.md
+-- "Layering"). A frame of the recipes page as the panel is, so it goes with the page; made with no
+-- parent and put on the page after, as UI/AuctionHouseTab.lua hangs its tab: WoW: Forever's
+-- controller interface hooks CreateFrame, not SetParent.
+local function buildTab(frame)
+  local T = GC.Theme
+  local tab = CreateFrame("Button")
+  tab:Hide()
+  tab:SetSize(LAYOUT.TAB, LAYOUT.TAB)
+  tab:EnableMouse(true)
+  tab:RegisterForClicks("LeftButtonUp")
+  tab.bg = T.ShapeTexture(tab, "BACKGROUND", "control", GC.Kit.Tokens.rgb("windowTop"))
+  tab.bg:SetAllPoints()
+  tab.ring = T.ShapeTexture(tab, "BORDER", "control", GOLD_RING, true)
+  tab.ring:SetAllPoints()
+  tab.logo = tab:CreateTexture(nil, "ARTWORK")
+  tab.logo:SetTexture(T.MEDIA .. "GoldCap")
+  tab.logo:SetSize(LAYOUT.TAB_LOGO, LAYOUT.TAB_LOGO)
+  tab.logo:SetPoint("CENTER", tab, "CENTER", 0, 0)
+  tab.hover = T.ShapeTexture(tab, "HIGHLIGHT", "control", K.hoverWash)
+  tab.hover:SetAllPoints()
+  tab:SetScript("OnClick", function() P.SetHidden(false) end)
+  tab:SetScript("OnEnter", function(self)
+    hintTip(self, "GoldCap", GC.L["Show the GoldCap panel: Worth crafting and your craft queue."])
+  end)
+  tab:SetScript("OnLeave", hideTip)
+  -- Back with the recipes page, as the panel's OnShow: one repaint says whether it still belongs.
+  tab:SetScript("OnShow", function()
+    if not P._showing then P.Queue() end
+  end)
+  tab:SetParent(frame.CraftingPage)
+  tab:SetClampedToScreen(true)
+  P.Place(tab, frame)
+  return tab
+end
+
+-- The GoldCap mark and the brand as the Hoard's header draws them (Parts.newBrand), the cross that
+-- closes the panel at the right, and the open profession's chip left of it, its icon round as
+-- Blizzard's portraits are. The cross is the one GoldCap's windows close with (Theme.CloseIcon).
 local function buildHeader(f)
   local T = GC.Theme
   local head = CreateFrame("Frame", nil, f)
@@ -973,9 +1060,22 @@ local function buildHeader(f)
   U.newBrand(f, LAYOUT.LOGO, LAYOUT.BRAND, LAYOUT.BRAND_GAP)
   f.logo:SetPoint("LEFT", head, "LEFT", 0, 0)
   f.brand:SetText("GoldCap")
+  local close = T.Button(head, "ghost")
+  close:SetSize(LAYOUT.CLOSE, LAYOUT.CLOSE)
+  close:SetPoint("RIGHT", head, "RIGHT", 0, 0)
+  close.icon = close:CreateTexture(nil, "ARTWORK")
+  close.icon:SetSize(LAYOUT.CLOSE_ICON, LAYOUT.CLOSE_ICON)
+  close.icon:SetPoint("CENTER")
+  T.CloseIcon(close, K.text3)
+  close:SetScript("OnClick", function() P.SetHidden(true) end)
+  close:SetScript("OnEnter", function(self)
+    hintTip(self, GC.L["Hide this panel"], GC.L["The GoldCap button at the window's edge brings it back."])
+  end)
+  close:SetScript("OnLeave", hideTip)
+  f.close = close
   local chip = T.Chip(head)
   chip:SetHeight(LAYOUT.CHIP_H)
-  chip:SetPoint("RIGHT", head, "RIGHT", 0, 0)
+  chip:SetPoint("RIGHT", close, "LEFT", -LAYOUT.BRAND_GAP, 0)
   chip.icon = chip:CreateTexture(nil, "OVERLAY")
   chip.icon:SetSize(LAYOUT.CHIP_ICON, LAYOUT.CHIP_ICON)
   chip.icon:SetPoint("LEFT", chip, "LEFT", 3, 0)
@@ -1116,10 +1216,21 @@ function P.Refresh()
   if not (f and frame) then return end
   local page = frame.CraftingPage
   if not (type(page) == "table" and page:IsVisible()) then return end
+  local tab = P._tab
   if not GC.CraftClient.IsOwnList() then
     f:Hide()
+    tab:Hide()
     return
   end
+  -- Closed by the player: the GoldCap button stands where the panel stood, and nothing is read.
+  if P.Hidden() then
+    f:Hide()
+    P._showing = true
+    tab:Show()
+    P._showing = false
+    return
+  end
+  tab:Hide()
   f:SetHeight(frame:GetHeight())
   P._showing = true
   f:Show()
@@ -1156,6 +1267,7 @@ function P.Attach()
   local frame = window()
   if not (frame and type(frame.CraftingPage) == "table") then return end
   P._frame = build(frame)
+  P._tab = buildTab(frame)
   local registry = _G.EventRegistry
   if type(registry) == "table" and type(registry.RegisterCallback) == "function" then
     pcall(registry.RegisterCallback, registry, "ProfessionsRecipeListMixin.Event.OnRecipeSelected", P.Queue, P)

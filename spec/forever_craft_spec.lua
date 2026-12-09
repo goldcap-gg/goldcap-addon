@@ -89,6 +89,11 @@ describe("Forever craft panel", function()
     tab:SetSize(43, 51)
     TS.frame.ProfessionsOverviewTab = tab
     assert.same({ "TOPLEFT", TS.frame, "TOPRIGHT", 43, 0 }, { show():GetPoint(1) })
+    -- The GoldCap button a closed panel leaves stands where the panel stood, past the tabs too.
+    local close = P._frame.close
+    close:GetScript("OnClick")(close, "LeftButton")
+    assert.is_true(P._tab:IsVisible())
+    assert.same({ "TOPLEFT", TS.frame, "TOPRIGHT", 43, 0 }, { P._tab:GetPoint(1) })
   end)
 
   it("stands at the window's edge when it hangs no tabs there", function()

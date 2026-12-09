@@ -109,7 +109,7 @@ describe("craft panel", function()
   end
 
   describe("the header", function()
-    it("says GoldCap and names the open profession with its icon in a chip at the right", function()
+    it("says GoldCap and names the open profession with its icon in a chip left of the cross", function()
       load()
       local f = show()
       assert.equal("GoldCap", f.brand:GetText())
@@ -123,7 +123,8 @@ describe("craft panel", function()
       -- Round, as the board draws it: through the mask Blizzard's portraits use.
       assert.equal("Interface\\CharacterFrame\\TempPortraitAlphaMask", W.state(chip.icon).mask)
       local point, relative, relativePoint = chip:GetPoint(1)
-      assert.same({ "RIGHT", f.header, "RIGHT" }, { point, relative, relativePoint })
+      assert.same({ "RIGHT", f.close, "LEFT" }, { point, relative, relativePoint })
+      assert.same({ "RIGHT", f.header, "RIGHT", 0, 0 }, { f.close:GetPoint(1) })
       -- As wide as its icon and its name: a name is never cut.
       assert.is_true(chip:GetWidth() >= chip.icon:GetWidth() + chip.text:GetUnboundedStringWidth())
     end)
@@ -137,6 +138,104 @@ describe("craft panel", function()
       load({ professionName = "" })
       f = show()
       assert.is_false(f.profession:IsShown())
+    end)
+  end)
+
+  -- A player's request (2026-12-09): beside the window the panel took half of their screen. The
+  -- cross closes it, in the save, and a small GoldCap button where it stood brings it back.
+  describe("closing the panel", function()
+    local function click(b) b:GetScript("OnClick")(b, "LeftButton") end
+
+    it("shows until the player closes it, with no GoldCap button beside it", function()
+      load()
+      local f = show()
+      assert.is_true(f:IsShown())
+      assert.is_false(P._tab:IsShown())
+      assert.is_nil(GC.db.craftPanelHidden)
+    end)
+
+    it("closes with the cross, kept in the save, and leaves the GoldCap button where it stood", function()
+      load()
+      local f = show()
+      click(f.close)
+      assert.is_false(f:IsShown())
+      assert.is_true(GC.db.craftPanelHidden)
+      local tab = P._tab
+      assert.is_true(tab:IsVisible())
+      -- A frame of the recipes page, so it goes with the page, at the panel's place.
+      assert.equal(TS.page, tab:GetParent())
+      assert.same({ "TOPLEFT", TS.frame, "TOPRIGHT", 0, 0 }, { tab:GetPoint(1) })
+      assert.is_true(W.state(tab).clamped)
+      assert.same({ "LeftButtonUp" }, W.state(tab).clicks)
+      assert.equal(GC.Theme.MEDIA .. "GoldCap", W.state(tab.logo).file)
+    end)
+
+    it("comes back with a click on the GoldCap button, its list painted", function()
+      load()
+      prices()
+      local f = show()
+      click(f.close)
+      click(P._tab)
+      assert.is_true(f:IsShown())
+      assert.is_false(P._tab:IsShown())
+      assert.is_nil(GC.db.craftPanelHidden)
+      assert.same({ 1, 2, 3 }, ids())
+    end)
+
+    it("opens closed while the save says so, and reads nothing", function()
+      load()
+      prices()
+      GC.db.craftPanelHidden = true
+      local f = show()
+      assert.is_false(f:IsShown())
+      assert.is_true(P._tab:IsVisible())
+      assert.is_nil(P._rows)
+      -- Another recipe picked, the list refreshed: still nothing painted.
+      TS.trigger("ProfessionsRecipeListMixin.Event.OnRecipeSelected")
+      P._events:GetScript("OnEvent")(P._events, "TRADE_SKILL_LIST_UPDATE")
+      TS.runTimers()
+      assert.is_false(f:IsShown())
+      assert.is_nil(P._rows)
+    end)
+
+    for _, flag in ipairs({ "guild", "linked", "npc" }) do
+      it("shows neither the panel nor the GoldCap button for a " .. flag .. " list", function()
+        load({ external = { [flag] = true } })
+        GC.db.craftPanelHidden = true
+        assert.is_false(show():IsShown())
+        assert.is_false(P._tab:IsShown())
+      end)
+    end
+
+    -- The control clicked hides under a cursor that has not moved, and OnLeave is not reliably
+    -- delivered then (docs/addon/AGENTS.md "Buttons and hover"): the click puts its tooltip away.
+    it("says on each control what a click does, and puts the tooltip away with the click", function()
+      load()
+      local saved = _G.GameTooltip
+      finally(function() _G.GameTooltip = saved end)
+      local tip = { lines = {} }
+      _G.GameTooltip = {
+        SetOwner = function(_, owner) tip.owner = owner end,
+        SetText = function(_, text) tip.text, tip.lines = text, {} end,
+        AddLine = function(_, text) tip.lines[#tip.lines + 1] = text end,
+        Show = function() tip.shown = true end,
+        Hide = function() tip.shown = false end,
+      }
+      local f = show()
+      f.close:GetScript("OnEnter")(f.close)
+      assert.equal(f.close, tip.owner)
+      assert.equal(GC.L["Hide this panel"], tip.text)
+      assert.same({ GC.Util.WrapText(GC.L["The GoldCap button at the window's edge brings it back."]) }, tip.lines)
+      assert.is_true(tip.shown)
+      click(f.close)
+      assert.is_false(tip.shown)
+      local tab = P._tab
+      tab:GetScript("OnEnter")(tab)
+      assert.equal(tab, tip.owner)
+      assert.equal("GoldCap", tip.text)
+      assert.same({ GC.Util.WrapText(GC.L["Show the GoldCap panel: Worth crafting and your craft queue."]) }, tip.lines)
+      click(tab)
+      assert.is_false(tip.shown)
     end)
   end)
 
