@@ -154,14 +154,39 @@ describe("the Deals readout", function()
     assert.equal("deals 0 · items 2 · filtered 2 · 4 keys", status.text)
   end)
 
+  -- The pages evaluate every row as they come; the pass's end evaluates only each item's best row
+  -- again (GC.FullScan.BestRows). All of a WoW: Forever pass's rows again was a 200-290 ms frame
+  -- (owner's client, 2026-12-09, diag/ah-open-lag).
+  it("evaluates at its end only each item's best row, and keeps the pages' filtered count", function()
+    local GC, status = loadSniper()
+    GC.SniperDecision.PreScreen = function() return {} end
+    GC.Data.GetItemValue = function(itemID) return itemID ~= 9 and { mv = 400000 } or nil end
+    local evaluate, handed = GC.FullScan.Evaluate, {}
+    GC.FullScan.Evaluate = function(rows, ...)
+      handed[#handed + 1] = #rows
+      return evaluate(rows, ...)
+    end
+    pass(GC, { { browseRow(1, 200000), browseRow(9, 100) }, { browseRow(1, 150000), browseRow(2, 200000) } })
+    assert.same({ 2 }, handed)
+    assert.equal("deals |cfff7cf5a2|r · items 4 · filtered 1", status.text) -- item 1 came twice
+  end)
+
+  it("counts each pass's filtered rows anew", function()
+    local GC, status = loadSniper()
+    pass(GC, { { browseRow(1, 100), browseRow(2, 100) } })
+    results = {}
+    pass(GC, { { browseRow(3, 100) } })
+    assert.equal("deals 0 · items 1 · filtered 1", status.text)
+  end)
+
   it("puts the deals count in gold once there are any", function()
     local GC, status = loadSniper()
     local found = { itemID = 1, unitPrice = 100, qty = 1, avail = 3, profit = 900000, estProfit = 900000,
       discount = 0.5, tier = "GOOD", status = "WATCH", action = "Check" }
     GC.FullScan.Evaluate = function() return { found }, 0 end
     set(upvalue(GC.Sniper.OnForeverFold, "refreshRows"), "renderList", function() return {} end) -- no rows to draw
-    pass(GC, { { browseRow(1, 100) } })
-    assert.equal("deals |cfff7cf5a1|r · items 1 · filtered 0", status.text)
+    pass(GC, { { browseRow(2, 100) } }) -- screened by its page: no price
+    assert.equal("deals |cfff7cf5a1|r · items 1 · filtered 1", status.text)
   end)
 
   -- The watch loop re-checks a handful of items on its own, one a second, and said so on the same

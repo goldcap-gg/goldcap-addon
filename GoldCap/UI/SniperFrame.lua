@@ -396,6 +396,10 @@ local fullScanToken = 0
 -- some on the next tail slice.
 local streamRows = {}      -- rows (RowsFromBrowse's { itemID, count, buyoutStack } shape) accumulated across every page of the CURRENT scan pass
 local streamRowsCount = 0  -- #streamRows already handed to EvaluateDelta -- its fromIndex on the next call
+-- Each item's best row of the CURRENT pass (GC.FullScan.EvaluateDelta's `best`), which the pass's
+-- end evaluates alone (applyFullScanResults), and the rows its pages screened, which the pass's end
+-- makes the board's filtered count. Table fields: this file is at its 200-local ceiling.
+GC.Sniper._passBest, GC.Sniper._passScreened = {}, 0
 
 -- Purchase-flow bookkeeping. A row is "pinned" (activeItemID[itemID] = true) from the
 -- first arming click until the purchase resolves, so refreshRows() never repurposes it
@@ -4122,12 +4126,15 @@ end
 -- and whether a deal this pass did not report is a deal that is GONE or merely one this pass
 -- could not see.
 local function applyFullScanResults(rowsList, groupCount, kind)
-  local screened
   local previous = scanDeals
   local seen = {}
   for _, row in ipairs(rowsList) do seen[row.itemID] = true end
-  scanDeals, screened = GC.FullScan.Evaluate(rowsList, GC.Data.GetItemValue, GC.db.settings.sniper, 100)
-  GC.Sniper._screenedCount = screened or 0
+  -- The pass's deals from each item's best row alone (GC.FullScan.BestRows): the pages already
+  -- evaluated every row, and counted what they screened (onRows). Every row again was the whole
+  -- pass's work in one frame, 200-290 ms on a WoW: Forever house (owner's client, 2026-12-09).
+  scanDeals = GC.FullScan.Evaluate(GC.FullScan.BestRows(GC.Sniper._passBest), GC.Data.GetItemValue,
+    GC.db.settings.sniper, 100)
+  GC.Sniper._screenedCount = GC.Sniper._passScreened
   -- A classes pass browses four item classes; the wide pass browses everything. Replacing the
   -- board wholesale from a classes pass therefore DELETED every out-of-class find the last
   -- wide pass made -- a BoE the sniper flagged vanished a few seconds later, with nothing
@@ -4211,10 +4218,11 @@ local function applyFullScanResults(rowsList, groupCount, kind)
   if #pingDeals > 0 then pingNewHotDeals(pingDeals) end
   refreshStaleText() -- B: refresh on every completed scan, not just AH open
   -- T6: the streaming counters only make sense within one scan pass -- the reconcile above
-  -- just replaced scanDeals wholesale from the full rows list, so whatever EvaluateDelta had
+  -- just replaced scanDeals wholesale from the pass's best rows, so whatever EvaluateDelta had
   -- already walked is moot. Reset here (the scan's one completion point) rather than in
   -- every caller.
   streamRows, streamRowsCount = {}, 0
+  GC.Sniper._passBest, GC.Sniper._passScreened = {}, 0
   -- Live price caps, addon task 4: a capped commodity whose floor THIS pass's own book shows
   -- at or under the player's cap goes straight to the drill queue, same priority = 1, cap =
   -- true the key poll's onHit already gives a capped realm item below -- the book pass is the
@@ -4574,9 +4582,10 @@ GC.Sniper._bookPass = GC.BookPass.New({
     local tailRows = GC.FullScan.RowsFromBrowse(tail, GC.Data.GetItemValue, GC.db.settings.sniper)
     for _, row in ipairs(tailRows) do streamRows[#streamRows + 1] = row end
     local deltaDeals, newRowsCount, deltaScreened = GC.FullScan.EvaluateDelta(
-      streamRows, streamRowsCount, GC.Data.GetItemValue, GC.db.settings.sniper)
+      streamRows, streamRowsCount, GC.Data.GetItemValue, GC.db.settings.sniper, GC.Sniper._passBest)
     streamRowsCount = newRowsCount
     GC.Sniper._screenedCount = (GC.Sniper._screenedCount or 0) + (deltaScreened or 0)
+    GC.Sniper._passScreened = GC.Sniper._passScreened + (deltaScreened or 0)
     for _, deal in ipairs(deltaDeals) do deal.stale = true end
     local pingDeals = GC.FullScan.CollectNewHot(deltaDeals, seenHotDeals)
     GC.Sniper._churnSeq = GC.Sniper._churnSeq + 1
@@ -5104,6 +5113,8 @@ local function startFullScan(kindOverride)
   fullScanToken = fullScanToken + 1
   lastBrowseEventAt = 0
   streamRows, streamRowsCount = {}, 0
+  -- Each item's best row of this pass (GC.FullScan.EvaluateDelta), which its end evaluates.
+  GC.Sniper._passBest, GC.Sniper._passScreened = {}, 0
   GC.Sniper._screenedCount = 0
   mode = "fullscan"
   -- Caps fixes 3b, round 1: the Commodities board has just switched stores. A cap row put on

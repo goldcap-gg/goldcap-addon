@@ -72,7 +72,11 @@ end
 --
 -- `first` lets EvaluateDelta walk only the tail of `rows` (a streamed scan page) while
 -- Evaluate walks the whole thing (first = 1) -- same per-row body either way.
-local function evaluateFrom(rows, first, getValue, cfg)
+--
+-- `best` (itemID -> { row, profit }, optional, kept by the caller across a pass's pages): each
+-- item's row whose deal made the most so far, by the same rule as the dedupe above, so first seen
+-- wins a tie across pages as within one. GC.FullScan.BestRows hands them back for the pass's end.
+local function evaluateFrom(rows, first, getValue, cfg, best)
   local bestByItem = {}
   local screened = 0
   for i = first, #rows do
@@ -110,6 +114,10 @@ local function evaluateFrom(rows, first, getValue, cfg)
         local existing = bestByItem[deal.itemID]
         if not existing or deal.profit > existing.profit then
           bestByItem[deal.itemID] = deal
+        end
+        local kept = best and best[deal.itemID]
+        if best and (not kept or deal.profit > kept.profit) then
+          best[deal.itemID] = { row = row, profit = deal.profit }
         end
       else
         -- A discount below watchDiscount is a screen too -- DealMath.Evaluate returning nil
@@ -164,10 +172,24 @@ end
 -- per-call dedupe is never actually exercised across chunk boundaries, only within one.
 -- MergeDeals' incoming-wins rule (below) only matters once a *second* pass starts merging
 -- fresher rows over the first pass's results.
-function GC.FullScan.EvaluateDelta(rows, fromIndex, getValue, cfg)
-  local deals, screened = evaluateFrom(rows, fromIndex + 1, getValue, cfg)
+--
+-- `best`: evaluateFrom's, kept across the pass's pages. Not every itemID is one item group: gear
+-- browses one group per item level, so the same item can come on two pages.
+function GC.FullScan.EvaluateDelta(rows, fromIndex, getValue, cfg, best)
+  local deals, screened = evaluateFrom(rows, fromIndex + 1, getValue, cfg, best)
   table.sort(deals, compareDeals)
   return deals, #rows, screened
+end
+
+-- The rows a pass's `best` kept (EvaluateDelta), one an item. Evaluate over them is Evaluate over
+-- every row of the pass, while the values and settings stay as the pages read them: a row that
+-- made no deal, or a lesser one for its item, changes nothing in Evaluate's answer. The pass's end
+-- evaluates these alone (UI/SniperFrame.lua's applyFullScanResults): all of a WoW: Forever pass's
+-- 7,000 rows again was a 200-290 ms frame (owner's client, 2026-12-09, diag/ah-open-lag).
+function GC.FullScan.BestRows(best)
+  local rows = {}
+  for _, kept in pairs(best or {}) do rows[#rows + 1] = kept.row end
+  return rows
 end
 
 -- Combines a previously-merged deal set with a newly-evaluated page. Dedupes by itemID

@@ -547,6 +547,42 @@ describe("EvaluateDelta/MergeDeals", function()
     assert.same(singleCapped, mergedCapped)
   end)
 
+  -- The pass's end evaluates only each item's best row (UI/SniperFrame.lua's applyFullScanResults):
+  -- all of a WoW: Forever pass's rows again was a 200-290 ms frame (owner's client, 2026-12-09).
+  -- Gear browses one item group per item level, so one item can come on two pages.
+  it("gives, from each item's best row of the pass, what Evaluate gives from every row", function()
+    local values = { [1] = { mv = 1000 }, [2] = { mv = 1000 }, [3] = { mv = 1000 }, [4] = { mv = 1000 } }
+    local function getValue(id) return values[id] end
+    local pages = {
+      { mkBrowseRow(1, 700), mkBrowseRow(2, 500), mkBrowseRow(5, 100) }, -- 5 has no value: screened
+      { mkBrowseRow(1, 400), mkBrowseRow(3, 600, 2) },                   -- 1 again, better
+      { mkBrowseRow(2, 500), mkBrowseRow(4, 990), mkBrowseRow(3, 600, 2) }, -- 2 and 3 tie; 4 too dear
+    }
+    local rows, best, screened, from = {}, {}, 0, 0
+    for _, page in ipairs(pages) do
+      for _, row in ipairs(page) do rows[#rows + 1] = row end
+      local _, n, s = GC.FullScan.EvaluateDelta(rows, from, getValue, settings, best)
+      from, screened = n, screened + s
+    end
+    local whole, wholeScreened = GC.FullScan.Evaluate(rows, getValue, settings, 100)
+    local kept = GC.FullScan.BestRows(best)
+    assert.equal(3, #whole)
+    assert.equal(3, #kept)
+    assert.same(whole, GC.FullScan.Evaluate(kept, getValue, settings, 100))
+    assert.equal(wholeScreened, screened)
+    -- The tie keeps the row seen first, as Evaluate's own dedupe does.
+    local function keptRow(itemID) for _, row in ipairs(kept) do if row.itemID == itemID then return row end end end
+    assert.equal(pages[1][2], keptRow(2))
+    assert.equal(pages[2][1], keptRow(1))
+    assert.same(GC.FullScan.Evaluate(rows, getValue, settings, 2), GC.FullScan.Evaluate(kept, getValue, settings, 2))
+  end)
+
+  it("keeps nothing when it is given no store", function()
+    local deals = GC.FullScan.EvaluateDelta({ mkBrowseRow(1, 100) }, 0, function() return { mv = 1000 } end, settings)
+    assert.equal(1, #deals)
+    assert.same({}, GC.FullScan.BestRows(nil))
+  end)
+
   -- Caps fixes 3a: a "your price" row (UI/SniperFrame.lua's buildCapDeal, `cap` = the player's
   -- price in copper) is not a browse aggregate. The pass's own row for the same item is, and it
   -- used to replace the cap row outright -- incoming wins -- and then the hundred-row cut ranked
