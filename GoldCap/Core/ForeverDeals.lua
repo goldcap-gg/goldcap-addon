@@ -1208,7 +1208,11 @@ end
 -- is one version, not the item's floor: the item is listed, its floor stays as it is.
 -- Only tables are written here; the rows are built on the board clock (Refresh). Answers how
 -- many items' entries moved.
-function GC.ForeverDeals.OnBrowsePass(book, whole)
+-- `own`: the full scan's own pass (Core/ForeverScan.lua's toBoard), whose fold lands a few frames
+-- later and is built whole. The view still takes what it read, but no row is built again on the
+-- fold it replaces: a patch of every item the pass moved, thrown away 0.3 s later, was 59 ms at the
+-- end of a scan (owner's client, 2026-12-09, diag/ah-open-lag).
+function GC.ForeverDeals.OnBrowsePass(book, whole, own)
   local fold = currentFold()
   if not (fold and type(book) == "table") then return 0 end
   -- A pass given up is no lap: what its rows bring counts with the last whole one.
@@ -1223,6 +1227,7 @@ function GC.ForeverDeals.OnBrowsePass(book, whole)
   local function set(itemID, entry, fromFloor, toFloor)
     v.items[itemID] = entry
     moved = moved + 1
+    if own then return end
     if shown(itemID) or (toFloor and (not fromFloor or toFloor < fromFloor)) then dirty[itemID] = true end
   end
   for itemID, row in pairs(book) do
@@ -1249,8 +1254,8 @@ function GC.ForeverDeals.OnBrowsePass(book, whole)
         if was ~= floor then set(itemID, { floor = floor, qty = row.qty }, was, floor) end
       end
       -- A variant's units, or gear's, are one version's too.
-      if not row.variants and type(row.qty) == "number" and (not prev or prev.qty ~= row.qty) and shown(itemID)
-          and not isGear(fold.items[itemID]) then
+      if not own and not row.variants and type(row.qty) == "number" and (not prev or prev.qty ~= row.qty)
+          and shown(itemID) and not isGear(fold.items[itemID]) then
         unitsDue[itemID] = row.qty
       end
     end
