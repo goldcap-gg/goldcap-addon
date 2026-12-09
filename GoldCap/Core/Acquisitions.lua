@@ -106,11 +106,14 @@ local function mulDivFloor(left, right, denominator)
 end
 
 local function sequenceFor(id)
-  local value = type(id) == "string" and id:match("^acq:(%d+)$") or nil
+  local value = type(id) == "string" and (id:match("^acq:(%d+)$") or id:match("^site:(%d+)$")) or nil
   return value and tonumber(value) or 0
 end
 
 local function lessByFIFO(left, right)
+  -- A lot bought on another computer (Core/SiteLots.lua) costs only what this computer's own
+  -- batches leave uncovered, so it comes after every one of them, whatever its date.
+  if (left.siteLot == true) ~= (right.siteLot == true) then return right.siteLot == true end
   local leftAt = left.acquiredAt or left.completedAt or 0
   local rightAt = right.acquiredAt or right.completedAt or 0
   if leftAt ~= rightAt then return leftAt < rightAt end
@@ -1721,6 +1724,12 @@ local function onlyKey(lots, itemID)
     return nil, "ambiguous_position"
   end
   return key
+end
+
+--- The item's only position key among `lots` (each { positionKey }), or nil and why: the rule a
+--- mailed item's cost moves under, which a lot from goldcap.gg (Core/SiteLots.lua) also follows.
+function GC.Acquisitions.OnlyKey(lots, itemID)
+  return onlyKey(lots, itemID)
 end
 
 --- At a mail's MAIL_SEND_SUCCESS, on the sender: moves the cost of the units it carried off the

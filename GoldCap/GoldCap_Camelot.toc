@@ -49,6 +49,7 @@ Core/Welcome.lua
 Core/ItemNames.lua
 Core/AppLedger.lua
 Core/Acquisitions.lua
+Core/SiteLots.lua
 Core/PurchaseCapture.lua
 Core/DeadLots.lua
 Core/Ledger.lua

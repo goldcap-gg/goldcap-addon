@@ -1,5 +1,11 @@
 # GoldCap
 
+## 0.52.0 (2026-12-09)
+
+- Playing on two computers with the GoldCap Companion: SELL and MY LOTS now know what the items you
+  bought on the other computer cost, so their rows show your cost, your profit and repost advice
+  again. Needs GoldCap Companion 1.31.0.
+
 ## 0.51.1 (2026-12-08)
 
 - WoW: Forever: DEALS no longer lists an item as Below vendor after a game update lowered what a

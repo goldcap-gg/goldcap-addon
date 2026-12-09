@@ -688,6 +688,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
       -- nothing else revisits it -- SetImported only fires when an import actually lands.
       if GC.Data.WarnRegionMismatch then GC.Data.WarnRegionMismatch() end
     end
+    -- What this character bought on another computer, as goldcap.gg's FIFO holds it open: read
+    -- once, into memory, for SELL and MY LOTS to cost with (Core/SiteLots.lua). Both games.
+    if GC.SiteLots then GC.SiteLots.Adopt(_G.GoldCap_AppData) end
     if GC.AppLedger then
       -- Sold tab: adopt the companion-written ledger summary the same way
       -- AdoptAppData above adopts prices -- once, at load, memory only.
