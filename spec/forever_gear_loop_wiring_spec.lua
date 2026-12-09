@@ -559,6 +559,19 @@ describe("Forever gear loop wiring", function()
       assert.equal(1, #GC.db.foreverGearLoop.rounds)
     end)
 
+    -- Given up at once, the list would be free for a keys batch, which would take the page's answer
+    -- for its own (UI/SniperFrame.lua's _FoldKeysBatch).
+    it("waits for a page on the wire before giving the round up for a change, as every stop does", function()
+      advance(2.25)                                -- weapons asked
+      untick("weapons")
+      advance(0.25)                                -- the page is still out
+      assert.is_false(S._TrySendKeysBatch())       -- the list stays the loop's
+      assert.equal(0, batches)
+      answer({}, true, true)                       -- it lands: the round is given up
+      for _ = 1, 12 do advance(0.25) end
+      assert.equal("4/1", filterOf(sent[#sent]))
+    end)
+
     it("sends nothing with no gear ticked", function()
       untick("weapons", "cloth", "leather", "mail", "rest")
       for _ = 1, 40 do advance(0.25) end
@@ -870,15 +883,21 @@ describe("Forever gear loop wiring", function()
       assert.same({ { classID = 4, subClassID = 1 } }, sent[#sent].itemClassFilters)
     end)
 
-    it("counts the keys its rings read in the round's line", function()
+    -- One ring's keys, so a round of the whole gear (a ring before each of five parts) and a round
+    -- of cloth alone (one ring) compare: the in-game check reads the second against the first.
+    it("writes the keys of the round's last whole ring in its line", function()
       answer({ row(30001, 30, 0, 3000000, 1), row(30002, 30, 0, 3000000, 1), row(30003, 30, 0, 3000000, 1) },
         true, true)                       -- the first ring: three keys
       for _ = 1, 9 do
         advance(0.75)
-        answer({}, true, true)
+        if isRing(sent[#sent]) then
+          answer({ row(30001, 30, 0, 3000000, 1), row(30002, 30, 0, 3000000, 1) }, true, true)
+        else
+          answer({}, true, true)
+        end
       end
       assert.equal(1, #GC.db.foreverGearLoop.rounds)
-      assert.matches("^%d+ [%d.]+ %d+ %d+ %d+ %d+ %d+ %d+ 3$", GC.db.foreverGearLoop.rounds[1])
+      assert.matches("^%d+ [%d.]+ %d+ %d+ %d+ %d+ %d+ %d+ 2$", GC.db.foreverGearLoop.rounds[1])
     end)
 
     it("is a gear flip row the ring sees in the window, any suffix, with no version read, its Check on that key", function()

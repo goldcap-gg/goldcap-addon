@@ -66,8 +66,9 @@ local G = { on = false, classAt = 1, active = nil, sent = false, outAt = nil, st
   sending = false, run = 1, nextAt = 0, pokeAt = 0, ringAt = -LIM.RING_SECONDS, asked = {}, passes = {},
   round = 0, ringBefore = nil, ringRun = 0, ringFrom = nil,
   -- The kinds ticked on ITEMS (Core/ForeverKinds.lua): their key, the set, the first part they read
-  -- (nil with no gear ticked), and the keys this round's rings read, for its journal line.
-  kindsKey = nil, ticked = nil, firstPart = nil, ringKeys = 0 }
+  -- (nil with no gear ticked), and the keys of the round's last whole ring (`ringRead`: of the ring
+  -- being read), for its journal line.
+  kindsKey = nil, ticked = nil, firstPart = nil, ringKeys = 0, ringRead = 0 }
 S._gear = G
 
 local function trace(tag)
@@ -385,7 +386,7 @@ local ringNext, ringSight, ringSightAt, partReadAt = {}, {}, nil, {}
 -- searching that key. Nothing else is judged here: under the vendor price and under market are the
 -- whole reads', which read these keys too.
 local function ringRows(tail)
-  G.ringKeys = G.ringKeys + (type(tail) == "table" and #tail or 0)
+  G.ringRead = G.ringRead + (type(tail) == "table" and #tail or 0)
   noteFlipKeys(tail)
   local D, F = GC.Data, GC.ForeverGearFlips
   if not (D and D.ForeverGear and F and F.Sighting and type(tail) == "table") then return end
@@ -516,6 +517,7 @@ local function ringDone()
   Loop.NoteGear(GC.db, time(), "rings")
   dropUnlisted(RING_SLOT, G.ringRun)
   readFrom[RING_SLOT] = G.ringFrom
+  G.ringKeys = G.ringRead
   ringSight, ringSightAt, ringNext = ringNext, G.ringFrom, {}
   for itemID in pairs(waiting) do
     if flipClass[itemID] == RING_SLOT then
@@ -814,6 +816,13 @@ local function readKinds()
   local ticked = K.Ticked(scan and scan.Prefs and scan.Prefs() or nil)
   local key = K.Key(ticked)
   if key == G.kindsKey then return end
+  -- A page of ours on the wire is waited for, as every stop waits (G.stopping): given up now, the
+  -- list would be free for a keys batch, which would take the page's answer for its own. Its answer
+  -- gives the round up (S._GearBrowse), and the next tick takes the new choice.
+  if G.active and G.sent and onWire() then
+    G.stopping = true
+    return
+  end
   if G.kindsKey then G.Abort("kinds") end
   G.kindsKey, G.ticked, G.firstPart = key, ticked, K.NextPart(ticked, 0)
   G.ring = newPass(K.Ring(ticked) or Loop.C.RING, ringRows, ringDone)
@@ -864,7 +873,7 @@ function G.Tick()
     if G.ringBefore ~= G.classAt and ringWanted() then
       G.ringBefore = G.classAt
       G.active = G.ring
-      G.ringRun, G.ringFrom, ringNext = G.ringRun + 1, now, {}
+      G.ringRun, G.ringFrom, ringNext, G.ringRead = G.ringRun + 1, now, {}, 0
     else
       G.active = G.passes[G.classAt]
       G.classFrom = now
