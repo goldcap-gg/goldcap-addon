@@ -636,8 +636,9 @@ local autoScanTicker
 -- speeding up any one of them cannot silently stop the other two. Starts on the watch loop --
 -- it is the latency-sensitive one, and the browse scan is a marathon either way. The order is
 -- the rotation, so it is a table rather than three booleans: adding a fourth consumer must not
--- mean rewriting the arbiter's branching.
-local SLOT_ORDER = { "watch", "verify" }
+-- mean rewriting the arbiter's branching. "sell" is the Sell tab's pricing walk, a member only while
+-- the tab is on screen, where the other two stand down (GC.Sniper.OnThrottleReady, step 5).
+local SLOT_ORDER = { "watch", "verify", "sell" }
 local slotTurn = 1
 -- True only for the instant a grant is open. Core/Scanner.lua's advance() reads this through
 -- driver.mayScan and will not send outside it, which is what stops it chaining result -> send
@@ -9863,6 +9864,17 @@ function GC.Sniper.OnThrottleReady()
   -- check), and a drill-down verdict lands in the exact same verdicts table via stampVerdict --
   -- so "the verify walk keeps running only for rows that have no drill-down verdict" (design
   -- doc §3) is already true with no further guard needed here.
+  --
+  -- And the Sell tab's pricing walk, while the tab is on screen. A pass that is not Auto's goes on
+  -- paging behind the tab: WoW: Forever's scan asks for one after reading the full list
+  -- (Core/ForeverScan.lua), and the tab switch only stops a pass when Auto is off. Core/Init.lua
+  -- hands the readiness event to this arbiter first and to the Sell tab after it, so with the watch
+  -- loop and the verify walk standing down the pass took every slot, and the walk read the flag
+  -- false behind each page: twenty seconds of a tab pricing nothing (owner's Sell journal,
+  -- 2026-12-09, `yield not-ready` while the scan was browsing). As a member here it gets every
+  -- other turn. It is asked by trying, like the verify walk: GC.Sell.OnThrottleReady answers
+  -- whether it sent, and a turn it could not use (a key not cached yet, a post on the wire, the
+  -- player busy) goes to the pass in the same call. It claims under its own name, as ever.
   for step = 0, #SLOT_ORDER - 1 do
     local index = (slotTurn - 1 + step) % #SLOT_ORDER + 1
     local who = SLOT_ORDER[index]
@@ -9872,8 +9884,10 @@ function GC.Sniper.OnThrottleReady()
       if scanner and scanner.Wants and view == "deals" and scanner:Wants() then
         served = GC.Sniper._GrantWatchSlot()
       end
-    else
+    elseif who == "verify" then
       served = stepVerifyWalk()
+    elseif view == "sell" and GC.Sell and GC.Sell.OnThrottleReady then
+      served = GC.Sell.OnThrottleReady() == true
     end
     if served then
       slotTurn = index % #SLOT_ORDER + 1
@@ -9882,7 +9896,7 @@ function GC.Sniper.OnThrottleReady()
     end
   end
 
-  -- Neither of the two wanted the turn the pass just yielded, so it is the pass's after all.
+  -- None of the tail wanted the turn the pass just yielded, so it is the pass's after all.
   -- This is what keeps "alternate" from manufacturing idle slots: a tail with nothing to do
   -- never costs the scan a page.
   if passWants and GC.Sniper._bookPass:OnThrottleReady() then

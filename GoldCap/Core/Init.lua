@@ -1047,7 +1047,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
     -- single search slot, and calling it first meant it took every slot ahead of the browse
     -- scan -- see UI/SniperFrame.lua's OnThrottleReady, which now owns that decision. Result
     -- routing (OnKeyInfo/OnItemResults/OnCommodityResults below) stays here: that is delivery,
-    -- not allocation.
+    -- not allocation. With the Sell tab on screen the arbiter's tail offers the tab its turn
+    -- (UI/SniperFrame.lua); a turn it took there leaves this call its search on the wire, and a
+    -- message anybody sent leaves it the flag shut, so no second message goes in one event.
     if GC.Sniper.OnThrottleReady then GC.Sniper.OnThrottleReady() end
     if GC.Sell.OnThrottleReady then GC.Sell.OnThrottleReady() end
   elseif event == "ITEM_KEY_ITEM_INFO_RECEIVED" then

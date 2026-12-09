@@ -153,8 +153,10 @@ GC.SellState = {
   -- `passEndedAt` is when the last whole pass ended, which times the next (Walk.lua's
   -- scheduleNextWalk) and survives the auction house closing; `fullPass` marks the walk running as
   -- one; `visit` is a Refresh for the auction house opening or the tab being shown (Walk.Begin).
+  -- `sent` counts every message this tab has put on the auction house (a price check, the
+  -- listings query, the bulk batch): GC.Sell.OnThrottleReady answers whether its turn sent one.
   refresh = { generation = 0, phase = "idle", queue = {}, index = 0, pending = nil, awaiting = nil,
-    drain = {}, priority = {} },
+    drain = {}, priority = {}, sent = 0 },
   walkRepeatToken = 0, watchdogToken = 0, quoteExpiryGeneration = 0,
   -- The armed post, cancel and removal: the row each stands on and what its first click pinned.
   postingRow = nil, postingPin = nil,

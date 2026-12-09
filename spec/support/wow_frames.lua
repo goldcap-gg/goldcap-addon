@@ -78,6 +78,9 @@ local function region(kind, parent)
   function r:SetShown(v) s.shown = v and true or false end
   function r:IsShown() return s.shown end
   function r:GetParent() return s.parent end
+  -- Region:SetAlpha, every region's (a Frame's and a Texture's own, below, replace it).
+  function r:SetAlpha(a) s.alpha = a end
+  function r:GetAlpha() return s.alpha or 1 end
   -- ScriptRegion:IsMouseOver: whether the cursor is over it, as a spec sets `mouseOver`.
   function r:IsMouseOver() return s.mouseOver == true end
   function r:SetParent(p) s.parent = p end
@@ -161,6 +164,7 @@ function W.FontString(parent, inherits)
   function f:SetWordWrap(v) s.wordWrap = v end
   function f:SetNonSpaceWrap(v) s.nonSpaceWrap = v end
   function f:SetMaxLines(n) s.maxLines = n end
+  function f:SetSpacing(px) s.spacing = px end
   function f:SetTextColor(r, g, b, a) s.color = { r, g, b, a or 1 } end
   function f:GetTextColor() return s.color[1], s.color[2], s.color[3], s.color[4] end
   -- FontInstance's shadow: a template's own is left nil here; a spec reads what the code set.
@@ -279,6 +283,11 @@ function W.CreateFrame(kind, _, parent)
   function f:StartMoving() s.moving = true end
   function f:StopMovingOrSizing() s.moving = false end
   function f:Raise() s.raised = (s.raised or 0) + 1 end
+  -- A window the player resizes by a grip: whether it may be, within what bounds, and the drag.
+  function f:SetResizable(v) s.resizable = v and true or false end
+  function f:IsResizable() return s.resizable == true end
+  function f:SetResizeBounds(minW, minH, maxW, maxH) s.resizeBounds = { minW, minH, maxW, maxH } end
+  function f:StartSizing(point) s.sizing = point or true end
   -- The keyboard: whether the frame takes keys, and whether a key it took goes on to the bindings.
   -- The client starts a frame with neither.
   function f:EnableKeyboard(v) s.keyboard = v and true or false end

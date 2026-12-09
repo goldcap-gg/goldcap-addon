@@ -1,11 +1,23 @@
--- The three calls the Sniper makes into the Sell tab's services: Refresh (the auction house opens,
--- the tab is shown, the player presses REFRESH), Tick (once a second while it is open) and Reset
--- (it closes; spec/sell_state_reset_spec.lua holds what Reset clears and what it keeps). Moved
--- from UI/SellFrame.lua as they were.
+-- The calls the Sniper makes into the Sell tab's services: OnThrottleReady (the tab's turn on the
+-- throttled slot), Refresh (the auction house opens, the tab is shown, the player presses REFRESH),
+-- Tick (once a second while it is open) and Reset (it closes; spec/sell_state_reset_spec.lua holds
+-- what Reset clears and what it keeps). Moved from UI/SellFrame.lua as they were.
 local _, GC = ...
 
 local S, View = GC.SellState, GC.SellView
 local Compose, Owned, Walk, Post = GC.SellCompose, GC.SellOwned, GC.SellWalk, GC.SellPost
+
+-- The tab's turn on the one throttled slot (Walk.Turn): the readiness event (Core/Init.lua) and the
+-- Sniper's arbiter, whose tail this tab is while it is on screen (UI/SniperFrame.lua's
+-- OnThrottleReady), both hand it here. True when a message went out (refresh.sent): a turn that sent
+-- nothing, for any of the walk's reasons (a key not cached yet, a fence, a post on the wire, the
+-- player busy, the claim refused), is the arbiter's to give to the scan in the same call, so no slot
+-- is left idle.
+function GC.Sell.OnThrottleReady()
+  local before = S.refresh.sent or 0
+  Walk.Turn()
+  return (S.refresh.sent or 0) ~= before
+end
 
 -- The once-a-second nudge from UI/SniperFrame.lua's auction-house ticker, like GC.Buy.Tick.
 function GC.Sell.Tick()

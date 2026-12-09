@@ -19,6 +19,7 @@ function Owned.Request()
     GC.SellJournal.Note("owned-asked", "flag=" .. (GC.Util and GC.Util.ThrottleState and GC.Util.ThrottleState() or "?"))
     C_AuctionHouse.QueryOwnedAuctions({})
     if GC.Util and GC.Util.NoteSend then GC.Util.NoteSend("owned") end
+    S.refresh.sent = (S.refresh.sent or 0) + 1
     return true, false
   end
   return false, false
