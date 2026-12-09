@@ -993,4 +993,78 @@ describe("Sell tab, every tradeable bag item gets a row", function()
       assert.is_false(GC.db.commodityByItem[42])
     end)
   end)
+
+  -- The auction house opening on another tab (GC.Sniper.OnAuctionHouseShow's GC.Sell.Refresh(nil,
+  -- true)) composed the whole tab for the number on its rail button: 33-83 ms of the opening frame
+  -- on the owner's save (AH opening probe, 2026-12-09). It counts the bags instead, and the rows
+  -- are composed when the tab is shown.
+  describe("a visit while the tab is not on screen", function()
+    local builds
+
+    -- A commodity in two stacks (one row), a plain item, bonus gear keyed by its slot, and an item
+    -- the client has not keyed yet (no row until it answers).
+    local function fill()
+      kinds[2589], kinds[42], kinds[222] = true, false, false
+      stack(1, 2589, 20, PLAIN)
+      stack(2, 2589, 7, PLAIN)
+      stack(3, 42, 1, PLAIN)
+      stack(4, 222, 1, BONUSED)
+      slotKeys["0:4"] = key(222, 619)
+      stack(5, 999, 1, PLAIN)
+      -- Records the build files under the same keys, and one with nothing in the bags: rows of
+      -- their own, none of them counted.
+      GC.Acquisitions.Record({ source = "goldcap", itemID = 2589, positionKey = "commodity:2589",
+        itemName = "Item 2589", quantity = 30, total = 3000, acquiredAt = 1, evidenceKey = "buy:2589",
+        character = "Owner-Dentarg", region = "eu" })
+      GC.Acquisitions.Record({ source = "goldcap", itemID = 4306, positionKey = "commodity:4306",
+        itemName = "Item 4306", quantity = 5, total = 500, acquiredAt = 1, evidenceKey = "buy:4306",
+        character = "Owner-Dentarg", region = "eu" })
+      builds = 0
+      local build = GC.SellPositions.Build
+      GC.SellPositions.Build = function(...)
+        builds = builds + 1
+        return build(...)
+      end
+    end
+
+    it("counts the tab's number from the bags, the number a compose stamps, and composes nothing", function()
+      fill()
+      container:Hide()
+      GC.Sell.Refresh(nil, true)
+      assert.equal(0, builds)
+      local counted = GC.Sell.SellableCount()
+      assert.equal(3, counted)
+      assert.equal(0, builds)
+      GC.Sell.Show()
+      assert.equal(1, builds)
+      assert.equal(counted, GC.Sell.SellableCount())
+      assert.is_truthy(positionOf("commodity:2589"))
+      assert.is_truthy(positionOf("commodity:4306")) -- a row, with nothing in the bags
+    end)
+
+    it("composes on the visit as before while the tab is on screen", function()
+      fill()
+      GC.Sell.Refresh(nil, true)
+      assert.equal(1, builds)
+      assert.equal(3, GC.Sell.SellableCount())
+    end)
+
+    -- The listings query the visit sends answers a moment later, and composed the tab again.
+    it("reads an answer of the player's lots without composing the tab", function()
+      fill()
+      container:Hide()
+      _G.C_AuctionHouse.GetOwnedAuctions = function()
+        return { { auctionID = 7, itemKey = key(2589), quantity = 5, buyoutAmount = 900, unitPrice = 900,
+          status = 0, timeLeftSeconds = 3600 } }
+      end
+      GC.Sell.OnOwnedAuctions(true)
+      assert.equal(0, builds)
+      assert.equal(1, #GC.SellState.ownedLots)
+      GC.Sell.Show()
+      assert.equal(1, builds)
+      assert.equal(5, positionOf("commodity:2589").listedQty)
+      -- A listed lot adds no count: the number is the items in the bags.
+      assert.equal(3, GC.Sell.SellableCount())
+    end)
+  end)
 end)

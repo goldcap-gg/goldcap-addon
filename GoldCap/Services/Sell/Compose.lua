@@ -5,7 +5,7 @@ local _, GC = ...
 
 local S, View = GC.SellState, GC.SellView
 local Quotes, Bags, Compose = GC.SellQuotes, GC.SellBags, GC.SellCompose
-local context, itemName = GC.SellUtil.context, GC.SellUtil.itemName
+local context, itemName, exact = GC.SellUtil.context, GC.SellUtil.itemName, GC.SellUtil.exact
 local SELL_QUOTE_ACTION_AGE = GC.Sell.SELL_QUOTE_ACTION_AGE
 
 -- Stamped by Compose.Positions() as it walks every position, so SellableCount() can read it
@@ -426,7 +426,8 @@ end
 --   * updateSellTabLabel(), from renderRows()'s own tail -- always after this same render's
 --     Compose.Positions() has already run.
 --   * GC.Sniper.Toggle() and the AH-open handler -- both call GC.Sell.Refresh() (which
---     composes synchronously, before any network round trip) immediately before reading this.
+--     composes synchronously, before any network round trip, or with the tab not on screen
+--     counts the bags alone: Compose.CountBags) immediately before reading this.
 --   * recordPurchaseFacts(), right after a purchase -- calls this WITHOUT a fresh compose, but
 --     a GoldCap purchase always lands in the mailbox, never straight into the bags, so bagQty
 --     (what this counts) cannot have changed at that exact instant; the cached value is still
@@ -435,4 +436,27 @@ end
 function GC.Sell.SellableCount()
   if sellableCount == nil then Compose.Positions() end
   return sellableCount or 0
+end
+
+-- The count alone, for a visit while the tab is not on screen (GC.Sell.Refresh): the bags read and
+-- counted, nothing composed. Composing on every auction house opening for a number on a rail
+-- button cost the opening frame 33-83 ms on the owner's save (AH opening probe, 2026-12-09); the
+-- rows are composed when the tab is shown, which refreshes. The count is the one settle() stamps:
+-- GC.SellPositions.Build makes one position per position key of the bag stock, and none without a
+-- character and a region to file it under.
+function Compose.CountBags()
+  Bags.Scan()
+  local scope, seen, count = context(), {}, 0
+  if type(scope) == "table" and type(scope.char) == "string" and scope.char ~= ""
+      and type(scope.region) == "string" and scope.region ~= "" then
+    for _, stock in ipairs(S.bagStock or {}) do
+      local key = type(stock) == "table" and stock.positionKey or nil
+      if type(key) == "string" and key ~= "" and not seen[key] and exact(stock.itemID) and stock.itemID > 0
+          and exact(stock.quantity) and stock.quantity > 0 then
+        seen[key] = true
+        count = count + 1
+      end
+    end
+  end
+  sellableCount = count
 end

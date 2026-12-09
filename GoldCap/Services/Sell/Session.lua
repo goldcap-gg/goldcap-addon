@@ -77,8 +77,14 @@ function GC.Sell.Refresh(automatic, visit)
   -- house not being open being the ordinary one. Without this, opening the Sell
   -- tab anywhere but at an auctioneer showed an empty list and a line of text,
   -- when the answer to "what could I sell" was sitting in the player's bags.
-  Compose.Positions()
-  View.render()
+  -- A visit with the tab not on screen (the auction house opening on another tab) counts the bags
+  -- for the tab's number and composes nothing: GC.Sell.Show composes when the tab comes up.
+  if visit and Walk.Parked() then
+    Compose.CountBags()
+  else
+    Compose.Positions()
+    View.render()
+  end
   View.status(automatic and GC.L["Checking prices…"] or GC.L["Refreshing listings…"])
   if automatic then
     -- The repeat prices only. Owned lots change through OWNED_AUCTIONS_UPDATED /
