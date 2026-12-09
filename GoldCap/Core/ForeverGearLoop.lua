@@ -295,7 +295,7 @@ end
 --- A round line before 0.33.0 has neither; a find's outcomes (NoteOutcome) follow it.
 --- `ringKeys`: the keys the round's last whole ring read (C.RING, or the ticked gear's alone,
 --- Core/ForeverKinds.lua): one ring's, so rounds of any choice compare. 0 with no ring; a line before
---- 0.52.0 has none. A narrowed armor ring sends subclass and quality
+--- 0.53.0 has none. A narrowed armor ring sends subclass and quality
 --- filters together, which no probe had measured: this is how the game says it answers them.
 function L.Journal(root, create)
   if type(root) ~= "table" then return nil end
