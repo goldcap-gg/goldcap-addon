@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.53.0 (unreleased)
+## 0.53.0 (2026-12-09)
 
 - WoW: Forever: choose what DEALS' ITEMS board shows. The new button at the right of the board tabs
   ticks Weapons, Cloth, Leather, Mail, Plate and other armor, Recipes, Pets and Other items, several
