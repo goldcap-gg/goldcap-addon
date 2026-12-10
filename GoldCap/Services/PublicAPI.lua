@@ -11,9 +11,9 @@ local API = type(_G.GoldCap) == "table" and _G.GoldCap or {}
 _G.GoldCap = API
 
 -- GoldCap's prices for one item (an item ID or an item link), in copper:
---   value    the price GoldCap's tooltip leads with, when GoldCap trades on it itself
---            (GC.Tooltip.TrustedHeadline): never a realm item's median, which the tooltip prints
---            only under a label saying it is unverified;
+--   value    the price GoldCap's tooltip leads with (GC.Tooltip.Headline), except an imported
+--            realm item's own median, which the tooltip prints only under a label saying it is
+--            unverified;
 --   cheapest the cheapest lot: what the auction house showed this session (GC.Sniper.LiveFloor),
 --            else a WoW: Forever scan's (GC.Tooltip.ScanCheapest), as the tooltip's "Cheapest";
 --   seenAt   when `value` was measured, else `cheapest`, in epoch seconds (time()).
@@ -27,7 +27,8 @@ function API.GetValue(item)
   local v = GC.Data.GetItemValue(itemID)
   local live = GC.Sniper and GC.Sniper.LiveFloor and GC.Sniper.LiveFloor(itemID, now) or nil
   local floor = type(live) == "table" and type(live.floor) == "number" and live.floor > 0 and live.floor or nil
-  local value = GC.Tooltip.TrustedHeadline(v)
+  local value, kind = GC.Tooltip.Headline(v)
+  if kind == "median" then value = nil end
   local cheapest = floor or GC.Tooltip.ScanCheapest(v)
   if not value and not cheapest then return nil end
   local seenAt

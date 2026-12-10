@@ -86,7 +86,24 @@ describe("GoldCap public API", function()
     assert.is_nil(cheapest)
   end)
 
-  it("never gives a realm median as a value", function()
+  -- Retail realm items: the figure the tooltip leads with, whichever table answered.
+  it("gives a retail realm item the figure its tooltip leads with", function()
+    local cases = {
+      { { mv = 640000, listings = 9, ts = 99000, source = "bundled", kind = "realm_item" }, 640000 },
+      { { mv = 510000, listings = 4, ts = 99000, source = "region", kind = "realm_item" }, 510000 },
+      -- An imported realm item with a region reference: the lower of the two, as the tooltip's
+      -- "GoldCap region price".
+      { { mv = 2700000, ref = 450000, refIlvl = 623, ts = 99000, source = "import", kind = "realm_item" }, 450000 },
+    }
+    for _, case in ipairs(cases) do
+      values[17] = case[1]
+      local value = load(nil).GetValue(17)
+      assert.equal(case[2], value)
+      assert.equal(value, GC.Tooltip.BuildLines(case[1], NOW)[1].copper)
+    end
+  end)
+
+  it("never gives the realm median the tooltip marks unverified", function()
     values[17] = MEDIAN
     assert.is_nil(load(nil).GetValue(17))
     live[17] = { floor = 900000, qty = 1, age = 60 }
