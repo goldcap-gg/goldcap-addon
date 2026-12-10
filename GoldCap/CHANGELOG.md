@@ -1,5 +1,11 @@
 # GoldCap
 
+## 0.55.0 (unreleased)
+
+- WoW: Forever: DEALS checks with the game that a merchant will buy an item before it offers it as
+  "Below vendor", so an item the game stopped merchants from buying is left out even before GoldCap
+  is updated for it.
+
 ## 0.54.0 (2026-12-10)
 
 - Other addons can now use GoldCap's prices, so an addon that lets you choose where its prices come

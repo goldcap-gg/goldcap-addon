@@ -415,6 +415,10 @@ local function itemLead(itemID, e, ctx, admits)
         vendor = confirmed or vendor
       end
     end
+    -- ...and only for an item a merchant buys, as the client says (GC.ForeverValue.MerchantBuys):
+    -- the shipped list misses items the game sends at runtime and a patch's changes. While the
+    -- client cannot say, no row (ctx.merchantBuys waits for it).
+    if vendorRow and ctx.merchantBuys and ctx.merchantBuys(itemID) ~= true then vendorRow = nil end
   else
     noVendor = true
   end
@@ -958,6 +962,13 @@ local function context(fold, settings)
       if not sure then unconfirmed[itemID] = true end
       return vendor
     end or nil,
+    -- Whether a merchant buys the item, as the client says: an item it cannot say for yet is waited
+    -- for, as one whose vendor price it has not given.
+    merchantBuys = value.MerchantBuys and function(itemID)
+      local buys = value.MerchantBuys(itemID)
+      if buys == nil then unconfirmed[itemID] = true end
+      return buys
+    end or nil,
     qualityFor = value.Quality and function(itemID) return value.Quality(itemID, ask(itemID)) end or nil,
     salesFor = GC.Data and GC.Data.ForeverSales,
     roomFor = GC.ForeverDeals.Room,
@@ -1250,10 +1261,20 @@ end
 -- its vendor price and quality are kept now, while the client still holds them. The patch itself
 -- stays the board clock's (UI/SniperFrame.lua): it writes the deal tables a Buy click reads.
 function GC.ForeverDeals.OnItemInfo(itemID)
+  -- An item the board waited on for whether a merchant buys it has its answer now
+  -- (GC.ForeverValue.OnItemInfo): a fold item is built again, however its wait stands.
+  local answered = GC.ForeverValue and GC.ForeverValue.OnItemInfo and GC.ForeverValue.OnItemInfo(itemID) == true
+  if answered then
+    local fold = currentFold()
+    if not (fold and entryOf(fold, itemID)) then answered = false end
+  end
   local untilAt, behind = patchWait[itemID], backlog[itemID]
-  if not (untilAt or behind) then return end
+  if not (untilAt or behind) then
+    if answered then dirty[itemID] = true end
+    return
+  end
   patchWait[itemID], backlog[itemID] = nil, nil
-  if behind or time() < untilAt then dirty[itemID] = true end
+  if answered or behind or time() < untilAt then dirty[itemID] = true end
   if GC.ForeverValue and GC.ForeverValue.Quality then GC.ForeverValue.Quality(itemID) end
 end
 
@@ -1510,16 +1531,28 @@ function GC.ForeverDeals.Drop(itemID)
   found[itemID] = nil
 end
 
+-- Whether a merchant buys the item, as the client says (GC.ForeverValue.MerchantBuys): a gear lot
+-- under its vendor price makes a "Below vendor" row only then. False while the client cannot say;
+-- the next round asks again. Without the answer (a spec's stub) every item is bought, as before.
+local function merchantBuys(itemID)
+  local value = GC.ForeverValue
+  if not (value and value.MerchantBuys) then return true end
+  return value.MerchantBuys(itemID) == true
+end
+
 -- Gear the browse between scans saw listed at `unit`, under the `vendor` price
 -- (UI/SniperGearLoop_Camelot.lua). Answers "new" when the Items board took it as a row or its
 -- price moved, "same" for the lot it already shows, nil when it makes no row: no scan to stand
--- on, under the minimum profit, or the price a Check just found nothing at.
+-- on, under the minimum profit, the price a Check just found nothing at, or an item no merchant
+-- buys, as the client says (GC.ForeverValue.MerchantBuys; while it cannot say, the next round asks
+-- again).
 -- `settled`: the round has read every key of the item and `unit` is its cheapest. Until then a
 -- dearer key of an item already shown (another suffix, a later page) does not move its row.
 function GC.ForeverDeals.Live(itemID, unit, qty, vendor, now, settled)
   if not currentFold() then return nil end
   local function count(n) return type(n) == "number" and n > 0 and n == math.floor(n) end
   if not (count(itemID) and count(unit) and count(qty) and count(vendor) and unit < vendor) then return nil end
+  if not merchantBuys(itemID) then return nil end
   return liveTake(itemID, { unit = unit, qty = qty, vendor = vendor, sig = "v" .. vendor }, now, settled)
 end
 
@@ -1586,7 +1619,7 @@ function GC.ForeverDeals.LiveBest(itemID, sightings, now)
         keySuffix = key.itemSuffix, sig = "m" .. tostring(s.info.ref.ref) .. ":" .. tostring(s.info.version) } or nil
     elseif s.kind == "gearflip" then
       answer = gearFlipAnswer(s.unit, s.qty, s.info)
-    elseif type(s.vendor) == "number" and type(s.unit) == "number" and s.unit < s.vendor then
+    elseif type(s.vendor) == "number" and type(s.unit) == "number" and s.unit < s.vendor and merchantBuys(itemID) then
       answer = { unit = s.unit, qty = s.qty, vendor = s.vendor, sig = "v" .. s.vendor }
     end
     local row, under

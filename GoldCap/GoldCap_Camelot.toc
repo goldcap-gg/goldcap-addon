@@ -81,6 +81,7 @@ Core/ForeverScan.lua
 Core/ForeverNames.lua
 Core/ForeverValue.lua
 Data/ForeverNoVendor.lua
+Core/ForeverNoVendorClient.lua
 Core/ForeverItemMarket.lua
 Core/ForeverDeals.lua
 Core/ForeverGearLoop.lua
