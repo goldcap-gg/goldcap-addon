@@ -1,5 +1,10 @@
 # GoldCap
 
+## 0.54.0 (unreleased)
+
+- Other addons can now use GoldCap's prices, so an addon that lets you choose where its prices come
+  from can offer GoldCap.
+
 ## 0.53.0 (2026-12-09)
 
 - WoW: Forever: choose what DEALS' ITEMS board shows. The new button at the right of the board tabs

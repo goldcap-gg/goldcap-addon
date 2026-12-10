@@ -8,8 +8,9 @@ files["spec/"] = { std = "lua51+busted" }
 files["addon/spec/"] = { std = "lua51+busted" }
 
 -- The three GoldCap_OnAddonCompartment* globals are named by GoldCap.toc's
--- AddonCompartment* directives, which is the only way the client can reach them.
-globals = { "GoldCapDB", "GoldCap_MarketData", "GoldCap_AppData", "GoldCap_AppLedger", "GoldCap_AppRuns", "SLASH_GOLDCAP1", "SLASH_GOLDCAP2", "SlashCmdList", "GoldCapSniperFrame",
+-- AddonCompartment* directives, which is the only way the client can reach them. `GoldCap` is the
+-- public API other addons read prices through (Services/PublicAPI.lua).
+globals = { "GoldCap", "GoldCapDB", "GoldCap_MarketData", "GoldCap_AppData", "GoldCap_AppLedger", "GoldCap_AppRuns", "SLASH_GOLDCAP1", "SLASH_GOLDCAP2", "SlashCmdList", "GoldCapSniperFrame",
   "GoldCap_OnAddonCompartmentClick", "GoldCap_OnAddonCompartmentEnter", "GoldCap_OnAddonCompartmentLeave" }
 
 read_globals = {

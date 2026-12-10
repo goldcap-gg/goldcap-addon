@@ -45,6 +45,35 @@ All four regions the site covers are supported: US, EU, KR and TW.
 Missing or stale data is not an error: tooltip lines simply do not show, and
 nothing throws a Lua error at you.
 
+## For addon authors
+
+Your addon can read GoldCap's prices through two functions. Their answers stay
+the same from one release to the next. `GoldCapDB` and everything else inside
+GoldCap can change in any release, so please don't read them.
+
+```lua
+-- Prices in copper. All nil when GoldCap has no price for the item.
+local value, cheapest, seenAt = GoldCap.GetValue(itemIDOrLink)
+
+-- Whether the player has GoldCap's tooltip lines turned on.
+local shown = GoldCap.IsTooltipShown()
+```
+
+- `value` is the price GoldCap's tooltip leads with. GoldCap doesn't give a
+  one-off item's realm median here, which its tooltip marks as unverified.
+- `cheapest` is the cheapest listing: the one the auction house showed this
+  session, otherwise, on WoW: Forever, the one from the last scan. Gear on WoW:
+  Forever has none, because its `value` is already its cheapest version's price.
+- `seenAt` is when `value` was measured, or `cheapest` when there is no value,
+  in seconds since the epoch, as `time()` gives.
+
+Check that `GoldCap` and `GoldCap.GetValue` exist before you call them: the
+player may not have GoldCap installed. Call them at run time, not while your
+addon loads, or list GoldCap in your TOC's `## OptionalDeps`. If your addon
+prints its own auction-or-vendor line, it can leave that line out while
+`GoldCap.IsTooltipShown()` is true and `GoldCap.GetValue` has a price for the
+item, so the player doesn't see two.
+
 ## Licence
 
 Source-available: read it, audit it, run your own copy. Redistributing it — on

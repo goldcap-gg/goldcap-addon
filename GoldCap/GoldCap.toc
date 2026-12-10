@@ -204,4 +204,5 @@ UI/CraftPanel.lua
 UI/CraftPanel_Retail.lua
 UI/CraftQueueView.lua
 UI/SettingsFrame.lua
+Services/PublicAPI.lua
 Core/Init.lua
