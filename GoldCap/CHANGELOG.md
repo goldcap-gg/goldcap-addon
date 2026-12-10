@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.54.0 (unreleased)
+## 0.54.0 (2026-12-10)
 
 - Other addons can now use GoldCap's prices, so an addon that lets you choose where its prices come
   from can offer GoldCap.
