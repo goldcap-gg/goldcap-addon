@@ -218,4 +218,5 @@ UI/CraftPanel.lua
 UI/CraftQueueView.lua
 UI/CraftPanel_Camelot.lua
 UI/SettingsFrame.lua
+Services/PublicAPI.lua
 Core/Init.lua

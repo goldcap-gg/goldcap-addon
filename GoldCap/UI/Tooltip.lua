@@ -86,6 +86,14 @@ function GC.Tooltip.TrustedHeadline(v)
   return nil
 end
 
+-- The cheapest lot a WoW: Forever scan saw of `v` (a GC.Data.GetItemValue answer), which the
+-- tooltip prints as "Cheapest" when the auction house showed nothing newer this session. nil for
+-- anything but a scan, and for gear: its headline is already the cheapest version's.
+function GC.Tooltip.ScanCheapest(v)
+  if type(v) ~= "table" or v.source ~= "scan" or v.gear then return nil end
+  return type(v.min) == "number" and v.min > 0 and v.min or nil
+end
+
 -- WoW: Forever: whether the item is an upgrade for the character looking (opts.forever.upgrade,
 -- GC.ForeverUpgrades.TooltipVerdict's lines), after the verdict lines. Gear the auction house has
 -- never priced (a quest reward, a bound drop) has no lines for it to follow, and still gets it.
@@ -234,7 +242,7 @@ function GC.Tooltip.BuildLines(v, now, opts)
     -- Gear keeps its one line: its figure is already the cheapest version's.
     local cheapest = nil
     if scan and not v.gear then
-      cheapest = live and live.copper or (type(v.min) == "number" and v.min > 0 and v.min or nil)
+      cheapest = live and live.copper or GC.Tooltip.ScanCheapest(v)
     end
     if cheapest then
       lines[1] = live or { kind = "money", label = GC.L["Cheapest"], copper = cheapest }
