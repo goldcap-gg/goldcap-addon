@@ -107,13 +107,14 @@ function GC.ForeverValue.Known(itemID)
 end
 
 -- Items no merchant buys though the client answers a sell price for them (Data/ForeverNoVendor.lua,
--- the game's own NO_VENDOR_VALUE flag). Blinding Powder answers 125 and a merchant refuses it: the
--- "Below vendor" board offered stacks of it under 1s25 that nobody could sell back (a player and
--- the owner, 2026-12-05). Filtered here, where the price is read, and not in the kept answers: those
--- were already saved with 125, and an item without one would be asked about again at every build.
--- Retail loads no such file, and nothing there changes.
+-- the game's own NO_VENDOR_VALUE flag; for what that list cannot see, the client's own answer,
+-- MerchantBuys below). Blinding Powder answers 125 and a merchant refuses it: the "Below vendor"
+-- board offered stacks of it under 1s25 that nobody could sell back (a player and the owner,
+-- 2026-12-05). Filtered here, where the price is read, and not in the kept answers: those were
+-- already saved with 125, and an item without one would be asked about again at every build.
+-- Retail loads neither file, and nothing there changes.
 local noVendor
-local function vendorRefuses(itemID)
+local function listed(itemID)
   if not noVendor then
     noVendor = {}
     local data = GC.ForeverNoVendor
@@ -122,6 +123,50 @@ local function vendorRefuses(itemID)
     end
   end
   return noVendor[itemID] == true
+end
+
+-- What the client said this session of whether a merchant buys an item (MerchantBuys): true or
+-- false, once it could say. Not saved.
+local merchantBuys = {}
+
+-- Items MerchantBuys could not answer for because the client did not hold them: it asked the client
+-- to load them, and reads the answer the moment one arrives (GC.ForeverValue.OnItemInfo), while the
+-- client holds it. The client forgets an item within seconds (the top of this file), so a read at
+-- the next build could find it gone again, and the item would never make its row.
+local merchantWaits = {}
+
+local function vendorRefuses(itemID)
+  return listed(itemID) or merchantBuys[itemID] == false
+end
+
+--- Whether a merchant buys the item: false for one the list names, else the client's own answer
+--- (Core/ForeverNoVendorClient.lua, WoW: Forever only: a tooltip read, once a session an item), nil
+--- while the client cannot say. Read only for an item about to make a "Below vendor" row, never for
+--- every item a board reads. Once it says no, VendorUnit and ConfirmedVendorUnit have no price for
+--- the item for the rest of the session. Without the client's reader (retail) only the list answers.
+function GC.ForeverValue.MerchantBuys(itemID)
+  if type(itemID) ~= "number" then return nil end
+  if listed(itemID) then return false end
+  local known = merchantBuys[itemID]
+  if known ~= nil then return known end
+  local client = GC.ForeverNoVendorClient
+  if type(client) ~= "table" or type(client.Buys) ~= "function" then return true end
+  local buys = client.Buys(itemID)
+  if buys ~= nil then merchantBuys[itemID] = buys else merchantWaits[itemID] = true end
+  return buys
+end
+
+--- GET_ITEM_INFO_RECEIVED, through GC.ForeverDeals.OnItemInfo: an item MerchantBuys waits for is
+--- read now, asking the client nothing more. True when that gave its answer, so the board builds
+--- the item again.
+function GC.ForeverValue.OnItemInfo(itemID)
+  if not merchantWaits[itemID] then return false end
+  local client, buys = GC.ForeverNoVendorClient, nil
+  if type(client) == "table" and type(client.Buys) == "function" then buys = client.Buys(itemID, false) end
+  if buys == nil then return false end
+  merchantWaits[itemID] = nil
+  merchantBuys[itemID] = buys
+  return true
 end
 
 local function vendorPrice(itemID, sellPrice)

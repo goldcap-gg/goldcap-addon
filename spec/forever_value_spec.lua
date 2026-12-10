@@ -398,6 +398,145 @@ describe("ForeverValue", function()
       assert.is_nil(ids[5140])     -- Flash Powder sells
     end)
   end)
+
+  -- The owner's client, 2026-12-11 (C_TooltipInfo.GetItemByID): an item no merchant buys has no
+  -- sell price line (type 11) in its tooltip, Blinding Powder's a lone name line (type 22) and
+  -- Sebacious Poison's no sell line either; Flash Powder's and Brawler Gloves' (an item the game
+  -- sends at runtime, which no shipped list sees) have one with the price; an item the client does
+  -- not hold is a lone error line (type 41), "Retrieving item information".
+  describe("whether a merchant buys an item, as the client says", function()
+    -- REFUSED stands for an item the shipped list does not name (one the game sends at runtime, or
+    -- flagged by a patch the list was not rebuilt for), with Sebacious Poison's measured tooltip.
+    local REFUSED, FLASH, GLOVES = 990001, 5140, 720
+    local held, tips, reads, requests, tooltipBefore
+    local TIPS = {
+      [REFUSED] = { { type = 22, leftText = "Sebacious Poison" }, { type = 43, leftText = "Classes: Rogue" } },
+      [FLASH] = { { type = 22, leftText = "Flash Powder" }, { type = 11, leftText = "", price = 6 } },
+      [GLOVES] = { { type = 22, leftText = "Brawler Gloves" }, { type = 20, leftText = "Binds when equipped" },
+        { type = 11, leftText = "", price = 1070 } },
+    }
+    local PRICES = { [REFUSED] = 175, [FLASH] = 6, [GLOVES] = 1070 }
+    before_each(function()
+      held, tips, reads, requests, tooltipBefore = {}, TIPS, 0, 0, _G.C_TooltipInfo
+      GC.db = {}
+      -- The calls as Blizzard documents them: IsItemDataCachedByID asks nothing, GetItemByID of an
+      -- item the client does not hold answers its error line.
+      _G.C_Item = {
+        IsItemDataCachedByID = function(id) return held[id] == true end,
+        RequestLoadItemDataByID = function() requests = requests + 1 end,
+        GetItemInfo = function(id)
+          if not held[id] or not PRICES[id] then return nil end
+          return "Item " .. id, nil, 1, 60, 1, "Miscellaneous", "Reagent", 20, "", 1, PRICES[id]
+        end,
+      }
+      _G.C_TooltipInfo = {
+        GetItemByID = function(id)
+          reads = reads + 1
+          if not held[id] then return { lines = { { type = 41, leftText = "Retrieving item information" } } } end
+          return { lines = tips[id] }
+        end,
+      }
+      helper.loadModule("Data/ForeverNoVendor.lua", GC)
+      helper.loadModule("Core/ForeverNoVendorClient.lua", GC)
+    end)
+    after_each(function() _G.C_TooltipInfo = tooltipBefore end)
+
+    -- { what, item, held, MerchantBuys, tooltip reads, load requests }
+    local cases = {
+      { "a merchant buys an item whose tooltip has a sell line", FLASH, true, true, 1, 0 },
+      { "a sent-at-runtime item with a sell line too", GLOVES, true, true, 1, 0 },
+      { "no merchant buys one with none, though the list does not name it", REFUSED, true, false, 1, 0 },
+      { "one in the list is refused without a read", 5530, true, false, 0, 0 },
+      { "one the client does not hold: no answer yet, and it is asked to load it", FLASH, false, nil, 0, 1 },
+    }
+    for _, c in ipairs(cases) do
+      it(c[1], function()
+        held[c[2]] = c[3]
+        assert.equal(c[4], GC.ForeverValue.MerchantBuys(c[2]))
+        assert.equal(c[5], reads)
+        assert.equal(c[6], requests)
+      end)
+    end
+
+    it("reads an item once a session, whatever it answered", function()
+      held[FLASH], held[REFUSED] = true, true
+      for _ = 1, 3 do
+        assert.is_true(GC.ForeverValue.MerchantBuys(FLASH))
+        assert.is_false(GC.ForeverValue.MerchantBuys(REFUSED))
+      end
+      assert.equal(2, reads)
+    end)
+
+    -- The client forgets an item within seconds (Core/ForeverValue.lua's top): the answer is read
+    -- when the item arrives (GET_ITEM_INFO_RECEIVED), not left for a build that may find it gone.
+    it("reads the answer the moment the item arrives, and keeps it once the client forgets the item", function()
+      assert.is_nil(GC.ForeverValue.MerchantBuys(FLASH))
+      assert.is_nil(GC.ForeverValue.MerchantBuys(REFUSED))
+      assert.equal(2, requests)
+      assert.is_false(GC.ForeverValue.OnItemInfo(FLASH))   -- another item's arrival: still not held
+      assert.equal(2, requests)                             -- and nothing asked again
+      held[FLASH], held[REFUSED] = true, true
+      assert.is_true(GC.ForeverValue.OnItemInfo(FLASH))
+      assert.is_true(GC.ForeverValue.OnItemInfo(REFUSED))
+      assert.is_false(GC.ForeverValue.OnItemInfo(FLASH))   -- answered: no longer waited for
+      assert.is_false(GC.ForeverValue.OnItemInfo(GLOVES))  -- never waited for
+      held[FLASH], held[REFUSED] = false, false
+      assert.is_true(GC.ForeverValue.MerchantBuys(FLASH))
+      assert.is_false(GC.ForeverValue.MerchantBuys(REFUSED))
+      assert.equal(2, reads)
+      assert.equal(2, requests)
+    end)
+
+    it("reads again while the tooltip is still its error line, and answers once it is whole", function()
+      held[FLASH] = true
+      tips = { [FLASH] = { { type = 41, leftText = "Retrieving item information" } } }
+      assert.is_nil(GC.ForeverValue.MerchantBuys(FLASH))
+      tips = TIPS
+      assert.is_true(GC.ForeverValue.MerchantBuys(FLASH))
+      assert.equal(2, reads)
+    end)
+
+    it("has no vendor price for an item the client said no merchant buys, for the rest of the session", function()
+      held[REFUSED] = true
+      assert.equal(175, GC.ForeverValue.VendorUnit(REFUSED))
+      assert.same({ 175, true }, { GC.ForeverValue.ConfirmedVendorUnit(REFUSED) })
+      assert.is_false(GC.ForeverValue.MerchantBuys(REFUSED))
+      assert.is_nil(GC.ForeverValue.VendorUnit(REFUSED))
+      assert.same({ nil, true }, { GC.ForeverValue.ConfirmedVendorUnit(REFUSED) })
+      assert.equal(1, GC.ForeverValue.Quality(REFUSED))
+    end)
+
+    it("reads no tooltip for a vendor price, only for MerchantBuys", function()
+      held[FLASH] = true
+      assert.equal(6, GC.ForeverValue.VendorUnit(FLASH))
+      assert.same({ 6, true }, { GC.ForeverValue.ConfirmedVendorUnit(FLASH) })
+      assert.equal(0, reads)
+    end)
+
+    it("leaves the list to decide on a client without the tooltip call, or whose read fails", function()
+      held[FLASH], held[REFUSED] = true, true
+      _G.C_TooltipInfo = nil
+      assert.is_true(GC.ForeverValue.MerchantBuys(FLASH))
+      assert.is_false(GC.ForeverValue.MerchantBuys(5530))
+      _G.C_TooltipInfo = { GetItemByID = function() error("no") end }
+      assert.is_true(GC.ForeverValue.MerchantBuys(REFUSED))
+    end)
+
+    it("leaves the list to decide on a tooltip of a shape never measured", function()
+      held[GLOVES], held[FLASH] = true, true
+      tips = { [GLOVES] = {}, [FLASH] = { { type = 20, leftText = "Binds when equipped" } } }
+      assert.is_true(GC.ForeverValue.MerchantBuys(GLOVES))
+      assert.is_true(GC.ForeverValue.MerchantBuys(FLASH))
+    end)
+
+    it("is only the list without the client's reader, as on retail", function()
+      GC.ForeverNoVendorClient = nil
+      held[REFUSED] = true
+      assert.is_true(GC.ForeverValue.MerchantBuys(REFUSED))
+      assert.is_false(GC.ForeverValue.MerchantBuys(5530))
+      assert.equal(0, reads)
+    end)
+  end)
 end)
 
 describe("ForeverValue bags", function()

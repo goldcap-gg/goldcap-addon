@@ -130,6 +130,8 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     -- The items no merchant buys though the client gives them a sell price: beside the vendor
     -- price that reads it.
     ["Data/ForeverNoVendor.lua"] = "Core/ForeverValue.lua",
+    -- Whether a merchant buys an item, as the client's own tooltip says: beside that list.
+    ["Core/ForeverNoVendorClient.lua"] = "Data/ForeverNoVendor.lua",
     ["Core/ForeverVendorPrices.lua"] = "Core/CraftQueue.lua",
     ["Services/CraftClient_Camelot.lua"] = "Services/CraftClient.lua",
     ["UI/CraftPanel_Camelot.lua"] = "UI/CraftQueueView.lua",

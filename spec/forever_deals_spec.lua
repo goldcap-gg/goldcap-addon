@@ -72,6 +72,17 @@ describe("ForeverDeals", function()
       assert.equal(1, #rows)
       assert.equal("vendor", rows[1].forever)
     end)
+
+    -- An item the list does not name (the game sent it at runtime, or a patch flagged it): the
+    -- client's own answer (GC.ForeverValue.MerchantBuys) decides, and while it cannot say, no row.
+    it("is never a Below vendor row when the client says no merchant buys it, nor before it can say", function()
+      vendor[1081], commodity[1081] = 50, true
+      local book = "49,727,50,;0x32 1x695|0,1,2"
+      for _, case in ipairs({ { false, 0 }, { nil, 0 }, { true, 1 } }) do
+        local rows = D.Build(fold({ [1081] = book }), ctx({ merchantBuys = function() return case[1] end }))
+        assert.equal(case[2], #rows)
+      end
+    end)
   end)
 
   -- ClickUp 869fpab6a: once goldcap.gg reads what the house sold, a market row is measured against
@@ -769,6 +780,32 @@ describe("ForeverDeals", function()
       for _, r in ipairs(D.Rows(clock + 1)) do byItem[r.itemID] = r end
       assert.equal(8, byItem[2589].unitPrice)
       assert.equal(other, byItem[2590])
+    end)
+
+    -- GC.ForeverValue.MerchantBuys could not say while the client did not hold the item; it reads
+    -- the answer when the item arrives (GC.ForeverValue.OnItemInfo), and the board builds the item
+    -- again then, even past its own wait: a later build may find the item forgotten again.
+    it("builds again an item whose merchant answer arrives, however long it has waited", function()
+      vendor[2589] = 13
+      local buys, arrived = nil, false
+      GC.ForeverValue.MerchantBuys = function() return buys end
+      GC.ForeverValue.OnItemInfo = function() return arrived end
+      assert.equal(0, #D.Rows(clock))
+      assert.same({ 2589 }, requests)
+      clock = clock + 40                   -- past the board's wait
+      buys, arrived = true, true
+      D.OnItemInfo(2589)
+      assert.is_true(D.Refresh(clock))
+      assert.equal(1, #D.Rows(clock))
+      assert.equal("vendor", D.Rows(clock)[1].forever)
+    end)
+
+    it("builds nothing for a merchant answer about an item the fold does not hold", function()
+      vendor[2589] = 13
+      assert.equal(1, #D.Rows(clock))
+      GC.ForeverValue.OnItemInfo = function() return true end
+      D.OnItemInfo(4242)
+      assert.is_false(D.Refresh(clock + 5))
     end)
 
     it("is not made due by an item its last build did not wait for", function()

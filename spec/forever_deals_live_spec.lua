@@ -29,6 +29,21 @@ describe("ForeverDeals live rows", function()
     GC.db = { settings = { sniper = {} }, commodityByItem = {} }
   end)
 
+  -- The client's own answer of whether a merchant buys the item (GC.ForeverValue.MerchantBuys):
+  -- the shipped list misses items the game sends at runtime, gear among them.
+  it("a lot of an item no merchant buys, as the client says, is no row; while it cannot say, none yet", function()
+    local buys = false
+    GC.ForeverValue.MerchantBuys = function() return buys end
+    assert.is_nil(D.Live(3021, 2200, 3, 2426, clock))
+    assert.is_nil(rowOf(3021))
+    buys = nil
+    assert.is_nil(D.Live(3021, 2200, 3, 2426, clock))
+    assert.is_nil(rowOf(3021))
+    buys = true
+    assert.equal("new", D.Live(3021, 2200, 3, 2426, clock))
+    assert.equal("vendor", rowOf(3021).forever)
+  end)
+
   it("a lot under the vendor price is an Items row: one unit, a vendor lead that still needs its Check", function()
     assert.equal("new", D.Live(3021, 2200, 3, 2426, clock))
     local r = rowOf(3021)
@@ -206,6 +221,20 @@ describe("ForeverDeals live rows", function()
       assert.equal("new", D.LiveBest(15210, { { unit = 100, qty = 1, vendor = 300 } }, clock))
       assert.equal("vendor", rowOf(15210).forever)
       assert.is_nil(D.LiveBest(15210, { { unit = 299, qty = 1, vendor = 300 } }, clock)) -- 1c: under the minimum
+    end)
+
+    it("at the round's end makes no vendor row of an item no merchant buys, as the client says", function()
+      local buys = false
+      GC.ForeverValue.MerchantBuys = function() return buys end
+      assert.is_nil(D.LiveBest(15210, { { unit = 100, qty = 1, vendor = 300 } }, clock))
+      assert.is_nil(rowOf(15210))
+      -- its market row still stands: that sale is to the auction house
+      assert.equal("new", D.LiveBest(15210, { { unit = 100, qty = 1, vendor = 300 },
+        { kind = "market", unit = 1800, qty = 1, info = info() } }, clock))
+      assert.equal("market", rowOf(15210).forever)
+      buys = true
+      assert.equal("new", D.LiveBest(15210, { { unit = 100, qty = 1, vendor = 300 } }, clock))
+      assert.equal("vendor", rowOf(15210).forever)
     end)
 
     it("stands through a rebuild, and leaves once a round no longer sees it", function()
