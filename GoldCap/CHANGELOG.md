@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.55.0 (unreleased)
+## 0.55.0 (2026-12-11)
 
 - WoW: Forever: DEALS checks with the game that a merchant will buy an item before it offers it as
   "Below vendor", so an item the game stopped merchants from buying is left out even before GoldCap
