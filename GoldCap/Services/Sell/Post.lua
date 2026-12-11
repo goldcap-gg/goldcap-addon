@@ -933,9 +933,23 @@ function GC.Sell.OnThrottleQueued()
   end
   local row = S.postingRow
   if not (row and (row.postStage == "posting" or row.postStage == "confirming")) then return end
-  if S.postingPin then S.postingPin.queued = true end
-  GC.SellJournal.Note("post-queued", GC.SellJournal.Key(row.position))
+  local pin = S.postingPin
+  if pin then pin.queued = true end
+  -- The post itself is held only if this fires inside its call, before Post.Sent: one queued after
+  -- that is somebody else's message, behind ours (GC.Sell.OnThrottleDropped).
+  if pin and not pin.sent then
+    pin.inQueue = true
+    GC.SellJournal.Note("post-queued", GC.SellJournal.Key(row.position))
+  end
   View.notePost(GC.L["Waiting for the Auction House…"])
+end
+
+-- AUCTION_HOUSE_THROTTLED_MESSAGE_SENT: the post held back went out; a drop after it is not its.
+function GC.Sell.OnThrottleSent()
+  local pin = S.postingPin
+  if not (pin and pin.inQueue) then return end
+  pin.inQueue = nil
+  GC.SellJournal.Note("post-left-queue", tostring(pin.variantKey or pin.itemID))
 end
 
 -- AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED (Core/Init.lua). The client holds one message back
@@ -948,7 +962,17 @@ end
 -- names nothing, so a check that has left the queue since could be let go by somebody else's drop,
 -- which costs one search asked twice. Nothing is sent from here: the event fires inside the call
 -- that threw the check out, a press of POST's own.
+-- A post held back in its own call and not sent on since is the one message held: the drop is its.
+-- Journal 2026-12-11: Purser asks for its auctions 1 s after every creation, blind to the throttle,
+-- and threw four posts out. Never sent, so nothing to listen for or hold: the row is free at once
+-- (it turned 8 s, then the item was held a minute). Nothing is sent from here.
 function GC.Sell.OnThrottleDropped()
+  if S.postingPin and S.postingPin.inQueue then
+    GC.SellJournal.Note("post-dropped", GC.SellJournal.Key(S.postingRow and S.postingRow.position))
+    Post.DisarmPost()
+    View.notePost(GC.L["The auction house did not answer. Try again"], "red", GC.Sell.POST_NOTE_SECONDS.failed)
+    return
+  end
   local pending = S.refresh.pending
   if not (pending and pending.queued) then return end
   GC.SellJournal.Note("check-dropped", tostring(pending.itemID))

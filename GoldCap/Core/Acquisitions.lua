@@ -10,6 +10,9 @@ local MAX_EXACT = 9007199254740991
 -- every write to any of them moves it (`wrote`).
 local writes = 0
 local function wrote() writes = writes + 1 end
+-- The count, for a reader that keeps its own result while the stores stand still (the mailbox
+-- pass, Core/Ledger.lua's ScanInbox).
+function GC.Acquisitions.Writes() return writes end
 -- Where a cost batch came from. `goldcap_buy` is the BUY tab's own purchases (UI/BuyFrame.lua):
 -- a separate source from `auction_house` so a shopping run can be told apart from an ordinary
 -- counter buy. A BUY purchase also writes its own `goldcap_buy` ledger row (see

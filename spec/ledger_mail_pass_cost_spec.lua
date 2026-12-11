@@ -49,7 +49,9 @@ describe("Ledger inbox pass", function()
   before_each(fresh)
 
   -- The books every pass reads, counted through the functions a sale is matched with: the batches
-  -- held (GetActive) and the scope of each batch and activity record (ScopeKey).
+  -- held (GetActive) and the scope of each batch and activity record (ScopeKey). The second pass is
+  -- an opening one, which offers every mail again: one that finds nothing new offers none
+  -- ("a pass with nothing new" below).
   local function passReads(waiting)
     fresh()
     for n = 1, 30 do position(1000 + n, "Held Ore " .. n, 5, 40 + n, n) end
@@ -62,7 +64,7 @@ describe("Ledger inbox pass", function()
     local getActive, scopeKey = GC.Acquisitions.GetActive, GC.Acquisitions.ScopeKey
     GC.Acquisitions.GetActive = function(...) reads = reads + 1 return getActive(...) end
     GC.Acquisitions.ScopeKey = function(...) reads = reads + 1 return scopeKey(...) end
-    assert.equal(0, GC.Ledger.ScanInbox(box.api, context, 1002, false))
+    assert.equal(0, GC.Ledger.ScanInbox(box.api, context, 1002, true))
     GC.Acquisitions.GetActive, GC.Acquisitions.ScopeKey = getActive, scopeKey
     assert.same({}, realizedKeys())
     return reads
@@ -111,6 +113,78 @@ describe("Ledger inbox pass", function()
     local positionKey = position(43, "Tin Ore", 2, 60, 3)
     GC.Ledger.ScanInbox(box.api, context, 1004, false)
     assert.same({ positionKey }, realizedKeys())
+  end)
+
+  -- "Open all" takes one mail per MAIL_INBOX_UPDATE (the owner's save, 2026-12-11: 52 passes of
+  -- ~30 ms over a 49-mail inbox, each one naming every sale and offering it to the books again,
+  -- over 5000 ledger rows and every purchase record). A pass that finds only the mails the last
+  -- pass wrote, fewer of them and none changed, with the books and the ledger as that pass left
+  -- them, has nothing to name, write or match: it offers nothing.
+  describe("a pass with nothing new", function()
+    local offered
+
+    local function count()
+      offered = 0
+      local saleItemID, getActive = GC.Acquisitions.SaleItemID, GC.Acquisitions.GetActive
+      GC.Acquisitions.SaleItemID = function(...) offered = offered + 1 return saleItemID(...) end
+      GC.Acquisitions.GetActive = function(...) offered = offered + 1 return getActive(...) end
+    end
+
+    local function inbox()
+      for n = 1, 3 do position(1000 + n, "Held Ore " .. n, 5, 40 + n, n) end
+      local box = Mailbox.new({ sale("Looted Cloth 1", 501), sale("Looted Cloth 2", 502), sale("Looted Cloth 3", 503) })
+      assert.equal(3, GC.Ledger.ScanInbox(box.api, context, 1000, true))
+      count()
+      return box
+    end
+
+    it("offers nothing once a mail is taken", function()
+      local box = inbox()
+      box.api.TakeInboxMoney(1)
+      box:advance()
+      assert.equal(2, box:rowCount())
+      assert.equal(0, GC.Ledger.ScanInbox(box.api, context, 1002, false))
+      assert.equal(0, offered)
+    end)
+
+    -- The owner's save, 2026-12-11: a bought item taken from its mail leaves the mail in the inbox
+    -- one update longer with nothing attached, so the id read off the attachment is gone. The row
+    -- keeps its own (a missing id overwrites nothing): 17 of 44 passes still cost ~27 ms, each one
+    -- the update an item was taken in.
+    it("offers nothing when a bought item is taken and its mail stays a moment empty", function()
+      for n = 1, 3 do position(1000 + n, "Held Ore " .. n, 5, 40 + n, n) end
+      local box = Mailbox.new({ buy("Copper Ore", 42, 30), sale("Looted Cloth 1", 501) })
+      GC.Ledger.ScanInbox(box.api, context, 1000, true)
+      count()
+      box:row(1).items = {}
+      assert.equal(0, GC.Ledger.ScanInbox(box.api, context, 1002, false))
+      assert.equal(0, offered)
+    end)
+
+    it("offers every mail again when a new one arrives", function()
+      local box = inbox()
+      box:addRow(sale("Looted Cloth 4", 504))
+      assert.equal(1, GC.Ledger.ScanInbox(box.api, context, 1002, false))
+      assert.is_true(offered >= 4)
+    end)
+
+    it("offers every mail again on the pass that opens the mailbox", function()
+      local box = inbox()
+      GC.Ledger.ScanInbox(box.api, context, 1002, true)
+      assert.is_true(offered >= 3)
+    end)
+
+    it("books a pending sale the pass its money lands, with nothing else new", function()
+      local positionKey = position(44, "Iron Ore", 1, 70, 4)
+      local pending = sale("Iron Ore", 70)
+      pending.invoice.invoiceType = "seller_temp_invoice"
+      local box = Mailbox.new({ pending, sale("Looted Cloth", 300) })
+      GC.Ledger.ScanInbox(box.api, context, 1000, true)
+      assert.same({}, realizedKeys())
+      box:refreshNow({ sale("Iron Ore", 70), sale("Looted Cloth", 300) })
+      GC.Ledger.ScanInbox(box.api, context, 1002, false)
+      assert.same({ positionKey }, realizedKeys())
+    end)
   end)
 
   -- The ledger is full: a new mail read first in a pass evicts the oldest row, and the mail read
