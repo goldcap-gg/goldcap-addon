@@ -268,6 +268,14 @@ function Compose.Positions(skipPaint)
   if not skipPaint then View.paintDeck() end
 end
 
+-- Whether the positions are still what a compose would make of everything besides the quotes:
+-- there is a compose to start from, nothing replaced its positions, and neither the bags
+-- (S.bagsMoved) nor what inputsKey reads moved since.
+function Compose.Current()
+  return S.composeArgs ~= nil and S.composeBasis ~= nil and S.positions == S.composedPositions
+    and not S.bagsMoved and inputsKey() == S.composeInputs
+end
+
 -- A price answer (Services/Sell/Walk.lua's quoteResolved): the positions priced again for it
 -- (GC.SellPositions.Reprice), not composed again. Composing every position for each answer -- the
 -- bags, the purchase records, the ledger, every position's prices -- froze the game 45-80 ms an
@@ -277,11 +285,8 @@ end
 -- (inputsKey, S.bagsMoved) -- a bag change reached the list with the next answer before, and still
 -- does.
 function Compose.Reprice(quoteID)
+  if not Compose.Current() then return Compose.Positions() end
   local args, basis = S.composeArgs, S.composeBasis
-  if not (args and basis) or S.positions ~= S.composedPositions or S.bagsMoved
-      or inputsKey() ~= S.composeInputs then
-    return Compose.Positions()
-  end
   local now = time()
   args.now, args.quotes, args.chosenUnits = now, S.quotes, S.priceOverrides
   -- The answer's own item: Walk.lua has just recorded what it saw (GC.Data.RecordLiveObservation),

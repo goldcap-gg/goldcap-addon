@@ -9,6 +9,31 @@ local Quotes, Bags, Compose, Owned, Walk, Post = GC.SellQuotes, GC.SellBags, GC.
 local exact, context, activeScope, itemName = GC.SellUtil.exact, GC.SellUtil.context, GC.SellUtil.activeScope,
   GC.SellUtil.itemName
 
+-- How long after the read that made the lots the same list is the same answer again, in seconds
+-- (GC.Sell.OnOwnedAuctions). The client's second answer came 0.09-0.12 s after the first.
+local TWIN_READ = 1
+
+-- The client's owned rows are plain data: numbers, strings and booleans, the item key a table one
+-- level down. A copy to hold until the next read, and whether two reads say the same, row for row.
+local function copyRows(value)
+  if type(value) ~= "table" then return value end
+  local copy = {}
+  for key, inner in pairs(value) do copy[key] = copyRows(inner) end
+  return copy
+end
+
+local function sameRows(left, right)
+  if left == right then return true end
+  if type(left) ~= "table" or type(right) ~= "table" then return false end
+  for key, value in pairs(left) do
+    if not sameRows(value, right[key]) then return false end
+  end
+  for key in pairs(right) do
+    if left[key] == nil then return false end
+  end
+  return true
+end
+
 function Owned.Request()
   if C_AuctionHouse and C_AuctionHouse.QueryOwnedAuctions and GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen() then
     -- Nor while a post or a cancel of ours waits for its answer: from behind the throttle the query
@@ -30,8 +55,9 @@ function Owned.OnReady()
   -- The tab not on screen composes nothing for its lots, as the visit that asked for them composed
   -- nothing (GC.Sell.Refresh): a whole compose is 33-83 ms on the owner's save. The lots themselves
   -- are read already (GC.Sell.OnOwnedAuctions above), for DEALS' held count; the rows are composed
-  -- when the tab is shown.
-  if not Walk.Parked() then
+  -- when the tab is shown. A read that changed nothing composes nothing either: the client answers
+  -- one query twice with the same list (GC.Sell.OnOwnedAuctions below keeps its lots).
+  if not Walk.Parked() and not Compose.Current() then
     Compose.Positions()
     View.render()
   end
@@ -272,7 +298,21 @@ function GC.Sell.OnOwnedAuctions(answered)
     auctions = live
     if returned then View.status(GC.L["The cancel did not go through: the lot is still listed"]) end
   end
-  S.ownedLots, S.soldLots = GC.SellPositions.NormalizeOwnedLots(Owned.Classify(auctions), time())
+  -- The client answers one QueryOwnedAuctions twice, 0.1 s apart and with the same list (probe,
+  -- 2026-12-11: one query and two answers, every time, on both games), and each answer composed
+  -- the tab whole, a 45 ms frame on WoW: Forever and 25-36 ms on retail. A read within TWIN_READ
+  -- seconds of the one that made the lots, the same row for row, keeps those lots, so
+  -- Owned.OnReady can tell that nothing the compose reads moved (Compose.Current). No longer than that: a compose reads more than the lots and the bags,
+  -- the market figures among them (WoW: Forever's payload settles on the house only once the
+  -- auction house is open), and an answer that came later composed what those had become. Only
+  -- while they are still the lots, too: a compose drops a lot past its end (Compose.LiveLots), and
+  -- a cancel's click and a key answer read the lots anew (Cancel.lua, GC.Sell.OnItemKeyInfo).
+  local rows, clock = Owned.Classify(auctions), _G.GetTime and _G.GetTime() or 0
+  if not (S.ownedRows and S.ownedLots == S.ownedRowsLots and clock - S.ownedRowsAt <= TWIN_READ
+      and sameRows(rows, S.ownedRows)) then
+    S.ownedLots, S.soldLots = GC.SellPositions.NormalizeOwnedLots(rows, time())
+    S.ownedRows, S.ownedRowsLots, S.ownedRowsAt = copyRows(rows), S.ownedLots, clock
+  end
   if GC.SoldLots then GC.SoldLots.Stamp(S.soldSeen, S.soldLots, time(), S.soldReadAt) end
   S.soldReadAt = time()
   S.ownedRead = true
