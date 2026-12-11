@@ -632,6 +632,25 @@ describe("Auto toggle click: sell pause survives an off->on cycle while Sell is 
     assert.equal(2, frame.boardChips.items.countValue)
   end)
 
+  -- An item kept off the board as hidden (by hand, or by goldcap.gg's stop list) is not counted on
+  -- the chip, as the board does not show it; a pinned one is shown, and counted.
+  it("leaves hidden items off the Items chip, but not a pinned one", function()
+    local frame, GC = buildFrame()
+    local saved = { scan = GC.ForeverScan, deals = GC.ForeverDeals, stop = GC.StopList, db = GC.db }
+    GC.db = { settings = { sniper = { hiddenItems = { [1] = true } } } }
+    GC.StopList = { Hiding = function(itemID) return itemID == 3 and {} or nil end }
+    GC.ForeverScan = { Enabled = function() return true end }
+    GC.ForeverDeals = { Built = function()
+      return { { itemID = 1, board = "items" }, { itemID = 3, board = "items" }, { itemID = 4, board = "items" } }
+    end }
+    GC.Sniper._PaintBoardChips()
+    assert.equal(1, frame.boardChips.items.countValue)
+    GC.db.settings.sniper.watchPins = { 3 }
+    GC.Sniper._PaintBoardChips()
+    GC.ForeverScan, GC.ForeverDeals, GC.StopList, GC.db = saved.scan, saved.deals, saved.stop, saved.db
+    assert.equal(2, frame.boardChips.items.countValue)
+  end)
+
   -- Variant B (owner, 2026-11-23): AUTO wears a pocket watch before its words; SCAN and HIDDEN are
   -- square game icons whose words are kept as `.label` for the tooltip's first line, HIDDEN with
   -- its count on the icon.

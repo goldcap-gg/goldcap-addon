@@ -2610,4 +2610,30 @@ GC.Locales.zhCN = {
     "这次购买花费 %s。你的“%s”：%s。",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "有 %d 条被你的“%s”或“%s”隐藏。在设置中修改即可看到。",
+  ["goldcap.gg: you lost %s on %d lots of this item"] =
+    "goldcap.gg：此物品亏损 %s，共 %d 件拍卖",
+  ["%d lots unsold for 14 days"] =
+    "%d 件拍卖 14 天未售出",
+  ["Suggested by goldcap.gg"] =
+    "goldcap.gg 建议",
+  ["Raised: buys under this profit lost gold on your market."] =
+    "已调高：低于此利润的购买在你的市场上亏了金币。",
+  ["Lowered: your market sells fast enough for smaller profits."] =
+    "已调低：你的市场卖得够快，较小的利润也值得。",
+  ["Fitted to the gold you usually carry."] =
+    "按你平时携带的金币调整。",
+  ["24-hour listings sell better on your market."] =
+    "在你的市场上，24 小时拍卖卖得更好。",
+  ["8-hour listings sell better on your market."] =
+    "在你的市场上，8 小时拍卖卖得更好。",
+  ["Capped at what your market can sell of one item."] =
+    "以你的市场能卖出的单件物品数量为上限。",
+  ["%s now, %s suggested"] =
+    "当前 %s，建议 %s",
+  ["Settings are shared by all your characters."] =
+    "设置对你的所有角色通用。",
+  ["APPLY"] =
+    "应用",
+  ["NOT NOW"] =
+    "以后再说",
 }

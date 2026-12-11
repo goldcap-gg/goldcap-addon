@@ -1075,11 +1075,10 @@ local function renderList()
   for i = 1, #list do
     local deal = list[i]
     local verdict = verdictFor(deal)
-    -- A pin that is currently a deal is exempt from the refused-rows filter outright -- no
-    -- capacity condition attached. `_IsWatched` alone would be wrong here: it is only true for
-    -- items that made the poll set's CAPACITY cut, and a pin squeezed out by capacity is still
-    -- a pin.
-    local pinned = isPinned(deal.itemID)
+    -- A pin that is currently a deal is exempt from the hidden and refused filters outright (see
+    -- _HiddenOffBoard and refusedByCheck) -- no capacity condition attached. `_IsWatched` alone
+    -- would be wrong here: it is only true for items that made the poll set's CAPACITY cut, and a
+    -- pin squeezed out by capacity is still a pin.
     -- `manual` rows are not pruned while the player is reading their Check -- see stampVerdict
     -- and GC.Sniper._LeavePane. And they are not counted either: this number exists to explain
     -- a list that got shorter, and they did not shorten it.
@@ -1096,7 +1095,7 @@ local function renderList()
     -- on the character, every row went to Hidden and the market read as empty).
     -- An item the player hid from its check panel (HIDE ITEM) leaves the board the same way, and
     -- the same toggle brings it back; it is counted on its own, never as one the check refused.
-    if GC.Sniper._ItemHidden(deal.itemID) and not pinned then
+    if GC.Sniper._HiddenOffBoard(deal.itemID) then
       hiddenItems = hiddenItems + 1
       if show then kept[#kept + 1] = deal end
     elseif GC.DealMath and not GC.DealMath.FiltersAdmit(deal, cfg) then
@@ -1215,10 +1214,18 @@ local function renderList()
 end
 
 -- Items the player hid from the board from their check panel (HIDE ITEM), saved with the
--- settings. The board's Hidden toggle shows them again, and the panel's button un-hides one.
+-- settings, and the items goldcap.gg says this market keeps losing on (Core/StopList.lua) until the
+-- player shows one again. The board's Hidden toggle shows them all, and the panel's button un-hides one.
 function GC.Sniper._ItemHidden(itemID)
   local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
-  return (itemID and cfg and cfg.hiddenItems and cfg.hiddenItems[itemID]) and true or false
+  if itemID and cfg and cfg.hiddenItems and cfg.hiddenItems[itemID] then return true end
+  return (itemID and GC.StopList and GC.StopList.Hiding(itemID)) and true or false
+end
+
+-- Whether renderList keeps `itemID` off the board as a hidden item: hidden, and not pinned. The
+-- deals and ITEMS counts leave these out as they leave out the refused rows.
+function GC.Sniper._HiddenOffBoard(itemID)
+  return GC.Sniper._ItemHidden(itemID) and not isPinned(itemID)
 end
 
 
@@ -2352,7 +2359,8 @@ function GC.Sniper._ForeverReadout()
   local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
   local leads = 0
   for _, lead in ipairs(GC.ForeverDeals.Rows() or {}) do
-    if not GC.Sniper._RefusedByCheck(lead) and not (GC.DealMath and not GC.DealMath.FiltersAdmit(lead, cfg)) then
+    if not GC.Sniper._RefusedByCheck(lead) and not GC.Sniper._HiddenOffBoard(lead.itemID)
+        and not (GC.DealMath and not GC.DealMath.FiltersAdmit(lead, cfg)) then
       leads = leads + 1
     end
   end
@@ -2607,7 +2615,8 @@ function GC.Sniper._PaintBoardChips(target)
     -- Not the rows the player's own filters keep off that board (GC.DealMath.FiltersAdmit).
     local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
     for _, deal in ipairs(GC.ForeverDeals.Built()) do
-      if deal.board == "items" and not (GC.DealMath and not GC.DealMath.FiltersAdmit(deal, cfg)) then
+      if deal.board == "items" and not GC.Sniper._HiddenOffBoard(deal.itemID)
+          and not (GC.DealMath and not GC.DealMath.FiltersAdmit(deal, cfg)) then
         count = count + 1
       end
     end
@@ -4375,7 +4384,10 @@ function GC.Sniper._ToggleHidden(itemID)
   local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
   if not (cfg and itemID) then return false end
   cfg.hiddenItems = cfg.hiddenItems or {}
-  cfg.hiddenItems[itemID] = (not cfg.hiddenItems[itemID]) or nil
+  -- Hidden by hand, by goldcap.gg's stop list or both: one click shows it again.
+  local listed = GC.StopList and GC.StopList.Hiding(itemID)
+  if listed then GC.StopList.Show(itemID) end
+  cfg.hiddenItems[itemID] = not (listed or cfg.hiddenItems[itemID]) or nil
   refreshRows()
   return cfg.hiddenItems[itemID] == true
 end
@@ -6489,6 +6501,7 @@ local function drawVerdict(deal, decision, market)
       checkedAt = function() local v = verdictFor(deal) return v and v.at end,
       isPinned = function() return isPinned(deal.itemID) end,
       isHidden = function() return GC.Sniper._ItemHidden(deal.itemID) end,
+      stopReason = GC.StopList and GC.StopList.Reason(deal.itemID) or nil,
       maxQty = function() return deal.isCommodity and GC.Sniper._QtyMax and GC.Sniper._QtyMax(deal) or nil end,
       raise = function() return GC.Sniper._MayRaise(dialog.row) end, board = decision.board })
   end
@@ -13335,8 +13348,7 @@ function GC.Sniper.HideKey()
     deal = row and row.deal
   end
   if not (deal and deal.itemID and not deal.kind) then return nil end
-  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
-  if cfg and cfg.hiddenItems and cfg.hiddenItems[deal.itemID] then return nil end
+  if GC.Sniper._ItemHidden(deal.itemID) then return nil end
   for i, row in ipairs(list) do
     if row.deal.itemID == deal.itemID then at = i end
   end

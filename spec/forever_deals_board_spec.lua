@@ -246,6 +246,19 @@ describe("WoW: Forever", function()
     assert.is_truthy(api.GC.Sniper._ForeverReadout():find("deals |cfff7cf5a1|r · items 6900", 1, true))
   end)
 
+  -- The readout's deals leave out what the board keeps off as hidden (by hand, or by goldcap.gg's
+  -- stop list), as they leave out the refused rows; a pinned item stays counted.
+  it("does not count hidden items in its deals, but counts a pinned one", function()
+    local api = loadSniper()
+    forever(api, { foreverRow(2589, "commodities"), foreverRow(2592, "commodities"), foreverRow(19019, "items") },
+      { itemCount = 6900, items = {} })
+    api.GC.db.settings.sniper.hiddenItems = { [2589] = true }
+    api.GC.StopList = { Hiding = function(itemID) return itemID == 2592 and {} or nil end }
+    assert.is_truthy(api.GC.Sniper._ForeverReadout():find("deals |cfff7cf5a1|r · items 6900", 1, true))
+    api.GC.db.settings.sniper.watchPins = { 2592 }
+    assert.is_truthy(api.GC.Sniper._ForeverReadout():find("deals |cfff7cf5a2|r · items 6900", 1, true))
+  end)
+
   -- ClickUp 1an60e0029v (2026-12-01): 40s for gear left COMMODITIES empty with not a word why. The
   -- board says how many items its own minimum keeps off, and what that minimum is.
   describe("the items under the board's minimum profit", function()

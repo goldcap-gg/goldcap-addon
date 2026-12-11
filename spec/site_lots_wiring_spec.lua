@@ -158,4 +158,32 @@ describe("open lots from goldcap.gg, wired", function()
       assert.same({}, rig.GC.SiteLots.lots)
     end)
   end
+  -- The same file's stop list and suggested settings (Core/StopList.lua, Core/SuggestedSettings.lua):
+  -- WoW: Forever only, adopted at ADDON_LOADED, the market named by what follows the last hyphen
+  -- of the key the ledger writes and the character's faction.
+  local function advice(market)
+    return {
+      stopList = { v = 1, at = NOW, markets = { [market] = { { i = ORE, r = "stuck", g = 0, n = 2, t = NOW } } } },
+      suggestedSettings = { v = 1, at = NOW, markets = { [market] = { settings = { maxQuantity = 40 }, why = {} } } },
+    }
+  end
+
+  it("forever: reads the stop list and the suggested settings of the character's market", function()
+    login(SCORPY, advice("6949|Horde"))
+    assert.equal("6949|Horde", rig.GC.StopList.MarketKey())
+    assert.equal(2, rig.GC.StopList.Hiding(ORE).lots)
+    assert.same({ maxQuantity = 40 }, rig.GC.SuggestedSettings.ForCurrent().settings)
+  end)
+
+  it("forever: reads nothing for another market", function()
+    login(SCORPY, advice("6949|Alliance"))
+    assert.is_nil(rig.GC.StopList.Hiding(ORE))
+    assert.is_nil(rig.GC.SuggestedSettings.ForCurrent())
+  end)
+
+  it("retail: loads neither", function()
+    login(MEOLIS, advice("TarrenMill|Horde"))
+    assert.is_nil(rig.GC.StopList)
+    assert.is_nil(rig.GC.SuggestedSettings)
+  end)
 end)

@@ -2652,4 +2652,30 @@ GC.Locales.koKR = {
     "이 구매 비용은 %s입니다. 내 %s 설정: %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d개가 %s 또는 %s 설정으로 숨겨졌습니다. 보려면 설정에서 바꾸세요.",
+  ["goldcap.gg: you lost %s on %d lots of this item"] =
+    "goldcap.gg: 이 아이템에서 %s 손해, 경매 %d건",
+  ["%d lots unsold for 14 days"] =
+    "14일 동안 팔리지 않은 경매: %d건",
+  ["Suggested by goldcap.gg"] =
+    "goldcap.gg 추천",
+  ["Raised: buys under this profit lost gold on your market."] =
+    "올림: 이 수익보다 낮은 구매는 내 시장에서 골드를 잃었습니다.",
+  ["Lowered: your market sells fast enough for smaller profits."] =
+    "내림: 내 시장은 작은 수익으로도 충분히 빨리 팔립니다.",
+  ["Fitted to the gold you usually carry."] =
+    "평소 가지고 다니는 골드에 맞췄습니다.",
+  ["24-hour listings sell better on your market."] =
+    "내 시장에서는 24시간 경매가 더 잘 팔립니다.",
+  ["8-hour listings sell better on your market."] =
+    "내 시장에서는 8시간 경매가 더 잘 팔립니다.",
+  ["Capped at what your market can sell of one item."] =
+    "내 시장이 한 아이템을 팔 수 있는 만큼으로 제한했습니다.",
+  ["%s now, %s suggested"] =
+    "현재 %s, 추천 %s",
+  ["Settings are shared by all your characters."] =
+    "설정은 모든 캐릭터에 공통으로 적용됩니다.",
+  ["APPLY"] =
+    "적용",
+  ["NOT NOW"] =
+    "나중에",
 }

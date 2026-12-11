@@ -2735,4 +2735,30 @@ GC.Locales.frFR = {
     "Cet achat coûte %s. Ton %s est de %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d masquées par ton %s ou ton %s. Change-les dans les Réglages pour les voir.",
+  ["goldcap.gg: you lost %s on %d lots of this item"] =
+    "goldcap.gg : tu as perdu %s sur %d ventes de cet objet",
+  ["%d lots unsold for 14 days"] =
+    "%d ventes invendues depuis 14 jours",
+  ["Suggested by goldcap.gg"] =
+    "Suggéré par goldcap.gg",
+  ["Raised: buys under this profit lost gold on your market."] =
+    "Relevé : les achats sous ce profit ont perdu de l'or sur ton marché.",
+  ["Lowered: your market sells fast enough for smaller profits."] =
+    "Abaissé : ton marché vend assez vite pour des profits plus petits.",
+  ["Fitted to the gold you usually carry."] =
+    "Ajusté à l'or que tu portes d'habitude.",
+  ["24-hour listings sell better on your market."] =
+    "Les ventes de 24 heures partent mieux sur ton marché.",
+  ["8-hour listings sell better on your market."] =
+    "Les ventes de 8 heures partent mieux sur ton marché.",
+  ["Capped at what your market can sell of one item."] =
+    "Limité à ce que ton marché peut vendre d'un objet.",
+  ["%s now, %s suggested"] =
+    "%s maintenant, %s suggéré",
+  ["Settings are shared by all your characters."] =
+    "Les réglages sont communs à tous tes personnages.",
+  ["APPLY"] =
+    "APPLIQUER",
+  ["NOT NOW"] =
+    "PAS MAINTENANT",
 }

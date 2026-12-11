@@ -812,6 +812,34 @@ describe("locale layer", function()
     end
   end)
 
+  -- WoW: Forever: goldcap.gg's stop list on the check panel (Core/StopList.lua) and its suggested
+  -- settings card (UI/SettingsFrame.lua).
+  it("carries the stop list and suggested settings keys in all twelve languages, none with a dash", function()
+    local keys = {
+      "goldcap.gg: you lost %s on %d lots of this item", "%d lots unsold for 14 days",
+      "Suggested by goldcap.gg", "%s now, %s suggested", "Settings are shared by all your characters.",
+      "APPLY", "NOT NOW",
+      "Raised: buys under this profit lost gold on your market.",
+      "Lowered: your market sells fast enough for smaller profits.",
+      "Fitted to the gold you usually carry.",
+      "24-hour listings sell better on your market.",
+      "8-hour listings sell better on your market.",
+      "Capped at what your market can sell of one item.",
+    }
+    for _, code in ipairs(helper.localeCodes()) do
+      local loc = helper.loadModule("Locale/Core.lua")
+      helper.loadModule("Locale/" .. code .. ".lua", loc)
+      local strings = loc.Locales[code]
+      for _, key in ipairs(keys) do
+        local text = strings[key]
+        assert.is_string(text, code .. " lacks: " .. key)
+        assert.is_true(#text > 0, code .. " is empty: " .. key)
+        assert.is_nil(text:find("\226\128\148", 1, true), code .. " em dash: " .. key)
+        assert.is_nil(text:find("\226\128\147", 1, true), code .. " en dash: " .. key)
+      end
+    end
+  end)
+
   -- 0.50.0: WoW: Forever's FARM tab (UI/FarmFrame.lua, Core/FarmView.lua).
   it("carries the FARM tab's keys in all twelve languages, none cut short and none with a dash", function()
     local keys = {

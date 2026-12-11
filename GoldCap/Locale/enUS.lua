@@ -2716,4 +2716,30 @@ GC.Locales.enUS = {
     "This buy costs %s. Your %s is %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d hidden by your %s or %s. Change them in Settings to see them.",
+  ["goldcap.gg: you lost %s on %d lots of this item"] =
+    "goldcap.gg: you lost %s on %d lots of this item",
+  ["%d lots unsold for 14 days"] =
+    "%d lots unsold for 14 days",
+  ["Suggested by goldcap.gg"] =
+    "Suggested by goldcap.gg",
+  ["Raised: buys under this profit lost gold on your market."] =
+    "Raised: buys under this profit lost gold on your market.",
+  ["Lowered: your market sells fast enough for smaller profits."] =
+    "Lowered: your market sells fast enough for smaller profits.",
+  ["Fitted to the gold you usually carry."] =
+    "Fitted to the gold you usually carry.",
+  ["24-hour listings sell better on your market."] =
+    "24-hour listings sell better on your market.",
+  ["8-hour listings sell better on your market."] =
+    "8-hour listings sell better on your market.",
+  ["Capped at what your market can sell of one item."] =
+    "Capped at what your market can sell of one item.",
+  ["%s now, %s suggested"] =
+    "%s now, %s suggested",
+  ["Settings are shared by all your characters."] =
+    "Settings are shared by all your characters.",
+  ["APPLY"] =
+    "APPLY",
+  ["NOT NOW"] =
+    "NOT NOW",
 }

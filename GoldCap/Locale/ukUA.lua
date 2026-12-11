@@ -2797,4 +2797,30 @@ GC.Locales.ukUA = {
     "Ця купівля коштує %s. Ваш «%s»: %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "Приховано %d через ваші налаштування «%s» і «%s». Змініть їх у налаштуваннях, щоб побачити.",
+  ["goldcap.gg: you lost %s on %d lots of this item"] =
+    "goldcap.gg: ви втратили %s на цьому предметі, лотів: %d",
+  ["%d lots unsold for 14 days"] =
+    "Лотів без продажу 14 днів: %d",
+  ["Suggested by goldcap.gg"] =
+    "Запропоновано goldcap.gg",
+  ["Raised: buys under this profit lost gold on your market."] =
+    "Підвищено: покупки з меншим прибутком втрачали золото на вашому ринку.",
+  ["Lowered: your market sells fast enough for smaller profits."] =
+    "Знижено: ваш ринок продає досить швидко і для меншого прибутку.",
+  ["Fitted to the gold you usually carry."] =
+    "Підібрано під золото, яке у вас зазвичай із собою.",
+  ["24-hour listings sell better on your market."] =
+    "Лоти на 24 години краще продаються на вашому ринку.",
+  ["8-hour listings sell better on your market."] =
+    "Лоти на 8 годин краще продаються на вашому ринку.",
+  ["Capped at what your market can sell of one item."] =
+    "Не більше, ніж ваш ринок може продати одного предмета.",
+  ["%s now, %s suggested"] =
+    "зараз %s, запропоновано %s",
+  ["Settings are shared by all your characters."] =
+    "Налаштування спільні для всіх ваших персонажів.",
+  ["APPLY"] =
+    "ЗАСТОСУВАТИ",
+  ["NOT NOW"] =
+    "НЕ ЗАРАЗ",
 }

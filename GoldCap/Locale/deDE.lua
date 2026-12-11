@@ -2734,4 +2734,30 @@ GC.Locales.deDE = {
     "Dieser Kauf kostet %s. Dein %s ist %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d ausgeblendet durch dein %s oder %s. Ändere sie in den Einstellungen, um sie zu sehen.",
+  ["goldcap.gg: you lost %s on %d lots of this item"] =
+    "goldcap.gg: Du hast %s mit %d Auktionen dieses Gegenstands verloren",
+  ["%d lots unsold for 14 days"] =
+    "%d Auktionen seit 14 Tagen unverkauft",
+  ["Suggested by goldcap.gg"] =
+    "Vorschlag von goldcap.gg",
+  ["Raised: buys under this profit lost gold on your market."] =
+    "Erhöht: Käufe unter diesem Gewinn haben auf deinem Markt Gold verloren.",
+  ["Lowered: your market sells fast enough for smaller profits."] =
+    "Gesenkt: Dein Markt verkauft schnell genug für kleinere Gewinne.",
+  ["Fitted to the gold you usually carry."] =
+    "An das Gold angepasst, das du meist dabeihast.",
+  ["24-hour listings sell better on your market."] =
+    "24-Stunden-Auktionen verkaufen sich auf deinem Markt besser.",
+  ["8-hour listings sell better on your market."] =
+    "8-Stunden-Auktionen verkaufen sich auf deinem Markt besser.",
+  ["Capped at what your market can sell of one item."] =
+    "Begrenzt auf das, was dein Markt von einem Gegenstand verkaufen kann.",
+  ["%s now, %s suggested"] =
+    "%s jetzt, %s vorgeschlagen",
+  ["Settings are shared by all your characters."] =
+    "Die Einstellungen gelten für alle deine Charaktere.",
+  ["APPLY"] =
+    "ÜBERNEHMEN",
+  ["NOT NOW"] =
+    "NICHT JETZT",
 }
