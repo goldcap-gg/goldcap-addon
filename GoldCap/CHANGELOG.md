@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.55.1 (unreleased)
+## 0.55.1 (2026-12-11)
 
 - SELL: when another addon's auction house request pushes your post out of the game's queue, POST
   is ready again at once, so press it again. Before, the item turned for eight seconds and then
