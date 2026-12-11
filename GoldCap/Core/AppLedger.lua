@@ -51,7 +51,7 @@ function GC.AppLedger.Adopt()
     spent = num(raw.totals.spent) or 0,
     pending = num(raw.totals.pending) or 0,
     salesCount = num(raw.totals.salesCount) or 0,
-    realized = num(raw.totals.realized), -- Pro-only; nil stays nil
+    realized = num(raw.totals.realized), -- nil stays nil
     medianHold = num(raw.totals.medianHold),
   }
   local sales = {}
@@ -62,7 +62,6 @@ function GC.AppLedger.Adopt()
 
   summary = {
     generatedAt = raw.generatedAt,
-    pro = raw.pro == true,
     days = num(raw.days) or 30,
     totals = totals,
     sales = sales,

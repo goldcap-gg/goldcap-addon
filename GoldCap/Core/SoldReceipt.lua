@@ -49,8 +49,8 @@ end
 --- The receipt's columns for a sale. RECEIPT always; AGAINST TODAY'S MARKET only with an exact
 --- market price (`market`, from R.Market on the sale's exact item -- never one found by its
 --- name); the third always, since it is where the profit is either shown or explained. `note`
---- names the sentence it says without a profit: the money is still in the mail, profit is a Pro
---- feature, or GoldCap never saw the item bought (and it cannot be finished here). `title` is
+--- names the sentence it says without a profit: the money is still in the mail, the sale has no
+--- basis to work a profit from, or GoldCap never saw the item bought (and it cannot be finished here). `title` is
 --- "finish" when the column holds an action (a cost to type, units in the bags to sell), else
 --- "profit".
 function R.Columns(row, opts)
@@ -60,7 +60,7 @@ function R.Columns(row, opts)
     save = opts.canSave == true, bags = math.max(0, math.floor(tonumber(opts.bags) or 0)) }
   if type(row.profit) ~= "number" then
     if row.pending then cols.note = "pending"
-    elseif row.noBasis then cols.note = "pro"
+    elseif row.noBasis then cols.note = "nobasis"
     elseif not cols.save then cols.note = "unseen" end
   end
   cols.title = (cols.save or cols.bags > 0) and "finish" or "profit"

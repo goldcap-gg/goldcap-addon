@@ -53,8 +53,8 @@ describe("SoldReceipt", function()
         row = { profit = 10 }, opts = { bags = 14 }, want = { bags = 14, title = "finish" } },
       { name = "money still in the mail: says so",
         row = { pending = true }, opts = {}, want = { note = "pending", title = "profit" } },
-      { name = "a free account: the Pro sentence, never a cost box",
-        row = { noBasis = true }, opts = {}, want = { note = "pro", save = false } },
+      { name = "no basis for the sale: a plain sentence, never a cost box",
+        row = { noBasis = true }, opts = {}, want = { note = "nobasis", save = false } },
       { name = "never seen bought and not finishable here: the SELL sentence",
         row = {}, opts = {}, want = { note = "unseen", title = "profit" } },
     }

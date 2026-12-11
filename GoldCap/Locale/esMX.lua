@@ -497,8 +497,7 @@ GC.Locales.esMX = {
   ["Pricing…"] = "Cotizando…",
   ["Profit"] = "Ganancia",
   ["Profit per unit"] = "Ganancia por unidad",
-  ["Profit tracking is a goldcap.gg Pro feature"] =
-    "El seguimiento de beneficios es una función de goldcap.gg Pro",
+  ["No profit figure for this sale."] = "No hay cifra de ganancia para esta venta.",
   ["Purchases are turned off in this build."] = "Las compras están desactivadas en esta versión.",
   ["Press Buy again to buy this quantity"] = "Presiona Comprar de nuevo para comprar esta cantidad",
   ["QTY"] = "CANT",
