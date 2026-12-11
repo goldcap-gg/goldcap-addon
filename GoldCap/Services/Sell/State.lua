@@ -77,7 +77,9 @@ GC.SellState = {
   -- The cancel twin, same statelessness contract: rebuilt from the positions on every compose,
   -- never kept as its own list with an index. A confirmed cancel makes the lot vanish from
   -- GetOwnedAuctions, so the entry drops out of the very next build on its own.
-  cancelEntries = {}, cancelSkipped = {},
+  -- `cancelJudged`: the same list with the lots whose cancel is on its way from a row's own button
+  -- still in it, nil with none: where their rows stand until the answer.
+  cancelEntries = {}, cancelSkipped = {}, cancelJudged = nil,
   -- What the last compose built the positions from, for a price answer to price them again
   -- without composing (Services/Sell/Compose.lua's Reprice): GC.SellPositions.Build's input and its
   -- second answer, the items whose market figures it read, the positions it made and a key of what
@@ -165,9 +167,9 @@ GC.SellState = {
   postingRow = nil, postingPin = nil,
   repostingRow = nil, repostPin = nil,
   -- The cancel last sent and not yet answered, `{ auctionID, at, inQueue }` (Post.CancelSent in
-  -- Services/Sell/Cancel.lua), when the last one was sent, and the CANCEL button's run
-  -- (Core/CancelRun.lua).
-  cancelOut = nil, cancelAt = nil, cancelRun = nil,
+  -- Services/Sell/Cancel.lua), when the last one was sent, when the pointer was last on a row's
+  -- Cancel lot, and the CANCEL button's run (Core/CancelRun.lua).
+  cancelOut = nil, cancelAt = nil, cancelHoverAt = nil, cancelRun = nil,
   removingRow = nil, removePin = nil,
   -- renderRows holds a render back while a post, a cancel or a removal is armed; the disarm that
   -- lets the last of them go renders it.

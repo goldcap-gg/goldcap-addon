@@ -337,9 +337,13 @@ function Compose.CancelQueue()
       end
       entries, skipped = picked(entries), picked(skipped)
     end
-    S.cancelEntries, S.cancelSkipped = entries, skipped
+    local left = {}
+    for _, entry in ipairs(entries) do
+      if not GC.Sell.CancelPending(entry.auctionID) then left[#left + 1] = entry end
+    end
+    S.cancelEntries, S.cancelSkipped, S.cancelJudged = left, skipped, #left < #entries and entries or nil
   else
-    S.cancelEntries, S.cancelSkipped = {}, {}
+    S.cancelEntries, S.cancelSkipped, S.cancelJudged = {}, {}, nil
   end
   View.paintCancel()
 end

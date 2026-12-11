@@ -222,6 +222,8 @@ paintCancelButton = function()
   local heldBack, heldBackHit = UI.container.cancelHeldBack, UI.container.cancelHeldBackHit
   -- The lot the next press is about: the run's, while it has one, else the head of the queue.
   local runNext = S.cancelRun and GC.CancelRun and GC.CancelRun.Next(S.cancelRun, S.cancelEntries) or nil
+  if not runNext and button.SetBusy then button:SetBusy(false) end
+  ROW.paintCancels() -- the rows' own buttons, over the same cancels on their way (UI/Sell/Sold.lua)
   local head = runNext or S.cancelEntries[1]
   -- SetVariant runs BEFORE Enable/Disable in every branch: Theme.Button's OnDisable dims the
   -- text to fgDim, and SetVariant restores full-brightness text -- calling SetVariant after
@@ -262,6 +264,7 @@ paintCancelButton = function()
       button:SetLabel((GC.L["CANCEL NEXT (%d)"]):format(GC.CancelRun.Left(run, S.cancelEntries)))
     end
     if live then button:Enable() else button:Disable() end
+    if button.SetBusy then button:SetBusy(run.stage == "running" and not live) end
   else
     button:SetVariant("danger")
     button:SetLabel((GC.L["CANCEL %d"]):format(#S.cancelEntries))
@@ -416,30 +419,6 @@ local SUMMARY_STAT_TIPS = {
   },
   profit = "PROCEEDS less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it.",
 }
-
--- The row's own Cancel lot on MY LOTS: the press is the decision, so it cancels the position's
--- queued lot at once, with no panel opened and no second press (owner, 2026-12-11). One lot a
--- press: with more of the position queued, the button stays for the next. The list closes up under
--- the cursor, so the second half of a double click would land on the next row's button: a press
--- that soon after a cancel does nothing (Post.CancelTooSoon).
-function ROW.cancelNow(row)
-  local entry = ROW.queuedLot(row.position)
-  if not entry then return end
-  if Post.CancelTooSoon() then
-    GC.SellJournal.Note("cancel-press", entry.auctionID, "too-soon")
-    return
-  end
-  Post.DropArm()
-  onRepostClick(row, entry.auctionID, "row")
-  local sent = Post.CancelSent()
-  -- A question still open elsewhere (a post's Confirm, a cost's removal) holds every render.
-  Post.WalkAway()
-  if not sent then
-    GC.SellJournal.Note("cancel-press", entry.auctionID, "refused")
-    Post.FlushDeferredRender()
-  end
-  paintCancelButton()
-end
 
 -- The destructive-action rule for the dock's press without a run: nothing here
 -- cancels. It opens the lot's position -- onRepostClick pins to a RENDERED lot row, and a

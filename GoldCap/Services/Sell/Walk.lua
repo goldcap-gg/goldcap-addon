@@ -528,8 +528,8 @@ function Walk.Advance()
   -- The client holds one message back behind the throttle, and the next one sent meanwhile throws
   -- it away: the owner's journal (2026-12-05) has a post queued, a check of the row below sent in
   -- the same click, the check answered and the post never created.
-  -- And while the player presses through the cancel run, only what those presses need is asked.
-  if Walk.PostOrCancelOut() or (Post.CancelRunning() and #S.refresh.priority == 0) then
+  -- And while the player cancels lot after lot, only what those presses need is asked.
+  if Walk.PostOrCancelOut() or (Post.KeepsSlot() and #S.refresh.priority == 0) then
     Walk.MarkProgress()
     retryLater()
     return

@@ -130,7 +130,7 @@ function ROW.actionTooltip(button, row)
   -- Translated at READ time -- see ACTION_HELP's own comment for why the table itself
   -- cannot hold GC.L lookups.
   GameTooltip:AddLine(GC.Util.ClientText(GC.L[help[1]]), B.tipTitle[1], B.tipTitle[2], B.tipTitle[3])
-  local queued = button.helpKey == "Cancel lot" and row and row.kind == "position" and ROW.queuedLot(row.position)
+  local queued = button.helpKey == "Cancel lot" and row and row.kind == "position" and ROW.cancelLot(row.position)
   for i, line in ipairs(help[2]) do
     if not queued or i == 1 then
       GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L[line])), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)

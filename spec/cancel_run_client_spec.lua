@@ -224,14 +224,16 @@ describe("CANCEL through a queue of lots, on a client that holds one message bac
     end)
 
     -- The table's own button: a press is a cancel, with no panel and no second press (owner,
-    -- 2026-12-11). Pressed ten times a second where the first row stands, rows moving up under it.
+    -- 2026-12-11). The first lit button, ten times a second: the next row goes while the one before
+    -- is unanswered, and no press throws a cancel out.
     it("cancels a lot with one press of its row's button, on " .. game.name, function()
       local GC = load(game.toc, game.build)
       local pressed, sent = 0, 0
       for _ = 1, 400 do
         if #lots == 0 then break end
         for _, row in ipairs(GC.SellUI.rows) do
-          if row:IsShown() and row.kind == "position" and row.action:IsShown() and row.action.helpKey == "Cancel lot" then
+          if row:IsShown() and row.kind == "position" and row.action:IsShown() and row.action.helpKey == "Cancel lot"
+              and row.action:IsEnabled() then
             local before = GC.SellState.cancelAt
             pressed = pressed + 1
             row.action:GetScript("OnClick")(row.action, "LeftButton")

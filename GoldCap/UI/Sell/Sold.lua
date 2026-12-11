@@ -10,7 +10,8 @@ local S = GC.SellState
 local UI = GC.SellUI
 local ROW = UI.ROW
 local setColor, formatCell, dimHex = UI.fmt.setColor, UI.fmt.cell, UI.fmt.dimHex
-local itemName = GC.SellUtil.itemName
+local itemName, exact = GC.SellUtil.itemName, GC.SellUtil.exact
+local Post = GC.SellPost
 
 local Sold = {}
 UI.Sold = Sold
@@ -441,4 +442,80 @@ function Sold.Sync(row, entry)
     for _, chip in ipairs(banner.chips) do shown(chip, kind == "soldBanner" and chip.goldcapShown) end
   end
   if row.soldFoot then shown(row.soldFoot.left, kind == "soldFoot"); shown(row.soldFoot.right, kind == "soldFoot") end
+end
+
+-- MY LOTS' Cancel lot, on every row with a lot up (owner, 2026-12-11). The press is the decision: it
+-- cancels one lot at once, with no panel and no second press. The row stays where it is, its button
+-- turning, until the auction house answers: gone at the press, it left the next press refused with
+-- nothing on screen to say why.
+
+-- Whether a cancel of one of the position's lots is on its way.
+function ROW.cancelBusy(position)
+  for _, lot in ipairs(position.ownedLots or {}) do
+    if GC.Sell.CancelPending(lot.auctionID) then return true end
+  end
+  return false
+end
+
+-- The lot the press takes: the one the cancel queue would, else the dearest the player has up, the
+-- last of them to sell. nil with nothing up, or where the cancel's own checks would refuse
+-- (Post.PrepareCancel's BuildRepostPlan).
+function ROW.cancelLot(position)
+  local best = ROW.queuedLot(position)
+  if best or position.unresolved or position.invalid or position.protectedAction == false then return best end
+  for _, lot in ipairs(position.ownedLots or {}) do
+    if exact(lot.auctionID) and exact(lot.unitPrice) and not GC.Sell.CancelPending(lot.auctionID)
+        and (not best or lot.unitPrice > best.unitPrice) then best = lot end
+  end
+  return best
+end
+
+function ROW.cancelNow(row)
+  local entry = ROW.cancelLot(row.position)
+  if not entry or ROW.cancelBusy(row.position) then return end
+  if Post.CancelTooSoon() then
+    GC.SellJournal.Note("cancel-press", entry.auctionID, "too-soon")
+    return
+  end
+  Post.DropArm()
+  UI.Dock.OnRepostClick(row, entry.auctionID, "row")
+  local sent = Post.CancelSent(true)
+  -- A question still open elsewhere (a post's Confirm, a cost's removal) holds every render.
+  Post.WalkAway()
+  if not sent then
+    GC.SellJournal.Note("cancel-press", entry.auctionID, "refused")
+    Post.FlushDeferredRender()
+  end
+  UI.Dock.PaintCancelButton()
+end
+
+-- The button's lettering: red where GoldCap says the cancel is worth it, quiet on a HOLDING row,
+-- which only allows it.
+function ROW.cancelInk(position)
+  return position and not ROW.queuedLot(position) and Theme.color.fgMuted or Theme.color.red
+end
+
+-- A row's Cancel lot over the cancels on their way: turning while its own is, dim while the client
+-- holds one back (the next would throw it out), else lit. Painted with the row (List.Bind) and
+-- whenever a cancel moves on (Dock's paintCancelButton), never ahead of a press's protected call.
+function ROW.paintCancel(row)
+  local action = row.action
+  local ours = row.kind == "position" and action.helpKey == "Cancel lot"
+  local state = ours and (ROW.cancelBusy(row.position) and "busy" or Post.CancelHeld() and "held") or nil
+  if row.cancelState == state then return end
+  row.cancelState = state
+  if action.SetBusy then action:SetBusy(state == "busy") end
+  if state then action:Disable() else action:Enable() end
+  if not ours then return end
+  action:SetLabel(state == "busy" and "…" or GC.L["Cancel lot"])
+  if not state and action.text and action.text.SetTextColor then
+    local ink = ROW.cancelInk(row.position)
+    action.text:SetTextColor(ink[1], ink[2], ink[3], 1)
+  end
+end
+
+function ROW.paintCancels()
+  for _, row in ipairs(UI.rows) do
+    if row.action and row.IsShown and row:IsShown() then ROW.paintCancel(row) end
+  end
 end
