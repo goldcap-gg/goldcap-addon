@@ -198,7 +198,7 @@ describe("SoldFrame", function()
 
   local function summary(over)
     local s = {
-      generatedAt = NOW - 3600, pro = true, days = 30,
+      generatedAt = NOW - 3600, days = 30,
       totals = { proceeds = 95, spent = 50, pending = 7, salesCount = 1, realized = 25 },
       sales = { { name = "Server Ore", item = 5, qty = 2, total = 100, cut = 5, pending = false, at = NOW - 7200,
         basis = { matched = 2, unmatched = 0, cost = 50, profit = 45 } } },
@@ -301,17 +301,17 @@ describe("SoldFrame", function()
       assert.equal(("1 × 1s · %d/%d"):format(t.month, t.day), saleRow("Last Week").sub:GetText())
     end)
 
-    it("shows the free-account notice and says nothing about profit on its rows", function()
+    it("shows no notice over the list and says nothing about profit on a row with no basis", function()
       GC.AppLedger.GetSummary = function()
-        return summary({ pro = false, totals = { proceeds = 95, spent = 0, pending = 0, salesCount = 1 },
+        return summary({ totals = { proceeds = 95, spent = 0, pending = 0, salesCount = 1 },
           sales = { { name = "Server Ore", qty = 2, total = 100, cut = 5, at = NOW - 60 } } })
       end
       show()
-      assert.truthy(listText():find("Profit tracking is a goldcap.gg Pro feature", 1, true))
+      assert.falsy(listText():find("Profit tracking", 1, true))
       assert.equal("", saleRow("Server Ore").cells.profit:GetText())
       click(saleRow("Server Ore"))
       local cols = receipt()
-      assert.same({ "PROFIT", "Profit tracking is a goldcap.gg Pro feature" }, cols[#cols])
+      assert.same({ "PROFIT", "No profit figure for this sale." }, cols[#cols])
     end)
   end)
 

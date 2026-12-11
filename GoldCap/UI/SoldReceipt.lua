@@ -90,8 +90,8 @@ function UIR.Content(r, info, cols, H)
     end
   elseif cols.note == "pending" then
     third[#third + 1] = { kind = "text", text = GC.L["The profit is worked out once the money arrives."], color = color.fgMuted }
-  elseif cols.note == "pro" then
-    third[#third + 1] = { kind = "text", text = GC.L["Profit tracking is a goldcap.gg Pro feature"], color = color.fgMuted }
+  elseif cols.note == "nobasis" then
+    third[#third + 1] = { kind = "text", text = GC.L["No profit figure for this sale."], color = color.fgMuted }
   else
     if cols.note == "unseen" then
       third[#third + 1] = { kind = "text",

@@ -15,8 +15,8 @@ local B = GC.Kit.Tokens.blizzard
 --     both labelled sections for a reload (accepted); it can never hide one.
 --   * Local profit only on an EXACT evidence-key join to GC.Acquisitions.GetRealized(), and the
 --     stock's sources only through the same key (GC.Acquisitions.SourcesIndex). Everything else
---     says "-" (or "set cost" where the receipt can finish it), never an invented number. Pro
---     gating happened server-side: a free summary carries no basis, and its rows show no profit.
+--     says "-" (or "set cost" where the receipt can finish it), never an invented number. A
+--     sale the summary carries no basis for shows no profit.
 --   * WoW: Forever has no goldcap.gg sales. Its local sales are the whole list, grouped by day,
 --     and a snapshot is never read there.
 --
@@ -386,8 +386,6 @@ local function listEntries(m)
   local out = {}
   if not m.isForever and not m.summary then
     out[#out + 1] = { kind = "hint", text = GC.L["Pair or update the GoldCap Companion to see profit from goldcap.gg"] }
-  elseif m.summary and not m.summary.pro then
-    out[#out + 1] = { kind = "hint", text = GC.L["Profit tracking is a goldcap.gg Pro feature"] }
   end
   if m.summary then
     if #m.locals > 0 then

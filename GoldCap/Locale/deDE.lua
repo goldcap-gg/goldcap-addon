@@ -492,8 +492,7 @@ GC.Locales.deDE = {
   ["Pricing…"] = "Preis lädt…",
   ["Profit"] = "Gewinn",
   ["Profit per unit"] = "Gewinn pro Stück",
-  ["Profit tracking is a goldcap.gg Pro feature"] =
-    "Gewinnverfolgung ist eine goldcap.gg-Pro-Funktion",
+  ["No profit figure for this sale."] = "Für diesen Verkauf gibt es keine Gewinnangabe.",
   ["Purchases are turned off in this build."] = "Käufe sind in dieser Version abgeschaltet.",
   ["Press Buy again to buy this quantity"] = "Klicke erneut auf Kaufen, um diese Stückzahl zu kaufen",
   ["QTY"] = "ANZ",

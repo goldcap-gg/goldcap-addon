@@ -1,5 +1,9 @@
 # GoldCap
 
+## 0.55.2 (unreleased)
+
+- Sold: the sale breakdown no longer shows a line about where profit is tracked.
+
 ## 0.55.1 (2026-12-11)
 
 - SELL: when another addon's auction house request pushes your post out of the game's queue, POST

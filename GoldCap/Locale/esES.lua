@@ -495,8 +495,7 @@ GC.Locales.esES = {
   ["Pricing…"] = "Cotizando…",
   ["Profit"] = "Beneficio",
   ["Profit per unit"] = "Beneficio por unidad",
-  ["Profit tracking is a goldcap.gg Pro feature"] =
-    "El seguimiento de beneficios es una función de goldcap.gg Pro",
+  ["No profit figure for this sale."] = "No hay cifra de beneficio para esta venta.",
   ["Purchases are turned off in this build."] = "Las compras están desactivadas en esta versión.",
   ["Press Buy again to buy this quantity"] = "Pulsa Comprar de nuevo para comprar esta cantidad",
   ["QTY"] = "CANT",

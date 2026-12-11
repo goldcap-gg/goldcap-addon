@@ -492,8 +492,7 @@ GC.Locales.itIT = {
   ["Pricing…"] = "Quotazione…",
   ["Profit"] = "Profitto",
   ["Profit per unit"] = "Profitto per unità",
-  ["Profit tracking is a goldcap.gg Pro feature"] =
-    "Il tracciamento del profitto è una funzione goldcap.gg Pro",
+  ["No profit figure for this sale."] = "Nessun dato di profitto per questa vendita.",
   ["Purchases are turned off in this build."] = "Gli acquisti sono disattivati in questa build.",
   ["Press Buy again to buy this quantity"] = "Premi di nuovo Compra per acquistare questa quantità",
   ["QTY"] = "QTÀ",

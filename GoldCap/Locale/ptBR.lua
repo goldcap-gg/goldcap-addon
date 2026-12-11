@@ -491,8 +491,7 @@ GC.Locales.ptBR = {
   ["Pricing…"] = "Cotando…",
   ["Profit"] = "Lucro",
   ["Profit per unit"] = "Lucro por unidade",
-  ["Profit tracking is a goldcap.gg Pro feature"] =
-    "O acompanhamento de lucro é um recurso do goldcap.gg Pro",
+  ["No profit figure for this sale."] = "Sem valor de lucro para esta venda.",
   ["Purchases are turned off in this build."] = "As compras estão desligadas nesta versão.",
   ["Press Buy again to buy this quantity"] = "Pressione Comprar novamente para comprar esta quantidade",
   ["QTY"] = "QTD",

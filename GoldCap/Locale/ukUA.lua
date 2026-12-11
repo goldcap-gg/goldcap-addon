@@ -486,8 +486,7 @@ GC.Locales.ukUA = {
   ["Pricing…"] = "Оцінюємо…",
   ["Profit"] = "Прибуток",
   ["Profit per unit"] = "Прибуток за штуку",
-  ["Profit tracking is a goldcap.gg Pro feature"] =
-    "Облік прибутку: функція goldcap.gg Pro",
+  ["No profit figure for this sale."] = "Для цього продажу немає даних про прибуток.",
   ["Purchases are turned off in this build."] = "У цій збірці покупки вимкнено.",
   ["Press Buy again to buy this quantity"] = "Натисніть Купити ще раз, щоб купити цю кількість",
   ["QTY"] = "К-ТЬ",
