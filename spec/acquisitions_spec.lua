@@ -289,6 +289,56 @@ describe("Acquisition store", function()
     assert.equal(1, range.knownCost)
   end)
 
+  -- A batch's share of its cost, floor(total * qty / held), goes straight while the product is under
+  -- 2^52 and bit by bit past it (mulDivFloor). The same total and stock times 2^22 is the same share
+  -- with a product past that line, so each share is checked against the other way of working it out.
+  it("splits a batch's cost the same on either side of where the product stops going straight", function()
+    local function share(total, held, qty)
+      local range = GC.Acquisitions.AllocateRange({ { id = "acq:1", source = "auction_house", itemID = 42,
+        positionKey = "commodity:42", remainingQty = held, remainingTotal = total, acquiredAt = 1,
+        character = context.char, region = context.region } }, 0, qty)
+      return range and range.knownCost
+    end
+    assert.equal(3, share(10, 3, 1))
+    assert.equal(6, share(10, 3, 2))
+    assert.equal(0, share(0, 5, 2))
+    assert.equal(10, share(10, 3, 3))
+    local scale = 2 ^ 22
+    math.randomseed(1211)
+    for _ = 1, 3000 do
+      local held = math.random(9, 2 ^ 16)
+      local qty = math.random(8, held - 1)
+      local total = math.random(2 ^ 29, 2 ^ 30)
+      local direct = share(total, held, qty)
+      assert.equal(share(total * scale, held * scale, qty), direct,
+        ("share(%.0f, %.0f, %.0f)"):format(total, held, qty))
+      local mathType = rawget(math, "type") -- Lua 5.3 and later only
+      if mathType then assert.equal("integer", mathType(direct)) end
+    end
+  end)
+
+  -- GetActivities remembers which stored records' keys checked out: a record whose keys change after
+  -- a read is checked again, and a character's key moving reads as the record under its new scope.
+  it("checks a stored activity's keys again once they change", function()
+    GC.Acquisitions.ObserveOwnedPosition("commodity:42", 42, "Copper Ore", context.char, context.region, 10)
+    local scopeKey = GC.Acquisitions.ScopeKey("commodity:42", context)
+    local activity = db.acquisitionActivity[scopeKey]
+    assert.equal(1, #GC.Acquisitions.GetActivities(context))
+    activity.positionKey = "commodity:43"
+    assert.equal(0, #GC.Acquisitions.GetActivities(context))
+    activity.positionKey = "commodity:42"
+    assert.equal(1, #GC.Acquisitions.GetActivities(context))
+    -- Moved halfway: the character, not the scope key.
+    activity.character = "B-R"
+    assert.equal(0, #GC.Acquisitions.GetActivities({ char = "B-R", region = "eu" }))
+    -- And the whole way, under the new key.
+    local moved = GC.Acquisitions.ScopeKey("commodity:42", { char = "B-R", region = "eu" })
+    activity.scopeKey = moved
+    db.acquisitionActivity[scopeKey], db.acquisitionActivity[moved] = nil, activity
+    assert.equal(1, #GC.Acquisitions.GetActivities({ char = "B-R", region = "eu" }))
+    assert.equal(0, #GC.Acquisitions.GetActivities(context))
+  end)
+
   it("keeps maximum-boundary consumption exact and rejects unsafe aggregate availability atomically", function()
     local max = 9007199254740991
     local batch = record({ quantity = max, total = max, evidenceKey = "max:consume" })

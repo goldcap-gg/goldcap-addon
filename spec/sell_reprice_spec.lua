@@ -214,6 +214,7 @@ describe("a Sell price answer", function()
   local function load()
     now, scans, walks = { value = 100 }, 0, 0
     _G.time = function() return now.value end
+    _G.GetTime = function() return now.value + 0.25 end
     _G.C_AuctionHouse = { QueryOwnedAuctions = function() end, GetOwnedAuctions = function() return {} end }
     GC = { Sell = {}, Sniper = { IsAHOpen = function() return true end, IsBusy = function() return false end } }
     GC = helper.loadModule("Core/Acquisitions.lua", GC)
@@ -238,7 +239,7 @@ describe("a Sell price answer", function()
     return GC
   end
 
-  after_each(function() _G.time, _G.C_AuctionHouse, _G.C_Timer = os.time, nil, nil end)
+  after_each(function() _G.time, _G.GetTime, _G.C_AuctionHouse, _G.C_Timer = os.time, nil, nil, nil end)
 
   it("prices its own position again and composes nothing", function()
     load()
@@ -260,5 +261,120 @@ describe("a Sell price answer", function()
     GC.Sell.OnCommoditySearchResults(42)
     assert.equal(scansBefore + 1, scans)
     assert.equal(222, GC.SellState.positions[1].freshMarketUnit)
+  end)
+
+  -- The client answers one QueryOwnedAuctions twice with the same list (probe on WoW: Forever,
+  -- 2026-12-11), and each answer composed the tab whole. `lots` are the rows the client gives, a
+  -- fresh copy each read as the client makes them.
+  local function answers(lots)
+    _G.C_AuctionHouse.GetOwnedAuctions = function()
+      local copy = {}
+      for i, lot in ipairs(lots) do
+        copy[i] = { auctionID = lot.auctionID, quantity = lot.quantity, buyoutAmount = lot.buyoutAmount,
+          status = lot.status or 0, timeLeftSeconds = lot.timeLeftSeconds, isCommodity = true,
+          itemKey = { itemID = 42, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } }
+      end
+      return copy
+    end
+  end
+
+  local function twoLots()
+    return { { auctionID = 7, quantity = 3, buyoutAmount = 300, timeLeftSeconds = 3600 },
+      { auctionID = 8, quantity = 2, buyoutAmount = 200, timeLeftSeconds = 3600 } }
+  end
+
+  it("composes once for the same owned list answered twice, and keeps its lots", function()
+    load()
+    answers(twoLots())
+    GC.Sell.Refresh(); GC.Sell.OnOwnedAuctions(true)
+    local scansBefore, lots = scans, GC.SellState.ownedLots
+    assert.equal(2, #lots)
+    GC.Sell.OnOwnedAuctions(true)
+    assert.equal(scansBefore, scans)
+    assert.equal(lots, GC.SellState.ownedLots)
+    -- And the next price answer still only prices.
+    GC.Sell.OnCommoditySearchResults(42)
+    assert.equal(scansBefore, scans)
+  end)
+
+  it("composes again for the same list read more than a second after the one that made the lots", function()
+    load()
+    answers(twoLots())
+    GC.Sell.Refresh(); GC.Sell.OnOwnedAuctions(true)
+    local scansBefore, lots = scans, GC.SellState.ownedLots
+    _G.GetTime = function() return now.value + 0.9 end
+    GC.Sell.OnOwnedAuctions(true)
+    assert.equal(scansBefore, scans)
+    -- The window runs from the read that made the lots, not from the last read.
+    _G.GetTime = function() return now.value + 1.5 end
+    GC.Sell.OnOwnedAuctions(true)
+    assert.equal(scansBefore + 1, scans)
+    assert.are_not.equal(lots, GC.SellState.ownedLots)
+  end)
+
+  it("composes again when a lot in the second answer turned sold", function()
+    load()
+    local rows = twoLots()
+    answers(rows)
+    GC.Sell.Refresh(); GC.Sell.OnOwnedAuctions(true)
+    local scansBefore = scans
+    rows[2].status = GC.SellPositions.AUCTION_SOLD
+    GC.Sell.OnOwnedAuctions(true)
+    assert.equal(scansBefore + 1, scans)
+    assert.equal(1, #GC.SellState.ownedLots)
+    assert.equal(1, #GC.SellState.soldLots)
+  end)
+
+  it("composes again when units moved from one lot to another, the total the same", function()
+    load()
+    local rows = twoLots()
+    answers(rows)
+    GC.Sell.Refresh(); GC.Sell.OnOwnedAuctions(true)
+    local scansBefore = scans
+    rows[1].quantity, rows[2].quantity = 2, 3
+    GC.Sell.OnOwnedAuctions(true)
+    assert.equal(scansBefore + 1, scans)
+    assert.equal(2, GC.SellState.ownedLots[1].quantity)
+  end)
+
+  it("composes again when the second answer leaves out a field a row had", function()
+    load()
+    local rows = twoLots()
+    answers(rows)
+    GC.Sell.Refresh(); GC.Sell.OnOwnedAuctions(true)
+    assert.equal(3700, GC.SellState.ownedLots[2].expiresAt)
+    local scansBefore = scans
+    rows[2].timeLeftSeconds = nil
+    GC.Sell.OnOwnedAuctions(true)
+    assert.equal(scansBefore + 1, scans)
+    assert.is_nil(GC.SellState.ownedLots[2].expiresAt)
+  end)
+
+  it("composes again for the same list when the bags moved between the two answers", function()
+    load()
+    answers(twoLots())
+    GC.Sell.Refresh(); GC.Sell.OnOwnedAuctions(true)
+    local scansBefore = scans
+    GC.Sell.OnBagsChanged()
+    GC.Sell.OnOwnedAuctions(true)
+    assert.equal(scansBefore + 1, scans)
+  end)
+
+  it("reads the same list anew once a compose dropped a lot past its end", function()
+    load()
+    local rows = twoLots()
+    rows[2].timeLeftSeconds = 1
+    answers(rows)
+    GC.Sell.Refresh(); GC.Sell.OnOwnedAuctions(true)
+    -- A second on the clock that dates the lots, within the twin read's window on the other.
+    now.value = 101
+    _G.GetTime = function() return 100.5 end
+    GC.Sell.RefreshListings()
+    assert.equal(1, #GC.SellState.ownedLots)
+    local scansBefore = scans
+    -- The client still lists it, with its own time left: the read believes the list, as before.
+    GC.Sell.OnOwnedAuctions(true)
+    assert.equal(scansBefore + 1, scans)
+    assert.equal(2, #GC.SellState.ownedLots)
   end)
 end)
