@@ -1192,7 +1192,8 @@ describe("Sell positions", function()
         local net = GC.SellPositions.Net(case[1], case[2])
         assert.equal(reference(case[1], case[2]), net, ("Net(%.0f, %.0f)"):format(case[1], case[2]))
         -- A whole number, never "19000.0" on a Lua that tells the two apart.
-        if net and math.type then assert.equal("integer", math.type(net)) end
+        local mathType = rawget(math, "type") -- Lua 5.3 and later only
+        if net and mathType then assert.equal("integer", mathType(net)) end
       end
     end)
 

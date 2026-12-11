@@ -312,7 +312,8 @@ describe("Acquisition store", function()
       local direct = share(total, held, qty)
       assert.equal(share(total * scale, held * scale, qty), direct,
         ("share(%.0f, %.0f, %.0f)"):format(total, held, qty))
-      if math.type then assert.equal("integer", math.type(direct)) end
+      local mathType = rawget(math, "type") -- Lua 5.3 and later only
+      if mathType then assert.equal("integer", mathType(direct)) end
     end
   end)
 
