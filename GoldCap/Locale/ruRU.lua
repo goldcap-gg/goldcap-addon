@@ -2820,4 +2820,12 @@ GC.Locales.ruRU = {
     "ПРИМЕНИТЬ",
   ["NOT NOW"] =
     "НЕ СЕЙЧАС",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "У %d игроков GoldCap лоты по %s и дороже вернулись; по %s продаются",
+  ["%d GoldCap players are already selling this here"] =
+    "Игроков GoldCap, уже продающих это здесь: %d",
+  ["sells out fast"] =
+    "раскупают быстро",
+  ["about %s to sell at this price"] =
+    "около %s до продажи по этой цене",
 }

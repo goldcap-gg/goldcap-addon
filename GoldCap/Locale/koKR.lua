@@ -2678,4 +2678,12 @@ GC.Locales.koKR = {
     "적용",
   ["NOT NOW"] =
     "나중에",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "GoldCap 플레이어 %d명의 %s 이상 경매가 반송됨; %s에는 팔림",
+  ["%d GoldCap players are already selling this here"] =
+    "GoldCap 플레이어 %d명이 이미 여기서 판매 중",
+  ["sells out fast"] =
+    "빠르게 매진",
+  ["about %s to sell at this price"] =
+    "이 가격에 판매까지 약 %s",
 }

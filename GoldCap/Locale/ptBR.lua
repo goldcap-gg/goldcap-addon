@@ -2750,4 +2750,12 @@ GC.Locales.ptBR = {
     "APLICAR",
   ["NOT NOW"] =
     "AGORA NÃO",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "Para %d jogadores do GoldCap, lotes a %s ou mais voltaram; a %s eles vendem",
+  ["%d GoldCap players are already selling this here"] =
+    "%d jogadores do GoldCap já vendem isto aqui",
+  ["sells out fast"] =
+    "esgota rápido",
+  ["about %s to sell at this price"] =
+    "cerca de %s para vender a este preço",
 }

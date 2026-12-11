@@ -2742,4 +2742,12 @@ GC.Locales.enUS = {
     "APPLY",
   ["NOT NOW"] =
     "NOT NOW",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "%d GoldCap players' lots at %s or more came back; at %s they sell",
+  ["%d GoldCap players are already selling this here"] =
+    "%d GoldCap players are already selling this here",
+  ["sells out fast"] =
+    "sells out fast",
+  ["about %s to sell at this price"] =
+    "about %s to sell at this price",
 }

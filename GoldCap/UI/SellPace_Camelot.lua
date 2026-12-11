@@ -2,7 +2,7 @@ local _, GC = ...
 
 -- WoW: Forever only: GoldCap_Camelot.toc loads this file and GoldCap.toc does not. What SELL shows
 -- of the sale pace (Core/ForeverPace.lua): the duration buttons and the pace lines in the dock's
--- post panel, a "24 h" mark on a slow seller's stock line, and the pace and the returns on its
+-- post panel (with how long GoldCap players' lots take to sell at the post's price), a "24 h" mark on a slow seller's stock line, and the pace and the returns on its
 -- row's tooltip. And on a gear flip's stock line (Core/ForeverGearFlips.lua), the days it has been
 -- held, and past its hold that it goes at market. UI/Sell/PostPanel.lua, Row.lua and Tooltips.lua each look for the hook below
 -- and skip it when it is nil, which is every hook on retail.
@@ -140,6 +140,11 @@ local function lines(p, qty, why, duration, durationWhy)
     end
   end
   add(returnsSentence(p))
+  -- How long it takes to sell at the post's price, from every GoldCap player's sales here
+  -- (Core/MarketNotes.lua). Not for a variant or a repair row, whose itemID is not their own.
+  if GC.MarketNotes and not (p.variantKind or p.unresolved) then
+    add(GC.MarketNotes.PaceText(p.itemID, (GC.SellUtil.effectivePostUnit(p))))
+  end
   return out
 end
 

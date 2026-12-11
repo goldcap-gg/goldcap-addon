@@ -2637,4 +2637,12 @@ GC.Locales.zhTW = {
     "套用",
   ["NOT NOW"] =
     "以後再說",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "%d 名 GoldCap 玩家在 %s 及以上的拍賣被退回；%s 時能賣出",
+  ["%d GoldCap players are already selling this here"] =
+    "%d 名 GoldCap 玩家已在這裡出售",
+  ["sells out fast"] =
+    "賣得很快",
+  ["about %s to sell at this price"] =
+    "以此價格約 %s 售出",
 }

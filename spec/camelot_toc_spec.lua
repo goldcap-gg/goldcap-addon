@@ -133,9 +133,10 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     -- Whether a merchant buys an item, as the client's own tooltip says: beside that list.
     ["Core/ForeverNoVendorClient.lua"] = "Data/ForeverNoVendor.lua",
     -- What goldcap.gg says about this market from the Companion's file: beside the other things
-    -- read from that file, the stop list first and the suggested settings after it.
+    -- read from that file, the stop list first, the suggested settings and the market notes after it.
     ["Core/StopList.lua"] = "Core/SiteLots.lua",
     ["Core/SuggestedSettings.lua"] = "Core/StopList.lua",
+    ["Core/MarketNotes.lua"] = "Core/SuggestedSettings.lua",
     ["Core/ForeverVendorPrices.lua"] = "Core/CraftQueue.lua",
     ["Services/CraftClient_Camelot.lua"] = "Services/CraftClient.lua",
     ["UI/CraftPanel_Camelot.lua"] = "UI/CraftQueueView.lua",

@@ -2760,4 +2760,12 @@ GC.Locales.deDE = {
     "ÜBERNEHMEN",
   ["NOT NOW"] =
     "NICHT JETZT",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "Bei %d GoldCap-Spielern kamen Auktionen ab %s zurück; für %s verkaufen sie sich",
+  ["%d GoldCap players are already selling this here"] =
+    "%d GoldCap-Spieler verkaufen das hier schon",
+  ["sells out fast"] =
+    "schnell ausverkauft",
+  ["about %s to sell at this price"] =
+    "etwa %s bis zum Verkauf zu diesem Preis",
 }

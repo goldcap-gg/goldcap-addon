@@ -259,6 +259,17 @@ describe("WoW: Forever", function()
     assert.is_truthy(api.GC.Sniper._ForeverReadout():find("deals |cfff7cf5a2|r · items 6900", 1, true))
   end)
 
+  -- A trap on the stop list hides a lead at its price and up, so the readout asks at the lead's price.
+  it("counts a lead under a trap's price, and not one at it", function()
+    local api = loadSniper()
+    forever(api, { foreverRow(2589, "commodities"), foreverRow(2592, "commodities") }, { itemCount = 6900, items = {} })
+    local from = 9
+    api.GC.StopList = { Hiding = function(itemID, unit) return itemID == 2592 and unit and unit >= from and {} or nil end }
+    assert.is_truthy(api.GC.Sniper._ForeverReadout():find("deals |cfff7cf5a2|r · items 6900", 1, true))
+    from = 8
+    assert.is_truthy(api.GC.Sniper._ForeverReadout():find("deals |cfff7cf5a1|r · items 6900", 1, true))
+  end)
+
   -- ClickUp 1an60e0029v (2026-12-01): 40s for gear left COMMODITIES empty with not a word why. The
   -- board says how many items its own minimum keeps off, and what that minimum is.
   describe("the items under the board's minimum profit", function()

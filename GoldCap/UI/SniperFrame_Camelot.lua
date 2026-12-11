@@ -208,7 +208,8 @@ function GC.Sniper._RowNotes(deal, bare)
   if not (deal and deal.itemID and GC.Sniper._UpInNotes(deal)) then return baseNotes(deal, bare) end
   local info = C_Item and C_Item.GetItemInfo and GC.DealWeek.Info(C_Item.GetItemInfo(deal.itemID)) or nil
   if bare and info then info = { level = info.level } end
-  return GC.Sniper._UnderName(GC.DealWeek.UnderName(info, deal.avail or deal.qty), deal.itemID)
+  local line = GC.Sniper._MarketNote(GC.DealWeek.UnderName(info, deal.avail or deal.qty), deal, bare)
+  return GC.Sniper._UnderName(line, deal.itemID)
 end
 
 -- A gear row priced for one version of the piece (GC.ForeverDeals._LiveRow's "Under market" row:

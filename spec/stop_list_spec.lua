@@ -116,4 +116,48 @@ describe("stop list (GoldCap_AppData.stopList)", function()
     GC.StopList.Show(20)
     assert.is_nil(GC.StopList.Reason(20))
   end)
+
+  -- A trap (`r` "trap") names a price, not the item: lots bought at `p` a unit and up came back for
+  -- `n` GoldCap players, and at `g` they mostly sold. It hides a row only from `p` up.
+  describe("a trap", function()
+    local TRAP = { i = 10, r = "trap", p = 1500, g = 1100, n = 4, t = 100 }
+
+    it("hides the item bought at its price and up, never below it or with no price", function()
+      load({ ["6928|Horde"] = { TRAP } })
+      assert.is_nil(GC.StopList.Hiding(10, 1499))
+      assert.is_not_nil(GC.StopList.Hiding(10, 1500))
+      assert.is_not_nil(GC.StopList.Hiding(10, 9000))
+      assert.is_nil(GC.StopList.Hiding(10))
+    end)
+
+    it("says how many players' lots came back from which price, and where they sell", function()
+      load({ ["6928|Horde"] = { TRAP } })
+      assert.equal("4 GoldCap players' lots at " .. GC.Util.Money(1500) .. " or more came back; at "
+        .. GC.Util.Money(1100) .. " they sell", GC.StopList.Reason(10, 1500))
+      assert.is_nil(GC.StopList.Reason(10, 1000))
+    end)
+
+    it("is shown again at its listing time, from a price it hides at", function()
+      load({ ["6928|Horde"] = { TRAP } })
+      GC.StopList.Show(10, 1000)
+      assert.is_nil(GC.db.settings.sniper.stopListShown)
+      GC.StopList.Show(10, 2000)
+      assert.same({ [10] = 100 }, GC.db.settings.sniper.stopListShown)
+      assert.is_nil(GC.StopList.Hiding(10, 2000))
+    end)
+
+    it("needs its price, and gives way to an entry that hides at any price", function()
+      load({ ["6928|Horde"] = {
+        { i = 10, r = "trap", g = 1100, n = 4, t = 100 },
+        { i = 11, r = "trap", p = 0, g = 1100, n = 4, t = 100 },
+        TRAP,
+        { i = 10, r = "stuck", g = 0, n = 2, t = 100 },
+        { i = 20, r = "losing", g = 300, n = 3, t = 100, p = 5000 },
+        { i = 20, r = "trap", p = 1500, g = 1100, n = 4, t = 100 },
+      } })
+      assert.is_nil(GC.StopList.ForCurrent()[11])
+      assert.equal("stuck", GC.StopList.Hiding(10, 1).reason)
+      assert.equal("losing", GC.StopList.Hiding(20, 1).reason)
+    end)
+  end)
 end)

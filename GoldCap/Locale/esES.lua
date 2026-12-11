@@ -2759,4 +2759,12 @@ GC.Locales.esES = {
     "APLICAR",
   ["NOT NOW"] =
     "AHORA NO",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "A %d jugadores de GoldCap les volvieron los lotes a %s o más; a %s se venden",
+  ["%d GoldCap players are already selling this here"] =
+    "%d jugadores de GoldCap ya venden esto aquí",
+  ["sells out fast"] =
+    "se agota rápido",
+  ["about %s to sell at this price"] =
+    "aprox. %s hasta venderse a este precio",
 }

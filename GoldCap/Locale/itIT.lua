@@ -2753,4 +2753,12 @@ GC.Locales.itIT = {
     "APPLICA",
   ["NOT NOW"] =
     "NON ORA",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "A %d giocatori GoldCap i lotti a %s o più sono tornati; a %s si vendono",
+  ["%d GoldCap players are already selling this here"] =
+    "%d giocatori GoldCap lo vendono già qui",
+  ["sells out fast"] =
+    "va a ruba",
+  ["about %s to sell at this price"] =
+    "circa %s per vendere a questo prezzo",
 }

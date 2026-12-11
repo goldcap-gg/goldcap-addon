@@ -2823,4 +2823,12 @@ GC.Locales.ukUA = {
     "ЗАСТОСУВАТИ",
   ["NOT NOW"] =
     "НЕ ЗАРАЗ",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "У %d гравців GoldCap лоти по %s і дорожче повернулися; по %s продаються",
+  ["%d GoldCap players are already selling this here"] =
+    "Гравців GoldCap, що вже продають це тут: %d",
+  ["sells out fast"] =
+    "розкуповують швидко",
+  ["about %s to sell at this price"] =
+    "близько %s до продажу за цією ціною",
 }

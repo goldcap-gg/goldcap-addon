@@ -2761,4 +2761,12 @@ GC.Locales.frFR = {
     "APPLIQUER",
   ["NOT NOW"] =
     "PAS MAINTENANT",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "Chez %d joueurs GoldCap, les lots à %s ou plus sont revenus ; à %s ils se vendent",
+  ["%d GoldCap players are already selling this here"] =
+    "%d joueurs GoldCap vendent déjà ceci ici",
+  ["sells out fast"] =
+    "part vite",
+  ["about %s to sell at this price"] =
+    "environ %s pour vendre à ce prix",
 }

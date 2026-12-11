@@ -6,7 +6,12 @@
   unsold for 14 days. An item's check panel says why it is hidden, and SHOW THIS ITEM AGAIN brings it
   back until goldcap.gg lists it anew. HIDDEN shows them with your own hidden items, and pinned items
   always show.
-- DEALS: the deals count and the ITEMS count leave out hidden items, as the board does.
+- WoW: Forever: DEALS also hides an item only from the price at which other GoldCap players' lots of
+  it kept coming back. Below that price it shows, and its check panel says where it sells.
+- WoW: Forever: the deals count and the ITEMS count leave out hidden items, as the board does.
+- WoW: Forever: a DEALS row says when several GoldCap players are already selling the item on your
+  realm, or when it sells out fast.
+- WoW: Forever: SELL says about how long the item takes to sell at the price you are posting at.
 - WoW: Forever: when goldcap.gg suggests DEALS settings for your realm, the settings screen shows
   them on a card of their own: what each one is now, what is suggested and why. APPLY sets them all,
   NOT NOW puts the card away. The settings are shared by all your characters.

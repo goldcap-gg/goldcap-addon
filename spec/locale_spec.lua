@@ -825,6 +825,9 @@ describe("locale layer", function()
       "24-hour listings sell better on your market.",
       "8-hour listings sell better on your market.",
       "Capped at what your market can sell of one item.",
+      -- A trap on the stop list, and what goldcap.gg learned of the market (Core/MarketNotes.lua).
+      "%d GoldCap players' lots at %s or more came back; at %s they sell",
+      "%d GoldCap players are already selling this here", "sells out fast", "about %s to sell at this price",
     }
     for _, code in ipairs(helper.localeCodes()) do
       local loc = helper.loadModule("Locale/Core.lua")

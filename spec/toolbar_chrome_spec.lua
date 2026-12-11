@@ -651,6 +651,21 @@ describe("Auto toggle click: sell pause survives an off->on cycle while Sell is 
     assert.equal(2, frame.boardChips.items.countValue)
   end)
 
+  -- A trap on the stop list hides an item at its price and up: the chip asks at the row's price.
+  it("counts an item under a trap's price on the Items chip, and not one at it", function()
+    local frame, GC = buildFrame()
+    local saved = { scan = GC.ForeverScan, deals = GC.ForeverDeals, stop = GC.StopList, db = GC.db }
+    GC.db = { settings = { sniper = {} } }
+    GC.StopList = { Hiding = function(_, unit) return unit and unit >= 150 and {} or nil end }
+    GC.ForeverScan = { Enabled = function() return true end }
+    GC.ForeverDeals = { Built = function()
+      return { { itemID = 1, board = "items", unitPrice = 149 }, { itemID = 3, board = "items", unitPrice = 150 } }
+    end }
+    GC.Sniper._PaintBoardChips()
+    GC.ForeverScan, GC.ForeverDeals, GC.StopList, GC.db = saved.scan, saved.deals, saved.stop, saved.db
+    assert.equal(1, frame.boardChips.items.countValue)
+  end)
+
   -- Variant B (owner, 2026-11-23): AUTO wears a pocket watch before its words; SCAN and HIDDEN are
   -- square game icons whose words are kept as `.label` for the tooltip's first line, HIDDEN with
   -- its count on the icon.
