@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.56.0 (unreleased)
+## 0.56.0 (2026-12-11)
 
 - DEALS: two new settings under WHAT COUNTS AS A DEAL. Max gold per buy is the most one purchase may
   spend; Min discount % is how far under the market a deal must be. DEALS shows only the deals that
