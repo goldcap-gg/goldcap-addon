@@ -68,6 +68,95 @@ describe("the pricing walk over a long MY LOTS", function()
     assert.equal(3, #GC.SellCompose.KeepVerdicts(skipped))
   end)
 
+  -- The tab opens on TO POST, so after a /reload the pass is already built there, capped, when the
+  -- player goes to MY LOTS: the owner's screen read "Pricing 9/40" over 214 lots (2026-12-11).
+  describe("opened while a pass from the posting deck runs", function()
+    local function begunOnPost(fullPass)
+      S.filterMode = "post"
+      S.refresh.queue, S.refresh.index, S.refresh.phase = GC.SellWalk.Queue(), 9, "waiting_result"
+      S.refresh.fullPass, S.refresh.lots = fullPass, false
+      S.filterMode = "listed"
+    end
+
+    it("takes every lot into that pass, once, and leaves what it asked alone", function()
+      begunOnPost(true)
+      local asked = { unpack(S.refresh.queue, 1, 9) }
+      GC.SellWalk.Follow(S.positions)
+      assert.equal(221, #S.refresh.queue)
+      assert.same(asked, { unpack(S.refresh.queue, 1, 9) })
+      local seen = {}
+      for _, id in ipairs(S.refresh.queue) do
+        assert.is_nil(seen[id])
+        seen[id] = true
+      end
+      local done, total = S.refresh.deckProgress()
+      assert.same({ 8, 220 }, { done, total }) -- the ninth is the stock in the bags
+    end)
+
+    it("takes them in on its last item too", function()
+      begunOnPost(true)
+      S.refresh.index = #S.refresh.queue
+      GC.SellWalk.Follow(S.positions)
+      assert.equal(221, #S.refresh.queue)
+    end)
+
+    it("does not grow again as the first ones fall due", function()
+      begunOnPost(true)
+      GC.SellWalk.Follow(S.positions)
+      S.positions[222] = { positionKey = "commodity:222", itemID = 222, listedQty = 1, bagQty = 0 }
+      price(1, 220, 300)
+      GC.SellWalk.Follow(S.positions)
+      assert.equal(221, #S.refresh.queue)
+    end)
+
+    it("leaves a short visit and a one-item ask as they are", function()
+      begunOnPost(nil)
+      GC.SellWalk.Follow(S.positions)
+      assert.equal(40, #S.refresh.queue)
+    end)
+  end)
+
+  describe("opened after a pass from the posting deck ended", function()
+    local timers, refreshed
+    local function passEnds(lots)
+      timers, refreshed = {}, 0
+      _G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+      GC.SellWalk.Live = function() return true end
+      GC.Sell.Refresh = function() refreshed = refreshed + 1 end
+      GC.Sell.BulkOutstanding = function() return false end
+      S.refresh.queue, S.refresh.index, S.refresh.phase = {}, 0, "pricing"
+      S.refresh.fullPass, S.refresh.lots = true, lots
+      GC.SellWalk.Advance()
+      assert.equal("done", S.refresh.phase)
+    end
+    after_each(function() _G.C_Timer = nil end)
+    local function fiveSeconds()
+      now = now + 5
+      local due = timers
+      timers = {}
+      for _, fn in ipairs(due) do fn() end
+    end
+
+    it("starts on the lots at once instead of a minute later", function()
+      passEnds(false)
+      fiveSeconds()
+      assert.equal(1, refreshed)
+    end)
+
+    it("keeps the minute between two passes over the lots", function()
+      passEnds(true)
+      fiveSeconds()
+      assert.equal(0, refreshed)
+    end)
+
+    it("keeps the minute on the posting deck", function()
+      S.filterMode = "post"
+      passEnds(false)
+      fiveSeconds()
+      assert.equal(0, refreshed)
+    end)
+  end)
+
   it("keeps the cap on the posting deck", function()
     S.filterMode = "post"
     assert.equal(40, #GC.SellWalk.Queue())

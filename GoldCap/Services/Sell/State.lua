@@ -157,7 +157,8 @@ GC.SellState = {
   -- the queue's own next step, so the row the player is standing on is answered first.
   -- `passEndedAt` is when the last whole pass ended, which times the next (Walk.lua's
   -- scheduleNextWalk) and survives the auction house closing; `fullPass` marks the walk running as
-  -- one; `visit` is a Refresh for the auction house opening or the tab being shown (Walk.Begin).
+  -- one; `visit` is a Refresh for the auction house opening or the tab being shown (Walk.Begin);
+  -- `lots` says the last pass took in all of MY LOTS, not the posting deck's 40 (Walk.Follow).
   -- `sent` counts every message this tab has put on the auction house (a price check, the
   -- listings query, the bulk batch): GC.Sell.OnThrottleReady answers whether its turn sent one.
   refresh = { generation = 0, phase = "idle", queue = {}, index = 0, pending = nil, awaiting = nil,

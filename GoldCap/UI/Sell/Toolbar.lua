@@ -43,8 +43,8 @@ local function paintRefreshButton()
     -- "PRICING 10/24", not a bare "10/24". This button sits at the end of a row of filter
     -- chips, so a naked ratio reads as one more filter -- and the owner reasonably asked why
     -- the tab only had 24 items in it. It is not a count of anything the player owns: it is
-    -- how far this pass has got through the pricing queue, which is capped at QUOTE_WALK_CAP
-    -- because every entry is a round trip on the same throttled slot the Sniper's scans use.
+    -- how far this pass has got through the pricing queue, capped on the posting deck
+    -- (QUOTE_WALK_CAP), as every entry is a round trip on the slot the Sniper's scans use.
     -- Once the bulk fill has priced the tab, what the walk is still fetching is each row's
     -- book -- and a button that went on saying PRICING for twelve seconds over a list whose
     -- prices were all there read as the refresh itself being that slow.

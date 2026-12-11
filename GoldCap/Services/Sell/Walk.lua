@@ -21,18 +21,15 @@ local QUOTE_RETRY_SECONDS = 2
 local WALK_REPEAT_SECONDS = 60
 -- How often the wait between passes looks at the dock's item.
 local DOCK_CHECK_SECONDS = 5
--- A phase that answers no event is a wedge: Refresh used to refuse to run while
--- one was in flight, so a single unanswered owned-auctions query or item-key
--- lookup made the button dead for the rest of the session.
+-- A phase that answers no event is a wedge: Refresh used to refuse to run while one was in flight,
+-- so one unanswered query made the button dead for the rest of the session.
 local PHASE_WATCHDOG_SECONDS = 15
 local quoteTimeoutToken, keyTimeoutToken = 0, 0
 
 -- Which items the pricing walk asks the server about.
---
--- This used to be every position. A full inventory is easily sixty sellable stacks, the walk
--- repeats, and sixty throttled round trips on a loop would crowd out the Sniper's own scans.
--- So: only what can be acted on (stock in the bags, or a live listing), and capped, but for MY
--- LOTS on screen: a pass is all of it, or 220 lots were read as their first 40 (2026-12-11).
+-- Only what can be acted on (stock in the bags, or a live listing), and capped: every position of a
+-- full inventory, on a loop, would crowd out the Sniper's own scans. MY LOTS on screen has no cap:
+-- a pass is all of it, or 220 lots were read as their first 40 (2026-12-11).
 local QUOTE_WALK_CAP = 40
 -- When this item was last rested, or nil. Written as a table (State.lua's emptyAnswers) and read here so every
 -- caller agrees on the shape.
@@ -61,11 +58,15 @@ end
 -- again (Walk.Advance).
 local DRAIN_MAX_SECONDS = 15
 
+-- MY LOTS is up, its cancel queue included.
+local function onLots()
+  return S.filterMode == "listed" or S.filterMode == "cancelqueue"
+end
+
 -- Whether a position has a row on the deck that is up: bag stock on the posting deck, a live
--- lot on the other. Kept on `refresh` rather than as two more file locals -- UI/SellFrame.lua,
--- where they were written, sat at Lua 5.1's limit of 200.
+-- lot on the other.
 function S.refresh.onDeck(position)
-  if S.filterMode == "listed" or S.filterMode == "cancelqueue" then return (position.listedQty or 0) > 0 end
+  if onLots() then return (position.listedQty or 0) > 0 end
   return (position.bagQty or 0) > 0
 end
 
@@ -102,23 +103,20 @@ function Walk.Queue()
     local quoteID = position.quoteKey or position.itemID
     local restingSince = Walk.RestedAt(quoteID)
     local answeredEmpty = restingSince ~= nil and (time() - restingSince) <= EMPTY_ANSWER_AGE
-    -- A PRESS of Refresh is served by the bulk fill (GC.Sell.TrySendBulk): one message
-    -- re-prices every commodity on the tab, which is what a press asks for. The walk does not
-    -- also re-ask about all of them -- at one search per throttled round trip that is twelve
-    -- seconds for a tab of twenty-seven, every press (measured in game). It asks about what is
-    -- still owed a real quote: rows never priced, rows gone stale, rows holding a bulk price.
+    -- A PRESS of Refresh is served by the bulk fill (GC.Sell.TrySendBulk): one message re-prices
+    -- every commodity on the tab. The walk does not re-ask about all of them too (twelve seconds
+    -- for a tab of twenty-seven, measured in game), only about what is still owed a real quote:
+    -- rows never priced, rows gone stale, rows holding a bulk price.
     -- A bulk price is a placeholder the walk still owes a real answer: it has no book under
     -- it and may not back a post (see Quotes.Fresh), however young it is.
     local held = S.quotes[quoteID]
     local due = (type(held) == "table" and (held.bulk == true or held.bookless == true))
       or ((position.displayMarketUnit == nil or type(position.quoteAge) ~= "number"
       or position.quoteAge > QUOTE_REWALK_AGE) and not answeredEmpty)
-    -- An unresolved position is priced anyway when it is a COMMODITY holding stock: the
-    -- identity question is about cost, and a commodity's market price is exact for its
-    -- itemID no matter whose stock it is -- leaving every tiered reagent caught in identity
-    -- repair at "—" forever read as this walk being broken. Unresolved variant ITEMS stay
-    -- excluded: a basic-key quote can be a different variant's price, and a wrong number is
-    -- worse than none.
+    -- An unresolved position is priced anyway when it is a COMMODITY holding stock: the identity
+    -- question is about cost, and a commodity's market price is exact for its itemID whoever's
+    -- stock it is. Unresolved variant ITEMS stay excluded: a basic-key quote can be a different
+    -- variant's price, and a wrong number is worse than none.
     local commodity = type(position.positionKey) == "string"
       and position.positionKey:find("commodity:", 1, true) == 1
     local pricable = not position.unresolved or commodity
@@ -126,16 +124,11 @@ function Walk.Queue()
       actionable[#actionable + 1] = position
     end
   end
-  -- Ordered as the player reads the tab. Ordering by value starved the tail: a row that had just
-  -- been priced sorted to the front of the very next pass, ahead of rows never priced at all, so
-  -- the bottom of a long list never got asked about. Membership (above) is what keeps the tail
-  -- fed now -- only DUE rows are in the pass, so a row just answered is not asked again -- and
-  -- what is left is walked top to bottom. Need and value only order rows with no place on screen.
-  -- The deck on screen first, in the order it is drawn. The queue covers BOTH decks -- stock
-  -- in the bags and every live lot -- so a walk of twenty-seven over a deck showing ten spent
-  -- its first seconds on rows of the other deck while the ones being looked at waited.
+  -- Ordered as the player reads the tab: the deck on screen first, top to bottom as it is drawn,
+  -- then the other deck's rows. By value, a row just priced went to the front of the next pass,
+  -- ahead of rows never priced at all. Need and value order only rows with no place on screen.
   local need, weight, onScreen, place = {}, {}, {}, {}
-  local lots = S.filterMode == "listed" or S.filterMode == "cancelqueue"
+  local lots = onLots()
   -- The place a row is DRAWN at (S.drawnPlaces, kept by Walk.Follow), not the one it settled
   -- at: the SELLING split draws a marked row above an unmarked one worth more, and walking by the
   -- settled place read a NOT SELLING helm's book while the ore at the top had none (owner,
@@ -188,6 +181,14 @@ function Walk.Follow(drawn)
   end
   S.drawnPlaces = places
   local queue = S.refresh.queue
+  -- MY LOTS opened over a pass begun on the posting deck, which is where the tab opens and which
+  -- stops at 40: the lots it left out join it, once ("Pricing 9/40" over 214 lots, 2026-12-11).
+  if onLots() and S.refresh.fullPass and not S.refresh.lots and #queue > 0 then
+    S.refresh.lots = true
+    local held = {}
+    for _, quoteID in ipairs(queue) do held[quoteID] = true end
+    for _, quoteID in ipairs(Walk.Queue()) do if not held[quoteID] then queue[#queue + 1] = quoteID end end
+  end
   -- A queue item waiting on its key is queue[index + 1], and sending it counts that slot: it stays.
   local from = S.refresh.index + ((S.refresh.awaiting ~= nil and not S.refresh.awaitingPriority) and 2 or 1)
   if from >= #queue then return end
@@ -271,9 +272,8 @@ function Walk.ForgetRests(keepYoung)
 end
 
 -- Takes an ask off the asked-for list by its id. Not by its place: a press or the pointer puts its
--- ask in front (askFor), so the one at the front is not always the one being sent. Taking the
--- front dropped the row just hovered and pressed, and left the sent one to be asked again
--- (owner's journal, 2026-12-04).
+-- ask in front (askFor), so the one at the front is not always the one being sent, and taking it
+-- dropped the row just hovered and pressed (owner's journal, 2026-12-04).
 local function dropAsk(itemID)
   for i, waitingID in ipairs(S.refresh.priority) do
     if waitingID == itemID then
@@ -327,7 +327,9 @@ local function scheduleNextWalk()
     if token ~= S.walkRepeatToken or not Walk.Live() then return end
     local phase = S.refresh.phase
     local settled = phase == "done" or phase == "idle" or phase == "error"
-    if settled and time() >= (S.refresh.passEndedAt or 0) + WALK_REPEAT_SECONDS then
+    -- MY LOTS up and the last pass was the posting deck's: the lots do not wait out its minute.
+    if settled and (time() >= (S.refresh.passEndedAt or 0) + WALK_REPEAT_SECONDS
+        or onLots() and not S.refresh.lots) then
       return GC.Sell.Refresh(true)
     end
     if settled then keepDockFresh() end
@@ -371,11 +373,9 @@ end
 
 -- One item failing is not the pass failing.
 --
--- This used to park the whole machine in "error" and stop, so a single item that
--- did not answer within the request window ended the pass -- and with a tab full
--- of bag stock, the automatic repeat then restarted from the top and hit the
--- same item again. Items further down the queue were never reached at all, which
--- is why most rows sat with no market price no matter how long you waited.
+-- This used to park the whole machine in "error" and stop, so one item that did not answer within
+-- the request window ended the pass, the automatic repeat hit the same item again from the top, and
+-- items further down the queue were never reached.
 --
 -- `timedOut` distinguishes the two failures. A timeout taught us nothing, so any
 -- quote already on hand is kept and left to age visibly; an answer that came
@@ -447,9 +447,8 @@ end
 
 -- The Sell CONTENT is attached but not on screen: the player is looking at Deals, Sold or the
 -- Sniper. Everything that costs nothing carries on (bag composition, owned lots, the tab's own
--- count), but forty throttled server round trips for prices nobody is looking at are forty the
--- Sniper's scans and the player's own searches do not get. Parked, not cancelled -- GC.Sell.Show
--- calls Refresh unconditionally, which starts the pass for real the moment the tab is up.
+-- count), but not a pass of round trips the Sniper's scans and the player's own searches then do
+-- not get. Parked, not cancelled -- GC.Sell.Show calls Refresh, which starts the pass for real.
 --
 -- `container == nil` is NOT parked: nothing has been attached yet, so there is no tab to be
 -- hidden, and refusing to price there would refuse it forever.
@@ -652,8 +651,9 @@ function Walk.Advance()
     GC.SellJournal.Note("check", tostring(itemID), fromPriority and "asked" or "walk", kind,
       "flag=" .. (GC.Util and GC.Util.ThrottleState and GC.Util.ThrottleState() or "?"))
     Walk.MarkProgress()
+    local done, total = S.refresh.deckProgress() -- the Refresh button's own count, not a second one
     View.status(fromPriority and GC.L["Checking this item's price…"]
-      or (GC.L["Pricing %d/%d…"]):format(S.refresh.index, #S.refresh.queue))
+      or done > 0 and (GC.L["Pricing %d/%d…"]):format(done, total) or GC.L["Pricing…"])
     -- The client says inside the call whether it held the check back (GC.Sell.OnThrottleQueued),
     -- and a check held back is the one a drop throws out (GC.Sell.OnThrottleDropped).
     S.refresh.sending = true
@@ -684,14 +684,13 @@ function Walk.Begin()
   GC.SellJournal.Note("walk-begin", "queue=" .. #S.refresh.queue)
   S.refresh.skipped = 0
   S.refresh.waitingNoted = false
-  S.refresh.fullPass = true
   -- A visit (the auction house opened again, the tab shown) within a minute of the last pass asks
   -- only about rows with no book yet: the books on screen stand, and the next pass keeps its time.
   -- Reopening the auction house used to read every book again (owner, 2026-11-02).
-  local visit = S.refresh.visit
-  S.refresh.visit = nil
+  local visit, lotsRead = S.refresh.visit, S.refresh.lots
+  S.refresh.visit, S.refresh.fullPass, S.refresh.lots = nil, true, onLots()
   if visit and S.refresh.passEndedAt and time() - S.refresh.passEndedAt < WALK_REPEAT_SECONDS then
-    S.refresh.fullPass = nil
+    S.refresh.fullPass, S.refresh.lots = nil, lotsRead or onLots()
     local bookless = {}
     for _, quoteID in ipairs(S.refresh.queue) do
       local held = S.quotes[quoteID]
