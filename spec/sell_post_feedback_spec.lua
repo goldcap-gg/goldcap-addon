@@ -456,6 +456,51 @@ describe("Sell tab, a Post says what it is doing", function()
       GC.Sell.OnThrottleQueued()
       assert.equal("Prices up to date", container.dockStatus.text)
     end)
+
+    -- The owner's journal, 2026-12-11, four times in one visit: a post queued inside its own call,
+    -- and 1.00 s after the previous creation another addon (Purser) asked for its owned auctions,
+    -- which threw the post out of the client's queue. The post never reached the auction house; the
+    -- row turned for eight seconds, then the item was held a minute for an answer that could not come.
+    it("gives the row back at once when the client throws the queued post out", function()
+      onPost = function() GC.Sell.OnThrottleQueued() end -- the client fires it inside the call
+      ready()
+      local row = pressRowPost()
+      onPost = nil
+      GC.Sell.OnThrottleDropped() -- somebody else's send, the next moment
+      assert.is_nil(GC.SellState.postingRow)
+      assert.equal("Post", row.action.label)
+      assert.is_true(row.action.enabled)
+      assert.is_false(row.action.busy)
+      assert.equal("The auction house did not answer. Try again", container.dockStatus.text)
+      assert.same(RED, { unpack(container.dockStatus.color, 1, 3) })
+      assert.equal(0, #GC.Sell._LiveLate()) -- nothing to listen for: it never left the client
+      pressRowPost()
+      assert.equal(2, posts)
+    end)
+
+    -- A post sent straight out is on the wire: a queued message after it is somebody else's, and
+    -- so is the drop that throws that one out.
+    it("keeps a post on the wire armed when somebody else's queued message is thrown out", function()
+      ready()
+      local row = pressRowPost()
+      GC.Sell.OnThrottleQueued() -- another addon's query, behind our post
+      GC.Sell.OnThrottleDropped() -- thrown out by a third send
+      assert.equal(row, GC.SellState.postingRow)
+      assert.equal("posting", row.postStage)
+      assert.is_true(row.action.busy)
+    end)
+
+    it("keeps a queued post armed once the client has sent it on", function()
+      onPost = function() GC.Sell.OnThrottleQueued() end
+      ready()
+      local row = pressRowPost()
+      onPost = nil
+      GC.Sell.OnThrottleSent() -- the throttle freed a slot: ours went out
+      GC.Sell.OnThrottleQueued()
+      GC.Sell.OnThrottleDropped()
+      assert.equal(row, GC.SellState.postingRow)
+      assert.equal("posting", row.postStage)
+    end)
   end)
 
   describe("a second press", function()

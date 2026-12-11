@@ -292,6 +292,7 @@ frame:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
 frame:RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
 frame:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED")
 frame:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
+frame:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT")
 frame:RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED")
 frame:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED")
 frame:RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED")
@@ -1041,6 +1042,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if event == "AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED" and GC.Sell.OnThrottleQueued then
       GC.Sell.OnThrottleQueued()
     end
+  elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_SENT" then
+    -- The message the client held back went out: a post of ours held there is on the wire now,
+    -- and a drop after this is not its (GC.Sell.OnThrottleSent).
+    if GC.Sell.OnThrottleSent then GC.Sell.OnThrottleSent() end
   elseif event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
     GC.Util.NoteThrottleEvent(event)
     -- The scanner is NOT woken here any more. It is one of two background consumers of a

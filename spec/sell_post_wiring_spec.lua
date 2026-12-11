@@ -157,6 +157,17 @@ describe("Sell posting wiring", function()
     assert.is_truthy(dropped:find("GC.Sell.OnThrottleDropped()", 1, true))
   end)
 
+  -- A queued post that the client has sent on is on the wire: a drop after that is somebody
+  -- else's message, and must not give the post's row back (GC.Sell.OnThrottleSent).
+  it("registers the throttle's sent message and tells Sell of it", function()
+    local f = assert(io.open("GoldCap/Core/Init.lua", "r"))
+    local init = f:read("*a")
+    f:close()
+    assert.is_truthy(init:find('frame:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT")', 1, true))
+    local sent = assert(init:match('event == "AUCTION_HOUSE_THROTTLED_MESSAGE_SENT" then(.-)\n  elseif'))
+    assert.is_truthy(sent:find("GC.Sell.OnThrottleSent()", 1, true))
+  end)
+
   -- The addon-wide rule, restated at the module boundary this spec owns: no protected AH call
   -- anywhere in this file may sit inside a function whose own name suggests it runs off a
   -- timer or an event (helper.loadModule's own tests already cover the individual timers by

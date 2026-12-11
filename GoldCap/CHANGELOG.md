@@ -1,5 +1,11 @@
 # GoldCap
 
+## 0.55.1 (unreleased)
+
+- SELL: when another addon's auction house request pushes your post out of the game's queue, POST
+  is ready again at once, so press it again. Before, the item turned for eight seconds and then
+  waited a minute with "Last post may still go up".
+
 ## 0.55.0 (2026-12-11)
 
 - WoW: Forever: DEALS checks with the game that a merchant will buy an item before it offers it as
