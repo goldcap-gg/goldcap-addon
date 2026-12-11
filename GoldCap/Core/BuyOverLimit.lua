@@ -96,7 +96,8 @@ end
 
 -- Marks `decision`, a buy of `f.quantity` decided past the limits, with what the window warns about,
 -- and answers it; nil when nothing is past them. `f`: { quantity, under (the units the limits
--- allow), levels, gold, budget (what the wallet share lets one buy spend), share, ahValue, lot }.
+-- allow), levels, gold, budget (what the per-buy limits let one buy spend), share, cap (the
+-- player's "Max gold per buy", when set), ahValue, lot }.
 function BOL.Mark(decision, f)
   if type(decision) ~= "table" or type(f) ~= "table" or not positive(f.quantity)
       or not positive(decision.entryTotal) then
@@ -119,6 +120,7 @@ function BOL.Mark(decision, f)
   decision.over = {
     quantity = f.quantity, units = units, dearest = units > 0 and BOL.Dearest(f.levels, f.quantity) or nil,
     spend = decision.entryTotal, gold = f.gold, walletPast = walletPast, share = f.share,
+    cap = positive(f.cap) and f.cap or nil,
     ahValue = f.ahValue, profit = profit, lot = f.lot or nil,
     after = afterProfit and after or nil, afterProfit = afterProfit,
   }
@@ -132,9 +134,16 @@ function BOL.Text(over)
   if over.units > 0 and positive(over.dearest) then
     lines[#lines + 1] = (GC.L["%d past your limit, the dearest at %s."]):format(over.units, money(over.dearest))
   end
-  if over.walletPast and positive(over.gold) and positive(over.share) then
+  -- Past the budget, by the share of the wallet, by "Max gold per buy", or by both: each line
+  -- only for the limit the buy goes past.
+  if over.walletPast and positive(over.gold) and positive(over.share)
+      and over.spend > math.floor(over.gold * over.share) then
     lines[#lines + 1] = (GC.L["This buy spends %s of your gold. Your %s is %s."]):format(
       percent(over.spend, over.gold, true), GC.L["Max wallet per buy %"], percent(over.share, 1))
+  end
+  if over.walletPast and positive(over.cap) and over.spend > over.cap then
+    lines[#lines + 1] = (GC.L["This buy costs %s. Your %s is %s."]):format(
+      money(over.spend), GC.L["Max gold per buy"], money(over.cap))
   end
   if positive(over.ahValue) and type(over.profit) == "number" then
     lines[#lines + 1] = (GC.L["Sold at the AH value of %s, the %d make %s."]):format(

@@ -1449,7 +1449,20 @@ function GC.ForeverDeals.CeilingFor(itemID)
   -- the board's build did: a buy a moment ago counts once it is in the bags or listed.
   local maxUnits = row.maxUnits
   if row.soldMax and GC.Holdings then maxUnits = GC.Holdings.Limit(row.soldMax, GC.Holdings.Of(itemID)) end
-  local out = { ceilingUnit = row.ceiling, kind = row.forever, exitUnit = row.refUnit,
+  -- The player's "Min discount %" (GC.SniperDecision.PlayerFilters) lowers the ceiling to that far
+  -- under the price the row's discount is measured on, so the Check buys nothing nearer the market
+  -- than the board would show. Not under a vendor price, whose profit is exact, and not a followed
+  -- group's row: the board keeps both whatever the discount (GC.DealMath.FiltersAdmit).
+  local ceiling = row.ceiling
+  local minDiscount = GC.SniperDecision and GC.SniperDecision.PlayerFilters
+    and select(2, GC.SniperDecision.PlayerFilters(settings)) or nil
+  if minDiscount and row.forever ~= "vendor" and row.refSource ~= "group"
+      and type(row.refUnit) == "number" and row.refUnit > 0 and type(ceiling) == "number" then
+    -- Never under a copper: nil here would hand the item to retail's Check (UI/SniperFrame.lua's
+    -- evaluateLive), and 0 is no ceiling the Check takes.
+    ceiling = math.max(1, math.min(ceiling, math.floor(row.refUnit * (1 - minDiscount) + 1e-9)))
+  end
+  local out = { ceilingUnit = ceiling, kind = row.forever, exitUnit = row.refUnit,
     depositUnit = row.depositUnit, minimumProfit = GC.ForeverDeals.MinimumProfit(settings, row.board),
     maxUnits = maxUnits }
   -- A gear flip (Core/ForeverGearFlips.lua): the window's floor, the post, the usual price, and
@@ -1697,14 +1710,19 @@ end
 -- or the player's own share where that is the larger. Only the default itself used to qualify,
 -- so a player who RAISED the share to 10% got 10%, less than the default gives (review,
 -- 2026-11-06). A player who lowered it keeps their own value. Max units per buy (maxQuantity) is
--- untouched for both kinds. A "gearflip" row, the same way, may spend the whole wallet.
+-- untouched for both kinds. A "gearflip" row, the same way, may spend the whole wallet. The
+-- player's "Max gold per buy" (`cap`) still holds over the wider share: it is a sum of gold, which
+-- no share of the wallet raises.
 function GC.ForeverDeals.BuyLimits(config, walletCopper, kind)
   local limits = GC.SniperDecision.BuyLimits(config, walletCopper)
   if not limits then return nil end
   local wide = kind == "vendor" and C.VENDOR_CAPITAL_SHARE or kind == "market" and C.MARKET_CAPITAL_SHARE
     or kind == "gearflip" and C.GEARFLIP_CAPITAL_SHARE or nil
   if wide and limits.share >= C.RETAIL_DEFAULT_CAPITAL_SHARE and wide > limits.share then
-    return { maxQuantity = limits.maxQuantity, budget = math.floor(walletCopper * wide), share = wide }
+    local budget = math.floor(walletCopper * wide)
+    local capBinds = limits.cap ~= nil and limits.cap < budget
+    return { maxQuantity = limits.maxQuantity, budget = capBinds and limits.cap or budget, share = wide,
+      cap = limits.cap, capped = capBinds or nil }
   end
   return limits
 end

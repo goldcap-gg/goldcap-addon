@@ -490,8 +490,8 @@ GC.Locales.enUS = {
   ["Lower it in Settings to see them."] = "Lower it in Settings to see them.",
   ["%d hidden: under your %s minimum profit"] = "%d hidden: under your %s minimum profit",
   ["Type it with a unit: 50c, 5s or 1g"] = "Type it with a unit: 50c, 5s or 1g",
-  ["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."] =
-    "At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger.",
+  ["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."] =
+    "At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger.",
   ["Min return per buy %"] = "Min return per buy %",
   ["Missing cost"] = "Missing cost",
   ["NO COST"] = "NO COST",
@@ -2702,4 +2702,18 @@ GC.Locales.enUS = {
     "Show everything",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show.",
+  ["Min discount %"] =
+    "Min discount %",
+  ["Max gold per buy"] =
+    "Max gold per buy",
+  ["Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount."] =
+    "Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount.",
+  ["Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit."] =
+    "Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit.",
+  ["Costs more than your Max gold per buy."] =
+    "Costs more than your Max gold per buy.",
+  ["This buy costs %s. Your %s is %s."] =
+    "This buy costs %s. Your %s is %s.",
+  ["%d hidden by your %s or %s. Change them in Settings to see them."] =
+    "%d hidden by your %s or %s. Change them in Settings to see them.",
 }

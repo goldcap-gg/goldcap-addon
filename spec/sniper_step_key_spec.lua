@@ -209,16 +209,20 @@ describe("Sniper step key", function()
   end)
 
   -- 0.42.0: a buy past the player's own limits ("Buy anyway", Core/BuyOverLimit.lua) is the
-  -- mouse's alone: neither the key nor the wheel presses it, at Buy anyway or at its Confirm.
+  -- mouse's alone: neither the key nor the wheel presses it, at Buy anyway or at its Confirm. At
+  -- Buy anyway the key closes the window instead of going dead (GC.Sniper._DeadEnd); at Confirm a
+  -- purchase is open on the server and the key leaves it alone.
   it("never presses a buy past the player's limits, by key or by wheel", function()
     window()
     GC.db.settings.sniper.wheelStep = true
     local over = GC.BuyOverLimit.Mark({ entryTotal = 13400 },
       { quantity = 6, under = 5, levels = { { unitPrice = 2100, quantity = 1 }, { unitPrice = 2500, quantity = 9 } } })
     local r = { deal = { itemID = 1 }, purchaseStage = "ready", decisionSnapshot = over }
-    buyWindow({ row = r })
-    assert.is_nil(GC.Sniper.StepKey())
+    local d = buyWindow({ row = r })
     assert.is_nil(GC.Sniper.WheelStep())
+    assert.equal("close", GC.Sniper.StepKey())
+    assert.is_false(d.shown)
+    buyWindow({ row = r })
     r.purchaseStage, r.decisionSnapshot, r.quoteSnapshot = "confirm", {}, { decision = over }
     assert.is_nil(GC.Sniper.StepKey())
     assert.is_nil(GC.Sniper.WheelStep())
@@ -408,6 +412,120 @@ describe("Sniper step key", function()
       local d = givenUp("confirm", true)
       assert.is_nil(GC.Sniper.HideKey())
       assert.is_true(d.shown)
+    end)
+
+    -- Discord 2026-12-11: a player buying by key without looking at the screen kept pressing on a
+    -- deal that was gone. A window with nothing left for the key to press closes on its press, and
+    -- the press after opens the next deal (GC.Sniper._DeadEnd, GC.Sniper._LeaveDeadEnd).
+    describe("on a window with nothing left to press", function()
+      it("closes a Gone window, and the next press opens the deal now at the top", function()
+        local d = buyWindow({ enabled = false })
+        d.primaryWord = "Gone"
+        GC.Sniper._MarkDeadEnd(nil)
+        assert.equal("close", GC.Sniper.StepKey())
+        assert.is_false(d.shown)
+        assert.equal(0, pressed)
+        assert.equal("open", GC.Sniper.StepKey())
+        assert.same({ a }, opened)
+      end)
+
+      it("closes a Check the market said no to, and opens the next deal, never that one again", function()
+        b.purchaseStage, b.decisionSnapshot = "check", { status = "AVOID" }
+        local d = buyWindow({ row = b })
+        d.primaryWord = "Check"
+        GC.Sniper._MarkDeadEnd(b)
+        assert.equal("close", GC.Sniper.StepKey())
+        assert.is_false(d.shown)
+        assert.equal(0, pressed)
+        assert.equal("open", GC.Sniper.StepKey())
+        assert.same({ c }, opened) -- b is still on the board, and the pick has gone past it
+      end)
+
+      it("closes a window an error has stopped, and opens the next deal", function()
+        local d = givenUp("buying")
+        assert.equal("close", GC.Sniper.StepKey())
+        assert.is_false(d.shown)
+        assert.equal("open", GC.Sniper.StepKey())
+        assert.same({ c }, opened)
+      end)
+
+      it("lets the mark go once the window shows another answer", function()
+        b.purchaseStage, b.decisionSnapshot = "check", { status = "AVOID" }
+        local d = buyWindow({ row = b })
+        d.primaryWord = "Check"
+        GC.Sniper._MarkDeadEnd(b)
+        b.decisionSnapshot = { status = "WATCH" } -- an error's "Check again": a new question
+        assert.equal("primary", GC.Sniper.StepKey())
+        b.decisionSnapshot = d.deadEnd.snap
+        d.primaryWord = "Buy" -- a new Check armed the buy
+        assert.equal("primary", GC.Sniper.StepKey())
+        d.primaryWord = "Check"
+        b.purchaseStage = "requerying"
+        assert.equal("primary", GC.Sniper.StepKey())
+        assert.equal(3, pressed)
+        assert.is_true(d.shown)
+      end)
+
+      -- The row under a resting cursor keeps its deal through every render (refreshRows skips it),
+      -- so the press after the close would open the gone deal again from it.
+      it("takes the board from a cursor resting on the gone deal's row", function()
+        local function hovered()
+          for i = 1, math.huge do
+            local name, value = debug.getupvalue(GC.Sniper.StepKey, i)
+            if not name then return nil end
+            if name == "hoveredRow" then return value end
+          end
+        end
+        hover(a)
+        -- The board's render as the real one does it: every row but the one under the cursor takes
+        -- the deal now in its place, the gone item having left the board.
+        set(GC.Sniper.MovePick, "refreshRows", function()
+          if hovered() ~= a and a.deal.itemID == 1 then a.deal = { itemID = 4 } end
+        end)
+        local d = buyWindow({ enabled = false })
+        d.primaryWord = "Gone"
+        GC.Sniper._MarkDeadEnd(nil)
+        assert.equal("close", GC.Sniper.StepKey())
+        assert.equal("open", GC.Sniper.StepKey())
+        assert.equal(4, opened[1].deal.itemID)
+      end)
+
+      it("closes only on an answer the next Check would give again", function()
+        assert.is_true(GC.Sniper._AnswerStands({ reasons = { "price_rose" } }))
+        assert.is_true(GC.Sniper._AnswerStands({ reasons = { "capital_limit" } }))
+        assert.is_true(GC.Sniper._AnswerStands({ reasons = { "buy_cap" } }))
+        for _, notYet in ipairs({ "market_unread", "live_verification_required", "deposit_missing",
+            "book_missing", "requote_broke_safety" }) do
+          assert.is_false(GC.Sniper._AnswerStands({ reasons = { notYet, "price_rose" } }))
+        end
+        assert.is_false(GC.Sniper._AnswerStands({ reasons = {} }))
+      end)
+
+      it("waits half a second from the button's word, as a press would", function()
+        local d = buyWindow({ enabled = false })
+        d.primaryWord, d.primarySince = "Gone", 99.8 -- GetTime() is 100
+        GC.Sniper._MarkDeadEnd(nil)
+        assert.is_nil(GC.Sniper.StepKey())
+        assert.is_true(d.shown)
+        d.primarySince = 99.5
+        assert.equal("close", GC.Sniper.StepKey())
+      end)
+
+      it("never closes a commodity purchase the server is still answering", function()
+        local d = givenUp("confirm", true)
+        d.primaryBtn.enabled = false
+        assert.is_nil(GC.Sniper.StepKey())
+        assert.is_true(d.shown)
+      end)
+
+      it("leaves the mouse wheel as it was", function()
+        GC.db.settings.sniper.wheelStep = true
+        local d = buyWindow({ enabled = false })
+        d.primaryWord = "Gone"
+        GC.Sniper._MarkDeadEnd(nil)
+        assert.is_nil(GC.Sniper.WheelStep())
+        assert.is_true(d.shown)
+      end)
     end)
 
     it("hides the picked deal and keeps the pick in its place", function()

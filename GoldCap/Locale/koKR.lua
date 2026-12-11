@@ -355,8 +355,8 @@ GC.Locales.koKR = {
   ["Upgrades for your gear on the auction house: %d. Type /gc upgrades to see them."] =
     "경매장의 장비 업그레이드: %d개. /gc upgrades를 입력해 확인하세요.",
   ["Use the default cap"] = "기본 상한 사용",
-  ["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."] =
-    "5% 이상일 때 상인 가격보다 싼 매물은 지갑의 최대 절반, 시세보다 싼 매물은 최대 4분의 1까지 사용할 수 있으며, 이 비율이 더 크면 이 비율까지 사용합니다.",
+  ["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."] =
+    "5% 이상일 때 상인 가격보다 싼 매물은 지갑의 절반, 시세보다 싼 매물은 4분의 1까지 쓸 수 있고, 이 비율이 더 크면 이 비율까지 씁니다.",
   ["Min return per buy %"] = "1회 구매 최소 수익률 %",
   ["Missing cost"] = "매입가 없음",
   ["NO LIVE PRICE YET"] = "아직 실시간 가격 없음",
@@ -2638,4 +2638,18 @@ GC.Locales.koKR = {
     "모두 표시",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "ITEMS 보드에 표시할 것을 고르세요. 스캔 사이에 스나이퍼는 선택한 무기와 방어구만 읽으므로 그 거래가 더 빨리 나타납니다. 제조법, 애완동물, 기타 아이템은 계속 15분마다 전체 스캔에서 옵니다. 선택을 해제하면 숨기기만 합니다. 고정한 아이템은 항상 표시됩니다.",
+  ["Min discount %"] =
+    "최소 할인율 %",
+  ["Max gold per buy"] =
+    "1회 구매 최대 골드",
+  ["Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount."] =
+    "시세보다 이만큼 이상 싼 거래만 보여 주고 삽니다. 상인 판매가보다 싼 것, 내 가격, 따르는 그룹, 고정한 항목은 계속 보입니다. 0이면 할인율과 상관없이 보입니다.",
+  ["Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit."] =
+    "한 번의 구매에 이 금액보다 많은 골드를 쓰지 않습니다. DEALS 키는 이 한도를 넘겨 사지 않습니다. 0이면 제한이 없습니다.",
+  ["Costs more than your Max gold per buy."] =
+    "1회 구매 최대 골드보다 비쌉니다.",
+  ["This buy costs %s. Your %s is %s."] =
+    "이 구매 비용은 %s입니다. 내 %s 설정: %s.",
+  ["%d hidden by your %s or %s. Change them in Settings to see them."] =
+    "%d개가 %s 또는 %s 설정으로 숨겨졌습니다. 보려면 설정에서 바꾸세요.",
 }

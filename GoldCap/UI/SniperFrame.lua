@@ -1067,6 +1067,11 @@ local function renderList()
   local kept = {}
   refusedCount = 0
   local hiddenItems = 0
+  -- The rows the player's own "Min discount %" and "Max gold per buy" keep off the board
+  -- (GC.DealMath.FiltersAdmit), counted for the empty board's words (GC.Sniper._UpdateEmptyState).
+  -- Off the board even under HIDDEN: lowering the setting is what brings them back.
+  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
+  GC.Sniper._filteredCount = 0
   for i = 1, #list do
     local deal = list[i]
     local verdict = verdictFor(deal)
@@ -1094,6 +1099,8 @@ local function renderList()
     if GC.Sniper._ItemHidden(deal.itemID) and not pinned then
       hiddenItems = hiddenItems + 1
       if show then kept[#kept + 1] = deal end
+    elseif GC.DealMath and not GC.DealMath.FiltersAdmit(deal, cfg) then
+      GC.Sniper._filteredCount = GC.Sniper._filteredCount + 1
     elseif refusedByCheck(deal, verdict) then
       refusedCount = refusedCount + 1
       if show then kept[#kept + 1] = deal end
@@ -2340,10 +2347,14 @@ function GC.Sniper._ForeverReadout()
   end
   local fold = GC.ForeverScan.Fold and GC.ForeverScan.Fold() or nil
   -- The rows the live Check refused are not counted: they are hidden (HIDDEN), and "deals 3" over
-  -- an empty board read as a board that lost its rows (owner, 2026-11-23).
+  -- an empty board read as a board that lost its rows (owner, 2026-11-23). Nor are the rows the
+  -- player's own filters keep off the board, for the same reason (GC.DealMath.FiltersAdmit).
+  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
   local leads = 0
   for _, lead in ipairs(GC.ForeverDeals.Rows() or {}) do
-    if not GC.Sniper._RefusedByCheck(lead) then leads = leads + 1 end
+    if not GC.Sniper._RefusedByCheck(lead) and not (GC.DealMath and not GC.DealMath.FiltersAdmit(lead, cfg)) then
+      leads = leads + 1
+    end
   end
   local items = fold and fold.itemCount
   if type(items) ~= "number" then
@@ -2593,8 +2604,12 @@ function GC.Sniper._PaintBoardChips(target)
   local count = GC.Sniper._RealmCount() + #GC.Sniper._RareRows()
   if GC.ForeverScan and GC.ForeverScan.Enabled and GC.ForeverScan.Enabled() and GC.ForeverDeals then
     count = 0
+    -- Not the rows the player's own filters keep off that board (GC.DealMath.FiltersAdmit).
+    local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
     for _, deal in ipairs(GC.ForeverDeals.Built()) do
-      if deal.board == "items" then count = count + 1 end
+      if deal.board == "items" and not (GC.DealMath and not GC.DealMath.FiltersAdmit(deal, cfg)) then
+        count = count + 1
+      end
     end
   end
   -- The count on the ITEMS tab's icon, none at 0: "0" is a promise of a number that is not there.
@@ -3103,6 +3118,15 @@ end
 -- story (the pre-screen, the refusals, "press Scan") and none of it is true of the Items
 -- board, which no scan fills and no pre-screen empties -- it is the key poll's, and the only
 -- two things that can leave it blank are having nothing to poll and nothing being cheap.
+-- The empty board's line about the player's own filters (renderList's count): without it, a "Min
+-- discount %" set high left an empty board with no word why. nil when they kept nothing off.
+function GC.Sniper._FilteredLine()
+  local n = GC.Sniper._filteredCount or 0
+  if n <= 0 then return nil end
+  return (GC.L["%d hidden by your %s or %s. Change them in Settings to see them."]):format(n,
+    GC.L["Min discount %"], GC.L["Max gold per buy"])
+end
+
 function GC.Sniper._UpdateEmptyState(shownCount)
   local label = frame and frame.emptyText
   if not label then return end
@@ -3142,6 +3166,9 @@ function GC.Sniper._UpdateEmptyState(shownCount)
       -- runs (owner, 2026-12-06).
       local text = GC.L["Full scan of the auction house…"] .. "\n"
         .. GC.L["Deals appear as soon as the scan finds them."]
+      -- Auto keeps the scan state on between scans, so the player's own filters are said here too.
+      local filtered = GC.Sniper._FilteredLine()
+      if filtered then text = text .. "\n" .. filtered end
       label:SetText(refusedLine and (refusedLine .. "\n" .. text) or text)
       label:Show()
       return
@@ -3170,7 +3197,8 @@ function GC.Sniper._UpdateEmptyState(shownCount)
       text = GC.L["No scan of this auction house yet."] .. "\n"
         .. GC.L["GoldCap scans when you open the auction house; SCAN on this board scans again."]
     end
-    label:SetText(text)
+    local filtered = GC.Sniper._FilteredLine()
+    label:SetText(filtered and (text .. "\n" .. filtered) or text)
     label:Show()
     return
   end
@@ -3239,7 +3267,8 @@ function GC.Sniper._UpdateEmptyState(shownCount)
     text = GC.L["No deals yet."] .. "\n"
       .. GC.L["Press Scan to search the whole auction house once, or Auto to keep scanning."]
   end
-  label:SetText(text)
+  local filtered = GC.Sniper._FilteredLine()
+  label:SetText(filtered and (text .. "\n" .. filtered) or text)
   label:Show()
 end
 
@@ -3452,7 +3481,7 @@ function GC.Sniper._DecideOver(row, deal, levels, quantity, quotedTotal)
   if not (decision and decision.buyable and decision.status == "SAFE") then return nil end
   return BOL.Mark(decision, { quantity = quantity, under = most and most.buyable and most.quantity or 0,
     levels = levels, gold = gold, budget = limits and limits.budget, share = limits and limits.share,
-    ahValue = ahValue })
+    cap = limits and limits.cap, ahValue = ahValue })
 end
 
 -- Whether the buy window's pane for `row` is a commodity buy the Check refused for the wallet
@@ -7049,6 +7078,8 @@ local function showGoneState(row, message)
     -- quick-fill must grey out too -- without this they'd keep whatever editable state the
     -- "ready" stage last painted, on a dialog whose deal is already dead.
     if refreshQtyRow then refreshQtyRow() end
+    -- Nothing left on it for the DEALS key to press: its next press closes it (GC.Sniper._DeadEnd).
+    GC.Sniper._MarkDeadEnd(nil)
   end
 end
 
@@ -7786,18 +7817,37 @@ function GC.Sniper._LotArm(deal, decision, money)
   local capLot = decision.cap == true
   local ceilingLot = decision.ceiling ~= nil
   local total = decision.candidate.buyout
-  local limits = capLot and GC.SniperDecision.BuyLimits(GC.db.settings.sniper, money)
-    or ceilingLot and GC.ForeverDeals.BuyLimits(GC.db.settings.sniper, money, deal.forever or decision.forever)
+  local settings = GC.db.settings.sniper
+  local limits = capLot and GC.SniperDecision.BuyLimits(settings, money)
+    or ceilingLot and GC.ForeverDeals.BuyLimits(settings, money, deal.forever or decision.forever)
     or nil
+  -- The player's "Max gold per buy" and "Min discount %" (GC.SniperDecision.PlayerFilters). A cap
+  -- or ceiling lot has the gold cap in its limits already, and its ceiling holds the discount
+  -- (GC.ForeverDeals.CeilingFor); any other lot (retail's, checked against its region price) is
+  -- held to both here: the gold cap as a per-buy limit, which "Buy anyway" may go past, and the
+  -- discount against the price the row's own discount is measured on.
+  local maxBuy, minDiscount
+  if GC.SniperDecision.PlayerFilters then maxBuy, minDiscount = GC.SniperDecision.PlayerFilters(settings) end
+  if maxBuy == false then maxBuy, minDiscount = nil, nil end
+  if not (capLot or ceilingLot) and maxBuy then
+    limits = { maxQuantity = math.huge, budget = maxBuy, cap = maxBuy, capped = true }
+  end
+  local unit = total / math.max(1, decision.candidate.quantity or 1)
   local refuse
   if total > money then
     refuse = "gold"
-  elseif (capLot or ceilingLot) and not (limits and total <= limits.budget) then
+  elseif (capLot or ceilingLot or limits) and not (limits and total <= limits.budget) then
     refuse = "wallet"
   elseif ceilingLot and (decision.candidate.quantity or 1) > limits.maxQuantity then
     refuse = "units"
+  elseif minDiscount and not (capLot or ceilingLot) and type(deal.mv) == "number" and deal.mv > 0
+      and unit > deal.mv * (1 - minDiscount) + 1e-9 then
+    refuse = "discount"
   end
-  return { capLot = capLot, ceilingLot = ceilingLot, total = total, limits = limits, refuse = refuse }
+  -- Which per-buy limit a "wallet" refusal is: the gold cap when the lot costs more than it.
+  local capPast = refuse == "wallet" and limits ~= nil and limits.cap ~= nil and total > limits.cap
+  return { capLot = capLot, ceilingLot = ceilingLot, total = total, limits = limits, refuse = refuse,
+    capPast = capPast }
 end
 
 local function applyRequeryResult(row, itemID, live)
@@ -7876,26 +7926,37 @@ local function applyRequeryResult(row, itemID, live)
           dialog.primaryBtn:Disable()
           setDialogStatus((GC.L["not enough gold: total %s, you have %s"])
             :format(GC.Util.FormatMoney(total), GC.Util.FormatMoney(GetMoney())), 1, 0.3, 0.3)
+          -- Neither this nor the two refusals below is the DEALS key's to press (GC.Sniper._DeadEnd).
+          GC.Sniper._MarkDeadEnd(row)
         elseif arm.refuse == "wallet" then
           -- Past the wallet share alone, and the gold pays for it: the player may buy it anyway,
           -- warned on the first click and bought on the second (GC.BuyOverLimit.FirstClick).
           local quantity = decision.candidate.quantity or 1
           local past = limits and not (ceilingLot and quantity > limits.maxQuantity) and GC.BuyOverLimit
             and GC.BuyOverLimit.Mark(decision, { quantity = quantity, under = quantity, gold = GetMoney(),
-              budget = limits.budget, share = limits.share, lot = true })
+              budget = limits.budget, share = limits.share, cap = limits.cap, lot = true })
+          -- Past "Max gold per buy" (arm.capPast) or the wallet share: the window names which.
+          local note = GC.SniperDecision.ReasonText(arm.capPast and "buy_cap" or "capital_limit")
           if past then
             setPrimaryLabel(GC.L["Buy anyway"])
-            GC.Sniper._AmberStatus(GC.L["Costs more than your per-buy wallet limit allows."])
+            GC.Sniper._AmberStatus(note)
             if not GC.Sniper._HoldWhileOwed(row) then dialog.primaryBtn:Enable() end
           else
             dialog.primaryBtn:Disable()
-            setDialogStatus(GC.L["Costs more than your per-buy wallet limit allows."], 1, 0.3, 0.3)
+            setDialogStatus(note, 1, 0.3, 0.3)
           end
+          GC.Sniper._MarkDeadEnd(row)
         elseif arm.refuse == "units" then
           -- Plan 3c, Decision 5: Max units per buy holds for a Forever buy of either kind, and a
           -- lot is bought whole.
           dialog.primaryBtn:Disable()
           setDialogStatus(GC.L["This lot holds more units than your Max units per buy."], 1, 0.3, 0.3)
+          GC.Sniper._MarkDeadEnd(row)
+        elseif arm.refuse == "discount" then
+          -- Under its region price, but not by the player's "Min discount %" (GC.Sniper._LotArm).
+          dialog.primaryBtn:Disable()
+          setDialogStatus(GC.SniperDecision.ReasonText("price_rose"), 1, 0.3, 0.3)
+          GC.Sniper._MarkDeadEnd(row)
         else
           if capMiss then
             armLoudConfirm(row, label)
@@ -7955,6 +8016,14 @@ local function applyRequeryResult(row, itemID, live)
       if needs and dialog and dialog.row == row then
         setPrimaryLabel(GC.L["Buy"])
         dialog.primaryBtn:Disable()
+      end
+      -- The market has answered no: the Check the button offers would only come back with this
+      -- answer again (Discord 2026-12-11: the key kept checking a deal that was gone), so the
+      -- DEALS key closes the window instead (GC.Sniper._DeadEnd). Not when the gold has just
+      -- come in, and not over an answer that is only "not yet" (GC.Sniper._AnswerStands): those
+      -- Checks are new questions.
+      if not covered and GC.Sniper._AnswerStands(decision) and dialog and dialog.row == row then
+        GC.Sniper._MarkDeadEnd(row)
       end
     end
   else
@@ -12576,6 +12645,7 @@ local function createDialog()
     dialog.stampedUnit = nil
     dialog.stampedTotal = nil
     dialog.bookLevels = nil -- Fix 2: the Quantity box's clamp ceiling must not survive past this dialog session either
+    dialog.deadEnd = nil -- GC.Sniper._MarkDeadEnd: the mark is this window's, never the next one's
     -- The player is leaving this Check's pane, however it closed -- Cancel, Escape, a purchase
     -- that resolved, or a Buy click on another row (abortRowPurchase hides the window first) --
     -- so its refusal now hides like any other (GC.Sniper._LeavePane).
@@ -12684,6 +12754,7 @@ local function openDialog(row, deal, bidOn)
   dialog.cancelBtn:SetLabel(GC.L["Cancel"])
   dialog.cancelBtn:Enable()
   dialog.stuck = nil
+  dialog.deadEnd = nil
   hideRequoteBanner()
   dialog.deal = deal
   local discovery = { status = deal.status or "WATCH", reasons = { deal.reason or "live_verification_required" },
@@ -12944,6 +13015,81 @@ function GC.Sniper._PressPrimary()
   onDialogPrimaryClick()
   dialog.byKey = nil
   return "primary"
+end
+
+-- The buy window has nothing left for the DEALS key to press (Discord 2026-12-11: a player buying
+-- by key without looking at the screen kept pressing on a deal that was gone). Marked where the
+-- window says so: "Gone" (showGoneState), a Check the market answered no (applyRequeryResult), and
+-- a lot the gold or the per-buy limits refuse. The mark holds while the window still shows that
+-- very answer: the same row, at the same stage, on the same decision, under the same word, so a
+-- new Check or an arm lets it go without being told. Fields, not locals: this chunk sits near
+-- Lua's 200-local ceiling.
+-- The refusals a second Check may well not repeat: no live book read yet, a piece's market not
+-- read lately, a deposit the auction house did not quote, no listings in the answer, a quote that
+-- moved. A refusal headed by one of these is "not yet", and the key's press is still that Check.
+GC.Sniper._CHECK_AGAIN = { live_verification_required = true, market_unread = true,
+  deposit_missing = true, book_missing = true, requote_broke_safety = true }
+
+-- Whether a Check's refusal is the market's answer, which the next Check would give again.
+function GC.Sniper._AnswerStands(decision)
+  local reasons = type(decision) == "table" and decision.reasons
+  local headline = type(reasons) == "table" and reasons[1] or nil
+  return headline ~= nil and not GC.Sniper._CHECK_AGAIN[headline]
+end
+
+function GC.Sniper._MarkDeadEnd(row)
+  if not dialog then return end
+  dialog.deadEnd = { row = row or false, stage = row and row.purchaseStage,
+    snap = row and row.decisionSnapshot, word = dialog.primaryWord }
+end
+
+-- Whether the window is such a dead end for the key: marked as one, given up on its purchase
+-- (GC.Sniper._DialogStuck, what Cancel is then the way out of), or holding a buy past the player's
+-- limits, which only the mouse takes (GC.BuyOverLimit.KeyMayPress). Never with a purchase the
+-- server is still answering.
+function GC.Sniper._DeadEnd()
+  if not (dialog and dialog:IsVisible()) then return false end
+  if GC.Sniper._DialogStuck() then return true end
+  if GC.Sniper._DialogBusy() then return false end
+  local mark, row = dialog.deadEnd, dialog.row
+  if mark and mark.row == (row or false) and mark.word == dialog.primaryWord
+      and (not row or (row.purchaseStage == mark.stage and row.decisionSnapshot == mark.snap)) then
+    return true
+  end
+  local armed = row and row.purchaseStage == "ready" and row.decisionSnapshot
+  return (armed and GC.BuyOverLimit and not GC.BuyOverLimit.KeyMayPress(armed)) and true or false
+end
+
+-- The key's press on a dead end: the window closes as its Cancel (or Close) does, and a deal still
+-- on the board hands the pick to the next deal the key could open, so the press after this opens
+-- that one and not this one again. Worked out before the close, which may render the board
+-- without the deal. Waits LIM.STEP_SETTLE_SECONDS from the button's word, as a press of it would.
+-- Answers "close", or nil when it waits.
+function GC.Sniper._LeaveDeadEnd()
+  if dialog.slider and dialog.slider:Leaving() then return nil end
+  if GetTime() - (dialog.primarySince or 0) < LIM.STEP_SETTLE_SECONDS then return nil end
+  -- The keys take the board from the cursor, as MovePick does: a row the cursor rests on keeps its
+  -- deal through every render, so the press after this would open the deal just left again.
+  if hoveredRow then
+    clearHover()
+    refreshRows()
+  end
+  local left = dialog.row and dialog.row.deal
+  if left then
+    local list, at = GC.Sniper._DealRows(), nil
+    for i, r in ipairs(list) do
+      if r.deal.itemID == left.itemID then at = i end
+    end
+    for i = (at or #list) + 1, #list do
+      if GC.Sniper._RowOpens(list[i]) then
+        GC.Sniper._pick = { itemID = list[i].deal.itemID, slot = at }
+        GC.Sniper._pickCursor = GC.Util.CursorMark()
+        break
+      end
+    end
+  end
+  GC.Sniper._CancelDialog()
+  return "close"
 end
 
 -- The DEALS key's name at the right end of the buy window's main button ("F"), so a player who has
@@ -13209,10 +13355,16 @@ end
 -- top deal the player can see. The pick comes first because it is always the newer choice: the
 -- cursor entering a row clears it (createRow's OnEnter), and the keys start it from that row. That press does nothing more: the next one is the window's. Only
 -- with the auction house open: a window opened with nothing to check would only be in the way.
--- Answers "primary", "open" or nil.
+-- A buy window with nothing left for the key to press (GC.Sniper._DeadEnd) is closed by the press
+-- instead, so the key never goes dead on a deal that is gone. Answers "primary", "open", "close"
+-- or nil.
 function GC.Sniper.StepKey()
   if not (frame and frame:IsVisible()) then return nil end
-  if dialog and dialog:IsVisible() then return GC.Sniper._PressPrimary() end
+  if dialog and dialog:IsVisible() then
+    -- A window with nothing left to press closes instead, and the next press opens the next deal.
+    if GC.Sniper._DeadEnd() then return GC.Sniper._LeaveDeadEnd() end
+    return GC.Sniper._PressPrimary()
+  end
   if view ~= "deals" or not ahOpen then return nil end
   local target
   if GC.Sniper._pick then

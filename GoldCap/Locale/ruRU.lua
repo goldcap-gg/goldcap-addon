@@ -353,8 +353,8 @@ GC.Locales.ruRU = {
   ["Upgrades for your gear on the auction house: %d. Type /gc upgrades to see them."] =
     "Улучшений экипировки на аукционе: %d. Введите /gc upgrades, чтобы их увидеть.",
   ["Use the default cap"] = "Потолок по умолчанию",
-  ["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."] =
-    "При 5% и выше лот ниже цены торговца может использовать до половины вашего золота, а лот ниже рынка до четверти, или до этой доли, если она больше.",
+  ["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."] =
+    "При 5% и выше лот ниже цены торговца может тратить половину вашего золота, ниже рынка четверть, или эту долю, если она больше.",
   ["Min return per buy %"] = "Мин. доходность покупки %",
   ["Missing cost"] = "Нет себестоимости",
   ["NO LIVE PRICE YET"] = "ПОКА НЕТ ЖИВОЙ ЦЕНЫ",
@@ -2780,4 +2780,18 @@ GC.Locales.ruRU = {
     "Показывать всё",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Выберите, что показывает доска ПРЕДМЕТЫ. Между сканами снайпер читает только отмеченные оружие и броню, поэтому сделки по ним находятся быстрее. Рецепты, питомцы и прочие предметы по-прежнему приходят из полного скана раз в 15 минут: снятая галочка их только прячет. Закреплённые предметы видны всегда.",
+  ["Min discount %"] =
+    "Мин. скидка %",
+  ["Max gold per buy"] =
+    "Макс. золота за покупку",
+  ["Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount."] =
+    "Показывать и покупать сделку, только если она хотя бы настолько ниже рынка. Ниже цены торговца, ваша цена, группа, за которой вы следите, и закреплённые предметы показываются всегда. 0 значит любая скидка.",
+  ["Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit."] =
+    "Никогда не тратить на одну покупку больше этой суммы. Клавиша DEALS никогда не покупает дороже. 0 значит без лимита.",
+  ["Costs more than your Max gold per buy."] =
+    "Дороже вашего лимита золота на одну покупку.",
+  ["This buy costs %s. Your %s is %s."] =
+    "Эта покупка стоит %s. Ваш «%s»: %s.",
+  ["%d hidden by your %s or %s. Change them in Settings to see them."] =
+    "Скрыто %d из-за ваших настроек «%s» и «%s». Измените их в настройках, чтобы увидеть.",
 }

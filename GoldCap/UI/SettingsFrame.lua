@@ -733,7 +733,7 @@ local function build(sniperFrame)
   -- could say what "HOT -- min sold/day = 3" meant. What is left is the three numbers that
   -- decide whether a buy happens at all, and the three that decide when the engine stops
   -- trusting the data it is looking at.
-  local whatCounts = card(content, GC.L["WHAT COUNTS AS A DEAL"], isForeverClient() and 6 or 5, true)
+  local whatCounts = card(content, GC.L["WHAT COUNTS AS A DEAL"], isForeverClient() and 8 or 7, true)
   whatCounts:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -7)
   whatCounts:SetPoint("RIGHT", content, "CENTER", -7, 0)
   columns.left[#columns.left + 1] = whatCounts
@@ -989,8 +989,16 @@ local function build(sniperFrame)
     fieldRow(whatCounts, 2, GC.L["Min return per buy %"], "minimumRoi", ROI,
       GC.L["Skip a buy unless the profit is at least this share of what you pay."])
   end
-  fieldRow(whatCounts, 3, GC.L["Max wallet per buy %"], "maxCapitalShare", WALLET_PCT,
+  -- The player's own two filters (GC.SniperDecision.PlayerFilters; Discord 2026-12-11), both games:
+  -- the discount with the other "skip unless" rows, the gold cap with the wallet share it joins.
+  -- 0 is off for both, and what ships.
+  fieldRow(whatCounts, 3, GC.L["Min discount %"], "minDiscountPct", { min = 0, max = 99, unit = "%" },
+    GC.L["Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount."])
+  fieldRow(whatCounts, 4, GC.L["Max wallet per buy %"], "maxCapitalShare", WALLET_PCT,
     GC.L["Never spend more than this share of your gold on one purchase."])
+  fieldRow(whatCounts, 5, GC.L["Max gold per buy"], "maxBuyCopper", { min = 0, max = 1000000,
+    toUI = function(v) return v / 10000 end, toStorage = function(v) return v * 10000 end, unit = "g" },
+    GC.L["Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit."])
   if isForeverClient() then
     -- Core/ForeverDeals.lua's BuyLimits: retail's 5% share left nothing to buy at low level --
     -- at that shipped 5% or above, a vendor row gets half the wallet and a market row a quarter
@@ -999,17 +1007,17 @@ local function build(sniperFrame)
     -- A row of its own: it runs to three lines across the card, and the row under it moves down
     -- for them rather than being drawn over.
     local note = Theme.Num(whatCounts, 9)
-    note:SetPoint("TOPLEFT", Theme.pad.m, whatCounts.rowY(4))
+    note:SetPoint("TOPLEFT", Theme.pad.m, whatCounts.rowY(6))
     note:SetJustifyH("LEFT")
     note:SetTextColor(Theme.color.fgDim[1], Theme.color.fgDim[2], Theme.color.fgDim[3])
-    note:SetText(GC.L["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."])
+    note:SetText(GC.L["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."])
     addRow(whatCounts, note)
   end
   -- The engine's own bounds (SniperDecision.MAX_QUANTITY_CEILING), for the same reason as the
   -- ROI floor above. A ceiling and not a target: what a buy actually takes is still set by how
   -- fast the item sells, the wallet share above and the profit floors. Untouched by Forever
   -- (Core/ForeverDeals.lua's BuyLimits forwards maxQuantity as-is for both lead kinds).
-  fieldRow(whatCounts, isForeverClient() and 5 or 4, GC.L["Max units per buy"], "maxQuantity",
+  fieldRow(whatCounts, isForeverClient() and 7 or 6, GC.L["Max units per buy"], "maxQuantity",
     { min = 1, max = GC.SniperDecision and GC.SniperDecision.MAX_QUANTITY_CEILING or 200 },
     GC.L["The most units one purchase may take. How fast the item sells can still make it fewer."])
   -- The lowest item quality DEALS finds under the market (GC.DealMath.QualityAdmits), both clients:
@@ -1017,7 +1025,7 @@ local function build(sniperFrame)
   -- MenuUtil is not verified on WoW: Forever.
   do
     local NAMES = { [0] = GC.L["Poor"], GC.L["Common"], GC.L["Uncommon"], GC.L["Rare"], GC.L["Epic"] }
-    stepperRow(whatCounts, isForeverClient() and 6 or 5, GC.L["Lowest item quality"], "lowestQuality", {
+    stepperRow(whatCounts, isForeverClient() and 8 or 7, GC.L["Lowest item quality"], "lowestQuality", {
       min = 0, max = GC.DealMath and GC.DealMath.QUALITY_MAX or 4,
       nameOf = function(q) return NAMES[q] or tostring(q) end,
       colorOf = function(q) return Theme.QualityColor and Theme.QualityColor(q, true) or nil end,

@@ -955,6 +955,30 @@ describe("ForeverDeals", function()
       assert.equal(20, ceiling.exitUnit)
     end)
 
+    -- The player's "Min discount %" (Discord 2026-12-11): the ceiling comes down to that far under
+    -- the price the row's discount is measured on; a vendor row's stays, its profit being exact.
+    it("lowers a market row's ceiling to the player's Min discount, never a vendor row's", function()
+      helper.loadModule("Core/SniperDecision.lua", GC)
+      GC.Data = { ForeverSales = function() return { units = 420, sales = 300, median = 20, p25 = 18, perDay = 60, hours = 168 } end }
+      GC.ForeverValue.CommodityDeposit = function() return 0 end
+      D.Rows(clock)
+      local plain = D.CeilingFor(2589).ceilingUnit
+      GC.db.settings.sniper.minDiscountPct = 75
+      local market = D.CeilingFor(2589)
+      assert.equal("market", market.kind)
+      assert.equal(math.min(plain, 5), market.ceilingUnit) -- a quarter of the 20c it sells for
+      GC.db.settings.sniper.minDiscountPct = 99
+      assert.equal(1, D.CeilingFor(2589).ceilingUnit) -- never under a copper
+    end)
+
+    it("leaves a vendor row's ceiling at the vendor price whatever the Min discount", function()
+      helper.loadModule("Core/SniperDecision.lua", GC)
+      vendor[2589] = 13
+      GC.db.settings.sniper.minDiscountPct = 75
+      D.Rows(clock)
+      assert.equal(12, D.CeilingFor(2589).ceilingUnit)
+    end)
+
     it("names the ceiling a live Check is held to, and drops a row until the next fold", function()
       vendor[2589] = 13
       D.Rows(clock)
@@ -1219,6 +1243,17 @@ describe("ForeverDeals", function()
 
     it("leaves a market row the share a player lowered", function()
       assert.same({ maxQuantity = 200, budget = 300, share = 0.03 }, D.BuyLimits(config(0.03), 10000, "market"))
+    end)
+
+    -- The player's "Max gold per buy" (Discord 2026-12-11) is a sum of gold: no wider share of the
+    -- wallet raises it.
+    it("holds a vendor row's half of the wallet to Max gold per buy", function()
+      local capped = config(0.05)
+      capped.maxBuyCopper = 1200
+      assert.same({ maxQuantity = 200, budget = 1200, share = 0.50, cap = 1200, capped = true },
+        D.BuyLimits(capped, 10000, "vendor"))
+      capped.maxBuyCopper = 9000
+      assert.same({ maxQuantity = 200, budget = 5000, share = 0.50, cap = 9000 }, D.BuyLimits(capped, 10000, "vendor"))
     end)
 
     it("leaves a row of no Forever kind the player's own share, as SniperDecision.BuyLimits gives it", function()
