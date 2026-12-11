@@ -173,6 +173,25 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
       assert.equal("\n41% of listings sell", helper.plain(GC.Sniper._RowNotes(row(STAFF, "12728", 6))))
     end)
 
+    -- What goldcap.gg learned of the item on this market (Core/MarketNotes.lua): after the line on
+    -- both boards, in its short form too, and nothing without a note or `quiet`.
+    it("ends with how many GoldCap players sell the item here and that it sells out fast", function()
+      local GC = loadSniper(true)
+      local notes = { [SWORD] = "6 GoldCap players are already selling this here · sells out fast" }
+      GC.MarketNotes = { RowText = function(itemID) return notes[itemID] end }
+      assert.equal("\nOne-Handed Swords · item level 16 · 1 up · 6 GoldCap players are already selling this here"
+        .. " · sells out fast", helper.plain(GC.Sniper._RowNotes(row(SWORD, "12733", 1))))
+      assert.equal("\nitem level 16 · 1 up · " .. notes[SWORD], helper.plain(GC.Sniper._RowNotes(row(SWORD, "12733", 1), true)))
+      assert.equal("\nitem level 16 · 1 up", helper.plain(GC.Sniper._RowNotes(row(SWORD, "12733", 1), true, true)))
+      assert.equal("\nTwo-Hand Staves · item level 17 · 6 up", helper.plain(GC.Sniper._RowNotes(row(STAFF, "12728", 6))))
+      GC.Sniper._Board = function() return "commodities" end
+      notes[STAFF] = "sells out fast"
+      assert.equal("\n41% of listings sell · sells out fast", helper.plain(GC.Sniper._RowNotes(row(STAFF, "12728", 6))))
+      GC.Data.SellChance = function() return nil end
+      assert.equal("\nsells out fast", helper.plain(GC.Sniper._RowNotes(row(STAFF, "12728", 6), true)))
+      assert.equal("", GC.Sniper._RowNotes(row(STAFF, "12728", 6), true, true))
+    end)
+
     it("keeps retail's line as it was", function()
       local GC = loadSniper(false)
       assert.is_nil(GC.Sniper._UpInNotes)

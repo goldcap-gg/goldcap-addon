@@ -188,6 +188,26 @@ describe("SELL's pace view on WoW: Forever", function()
       assert.equal("ghost", container.durationButtons[3].variant)
     end)
 
+    -- How long GoldCap players' lots take to sell at the post's price (Core/MarketNotes.lua): the
+    -- band nearest that price, under the other lines; nothing without one.
+    it("says how long the item takes to sell at the post's price", function()
+      GC.StopList = { MarketKey = function() return "6928|Horde" end }
+      helper.loadModule("Core/MarketNotes.lua", GC)
+      local function bands(pace)
+        GC.MarketNotes.Adopt({ marketNotes = { v = 1, at = 1, markets = { ["6928|Horde"] = { [10] = { pace = pace } } } } })
+        GC.SellUI.List.RenderRows()
+      end
+      ready(12000)
+      assert.equal("About 1 sell in 8 h on this auction house.", container.paceLines.text)
+      bands({ { 12000, 6 } })
+      assert.equal("About 1 sell in 8 h on this auction house.\nabout 6 h to sell at this price",
+        container.paceLines.text)
+      local unit = GC.SellUtil.effectivePostUnit(position())
+      bands({ { unit - 5000, 2 }, { unit + 100, 48 }, { unit + 9000, 240 } })
+      assert.equal("About 1 sell in 8 h on this auction house.\nabout 2 days to sell at this price",
+        container.paceLines.text)
+    end)
+
     it("the duration buttons change the post", function()
       ready(12000)
       container.durationButtons[3].scripts.OnClick(container.durationButtons[3])

@@ -555,6 +555,138 @@ describe("Settings controls", function()
       assert.is_true(labels["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."])
     end)
 
+    -- Suggested by goldcap.gg (Core/SuggestedSettings.lua): a card at the top of the left column,
+    -- only while there is a suggestion for this character's market.
+    describe("the suggested settings card", function()
+      local TITLE = "Suggested by goldcap.gg"
+      local FIVE = { "foreverCommodityMinimumProfitCopper", "foreverMinimumProfitCopper", "maxCapitalShare",
+        "maxQuantity", "postDuration" }
+
+      local function suggest(markets)
+        GC.SuggestedSettings.Adopt({ suggestedSettings = { v = 1, at = 1700000000, markets = markets } })
+      end
+
+      local function hasTitle()
+        return cardTitles(_G.GoldCapSniperFrame)[TITLE] == true
+      end
+
+      before_each(function()
+        GC.Game.CharacterKey = function() return "Aria Vale-6928" end
+        _G.UnitFactionGroup = function() return "Horde" end
+        helper.loadModule("Core/StopList.lua", GC)
+        helper.loadModule("Core/SuggestedSettings.lua", GC)
+      end)
+
+      after_each(function() _G.UnitFactionGroup = nil end)
+
+      it("is not there without a suggestion for this market", function()
+        GC.SuggestedSettings.Adopt({})
+        GC.SettingsUI.Toggle()
+        assert.is_false(hasTitle())
+        assert.equal(-7, cardByTitle(_G.GoldCapSniperFrame, "WHAT COUNTS AS A DEAL").points[1][5])
+      end)
+
+      it("is not there for another market's suggestion", function()
+        suggest({ ["6928|Alliance"] = { settings = { maxQuantity = 50 }, why = {} } })
+        GC.SettingsUI.Toggle()
+        assert.is_false(hasTitle())
+      end)
+
+      it("is not there for a suggestion of another version", function()
+        GC.SuggestedSettings.Adopt({ suggestedSettings = { v = 2, at = 1, markets = {
+          ["6928|Horde"] = { settings = { maxQuantity = 50 }, why = {} } } } })
+        GC.SettingsUI.Toggle()
+        assert.is_false(hasTitle())
+      end)
+
+      it("is not there when the settings already hold the suggestion", function()
+        GC.db.settings.sniper.maxQuantity, GC.db.settings.sniper.postDuration = 40, 3
+        suggest({ ["6928|Horde"] = { settings = { maxQuantity = 40.2, postDuration = 3 }, why = {} } })
+        GC.SettingsUI.Toggle()
+        assert.is_false(hasTitle())
+      end)
+
+      it("says each setting now and suggested, why, and that the settings are shared", function()
+        GC.db.settings.sniper.maxCapitalShare, GC.db.settings.sniper.postDuration = 0.1, 2
+        suggest({ ["6928|Horde"] = {
+          settings = { foreverCommodityMinimumProfitCopper = 4500, maxCapitalShare = 0.08, postDuration = 3 },
+          why = { foreverCommodityMinimumProfitCopper = "raise_floor_losses", postDuration = "duration_24h",
+            maxCapitalShare = "no_such_reason" } } })
+        GC.SettingsUI.Toggle()
+        local texts = cardTitles(_G.GoldCapSniperFrame)
+        assert.is_true(texts[TITLE])
+        assert.is_true(texts["20c now, 45s suggested"])
+        assert.is_true(texts["10% now, 8% suggested"])
+        assert.is_true(texts["8H now, 24H suggested"])
+        assert.is_true(texts["Raised: buys under this profit lost gold on your market."])
+        assert.is_true(texts["24-hour listings sell better on your market."])
+        assert.is_true(texts["Settings are shared by all your characters."])
+        local card = cardByTitle(_G.GoldCapSniperFrame, TITLE)
+        assert.equal(card, cardByTitle(_G.GoldCapSniperFrame, "WHAT COUNTS AS A DEAL").points[1][2])
+      end)
+
+      it("APPLY writes exactly the five settings, each within its field's bounds, and tells the sniper", function()
+        suggest({ ["6928|Horde"] = { settings = {
+          foreverCommodityMinimumProfitCopper = -5, foreverMinimumProfitCopper = 2000000,
+          maxCapitalShare = 0.5, maxQuantity = 9000, postDuration = 7 }, why = {} } })
+        local before = {}
+        for k, v in pairs(GC.db.settings.sniper) do before[k] = v end
+        GC.SettingsUI.Toggle()
+        local card = cardByTitle(_G.GoldCapSniperFrame, TITLE)
+        local apply = buttonIn(card, "APPLY")
+        apply.scripts.OnClick(apply)
+
+        local changed = {}
+        for k, v in pairs(GC.db.settings.sniper) do
+          if before[k] ~= v then changed[#changed + 1] = k end
+        end
+        for k in pairs(before) do
+          if GC.db.settings.sniper[k] == nil then changed[#changed + 1] = k end
+        end
+        table.sort(changed)
+        local five = { unpack(FIVE) }
+        table.sort(five)
+        assert.same(five, changed)
+        local c = GC.db.settings.sniper
+        assert.equal(0, c.foreverCommodityMinimumProfitCopper)
+        assert.equal(999999, c.foreverMinimumProfitCopper)
+        assert.equal(0.2, c.maxCapitalShare)
+        assert.equal(GC.SniperDecision.MAX_QUANTITY_CEILING, c.maxQuantity)
+        assert.equal(3, c.postDuration)
+        assert.equal(1, settingsChangedCalls)
+        -- The fields show what was written, and the card is gone.
+        assert.equal("20", fieldOf(cardByTitle(_G.GoldCapSniperFrame, "WHAT COUNTS AS A DEAL"),
+          "Max wallet per buy %").editBox:GetText())
+        assert.is_false(card:IsShown())
+        assert.equal(-7, cardByTitle(_G.GoldCapSniperFrame, "WHAT COUNTS AS A DEAL").points[1][5])
+      end)
+
+      it("keeps a value inside the bounds as the field would store it", function()
+        suggest({ ["6928|Horde"] = { settings = { maxCapitalShare = 0.123, maxQuantity = 40.4,
+          postDuration = 2 }, why = {} } })
+        GC.SettingsUI.Toggle()
+        local apply = buttonIn(cardByTitle(_G.GoldCapSniperFrame, TITLE), "APPLY")
+        apply.scripts.OnClick(apply)
+        assert.equal(0.12, GC.db.settings.sniper.maxCapitalShare)
+        assert.equal(40, GC.db.settings.sniper.maxQuantity)
+        assert.equal(2, GC.db.settings.sniper.postDuration)
+      end)
+
+      it("NOT NOW puts the card away and changes nothing", function()
+        suggest({ ["6928|Horde"] = { settings = { maxQuantity = 50 }, why = {} } })
+        local before = {}
+        for k, v in pairs(GC.db.settings.sniper) do before[k] = v end
+        GC.SettingsUI.Toggle()
+        local card = cardByTitle(_G.GoldCapSniperFrame, TITLE)
+        local notNow = buttonIn(card, "NOT NOW")
+        notNow.scripts.OnClick(notNow)
+        assert.same(before, GC.db.settings.sniper)
+        assert.equal(0, settingsChangedCalls)
+        assert.is_false(card:IsShown())
+        assert.equal(-7, cardByTitle(_G.GoldCapSniperFrame, "WHAT COUNTS AS A DEAL").points[1][5])
+      end)
+    end)
+
     describe("the Forever min-profit fields, one a DEALS board", function()
       local COMMODITIES, ITEMS = "COMMODITIES: min profit per buy", "ITEMS: min profit per item"
 

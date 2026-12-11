@@ -1075,11 +1075,10 @@ local function renderList()
   for i = 1, #list do
     local deal = list[i]
     local verdict = verdictFor(deal)
-    -- A pin that is currently a deal is exempt from the refused-rows filter outright -- no
-    -- capacity condition attached. `_IsWatched` alone would be wrong here: it is only true for
-    -- items that made the poll set's CAPACITY cut, and a pin squeezed out by capacity is still
-    -- a pin.
-    local pinned = isPinned(deal.itemID)
+    -- A pin that is currently a deal is exempt from the hidden and refused filters outright (see
+    -- _HiddenOffBoard and refusedByCheck) -- no capacity condition attached. `_IsWatched` alone
+    -- would be wrong here: it is only true for items that made the poll set's CAPACITY cut, and a
+    -- pin squeezed out by capacity is still a pin.
     -- `manual` rows are not pruned while the player is reading their Check -- see stampVerdict
     -- and GC.Sniper._LeavePane. And they are not counted either: this number exists to explain
     -- a list that got shorter, and they did not shorten it.
@@ -1096,7 +1095,7 @@ local function renderList()
     -- on the character, every row went to Hidden and the market read as empty).
     -- An item the player hid from its check panel (HIDE ITEM) leaves the board the same way, and
     -- the same toggle brings it back; it is counted on its own, never as one the check refused.
-    if GC.Sniper._ItemHidden(deal.itemID) and not pinned then
+    if GC.Sniper._HiddenOffBoard(deal.itemID, deal.unitPrice) then
       hiddenItems = hiddenItems + 1
       if show then kept[#kept + 1] = deal end
     elseif GC.DealMath and not GC.DealMath.FiltersAdmit(deal, cfg) then
@@ -1215,10 +1214,19 @@ local function renderList()
 end
 
 -- Items the player hid from the board from their check panel (HIDE ITEM), saved with the
--- settings. The board's Hidden toggle shows them again, and the panel's button un-hides one.
-function GC.Sniper._ItemHidden(itemID)
+-- settings, and the items goldcap.gg says this market keeps losing on (Core/StopList.lua) until the
+-- player shows one again; a trap on that list only at `unitPrice` (copper a unit) and up. The board's
+-- Hidden toggle shows them all, and the panel's button un-hides one.
+function GC.Sniper._ItemHidden(itemID, unitPrice)
   local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
-  return (itemID and cfg and cfg.hiddenItems and cfg.hiddenItems[itemID]) and true or false
+  if itemID and cfg and cfg.hiddenItems and cfg.hiddenItems[itemID] then return true end
+  return (itemID and GC.StopList and GC.StopList.Hiding(itemID, unitPrice)) and true or false
+end
+
+-- Whether renderList keeps `itemID` off the board as a hidden item: hidden, and not pinned. The
+-- deals and ITEMS counts leave these out as they leave out the refused rows.
+function GC.Sniper._HiddenOffBoard(itemID, unitPrice)
+  return GC.Sniper._ItemHidden(itemID, unitPrice) and not isPinned(itemID)
 end
 
 
@@ -1712,8 +1720,10 @@ local function setRowDeal(row, deal)
   -- On a board row NEW is a small gold plaque before the name; inline, gold, where there is none.
   local inline = GC.Sniper._ShowNewTag(row, newMark ~= "") and "" or newMark
   local function stampName(named)
+    local said = GC.Sniper._MarketNote(nil, deal)
     row._nameParts = { inline .. named .. qtySuffix(deal, qty), capSuffix, watchSuffix, GC.Sniper._RowNotes(deal),
-      GC.Sniper._RowNotes(deal, true) }
+      GC.Sniper._RowNotes(deal, true), said and GC.Sniper._UnderName(said, deal.itemID) or nil,
+      GC.Sniper._RowNotes(deal, true, true) }
     GC.Sniper._FitRowName(row)
   end
   GC.Sniper._StampItem(row, deal, stampName)
@@ -1891,14 +1901,25 @@ function GC.Sniper._UnderName(text, itemID)
   return "\n" .. (mark:gsub("^ +", ""))
 end
 
+-- `line` and, after it, how many GoldCap players sell the deal's item here and that it sells out
+-- fast (Core/MarketNotes.lua, WoW: Forever), unless `quiet`. `line` alone without either.
+function GC.Sniper._MarketNote(line, deal, quiet)
+  local said = not quiet and type(deal) == "table" and deal.itemID and GC.MarketNotes
+    and GC.MarketNotes.RowText(deal.itemID) or nil
+  if not said then return line end
+  return line and (line .. " · " .. said) or said
+end
+
 -- What a flip row says under its name on the Items board: how soon it sells on the realm to sell
 -- it on (S, Core/SellRoute.lua's RowText), else how often it sold this week (F), and its mark. ""
 -- anywhere else. What the line leaves out is the row's tooltip (GC.Sniper._RowDetails).
 -- On every board the line also says how often one listing of the item sells (GC.Data.SellChance),
--- unless `bare`: the line without it, for GC.Sniper._FitRowName to fall back on.
-function GC.Sniper._RowNotes(deal, bare)
+-- unless `bare`: the line without it, for GC.Sniper._FitRowName to fall back on. It ends with what
+-- goldcap.gg learned of the item on this market (GC.Sniper._MarketNote), unless `quiet`.
+function GC.Sniper._RowNotes(deal, bare, quiet)
   local chance = not bare and deal and deal.itemID and GC.Data and GC.Data.SellChance
     and GC.Util.SellChanceText(GC.Data.SellChance(deal.itemID), true) or nil
+  chance = GC.Sniper._MarketNote(chance, deal, quiet)
   if not (GC.ItemsBoard and deal and deal.itemID and GC.Sniper._RealmBoard()) then
     return chance and ("\n" .. GC.Util.Colored(GC.Kit.Tokens.color.dealMuted, chance)) or ""
   end
@@ -2352,7 +2373,8 @@ function GC.Sniper._ForeverReadout()
   local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
   local leads = 0
   for _, lead in ipairs(GC.ForeverDeals.Rows() or {}) do
-    if not GC.Sniper._RefusedByCheck(lead) and not (GC.DealMath and not GC.DealMath.FiltersAdmit(lead, cfg)) then
+    if not GC.Sniper._RefusedByCheck(lead) and not GC.Sniper._HiddenOffBoard(lead.itemID, lead.unitPrice)
+        and not (GC.DealMath and not GC.DealMath.FiltersAdmit(lead, cfg)) then
       leads = leads + 1
     end
   end
@@ -2607,7 +2629,8 @@ function GC.Sniper._PaintBoardChips(target)
     -- Not the rows the player's own filters keep off that board (GC.DealMath.FiltersAdmit).
     local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
     for _, deal in ipairs(GC.ForeverDeals.Built()) do
-      if deal.board == "items" and not (GC.DealMath and not GC.DealMath.FiltersAdmit(deal, cfg)) then
+      if deal.board == "items" and not GC.Sniper._HiddenOffBoard(deal.itemID, deal.unitPrice)
+          and not (GC.DealMath and not GC.DealMath.FiltersAdmit(deal, cfg)) then
         count = count + 1
       end
     end
@@ -4370,12 +4393,16 @@ local function repaintToggledRow(itemID)
   flashRow(row)
 end
 
--- Hides `itemID` from the board, or shows it again; whether it is hidden now.
-function GC.Sniper._ToggleHidden(itemID)
+-- Hides `itemID` from the board, or shows it again; whether it is hidden now. `unitPrice` is the
+-- row's, for a trap on goldcap.gg's stop list, which hides only from its price up.
+function GC.Sniper._ToggleHidden(itemID, unitPrice)
   local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
   if not (cfg and itemID) then return false end
   cfg.hiddenItems = cfg.hiddenItems or {}
-  cfg.hiddenItems[itemID] = (not cfg.hiddenItems[itemID]) or nil
+  -- Hidden by hand, by goldcap.gg's stop list or both: one click shows it again.
+  local listed = GC.StopList and GC.StopList.Hiding(itemID, unitPrice)
+  if listed then GC.StopList.Show(itemID, unitPrice) end
+  cfg.hiddenItems[itemID] = not (listed or cfg.hiddenItems[itemID]) or nil
   refreshRows()
   return cfg.hiddenItems[itemID] == true
 end
@@ -6488,7 +6515,8 @@ local function drawVerdict(deal, decision, market)
       levels = dialog.bookLevels or (kept and kept.levels),
       checkedAt = function() local v = verdictFor(deal) return v and v.at end,
       isPinned = function() return isPinned(deal.itemID) end,
-      isHidden = function() return GC.Sniper._ItemHidden(deal.itemID) end,
+      isHidden = function() return GC.Sniper._ItemHidden(deal.itemID, deal.unitPrice) end,
+      stopReason = GC.StopList and GC.StopList.Reason(deal.itemID, deal.unitPrice) or nil,
       maxQty = function() return deal.isCommodity and GC.Sniper._QtyMax and GC.Sniper._QtyMax(deal) or nil end,
       raise = function() return GC.Sniper._MayRaise(dialog.row) end, board = decision.board })
   end
@@ -7663,13 +7691,17 @@ function GC.Sniper._FitRowName(row)
     name = parts[1] .. parts[3]
     text:SetText(name)
   end
-  local under = parts[4] or ""
-  if under == "" then return end
-  text:SetText(name .. under)
-  if not (text.GetNumLines and text:GetNumLines() > 2) then return end
-  -- Too long with the sell chance: the line without it (parts[5]), then the name alone.
-  text:SetText(name .. (parts[5] or ""))
-  if text:GetNumLines() > 2 then text:SetText(name) end
+  -- The line under it, the first of parts[4] to [7] that fits two lines: the whole line, its short
+  -- form (without the sell chance), what goldcap.gg says of the market alone, the short form without
+  -- that; else the name alone. What goldcap.gg says is the last thing left out.
+  for i = 4, 7 do
+    local under = parts[i]
+    if under then
+      text:SetText(name .. under)
+      if under == "" or not (text.GetNumLines and text:GetNumLines() > 2) then return end
+    end
+  end
+  text:SetText(name)
 end
 
 -- A watched row's market reference, for its tooltip: the figures on the row are measured
@@ -12611,7 +12643,7 @@ local function createDialog()
     GC.SniperInspector.Build(d, {
       watch = function() if d.deal then GC.Sniper._TogglePin(d.deal.itemID) end end,
       hide = function()
-        if d.deal and GC.Sniper._ToggleHidden(d.deal.itemID) then d.close() end
+        if d.deal and GC.Sniper._ToggleHidden(d.deal.itemID, d.deal.unitPrice) then d.close() end
       end,
       step = function(delta) GC.Sniper._StepQty(d, delta) end,
       all = function() applyQuickFillQty(100) end,
@@ -13335,8 +13367,7 @@ function GC.Sniper.HideKey()
     deal = row and row.deal
   end
   if not (deal and deal.itemID and not deal.kind) then return nil end
-  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
-  if cfg and cfg.hiddenItems and cfg.hiddenItems[deal.itemID] then return nil end
+  if GC.Sniper._ItemHidden(deal.itemID, deal.unitPrice) then return nil end
   for i, row in ipairs(list) do
     if row.deal.itemID == deal.itemID then at = i end
   end
@@ -13344,7 +13375,7 @@ function GC.Sniper.HideKey()
   -- Kept on the place, so the render inside the hide draws the pick on the deal moving up.
   GC.Sniper._pick = { itemID = deal.itemID, slot = at or (GC.Sniper._pick and GC.Sniper._pick.slot) or 1 }
   GC.Sniper._pickCursor = GC.Util.CursorMark()
-  GC.Sniper._ToggleHidden(deal.itemID)
+  GC.Sniper._ToggleHidden(deal.itemID, deal.unitPrice)
   return deal.itemID
 end
 

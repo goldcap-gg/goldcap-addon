@@ -2724,4 +2724,38 @@ GC.Locales.ptBR = {
     "Esta compra custa %s. Seu %s é %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d ocultas pelo seu %s ou %s. Mude-os nas Configurações para vê-las.",
+  ["goldcap.gg: you lost %s on %d lots of this item"] =
+    "goldcap.gg: você perdeu %s em %d leilões deste item",
+  ["%d lots unsold for 14 days"] =
+    "%d leilões sem vender há 14 dias",
+  ["Suggested by goldcap.gg"] =
+    "Sugerido pelo goldcap.gg",
+  ["Raised: buys under this profit lost gold on your market."] =
+    "Aumentado: compras abaixo deste lucro perderam ouro no seu mercado.",
+  ["Lowered: your market sells fast enough for smaller profits."] =
+    "Reduzido: seu mercado vende rápido o bastante para lucros menores.",
+  ["Fitted to the gold you usually carry."] =
+    "Ajustado ao ouro que você costuma carregar.",
+  ["24-hour listings sell better on your market."] =
+    "Leilões de 24 horas vendem melhor no seu mercado.",
+  ["8-hour listings sell better on your market."] =
+    "Leilões de 8 horas vendem melhor no seu mercado.",
+  ["Capped at what your market can sell of one item."] =
+    "Limitado ao que seu mercado consegue vender de um item.",
+  ["%s now, %s suggested"] =
+    "%s agora, %s sugerido",
+  ["Settings are shared by all your characters."] =
+    "As configurações valem para todos os seus personagens.",
+  ["APPLY"] =
+    "APLICAR",
+  ["NOT NOW"] =
+    "AGORA NÃO",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "Para %d jogadores do GoldCap, lotes a %s ou mais voltaram; a %s eles vendem",
+  ["%d GoldCap players are already selling this here"] =
+    "%d jogadores do GoldCap já vendem isto aqui",
+  ["sells out fast"] =
+    "esgota rápido",
+  ["about %s to sell at this price"] =
+    "cerca de %s para vender a este preço",
 }

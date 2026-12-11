@@ -2733,4 +2733,38 @@ GC.Locales.esES = {
     "Esta compra cuesta %s. Tu %s es %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d ocultas por tu %s o tu %s. Cámbialos en Ajustes para verlas.",
+  ["goldcap.gg: you lost %s on %d lots of this item"] =
+    "goldcap.gg: perdiste %s en %d subastas de este objeto",
+  ["%d lots unsold for 14 days"] =
+    "%d subastas sin vender en 14 días",
+  ["Suggested by goldcap.gg"] =
+    "Sugerido por goldcap.gg",
+  ["Raised: buys under this profit lost gold on your market."] =
+    "Subido: las compras por debajo de este beneficio perdieron oro en tu mercado.",
+  ["Lowered: your market sells fast enough for smaller profits."] =
+    "Bajado: tu mercado vende lo bastante rápido para beneficios menores.",
+  ["Fitted to the gold you usually carry."] =
+    "Ajustado al oro que sueles llevar.",
+  ["24-hour listings sell better on your market."] =
+    "Las subastas de 24 horas se venden mejor en tu mercado.",
+  ["8-hour listings sell better on your market."] =
+    "Las subastas de 8 horas se venden mejor en tu mercado.",
+  ["Capped at what your market can sell of one item."] =
+    "Limitado a lo que tu mercado puede vender de un objeto.",
+  ["%s now, %s suggested"] =
+    "%s ahora, %s sugerido",
+  ["Settings are shared by all your characters."] =
+    "Los ajustes son comunes a todos tus personajes.",
+  ["APPLY"] =
+    "APLICAR",
+  ["NOT NOW"] =
+    "AHORA NO",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "A %d jugadores de GoldCap les volvieron los lotes a %s o más; a %s se venden",
+  ["%d GoldCap players are already selling this here"] =
+    "%d jugadores de GoldCap ya venden esto aquí",
+  ["sells out fast"] =
+    "se agota rápido",
+  ["about %s to sell at this price"] =
+    "aprox. %s hasta venderse a este precio",
 }

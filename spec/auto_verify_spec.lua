@@ -688,6 +688,141 @@ describe("Deals background verification", function()
     assert.equal(0, api.GC.Sniper._hiddenItemCount)
   end)
 
+  -- goldcap.gg's stop list (Core/StopList.lua): an item this market keeps losing on leaves the board
+  -- as one the player hid does, through the same toggle, count and panel button.
+  describe("an item on goldcap.gg's stop list", function()
+    local function stopList(api, markets)
+      api.GC.Game = { Passport = function() return {} end, IsForever = function() return true end,
+        CharacterKey = function() return "Aria Vale-6928" end }
+      _G.UnitFactionGroup = function() return "Horde" end
+      helper.loadModule("Core/StopList.lua", api.GC)
+      api.GC.StopList.Adopt({ stopList = { v = 1, at = 1, markets = markets } })
+    end
+    local LOSING = { ["6928|Horde"] = { { i = 1, r = "losing", g = 4500, n = 3, t = 100 } } }
+
+    after_each(function() _G.UnitFactionGroup = nil end)
+
+    it("leaves the board, is counted as hidden, and HIDDEN shows it", function()
+      local api = loadSniper(safe)
+      stopList(api, LOSING)
+      board(api, { deal(1, 100), deal(2, 200) })
+      assert.is_true(api.GC.Sniper._ItemHidden(1))
+      local list = api.renderList()
+      assert.equal(1, #list)
+      assert.equal(2, list[1].itemID)
+      assert.equal(1, api.GC.Sniper._hiddenItemCount)
+      assert.equal(0, upvalue(api.renderList, "refusedCount"))
+      api.GC.db.settings.sniper.showRefused = true
+      assert.equal(2, #api.renderList())
+      assert.equal(1, api.GC.Sniper._hiddenItemCount)
+    end)
+
+    it("counts an item hidden by hand and listed too once", function()
+      local api = loadSniper(safe)
+      stopList(api, LOSING)
+      api.GC.db.settings.sniper.hiddenItems = { [1] = true, [2] = true }
+      board(api, { deal(1, 100), deal(2, 200), deal(3, 300) })
+      assert.equal(1, #api.renderList())
+      assert.equal(2, api.GC.Sniper._hiddenItemCount)
+      -- One click on its panel's button shows it again, from both.
+      assert.is_false(api.GC.Sniper._ToggleHidden(1))
+      assert.is_false(api.GC.Sniper._ItemHidden(1))
+      assert.equal(2, #api.renderList())
+    end)
+
+    it("stays on the board while it is pinned", function()
+      local api = loadSniper(safe)
+      stopList(api, LOSING)
+      api.GC.db.settings.sniper.watchPins = { 1 }
+      board(api, { deal(1, 100), deal(2, 200) })
+      local list = api.renderList()
+      assert.equal(2, #list)
+      assert.equal(1, list[1].itemID)
+      assert.equal(0, api.GC.Sniper._hiddenItemCount)
+    end)
+
+    it("comes back from its panel's button until goldcap.gg lists it anew", function()
+      local api = loadSniper(safe)
+      stopList(api, LOSING)
+      board(api, { deal(1, 100), deal(2, 200) })
+      assert.is_false(api.GC.Sniper._ToggleHidden(1))
+      assert.same({ [1] = 100 }, api.GC.db.settings.sniper.stopListShown)
+      assert.is_nil(api.GC.db.settings.sniper.hiddenItems[1])
+      assert.is_false(api.GC.Sniper._ItemHidden(1))
+      assert.equal(2, #api.renderList())
+      assert.equal(0, api.GC.Sniper._hiddenItemCount)
+      -- HIDE ITEM on it afterwards hides it by hand, as on any other item.
+      assert.is_true(api.GC.Sniper._ToggleHidden(1))
+      assert.is_true(api.GC.db.settings.sniper.hiddenItems[1])
+      assert.is_false(api.GC.Sniper._ToggleHidden(1))
+      -- A newer listing hides it again.
+      api.GC.StopList.Adopt({ stopList = { v = 1, at = 2, markets = {
+        ["6928|Horde"] = { { i = 1, r = "stuck", g = 0, n = 4, t = 200 } } } } })
+      assert.is_true(api.GC.Sniper._ItemHidden(1))
+      assert.equal(1, #api.renderList())
+    end)
+
+    -- A trap hides the row only at the price where GoldCap players' lots came back, and up.
+    describe("as a trap", function()
+      local TRAP = { ["6928|Horde"] = { { i = 1, r = "trap", p = 150, g = 110, n = 4, t = 100 } } }
+
+      it("keeps the row bought under its price, and hides and counts it from that price up", function()
+        local api = loadSniper(safe)
+        stopList(api, TRAP)
+        board(api, { deal(1, 149), deal(2, 200) })
+        assert.equal(2, #api.renderList())
+        assert.equal(0, api.GC.Sniper._hiddenItemCount)
+        board(api, { deal(1, 150), deal(2, 200) })
+        local list = api.renderList()
+        assert.equal(1, #list)
+        assert.equal(2, list[1].itemID)
+        assert.equal(1, api.GC.Sniper._hiddenItemCount)
+        api.GC.db.settings.sniper.showRefused = true
+        assert.equal(2, #api.renderList())
+      end)
+
+      it("stays on the board while it is pinned", function()
+        local api = loadSniper(safe)
+        stopList(api, TRAP)
+        api.GC.db.settings.sniper.watchPins = { 1 }
+        board(api, { deal(1, 400), deal(2, 200) })
+        assert.equal(2, #api.renderList())
+        assert.equal(0, api.GC.Sniper._hiddenItemCount)
+      end)
+
+      it("comes back from its panel's button, and a row under its price hides by hand", function()
+        local api = loadSniper(safe)
+        stopList(api, TRAP)
+        board(api, { deal(1, 400), deal(2, 200) })
+        assert.is_false(api.GC.Sniper._ToggleHidden(1, 400))
+        assert.same({ [1] = 100 }, api.GC.db.settings.sniper.stopListShown)
+        assert.equal(2, #api.renderList())
+        api.GC.db.settings.sniper.stopListShown = nil
+        assert.is_true(api.GC.Sniper._ToggleHidden(1, 100))
+        assert.is_nil(api.GC.db.settings.sniper.stopListShown)
+        assert.is_true(api.GC.db.settings.sniper.hiddenItems[1])
+      end)
+    end)
+
+    it("hides only what the character's own market lists", function()
+      local api = loadSniper(safe)
+      stopList(api, { ["6928|Alliance"] = { { i = 1, r = "losing", g = 4500, n = 3, t = 100 } },
+        ["6928|Horde"] = { { i = 2, r = "stuck", g = 0, n = 2, t = 100 } } })
+      board(api, { deal(1, 100), deal(2, 200) })
+      local list = api.renderList()
+      assert.equal(1, #list)
+      assert.equal(1, list[1].itemID)
+      -- The same file read by a character of the other faction.
+      _G.UnitFactionGroup = function() return "Alliance" end
+      api.GC.StopList.Adopt({ stopList = { v = 1, at = 1, markets = {
+        ["6928|Alliance"] = { { i = 1, r = "losing", g = 4500, n = 3, t = 100 } },
+        ["6928|Horde"] = { { i = 2, r = "stuck", g = 0, n = 2, t = 100 } } } } })
+      list = api.renderList()
+      assert.equal(1, #list)
+      assert.equal(2, list[1].itemID)
+    end)
+  end)
+
   -- The check panel's ladder reads the book the check read; the verdict keeps its cheapest levels
   -- for a panel opened after that book has gone.
   it("keeps the cheapest levels the check read on its verdict", function()

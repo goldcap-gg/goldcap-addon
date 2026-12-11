@@ -244,6 +244,7 @@ local function paintHero(d, ctx, refusedHero)
       head:SetHeight(h)
     end
   end
+  h = h + SI._PaintStopLine(d, head, width, ctx.stopReason)
   return -y + h + T.pad.s
 end
 
@@ -559,6 +560,8 @@ function SI.Refresh(d, force)
   d.watchBtn:SetLabel(pinned and GC.L["STOP WATCHING"]
     or limit and (GC.L["WATCH FOR UNDER %s"]):format(GC.Util.FormatMoney(limit)) or GC.L["WATCH THIS ITEM"])
   local hidden = ctx.isHidden and ctx.isHidden() or false
+  -- Shown again from this panel: the stop list's reason goes with it.
+  if d.stopLine and not hidden then d.stopLine:Hide() end
   d.hideBtn:SetLabel(hidden and GC.L["SHOW THIS ITEM AGAIN"]
     or ctx.state == "buy" and GC.L["HIDE THIS ITEM"] or GC.L["HIDE ITEM"])
   local most = ctx.maxQty and ctx.maxQty() or nil
@@ -586,6 +589,30 @@ function SI.Pending(d)
     d.verdictAmount:Hide()
   end
   SI.Refresh(d)
+end
+
+-- Under the hero's sentence: why goldcap.gg's stop list keeps the item off the board
+-- (Core/StopList.lua's Reason), or nothing. Answers the height it adds.
+function SI._PaintStopLine(d, head, width, reason)
+  local line = d.stopLine
+  if not reason then
+    if line then line:Hide() end
+    return 0
+  end
+  local T = GC.Theme
+  if not line then
+    line = T.Label(head:GetParent() or d, 11)
+    line:SetJustifyH("LEFT")
+    line:SetWordWrap(true)
+    colour(line, GC.Kit.Tokens.color.warn)
+    d.stopLine = line
+  end
+  line:ClearAllPoints()
+  line:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -T.pad.xs)
+  line:SetWidth(width)
+  line:SetText(reason)
+  line:Show()
+  return T.pad.xs + measured(line, 13)
 end
 
 -- For the specs: the footer flags the panel last laid out.

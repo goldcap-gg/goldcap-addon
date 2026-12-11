@@ -2794,4 +2794,38 @@ GC.Locales.ruRU = {
     "Эта покупка стоит %s. Ваш «%s»: %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "Скрыто %d из-за ваших настроек «%s» и «%s». Измените их в настройках, чтобы увидеть.",
+  ["goldcap.gg: you lost %s on %d lots of this item"] =
+    "goldcap.gg: вы потеряли %s на этом предмете, лотов: %d",
+  ["%d lots unsold for 14 days"] =
+    "Лотов без продаж 14 дней: %d",
+  ["Suggested by goldcap.gg"] =
+    "Предложено goldcap.gg",
+  ["Raised: buys under this profit lost gold on your market."] =
+    "Повышено: покупки с меньшей прибылью теряли золото на вашем рынке.",
+  ["Lowered: your market sells fast enough for smaller profits."] =
+    "Понижено: ваш рынок продаёт достаточно быстро и для меньшей прибыли.",
+  ["Fitted to the gold you usually carry."] =
+    "Подобрано под золото, которое у вас обычно с собой.",
+  ["24-hour listings sell better on your market."] =
+    "Лоты на 24 часа лучше продаются на вашем рынке.",
+  ["8-hour listings sell better on your market."] =
+    "Лоты на 8 часов лучше продаются на вашем рынке.",
+  ["Capped at what your market can sell of one item."] =
+    "Не больше, чем ваш рынок может продать одного предмета.",
+  ["%s now, %s suggested"] =
+    "сейчас %s, предложено %s",
+  ["Settings are shared by all your characters."] =
+    "Настройки общие для всех ваших персонажей.",
+  ["APPLY"] =
+    "ПРИМЕНИТЬ",
+  ["NOT NOW"] =
+    "НЕ СЕЙЧАС",
+  ["%d GoldCap players' lots at %s or more came back; at %s they sell"] =
+    "У %d игроков GoldCap лоты по %s и дороже вернулись; по %s продаются",
+  ["%d GoldCap players are already selling this here"] =
+    "Игроков GoldCap, уже продающих это здесь: %d",
+  ["sells out fast"] =
+    "раскупают быстро",
+  ["about %s to sell at this price"] =
+    "около %s до продажи по этой цене",
 }

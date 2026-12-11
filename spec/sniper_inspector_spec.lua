@@ -149,6 +149,31 @@ describe("check panel inspector", function()
       assert.equal("SHOW THIS ITEM AGAIN", d.hideBtn.label)
     end)
 
+    -- goldcap.gg's stop list (Core/StopList.lua): the reason is said under the hero's sentence,
+    -- and the panel's button shows the item again.
+    it("says why goldcap.gg's stop list hides the item, under the reason, and offers it again", function()
+      local d = panel()
+      refusal(d, { isHidden = function() return true end, stopReason = "2 lots unsold for 14 days" })
+      assert.is_true(d.stopLine:IsShown())
+      assert.equal("2 lots unsold for 14 days", d.stopLine:GetText())
+      assert.equal("SHOW THIS ITEM AGAIN", d.hideBtn.label)
+      local withLine = d.inspect.heroH
+      refusal(d)
+      assert.is_false(d.stopLine:IsShown())
+      assert.is_true(d.inspect.heroH < withLine)
+    end)
+
+    it("drops the stop list's reason once the item is shown again from the panel", function()
+      local d = panel()
+      local hidden = true
+      refusal(d, { isHidden = function() return hidden end, stopReason = "2 lots unsold for 14 days" })
+      assert.is_true(d.stopLine:IsShown())
+      hidden = false
+      SI.Refresh(d)
+      assert.equal("HIDE ITEM", d.hideBtn.label)
+      assert.is_false(d.stopLine:IsShown())
+    end)
+
     it("keeps Cancel and the purchase's own button while a purchase is open on the server", function()
       local d = panel()
       d.row = { purchaseStage = "confirm" }

@@ -922,6 +922,10 @@ local function build(sniperFrame)
     return GC.Util.ParseMoney(text)
   end
 
+  -- The bounds of the Forever min-profit fields, in copper: here, so the suggested settings card
+  -- below keeps to them too.
+  local MONEY = { min = 0, max = 999999 }
+
   local function foreverMinProfitRow(cardFrame, i, board, labelText, sentence)
     -- Wide enough for the longest amount it holds, "99g 99s 99c", at the largest font scale.
     local MONEY_W = FIELD_W + 44
@@ -941,7 +945,7 @@ local function build(sniperFrame)
     -- 2026-12-02). The field keeps what it had and says how to type it. "0" stays a valid
     -- threshold: no minimum at all.
     local refreshField = bindNumberField(box, KEY, {
-      min = 0, max = 999999,
+      min = MONEY.min, max = MONEY.max,
       defaultValue = function() return GC.ForeverDeals.MinimumProfit(cfg(), board) end,
       format = GC.Util.PlainMoney,
       parse = typedMoney,
@@ -966,6 +970,7 @@ local function build(sniperFrame)
   local GOLD = { min = 1, max = 100000,
     toUI = function(v) return v / 10000 end,
     toStorage = function(v) return v * 10000 end, unit = "g" }
+  local UNITS = { min = 1, max = GC.SniperDecision and GC.SniperDecision.MAX_QUANTITY_CEILING or 200 }
 
   -- Task S: WHAT COUNTS AS A DEAL (each row as tall as its text needs, flowCard). Forever fills it
   -- differently, one row more than retail: its own min-profit row a board, Max wallet, a grey note
@@ -1017,8 +1022,7 @@ local function build(sniperFrame)
   -- ROI floor above. A ceiling and not a target: what a buy actually takes is still set by how
   -- fast the item sells, the wallet share above and the profit floors. Untouched by Forever
   -- (Core/ForeverDeals.lua's BuyLimits forwards maxQuantity as-is for both lead kinds).
-  fieldRow(whatCounts, isForeverClient() and 7 or 6, GC.L["Max units per buy"], "maxQuantity",
-    { min = 1, max = GC.SniperDecision and GC.SniperDecision.MAX_QUANTITY_CEILING or 200 },
+  fieldRow(whatCounts, isForeverClient() and 7 or 6, GC.L["Max units per buy"], "maxQuantity", UNITS,
     GC.L["The most units one purchase may take. How fast the item sells can still make it fewer."])
   -- The lowest item quality DEALS finds under the market (GC.DealMath.QualityAdmits), both clients:
   -- the quality's name in its own colour, not a number nobody reads as a quality. Not a dropdown:
@@ -1030,6 +1034,131 @@ local function build(sniperFrame)
       nameOf = function(q) return NAMES[q] or tostring(q) end,
       colorOf = function(q) return Theme.QualityColor and Theme.QualityColor(q, true) or nil end,
     }, GC.L["DEALS leaves out items under this quality when they are only cheap. Under what a vendor pays, your price, a group you follow or a pin still show."])
+  end
+
+  -- Suggested by goldcap.gg (WoW: Forever): the settings goldcap.gg suggests for this character's
+  -- market (Core/SuggestedSettings.lua), at the top of the left column, only while there are some.
+  -- Each setting says what it is now and what is suggested, kept to the bounds its own field keeps
+  -- to, and why. APPLY writes them as a card's DEFAULTS does; NOT NOW puts the card away until the
+  -- next /reload. Either way the card goes and WHAT COUNTS moves back up. A suggestion the settings
+  -- already hold shows no card.
+  local suggestion = isForeverClient() and GC.SuggestedSettings and GC.SuggestedSettings.ForCurrent()
+  if suggestion then
+    local RANGE = { foreverCommodityMinimumProfitCopper = MONEY, foreverMinimumProfitCopper = MONEY,
+      maxCapitalShare = WALLET_PCT, maxQuantity = UNITS, postDuration = { min = 1, max = 3 } }
+    local BOARD = { foreverCommodityMinimumProfitCopper = "commodities", foreverMinimumProfitCopper = "items" }
+    local LABEL = {
+      foreverCommodityMinimumProfitCopper = (GC.L["%s: min profit per buy"]):format(GC.L["COMMODITIES"]),
+      foreverMinimumProfitCopper = (GC.L["%s: min profit per item"]):format(GC.L["ITEMS"]),
+      maxCapitalShare = GC.L["Max wallet per buy %"], maxQuantity = GC.L["Max units per buy"],
+      postDuration = GC.L["Duration"],
+    }
+    local WHY = {
+      raise_floor_losses = GC.L["Raised: buys under this profit lost gold on your market."],
+      lower_floor_fast_market = GC.L["Lowered: your market sells fast enough for smaller profits."],
+      wallet_band = GC.L["Fitted to the gold you usually carry."],
+      duration_24h = GC.L["24-hour listings sell better on your market."],
+      duration_8h = GC.L["8-hour listings sell better on your market."],
+      quantity_cap = GC.L["Capped at what your market can sell of one item."],
+    }
+    local hours = durationHours()
+    -- As the field would store it: in the field's own units, within its bounds, whole.
+    local function clamped(key, value)
+      local r = RANGE[key]
+      local ui = r.toUI and r.toUI(value) or value
+      ui = math.floor(math.min(r.max, math.max(r.min, ui)) + 0.5)
+      return r.toStorage and r.toStorage(ui) or ui
+    end
+    local function current(key)
+      local c = cfg() or {}
+      if BOARD[key] then return GC.ForeverDeals.MinimumProfit(c, BOARD[key]) end
+      if key == "postDuration" then return storedDurationIndex() end
+      local d = GC.DEFAULTS and GC.DEFAULTS.settings and GC.DEFAULTS.settings.sniper
+      return c[key] or d and d[key] or RANGE[key].min
+    end
+    local function shown(key, value)
+      if BOARD[key] then return GC.Util.PlainMoney(value) end
+      if key == "maxCapitalShare" then return ("%d%%"):format(math.floor(value * 100 + 0.5)) end
+      if key == "postDuration" then return hours[value] .. "H" end
+      return tostring(value)
+    end
+
+    local values, differs = {}, false
+    for key, want in pairs(suggestion.settings) do
+      values[key] = clamped(key, want)
+      differs = differs or values[key] ~= current(key)
+    end
+    if differs then
+      local box = card(content, GC.L["Suggested by goldcap.gg"], 6)
+      box:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -7)
+      box:SetPoint("RIGHT", content, "CENTER", -7, 0)
+      whatCounts:ClearAllPoints()
+      whatCounts:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -12)
+      whatCounts:SetPoint("RIGHT", content, "CENTER", -7, 0)
+      table.insert(columns.left, 1, box)
+
+      local figures = {}
+      for _, key in ipairs(GC.SuggestedSettings.KEYS) do
+        if values[key] ~= nil then
+          local label = Theme.Label(box, 12)
+          label:SetJustifyH("LEFT")
+          label:SetText(LABEL[key])
+          addRow(box, label)
+          local figure = Theme.Num(box, 11)
+          figure:SetJustifyH("LEFT")
+          addRow(box, figure)
+          figures[key] = figure
+          local why = WHY[suggestion.why[key]]
+          if why then
+            local note = Theme.Num(box, 9)
+            note:SetJustifyH("LEFT")
+            note:SetTextColor(Theme.color.fgDim[1], Theme.color.fgDim[2], Theme.color.fgDim[3])
+            note:SetText(why)
+            addRow(box, note)
+          end
+        end
+      end
+      -- Now against suggested, read again on every show: a field may have changed since.
+      local function paint()
+        for key, figure in pairs(figures) do
+          figure:SetText((GC.L["%s now, %s suggested"]):format(shown(key, current(key)), shown(key, values[key])))
+        end
+      end
+      paint()
+      refreshers[#refreshers + 1] = paint
+
+      local shared = Theme.Num(box, 9)
+      shared:SetJustifyH("LEFT")
+      shared:SetTextColor(Theme.color.fgDim[1], Theme.color.fgDim[2], Theme.color.fgDim[3])
+      shared:SetText(GC.L["Settings are shared by all your characters."])
+      local apply = Theme.Button(box, "active", "badge")
+      apply:SetSize(56, ROW_H)
+      apply:SetLabel(GC.L["APPLY"])
+      local notNow = Theme.Button(box, "ghost", "badge")
+      notNow:SetSize(56, ROW_H)
+      notNow:SetLabel(GC.L["NOT NOW"])
+      addButtonsRow(box, shared, { apply, notNow })
+
+      local function dismiss()
+        box:Hide()
+        for i, c in ipairs(columns.left) do
+          if c == box then table.remove(columns.left, i) break end
+        end
+        whatCounts:ClearAllPoints()
+        whatCounts:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -7)
+        whatCounts:SetPoint("RIGHT", content, "CENTER", -7, 0)
+        fitContent()
+      end
+      apply:SetScript("OnClick", function()
+        local c = cfg()
+        if not c then return end
+        for key, value in pairs(values) do c[key] = value end
+        for _, refresh in ipairs(refreshers) do refresh() end
+        settingsChanged()
+        dismiss()
+      end)
+      notNow:SetScript("OnClick", dismiss)
+    end
   end
 
   -- Task S: the whole RISK CHECKS card is retail-only (see its own `local brakes` comment above) --

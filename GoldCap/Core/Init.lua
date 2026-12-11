@@ -696,6 +696,12 @@ frame:SetScript("OnEvent", function(_, event, ...)
     -- What this character bought on another computer, as goldcap.gg's FIFO holds it open: read
     -- once, into memory, for SELL and MY LOTS to cost with (Core/SiteLots.lua). Both games.
     if GC.SiteLots then GC.SiteLots.Adopt(_G.GoldCap_AppData) end
+    -- WoW: Forever: the items goldcap.gg says this market keeps losing on, which DEALS hides
+    -- (Core/StopList.lua), and the settings it suggests for it (Core/SuggestedSettings.lua).
+    if GC.StopList then GC.StopList.Adopt(_G.GoldCap_AppData) end
+    if GC.SuggestedSettings then GC.SuggestedSettings.Adopt(_G.GoldCap_AppData) end
+    -- What goldcap.gg learned of the market from every GoldCap player's deals (Core/MarketNotes.lua).
+    if GC.MarketNotes then GC.MarketNotes.Adopt(_G.GoldCap_AppData) end
     if GC.AppLedger then
       -- Sold tab: adopt the companion-written ledger summary the same way
       -- AdoptAppData above adopts prices -- once, at load, memory only.
