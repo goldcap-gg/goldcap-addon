@@ -61,10 +61,8 @@ describe("Sell posting wiring", function()
     assert.is_truthy(control:find("ROW.runLot(", 1, true), "onCancelQueueClick must go through ROW.runLot")
     assert.is_nil(control:find("onRepostClick(", 1, true),
       "onCancelQueueClick reaches onRepostClick only through ROW.armLot or ROW.runLot")
-    -- The only client call the control makes is the deposit a lot forfeits, read at the arm.
-    for name in control:gmatch("C_AuctionHouse%.([%a_]+)") do
-      assert.equal("GetCancelCost", name, "onCancelQueueClick must not call C_AuctionHouse." .. name)
-    end
+    -- The control calls the client for nothing: what the lots forfeit is GC.Sell.CancelCost's to say.
+    assert.is_nil(control:find("C_AuctionHouse", 1, true), "onCancelQueueClick must not call C_AuctionHouse")
     for _, header in ipairs({ "function ROW.armLot(entry)", "function ROW.runLot(entry)" }) do
       assert.is_truthy(helper.functionBody(text, header):find("onRepostClick(", 1, true),
         header .. " must call onRepostClick")
@@ -75,6 +73,13 @@ describe("Sell posting wiring", function()
     local call = assert(run:find("onRepostClick(", 1, true))
     local render = assert(run:find("RenderRows(", 1, true), "ROW.runLot opens the next lot")
     assert.is_true(call < render, "ROW.runLot must render only after onRepostClick")
+    -- So does the row's own button, whose one press is the cancel.
+    local now = helper.functionBody(text, "function ROW.cancelNow(row)")
+    call = assert(now:find("UI.Dock.OnRepostClick(", 1, true))
+    for _, after in ipairs({ "Post.CancelSent(", "Post.WalkAway()", "FlushDeferredRender()", "PaintCancelButton()" }) do
+      assert.is_true(call < assert(now:find(after, 1, true)), after .. " must run only after onRepostClick")
+    end
+    assert.is_nil(now:find("RenderRows(", 1, true), "ROW.cancelNow draws nothing itself")
     -- The run's press goes from the arm's checks straight to the confirm's, before the arm paints
     -- the row's button or says anything.
     local prepare = helper.functionBody(text, "function Post.PrepareCancel(row, auctionID, now)")
@@ -166,6 +171,20 @@ describe("Sell posting wiring", function()
     assert.is_truthy(init:find('frame:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT")', 1, true))
     local sent = assert(init:match('event == "AUCTION_HOUSE_THROTTLED_MESSAGE_SENT" then(.-)\n  elseif'))
     assert.is_truthy(sent:find("GC.Sell.OnThrottleSent()", 1, true))
+  end)
+
+  -- A cancel the client holds back is asked about before the post: the queue holds one message.
+  it("tells a held-back cancel of the throttle's messages and of an error first", function()
+    local f = assert(io.open("GoldCap/Core/Init.lua", "r"))
+    local init = f:read("*a")
+    f:close()
+    for _, pair in ipairs({ { "cancels.CancelDropped()", "GC.Sell.OnThrottleDropped()" },
+        { "cancels.CancelQueued()", "GC.Sell.OnThrottleQueued()" },
+        { "cancels.CancelLeftQueue()", "GC.Sell.OnThrottleSent()" },
+        { "GC.SellPost.CancelRefused(errorCode)", "GC.Sell.OnAuctionHouseError(errorCode)" } }) do
+      local first = assert(init:find(pair[1], 1, true), pair[1])
+      assert.is_true(first < assert(init:find(pair[2], 1, true)), pair[1] .. " must be asked first")
+    end
   end)
 
   -- The addon-wide rule, restated at the module boundary this spec owns: no protected AH call

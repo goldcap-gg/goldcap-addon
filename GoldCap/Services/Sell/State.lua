@@ -77,7 +77,9 @@ GC.SellState = {
   -- The cancel twin, same statelessness contract: rebuilt from the positions on every compose,
   -- never kept as its own list with an index. A confirmed cancel makes the lot vanish from
   -- GetOwnedAuctions, so the entry drops out of the very next build on its own.
-  cancelEntries = {}, cancelSkipped = {},
+  -- `cancelJudged`: the same list with the lots whose cancel is on its way from a row's own button
+  -- still in it, nil with none: where their rows stand until the answer.
+  cancelEntries = {}, cancelSkipped = {}, cancelJudged = nil,
   -- What the last compose built the positions from, for a price answer to price them again
   -- without composing (Services/Sell/Compose.lua's Reprice): GC.SellPositions.Build's input and its
   -- second answer, the items whose market figures it read, the positions it made and a key of what
@@ -155,7 +157,8 @@ GC.SellState = {
   -- the queue's own next step, so the row the player is standing on is answered first.
   -- `passEndedAt` is when the last whole pass ended, which times the next (Walk.lua's
   -- scheduleNextWalk) and survives the auction house closing; `fullPass` marks the walk running as
-  -- one; `visit` is a Refresh for the auction house opening or the tab being shown (Walk.Begin).
+  -- one; `visit` is a Refresh for the auction house opening or the tab being shown (Walk.Begin);
+  -- `lots` says the last pass took in all of MY LOTS, not the posting deck's 40 (Walk.Follow).
   -- `sent` counts every message this tab has put on the auction house (a price check, the
   -- listings query, the bulk batch): GC.Sell.OnThrottleReady answers whether its turn sent one.
   refresh = { generation = 0, phase = "idle", queue = {}, index = 0, pending = nil, awaiting = nil,
@@ -164,6 +167,10 @@ GC.SellState = {
   -- The armed post, cancel and removal: the row each stands on and what its first click pinned.
   postingRow = nil, postingPin = nil,
   repostingRow = nil, repostPin = nil,
+  -- The cancel last sent and not yet answered, `{ auctionID, at, inQueue }` (Post.CancelSent in
+  -- Services/Sell/Cancel.lua), when the last one was sent, when the pointer was last on a row's
+  -- Cancel lot, and the CANCEL button's run (Core/CancelRun.lua).
+  cancelOut = nil, cancelAt = nil, cancelHoverAt = nil, cancelRun = nil,
   removingRow = nil, removePin = nil,
   -- renderRows holds a render back while a post, a cancel or a removal is armed; the disarm that
   -- lets the last of them go renders it.

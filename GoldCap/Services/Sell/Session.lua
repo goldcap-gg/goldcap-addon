@@ -12,18 +12,21 @@ local Compose, Owned, Walk, Post = GC.SellCompose, GC.SellOwned, GC.SellWalk, GC
 -- OnThrottleReady), both hand it here. True when a message went out (refresh.sent): a turn that sent
 -- nothing, for any of the walk's reasons (a key not cached yet, a fence, a post on the wire, the
 -- player busy, the claim refused), is the arbiter's to give to the scan in the same call, so no slot
--- is left idle.
+-- is left idle. Except while the player presses through the cancel run: the turn is kept for the
+-- next press, or a page of the scan would go out ahead of every cancel.
 function GC.Sell.OnThrottleReady()
+  Post.CancelReady()
   local before = S.refresh.sent or 0
   Walk.Turn()
-  return (S.refresh.sent or 0) ~= before
+  return (S.refresh.sent or 0) ~= before or Post.CancelRunning()
 end
 
 -- The once-a-second nudge from UI/SniperFrame.lua's auction-house ticker, like GC.Buy.Tick.
 function GC.Sell.Tick()
   -- The listings again after a cancel, once, when the throttle lets it through: the client's
-  -- own list is a cache that nothing else refreshes (see GC.Sell.cancelledLots).
-  if S.refresh.ownedWanted and Owned.Request() then S.refresh.ownedWanted = nil end
+  -- own list is a cache that nothing else refreshes (see GC.Sell.cancelledLots). Once for a whole
+  -- run of cancels, after it: each read takes a slot and composes the tab.
+  if S.refresh.ownedWanted and not Post.CancelRunning() and Owned.Request() then S.refresh.ownedWanted = nil end
   GC.Sell.TrySendBulk()
   -- A batch that never answered: once the wait is over, hand the tab's turn back. Nothing else
   -- would -- the ready event that the walk stood still through has been and gone.
@@ -164,7 +167,7 @@ function GC.Sell.Reset()
   for key in pairs(S.pacePosted) do S.pacePosted[key] = nil end
   -- The CANCEL button's run (UI/Sell/Dock.lua) ends with the visit: its confirm was for the lots
   -- on screen then, and a press after reopening arms again.
-  S.cancelRun = nil
+  S.cancelRun, S.cancelOut = nil, nil
   -- The quotes STAY, books and all, and so does the persisted mirror. Reset's only caller is the
   -- auction house closing (UI/SniperFrame.lua), which is not the player asking to forget anything.
   -- Wiping the store defeated the whole point of keeping one: every visit re-priced every position

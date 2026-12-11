@@ -138,6 +138,13 @@ GC.Sell.cancelledLots = {}
 -- How long a cancel nothing confirmed is believed over a list that still holds the lot.
 GC.Sell.CANCEL_SENT_WAIT = 15
 
+-- Whether a cancel from a row's own button is on its way: `onRow` lots stay listed, their button
+-- turning, until the answer (UI/Sell/Sold.lua).
+function GC.Sell.CancelPending(auctionID)
+  local lot = auctionID ~= nil and GC.Sell.cancelledLots[auctionID] or nil
+  return lot ~= nil and lot.onRow == true and not lot.confirmed
+end
+
 -- Lots an AUCTION_CANCELED named that this tab did not cancel, by auction ID: the time it came.
 -- WoW: Forever sends that event for a lot that stays listed (owner's save, 2026-11-22: Shellfish
 -- 214319252 posted at 11:57, "cancelled" at 12:00 with nobody cancelling it, and still listed with
@@ -164,6 +171,7 @@ end
 -- Returns the auction ID of a cancel this tab sent that the event settles (the event's own, or the
 -- one cancel waiting), or nil: no lot, or a lot this tab did not cancel (held in claimedCancels).
 function GC.Sell.OnAuctionCanceled(auctionID)
+  GC.SellJournal.Note("auction-cancelled", tostring(auctionID))
   local lots = GC.Sell.cancelledLots
   if not exact(auctionID) or auctionID <= 0 then
     -- An event that names no lot answers the one cancel still waiting, when there is exactly
@@ -184,6 +192,7 @@ function GC.Sell.OnAuctionCanceled(auctionID)
     return nil
   end
   lots[auctionID] = { at = time(), confirmed = true }
+  if S.cancelOut and S.cancelOut.auctionID == auctionID then Post.CancelAnswered("cancelled") end
   View.status(GC.L["Lot cancelled; wait for it to return to bags"])
   return auctionID
 end
@@ -293,10 +302,13 @@ function GC.Sell.OnOwnedAuctions(answered)
       if lot and not lot.confirmed and time() - lot.at > GC.Sell.CANCEL_SENT_WAIT then
         GC.Sell.cancelledLots[auction.auctionID], lot, returned = nil, nil, true
       end
-      if not lot then live[#live + 1] = auction end
+      if not lot or lot.onRow and not lot.confirmed then live[#live + 1] = auction end
     end
     auctions = live
-    if returned then View.status(GC.L["The cancel did not go through: the lot is still listed"]) end
+    if returned then
+      Compose.CancelQueue() -- a lot that stayed on screen changes no row below, so nothing composes
+      View.status(GC.L["The cancel did not go through: the lot is still listed"])
+    end
   end
   -- The client answers one QueryOwnedAuctions twice, 0.1 s apart and with the same list (probe,
   -- 2026-12-11: one query and two answers, every time, on both games), and each answer composed

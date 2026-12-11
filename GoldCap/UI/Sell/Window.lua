@@ -179,7 +179,14 @@ function List.Bind(row, entry, i, y)
     UI.Inspector.PaintPanelRow(row, entry, List.bagSnapshot)
   end
   row.fitHeight = nil
+  -- A pooled row takes nothing of the cancel it last stood for, and shows its own.
+  if row.cancelState then
+    row.cancelState = nil
+    if row.action.SetBusy then row.action:SetBusy(false) end
+    row.action:Enable()
+  end
   UI.Row.Style(row, entry)
+  if row.action then ROW.paintCancel(row) end
   -- Taller when its words wrap: Row.Style measured them (a card's name and stock line, the
   -- waiting heading's aside).
   local height = math.max(base, row.fitHeight or 0)

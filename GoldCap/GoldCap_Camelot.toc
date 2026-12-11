@@ -66,6 +66,7 @@ Core/SellPositions.lua
 Core/SoldLots.lua
 Core/PostQueue.lua
 Core/CancelQueue.lua
+Core/CancelRun.lua
 Core/Book.lua
 Core/SniperDecision.lua
 Core/CheckVerdict.lua

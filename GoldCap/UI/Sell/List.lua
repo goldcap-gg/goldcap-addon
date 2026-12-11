@@ -239,7 +239,7 @@ ROW.SECTION_HINTS = {
 -- The deck in section order, and which section each position fell into.
 function ROW.bySection(filtered)
   local ordered, sectionOf = {}, {}
-  for _, section in ipairs(GC.SellViewModel.LotSections(filtered, S.cancelEntries, S.lotSections)) do
+  for _, section in ipairs(GC.SellViewModel.LotSections(filtered, S.cancelJudged or S.cancelEntries, S.lotSections)) do
     for _, position in ipairs(section.positions) do
       ordered[#ordered + 1] = position
       sectionOf[position] = section
@@ -625,9 +625,10 @@ local function renderRows()
     -- The cancel queue's own order, head first -- one row per position however many of its
     -- lots are queued; the queued lots themselves render through the position's expansion,
     -- which is where the Repost/Cancel action a click needs actually lives.
+    ROW.followRun()
     filtered = {}
     local seen = {}
-    for _, entry in ipairs(S.cancelEntries) do
+    for _, entry in ipairs(S.cancelJudged or S.cancelEntries) do
       if not seen[entry.positionKey] then
         seen[entry.positionKey] = true
         local position = currentPosition(entry.positionKey)

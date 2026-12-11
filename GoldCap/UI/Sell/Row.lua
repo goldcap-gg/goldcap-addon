@@ -403,9 +403,10 @@ local function createRow(parent)
   -- currently carries, so it always describes the action actually on offer.
   if row.action.HookScript then
     row.action:HookScript("OnEnter", function(self)
-      ROW.actionTooltip(self)
+      ROW.actionTooltip(self, row)
       -- On its way to a press of Post: the row's price is asked for now (GC.SellWalk.Hover).
       if self.helpKey == "Post" and row.kind == "position" then GC.SellWalk.Hover(row.position) end
+      if self.helpKey == "Cancel lot" then Post.CancelHover() end -- the slot is kept for the press
     end)
     row.action:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   end
@@ -762,13 +763,11 @@ function Row.PaintPosition(row, entry, ctx)
   -- (UI.Dock.OnPostClick) at the same price and number (owner, 2026-10-10: keep the row's, "it is
   -- handy"). Set cost is bookkeeping and stays available whenever there is no stock to act on;
   -- the expansion carries it in either case.
-  if onListed and ROW.queuedLot(p) then
-    -- MY LOTS' own control, on the rows worth cancelling and no others. It cancels nothing
-    -- itself: ROW.armLot opens the position and hands the click to the lot's own button.
-    showRowAction(row, "Cancel lot", function()
-      ROW.mirror = row.action
-      ROW.armLot(ROW.queuedLot(row.position))
-    end)
+  if onListed and (ROW.cancelLot(p) or ROW.cancelBusy(p)) and (queuedLot or not UI.chips.nocost or not UI.CostDialog.CanSetCost(p)) then
+    -- MY LOTS' own control, on every row with a lot up, HOLDING's too (owner, 2026-12-11): the press
+    -- is the decision, and cancels at once (ROW.cancelNow, UI/Sell/Sold.lua). Under NO COST a row
+    -- not worth cancelling keeps Set cost, which is what that chip is for.
+    showRowAction(row, "Cancel lot", function() ROW.cancelNow(row) end)
   elseif bagQty > 0 and not onListed then
     showRowAction(row, "Post", function() UI.Dock.OnPostClick(row) end)
     -- Its price is being checked: the press would only wait for it (Post.PreparePost).
@@ -861,7 +860,8 @@ function Row.Style(row, entry)
     local lettered = entry.kind == "position" or cancels
     if row.action.SetUppercase then row.action:SetUppercase(lettered) end
     if lettered and row.action.text and row.action.text.SetTextColor then
-      local lettering = cancels and Theme.color.red or Theme.color.goldHi or Theme.color.gold
+      local lettering = cancels and ROW.cancelInk(entry.kind == "position" and entry.position or nil)
+        or Theme.color.goldHi or Theme.color.gold
       row.action.text:SetTextColor(lettering[1], lettering[2], lettering[3], 1)
     end
     if row.action.SetRing then row.action:SetRing(nil) end

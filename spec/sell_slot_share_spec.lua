@@ -209,6 +209,28 @@ describe("Sell tab beside a browse pass, one throttled slot", function()
     assert.equal("page", turn())
   end)
 
+  -- The player presses through the cancel run (Services/Sell/Cancel.lua): the tab keeps its turn for
+  -- the next press and sends nothing. No readiness event follows a slot nobody took, so once the
+  -- presses stop the pass must go on by itself, from the tab's own tick.
+  it("goes on with the pass once the player stops pressing through a cancel run", function()
+    local frame, GC = load("GoldCap/GoldCap_Camelot.toc")
+    passOnSell(frame, GC)
+    local S = GC.SellState
+    S.cancelRun = { stage = "running", ids = {}, passes = {}, armedAt = now, lastPressAt = now }
+    S.refresh.ownedWanted = true -- what every cancel sent leaves behind (Post.CancelSent)
+    assert.is_nil(turn()) -- kept for the next press
+    ready = true
+    local before = #sent
+    GC.Sell.Tick()
+    assert.equal(before, #sent)
+    now = now + 3
+    GC.Sell.Tick()
+    assert.equal("owned", sent[#sent])
+    fire("OWNED_AUCTIONS_UPDATED")
+    assert.equal("page", turn())
+    assert.equal("page", turn())
+  end)
+
   -- The pass still ends by its own last page, not by the stall watchdog or the scan's wait.
   it("leaves the pass to finish, and the walk every slot after it", function()
     local frame, GC = load()

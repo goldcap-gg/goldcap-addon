@@ -477,7 +477,7 @@ describe("Clean click ordering, driven end to end", function()
       assert.is_truthy(logged("ItemLocation.CreateFromBagAndSlot"))
     end)
 
-    it("Cancel lot's confirming click, from the row's own button", function()
+    it("Cancel lot's one press, from the row's own button", function()
       GC.QuoteCache.Set(quotes(), 23427, 19800, 1000)
       compose(); render()
       local action
@@ -485,11 +485,7 @@ describe("Clean click ordering, driven end to end", function()
         if row.shown and row.kind == "position" then action = row.action end
       end
       log = {}
-      action.scripts.OnClick(action) -- arm: no protected call
-      assertNoProtectedCall()
-      armedLotRow().repostReady = true
-      log = {}
-      action.scripts.OnClick(action) -- confirm
+      action.scripts.OnClick(action)
       assertCleanCall("CancelAuction")
       -- And every Disable this click ran came after the call, never before it.
       assert.is_truthy(logged("Disable"))

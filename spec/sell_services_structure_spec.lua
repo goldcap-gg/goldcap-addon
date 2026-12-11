@@ -83,7 +83,7 @@ describe("Services/Sell", function()
   it("keeps a lot's cancel in Services/Sell/Cancel.lua, apart from the post", function()
     local post, cancel = read("GoldCap/Services/Sell/Post.lua"), read("GoldCap/Services/Sell/Cancel.lua")
     for _, header in ipairs({ "function Post.PrepareCancel(row, auctionID, now)", "function Post.Cancelling(row, pin, scope)",
-        "function Post.CancelSent()", "function Post.DisarmRepost()" }) do
+        "function Post.CancelSent(onRow)", "function Post.DisarmRepost()" }) do
       assert.is_nil(post:find(header, 1, true), "Services/Sell/Post.lua still holds " .. header)
       assert.is_truthy(cancel:find(header, 1, true), "Services/Sell/Cancel.lua does not hold " .. header)
     end

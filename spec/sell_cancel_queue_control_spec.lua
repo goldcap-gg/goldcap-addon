@@ -293,6 +293,13 @@ describe("Sell tab, the cancel queue control", function()
       GC.Sniper = { IsAHOpen = function() return true end, IsBusy = function() return false end }
       GC.SellQuotes.driver = { isReady = function() return true end }
       cancelHead()
+      -- Not over the cancel itself: the client may still hold it back, and a query throws it out.
+      GC.Sell.Tick()
+      assert.equal(0, asked)
+      GC.Sell.OnAuctionCanceled(77)
+      GC.Sell.Tick()
+      assert.equal(0, asked) -- nor while the player may be on the next one: each read composes the tab
+      now = 1004
       GC.Sell.Tick(); GC.Sell.Tick()
       assert.equal(1, asked)
     end)
@@ -314,25 +321,153 @@ describe("Sell tab, the cancel queue control", function()
     end)
   end)
 
-  -- The button that was pressed is the one that has to answer. The row's Cancel lot armed the
-  -- lot's own button over in the panel and stayed exactly as it was -- "I press it and nothing
-  -- happens", with the confirm waiting on a small button a column away.
+  -- The row's Cancel lot used to open the panel and wait for a second press there. The press is the
+  -- decision (owner, 2026-12-11): one press, one cancel, and nothing opens.
   describe("the row's own button", function()
-    it("asks for the confirming click itself, and goes back when the arm is let go", function()
+    local TWO = {
+      { auctionID = 77, itemKey = { itemID = 23427 }, quantity = 100, unitPrice = 27300, isCommodity = true },
+      { auctionID = 78, itemKey = { itemID = 23427 }, quantity = 100, unitPrice = 27300, isCommodity = true },
+    }
+    local cancelled
+
+    before_each(function()
+      cancelled = {}
+      _G.GetTime = function() return now end
+      _G.time = function() return math.floor(now) end
+      _G.C_AuctionHouse.GetOwnedAuctions = function() return TWO end
+      _G.C_AuctionHouse.CancelAuction = function(auctionID) cancelled[#cancelled + 1] = auctionID end
+      GC.Sell.OnOwnedAuctions()
       GC.QuoteCache.Set(quotes(), 23427, 19800, 1000)
       compose(); render()
-      local action
+    end)
+    after_each(function() _G.GetTime, _G.GameTooltip = nil, nil end)
+
+    local function positionRow()
       for _, row in ipairs(GC.SellUI.rows) do
-        if row.shown and row.kind == "position" then action = row.action end
+        if row.shown and row.kind == "position" then return row end
       end
+    end
+    local function press()
+      local action = positionRow().action
       action.scripts.OnClick(action)
-      assert.equal("Cancel lot?", action.label)
-      assert.is_false(action.enabled) -- until the arm's delay has passed, like the lot's own
-      armedLotRow().repostReady = true
-      GC.SellUI.Dock.PaintCancelButton()
-      assert.is_true(action.enabled)
-      action.scripts.OnClick(action)
-      assert.equal(1, cancelCalls)
+    end
+
+    local function rowOf(itemID)
+      for _, row in ipairs(GC.SellUI.rows) do
+        if row.shown and row.kind == "position" and row.position.itemID == itemID then return row end
+      end
+    end
+
+    -- Gone at the press, the row left nothing to say that the cancel was still on its way, and the
+    -- next press was refused over it (owner, 2026-12-11).
+    it("cancels at once with no panel, and keeps the row turning until the answer", function()
+      press()
+      assert.same({ 77 }, cancelled)
+      assert.is_nil(next(GC.SellUI.expanded))
+      assert.equal("listed", GC.SellState.filterMode)
+      local row = positionRow()
+      assert.equal("busy", row.cancelState)
+      assert.equal("…", row.action.label)
+      assert.is_false(row.action.enabled)
+      assert.equal(1, #GC.SellState.cancelEntries) -- the dock counts the one left
+      now = 1001
+      press()
+      assert.same({ 77 }, cancelled)
+      GC.Sell.OnAuctionCanceled(77); GC.Sell.OnOwnedAuctions()
+      row = positionRow()
+      assert.is_nil(row.cancelState)
+      assert.equal("Cancel lot", row.action.label)
+      assert.is_true(row.action.enabled)
+      press()
+      assert.same({ 77, 78 }, cancelled)
+      assert.equal("busy", positionRow().cancelState)
+      GC.Sell.OnAuctionCanceled(78); GC.Sell.OnOwnedAuctions()
+      assert.is_nil(positionRow())
+    end)
+
+    it("takes the next row while the first is unanswered, and dims the rest while the client holds one back", function()
+      _G.C_AuctionHouse.GetOwnedAuctions = function()
+        local out = { TWO[1] }
+        for i, itemID in ipairs({ 2589, 2592 }) do
+          out[#out + 1] = { auctionID = 90 + i, itemKey = { itemID = itemID }, quantity = 5, unitPrice = 500, isCommodity = true }
+        end
+        return out
+      end
+      GC.Sell.OnOwnedAuctions()
+      local function pressOn(itemID) local a = rowOf(itemID).action; a.scripts.OnClick(a) end
+      pressOn(23427)
+      now = 1000.2
+      pressOn(2589)
+      assert.same({ 77 }, cancelled) -- the second half of a double click
+      now = 1000.5
+      local plain = _G.C_AuctionHouse.CancelAuction
+      _G.C_AuctionHouse.CancelAuction = function(auctionID) plain(auctionID); GC.SellPost.CancelQueued() end
+      pressOn(2589)
+      assert.same({ 77, 91 }, cancelled)
+      assert.equal("busy", rowOf(23427).cancelState)
+      assert.equal("busy", rowOf(2589).cancelState)
+      assert.equal("held", rowOf(2592).cancelState)
+      assert.is_false(rowOf(2592).action.enabled)
+      GC.SellPost.CancelLeftQueue()
+      assert.is_nil(rowOf(2592).cancelState)
+      assert.is_true(rowOf(2592).action.enabled)
+      now = 1001
+      pressOn(2592)
+      assert.same({ 77, 91, 92 }, cancelled)
+      -- Thrown out by somebody else's message: the row is itself again.
+      assert.is_true(GC.SellPost.CancelDropped())
+      assert.is_nil(rowOf(2592).cancelState)
+      assert.equal("Cancel lot", rowOf(2592).action.label)
+    end)
+
+    it("cancels on a price that ran out, and on none at all", function()
+      now = 1000 + GC.Sell.SELL_QUOTE_ACTION_AGE + 60
+      press()
+      assert.same({ 77 }, cancelled)
+      GC.Sell.OnAuctionCanceled(77); GC.Sell.OnOwnedAuctions()
+      quotes()[23427] = nil
+      now = now + 1
+      press()
+      assert.same({ 77, 78 }, cancelled)
+    end)
+
+    it("lets go of a lot armed in the panel, and draws nothing ahead of its cancel", function()
+      positionRow().scripts.OnClick(positionRow())
+      local lotRow
+      for _, row in ipairs(GC.SellUI.rows) do
+        if row.shown and row.kind == "lot" and row.lot.auctionID == 78 then lotRow = row end
+      end
+      lotRow.action.scripts.OnClick(lotRow.action)
+      assert.equal("armed", lotRow.repostStage)
+      assert.same({}, cancelled)
+      local drawn
+      local plain = GC.SellView.render
+      GC.SellView.render = function(...) drawn = drawn or #cancelled; return plain(...) end
+      press()
+      GC.SellView.render = plain
+      assert.same({ 77 }, cancelled)
+      assert.equal(1, drawn)
+      assert.is_nil(GC.SellState.repostingRow)
+      assert.is_false(GC.SellState.deferredRender)
+    end)
+
+    it("says on hover what the press loses, and nothing of a second click", function()
+      GC.ForeverScan = { Enabled = function() return true end }
+      _G.C_AuctionHouse.CalculateCommodityDeposit = function() return 271 end
+      local lines = {}
+      _G.GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
+        AddLine = function(_, text) lines[#lines + 1] = (text:gsub("\n", " ")) end }
+      GC.Theme.TooltipAnchor = function() return "ANCHOR_LEFT" end
+      local row = positionRow()
+      GC.SellUI.ROW.actionTooltip(row.action, row)
+      local text = table.concat(lines, " ")
+      assert.matches("The deposit is forfeit", text, 1, true)
+      assert.matches("deposit " .. GC.Util.Money(271), text, 1, true)
+      assert.is_nil(text:find("second click", 1, true))
+      -- The lot's own button in the panel keeps its two presses, and says so.
+      lines = {}
+      GC.SellUI.ROW.actionTooltip({ helpKey = "Cancel lot" }, { kind = "lot" })
+      assert.matches("Asks for a second click to confirm.", table.concat(lines, " "), 1, true)
     end)
   end)
 
@@ -452,29 +587,43 @@ describe("Sell tab, the cancel queue control", function()
       assert.matches("400 listed · none sold yet", shownRows()[2].itemStock.text, 1, true)
     end)
 
-    it("puts Cancel lot on the row that is worth cancelling, and nothing on one that is not", function()
+    -- HOLDING too (owner, 2026-12-11): the button was only on the rows worth cancelling, and any other
+    -- lot took opening its panel.
+    it("puts Cancel lot on every row with a lot up, and one press takes it, priced or not", function()
       compose(); render()
-      assert.is_false(shownRows()[2].action.shown)
-      GC.QuoteCache.Set(quotes(), 23427, 19800, 1000)
-      compose(); render()
+      assert.equal(0, #GC.SellState.cancelEntries)
       local action = shownRows()[2].action
       assert.is_true(action.shown)
       assert.equal("Cancel lot", action.label)
       assert.equal("Cancel lot", action.helpKey)
+      action.scripts.OnClick(action)
+      assert.equal(1, cancelCalls)
+      assert.is_nil(next(GC.SellUI.expanded))
     end)
 
-    it("arms the lot through onRepostClick from the row's button -- destroying nothing", function()
-      GC.QuoteCache.Set(quotes(), 23427, 19800, 1000)
+    it("takes the dearest lot of a HOLDING row, and leaves Set cost to the NO COST chip", function()
+      local ROW = GC.SellUI.ROW
+      local position = { positionKey = "commodity:1", ownedLots = { { auctionID = 5, unitPrice = 100 },
+        { auctionID = 6, unitPrice = 300 }, { auctionID = 7, unitPrice = 300 } } }
+      assert.equal(6, ROW.cancelLot(position).auctionID)
+      position.unresolved = true
+      assert.is_nil(ROW.cancelLot(position)) -- the cancel would refuse it
+      GC.SellUI.CostDialog.CanSetCost = function() return true end
       compose(); render()
-      local action = shownRows()[2].action
-      action.scripts.OnClick(action)
-      local lotRow = armedLotRow()
-      assert.is_table(lotRow)
-      assert.equal("armed", lotRow.repostStage)
-      assert.equal("Cancel lot?", lotRow.action.label)
-      assert.equal(0, cancelCalls)
-      -- The deck stays the deck: the row's own button does not turn the list into the queue.
-      assert.equal("section", shownRows()[1].kind)
+      assert.equal("Cancel lot", shownRows()[2].action.label)
+      GC.SellUI.chips.nocost = true
+      GC.SellViewModel.Deck = function(positions) return positions end
+      render()
+      assert.equal("Set cost", shownRows()[2].action.label)
+      GC.SellUI.chips.nocost = false
+    end)
+
+    it("keeps the slot for a press while the pointer is on the button, and the scan's turn out of it", function()
+      GC.SellPost.CancelHover()
+      assert.is_true(GC.SellPost.KeepsSlot())
+      assert.is_false(GC.SellPost.CancelRunning())
+      now = now + 4
+      assert.is_false(GC.SellPost.KeepsSlot())
     end)
 
     it("opens the panel on the lots themselves: YOUR LOTS first, each with its own Cancel lot", function()
@@ -498,10 +647,11 @@ describe("Sell tab, the cancel queue control", function()
       assert.equal("Cancel lot", lot.action.label)
     end)
   end)
-  -- The cancel run (plan 2026-10-22, task 13), retail only: the first press arms the whole queue
-  -- and says how many lots and what deposits they forfeit, the confirm a second later cancels the
-  -- head, and every press after it cancels the next lot, each through onRepostClick, one
-  -- CancelAuction per press. Without Core/CancelRun.lua (Forever) every case above is the control.
+  -- The cancel run (plan 2026-10-22, task 13; WoW: Forever since 2026-12-11): the first press arms
+  -- the whole queue and says how many lots and what deposits they forfeit, the confirm a second
+  -- later cancels the head, and every press after it cancels the next lot, each through
+  -- onRepostClick, one CancelAuction per press, each once the one before it is answered. The cases
+  -- above load no Core/CancelRun.lua, so the control there arms a lot at a time.
   describe("the cancel run", function()
     local LOTS = {
       { auctionID = 77, itemKey = { itemID = 23427 }, quantity = 100, unitPrice = 27300, isCommodity = true },
@@ -532,12 +682,19 @@ describe("Sell tab, the cancel queue control", function()
       _G.GetTime, _G.C_Timer = nil, nil
     end)
 
-    local function press(at)
+    local function click(at)
       now = at
-      local head = GC.SellState.cancelEntries[1]
       local button = container.cancelButton
       button.scripts.OnClick(button)
-      return head and head.auctionID
+    end
+
+    -- A press, and the server's answer to the cancel it sent, if it sent one.
+    local function press(at)
+      local before = #cancelled
+      click(at)
+      if #cancelled == before then return nil end
+      GC.Sell.OnAuctionCanceled(cancelled[#cancelled])
+      return cancelled[#cancelled]
     end
 
     it("confirms the whole queue once, then cancels one lot per press", function()
@@ -645,7 +802,7 @@ describe("Sell tab, the cancel queue control", function()
       assert.equal(1, cancelCalls)
     end)
 
-    -- Retail sizes the button to its widest word in the player's language. A queue of a hundred
+    -- The button is sized to its widest word in the player's language. A queue of a hundred
     -- lots or more is three figures, one wider than "99" measured.
     it("sizes the button for a count of three figures", function()
       local fitted = {}
@@ -703,9 +860,10 @@ describe("Sell tab, the cancel queue control", function()
       assert.equal("Lot cancelled; wait for it to return to bags", root.status.text)
     end)
 
-    -- A lot that reaches the head after the confirm was not in its count or its deposits: the
-    -- next press arms again, with the count and the total as they are now, and cancels nothing.
-    it("asks again for a lot that joined the queue after the confirm", function()
+    -- A lot that joins after the confirm was not in its count or its deposits. It waits behind the
+    -- confirmed ones, wherever it sorts, and the press that reaches it arms again, with the count
+    -- and the total as they are now, and cancels nothing.
+    it("asks again for a lot that joined the queue after the confirm, once the confirmed ones are gone", function()
       local live = { LOTS[1], LOTS[2], LOTS[3] }
       _G.C_AuctionHouse.GetOwnedAuctions = function() return live end
       COSTS[80] = 300
@@ -717,16 +875,21 @@ describe("Sell tab, the cancel queue control", function()
         isCommodity = true }
       GC.Sell.OnOwnedAuctions()
       assert.equal(80, GC.SellState.cancelEntries[1].auctionID)
-      assert.equal("CANCEL 3", container.cancelButton.label)
+      assert.equal("CANCEL NEXT (2)", container.cancelButton.label)
       assert.is_true(container.cancelButton.enabled)
-      press(1002)
+      local second, third = press(1002), press(1003)
+      assert.same({ 77, 78, 79 }, { first, second, third })
+      assert.is_nil(GC.SellState.cancelRun)
+      assert.equal("CANCEL 1", container.cancelButton.label)
+      press(1004)
       COSTS[80] = nil
-      assert.same({ first }, cancelled)
+      assert.equal(3, #cancelled)
       assert.equal("armed", GC.SellState.cancelRun.stage)
       assert.equal("CONFIRM", container.cancelButton.label)
-      assert.matches(GC.Util.Money(150 + 100 + 300), root.status.text, 1, true)
-      press(1003.2)
-      assert.same({ first, 80 }, cancelled)
+      assert.equal(GC.L["Cancel 1 lot? You lose its %s deposit. Press CONFIRM."]:format(GC.Util.Money(300)),
+        root.status.text)
+      press(1005.2)
+      assert.same({ 77, 78, 79, 80 }, cancelled)
     end)
 
     -- A lot's own Cancel lot, armed and waiting for its second click, holds every render and
@@ -743,6 +906,147 @@ describe("Sell tab, the cancel queue control", function()
       press(1001.2)
       assert.equal(1, cancelCalls)
       assert.equal("CANCEL NEXT (2)", container.cancelButton.label)
+    end)
+
+    -- The client holds one message back behind the throttle and throws it out when another is sent.
+    -- With the arm's second gone from between two cancels, quick presses would throw each other out
+    -- and the lots stay up with nothing said.
+    describe("waits for each cancel's answer", function()
+      it("sends nothing over a cancel still out, and lights again on its answer", function()
+        click(1000)
+        click(1001.2)
+        assert.same({ 77 }, cancelled)
+        assert.is_false(container.cancelButton.enabled)
+        assert.equal("CANCEL NEXT (2)", container.cancelButton.label)
+        click(1001.4); click(1001.6)
+        assert.same({ 77 }, cancelled)
+        assert.is_true(GC.SellWalk.PostOrCancelOut()) -- the walk and the listings query stand still too
+        GC.Sell.OnAuctionCanceled(77)
+        assert.is_true(container.cancelButton.enabled)
+        assert.is_false(GC.SellWalk.PostOrCancelOut())
+        click(1001.8)
+        assert.same({ 77, 78 }, cancelled)
+      end)
+
+      it("takes the throttle ready again as the answer, but not while the client holds the cancel back", function()
+        click(1000)
+        click(1001.2)
+        GC.Sell.OnThrottleReady()
+        assert.is_true(container.cancelButton.enabled)
+        -- The second is queued inside its own call: the next ready event is another message's.
+        local plain = _G.C_AuctionHouse.CancelAuction
+        _G.C_AuctionHouse.CancelAuction = function(auctionID) plain(auctionID); assert.is_true(GC.SellPost.CancelQueued()) end
+        click(1002)
+        assert.same({ 77, 78 }, cancelled)
+        GC.Sell.OnThrottleReady()
+        assert.is_false(container.cancelButton.enabled)
+        assert.is_true(GC.SellPost.CancelLeftQueue())
+        GC.Sell.OnThrottleReady()
+        assert.is_true(container.cancelButton.enabled)
+      end)
+
+      it("gives back a lot whose cancel was thrown out of the client's queue, and cancels it next", function()
+        local plain = _G.C_AuctionHouse.CancelAuction
+        _G.C_AuctionHouse.CancelAuction = function(auctionID) plain(auctionID); GC.SellPost.CancelQueued() end
+        click(1000)
+        click(1001.2)
+        assert.equal("CANCEL NEXT (2)", container.cancelButton.label)
+        assert.is_true(GC.SellPost.CancelDropped())
+        assert.equal("CANCEL NEXT (3)", container.cancelButton.label)
+        assert.is_true(container.cancelButton.enabled)
+        assert.equal("The cancel did not go through: the lot is still listed", root.status.text)
+        click(1002)
+        assert.same({ 77, 77 }, cancelled)
+      end)
+
+      it("goes on after five seconds without an answer, and after a refusal", function()
+        click(1000)
+        click(1001.2)
+        click(1006)
+        assert.same({ 77 }, cancelled)
+        click(1006.3)
+        assert.same({ 77, 78 }, cancelled)
+        GC.SellPost.CancelRefused(3)
+        assert.is_true(container.cancelButton.enabled)
+      end)
+
+      it("is nobody's message when no cancel of ours is out", function()
+        assert.is_false(GC.SellPost.CancelQueued())
+        assert.is_false(GC.SellPost.CancelLeftQueue())
+        assert.is_false(GC.SellPost.CancelDropped())
+        GC.SellPost.CancelRefused(3)
+        GC.SellPost.CancelReady()
+      end)
+
+      it("keeps the listings query and the scan's turn until the presses stop", function()
+        local asked = 0
+        _G.C_AuctionHouse.QueryOwnedAuctions = function() asked = asked + 1 end
+        GC.Sniper = { IsAHOpen = function() return true end, IsBusy = function() return false end }
+        GC.SellQuotes.driver = { isReady = function() return true end }
+        press(1000)
+        press(1001.2)
+        GC.Sell.Tick()
+        assert.equal(0, asked)
+        assert.is_true(GC.Sell.OnThrottleReady()) -- kept for the next press, not the scan's
+        now = 1004.3
+        GC.Sell.Tick()
+        assert.equal(1, asked)
+        assert.is_false(GC.SellPost.CancelRunning())
+      end)
+    end)
+
+    -- WoW: Forever: GetCancelCost is not the deposit there (Services/Sell/Cancel.lua's LotForfeit).
+    it("counts WoW: Forever's deposits in the confirm, and cancels one lot per press there too", function()
+      GC.ForeverScan = { Enabled = function() return true end }
+      _G.C_AuctionHouse.CalculateCommodityDeposit = function(_, _, quantity) return quantity * 10 end
+      _G.C_AuctionHouse.GetCancelCost = function() return 0 end
+      compose()
+      assert.equal(3, #GC.SellState.cancelEntries)
+      press(1000)
+      assert.equal(GC.L["Cancel %d lots? You lose %s in deposits. One press per lot, CONFIRM first."]:format(3,
+        GC.Util.Money(3000)), root.status.text)
+      press(1001.2); press(1001.5); press(1001.8)
+      assert.same({ 77, 78, 79 }, cancelled)
+      assert.equal("NOTHING TO CANCEL", container.cancelButton.label)
+    end)
+
+    it("says no total on WoW: Forever when a lot's deposit cannot be told", function()
+      GC.ForeverScan = { Enabled = function() return true end }
+      GC.Sell.LotForfeit = function(lot) return lot.auctionID ~= 78 and 500 or nil end
+      press(1000)
+      assert.equal(GC.L["Cancel %d lots? One press per lot, CONFIRM first."]:format(3), root.status.text)
+    end)
+
+    -- A price runs out at SELL_QUOTE_ACTION_AGE. The run asks ahead of its presses, and a press that
+    -- still finds none passes to the next lot rather than stand on this one.
+    it("asks for the next lots' prices before they run out", function()
+      local asked = {}
+      GC.SellWalk.Prefetch = function(position, why, lots)
+        asked[#asked + 1] = { position.positionKey, why, lots }
+        return true
+      end
+      press(1000)
+      assert.same({}, asked) -- priced a moment ago
+      now = 1000 + GC.Sell.SELL_QUOTE_ACTION_AGE - 20
+      GC.SellPost.PriceNextCancels()
+      assert.same({ { "commodity:23427", "run", true } }, asked) -- once for the position's three lots
+      GC.SellState.cancelRun = nil
+      GC.SellPost.PriceNextCancels()
+      assert.equal(1, #asked)
+    end)
+
+    it("passes over a lot whose price ran out", function()
+      press(1000)
+      local first = press(1001.2)
+      assert.equal(77, first)
+      local fresh = GC.SellQuotes.Fresh
+      GC.SellQuotes.Fresh = function() return nil end
+      click(1002)
+      GC.SellQuotes.Fresh = fresh
+      assert.same({ 77 }, cancelled)
+      assert.equal(79, GC.CancelRun.Next(GC.SellState.cancelRun, GC.SellState.cancelEntries).auctionID)
+      press(1003); press(1004)
+      assert.same({ 77, 79, 78 }, cancelled)
     end)
 
     it("counts down only the lots the confirm showed", function()

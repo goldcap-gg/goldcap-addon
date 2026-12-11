@@ -1038,18 +1038,25 @@ frame:SetScript("OnEvent", function(_, event, ...)
     -- ...and the BUY search's browse request out may be the one thrown away.
     if event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" and GC.BuySearch then GC.BuySearch.OnDropped() end
     -- ...and the Sell tab's price check, held back behind a post and thrown out by the next press.
-    if event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" and GC.Sell.OnThrottleDropped then
+    -- A cancel held back there is asked first (Services/Sell/Cancel.lua).
+    local cancels = GC.SellPost
+    if event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" and GC.Sell.OnThrottleDropped
+        and not (cancels and cancels.CancelDropped and cancels.CancelDropped()) then
       GC.Sell.OnThrottleDropped()
     end
     -- A post the client holds back until the throttle frees a slot: the Sell tab says it is
     -- waiting for the auction house instead of a bare "Posting…" (GC.Sell.OnThrottleQueued).
-    if event == "AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED" and GC.Sell.OnThrottleQueued then
+    if event == "AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED" and GC.Sell.OnThrottleQueued
+        and not (cancels and cancels.CancelQueued and cancels.CancelQueued()) then
       GC.Sell.OnThrottleQueued()
     end
   elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_SENT" then
     -- The message the client held back went out: a post of ours held there is on the wire now,
     -- and a drop after this is not its (GC.Sell.OnThrottleSent).
-    if GC.Sell.OnThrottleSent then GC.Sell.OnThrottleSent() end
+    local cancels = GC.SellPost
+    if GC.Sell.OnThrottleSent and not (cancels and cancels.CancelLeftQueue and cancels.CancelLeftQueue()) then
+      GC.Sell.OnThrottleSent()
+    end
   elseif event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
     GC.Util.NoteThrottleEvent(event)
     -- The scanner is NOT woken here any more. It is one of two background consumers of a
@@ -1183,6 +1190,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     local errorCode = ...
     -- The Sell tab first: a post it has on the wire is what a refused post answers with, and its
     -- handler is the smaller of the two -- nothing the Sniper's does can then keep it from running.
+    if GC.SellPost and GC.SellPost.CancelRefused then GC.SellPost.CancelRefused(errorCode) end
     if GC.Sell.OnAuctionHouseError then
       GC.Sell.OnAuctionHouseError(errorCode)
     end
