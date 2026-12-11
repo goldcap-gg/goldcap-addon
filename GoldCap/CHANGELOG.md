@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.57.0 (unreleased)
+## 0.57.0 (2026-12-11)
 
 - WoW: Forever: SELL, MY LOTS: the CANCEL button asks once for the whole queue and shows the deposits
   you lose, then cancels one lot per press. Before, every lot took two presses with a second between
