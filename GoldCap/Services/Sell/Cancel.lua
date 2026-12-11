@@ -35,6 +35,8 @@ local CANCEL_ANSWER_SECONDS = 5
 -- The run is being pressed through while its last press is this young: the slot between two presses
 -- is kept for the next one.
 local RUN_PRESS_SECONDS = 3
+-- A press on a row's own Cancel lot this soon after a cancel is the second half of a double click.
+local DOUBLE_CLICK_SECONDS = 0.5
 -- The run's next lots whose price is asked for ahead of their press, and how much of
 -- SELL_QUOTE_ACTION_AGE a price must have left not to be.
 local RUN_AHEAD, RUN_PRICE_LEFT = 3, 30
@@ -102,11 +104,38 @@ function Post.DisarmRepost()
   View.paintCancel()
 end
 
+-- Lets go of a lot's arm in the panel for a press that cancels another lot, without drawing anything:
+-- no render runs ahead of the protected call, and what the arm held back is drawn after it.
+function Post.DropArm()
+  local row = S.repostingRow
+  if not (row and row.repostStage == "armed") then return end
+  S.repostingRow, S.repostPin = nil, nil
+  repostArmToken = repostArmToken + 1
+  restoreRepostRow(row)
+end
+
+-- The price a cancel is checked with. A live one; for a row's own button (`now` is "row"), whatever
+-- price the row was last judged by, or the lot's own where that is gone: the player has the row in
+-- front of them and has decided, and a price two minutes old is no reason to refuse the press. The
+-- confirm's checks, in the same press, get the same one from the pin.
+local function cancelQuote(row, auctionID, now)
+  local position, held = row.position, S.repostingRow == row and S.repostPin or nil
+  if held and held.direct then return held.quote end
+  local quote = Quotes.Fresh(position)
+  if quote or now ~= "row" then return quote end
+  quote = GC.QuoteCache.Latest(S.quotes, position.quoteKey or position.itemID)
+  if type(quote) == "table" and exact(quote.unit) and quote.unit > 0 then return quote end
+  for _, lot in ipairs(position.ownedLots or {}) do
+    if lot.auctionID == auctionID then return { unit = lot.unitPrice, at = time() } end
+  end
+end
+
 -- Everything a Cancel lot click does before the protected call. A first click arms (the deposit
 -- warning, REPOST_ARM_SECONDS before a confirm counts, the timeout) and returns nil; the
 -- confirming click checks the pin against a fresh read of the player's own auctions, marks the
 -- row "cancelling" and returns the pin and its scope for onRepostClick to cancel. Plain reads
--- and writes only on the way there. With `now` (the cancel run, ROW.runLot) one press does both.
+-- and writes only on the way there. With `now` (the cancel run, ROW.runLot, or "row", a row's own
+-- button, ROW.cancelNow) one press does both.
 function Post.PrepareCancel(row, auctionID, now)
   local position = row.position
   if S.repostingRow and S.repostingRow ~= row then
@@ -122,7 +151,7 @@ function Post.PrepareCancel(row, auctionID, now)
     View.status(GC.L["Cancelling lot…"])
     return
   end
-  local quote = Quotes.Fresh(position)
+  local quote = cancelQuote(row, auctionID, now)
   if not quote then
     if S.repostingRow == row then Post.DisarmRepost() end
     -- Previously this refreshed the quote and returned in silence, so a first click looked like
@@ -208,7 +237,8 @@ function Post.PrepareCancel(row, auctionID, now)
   S.repostingRow, S.repostPin = row, { scopeKey = plan.scopeKey, positionKey = plan.positionKey, auctionID = plan.auctionID,
     itemID = plan.itemID, quantity = plan.quantity, listedUnit = lot.unitPrice,
     quoteAt = quote.at, quoteUnit = quote.unit, quote = quote, row = row, action = row.action,
-    position = position, renderEntryID = row.renderEntryID, character = scope.char, region = scope.region }
+    position = position, renderEntryID = row.renderEntryID, character = scope.char, region = scope.region,
+    direct = now == "row" or nil }
   -- The run's own confirm was this lot's arm delay: on to the confirm's checks, nothing painted.
   if now then row.repostStage, row.repostReady = "armed", true; return Post.PrepareCancel(row, auctionID) end
   row.repostStage, row.repostReady = "armed", false
@@ -281,7 +311,7 @@ end
 function Post.CancelSent()
   if not (S.repostingRow and S.repostingRow.repostStage == "cancelling" and S.repostPin) then return false end
   local out = { auctionID = S.repostPin.auctionID, at = clock(), inQueue = S.repostPin.inQueue }
-  S.cancelOut = out
+  S.cancelOut, S.cancelAt = out, out.at
   GC.SellJournal.Note("cancel-sent", out.auctionID, out.inQueue and "queued" or "direct")
   if C_Timer and C_Timer.After then
     -- Never answered: CANCEL NEXT lights again (Post.CancelOut stops counting it by the clock).
@@ -304,6 +334,10 @@ end
 function Post.CancelOut()
   if S.repostingRow and S.repostingRow.repostStage == "cancelling" then return true end
   return S.cancelOut ~= nil and clock() - S.cancelOut.at < CANCEL_ANSWER_SECONDS
+end
+
+function Post.CancelTooSoon()
+  return Post.CancelOut() or (S.cancelAt ~= nil and clock() - S.cancelAt < DOUBLE_CLICK_SECONDS)
 end
 
 -- The last cancel is answered or refused (`why`, for the journal): CANCEL NEXT lights.

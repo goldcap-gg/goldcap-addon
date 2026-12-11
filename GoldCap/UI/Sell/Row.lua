@@ -403,7 +403,7 @@ local function createRow(parent)
   -- currently carries, so it always describes the action actually on offer.
   if row.action.HookScript then
     row.action:HookScript("OnEnter", function(self)
-      ROW.actionTooltip(self)
+      ROW.actionTooltip(self, row)
       -- On its way to a press of Post: the row's price is asked for now (GC.SellWalk.Hover).
       if self.helpKey == "Post" and row.kind == "position" then GC.SellWalk.Hover(row.position) end
     end)
@@ -763,12 +763,9 @@ function Row.PaintPosition(row, entry, ctx)
   -- handy"). Set cost is bookkeeping and stays available whenever there is no stock to act on;
   -- the expansion carries it in either case.
   if onListed and ROW.queuedLot(p) then
-    -- MY LOTS' own control, on the rows worth cancelling and no others. It cancels nothing
-    -- itself: ROW.armLot opens the position and hands the click to the lot's own button.
-    showRowAction(row, "Cancel lot", function()
-      ROW.mirror = row.action
-      ROW.armLot(ROW.queuedLot(row.position))
-    end)
+    -- MY LOTS' own control, on the rows worth cancelling and no others: the press is the decision,
+    -- and cancels at once (ROW.cancelNow, UI/Sell/Dock.lua).
+    showRowAction(row, "Cancel lot", function() ROW.cancelNow(row) end)
   elseif bagQty > 0 and not onListed then
     showRowAction(row, "Post", function() UI.Dock.OnPostClick(row) end)
     -- Its price is being checked: the press would only wait for it (Post.PreparePost).

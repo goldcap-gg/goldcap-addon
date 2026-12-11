@@ -223,6 +223,31 @@ describe("CANCEL through a queue of lots, on a client that holds one message bac
       assert.is_true(now - from < 2 + LOTS * 2 * (LATENCY + STEP), ("%.1f s"):format(now - from))
     end)
 
+    -- The table's own button: a press is a cancel, with no panel and no second press (owner,
+    -- 2026-12-11). Pressed ten times a second where the first row stands, rows moving up under it.
+    it("cancels a lot with one press of its row's button, on " .. game.name, function()
+      local GC = load(game.toc, game.build)
+      local pressed, sent = 0, 0
+      for _ = 1, 400 do
+        if #lots == 0 then break end
+        for _, row in ipairs(GC.SellUI.rows) do
+          if row:IsShown() and row.kind == "position" and row.action:IsShown() and row.action.helpKey == "Cancel lot" then
+            local before = GC.SellState.cancelAt
+            pressed = pressed + 1
+            row.action:GetScript("OnClick")(row.action, "LeftButton")
+            if GC.SellState.cancelAt ~= before then sent = sent + 1 end
+            break
+          end
+        end
+        assert.is_nil(next(GC.SellUI.expanded), "the panel stays shut")
+        step()
+      end
+      assert.equal(LOTS, #cancels)
+      assert.equal(LOTS, sent)
+      assert.is_true(pressed > sent) -- the presses in between did nothing
+      for _, kind in ipairs(dropped) do assert.are_not.equal("cancel", kind) end
+    end)
+
     it("cancels every lot beside an addon that throws its cancels out, on " .. game.name, function()
       local GC = load(game.toc, game.build)
       blind = 0.2

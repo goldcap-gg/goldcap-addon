@@ -63,7 +63,7 @@ describe("Sell posting wiring", function()
       "onCancelQueueClick reaches onRepostClick only through ROW.armLot or ROW.runLot")
     -- The control calls the client for nothing: what the lots forfeit is GC.Sell.CancelCost's to say.
     assert.is_nil(control:find("C_AuctionHouse", 1, true), "onCancelQueueClick must not call C_AuctionHouse")
-    for _, header in ipairs({ "function ROW.armLot(entry)", "function ROW.runLot(entry)" }) do
+    for _, header in ipairs({ "function ROW.armLot(entry)", "function ROW.runLot(entry)", "function ROW.cancelNow(row)" }) do
       assert.is_truthy(helper.functionBody(text, header):find("onRepostClick(", 1, true),
         header .. " must call onRepostClick")
     end
@@ -73,6 +73,13 @@ describe("Sell posting wiring", function()
     local call = assert(run:find("onRepostClick(", 1, true))
     local render = assert(run:find("RenderRows(", 1, true), "ROW.runLot opens the next lot")
     assert.is_true(call < render, "ROW.runLot must render only after onRepostClick")
+    -- So does the row's own button, whose one press is the cancel.
+    local now = helper.functionBody(text, "function ROW.cancelNow(row)")
+    call = assert(now:find("onRepostClick(", 1, true))
+    for _, after in ipairs({ "Post.CancelSent()", "Post.WalkAway()", "FlushDeferredRender()", "paintCancelButton()" }) do
+      assert.is_true(call < assert(now:find(after, 1, true)), after .. " must run only after onRepostClick")
+    end
+    assert.is_nil(now:find("RenderRows(", 1, true), "ROW.cancelNow draws nothing itself")
     -- The run's press goes from the arm's checks straight to the confirm's, before the arm paints
     -- the row's button or says anything.
     local prepare = helper.functionBody(text, "function Post.PrepareCancel(row, auctionID, now)")

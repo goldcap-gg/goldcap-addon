@@ -318,25 +318,121 @@ describe("Sell tab, the cancel queue control", function()
     end)
   end)
 
-  -- The button that was pressed is the one that has to answer. The row's Cancel lot armed the
-  -- lot's own button over in the panel and stayed exactly as it was -- "I press it and nothing
-  -- happens", with the confirm waiting on a small button a column away.
+  -- The row's Cancel lot used to open the panel and wait for a second press there. The press is the
+  -- decision (owner, 2026-12-11): one press, one cancel, and nothing opens.
   describe("the row's own button", function()
-    it("asks for the confirming click itself, and goes back when the arm is let go", function()
+    local TWO = {
+      { auctionID = 77, itemKey = { itemID = 23427 }, quantity = 100, unitPrice = 27300, isCommodity = true },
+      { auctionID = 78, itemKey = { itemID = 23427 }, quantity = 100, unitPrice = 27300, isCommodity = true },
+    }
+    local cancelled
+
+    before_each(function()
+      cancelled = {}
+      _G.GetTime = function() return now end
+      _G.time = function() return math.floor(now) end
+      _G.C_AuctionHouse.GetOwnedAuctions = function() return TWO end
+      _G.C_AuctionHouse.CancelAuction = function(auctionID) cancelled[#cancelled + 1] = auctionID end
+      GC.Sell.OnOwnedAuctions()
       GC.QuoteCache.Set(quotes(), 23427, 19800, 1000)
       compose(); render()
-      local action
+    end)
+    after_each(function() _G.GetTime, _G.GameTooltip = nil, nil end)
+
+    local function positionRow()
       for _, row in ipairs(GC.SellUI.rows) do
-        if row.shown and row.kind == "position" then action = row.action end
+        if row.shown and row.kind == "position" then return row end
       end
+    end
+    local function press()
+      local action = positionRow().action
       action.scripts.OnClick(action)
-      assert.equal("Cancel lot?", action.label)
-      assert.is_false(action.enabled) -- until the arm's delay has passed, like the lot's own
-      armedLotRow().repostReady = true
-      GC.SellUI.Dock.PaintCancelButton()
-      assert.is_true(action.enabled)
-      action.scripts.OnClick(action)
-      assert.equal(1, cancelCalls)
+    end
+
+    it("cancels the lot at once, opens no panel and stays for the next lot", function()
+      press()
+      assert.same({ 77 }, cancelled)
+      assert.is_nil(next(GC.SellUI.expanded))
+      assert.equal("listed", GC.SellState.filterMode)
+      assert.equal("Cancel lot", positionRow().action.label)
+      assert.is_true(positionRow().action.enabled)
+      now = 1001
+      GC.Sell.OnAuctionCanceled(77)
+      press()
+      assert.same({ 77, 78 }, cancelled)
+      assert.is_nil(positionRow())
+    end)
+
+    it("takes a double click for one press, and waits for the last cancel's answer", function()
+      press()
+      now = 1000.1
+      GC.Sell.OnAuctionCanceled(77)
+      now = 1000.3
+      press()
+      assert.same({ 77 }, cancelled) -- answered already, but the second half of a double click
+      now = 1000.6
+      press()
+      assert.same({ 77, 78 }, cancelled)
+      _G.C_AuctionHouse.GetOwnedAuctions = function()
+        return { { auctionID = 79, itemKey = { itemID = 23427 }, quantity = 100, unitPrice = 27300, isCommodity = true } }
+      end
+      GC.Sell.OnOwnedAuctions()
+      now = 1002
+      press()
+      assert.equal(2, #cancelled) -- 78 is still unanswered
+      GC.Sell.OnAuctionCanceled(78)
+      press()
+      assert.same({ 77, 78, 79 }, cancelled)
+    end)
+
+    it("cancels on a price that ran out, and on none at all", function()
+      now = 1000 + GC.Sell.SELL_QUOTE_ACTION_AGE + 60
+      press()
+      assert.same({ 77 }, cancelled)
+      GC.Sell.OnAuctionCanceled(77)
+      quotes()[23427] = nil
+      now = now + 1
+      press()
+      assert.same({ 77, 78 }, cancelled)
+    end)
+
+    it("lets go of a lot armed in the panel, and draws nothing ahead of its cancel", function()
+      positionRow().scripts.OnClick(positionRow())
+      local lotRow
+      for _, row in ipairs(GC.SellUI.rows) do
+        if row.shown and row.kind == "lot" and row.lot.auctionID == 78 then lotRow = row end
+      end
+      lotRow.action.scripts.OnClick(lotRow.action)
+      assert.equal("armed", lotRow.repostStage)
+      assert.same({}, cancelled)
+      local drawn
+      local plain = GC.SellView.render
+      GC.SellView.render = function(...) drawn = drawn or #cancelled; return plain(...) end
+      press()
+      GC.SellView.render = plain
+      assert.same({ 77 }, cancelled)
+      assert.equal(1, drawn)
+      assert.is_nil(GC.SellState.repostingRow)
+      assert.is_false(GC.SellState.deferredRender)
+    end)
+
+    it("says on hover what the press loses, and nothing of a second click", function()
+      GC.ForeverScan = { Enabled = function() return true end }
+      _G.C_AuctionHouse.CalculateCommodityDeposit = function() return 271 end
+      local lines = {}
+      _G.GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
+        AddLine = function(_, text) lines[#lines + 1] = (text:gsub("\n", " ")) end }
+      GC.Theme.TooltipAnchor = function() return "ANCHOR_LEFT" end
+      local row = positionRow()
+      GC.SellUI.ROW.actionTooltip(row.action, row)
+      local text = table.concat(lines, " ")
+      assert.matches("The deposit is forfeit", text, 1, true)
+      assert.matches("deposit " .. GC.Util.Money(271), text, 1, true)
+      assert.is_nil(text:find("second click", 1, true))
+      -- The lot's own button in the panel keeps its two presses, and says so.
+      lines = {}
+      GC.SellUI.ROW.actionTooltip({ helpKey = "Cancel lot" }, { kind = "lot" })
+      assert.matches("Asks for a second click to confirm.", table.concat(lines, " "), 1, true)
     end)
   end)
 
@@ -465,20 +561,6 @@ describe("Sell tab, the cancel queue control", function()
       assert.is_true(action.shown)
       assert.equal("Cancel lot", action.label)
       assert.equal("Cancel lot", action.helpKey)
-    end)
-
-    it("arms the lot through onRepostClick from the row's button -- destroying nothing", function()
-      GC.QuoteCache.Set(quotes(), 23427, 19800, 1000)
-      compose(); render()
-      local action = shownRows()[2].action
-      action.scripts.OnClick(action)
-      local lotRow = armedLotRow()
-      assert.is_table(lotRow)
-      assert.equal("armed", lotRow.repostStage)
-      assert.equal("Cancel lot?", lotRow.action.label)
-      assert.equal(0, cancelCalls)
-      -- The deck stays the deck: the row's own button does not turn the list into the queue.
-      assert.equal("section", shownRows()[1].kind)
     end)
 
     it("opens the panel on the lots themselves: YOUR LOTS first, each with its own Cancel lot", function()

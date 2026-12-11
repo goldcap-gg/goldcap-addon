@@ -111,8 +111,10 @@ function ROW.itemTooltip(row)
 end
 
 -- The action button's help (Row.CreateRow), chosen at hover time from the label the button
--- currently carries, so it always describes the action actually on offer.
-function ROW.actionTooltip(button)
+-- currently carries, so it always describes the action actually on offer. `row` is the button's: a
+-- position's Cancel lot takes one press (ROW.cancelNow), so its help leaves out the second click and
+-- names the deposit the press loses, where the client can say it (WoW: Forever).
+function ROW.actionTooltip(button, row)
   if not GameTooltip then return end
   -- helpKey is the English action name the row set; button.label is display text and may be
   -- in any language. Fall back to the label for buttons that predate the key.
@@ -128,8 +130,15 @@ function ROW.actionTooltip(button)
   -- Translated at READ time -- see ACTION_HELP's own comment for why the table itself
   -- cannot hold GC.L lookups.
   GameTooltip:AddLine(GC.Util.ClientText(GC.L[help[1]]), B.tipTitle[1], B.tipTitle[2], B.tipTitle[3])
-  for _, line in ipairs(help[2]) do
-    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L[line])), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)
+  local queued = button.helpKey == "Cancel lot" and row and row.kind == "position" and ROW.queuedLot(row.position)
+  for i, line in ipairs(help[2]) do
+    if not queued or i == 1 then
+      GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L[line])), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)
+    end
+  end
+  local forfeit = queued and GC.Sell.LotForfeit(queued)
+  if forfeit then
+    GameTooltip:AddLine(GC.Util.ClientText((GC.L["deposit %s"]):format(GC.Util.Money(forfeit))), B.tipNote[1], B.tipNote[2], B.tipNote[3])
   end
   GameTooltip:Show()
 end

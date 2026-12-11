@@ -279,7 +279,6 @@ paintCancelButton = function()
     if head and head.raise then parts[#parts + 1] = (GC.L["Raise: next price is %d%% higher"]):format(head.raise) end
     if #S.cancelSkipped > 0 then parts[#parts + 1] = (GC.L["%d held back"]):format(#S.cancelSkipped) end
     heldBack:SetText(table.concat(parts, "  ·  "))
-    if GC.Sell.PaintCancelMirror then GC.Sell.PaintCancelMirror() end
     if #parts > 0 then heldBack:Show() else heldBack:Hide() end
     -- The hover explains the held-back lots, so it is only there when there are any.
     if heldBackHit then
@@ -418,25 +417,31 @@ local SUMMARY_STAT_TIPS = {
   profit = "PROCEEDS less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it.",
 }
 
--- The button that was pressed is the one that has to answer. The row's Cancel lot arms the
--- lot's own button over in the panel; left as it was, it read as a dead control ("I press it
--- and nothing happens") with the confirm waiting a column away. Painted from
--- paintCancelButton, which every step of an arm already repaints through -- renders are
--- held while an arm lives, so a render cannot be what keeps this in step.
--- (On GC.Sell, the name paintCancelButton calls it by.)
-function GC.Sell.PaintCancelMirror()
-  local button = ROW.mirror
-  if not button then return end
-  if S.repostingRow and S.repostingRow.repostStage == "armed" then
-    button.helpKey = "Cancel lot?"; button:SetLabel(GC.L["Cancel lot?"])
-    if S.repostingRow.repostReady then button:Enable() else button:Disable() end
-  else
-    button.helpKey = "Cancel lot"; button:SetLabel(GC.L["Cancel lot"]); button:Enable()
-    ROW.mirror = nil
+-- The row's own Cancel lot on MY LOTS: the press is the decision, so it cancels the position's
+-- queued lot at once, with no panel opened and no second press (owner, 2026-12-11). One lot a
+-- press: with more of the position queued, the button stays for the next. The list closes up under
+-- the cursor, so the second half of a double click would land on the next row's button: a press
+-- that soon after a cancel does nothing (Post.CancelTooSoon).
+function ROW.cancelNow(row)
+  local entry = ROW.queuedLot(row.position)
+  if not entry then return end
+  if Post.CancelTooSoon() then
+    GC.SellJournal.Note("cancel-press", entry.auctionID, "too-soon")
+    return
   end
+  Post.DropArm()
+  onRepostClick(row, entry.auctionID, "row")
+  local sent = Post.CancelSent()
+  -- A question still open elsewhere (a post's Confirm, a cost's removal) holds every render.
+  Post.WalkAway()
+  if not sent then
+    GC.SellJournal.Note("cancel-press", entry.auctionID, "refused")
+    Post.FlushDeferredRender()
+  end
+  paintCancelButton()
 end
 
--- The destructive-action rule, for the row's button and the dock's alike: nothing here
+-- The destructive-action rule for the dock's press without a run: nothing here
 -- cancels. It opens the lot's position -- onRepostClick pins to a RENDERED lot row, and a
 -- shut position renders none -- finds that row and hands it the click, so the two-click arm,
 -- the delay before a confirm counts, the timeout and every pin check apply unchanged. While
