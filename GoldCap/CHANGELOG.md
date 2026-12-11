@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.56.1 (unreleased)
+## 0.56.1 (2026-12-11)
 
 - SELL: each post freezes the game for a shorter moment, and SELL no longer stutters a second time
   whenever the auction house sends your list of auctions: when it opens, after a run of posts and
