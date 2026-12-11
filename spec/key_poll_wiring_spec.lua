@@ -810,6 +810,32 @@ describe("Key poll wiring", function()
           assert.equal("Glaive Tosser x1 of 2\nSold 6 times in 7 days", row.nameText.text)
         end)
 
+        -- What goldcap.gg learned of the market (GC.Sniper._MarketNote) is the last thing left out:
+        -- the short form with it, then it alone, then the short form without it.
+        it("keeps what goldcap.gg says of the market longest", function()
+          local GC = load()
+          local room = 2
+          local row = cell(function(t)
+            local words = (t:find("Sold", 1, true) and 1 or 0) + (t:find("GoldCap", 1, true) and 1 or 0)
+              + (t:find("listings", 1, true) and 1 or 0)
+            return words > room - 1 and 3 or 2
+          end)
+          local note = "6 GoldCap players are already selling this here"
+          row._nameParts = { "Glaive Tosser", "", "", "\nSold 6 times · 42% of listings sell · " .. note,
+            "\nSold 6 times · " .. note, "\n" .. note, "\nSold 6 times" }
+          GC.Sniper._FitRowName(row)
+          assert.equal("Glaive Tosser\n" .. note, row.nameText.text)
+          room = 3
+          GC.Sniper._FitRowName(row)
+          assert.equal("Glaive Tosser\nSold 6 times · " .. note, row.nameText.text)
+          room = 4
+          GC.Sniper._FitRowName(row)
+          assert.equal("Glaive Tosser\nSold 6 times · 42% of listings sell · " .. note, row.nameText.text)
+          room = 1
+          GC.Sniper._FitRowName(row)
+          assert.equal("Glaive Tosser", row.nameText.text)
+        end)
+
         it("writes a row with no line under its name as it was", function()
           local GC = load()
           local row = cell(function() return 9 end)

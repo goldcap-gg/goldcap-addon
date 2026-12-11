@@ -1720,8 +1720,10 @@ local function setRowDeal(row, deal)
   -- On a board row NEW is a small gold plaque before the name; inline, gold, where there is none.
   local inline = GC.Sniper._ShowNewTag(row, newMark ~= "") and "" or newMark
   local function stampName(named)
+    local said = GC.Sniper._MarketNote(nil, deal)
     row._nameParts = { inline .. named .. qtySuffix(deal, qty), capSuffix, watchSuffix, GC.Sniper._RowNotes(deal),
-      GC.Sniper._RowNotes(deal, true) }
+      GC.Sniper._RowNotes(deal, true), said and GC.Sniper._UnderName(said, deal.itemID) or nil,
+      GC.Sniper._RowNotes(deal, true, true) }
     GC.Sniper._FitRowName(row)
   end
   GC.Sniper._StampItem(row, deal, stampName)
@@ -1900,9 +1902,9 @@ function GC.Sniper._UnderName(text, itemID)
 end
 
 -- `line` and, after it, how many GoldCap players sell the deal's item here and that it sells out
--- fast (Core/MarketNotes.lua, WoW: Forever), unless `bare`. `line` alone without either.
-function GC.Sniper._MarketNote(line, deal, bare)
-  local said = not bare and type(deal) == "table" and deal.itemID and GC.MarketNotes
+-- fast (Core/MarketNotes.lua, WoW: Forever), unless `quiet`. `line` alone without either.
+function GC.Sniper._MarketNote(line, deal, quiet)
+  local said = not quiet and type(deal) == "table" and deal.itemID and GC.MarketNotes
     and GC.MarketNotes.RowText(deal.itemID) or nil
   if not said then return line end
   return line and (line .. " · " .. said) or said
@@ -1912,12 +1914,12 @@ end
 -- it on (S, Core/SellRoute.lua's RowText), else how often it sold this week (F), and its mark. ""
 -- anywhere else. What the line leaves out is the row's tooltip (GC.Sniper._RowDetails).
 -- On every board the line also says how often one listing of the item sells (GC.Data.SellChance),
--- unless `bare`: the line without it, for GC.Sniper._FitRowName to fall back on. So does what
--- goldcap.gg learned of the item on this market (GC.Sniper._MarketNote).
-function GC.Sniper._RowNotes(deal, bare)
+-- unless `bare`: the line without it, for GC.Sniper._FitRowName to fall back on. It ends with what
+-- goldcap.gg learned of the item on this market (GC.Sniper._MarketNote), unless `quiet`.
+function GC.Sniper._RowNotes(deal, bare, quiet)
   local chance = not bare and deal and deal.itemID and GC.Data and GC.Data.SellChance
     and GC.Util.SellChanceText(GC.Data.SellChance(deal.itemID), true) or nil
-  chance = GC.Sniper._MarketNote(chance, deal, bare)
+  chance = GC.Sniper._MarketNote(chance, deal, quiet)
   if not (GC.ItemsBoard and deal and deal.itemID and GC.Sniper._RealmBoard()) then
     return chance and ("\n" .. GC.Util.Colored(GC.Kit.Tokens.color.dealMuted, chance)) or ""
   end
@@ -7689,13 +7691,17 @@ function GC.Sniper._FitRowName(row)
     name = parts[1] .. parts[3]
     text:SetText(name)
   end
-  local under = parts[4] or ""
-  if under == "" then return end
-  text:SetText(name .. under)
-  if not (text.GetNumLines and text:GetNumLines() > 2) then return end
-  -- Too long with the sell chance: the line without it (parts[5]), then the name alone.
-  text:SetText(name .. (parts[5] or ""))
-  if text:GetNumLines() > 2 then text:SetText(name) end
+  -- The line under it, the first of parts[4] to [7] that fits two lines: the whole line, its short
+  -- form (without the sell chance), what goldcap.gg says of the market alone, the short form without
+  -- that; else the name alone. What goldcap.gg says is the last thing left out.
+  for i = 4, 7 do
+    local under = parts[i]
+    if under then
+      text:SetText(name .. under)
+      if under == "" or not (text.GetNumLines and text:GetNumLines() > 2) then return end
+    end
+  end
+  text:SetText(name)
 end
 
 -- A watched row's market reference, for its tooltip: the figures on the row are measured

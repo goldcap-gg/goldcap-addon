@@ -70,8 +70,9 @@ end
 
 --- Hours as SELL says them: "6 h" under two days, "2 days" from there.
 function Notes.HoursText(hours)
-  if hours < 48 then return GC.L["%d h"]:format(math.max(1, math.floor(hours + 0.5))) end
-  return GC.L["%d days"]:format(math.floor(hours / 24 + 0.5))
+  local h = math.max(1, math.floor(hours + 0.5))
+  if h < 48 then return GC.L["%d h"]:format(h) end
+  return GC.L["%d days"]:format(math.floor(h / 24 + 0.5))
 end
 
 --- How long `itemID` takes to sell at `unitPrice` copper a unit, by the band nearest that price (the
