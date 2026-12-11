@@ -2347,10 +2347,14 @@ function GC.Sniper._ForeverReadout()
   end
   local fold = GC.ForeverScan.Fold and GC.ForeverScan.Fold() or nil
   -- The rows the live Check refused are not counted: they are hidden (HIDDEN), and "deals 3" over
-  -- an empty board read as a board that lost its rows (owner, 2026-11-23).
+  -- an empty board read as a board that lost its rows (owner, 2026-11-23). Nor are the rows the
+  -- player's own filters keep off the board, for the same reason (GC.DealMath.FiltersAdmit).
+  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
   local leads = 0
   for _, lead in ipairs(GC.ForeverDeals.Rows() or {}) do
-    if not GC.Sniper._RefusedByCheck(lead) then leads = leads + 1 end
+    if not GC.Sniper._RefusedByCheck(lead) and not (GC.DealMath and not GC.DealMath.FiltersAdmit(lead, cfg)) then
+      leads = leads + 1
+    end
   end
   local items = fold and fold.itemCount
   if type(items) ~= "number" then
@@ -2600,8 +2604,12 @@ function GC.Sniper._PaintBoardChips(target)
   local count = GC.Sniper._RealmCount() + #GC.Sniper._RareRows()
   if GC.ForeverScan and GC.ForeverScan.Enabled and GC.ForeverScan.Enabled() and GC.ForeverDeals then
     count = 0
+    -- Not the rows the player's own filters keep off that board (GC.DealMath.FiltersAdmit).
+    local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
     for _, deal in ipairs(GC.ForeverDeals.Built()) do
-      if deal.board == "items" then count = count + 1 end
+      if deal.board == "items" and not (GC.DealMath and not GC.DealMath.FiltersAdmit(deal, cfg)) then
+        count = count + 1
+      end
     end
   end
   -- The count on the ITEMS tab's icon, none at 0: "0" is a promise of a number that is not there.
