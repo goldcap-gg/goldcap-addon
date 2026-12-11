@@ -222,7 +222,7 @@ describe("Sniper step key", function()
     assert.is_nil(GC.Sniper.WheelStep())
     assert.equal("close", GC.Sniper.StepKey())
     assert.is_false(d.shown)
-    d = buyWindow({ row = r })
+    buyWindow({ row = r })
     r.purchaseStage, r.decisionSnapshot, r.quoteSnapshot = "confirm", {}, { decision = over }
     assert.is_nil(GC.Sniper.StepKey())
     assert.is_nil(GC.Sniper.WheelStep())
