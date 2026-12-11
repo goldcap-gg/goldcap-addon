@@ -197,6 +197,30 @@ function GC.DealMath.QualityAdmits(deal, quality, cfg)
   return quality >= GC.DealMath.QualityFloor(cfg)
 end
 
+-- The player's two DEALS filters on a board row (GC.SniperDecision.PlayerFilters; Discord
+-- 2026-12-11). "Min discount %" holds a row to at least that discount, the very figure the row
+-- shows (`deal.discount`, Measure above); "Max gold per buy" leaves out a row whose one unit
+-- already costs more than the cap, since no buy of it can fit. A lot of several units under the
+-- cap each but over it whole stays, and its Check says so. Never turned away: a pinned item; and
+-- from the discount, the rows QualityAdmits keeps too (a vendor row, a YOUR PRICE row, a followed
+-- group's), which are not measured against the market. A setting the panel would never write
+-- reads as off here (the Check fails closed on it). Answers true, or false and "cap" | "discount".
+function GC.DealMath.FiltersAdmit(deal, cfg)
+  if type(deal) ~= "table" or pinned(deal.itemID, cfg) then return true end
+  local decide = GC.SniperDecision and GC.SniperDecision.PlayerFilters
+  if not decide then return true end
+  local maxBuy, minDiscount = decide(cfg)
+  if maxBuy == false then return true end
+  if maxBuy and not deal.priceUnknown and type(deal.unitPrice) == "number" and deal.unitPrice > maxBuy then
+    return false, "cap"
+  end
+  if minDiscount and not (deal.forever == "vendor" or deal.cap or deal.capFollowed or deal.refSource == "group")
+      and type(deal.discount) == "number" and deal.discount < minDiscount - EPS then
+    return false, "discount"
+  end
+  return true
+end
+
 function GC.DealMath.PriceIncreaseExceeds(quotedTotal, updatedTotal, maxRatio)
   local threshold = quotedTotal * (1 + maxRatio)
   return updatedTotal > threshold + math.abs(threshold) * EPS

@@ -1067,6 +1067,11 @@ local function renderList()
   local kept = {}
   refusedCount = 0
   local hiddenItems = 0
+  -- The rows the player's own "Min discount %" and "Max gold per buy" keep off the board
+  -- (GC.DealMath.FiltersAdmit), counted for the empty board's words (GC.Sniper._UpdateEmptyState).
+  -- Off the board even under HIDDEN: lowering the setting is what brings them back.
+  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
+  GC.Sniper._filteredCount = 0
   for i = 1, #list do
     local deal = list[i]
     local verdict = verdictFor(deal)
@@ -1094,6 +1099,8 @@ local function renderList()
     if GC.Sniper._ItemHidden(deal.itemID) and not pinned then
       hiddenItems = hiddenItems + 1
       if show then kept[#kept + 1] = deal end
+    elseif GC.DealMath and not GC.DealMath.FiltersAdmit(deal, cfg) then
+      GC.Sniper._filteredCount = GC.Sniper._filteredCount + 1
     elseif refusedByCheck(deal, verdict) then
       refusedCount = refusedCount + 1
       if show then kept[#kept + 1] = deal end
@@ -3103,6 +3110,15 @@ end
 -- story (the pre-screen, the refusals, "press Scan") and none of it is true of the Items
 -- board, which no scan fills and no pre-screen empties -- it is the key poll's, and the only
 -- two things that can leave it blank are having nothing to poll and nothing being cheap.
+-- The empty board's line about the player's own filters (renderList's count): without it, a "Min
+-- discount %" set high left an empty board with no word why. nil when they kept nothing off.
+function GC.Sniper._FilteredLine()
+  local n = GC.Sniper._filteredCount or 0
+  if n <= 0 then return nil end
+  return (GC.L["%d hidden by your %s or %s. Change them in Settings to see them."]):format(n,
+    GC.L["Min discount %"], GC.L["Max gold per buy"])
+end
+
 function GC.Sniper._UpdateEmptyState(shownCount)
   local label = frame and frame.emptyText
   if not label then return end
@@ -3170,7 +3186,8 @@ function GC.Sniper._UpdateEmptyState(shownCount)
       text = GC.L["No scan of this auction house yet."] .. "\n"
         .. GC.L["GoldCap scans when you open the auction house; SCAN on this board scans again."]
     end
-    label:SetText(text)
+    local filtered = GC.Sniper._FilteredLine()
+    label:SetText(filtered and (text .. "\n" .. filtered) or text)
     label:Show()
     return
   end
@@ -3239,7 +3256,8 @@ function GC.Sniper._UpdateEmptyState(shownCount)
     text = GC.L["No deals yet."] .. "\n"
       .. GC.L["Press Scan to search the whole auction house once, or Auto to keep scanning."]
   end
-  label:SetText(text)
+  local filtered = GC.Sniper._FilteredLine()
+  label:SetText(filtered and (text .. "\n" .. filtered) or text)
   label:Show()
 end
 
@@ -3452,7 +3470,7 @@ function GC.Sniper._DecideOver(row, deal, levels, quantity, quotedTotal)
   if not (decision and decision.buyable and decision.status == "SAFE") then return nil end
   return BOL.Mark(decision, { quantity = quantity, under = most and most.buyable and most.quantity or 0,
     levels = levels, gold = gold, budget = limits and limits.budget, share = limits and limits.share,
-    ahValue = ahValue })
+    cap = limits and limits.cap, ahValue = ahValue })
 end
 
 -- Whether the buy window's pane for `row` is a commodity buy the Check refused for the wallet
@@ -7788,18 +7806,37 @@ function GC.Sniper._LotArm(deal, decision, money)
   local capLot = decision.cap == true
   local ceilingLot = decision.ceiling ~= nil
   local total = decision.candidate.buyout
-  local limits = capLot and GC.SniperDecision.BuyLimits(GC.db.settings.sniper, money)
-    or ceilingLot and GC.ForeverDeals.BuyLimits(GC.db.settings.sniper, money, deal.forever or decision.forever)
+  local settings = GC.db.settings.sniper
+  local limits = capLot and GC.SniperDecision.BuyLimits(settings, money)
+    or ceilingLot and GC.ForeverDeals.BuyLimits(settings, money, deal.forever or decision.forever)
     or nil
+  -- The player's "Max gold per buy" and "Min discount %" (GC.SniperDecision.PlayerFilters). A cap
+  -- or ceiling lot has the gold cap in its limits already, and its ceiling holds the discount
+  -- (GC.ForeverDeals.CeilingFor); any other lot (retail's, checked against its region price) is
+  -- held to both here: the gold cap as a per-buy limit, which "Buy anyway" may go past, and the
+  -- discount against the price the row's own discount is measured on.
+  local maxBuy, minDiscount
+  if GC.SniperDecision.PlayerFilters then maxBuy, minDiscount = GC.SniperDecision.PlayerFilters(settings) end
+  if maxBuy == false then maxBuy, minDiscount = nil, nil end
+  if not (capLot or ceilingLot) and maxBuy then
+    limits = { maxQuantity = math.huge, budget = maxBuy, cap = maxBuy, capped = true }
+  end
+  local unit = total / math.max(1, decision.candidate.quantity or 1)
   local refuse
   if total > money then
     refuse = "gold"
-  elseif (capLot or ceilingLot) and not (limits and total <= limits.budget) then
+  elseif (capLot or ceilingLot or limits) and not (limits and total <= limits.budget) then
     refuse = "wallet"
   elseif ceilingLot and (decision.candidate.quantity or 1) > limits.maxQuantity then
     refuse = "units"
+  elseif minDiscount and not (capLot or ceilingLot) and type(deal.mv) == "number" and deal.mv > 0
+      and unit > deal.mv * (1 - minDiscount) + 1e-9 then
+    refuse = "discount"
   end
-  return { capLot = capLot, ceilingLot = ceilingLot, total = total, limits = limits, refuse = refuse }
+  -- Which per-buy limit a "wallet" refusal is: the gold cap when the lot costs more than it.
+  local capPast = refuse == "wallet" and limits ~= nil and limits.cap ~= nil and total > limits.cap
+  return { capLot = capLot, ceilingLot = ceilingLot, total = total, limits = limits, refuse = refuse,
+    capPast = capPast }
 end
 
 local function applyRequeryResult(row, itemID, live)
@@ -7886,14 +7923,16 @@ local function applyRequeryResult(row, itemID, live)
           local quantity = decision.candidate.quantity or 1
           local past = limits and not (ceilingLot and quantity > limits.maxQuantity) and GC.BuyOverLimit
             and GC.BuyOverLimit.Mark(decision, { quantity = quantity, under = quantity, gold = GetMoney(),
-              budget = limits.budget, share = limits.share, lot = true })
+              budget = limits.budget, share = limits.share, cap = limits.cap, lot = true })
+          -- Past "Max gold per buy" (arm.capPast) or the wallet share: the window names which.
+          local note = GC.SniperDecision.ReasonText(arm.capPast and "buy_cap" or "capital_limit")
           if past then
             setPrimaryLabel(GC.L["Buy anyway"])
-            GC.Sniper._AmberStatus(GC.L["Costs more than your per-buy wallet limit allows."])
+            GC.Sniper._AmberStatus(note)
             if not GC.Sniper._HoldWhileOwed(row) then dialog.primaryBtn:Enable() end
           else
             dialog.primaryBtn:Disable()
-            setDialogStatus(GC.L["Costs more than your per-buy wallet limit allows."], 1, 0.3, 0.3)
+            setDialogStatus(note, 1, 0.3, 0.3)
           end
           GC.Sniper._MarkDeadEnd(row)
         elseif arm.refuse == "units" then
@@ -7901,6 +7940,11 @@ local function applyRequeryResult(row, itemID, live)
           -- lot is bought whole.
           dialog.primaryBtn:Disable()
           setDialogStatus(GC.L["This lot holds more units than your Max units per buy."], 1, 0.3, 0.3)
+          GC.Sniper._MarkDeadEnd(row)
+        elseif arm.refuse == "discount" then
+          -- Under its region price, but not by the player's "Min discount %" (GC.Sniper._LotArm).
+          dialog.primaryBtn:Disable()
+          setDialogStatus(GC.SniperDecision.ReasonText("price_rose"), 1, 0.3, 0.3)
           GC.Sniper._MarkDeadEnd(row)
         else
           if capMiss then

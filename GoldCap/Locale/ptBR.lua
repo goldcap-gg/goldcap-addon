@@ -365,8 +365,8 @@ GC.Locales.ptBR = {
   ["Upgrades for your gear on the auction house: %d. Type /gc upgrades to see them."] =
     "Melhorias para seu equipamento na casa de leilões: %d. Digite /gc upgrades para vê-las.",
   ["Use the default cap"] = "Usar o teto padrão",
-  ["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."] =
-    "A partir de 5%, uma oportunidade abaixo do preço de vendedor pode usar até metade da sua carteira, e uma abaixo do preço de mercado até um quarto, ou até esta parte se for maior.",
+  ["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."] =
+    "A partir de 5%, uma oportunidade abaixo do preço de vendedor pode usar metade da sua carteira, uma abaixo do mercado um quarto, ou esta parte se for maior.",
   ["Min return per buy %"] = "Retorno mín. por compra %",
   ["Missing cost"] = "Custo faltando",
   ["NO LIVE PRICE YET"] = "AINDA SEM PREÇO AO VIVO",
@@ -2710,4 +2710,18 @@ GC.Locales.ptBR = {
     "Mostrar tudo",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Escolha o que o quadro ITEMS mostra. Entre as varreduras, o sniper lê só as armas e armaduras marcadas, então as ofertas delas aparecem antes. Receitas, mascotes e outros itens continuam vindo da varredura completa a cada 15 minutos: desmarcá-los só os esconde. Itens fixados sempre aparecem.",
+  ["Min discount %"] =
+    "Desconto mín. %",
+  ["Max gold per buy"] =
+    "Máx. de ouro por compra",
+  ["Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount."] =
+    "Mostre e compre uma oferta só se estiver pelo menos isso abaixo do mercado. O que está abaixo do preço do vendedor, o seu preço, um grupo que você segue e o que está fixado continuam aparecendo. 0 significa qualquer desconto.",
+  ["Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit."] =
+    "Nunca gaste mais que esse ouro em uma única compra. A tecla do DEALS nunca compra acima disso. 0 significa sem limite.",
+  ["Costs more than your Max gold per buy."] =
+    "Custa mais que o seu máx. de ouro por compra.",
+  ["This buy costs %s. Your %s is %s."] =
+    "Esta compra custa %s. Seu %s é %s.",
+  ["%d hidden by your %s or %s. Change them in Settings to see them."] =
+    "%d ocultas pelo seu %s ou %s. Mude-os nas Configurações para vê-las.",
 }

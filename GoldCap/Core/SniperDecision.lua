@@ -137,8 +137,25 @@ local function clamp(n, low, high)
   return n
 end
 
+-- The player's two DEALS filters (SETTINGS -> WHAT COUNTS AS A DEAL; Discord 2026-12-11): "Max
+-- gold per buy" (`maxBuyCopper`, in copper) and "Min discount %" (`minDiscountPct`, a whole
+-- percent under the market value a row is measured against). 0 or absent is off. Answers the cap
+-- in copper or nil, and the discount as a fraction or nil; `false` for a value present but not one
+-- the settings panel writes, which normalizeConfig fails closed on and the board reads as off.
+-- The one reading of the two settings: the board (GC.DealMath.FiltersAdmit), the per-buy limits
+-- below and WoW: Forever's ceilings (GC.ForeverDeals.CeilingFor) all come through here.
+function GC.SniperDecision.PlayerFilters(config)
+  if type(config) ~= "table" then return nil, nil end
+  local cap, pct = config.maxBuyCopper, config.minDiscountPct
+  if cap ~= nil and not isInteger(cap) then return false end
+  if pct ~= nil and not (isInteger(pct) and pct <= 99) then return false end
+  return (cap ~= nil and cap > 0) and cap or nil, (pct ~= nil and pct > 0) and pct / 100 or nil
+end
+
 local function normalizeConfig(config)
   if type(config) ~= "table" then return nil end
+  local maxBuy, minDiscount = GC.SniperDecision.PlayerFilters(config)
+  if maxBuy == false then return nil end
   local capital = config.maxCapitalShare
   local demand = config.maxDailyDemandShare
   local quantity = config.maxQuantity
@@ -175,17 +192,27 @@ local function normalizeConfig(config)
     wallAbsorbHours = clamp(absorb or 2, 0, 6),
     spikeTrendPct = clamp(spike or GC.SniperDecision.SPIKE_TREND_PCT, 1, 500),
     dumpTrendPct = clamp(dump or GC.SniperDecision.DUMP_TREND_PCT, 1, 99),
+    maxBuyCopper = maxBuy,
+    minimumDiscount = minDiscount,
   }
 end
 
--- The two limits a player sets on ONE purchase, whatever else decides it: "Max units per buy"
--- (maxQuantity) and the share of the wallet one buy may spend (maxCapitalShare -- the budget).
--- `normalized` is a config normalizeConfig has already accepted, so both are within bounds.
+-- The limits a player sets on ONE purchase, whatever else decides it: "Max units per buy"
+-- (maxQuantity) and what one buy may spend (the budget): the share of the wallet
+-- (maxCapitalShare), and no more than "Max gold per buy" (maxBuyCopper) when that is set.
+-- `capped` says the gold cap is the tighter of the two, so a refusal names that limit and not the
+-- wallet, which more gold would not move (`cap` is its figure). `normalized` is a config
+-- normalizeConfig has already accepted, so every field is within bounds.
 local function limitsFor(normalized, walletCopper)
+  local budget = math.floor(walletCopper * normalized.maxCapitalShare)
+  local cap = normalized.maxBuyCopper
+  local capped = cap ~= nil and cap < budget
   return {
     maxQuantity = normalized.maxQuantity,
-    budget = math.floor(walletCopper * normalized.maxCapitalShare),
+    budget = capped and cap or budget,
     share = normalized.maxCapitalShare, -- the share of the wallet `budget` is, for a needs-gold caption
+    cap = cap,
+    capped = capped or nil,
   }
 end
 
@@ -282,6 +309,7 @@ local REASON_TEXT = {
   competing_ask_missing = "Nothing left to sell against after this buy, so there is no exit price.",
   deposit_missing = "The Auction House would not quote a deposit, so the cost is unknown.",
   capital_limit = "Costs more than your per-buy wallet limit allows.",
+  buy_cap = "Costs more than your Max gold per buy.",
   demand_limit = "Quantity is capped by how fast this item actually sells.",
   stress_exit_missing = "No safe resale price could be worked out.",
   stress_profit_below_buffer = "The profit does not clear your minimum once the 5% cut and deposit are paid.",
@@ -309,7 +337,7 @@ local REASON_ORDER = {
   sell_through_too_low = 23, liquidity_confidence_low = 24, market_falling = 25,
   book_missing = 30, book_exhausted = 31, competing_ask_missing = 32, deposit_missing = 33,
   no_comparable_lot = 34, price_rose = 35, cheaper_lots_up = 36, market_unread = 37,
-  capital_limit = 40, demand_limit = 41, wall_absorbed = 42,
+  capital_limit = 40, buy_cap = 40, demand_limit = 41, wall_absorbed = 42,
   stress_exit_missing = 50, stress_profit_below_buffer = 51, profit_below_minimum = 52,
   invalid_input = 60, requote_broke_safety = 70,
 }
@@ -621,10 +649,27 @@ local function evaluate(input, probing)
 
   local coarseCap = fixed or computedCap
 
-  -- `input.budget`: what this one buy may spend, in place of the share of the wallet. Only the
-  -- buy window's "Buy anyway" sets it, to the gold the character holds, for a buy the player chose
-  -- to make past their "Max wallet per buy %" (GC.BuyOverLimit); every other gate still holds.
-  local budget = input.budget or limitsFor(config, input.walletCopper).budget
+  -- The player's "Min discount %" (GC.SniperDecision.PlayerFilters): a unit is bought only at
+  -- that share or more under the market value, the very figure the board's discount is measured
+  -- on (GC.DealMath.Measure). The book is bought cheapest first (GC.Book.Fill), so the buy may
+  -- take at most the units listed at or under that price; with none there, or a fixed quantity
+  -- past them, it is the refusal a price no longer far enough under the reference gets.
+  if config.minimumDiscount and hasLive and GC.Book and GC.Book.UnitsAtOrBelow then
+    local under = GC.Book.UnitsAtOrBelow(live.levels,
+      math.floor(market.marketValue * (1 - config.minimumDiscount) + 1e-9))
+    if under < coarseCap then
+      if fixed or under == 0 then add("price_rose", 2) end
+      if not fixed then coarseCap = under end
+    end
+  end
+
+  -- `input.budget`: what this one buy may spend, in place of the per-buy limits. Only the buy
+  -- window's "Buy anyway" sets it, to the gold the character holds, for a buy the player chose to
+  -- make past their "Max wallet per buy %" or "Max gold per buy" (GC.BuyOverLimit); every other
+  -- gate still holds. `capBinds`: the gold cap is the limit that holds the budget (limitsFor).
+  local ownLimits = input.budget == nil and limitsFor(config, input.walletCopper) or nil
+  local budget = input.budget or ownLimits.budget
+  local capBinds = ownLimits ~= nil and ownLimits.capped == true
   -- Velocity release, computed once (the book is fixed across the quantity loop): the units
   -- listed at or below the stress exit. If what remains of them after the buy is no more than
   -- `wallAbsorbHours` of this item's measured daily sales, the leftover wall is not
@@ -816,7 +861,9 @@ local function evaluate(input, probing)
   if not selected then
     if sawExhausted and not knownReasons.book_missing then add("book_exhausted", 2) end
     if sawCompeting then add("competing_ask_missing", 2) end
-    if sawCapital and not sawAffordable then add("capital_limit", 2) end
+    -- Held back by "Max gold per buy" rather than the wallet share, it says so: no gold the
+    -- character could earn would change it, so there is no needs-gold figure to look for below.
+    if sawCapital and not sawAffordable then add(capBinds and "buy_cap" or "capital_limit", 2) end
     if sawProfit then
       add("stress_profit_below_buffer", 2)
       if bestShort then
@@ -891,6 +938,17 @@ local function evaluate(input, probing)
         for _, field in ipairs(PLAN_FIELDS) do out[field] = plan[field] end
         out.needsGold = wallet
         out.walletShare = config.maxCapitalShare
+      else
+        -- No wallet buys it, because "Max gold per buy" holds the budget however much gold there
+        -- is: the refusal names that limit, not the wallet share.
+        for _, reason in ipairs(plan.reasons or {}) do
+          if reason == "buy_cap" then
+            for i = 1, #out.reasons do
+              if out.reasons[i] == "capital_limit" then out.reasons[i] = "buy_cap" end
+            end
+            break
+          end
+        end
       end
     end
   end
@@ -1102,7 +1160,8 @@ decideCeiling = function(input, cap, levels, limits)
   if not plan then
     if input.fixedQuantity ~= nil then return refusal("book_exhausted") end
     local any = GC.Caps.DecideCommodity(cap, levels, { maxQuantity = 1, budget = math.huge })
-    return refusal(any and "capital_limit" or "price_rose")
+    -- Held back by "Max gold per buy" (limitsFor's `capped`), it names that limit, not the wallet.
+    return refusal(any and (limits.capped and "buy_cap" or "capital_limit") or "price_rose")
   end
   if input.quotedTotal ~= nil and (not isInteger(input.quotedTotal) or input.quotedTotal > plan.entryTotal) then
     return refusal("requote_broke_safety")
@@ -1209,7 +1268,13 @@ function GC.SniperDecision.EvaluateCeiling(input)
     return usableLimits(limits) and decideCeiling(input, cap, levels, limits) or nil, limits
   end
   local plan, funded = at(MAX_EXACT)
-  if not (plan and plan.buyable) then return out end
+  if not (plan and plan.buyable) then
+    -- No wallet buys it while "Max gold per buy" holds the budget: the refusal names that limit.
+    if reason == "capital_limit" and plan and plan.reasons and plan.reasons[1] == "buy_cap" then
+      out.reasons[1] = "buy_cap"
+    end
+    return out
+  end
   local wallet, short = MAX_EXACT, 0
   while wallet - short > 1 do
     local mid = short + math.floor((wallet - short) / 2)

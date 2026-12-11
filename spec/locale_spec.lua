@@ -218,7 +218,7 @@ describe("locale layer", function()
       -- vendor-wallet note.
       "%s: min profit per buy",
       "%s: min profit per item",
-      "At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger.",
+      "At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger.",
     }
     for _, code in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "itIT", "koKR", "ptBR", "ruRU",
         "ukUA", "zhCN", "zhTW" }) do

@@ -527,9 +527,11 @@ describe("Settings controls", function()
       local card = cardByTitle(_G.GoldCapSniperFrame, "WHAT COUNTS AS A DEAL")
       card.width = 256
       card.scripts.OnSizeChanged(card, 256, card.height)
+      -- The note follows "Max gold per buy", the row under Max wallet per buy % since the player's
+      -- own per-buy cap joined it (Discord 2026-12-11).
       local wallet, note, units
       for _, child in ipairs(card.children) do
-        if child.kind == "FontString" and child.textValue == "Max wallet per buy %" then wallet = child end
+        if child.kind == "FontString" and child.textValue == "Max gold per buy" then wallet = child end
         if child.kind == "FontString" and child.textValue
             and child.textValue:find("At 5% or more", 1, true) then note = child end
         if child.kind == "FontString" and child.textValue == "Max units per buy" then units = child end
@@ -550,7 +552,7 @@ describe("Settings controls", function()
       walk(_G.GoldCapSniperFrame, function(node)
         if node.kind == "FontString" and node.textValue then labels[node.textValue] = true end
       end)
-      assert.is_true(labels["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."])
+      assert.is_true(labels["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."])
     end)
 
     describe("the Forever min-profit fields, one a DEALS board", function()
@@ -809,7 +811,7 @@ describe("Settings controls", function()
       if node.kind == "FontString" and node.textValue then labels[node.textValue] = true end
     end)
     assert.is_nil(labels["Min profit per buy"])
-    assert.is_nil(labels["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."])
+    assert.is_nil(labels["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."])
   end)
 
   -- Followed groups (plan 2026-10-22, task 12): "cancel only when undercut by more than N%",

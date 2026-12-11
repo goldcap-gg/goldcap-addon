@@ -359,8 +359,8 @@ GC.Locales.ukUA = {
   ["Upgrades for your gear on the auction house: %d. Type /gc upgrades to see them."] =
     "Покращень спорядження на аукціоні: %d. Введіть /gc upgrades, щоб їх побачити.",
   ["Use the default cap"] = "Стеля за замовчуванням",
-  ["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."] =
-    "При 5% і вище лот нижче ціни торговця може використати до половини вашого золота, а лот нижче ринку до чверті, або до цієї частки, якщо вона більша.",
+  ["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."] =
+    "При 5% і вище лот нижче ціни торговця може витрачати половину вашого золота, нижче ринку чверть, або цю частку, якщо вона більша.",
   ["Min return per buy %"] = "Мін. дохідність купівлі %",
   ["Missing cost"] = "Немає собівартості",
   ["NO LIVE PRICE YET"] = "ПОКИ НЕМАЄ ЖИВОЇ ЦІНИ",
@@ -2783,4 +2783,18 @@ GC.Locales.ukUA = {
     "Показувати все",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Виберіть, що показує дошка ПРЕДМЕТИ. Між скануваннями снайпер читає лише позначені зброю та броню, тож угоди з ними знаходяться швидше. Рецепти, улюбленці й інші предмети, як і раніше, надходять із повного сканування раз на 15 хвилин: зняте позначення їх лише ховає. Закріплені предмети видно завжди.",
+  ["Min discount %"] =
+    "Мін. знижка %",
+  ["Max gold per buy"] =
+    "Макс. золота за купівлю",
+  ["Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount."] =
+    "Показувати й купувати угоду, лише якщо вона принаймні настільки нижча за ринок. Нижче ціни торговця, ваша ціна, група, за якою ви стежите, і закріплені предмети показуються завжди. 0 означає будь-яку знижку.",
+  ["Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit."] =
+    "Ніколи не витрачати на одну купівлю більше цієї суми. Клавіша DEALS ніколи не купує дорожче. 0 означає без ліміту.",
+  ["Costs more than your Max gold per buy."] =
+    "Дорожче за ваш ліміт золота на одну купівлю.",
+  ["This buy costs %s. Your %s is %s."] =
+    "Ця купівля коштує %s. Ваш «%s»: %s.",
+  ["%d hidden by your %s or %s. Change them in Settings to see them."] =
+    "Приховано %d через ваші налаштування «%s» і «%s». Змініть їх у налаштуваннях, щоб побачити.",
 }

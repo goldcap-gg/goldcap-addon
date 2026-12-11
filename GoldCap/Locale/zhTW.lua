@@ -353,8 +353,8 @@ GC.Locales.zhTW = {
   ["Upgrades for your gear on the auction house: %d. Type /gc upgrades to see them."] =
     "拍賣場上的裝備升級：%d 件。輸入 /gc upgrades 查看。",
   ["Use the default cap"] = "使用預設上限",
-  ["At 5% or more, a lead under the vendor price may spend up to half your wallet and a lead under the market price up to a quarter, or up to this share if it is larger."] =
-    "在 5% 及以上時，低於商人價格的線索最多可使用你錢包的一半，低於市價的線索最多四分之一；如果此比例更大，則最多使用此比例。",
+  ["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."] =
+    "在 5% 及以上時，低於商人價格的線索最多可用錢包的一半，低於市價的最多四分之一；此比例更大時以此比例為準。",
   ["Min return per buy %"] = "單次購買最低回報率 %",
   ["Missing cost"] = "缺少成本",
   ["NO LIVE PRICE YET"] = "尚無即時價格",
@@ -2597,4 +2597,18 @@ GC.Locales.zhTW = {
     "全部顯示",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "選擇 ITEMS 面板顯示哪些物品。兩次掃描之間，狙擊只讀取你勾選的武器和護甲，因此它們的交易出現得更快。配方、寵物和其他物品仍來自每 15 分鐘一次的完整掃描：取消勾選只會隱藏它們。置頂的物品永遠顯示。",
+  ["Min discount %"] =
+    "最低折扣 %",
+  ["Max gold per buy"] =
+    "單次購買最多金幣",
+  ["Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount."] =
+    "只顯示並購買低於市場至少這麼多的交易。低於商人收購價的、你的價格、你關注的群組和已固定的物品仍會顯示。0 表示任何折扣都可以。",
+  ["Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit."] =
+    "單次購買花費的金幣永遠不超過這個數。DEALS 按鍵永遠不會超過它購買。0 表示不限。",
+  ["Costs more than your Max gold per buy."] =
+    "價格超過你的單次購買最多金幣。",
+  ["This buy costs %s. Your %s is %s."] =
+    "這次購買花費 %s。你的「%s」：%s。",
+  ["%d hidden by your %s or %s. Change them in Settings to see them."] =
+    "有 %d 筆被你的「%s」或「%s」隱藏。在設定中修改即可看到。",
 }
