@@ -3158,6 +3158,9 @@ function GC.Sniper._UpdateEmptyState(shownCount)
       -- runs (owner, 2026-12-06).
       local text = GC.L["Full scan of the auction house…"] .. "\n"
         .. GC.L["Deals appear as soon as the scan finds them."]
+      -- Auto keeps the scan state on between scans, so the player's own filters are said here too.
+      local filtered = GC.Sniper._FilteredLine()
+      if filtered then text = text .. "\n" .. filtered end
       label:SetText(refusedLine and (refusedLine .. "\n" .. text) or text)
       label:Show()
       return
@@ -8009,8 +8012,11 @@ local function applyRequeryResult(row, itemID, live)
       -- The market has answered no: the Check the button offers would only come back with this
       -- answer again (Discord 2026-12-11: the key kept checking a deal that was gone), so the
       -- DEALS key closes the window instead (GC.Sniper._DeadEnd). Not when the gold has just
-      -- come in: that Check is a new question.
-      if not covered and dialog and dialog.row == row then GC.Sniper._MarkDeadEnd(row) end
+      -- come in, and not over an answer that is only "not yet" (GC.Sniper._AnswerStands): those
+      -- Checks are new questions.
+      if not covered and GC.Sniper._AnswerStands(decision) and dialog and dialog.row == row then
+        GC.Sniper._MarkDeadEnd(row)
+      end
     end
   else
     showGoneState(row, GC.L["listing gone: already bought out or price changed"])
@@ -13010,6 +13016,19 @@ end
 -- very answer: the same row, at the same stage, on the same decision, under the same word, so a
 -- new Check or an arm lets it go without being told. Fields, not locals: this chunk sits near
 -- Lua's 200-local ceiling.
+-- The refusals a second Check may well not repeat: no live book read yet, a piece's market not
+-- read lately, a deposit the auction house did not quote, no listings in the answer, a quote that
+-- moved. A refusal headed by one of these is "not yet", and the key's press is still that Check.
+GC.Sniper._CHECK_AGAIN = { live_verification_required = true, market_unread = true,
+  deposit_missing = true, book_missing = true, requote_broke_safety = true }
+
+-- Whether a Check's refusal is the market's answer, which the next Check would give again.
+function GC.Sniper._AnswerStands(decision)
+  local reasons = type(decision) == "table" and decision.reasons
+  local headline = type(reasons) == "table" and reasons[1] or nil
+  return headline ~= nil and not GC.Sniper._CHECK_AGAIN[headline]
+end
+
 function GC.Sniper._MarkDeadEnd(row)
   if not dialog then return end
   dialog.deadEnd = { row = row or false, stage = row and row.purchaseStage,
@@ -13041,6 +13060,12 @@ end
 function GC.Sniper._LeaveDeadEnd()
   if dialog.slider and dialog.slider:Leaving() then return nil end
   if GetTime() - (dialog.primarySince or 0) < LIM.STEP_SETTLE_SECONDS then return nil end
+  -- The keys take the board from the cursor, as MovePick does: a row the cursor rests on keeps its
+  -- deal through every render, so the press after this would open the deal just left again.
+  if hoveredRow then
+    clearHover()
+    refreshRows()
+  end
   local left = dialog.row and dialog.row.deal
   if left then
     local list, at = GC.Sniper._DealRows(), nil

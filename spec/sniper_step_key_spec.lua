@@ -466,6 +466,41 @@ describe("Sniper step key", function()
         assert.is_true(d.shown)
       end)
 
+      -- The row under a resting cursor keeps its deal through every render (refreshRows skips it),
+      -- so the press after the close would open the gone deal again from it.
+      it("takes the board from a cursor resting on the gone deal's row", function()
+        local function hovered()
+          for i = 1, math.huge do
+            local name, value = debug.getupvalue(GC.Sniper.StepKey, i)
+            if not name then return nil end
+            if name == "hoveredRow" then return value end
+          end
+        end
+        hover(a)
+        -- The board's render as the real one does it: every row but the one under the cursor takes
+        -- the deal now in its place, the gone item having left the board.
+        set(GC.Sniper.MovePick, "refreshRows", function()
+          if hovered() ~= a and a.deal.itemID == 1 then a.deal = { itemID = 4 } end
+        end)
+        local d = buyWindow({ enabled = false })
+        d.primaryWord = "Gone"
+        GC.Sniper._MarkDeadEnd(nil)
+        assert.equal("close", GC.Sniper.StepKey())
+        assert.equal("open", GC.Sniper.StepKey())
+        assert.equal(4, opened[1].deal.itemID)
+      end)
+
+      it("closes only on an answer the next Check would give again", function()
+        assert.is_true(GC.Sniper._AnswerStands({ reasons = { "price_rose" } }))
+        assert.is_true(GC.Sniper._AnswerStands({ reasons = { "capital_limit" } }))
+        assert.is_true(GC.Sniper._AnswerStands({ reasons = { "buy_cap" } }))
+        for _, notYet in ipairs({ "market_unread", "live_verification_required", "deposit_missing",
+            "book_missing", "requote_broke_safety" }) do
+          assert.is_false(GC.Sniper._AnswerStands({ reasons = { notYet, "price_rose" } }))
+        end
+        assert.is_false(GC.Sniper._AnswerStands({ reasons = {} }))
+      end)
+
       it("waits half a second from the button's word, as a press would", function()
         local d = buyWindow({ enabled = false })
         d.primaryWord, d.primarySince = "Gone", 99.8 -- GetTime() is 100
