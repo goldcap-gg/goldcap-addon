@@ -1,7 +1,14 @@
 # GoldCap
 
-## 0.55.2 (unreleased)
+## 0.56.0 (unreleased)
 
+- DEALS: two new settings under WHAT COUNTS AS A DEAL. Max gold per buy is the most one purchase may
+  spend; Min discount % is how far under the market a deal must be. DEALS shows only the deals that
+  pass them, a commodity buy is made smaller to fit Max gold per buy, and the DEALS key never buys
+  past it. Both are off until you set them.
+- The DEALS key no longer gets stuck on a deal that is gone. When the buy window has nothing left
+  to buy (the listing is gone, the price moved, or it is past your limits), the key closes it, and
+  the next press opens the next deal.
 - Sold: the sale breakdown no longer shows a line about where profit is tracked.
 
 ## 0.55.1 (2026-12-11)
