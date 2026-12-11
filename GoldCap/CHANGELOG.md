@@ -5,6 +5,7 @@
 - SELL: when another addon's auction house request pushes your post out of the game's queue, POST
   is ready again at once, so press it again. Before, the item turned for eight seconds and then
   waited a minute with "Last post may still go up".
+- Taking mail with Open all no longer stutters on every letter when your sales history is long.
 
 ## 0.55.0 (2026-12-11)
 

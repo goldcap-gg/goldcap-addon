@@ -697,6 +697,50 @@ end
 -- after rows were seen is the player having emptied the inbox, and still retires them.
 local inboxRowsSeen = false
 
+-- What the last pass offered its mails to the books with (ScanInbox's row loop): each mail's
+-- contents by its occurrence key, and the books and the ledger as the loop left them. A pass that
+-- finds only those mails, fewer of them and none changed, over books nobody has written since,
+-- would name, write and match exactly what that loop did: "Open all" takes one mail per
+-- MAIL_INBOX_UPDATE, and on the owner's save (2026-12-11, 5000 ledger rows) each such pass took
+-- ~30 ms naming every sale again, a stutter per mail. Forgotten by the pass that opens the mailbox.
+local lastOffer
+
+local function offerSig(e, itemID)
+  return table.concat({ tostring(e.kind), tostring(e.itemName), tostring(itemID), tostring(e.qty),
+    tostring(e.total), tostring(e.cut), tostring(e.deposit), tostring(e.pending) }, "\1")
+end
+
+local function offerSigs(mails)
+  local sigs, items = {}, {}
+  for _, mail in ipairs(mails) do
+    local e = mail.entry
+    sigs[e.key], items[e.key] = offerSig(e, e.itemID), e.itemID
+  end
+  return sigs, items
+end
+
+local function booksMark()
+  local entries = db.ledger
+  local last = entries[#entries]
+  local writes = GC.Acquisitions and GC.Acquisitions.Writes and GC.Acquisitions.Writes() or 0
+  return table.concat({ tostring(entries), #entries, tostring(last and last.key), writes }, "\1")
+end
+
+-- A bought item taken from its mail leaves the mail one update longer with nothing attached: the id
+-- read off the attachment is gone, and the row keeps its own (append overwrites nothing with a
+-- missing field), so that is the id the last offer saw (owner's save, 2026-12-11: every update an
+-- item was taken in still cost ~27 ms).
+local function nothingNew(mails)
+  if not lastOffer or lastOffer.books ~= booksMark() then return false end
+  for _, mail in ipairs(mails) do
+    local e = mail.entry
+    local itemID = e.itemID
+    if itemID == nil then itemID = lastOffer.items[e.key] end
+    if lastOffer.sigs[e.key] ~= offerSig(e, itemID) then return false end
+  end
+  return true
+end
+
 -- The item a new sale mail sold, for SELL's unsold rounds (Core/SellRounds.lua): the position the
 -- sale was applied to when ReconcileSale placed it, else the item its row names (SaleItemID), else
 -- the one item this character listed under the mail's name (farmed goods have no purchase to
@@ -724,7 +768,7 @@ function GC.Ledger.ScanInbox(api, context, now, opening)
   now = now or time()
   local ok, count, total = pcall(api.GetInboxNumItems)
   if not ok or not exactNonNegative(count) then return 0 end
-  if opening then inboxRowsSeen = false end
+  if opening then inboxRowsSeen, lastOffer = false, nil end
 
   -- An unreadable row no longer discards the whole pass. WoW streams mail data, so immediately
   -- after MAIL_SHOW some rows have neither header nor invoice loaded yet; on a busy mailbox at
@@ -776,6 +820,8 @@ function GC.Ledger.ScanInbox(api, context, now, opening)
   local plan = planSnapshot(mails, context, byKey)
   if not plan then return 0 end
   commitOccurrencePlan(plan, context, complete)
+  if nothingNew(plan.mails) then return 0 end
+  local sigs, items = offerSigs(plan.mails)
 
   -- `reconciling` is ReconcileSale's and ReconcileBuy's cache for this pass: every mail still in the
   -- inbox is offered again on each update, and what it is matched against is read once.
@@ -820,6 +866,7 @@ function GC.Ledger.ScanInbox(api, context, now, opening)
       end
     end
   end
+  lastOffer = { sigs = sigs, items = items, books = booksMark() }
 
   -- Sold tab: a mailbox scan is exactly when new sale rows appear, so the
   -- tab's local section refreshes live if it is currently up. Guarded --
