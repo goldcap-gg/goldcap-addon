@@ -29,15 +29,10 @@ local quoteTimeoutToken, keyTimeoutToken = 0, 0
 
 -- Which items the pricing walk asks the server about.
 --
--- This used to be every position, which was fine when a position only existed
--- for something GoldCap had bought. Now that the tab knows what is in the bags,
--- a full inventory is easily sixty sellable stacks -- and the walk repeats. Sixty
--- throttled round trips on a loop would crowd out the Sniper's own scans and the
--- player's own searches, for prices on rows nobody is going to act on.
---
--- So: only what can be acted on (stock in the bags, or a live listing that could
--- be reposted), most valuable first, and capped. Everything else keeps whatever
--- quote it already has and shows its age honestly.
+-- This used to be every position. A full inventory is easily sixty sellable stacks, the walk
+-- repeats, and sixty throttled round trips on a loop would crowd out the Sniper's own scans.
+-- So: only what can be acted on (stock in the bags, or a live listing), and capped, but for MY
+-- LOTS on screen: a pass is all of it, or 220 lots were read as their first 40 (2026-12-11).
 local QUOTE_WALK_CAP = 40
 -- When this item was last rested, or nil. Written as a table (State.lua's emptyAnswers) and read here so every
 -- caller agrees on the shape.
@@ -140,6 +135,7 @@ function Walk.Queue()
   -- in the bags and every live lot -- so a walk of twenty-seven over a deck showing ten spent
   -- its first seconds on rows of the other deck while the ones being looked at waited.
   local need, weight, onScreen, place = {}, {}, {}, {}
+  local lots = S.filterMode == "listed" or S.filterMode == "cancelqueue"
   -- The place a row is DRAWN at (S.drawnPlaces, kept by Walk.Follow), not the one it settled
   -- at: the SELLING split draws a marked row above an unmarked one worth more, and walking by the
   -- settled place read a NOT SELLING helm's book while the ore at the top had none (owner,
@@ -149,7 +145,9 @@ function Walk.Queue()
     onScreen[position] = S.refresh.onDeck(position)
     place[position] = places[position.positionKey] or math.huge
     local age = position.quoteAge
-    need[position] = (position.displayMarketUnit == nil or type(age) ~= "number")
+    local rested = Walk.RestedAt(position.quoteKey or position.itemID) -- "nothing listed" has an age too
+    if type(age) ~= "number" and rested then age = time() - rested end
+    need[position] = (type(age) ~= "number" or position.displayMarketUnit == nil and not rested)
       and math.huge or age
     local unit = position.freshMarketUnit or position.displayMarketUnit
     local qty = position.bagQty or 0
@@ -159,6 +157,10 @@ function Walk.Queue()
   end
   table.sort(actionable, function(left, right)
     if onScreen[left] ~= onScreen[right] then return onScreen[left] end
+    -- MY LOTS: no price first, then the oldest past its use, so a pass and the next visit go on
+    -- down the list. The first 40 were owed again before each next pass, and nothing below was read.
+    if lots and onScreen[left] and need[left] ~= need[right]
+        and math.max(need[left], need[right]) > SELL_QUOTE_ACTION_AGE then return need[left] > need[right] end
     -- Within the deck on screen, top to bottom as drawn; need and value order the rest, and
     -- break ties between rows that have no place yet.
     if onScreen[left] and place[left] ~= place[right] then return place[left] < place[right] end
@@ -168,11 +170,9 @@ function Walk.Queue()
   end)
   local seen, result = {}, {}
   for _, position in ipairs(actionable) do
+    if #result >= QUOTE_WALK_CAP and not (lots and onScreen[position]) then break end
     local quoteID = position.quoteKey or position.itemID
-    if not seen[quoteID] then
-      seen[quoteID], result[#result + 1] = true, quoteID
-      if #result >= QUOTE_WALK_CAP then break end
-    end
+    if not seen[quoteID] then seen[quoteID], result[#result + 1] = true, quoteID end
   end
   return result
 end

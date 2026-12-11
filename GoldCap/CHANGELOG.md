@@ -9,6 +9,8 @@
   no longer opens the panel and asks again. The row stays with a spinner on its button until the
   auction house answers, and you can press the next one meanwhile. On WoW: Forever, hover the button
   to see the deposit it loses. Set cost for listed items is on the rows under NO COST.
+- SELL, MY LOTS: prices are checked for the whole list. With more than 40 items listed, only the
+  first 40 were ever checked, and an undercut lot further down was never offered for cancelling.
 - SELL, MY LOTS: a run of cancels is no longer interrupted. A lot that joins the queue while you
   cancel waits until the lots you confirmed are done, the prices of the next lots are checked ahead
   of your presses, and the button lights again as soon as the auction house has taken each cancel.

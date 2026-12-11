@@ -316,6 +316,25 @@ end
 -- The cancel twin of Compose.Queue, same degradation contract for fixtures loaded without the
 -- module, and narrowed the same way to the group the GROUPS row picked (owner, 2026-11-02: CANCEL
 -- one group's lots).
+-- A lot the walk has read keeps its verdict for LOT_VERDICT_SECONDS: Carry does it for the undercut,
+-- this for the rest. A pass over 220 lots takes longer than a price stays live, so the top of MY LOTS
+-- read "no live price" again before the bottom had been reached (owner, 2026-12-11). Judged this
+-- session (S.lotSections, kept by the list), so a price loaded from the save is no verdict.
+local LOT_VERDICT_SECONDS = 15 * 60
+function Compose.KeepVerdicts(skipped)
+  local read, kept = {}, {}
+  for _, position in ipairs(S.positions) do
+    local key = position.positionKey
+    local quote = S.quotes[position.quoteKey or position.itemID]
+    if type(key) == "string" and S.lotSections[key] and type(quote) == "table" and not quote.bulk
+        and type(quote.at) == "number" and time() - quote.at <= LOT_VERDICT_SECONDS then read[key] = true end
+  end
+  for _, skip in ipairs(skipped) do
+    if not (skip.reason == "no_fresh_price" and read[skip.positionKey]) then kept[#kept + 1] = skip end
+  end
+  return kept
+end
+
 function Compose.CancelQueue()
   if GC.CancelQueue and GC.CancelQueue.Build then
     -- The player's cancel threshold (Settings, POSTING): a whole percent, 0 to 20. Unset is 0,
@@ -327,6 +346,7 @@ function Compose.CancelQueue()
     if GC.CancelQueue.Carry then
       entries, skipped = GC.CancelQueue.Carry(S.cancelEntries, entries, skipped, S.ownedLots)
     end
+    skipped = Compose.KeepVerdicts(skipped)
     if S.group then
       local function picked(list)
         local out = {}
