@@ -1,5 +1,14 @@
 # GoldCap
 
+## 0.57.0 (unreleased)
+
+- WoW: Forever: SELL, MY LOTS: the CANCEL button asks once for the whole queue and shows the deposits
+  you lose, then cancels one lot per press. Before, every lot took two presses with a second between
+  them.
+- SELL, MY LOTS: a run of cancels is no longer interrupted. A lot that joins the queue while you
+  cancel waits until the lots you confirmed are done, the prices of the next lots are checked ahead
+  of your presses, and the button lights again as soon as the auction house has taken each cancel.
+
 ## 0.56.1 (2026-12-11)
 
 - SELL: each post freezes the game for a shorter moment, and SELL no longer stutters a second time

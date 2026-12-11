@@ -5,7 +5,7 @@
 local _, GC = ...
 
 local S, View = GC.SellState, GC.SellView
-local Quotes, Compose, Owned, Walk = GC.SellQuotes, GC.SellCompose, GC.SellOwned, GC.SellWalk
+local Quotes, Compose, Owned, Walk, Post = GC.SellQuotes, GC.SellCompose, GC.SellOwned, GC.SellWalk, GC.SellPost
 local exact, context = GC.SellUtil.exact, GC.SellUtil.context
 local QUOTE_STALE_SECONDS, SELL_QUOTE_ACTION_AGE = GC.Sell.QUOTE_STALE_SECONDS, GC.Sell.SELL_QUOTE_ACTION_AGE
 local QUOTE_REWALK_AGE, EMPTY_ANSWER_AGE = GC.Sell.QUOTE_REWALK_AGE, GC.Sell.EMPTY_ANSWER_AGE
@@ -298,15 +298,15 @@ end
 function Walk.PostOrCancelOut()
   local row = S.postingRow
   if row ~= nil and (row.postStage == "posting" or row.postStage == "confirming") then return true end
-  return S.repostingRow ~= nil and S.repostingRow.repostStage == "cancelling"
+  return Post.CancelOut()
 end
 
--- The quote id of a position the walk may ask about ahead of a press: stock in the bags, an
--- identity it can search by, the player not busy on the auction house, and a check owed. nil
--- otherwise.
-local function askable(position)
+-- The quote id of a position the walk may ask about ahead of a press: stock in the bags (`lots`:
+-- listed, for a press that cancels), an identity it can search by, the player not busy on the
+-- auction house, and a check owed. nil otherwise.
+local function askable(position, lots)
   local quoteID = type(position) == "table" and (position.quoteKey or position.itemID) or nil
-  if not quoteID or (position.bagQty or 0) <= 0 then return nil end
+  if not quoteID or ((lots and position.listedQty or position.bagQty) or 0) <= 0 then return nil end
   if GC.AuctionHouseTab and GC.AuctionHouseTab.PlayerIsBusy and GC.AuctionHouseTab.PlayerIsBusy() then return nil end
   local commodity = type(position.positionKey) == "string" and position.positionKey:find("commodity:", 1, true) == 1
   if position.unresolved and not commodity then return nil end
@@ -528,7 +528,8 @@ function Walk.Advance()
   -- The client holds one message back behind the throttle, and the next one sent meanwhile throws
   -- it away: the owner's journal (2026-12-05) has a post queued, a check of the row below sent in
   -- the same click, the check answered and the post never created.
-  if Walk.PostOrCancelOut() then
+  -- And while the player presses through the cancel run, only what those presses need is asked.
+  if Walk.PostOrCancelOut() or (Post.CancelRunning() and #S.refresh.priority == 0) then
     Walk.MarkProgress()
     retryLater()
     return
@@ -944,8 +945,8 @@ end
 -- on a row with no fresh price only fetches one, and the post needs a second press: owner,
 -- 2026-12-04, two presses in ten on rows the walk had not reached, each price a check of about
 -- 0.7 s away (GoldCapDB.sellJournal). Quiet: the status line is the press's. True when asked.
-function Walk.Prefetch(position, why)
-  local quoteID = askable(position)
+function Walk.Prefetch(position, why, lots)
+  local quoteID = askable(position, lots)
   if not quoteID or Walk.Checking(quoteID) then return false end
   if not (GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then return false end
   noteAsk(quoteID, why)

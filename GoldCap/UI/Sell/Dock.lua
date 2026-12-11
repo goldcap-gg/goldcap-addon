@@ -220,7 +220,9 @@ paintCancelButton = function()
   local button = UI.container and UI.container.cancelButton
   if not button then return end
   local heldBack, heldBackHit = UI.container.cancelHeldBack, UI.container.cancelHeldBackHit
-  local head = S.cancelEntries[1]
+  -- The lot the next press is about: the run's, while it has one, else the head of the queue.
+  local runNext = S.cancelRun and GC.CancelRun and GC.CancelRun.Next(S.cancelRun, S.cancelEntries) or nil
+  local head = runNext or S.cancelEntries[1]
   -- SetVariant runs BEFORE Enable/Disable in every branch: Theme.Button's OnDisable dims the
   -- text to fgDim, and SetVariant restores full-brightness text -- calling SetVariant after
   -- Disable() silently wiped the dimmed look this button needs while it has nothing to do.
@@ -245,19 +247,21 @@ paintCancelButton = function()
     end
     button:SetLabel(waiting and GC.L["NO LIVE PRICE YET"] or GC.L["NOTHING TO CANCEL"])
     button:Disable()
-  elseif S.cancelRun and GC.CancelRun and GC.CancelRun.Covers(S.cancelRun, head) then
+  elseif runNext then
     -- The cancel run (onCancelQueueClick): CONFIRM once the deposit guard's second has passed,
-    -- then a press per lot, counting down the lots the confirm counted. A head it did not count
-    -- falls to the last branch: the press arms again.
+    -- then a press per lot, counting down the lots the confirm counted, each once the cancel
+    -- before it is answered (Post.CancelOut). Only lots it did not count left: the last branch,
+    -- and the press arms again.
     local run = S.cancelRun
+    local live = not Post.CancelOut()
     button:SetVariant("danger")
     if run.stage == "armed" then
       button:SetLabel(GC.L["CONFIRM"])
-      if GC.CancelRun.Confirmable(run, (GetTime or time)()) then button:Enable() else button:Disable() end
+      live = live and GC.CancelRun.Confirmable(run, (GetTime or time)())
     else
       button:SetLabel((GC.L["CANCEL NEXT (%d)"]):format(GC.CancelRun.Left(run, S.cancelEntries)))
-      button:Enable()
     end
+    if live then button:Enable() else button:Disable() end
   else
     button:SetVariant("danger")
     button:SetLabel((GC.L["CANCEL %d"]):format(#S.cancelEntries))
@@ -473,11 +477,25 @@ function ROW.armLot(entry)
   setStatus(GC.L["Could not find the queue's next lot to cancel. Try again"])
 end
 
+-- The run's next lot changed between two presses (a cancel thrown out of the client's queue came
+-- back, a lot sold or stopped being undercut): its position opens with the render that shows it, so
+-- the press finds its row. Once per lot: a row the player opens meanwhile stays open. Called by
+-- UI.List.RenderRows, which no press runs ahead of its protected call.
+function ROW.followRun()
+  local run = S.cancelRun
+  local entry = run and GC.CancelRun.Next(run, S.cancelEntries)
+  if not entry or run.opened == entry.auctionID then return end
+  run.opened = entry.auctionID
+  for other in pairs(UI.expanded) do UI.expanded[other] = nil end
+  UI.expanded[entry.positionKey] = true
+end
+
 -- A press of the cancel run, once the player confirmed the whole queue (onCancelQueueClick): the
 -- head lot's row is already on screen, opened by the press before, and this press is its cancel
 -- -- onRepostClick, first, with nothing rendered or built ahead of it. Only then does it open the
--- next lot's position for the press after. A head not on screen (the player shut it, the queue
--- moved) costs this press: it opens the head and asks for another, with no protected call.
+-- next lot's position for the press after. A lot not on screen (the player shut it, the queue
+-- moved) costs this press: it opens the lot and asks for another, with no protected call. A lot
+-- the press could not cancel (its price ran out) lets the next lot go first.
 function ROW.runLot(entry)
   local target
   for _, row in ipairs(UI.rows) do
@@ -490,17 +508,25 @@ function ROW.runLot(entry)
   end
   if target then
     onRepostClick(target, entry.auctionID, true)
-    Post.CancelSent()
+    if not Post.CancelSent() then
+      GC.CancelRun.Pass(S.cancelRun, entry)
+      GC.SellJournal.Note("cancel-press", entry.auctionID, "refused")
+    end
   end
-  local head = S.cancelEntries[1]
+  local head = GC.CancelRun.Next(S.cancelRun, S.cancelEntries)
+  -- The last confirmed lot gone, the run is over: its idle watcher has nothing to say, and a lot
+  -- that joined the queue since is armed and confirmed like any other.
+  if head then S.cancelRun.opened = head.auctionID else S.cancelRun = nil end
+  head = head or S.cancelEntries[1]
   for other in pairs(UI.expanded) do UI.expanded[other] = nil end
   if head then UI.expanded[head.positionKey] = true end
   UI.List.RenderRows()
-  -- The last lot gone, the run is over: its idle watcher has nothing to say, and a lot that joins
-  -- the queue later is armed and confirmed like any other.
-  if not S.cancelEntries[1] then S.cancelRun = nil end
   paintCancelButton()
-  if not target then setStatus(GC.L["Press again to cancel the next lot"]) end
+  Post.PriceNextCancels()
+  if not target then
+    GC.SellJournal.Note("cancel-press", entry.auctionID, "no-row")
+    setStatus(GC.L["Press again to cancel the next lot"])
+  end
 end
 
 -- What the totals add up, by deck. On the posting deck, what POST lists -- the queue, whatever
@@ -640,12 +666,13 @@ end
 -- unchanged. A first click therefore arms at most; nothing here calls a protected API --
 -- see spec/sell_post_wiring_spec.lua's static guard on exactly that.
 --
--- Retail runs the queue instead (Core/CancelRun.lua): the first press arms all of it and says
--- what it costs, a press a second later confirms and cancels the head through ROW.runLot, and
--- each press after cancels the next lot, until twenty seconds pass without a press or the queue
--- is empty. A press on a head the confirm did not count arms again ("changed"), with the count
--- and the deposits as they are now. Without GC.CancelRun (Forever) every press is the two-press
--- arm above, per lot.
+-- The queue goes as a run (Core/CancelRun.lua): the first press arms all of it and says what it
+-- costs, a press a second later confirms and cancels the head through ROW.runLot, and each press
+-- after cancels the next lot, until twenty seconds pass without a press or the confirmed lots are
+-- gone. A press with only lots the confirm did not count left arms again ("changed"), with the
+-- count and the deposits as they are now. A press over a cancel still unanswered does nothing
+-- (Post.CancelOut): sent behind it, the cancel would throw it out of the client's queue. Without
+-- GC.CancelRun (a fixture that does not load it) every press is the two-press arm above, per lot.
 local function onCancelQueueClick()
   if #S.cancelEntries == 0 then
     -- An empty queue is also the end of a run ("done").
@@ -662,6 +689,7 @@ local function onCancelQueueClick()
     return
   end
   local now = (GetTime or time)()
+  if S.cancelRun and Post.CancelOut() then return end
   local action, entry = "expired", nil
   if S.cancelRun then action, entry = Run.Press(S.cancelRun, S.cancelEntries, now) end
   if action == "cancel" then
@@ -679,11 +707,12 @@ local function onCancelQueueClick()
   -- An arm still asking (a lot's own Cancel lot, a post's Confirm) is answered "no" first, as a
   -- click on a row answers it: it held every render and painted this button as its own.
   Post.WalkAway()
-  local run = Run.Start(S.cancelEntries, C_AuctionHouse and C_AuctionHouse.GetCancelCost, now)
+  local run = Run.Start(S.cancelEntries, GC.Sell.CancelCost, now)
   S.cancelRun = run
   for other in pairs(UI.expanded) do UI.expanded[other] = nil end
   UI.expanded[S.cancelEntries[1].positionKey] = true
   UI.List.RenderRows()
+  Post.PriceNextCancels()
   -- One lot has a sentence of its own: its CONFIRM is the only press it needs.
   if run.count == 1 and run.cost then
     setStatus((GC.L["Cancel 1 lot? You lose its %s deposit. Press CONFIRM."]):format(GC.Util.Money(run.cost)))
@@ -833,7 +862,7 @@ function Dock.Build(f)
   local cancelButton = Theme.Button(container, "ghost", "plaque")
   -- 136: "NOTHING TO CANCEL" (132.6px at mono-10 and Theme.Scale() 1.3) must fit inside.
   cancelButton:SetSize(136, DOCK.BUTTON_H)
-  -- With the cancel run's words (retail), as wide as the widest of its words in the player's
+  -- With the cancel run's words, as wide as the widest of its words in the player's
   -- language, never cut short: the line beside it starts where it ends (Dock.LayoutLedger). The
   -- counts are measured at three figures, a queue of up to 999 lots.
   local function fitCancel()

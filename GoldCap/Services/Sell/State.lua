@@ -164,6 +164,9 @@ GC.SellState = {
   -- The armed post, cancel and removal: the row each stands on and what its first click pinned.
   postingRow = nil, postingPin = nil,
   repostingRow = nil, repostPin = nil,
+  -- The cancel last sent and not yet answered, `{ auctionID, at, inQueue }` (Post.CancelSent in
+  -- Services/Sell/Cancel.lua), and the CANCEL button's run (Core/CancelRun.lua).
+  cancelOut = nil, cancelRun = nil,
   removingRow = nil, removePin = nil,
   -- renderRows holds a render back while a post, a cancel or a removal is armed; the disarm that
   -- lets the last of them go renders it.

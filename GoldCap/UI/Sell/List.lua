@@ -625,6 +625,7 @@ local function renderRows()
     -- The cancel queue's own order, head first -- one row per position however many of its
     -- lots are queued; the queued lots themselves render through the position's expansion,
     -- which is where the Repost/Cancel action a click needs actually lives.
+    ROW.followRun()
     filtered = {}
     local seen = {}
     for _, entry in ipairs(S.cancelEntries) do

@@ -51,7 +51,7 @@ describe("the dev build's files", function()
 end)
 
 describe("GoldCap_Camelot.toc (WoW: Forever)", function()
-  it("loads the followed groups' rules, their unsold rounds and the returns log, but not cancel runs or the mail tools", function()
+  it("loads the followed groups' rules, their unsold rounds, the returns log and the cancel run, but not the mail tools", function()
     local _, files = split(read("GoldCap/GoldCap_Camelot.toc"))
     local at = {}
     for i, f in ipairs(files) do at[f] = i end
@@ -59,7 +59,8 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     assert.is_true(at["Core/Caps.lua"] < at["Core/GroupRules.lua"])
     assert.equal(at["Core/Ledger.lua"] + 1, at["Core/MailReturns.lua"])
     assert.equal(at["Core/GroupRules.lua"] + 1, at["Core/SellRounds.lua"])
-    for _, f in ipairs({ "Core/CancelRun.lua", "Core/Hoard.lua",
+    assert.equal(at["Core/CancelQueue.lua"] + 1, at["Core/CancelRun.lua"])
+    for _, f in ipairs({ "Core/Hoard.lua",
       "Core/BankGroups.lua", "Core/MailGroups.lua", "Core/Alts.lua" }) do
       assert.is_nil(at[f], f)
     end
@@ -92,12 +93,11 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
   -- rules (Core/GroupRules.lua), their unsold rounds (Core/SellRounds.lua) and the returns log
   -- (Core/MailReturns.lua) load in both games: both are pure, and every caller asks first. So does
   -- the reader of one inbox row (Core/MailClassify.lua), which the holdings record
-  -- (Core/HoldingsRecord.lua, both games) reads the mailbox with. The cancel runs, the bank and
-  -- Hoard files, the other mail files (Core/MailStock.lua, ...) and the vendor sell files stay
+  -- (Core/HoldingsRecord.lua, both games) reads the mailbox with, and the CANCEL button's run
+  -- (Core/CancelRun.lua). The bank and Hoard files, the other mail files (Core/MailStock.lua, ...) and the vendor sell files stay
   -- retail only. Crafting in the profession window loads in both games, with Forever's
   -- differences in files of its own (FOREVER_ONLY below).
   local RETAIL_ONLY = { ["Data/MarketData.lua"] = true, ["UI/BankRoute.lua"] = true,
-    ["Core/CancelRun.lua"] = true,
     ["Core/MailStock.lua"] = true,
     ["Core/VendorSelect.lua"] = true, ["Data/NoDisenchant.lua"] = true, ["Core/Disenchant.lua"] = true,
     ["Core/VendorPress.lua"] = true,

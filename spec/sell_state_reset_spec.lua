@@ -46,7 +46,8 @@ describe("GC.Sell.Reset", function()
     S.removingRow, S.removePin = removing, { sent = true }
     -- The CANCEL button's run (Core/CancelRun.lua): a confirm given on the last visit is not one
     -- for the next, so a press after reopening arms again.
-    S.cancelRun = { stage = "running", ids = { [77] = true }, armedAt = 1, lastPressAt = 1 }
+    S.cancelRun = { stage = "running", ids = { [77] = true }, armedAt = 1, lastPressAt = 1, passes = {} }
+    S.cancelOut = { auctionID = 77, at = 1 }
     -- The order the list settled on: no refresh moves a row, so the next visit sorts again here.
     S.rowPlaces["commodity:1"] = 3
 
@@ -83,6 +84,7 @@ describe("GC.Sell.Reset", function()
     assert.is_nil(reposting.repostStage)
     assert.is_nil(removing.removeStage)
     assert.is_nil(S.cancelRun)
+    assert.is_nil(S.cancelOut)
     assert.same({}, S.rowPlaces)
   end)
 

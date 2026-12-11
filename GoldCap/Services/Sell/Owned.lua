@@ -164,6 +164,7 @@ end
 -- Returns the auction ID of a cancel this tab sent that the event settles (the event's own, or the
 -- one cancel waiting), or nil: no lot, or a lot this tab did not cancel (held in claimedCancels).
 function GC.Sell.OnAuctionCanceled(auctionID)
+  GC.SellJournal.Note("auction-cancelled", tostring(auctionID))
   local lots = GC.Sell.cancelledLots
   if not exact(auctionID) or auctionID <= 0 then
     -- An event that names no lot answers the one cancel still waiting, when there is exactly
@@ -184,6 +185,7 @@ function GC.Sell.OnAuctionCanceled(auctionID)
     return nil
   end
   lots[auctionID] = { at = time(), confirmed = true }
+  if S.cancelOut and S.cancelOut.auctionID == auctionID then Post.CancelAnswered("cancelled") end
   View.status(GC.L["Lot cancelled; wait for it to return to bags"])
   return auctionID
 end
