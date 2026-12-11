@@ -1172,6 +1172,30 @@ describe("Sell positions", function()
         GC.SellPositions.Proceeds({ { qty = 2, unit = 9789900, position = paid } }))
     end)
 
+    -- floor(floor(qty * unit) * 95 / 100): each product goes straight while it is under 2^52, and bit
+    -- by bit past it (mulDivFloor). The reference splits 95/100 = 19/20 at a multiple of 20, where no
+    -- double rounds, so it holds on the 5.1 that CI runs as well as on a newer Lua.
+    it("is exact on either side of where a product stops going straight", function()
+      local function reference(qty, unit)
+        local value = qty * unit
+        if value > 9007199254740991 then return nil end
+        local rest = value % 20
+        return 19 * ((value - rest) / 20) + math.floor(19 * rest / 20)
+      end
+      local edge95 = math.floor(2 ^ 52 / 95)
+      local cases = { { 0, 5 }, { 7, 0 }, { 1, 1 }, { 2, 9789900 }, { 3, 33 }, { 1, 2 ^ 52 - 1 }, { 1, 2 ^ 52 },
+        { 1, 2 ^ 52 + 1 }, { 2, 2 ^ 51 + 1 }, { 1, 9007199254740991 }, { 3, 1501199875790165 } }
+      for delta = -2, 2 do cases[#cases + 1] = { 1, edge95 + delta } end
+      math.randomseed(1211)
+      for _ = 1, 3000 do cases[#cases + 1] = { math.random(1, 2 ^ 23), math.random(1, 2 ^ 30) } end
+      for _, case in ipairs(cases) do
+        local net = GC.SellPositions.Net(case[1], case[2])
+        assert.equal(reference(case[1], case[2]), net, ("Net(%.0f, %.0f)"):format(case[1], case[2]))
+        -- A whole number, never "19000.0" on a Lua that tells the two apart.
+        if net and math.type then assert.equal("integer", math.type(net)) end
+      end
+    end)
+
     it("is nil without both figures, or past exact accounting", function()
       assert.is_nil(GC.SellPositions.Net(nil, 100))
       assert.is_nil(GC.SellPositions.Net(2, nil))

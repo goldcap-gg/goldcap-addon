@@ -70,9 +70,20 @@ end
 -- Computes floor(left * right / denominator) without ever constructing the
 -- product. SavedVariables numbers are exact only through MAX_EXACT, so a
 -- direct multiply can wrap on Lua integer builds or round on double builds.
+--
+-- A product under 2^52 is exact on both, and so is one division of it: that one goes straight,
+-- as Core/SellPositions.lua's twin of this does, and the bit-by-bit sum below takes the rest.
+local DIRECT_LIMIT = 2 ^ 52
 local function mulDivFloor(left, right, denominator)
   if not isExactInteger(left) or not isExactInteger(right)
       or not isPositiveInteger(denominator) then return nil end
+  if denominator <= DIRECT_LIMIT and (right == 0 or left <= DIRECT_LIMIT / right) then
+    local product = left * right
+    local quotient = math.floor(product / denominator)
+    -- A quotient just under a whole number can round up to it.
+    if quotient * denominator > product then quotient = quotient - 1 end
+    return quotient
+  end
 
   local whole = math.floor(left / denominator)
   local remainder = left - whole * denominator
@@ -636,22 +647,44 @@ function GC.Acquisitions.WasListedAt(activity, unit, at)
   return isExactInteger(seenAt) and seenAt <= at
 end
 
+-- The string checks of a stored activity, by its map key: its position key against its item, and
+-- its scope key against its owner and the key it is stored under. They read only fields a record
+-- never changes once made, and a character's key moving rewrites them (GC.Game's key move), which
+-- reads as another record here. GetActivities runs them over every record on each compose of the
+-- Sell tab: about 4 ms of every post (1181 records, owner's save, 2026-12-11).
+local keyChecks = {}
+
+local function activityKeysValid(mapKey, activity)
+  local seen = keyChecks[mapKey]
+  if seen and seen.positionKey == activity.positionKey and seen.itemID == activity.itemID
+      and seen.character == activity.character and seen.region == activity.region
+      and seen.scopeKey == activity.scopeKey then
+    return seen.ok
+  end
+  local ok = positionKeyMatchesItem(activity.positionKey, activity.itemID)
+  if ok then
+    local scopeKey = GC.Acquisitions.ScopeKey(activity.positionKey,
+      { char = activity.character, region = activity.region })
+    ok = scopeKey ~= nil and activity.scopeKey == scopeKey and mapKey == scopeKey
+  end
+  keyChecks[mapKey] = { positionKey = activity.positionKey, itemID = activity.itemID,
+    character = activity.character, region = activity.region, scopeKey = activity.scopeKey, ok = ok }
+  return ok
+end
+
 local function validStoredActivity(mapKey, activity)
   if not isNonEmptyString(mapKey) or type(activity) ~= "table"
       or not isPositiveInteger(activity.itemID)
-      or not positionKeyMatchesItem(activity.positionKey, activity.itemID)
       or not isNonEmptyString(activity.itemName) or not isNonEmptyString(activity.character)
       or not isNonEmptyString(activity.region) or not isExactInteger(activity.firstSeenAt)
       or (activity.lastSeenAt ~= nil and not isExactInteger(activity.lastSeenAt))
       or (activity.lastPostedAt ~= nil and not isExactInteger(activity.lastPostedAt))
       or (activity.lastPostedQty ~= nil and not isPositiveInteger(activity.lastPostedQty))
-      or not validListedUnits(activity.listedUnits) then
+      or not validListedUnits(activity.listedUnits)
+      or not activityKeysValid(mapKey, activity) then
     return nil
   end
-  local scopeKey = GC.Acquisitions.ScopeKey(activity.positionKey,
-    { char = activity.character, region = activity.region })
-  if not scopeKey or activity.scopeKey ~= scopeKey or mapKey ~= scopeKey then return nil end
-  return scopeKey
+  return mapKey
 end
 
 local function validEvidenceKeys(keys)

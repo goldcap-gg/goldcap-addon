@@ -53,10 +53,17 @@ end
 -- out of S.pacePosted: a lot that sells or is cancelled off that list later is no longer up, and
 -- must not count again. Each item's run of lots that came back unsold since its last sale, on this
 -- character, is Core/ForeverDeposits.lua's (also Camelot only); without it every item reads none.
--- nil without the module (retail).
+-- nil without the module (retail). The three durations are read once a compose: each position asks
+-- for all three, and each read asks the client which game it is (GC.GroupRules.HoursOf), about 3 ms
+-- of every post over 334 positions (owner's save, 2026-12-11).
 local function paceContext(scope, now)
   if not GC.ForeverPace then return nil end
-  return { hoursOf = GC.GroupRules and GC.GroupRules.HoursOf, settingIndex = GC.Flips.PostDurationIndex(),
+  local hoursOf
+  if GC.GroupRules and GC.GroupRules.HoursOf then
+    local hours = { GC.GroupRules.HoursOf(1), GC.GroupRules.HoursOf(2), GC.GroupRules.HoursOf(3) }
+    hoursOf = function(index) return hours[index] end
+  end
+  return { hoursOf = hoursOf, settingIndex = GC.Flips.PostDurationIndex(),
     slowOn = GC.Sell.SlowSellersOn(), recent = S.pacePosted,
     streakFor = function(itemID)
       if GC.ForeverDeposits then return GC.ForeverDeposits.Streak(itemID, scope, now) end

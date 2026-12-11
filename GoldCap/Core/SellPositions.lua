@@ -35,8 +35,21 @@ end
 -- The acquisition store's accounting has the same exact-number constraint.  Keep resale
 -- projections inside that boundary too: this computes floor(left * right / denominator)
 -- without ever constructing an unsafe product.
+--
+-- Prices and quantities keep the product far below 2^52, where it is exact on both builds (a
+-- double, and Lua 5.5's integers, which do not wrap there), and so is one division of it. That
+-- product goes straight; the bit-by-bit sum below is for a larger one. Every position runs it a
+-- dozen times or more, and the sum cost a post about 10 ms (owner's save, 2026-12-11).
+local DIRECT_LIMIT = 2 ^ 52
 local function mulDivFloor(left, right, denominator)
   if not exact(left) or not exact(right) or not positive(denominator) then return nil end
+  if denominator <= DIRECT_LIMIT and (right == 0 or left <= DIRECT_LIMIT / right) then
+    local product = left * right
+    local quotient = math.floor(product / denominator)
+    -- A quotient just under a whole number can round up to it.
+    if quotient * denominator > product then quotient = quotient - 1 end
+    return quotient
+  end
   local whole = math.floor(left / denominator)
   local remainder = left - whole * denominator
   local bits, quotient, current = {}, 0, 0
