@@ -7049,6 +7049,8 @@ local function showGoneState(row, message)
     -- quick-fill must grey out too -- without this they'd keep whatever editable state the
     -- "ready" stage last painted, on a dialog whose deal is already dead.
     if refreshQtyRow then refreshQtyRow() end
+    -- Nothing left on it for the DEALS key to press: its next press closes it (GC.Sniper._DeadEnd).
+    GC.Sniper._MarkDeadEnd(nil)
   end
 end
 
@@ -7876,6 +7878,8 @@ local function applyRequeryResult(row, itemID, live)
           dialog.primaryBtn:Disable()
           setDialogStatus((GC.L["not enough gold: total %s, you have %s"])
             :format(GC.Util.FormatMoney(total), GC.Util.FormatMoney(GetMoney())), 1, 0.3, 0.3)
+          -- Neither this nor the two refusals below is the DEALS key's to press (GC.Sniper._DeadEnd).
+          GC.Sniper._MarkDeadEnd(row)
         elseif arm.refuse == "wallet" then
           -- Past the wallet share alone, and the gold pays for it: the player may buy it anyway,
           -- warned on the first click and bought on the second (GC.BuyOverLimit.FirstClick).
@@ -7891,11 +7895,13 @@ local function applyRequeryResult(row, itemID, live)
             dialog.primaryBtn:Disable()
             setDialogStatus(GC.L["Costs more than your per-buy wallet limit allows."], 1, 0.3, 0.3)
           end
+          GC.Sniper._MarkDeadEnd(row)
         elseif arm.refuse == "units" then
           -- Plan 3c, Decision 5: Max units per buy holds for a Forever buy of either kind, and a
           -- lot is bought whole.
           dialog.primaryBtn:Disable()
           setDialogStatus(GC.L["This lot holds more units than your Max units per buy."], 1, 0.3, 0.3)
+          GC.Sniper._MarkDeadEnd(row)
         else
           if capMiss then
             armLoudConfirm(row, label)
@@ -7956,6 +7962,11 @@ local function applyRequeryResult(row, itemID, live)
         setPrimaryLabel(GC.L["Buy"])
         dialog.primaryBtn:Disable()
       end
+      -- The market has answered no: the Check the button offers would only come back with this
+      -- answer again (Discord 2026-12-11: the key kept checking a deal that was gone), so the
+      -- DEALS key closes the window instead (GC.Sniper._DeadEnd). Not when the gold has just
+      -- come in: that Check is a new question.
+      if not covered and dialog and dialog.row == row then GC.Sniper._MarkDeadEnd(row) end
     end
   else
     showGoneState(row, GC.L["listing gone: already bought out or price changed"])
@@ -12576,6 +12587,7 @@ local function createDialog()
     dialog.stampedUnit = nil
     dialog.stampedTotal = nil
     dialog.bookLevels = nil -- Fix 2: the Quantity box's clamp ceiling must not survive past this dialog session either
+    dialog.deadEnd = nil -- GC.Sniper._MarkDeadEnd: the mark is this window's, never the next one's
     -- The player is leaving this Check's pane, however it closed -- Cancel, Escape, a purchase
     -- that resolved, or a Buy click on another row (abortRowPurchase hides the window first) --
     -- so its refusal now hides like any other (GC.Sniper._LeavePane).
@@ -12684,6 +12696,7 @@ local function openDialog(row, deal, bidOn)
   dialog.cancelBtn:SetLabel(GC.L["Cancel"])
   dialog.cancelBtn:Enable()
   dialog.stuck = nil
+  dialog.deadEnd = nil
   hideRequoteBanner()
   dialog.deal = deal
   local discovery = { status = deal.status or "WATCH", reasons = { deal.reason or "live_verification_required" },
@@ -12944,6 +12957,62 @@ function GC.Sniper._PressPrimary()
   onDialogPrimaryClick()
   dialog.byKey = nil
   return "primary"
+end
+
+-- The buy window has nothing left for the DEALS key to press (Discord 2026-12-11: a player buying
+-- by key without looking at the screen kept pressing on a deal that was gone). Marked where the
+-- window says so: "Gone" (showGoneState), a Check the market answered no (applyRequeryResult), and
+-- a lot the gold or the per-buy limits refuse. The mark holds while the window still shows that
+-- very answer: the same row, at the same stage, on the same decision, under the same word, so a
+-- new Check or an arm lets it go without being told. Fields, not locals: this chunk sits near
+-- Lua's 200-local ceiling.
+function GC.Sniper._MarkDeadEnd(row)
+  if not dialog then return end
+  dialog.deadEnd = { row = row or false, stage = row and row.purchaseStage,
+    snap = row and row.decisionSnapshot, word = dialog.primaryWord }
+end
+
+-- Whether the window is such a dead end for the key: marked as one, given up on its purchase
+-- (GC.Sniper._DialogStuck, what Cancel is then the way out of), or holding a buy past the player's
+-- limits, which only the mouse takes (GC.BuyOverLimit.KeyMayPress). Never with a purchase the
+-- server is still answering.
+function GC.Sniper._DeadEnd()
+  if not (dialog and dialog:IsVisible()) then return false end
+  if GC.Sniper._DialogStuck() then return true end
+  if GC.Sniper._DialogBusy() then return false end
+  local mark, row = dialog.deadEnd, dialog.row
+  if mark and mark.row == (row or false) and mark.word == dialog.primaryWord
+      and (not row or (row.purchaseStage == mark.stage and row.decisionSnapshot == mark.snap)) then
+    return true
+  end
+  local armed = row and row.purchaseStage == "ready" and row.decisionSnapshot
+  return (armed and GC.BuyOverLimit and not GC.BuyOverLimit.KeyMayPress(armed)) and true or false
+end
+
+-- The key's press on a dead end: the window closes as its Cancel (or Close) does, and a deal still
+-- on the board hands the pick to the next deal the key could open, so the press after this opens
+-- that one and not this one again. Worked out before the close, which may render the board
+-- without the deal. Waits LIM.STEP_SETTLE_SECONDS from the button's word, as a press of it would.
+-- Answers "close", or nil when it waits.
+function GC.Sniper._LeaveDeadEnd()
+  if dialog.slider and dialog.slider:Leaving() then return nil end
+  if GetTime() - (dialog.primarySince or 0) < LIM.STEP_SETTLE_SECONDS then return nil end
+  local left = dialog.row and dialog.row.deal
+  if left then
+    local list, at = GC.Sniper._DealRows(), nil
+    for i, r in ipairs(list) do
+      if r.deal.itemID == left.itemID then at = i end
+    end
+    for i = (at or #list) + 1, #list do
+      if GC.Sniper._RowOpens(list[i]) then
+        GC.Sniper._pick = { itemID = list[i].deal.itemID, slot = at }
+        GC.Sniper._pickCursor = GC.Util.CursorMark()
+        break
+      end
+    end
+  end
+  GC.Sniper._CancelDialog()
+  return "close"
 end
 
 -- The DEALS key's name at the right end of the buy window's main button ("F"), so a player who has
@@ -13209,10 +13278,16 @@ end
 -- top deal the player can see. The pick comes first because it is always the newer choice: the
 -- cursor entering a row clears it (createRow's OnEnter), and the keys start it from that row. That press does nothing more: the next one is the window's. Only
 -- with the auction house open: a window opened with nothing to check would only be in the way.
--- Answers "primary", "open" or nil.
+-- A buy window with nothing left for the key to press (GC.Sniper._DeadEnd) is closed by the press
+-- instead, so the key never goes dead on a deal that is gone. Answers "primary", "open", "close"
+-- or nil.
 function GC.Sniper.StepKey()
   if not (frame and frame:IsVisible()) then return nil end
-  if dialog and dialog:IsVisible() then return GC.Sniper._PressPrimary() end
+  if dialog and dialog:IsVisible() then
+    -- A window with nothing left to press closes instead, and the next press opens the next deal.
+    if GC.Sniper._DeadEnd() then return GC.Sniper._LeaveDeadEnd() end
+    return GC.Sniper._PressPrimary()
+  end
   if view ~= "deals" or not ahOpen then return nil end
   local target
   if GC.Sniper._pick then
