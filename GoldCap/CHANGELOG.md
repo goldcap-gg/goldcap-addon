@@ -2,9 +2,10 @@
 
 ## 0.57.1 (unreleased)
 
-- The GoldCap button by the minimap now takes the look of your button drawer. In FlareUI's drawer on
-  WoW: Forever it stayed round among square ones. It stands where you left it, and its menu, its
-  tooltip and Hide this button work as before.
+- The GoldCap button by the minimap takes the look of your button drawer. In FlareUI's drawer on
+  WoW: Forever it stayed round among square ones. On the minimap it stands where you left it, with
+  the same menu and tooltip. Hide this button, used inside FlareUI's drawer, takes it out after
+  /reload.
 
 ## 0.57.0 (2026-12-11)
 
