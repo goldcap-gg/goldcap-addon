@@ -1319,8 +1319,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
     -- decides its own spell fresh instead of inheriting this one's.
     if GC.ForeverLoot then GC.ForeverLoot.OnLootClosed() end
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-    local _, _, spellID = ...
+    local _, castGUID, spellID = ...
     if GC.ForeverLoot then GC.ForeverLoot.OnSpellSucceeded(spellID) end
+    if GC.ForeverLootNames then GC.ForeverLootNames.OnCastSucceeded(castGUID) end
   elseif event == "BAG_UPDATE_DELAYED" then
     -- The Sell tab's Post reads a bag location cached at paint time; re-pin it to where the stack
     -- sits now, while that tab is on screen (GC.Sell.OnBagsChanged, Services/Sell/Bags.lua). First in
@@ -1412,7 +1413,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
       GC.ForeverScan.SayImpact()
     end
     if GC.ForeverRoad then GC.ForeverRoad.OnEnteringWorld() end
-    if GC.ForeverLoot then GC.ForeverLoot.MaybeIntro() end
+    local lootIntro = GC.ForeverLoot and GC.ForeverLoot.MaybeIntro()
+    if GC.FarmClient then GC.FarmClient.MaybeShareIntro(lootIntro) end
     -- The Companion's line in chat (UI/WelcomeFrame.lua), once a load, a few seconds after the
     -- loading screen so the client's own login lines do not bury it.
     if not GC._saidAtLogin and GC.WelcomeUI and GC.WelcomeUI.SayAtLogin then
@@ -1433,7 +1435,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
     -- never exists elsewhere). itemID lets it ignore an answer it was not waiting for (M1).
     if GC.Hero then GC.Hero.OnItemInfo(itemID) end
   elseif event == "UNIT_SPELLCAST_SENT" then
-    local _, _, _, spellID = ...
+    local _, target, castGUID, spellID = ...
+    if GC.ForeverLootNames then GC.ForeverLootNames.OnCastSent(target, castGUID) end
     if GC.CraftCapture then
       GC.CraftCapture.OnCastSent(spellID, time())
       ensureCraftTicker()

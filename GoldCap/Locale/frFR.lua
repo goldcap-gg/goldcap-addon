@@ -199,8 +199,20 @@ GC.Locales.frFR = {
   ["Don't skip"] = "Ne plus ignorer",
   ["Everything here is bought"] = "Tout est acheté ici",
   ["From goldcap.gg: manage it there"] = "De goldcap.gg : gère-la là-bas",
-  ["GoldCap now counts what drops from what you loot, with no names, for drop rates on goldcap.gg. The Companion shares it once that part is released. Type /gc loot off to stop."] =
-    "GoldCap compte désormais ce que lâchent les créatures que vous dépouillez, sans aucun nom, pour les taux de butin sur goldcap.gg. Le Companion le partagera dès que cette partie sortira. Tapez /gc loot off pour arrêter.",
+  ["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."] =
+    "GoldCap compte maintenant ce qui tombe de ce que vous pillez, pour les taux de butin sur goldcap.gg. Il garde les noms des créatures, des objets et des lieux, jamais ceux des joueurs. Le Companion les partagera quand cette partie sera publiée. Tapez /gc loot off pour arrêter.",
+  ["With the Companion paired, your ended farm sessions go to goldcap.gg, so everyone can see gold an hour: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
+    "Avec le Companion associé, vos sessions de farm terminées vont sur goldcap.gg, pour que tout le monde voie l'or par heure : temps, zones et donjons, butin, niveau, classe et taille du groupe, jamais le nom de votre personnage. Les sessions déjà gardées partent aussi.",
+  ["Turn it off in %s."] =
+    "À désactiver dans %s.",
+  ["Share farm sessions"] =
+    "Partager les sessions de farm",
+  ["Sharing on"] =
+    "Partage activé",
+  ["Sharing off"] =
+    "Partage désactivé",
+  ["Farm sessions are no longer shared."] =
+    "Les sessions de farm ne sont plus partagées.",
   ["Items in your bags that fetch more on the auction house than at a vendor: %d (%s more)."] =
     "Objets de vos sacs qui valent plus à l'hôtel des ventes que chez un marchand : %d (%s de plus).",
   ["Items still loading: %d. Open this again in a moment."] =

@@ -780,7 +780,7 @@ local function build(sniperFrame)
   -- the game (UI/FarmMini_Camelot.lua). Under TOOLTIPS.
   local lootCard
   if isForeverClient() and GC.ForeverFarm then
-    lootCard = card(content, GC.L["LOOT"], GC.FarmMini and 4 or 3)
+    lootCard = card(content, GC.L["LOOT"], 3 + (GC.FarmMini and 1 or 0) + (GC.FarmClient and 1 or 0))
     lootCard:SetPoint("TOPLEFT", tooltipCard, "BOTTOMLEFT", 0, -12)
     lootCard:SetPoint("RIGHT", content, "CENTER", -7, 0)
     columns.left[#columns.left + 1] = lootCard
@@ -1248,6 +1248,28 @@ local function build(sniperFrame)
       toggleRow(lootCard, 4, GC.L["Farm window"], "farmMini",
         GC.L["A small window over the game with gold an hour while you farm. Drag it anywhere; + on it shows more. /gc farm mini turns it on or off too."],
         false, function(on) GC.FarmMini.SetOn(on) end)
+    end
+    -- Kept with the Forever save (forever.farmShare), not with the settings DEFAULTS puts back: what
+    -- the player turned off only the player turns on.
+    if GC.FarmClient then
+      local y, text = lootCard.rowY(GC.FarmMini and 5 or 4), GC.L["Share farm sessions"]
+      local share = makeToggle(lootCard)
+      share:SetPoint("TOPRIGHT", -Theme.pad.m, y)
+      local shareLabel = Theme.Label(lootCard, 12)
+      shareLabel:SetPoint("TOPLEFT", Theme.pad.m, y)
+      shareLabel:SetJustifyH("LEFT")
+      shareLabel:SetText(text)
+      addRow(lootCard, shareLabel, share, share:GetWidth())
+      refreshers[#refreshers + 1] = function()
+        share.checkButton:SetChecked(GC.FarmClient.Share() == true)
+        share:Paint()
+      end
+      share.checkButton:SetScript("OnClick", function(self)
+        GC.FarmClient.SetShare(self:GetChecked() and true or false)
+        share:Paint()
+      end)
+      attachExplanation({ shareLabel, share }, text, GC.ForeverFarm.ShareText(),
+        GC.L["Default: %s"]:format(GC.L["on"]))
     end
   end
 

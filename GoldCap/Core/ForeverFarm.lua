@@ -19,10 +19,14 @@ local _, GC = ...
 -- pick (Basis): each item at the better of the two (the default, as the bags' "best"), at a vendor,
 -- or on the auction house.
 --
--- Per character, local only (nothing uploads it): GoldCapDB.forever.farm[<character GUID>] =
+-- Per character. The companion shares the ended ones, and only once the player was told and
+-- while they leave it on (Farm.Share): GoldCapDB.forever.farm[<character GUID>] =
 --   { v = 1, cur = <session> | nil, past = { <session>, ... } }      past: newest first, at most KEEP
 --   session = { start, lastLoot, loots, coin (copper), lootPlayed (seconds, the session's time),
 --     map = <uiMapID of its first loot> | nil,
+--     lvl = <the player's level>, class = "ROGUE" | nil,  -- at its latest loot
+--     party = <the most in the group at a loot, 1 alone> | nil,
+--     inst = <instance id> | nil,               -- when every loot was in that one instance
 --     last, played, pz = { [uiMapID] = s }      -- the clock, and the time since the last loot
 --     zones = { [uiMapID] = seconds }, items = { [itemID] = { n = units, q = quality, b = true (bound) } },
 --     ended = <epoch of its last loot> | nil }  -- set when it ends, with each item's v and a
@@ -126,9 +130,41 @@ function Farm.Latest(r, now, price)
   return Farm.Current(r, now, price) or (r and r.past[1]) or nil
 end
 
+-- Whether ended sessions go to goldcap.gg, for every character of the save: nil until the player
+-- has been told (FC.MaybeShareIntro), then true, or false once they turned it off. Only true shares.
+function Farm.Share(prefs)
+  if type(prefs) ~= "table" or type(prefs.farmShare) ~= "boolean" then return nil end
+  return prefs.farmShare
+end
+
+function Farm.SetShare(prefs, on)
+  if type(prefs) == "table" then prefs.farmShare = on == true end
+end
+
+-- What is shared and where to stop it: the line in chat, and the FARM tab's tooltip.
+function Farm.ShareText()
+  return GC.L["With the Companion paired, your ended farm sessions go to goldcap.gg, so everyone can see gold an hour: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."]
+end
+function Farm.ShareLine()
+  return Farm.ShareText() .. " " .. GC.L["Turn it off in %s."]:format(GC.L["Settings"] .. " > " .. GC.L["LOOT"])
+end
+
+-- Who looted and where, at one loot: { lvl, class, party, inst }, each nil when the client did not
+-- say. `party` and `inst` speak for every loot of the session, so they start with it: one begun
+-- before this was kept, or whose first loot had no answer, stays without.
+local function stamp(s, who, first)
+  s.lvl, s.class = who.lvl or s.lvl, who.class or s.class
+  if first then
+    s.party, s.inst = who.party, who.inst
+    return
+  end
+  if s.party and who.party then s.party = math.max(s.party, who.party) end
+  if s.inst ~= who.inst then s.inst = nil end
+end
+
 -- A loot window opened at `now`, the player in zone `map`: it starts a session when none is open,
--- and the time since the last loot becomes the session's. Answers the session.
-function Farm.Loot(r, now, map, price)
+-- and the time since the last loot becomes the session's. `who`: see stamp. Answers the session.
+function Farm.Loot(r, now, map, price, who)
   local s = Farm.Current(r, now, price)
   if not s then
     s = newSession(now)
@@ -142,6 +178,7 @@ function Farm.Loot(r, now, map, price)
     for m, seconds in pairs(s.pz) do s.zones[m] = (s.zones[m] or 0) + seconds end
     s.pz = {}
   end
+  stamp(s, type(who) == "table" and who or {}, s.loots == 0)
   s.lastLoot, s.loots = now, (s.loots or 0) + 1
   return s
 end

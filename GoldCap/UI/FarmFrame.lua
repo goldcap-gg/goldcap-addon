@@ -178,6 +178,7 @@ local function words(vm)
       coins(vm.card.min)) or GC.L["Loot cards are off."]
     return d
   end
+  d.share = vm.share and GC.L["Sharing on"] or GC.L["Sharing off"]
   local n = vm.now
   if n then
     local t = n.t
@@ -307,6 +308,11 @@ local function createIdle(c)
   return i
 end
 
+local function openSettings()
+  local S = GC.SettingsUI
+  if S and S.Toggle and not (S.IsShown and S.IsShown()) then S.Toggle() end
+end
+
 local function createList(c)
   local l = { head = heading(c), frame = card(c, Tokens.ink(0.02)), rows = {}, loot = {} }
   l.band = Theme.Solid(l.frame, "ARTWORK", Tokens.color.railTop) -- the headings on the rail's shade
@@ -318,6 +324,19 @@ local function createList(c)
   l.content:SetSize(FD.WIDTH, 1)
   l.scroll:SetScrollChild(l.content)
   l.none = label(l.content, 12, Theme.color.fgMuted)
+  -- Whether these sessions are shared: what that means on hover, the switch on a click.
+  l.share = CreateFrame("Button", nil, c)
+  l.share.text = label(l.share, 11, Theme.color.fgDim)
+  l.share.text:SetPoint("TOPLEFT", l.share, "TOPLEFT", 0, 0)
+  l.share:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, Theme.TooltipAnchor and Theme.TooltipAnchor(self) or "ANCHOR_RIGHT")
+    GameTooltip:SetText(GC.Util.ClientText(GC.L["Share farm sessions"]), 1, 1, 1)
+    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.ForeverFarm.ShareLine())), nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  l.share:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  l.share:SetScript("OnClick", openSettings)
   -- The open row's best loot, under it.
   l.open = CreateFrame("Frame", nil, l.content)
   l.open.bg = Theme.Solid(l.open, "BACKGROUND", Tokens.ink(0.03))
@@ -343,11 +362,6 @@ local function newSessionRow(parent)
   for i = 1, 5 do row.cells[i] = label(row, 12, Theme.color.fg) end
   row:SetScript("OnClick", function(self) Tab.ToggleSession(self.key) end)
   return row
-end
-
-local function openSettings()
-  local S = GC.SettingsUI
-  if S and S.Toggle and not (S.IsShown and S.IsShown()) then S.Toggle() end
 end
 
 local function createEmpty(c)
@@ -632,9 +646,14 @@ end
 local function layoutList(d, W, y, H)
   local l = view.list
   put(l.head, upper(GC.L["Last sessions"]))
-  local hh = wrapTo(l.head, W)
+  put(l.share.text, d.share)
+  local sw = hug(l.share.text)
+  local sh = heightOf(l.share.text)
+  reveal(l.share)
+  at(l.share, view.container, W - sw, y, sw, sh)
+  local hh = wrapTo(l.head, W - sw - FD.TILE_GAP)
   at(l.head, view.container, 0, y)
-  y = y + hh + FD.SMALL + 2
+  y = y + math.max(hh, sh) + FD.SMALL + 2
   local inner = W - 2 * FD.PX
   -- Each row's words first: the columns are as wide as their widest.
   for i, p in ipairs(d.past) do
@@ -771,7 +790,7 @@ local function layout(d)
   local W, H = currentWidth(), currentHeight()
   view.rects = {}
   if d.empty then
-    hideNow(); view.idle.frame:Hide(); view.list.frame:Hide(); view.list.head:Hide()
+    hideNow(); view.idle.frame:Hide(); view.list.frame:Hide(); view.list.head:Hide(); view.list.share:Hide()
     layoutEmpty(d, W, H)
     return
   end

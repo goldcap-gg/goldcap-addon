@@ -170,8 +170,20 @@ GC.Locales.enUS = {
   ["Everything else checks out. With more gold on this character, this is a buy."] = "Everything else checks out. With more gold on this character, this is a buy.",
   ["Everything here is bought"] = "Everything here is bought",
   ["GOLDCAP"] = "GOLDCAP",
-  ["GoldCap now counts what drops from what you loot, with no names, for drop rates on goldcap.gg. The Companion shares it once that part is released. Type /gc loot off to stop."] =
-    "GoldCap now counts what drops from what you loot, with no names, for drop rates on goldcap.gg. The Companion shares it once that part is released. Type /gc loot off to stop.",
+  ["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."] =
+    "GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop.",
+  ["With the Companion paired, your ended farm sessions go to goldcap.gg, so everyone can see gold an hour: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
+    "With the Companion paired, your ended farm sessions go to goldcap.gg, so everyone can see gold an hour: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too.",
+  ["Turn it off in %s."] =
+    "Turn it off in %s.",
+  ["Share farm sessions"] =
+    "Share farm sessions",
+  ["Sharing on"] =
+    "Sharing on",
+  ["Sharing off"] =
+    "Sharing off",
+  ["Farm sessions are no longer shared."] =
+    "Farm sessions are no longer shared.",
   ["HOLDING %d"] = "HOLDING %d",
   ["Items in your bags that fetch more on the auction house than at a vendor: %d (%s more)."] =
     "Items in your bags that fetch more on the auction house than at a vendor: %d (%s more).",

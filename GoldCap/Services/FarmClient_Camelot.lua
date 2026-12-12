@@ -59,6 +59,39 @@ function FC.Zone()
   return id
 end
 
+-- Who loots and where, for the session (Core/ForeverFarm.lua's stamp). GetNumGroupMembers counts the
+-- player, and is 0 alone.
+function FC.Who()
+  local lvl, class = plain(ask(_G.UnitLevel, "player")), plain(ask(_G.UnitClassBase, "player"))
+  local members = plain(ask(_G.GetNumGroupMembers))
+  return {
+    lvl = (type(lvl) == "number" and lvl > 0) and lvl or nil,
+    class = (type(class) == "string" and class ~= "") and class or nil,
+    party = type(members) == "number" and math.max(1, members) or nil,
+    inst = GC.ForeverLootNames and (GC.ForeverLootNames.Instance()) or nil,
+  }
+end
+
+-- Sharing ended sessions with goldcap.gg: nil until the player was told, then true or false.
+function FC.Share() return Farm.Share(GC.ForeverScan.Prefs()) end
+function FC.SetShare(on)
+  Farm.SetShare(GC.ForeverScan.Prefs(), on)
+  if GC.Farm and GC.Farm.RefreshIfShown then pcall(GC.Farm.RefreshIfShown) end
+end
+
+-- At login: says once what is shared and how to stop it, and only then turns it on. Not at the login
+-- the loot recorder's own first line is printed (`lootIntro`), and not while the player keeps the
+-- recorder off. What the player turned off stays off.
+local held = false
+function FC.MaybeShareIntro(lootIntro)
+  held = held or lootIntro == true
+  local p = GC.ForeverScan and GC.ForeverScan.Prefs()
+  if held or not p or p.lootOff or Farm.Share(p) ~= nil then return false end
+  GC.Print(Farm.ShareLine())
+  FC.SetShare(true)
+  return true
+end
+
 -- Enum.ItemBind: on pickup, quest, and the account bindings: none go to the auction house.
 local BOUND = { [1] = true, [4] = true, [7] = true, [8] = true, [9] = true }
 local function bound(itemID)
@@ -101,7 +134,7 @@ function FC.OnLootOpen(now)
   if not r then return end
   if not window.open then
     window.open, window.slots, window.credited = true, {}, {}
-    Farm.Loot(r, now or time(), FC.Zone(), FC.Price)
+    Farm.Loot(r, now or time(), FC.Zone(), FC.Price, FC.Who())
     refreshSold()
   end
   read()
@@ -190,7 +223,9 @@ end
 function FC.View(now)
   local r = FC.Record()
   if not r then return nil end
-  return GC.FarmView.Build(r, now or time(), FC.Price, settings(), FC.Zone())
+  local vm = GC.FarmView.Build(r, now or time(), FC.Price, settings(), FC.Zone())
+  vm.share = FC.Share() == true
+  return vm
 end
 
 -- Free slots in the plain bags, the backpack and bags 1 to NUM_BAG_SLOTS: a bag of another family

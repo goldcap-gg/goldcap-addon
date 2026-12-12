@@ -1,5 +1,15 @@
 # GoldCap
 
+## Unreleased
+
+- WoW: Forever: with the Companion paired, the farm sessions you have finished go to goldcap.gg, so
+  everyone can see gold an hour: time, zones and dungeons, loot, level, class and group size, never
+  your character's name. The sessions already kept go too. GoldCap says so once in chat, and the
+  switch is Share farm sessions in Settings > LOOT. The FARM tab shows whether it is on.
+- WoW: Forever: the loot counter also keeps what creatures, herbs, veins and chests are called and
+  which dungeon they were in. It never keeps a player's name. /gc loot off stops it, and stops
+  sharing your farm sessions too. /gc loot clear removes what it kept.
+
 ## 0.58.0 (2026-12-12)
 
 - WoW: Forever: DEALS, ITEMS finds more armor and weapons with a suffix, as in "of the Bear": pieces

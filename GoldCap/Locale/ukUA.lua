@@ -192,8 +192,20 @@ GC.Locales.ukUA = {
   ["Could not read that amount. Type it like 12g 50s."] = "Не вдалося прочитати суму. Введіть так: 12g 50s.",
   ["Don't skip"] = "Не пропускати",
   ["Everything here is bought"] = "Тут усе куплено",
-  ["GoldCap now counts what drops from what you loot, with no names, for drop rates on goldcap.gg. The Companion shares it once that part is released. Type /gc loot off to stop."] =
-    "GoldCap тепер рахує, що випадає зі здобичі, без імен, для шансів випадіння на goldcap.gg. Companion почне це передавати, коли ця частина вийде. Введіть /gc loot off, щоб вимкнути.",
+  ["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."] =
+    "GoldCap тепер рахує, що випадає з вашої здобичі, для шансів випадіння на goldcap.gg. Він зберігає назви істот, об'єктів і місць, але ніколи не імена гравців. Companion почне ділитися цим, коли вийде ця частина. Щоб зупинити, введіть /gc loot off.",
+  ["With the Companion paired, your ended farm sessions go to goldcap.gg, so everyone can see gold an hour: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
+    "Якщо Companion під'єднано, завершені сесії фарму надсилаються на goldcap.gg, щоб усі бачили золото за годину: час, зони й підземелля, здобич, рівень, клас і розмір групи, але ніколи не ім'я персонажа. Уже збережені сесії теж надішлються.",
+  ["Turn it off in %s."] =
+    "Вимкнути можна в %s.",
+  ["Share farm sessions"] =
+    "Ділитися сесіями фарму",
+  ["Sharing on"] =
+    "Надсилання увімкнено",
+  ["Sharing off"] =
+    "Надсилання вимкнено",
+  ["Farm sessions are no longer shared."] =
+    "Сесії фарму більше не надсилаються.",
   ["Items in your bags that fetch more on the auction house than at a vendor: %d (%s more)."] =
     "Предметів у сумках, що на аукціоні коштують більше, ніж у торговця: %d (на %s більше).",
   ["Items still loading: %d. Open this again in a moment."] =

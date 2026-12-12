@@ -231,7 +231,7 @@ describe("ForeverLoot in the client", function()
     assert.is_nil(db.forever.lootOff)
     GC.ForeverLoot.Slash("")
     assert.same({
-      "Loot counting is off. Type /gc loot clear to remove what was recorded.",
+      "Loot counting is off. Type /gc loot clear to remove what was recorded. Farm sessions are no longer shared.",
       "Loot counting is on.",
       "Loot counting is on.",
     }, printed)

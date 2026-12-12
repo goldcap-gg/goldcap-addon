@@ -174,7 +174,10 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     -- The farm session: its rules beside the loot recorder whose window reader it shares, the file
     -- that reads the loot window beside the other Forever reader, the loot card after the deal
     -- sound it plays, and the Sold tab's farm card after the other Forever addition to that tab.
-    ["Core/ForeverFarm.lua"] = "Core/ForeverLoot.lua",
+    -- What the recorder's sources are called, right after it, before the farm session that asks it
+    -- for the instance.
+    ["Core/ForeverLootNames.lua"] = "Core/ForeverLoot.lua",
+    ["Core/ForeverFarm.lua"] = "Core/ForeverLootNames.lua",
     ["Services/FarmClient_Camelot.lua"] = "Services/SourcesClient_Camelot.lua",
     ["UI/LootCard_Camelot.lua"] = "UI/DealSound.lua",
     ["UI/SoldFarm_Camelot.lua"] = "UI/SellPace_Camelot.lua",

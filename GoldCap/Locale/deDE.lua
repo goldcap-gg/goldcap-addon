@@ -199,8 +199,20 @@ GC.Locales.deDE = {
   ["Don't skip"] = "Nicht überspringen",
   ["Everything here is bought"] = "Hier ist alles gekauft",
   ["From goldcap.gg: manage it there"] = "Von goldcap.gg: dort verwalten",
-  ["GoldCap now counts what drops from what you loot, with no names, for drop rates on goldcap.gg. The Companion shares it once that part is released. Type /gc loot off to stop."] =
-    "GoldCap zählt jetzt, was bei deiner Beute fällt, ohne Namen, für Dropraten auf goldcap.gg. Der Companion teilt es, sobald dieser Teil erscheint. Tippe /gc loot off, um es zu beenden.",
+  ["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."] =
+    "GoldCap zählt jetzt, was aus deiner Beute fällt, für Dropraten auf goldcap.gg. Es behält die Namen von Kreaturen, Objekten und Orten, nie die von Spielern. Der Companion teilt das, sobald dieser Teil veröffentlicht ist. Mit /gc loot off hörst du auf.",
+  ["With the Companion paired, your ended farm sessions go to goldcap.gg, so everyone can see gold an hour: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
+    "Ist der Companion verbunden, gehen deine beendeten Farmsitzungen an goldcap.gg, damit alle das Gold pro Stunde sehen: Zeit, Zonen und Dungeons, Beute, Stufe, Klasse und Gruppengröße, nie der Name deines Charakters. Die schon gespeicherten Sitzungen gehen auch mit.",
+  ["Turn it off in %s."] =
+    "Ausschalten unter %s.",
+  ["Share farm sessions"] =
+    "Farmsitzungen teilen",
+  ["Sharing on"] =
+    "Teilen an",
+  ["Sharing off"] =
+    "Teilen aus",
+  ["Farm sessions are no longer shared."] =
+    "Farmsitzungen werden nicht mehr geteilt.",
   ["Items in your bags that fetch more on the auction house than at a vendor: %d (%s more)."] =
     "Gegenstände in deinen Taschen, die im Auktionshaus mehr bringen als beim Händler: %d (%s mehr).",
   ["Items still loading: %d. Open this again in a moment."] =

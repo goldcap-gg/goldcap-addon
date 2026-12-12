@@ -189,8 +189,20 @@ GC.Locales.ruRU = {
   ["Could not read that amount. Type it like 12g 50s."] = "Не удалось прочитать сумму. Введите так: 12g 50s.",
   ["Don't skip"] = "Не пропускать",
   ["Everything here is bought"] = "Здесь всё куплено",
-  ["GoldCap now counts what drops from what you loot, with no names, for drop rates on goldcap.gg. The Companion shares it once that part is released. Type /gc loot off to stop."] =
-    "GoldCap теперь считает, что выпадает из добычи, без имён, для шансов выпадения на goldcap.gg. Companion начнёт это передавать, когда эта часть выйдет. Введите /gc loot off, чтобы отключить.",
+  ["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."] =
+    "GoldCap теперь считает, что выпадает из вашей добычи, для шансов выпадения на goldcap.gg. Он хранит названия существ, объектов и мест, но никогда не имена игроков. Companion начнёт делиться этим, когда выйдет эта часть. Чтобы остановить, введите /gc loot off.",
+  ["With the Companion paired, your ended farm sessions go to goldcap.gg, so everyone can see gold an hour: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
+    "Если Companion подключён, завершённые сессии фарма отправляются на goldcap.gg, чтобы все видели золото в час: время, зоны и подземелья, добыча, уровень, класс и размер группы, но никогда не имя персонажа. Уже сохранённые сессии тоже отправятся.",
+  ["Turn it off in %s."] =
+    "Отключить можно в %s.",
+  ["Share farm sessions"] =
+    "Делиться сессиями фарма",
+  ["Sharing on"] =
+    "Отправка включена",
+  ["Sharing off"] =
+    "Отправка выключена",
+  ["Farm sessions are no longer shared."] =
+    "Сессии фарма больше не отправляются.",
   ["Items in your bags that fetch more on the auction house than at a vendor: %d (%s more)."] =
     "Предметов в сумках, которые на аукционе стоят больше, чем у торговца: %d (на %s больше).",
   ["Items still loading: %d. Open this again in a moment."] =

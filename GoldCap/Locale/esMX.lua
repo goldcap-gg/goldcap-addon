@@ -203,8 +203,20 @@ GC.Locales.esMX = {
   ["Don't skip"] = "No omitir",
   ["Everything here is bought"] = "Aquí está todo comprado",
   ["From goldcap.gg: manage it there"] = "De goldcap.gg: gestiónala allí",
-  ["GoldCap now counts what drops from what you loot, with no names, for drop rates on goldcap.gg. The Companion shares it once that part is released. Type /gc loot off to stop."] =
-    "GoldCap ahora cuenta lo que sueltan las criaturas que despojas, sin nombres, para las probabilidades de botín en goldcap.gg. El Companion lo compartirá cuando esa parte salga. Escribe /gc loot off para detenerlo.",
+  ["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."] =
+    "GoldCap ahora cuenta lo que cae de lo que saqueas, para las tasas de botín en goldcap.gg. Guarda los nombres de criaturas, objetos y lugares, nunca los de jugadores. El Companion lo compartirá cuando esa parte esté publicada. Escribe /gc loot off para parar.",
+  ["With the Companion paired, your ended farm sessions go to goldcap.gg, so everyone can see gold an hour: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
+    "Con el Companion vinculado, tus sesiones de farmeo terminadas van a goldcap.gg para que todos vean el oro por hora: tiempo, zonas y mazmorras, botín, nivel, clase y tamaño del grupo, nunca el nombre de tu personaje. Las sesiones ya guardadas también se envían.",
+  ["Turn it off in %s."] =
+    "Desactívalo en %s.",
+  ["Share farm sessions"] =
+    "Compartir sesiones de farmeo",
+  ["Sharing on"] =
+    "Se comparte",
+  ["Sharing off"] =
+    "No se comparte",
+  ["Farm sessions are no longer shared."] =
+    "Las sesiones de farmeo ya no se comparten.",
   ["Items in your bags that fetch more on the auction house than at a vendor: %d (%s more)."] =
     "Objetos de tus bolsas que valen más en la casa de subastas que en un vendedor: %d (%s más).",
   ["Items still loading: %d. Open this again in a moment."] =

@@ -103,6 +103,7 @@ Core/HeroSpec.lua
 Core/HeroModels.lua
 Core/HeroView.lua
 Core/ForeverLoot.lua
+Core/ForeverLootNames.lua
 Core/ForeverFarm.lua
 Core/FarmView.lua
 Core/HotSet.lua

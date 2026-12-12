@@ -3,7 +3,8 @@ local _, GC = ...
 -- WoW: Forever's loot recorder (plan 3e, growth spec D8): what dropped from what the player
 -- looted, counted per source and zone -- a drop-rate dataset nobody else has, because Blizzard
 -- ships no loot tables for Forever (research F9). The companion uploads it; that contract is plan
--- 2a/3d's. Only counts: no character or realm name, no player or spawn GUID, no per-kill time.
+-- 2a/3d's. What the sources are called is kept apart (Core/ForeverLootNames.lua), because the
+-- readers of these rows are strict. Only counts: no character or realm name, no player or spawn GUID, no per-kill time.
 -- Off with /gc loot off (GoldCapDB.forever.lootOff). Never on, and never written, on retail.
 --
 -- Saved shape "loot v1" -- GoldCapDB.foreverLoot:
@@ -308,7 +309,10 @@ function GC.ForeverLoot.OnLootReady()
   local p = GC.Game and GC.Game.Passport and GC.Game.Passport() or {}
   local ctx = { map = mapID(), level = playerLevel(), spell = sessionSpell, now = now, region = p.regionId, build = p.build }
   GC.ForeverLoot.Ensure(store, ctx)
-  GC.ForeverLoot.Record(store, readWindow(), ctx, seenMarks)
+  local window = readWindow()
+  GC.ForeverLoot.Record(store, window, ctx, seenMarks)
+  -- What the sources are called, kept apart from the rows. Under pcall: a name must not cost a count.
+  if GC.ForeverLootNames then pcall(GC.ForeverLootNames.OnWindow, window) end
 end
 
 -- Once per account, in Forever: what it counts and how to stop it (D14).
@@ -316,7 +320,7 @@ function GC.ForeverLoot.MaybeIntro()
   local p = prefs()
   if not p or p.lootIntro then return false end
   p.lootIntro = true
-  GC.Print(GC.L["GoldCap now counts what drops from what you loot, with no names, for drop rates on goldcap.gg. The Companion shares it once that part is released. Type /gc loot off to stop."])
+  GC.Print(GC.L["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."])
   return true
 end
 
@@ -330,10 +334,16 @@ function GC.ForeverLoot.Slash(rest)
     -- what has already been recorded.
     local root = GC.ForeverScan.Root()
     if root then root.foreverLoot = nil end
+    if GC.ForeverLootNames then GC.ForeverLootNames.Clear(root) end
     GC.Print(GC.L["Loot record cleared."])
     return
   elseif word == "off" then
     p.lootOff = true
+    -- A player who stops the counting does not expect their farm sessions to go on being shared.
+    if GC.ForeverFarm then GC.ForeverFarm.SetShare(p, false) end
+    GC.Print(GC.L["Loot counting is off. Type /gc loot clear to remove what was recorded."] .. " "
+      .. GC.L["Farm sessions are no longer shared."])
+    return
   elseif word == "on" then
     p.lootOff = nil
   end
