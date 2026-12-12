@@ -2054,6 +2054,8 @@ GC.Locales.ukUA = {
   ["Post slow sellers for 24 h"] = "Повільний товар на 24 год",
   ["When you pick no duration and no group sets one, an item that sells under one per post, or came back unsold twice, goes up for 24 h."] =
     "Якщо ви не обрали строк і група його не задає, товар, що продається рідше разу за виставлення або двічі повернувся непроданим, виставляється на 24 год.",
+  ["Weapons and armor with a suffix, as in \"of the Bear\", always do."] =
+    "Зброя й обладунки з припискою на кшталт «of the Bear» завжди.",
   ["Came back unsold %d times since its last sale."] = "Повернень без продажу від останнього продажу: %d.",
   ["Came back unsold once since its last sale."] = "Від останнього продажу один раз повернувся непроданим.",
   -- WoW: Forever's HERO tab (UI/HeroFrame.lua).

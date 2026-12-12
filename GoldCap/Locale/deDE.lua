@@ -1985,6 +1985,8 @@ GC.Locales.deDE = {
   ["Post slow sellers for 24 h"] = "Langsame Ware für 24 Std. einstellen",
   ["When you pick no duration and no group sets one, an item that sells under one per post, or came back unsold twice, goes up for 24 h."] =
     "Wählst du keine Laufzeit und legt keine Gruppe eine fest, wird Ware, die sich seltener als einmal pro Angebot verkauft oder zweimal unverkauft zurückkam, für 24 Std. eingestellt.",
+  ["Weapons and armor with a suffix, as in \"of the Bear\", always do."] =
+    "Waffen und Rüstungen mit einem Zusatz wie „des Bären“ immer.",
   ["Came back unsold %d times since its last sale."] =
     "Seit dem letzten Verkauf %d-mal unverkauft zurückgekommen.",
   ["Came back unsold once since its last sale."] =

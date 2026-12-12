@@ -783,7 +783,7 @@ describe("Forever gear loop wiring", function()
       assert.is_nil(state.rang)
       -- Its sales a day go to its Check, which the board reads a buy by (GC.BoardRows.Bucket).
       assert.equal(2, GC.ForeverDeals.CeilingFor(15210).perDay)
-      -- 14301 at 5000 is over 40% of the dearest version's median: its version is never read.
+      -- 14301 at 5000 is over half the dearest version's median: its version is never read.
       assert.equal(2, state.versionReads)
       local key = GC.KeyPoll.VariantKeyFor(S._named[15210].entry, 0)
       assert.equal(14299, key.itemSuffix)
@@ -811,6 +811,29 @@ describe("Forever gear loop wiring", function()
       assert.is_nil(GC.ForeverDeals.LiveRow(15210))
       assert.is_nil(GC.db.foreverGearLoop.gear)                    -- the gear flips' count alone
     end)
+  end)
+
+  -- A version that sells often is a deal at a higher share of its median than a slower one.
+  describe("a key at 48% of what its version sells for", function()
+    for sales, shown in pairs({ [15] = true, [14] = false }) do
+      it(("sold %d times a week is %s"):format(sales, shown and "a row" or "none"), function()
+        helper.loadModule("Core/ForeverItemMarket.lua", GC)
+        GC.Buy = { _VersionOfKey = function() return "12729" end }
+        GC.Data = {
+          ForeverVersionsKnown = function() return true end,
+          ForeverVersionTop = function(id) return id == 15210 and 6000 or nil end,
+          ForeverVersionSales = function()
+            return { units = sales, sales = sales, median = 6000, p25 = 5500, perDay = sales / 7, hours = 168 }
+          end,
+          ForeverSales = function() return nil end,
+        }
+        vendor[15210] = 300
+        advance(2.25)
+        answer({ row(15210, 16, 14299, 2880, 1) }, false, true)
+        local r = GC.ForeverDeals.LiveRow(15210)
+        assert.equal(shown and 2880 or nil, r and r.unitPrice)
+      end)
+    end
   end)
 
   -- goldcap.gg's gear flips (GCF1's G, Core/ForeverGearFlips.lua): the screen asks G first, by its

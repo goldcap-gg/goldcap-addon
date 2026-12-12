@@ -13,12 +13,19 @@ local _, GC = ...
 --     +16.6g, a quarter to a third of the buys losing;
 --   * with no sales floor every rule lost (not gear, 50%, 7+ a week: -7g a day), and gear with a
 --     median of 10g or more lost 1.2g a lot.
+-- A version that sells twice a day or so pays at a higher price too: 15+ sales a week, at 40-50% of
+-- its median, returned 34% and 39% of the gold paid on two stretches of tape (22-27.11 and, unseen
+-- before, 03-07.12.2026; the 8 big houses, every such lot bought and posted for 24 h), 84-86% of the
+-- pieces in profit, over zero on every house. At 50-60% it was 6-9% and lost on two of them; a
+-- version sold 3-6 times a week lost at every price.
 GC.ForeverItemMarket = {}
 local M = GC.ForeverItemMarket
 
 M.C = {
   NOT_GEAR = { share = 0.50, minPerWeek = 35 },
   GEAR = { share = 0.40, minPerWeek = 7, maxRef = 100000 },
+  -- One version of a piece ("of the Bear"), sold this often: up to this share of its median.
+  FAST_VERSION = { share = 0.50, minPerWeek = 15 },
   -- Where the resale is listed: under the median, so it sells in the 48 h the backtest gave it.
   EXIT_SHARE = 0.90,
   -- One 8-hour post's deposit on Forever, a share of the vendor price (Red Linen Bag: vendor 2s
@@ -37,14 +44,17 @@ local function positive(n)
 end
 
 -- `sold`: GC.Data.ForeverSales or ForeverVersionSales. `gear`: a weapon or armor, measured per
--- version. nil when the item does not sell often enough, or its gear is too dear, to be a deal.
-function M.Reference(sold, gear)
+-- version. `version`: the figures are one version's own, which a fast one is allowed more for. nil
+-- when the item does not sell often enough, or its gear is too dear, to be a deal.
+function M.Reference(sold, gear, version)
   if type(sold) ~= "table" or not positive(sold.median) or not positive(sold.hours) then return nil end
   local rule = gear and C.GEAR or C.NOT_GEAR
   local perWeek = (sold.sales or 0) * C.WEEK_HOURS / sold.hours
   if perWeek < rule.minPerWeek then return nil end
   if rule.maxRef and sold.median >= rule.maxRef then return nil end
-  return { ref = sold.median, ceiling = math.floor(sold.median * rule.share), perWeek = perWeek,
+  local share = rule.share
+  if gear and version and perWeek >= C.FAST_VERSION.minPerWeek then share = C.FAST_VERSION.share end
+  return { ref = sold.median, ceiling = math.floor(sold.median * share), perWeek = perWeek,
     perDay = sold.perDay, gear = gear and true or false }
 end
 

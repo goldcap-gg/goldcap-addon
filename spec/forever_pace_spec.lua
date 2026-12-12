@@ -126,6 +126,29 @@ describe("WoW: Forever's sale pace", function()
     assert.same({ { auctionID = 9, quantity = 2, unitPrice = 100 } }, position.paceRecent)
   end)
 
+  describe("a suffixed piece of gear", function()
+    local function day(f, c)
+      local position = { itemID = 10, positionKey = "item:10:16:5:0", variantKind = "level", bagQty = f.bagQty or 1,
+        ownedLots = {}, ruleDurationIndex = f.ruleDurationIndex, tape = f.tape }
+      pace().Decorate(position, ctx(c))
+      return position.slowDurationIndex, position.slowWhy, position.paceTargets
+    end
+
+    it("posts for 24 h when its version's sales are known, however fast they are", function()
+      for _, perDay in ipairs({ 0.5, 2, 20 }) do
+        assert.same({ 3, "gear" }, { day({ tape = tape(perDay) }) })
+      end
+    end)
+
+    it("keeps the setting with no sales known, none a day, a group's duration, or the rule off", function()
+      assert.is_nil(day({}))
+      assert.is_nil(day({ tape = tape(0) }))
+      assert.is_nil(day({ tape = tape(2), ruleDurationIndex = 1 }))
+      assert.is_nil(day({ tape = tape(2) }, { slowOn = false }))
+      assert.is_nil(day({ tape = tape(2) }, { settingIndex = 3 }))
+    end)
+  end)
+
   it("variants get nothing", function()
     local position = { itemID = 10, positionKey = "item:10:0:5:0", variantKind = "suffix", bagQty = 4,
       ownedLots = {}, tape = tape(0) }

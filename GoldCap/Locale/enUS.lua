@@ -1974,6 +1974,8 @@ GC.Locales.enUS = {
   ["Post slow sellers for 24 h"] = "Post slow sellers for 24 h",
   ["When you pick no duration and no group sets one, an item that sells under one per post, or came back unsold twice, goes up for 24 h."] =
     "When you pick no duration and no group sets one, an item that sells under one per post, or came back unsold twice, goes up for 24 h.",
+  ["Weapons and armor with a suffix, as in \"of the Bear\", always do."] =
+    "Weapons and armor with a suffix, as in \"of the Bear\", always do.",
   ["Came back unsold %d times since its last sale."] = "Came back unsold %d times since its last sale.",
   ["Came back unsold once since its last sale."] = "Came back unsold once since its last sale.",
   -- WoW: Forever's HERO tab (UI/HeroFrame.lua).

@@ -37,6 +37,14 @@ describe("ForeverItemMarket", function()
       assert.is_not_nil(M.Reference(sold(70, 99999), true))
     end)
 
+    it("takes a version sold 15 times a week up to half its median, and only a version", function()
+      assert.equal(25000, M.Reference(sold(15, 50000), true, "v").ceiling)
+      assert.equal(20000, M.Reference(sold(14, 50000), true, "v").ceiling)
+      assert.equal(20000, M.Reference(sold(15, 50000), true).ceiling) -- a piece with no version
+      assert.equal(25000, M.Reference(sold(35, 50000), false, "v").ceiling) -- not gear: its own rule
+      assert.is_nil(M.Reference(sold(70, 100000), true, "v")) -- 10g and over stays out
+    end)
+
     it("is nothing without a median, a tape, or a sale", function()
       assert.is_nil(M.Reference(nil, false))
       assert.is_nil(M.Reference({ units = 0, sales = 0, perDay = 0, hours = 168 }, false))

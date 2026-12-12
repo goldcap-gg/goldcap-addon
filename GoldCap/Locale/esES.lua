@@ -1986,6 +1986,8 @@ GC.Locales.esES = {
   ["Post slow sellers for 24 h"] = "Publicar a 24 h lo que se vende lento",
   ["When you pick no duration and no group sets one, an item that sells under one per post, or came back unsold twice, goes up for 24 h."] =
     "Si no eliges duración y ningún grupo la fija, lo que se vende menos de una vez por publicación, o volvió sin vender dos veces, se publica a 24 h.",
+  ["Weapons and armor with a suffix, as in \"of the Bear\", always do."] =
+    "Las armas y armaduras con sufijo, como «del oso», siempre.",
   ["Came back unsold %d times since its last sale."] = "Volvió sin vender %d veces desde su última venta.",
   ["Came back unsold once since its last sale."] = "Volvió sin vender una vez desde su última venta.",
   -- WoW: Forever's HERO tab (UI/HeroFrame.lua).

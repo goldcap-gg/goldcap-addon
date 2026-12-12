@@ -128,6 +128,8 @@ local function lines(p, qty, why, duration, durationWhy)
   if durationWhy == "slow" then
     if p.slowWhy == "pace" and (p.pacePerDay or 0) > 0 then
       add((GC.L["24 h: about %s sell a day here."]):format(GC.Util.PerDay(p.pacePerDay)))
+    elseif p.slowWhy == "gear" and type(p.tape) == "table" and (p.tape.perDay or 0) > 0 then
+      add((GC.L["24 h: about %s sell a day here."]):format(GC.Util.PerDay(p.tape.perDay)))
     elseif p.slowWhy == "history" and p.returnShort then
       add((GC.L["24 h: came back unsold %d times at %d h."]):format(p.returnShort,
         hoursOf(p.returnShortIndex) or 24))

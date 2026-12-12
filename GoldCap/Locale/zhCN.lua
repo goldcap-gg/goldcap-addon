@@ -1877,6 +1877,8 @@ GC.Locales.zhCN = {
   ["Post slow sellers for 24 h"] = "滞销物品上架 24 小时",
   ["When you pick no duration and no group sets one, an item that sells under one per post, or came back unsold twice, goes up for 24 h."] =
     "未选择时长且没有分组规则时，每次上架卖不出一件、或已两次未售出退回的物品将上架 24 小时。",
+  ["Weapons and armor with a suffix, as in \"of the Bear\", always do."] =
+    "带有后缀（如“巨熊”）的武器和护甲始终如此。",
   ["Came back unsold %d times since its last sale."] = "自上次售出后已 %d 次未售出退回。",
   ["Came back unsold once since its last sale."] = "自上次售出后已 1 次未售出退回。",
   -- WoW: Forever's HERO tab (UI/HeroFrame.lua).

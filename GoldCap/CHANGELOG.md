@@ -1,5 +1,14 @@
 # GoldCap
 
+## 0.58.0 (unreleased)
+
+- WoW: Forever: DEALS, ITEMS finds more armor and weapons with a suffix, as in "of the Bear": pieces
+  that sell often here now show at a higher price than before, as long as they still pay after the
+  cut and the deposit.
+- WoW: Forever: SELL posts armor and weapons with a suffix for 24 hours when you pick no duration
+  yourself, so they come back unsold about half as often. The panel shows the deposit before you
+  post. Post slow sellers for 24 h in SETTINGS turns it off.
+
 ## 0.57.1 (2026-12-12)
 
 - The GoldCap button by the minimap takes the look of your button drawer. In FlareUI's drawer on
