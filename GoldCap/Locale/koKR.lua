@@ -1913,6 +1913,8 @@ GC.Locales.koKR = {
   ["Post slow sellers for 24 h"] = "잘 안 팔리는 물건은 24시간 등록",
   ["When you pick no duration and no group sets one, an item that sells under one per post, or came back unsold twice, goes up for 24 h."] =
     "기간을 고르지 않았고 그룹 규칙도 없으면, 한 번 등록에 하나도 안 팔릴 물건이나 두 번 팔리지 않고 돌아온 물건은 24시간으로 올립니다.",
+  ["Weapons and armor with a suffix, as in \"of the Bear\", always do."] =
+    "“곰의”처럼 접미사가 붙은 무기와 방어구는 항상 24시간입니다.",
   ["Came back unsold %d times since its last sale."] = "마지막 판매 후 %d번 팔리지 않고 돌아왔습니다.",
   ["Came back unsold once since its last sale."] = "마지막 판매 후 한 번 팔리지 않고 돌아왔습니다.",
   -- WoW: Forever's HERO tab (UI/HeroFrame.lua).

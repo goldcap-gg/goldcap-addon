@@ -17,7 +17,11 @@ local _, GC = ...
 --   recent            this visit's posts, { [positionKey] = { { auctionID, quantity, unitPrice } } }
 --
 -- What Decorate writes on a position. A variant (`variantKind`: a suffix or a caged pet shares its
--- itemID with every other variant, so the tape is not its own) and a repair row get none of it:
+-- itemID with every other variant, so the item's returns are not its own) and a repair row get none
+-- of it, but for a suffixed piece of gear whose own version's sales are known: it posts for 24 h
+-- (slowWhy "gear"). A version sells a few times a day at most, and over 34,000 pieces on the 8 big
+-- houses (22-27.11 and 03-07.12.2026) 24 h posts brought 5% more gold a piece than 8 h ones after
+-- the dearer deposit, with two posts a piece where 8 h took five:
 --   pacePerDay, paceHours  the tape's units a day and its hours; nil with no tape
 --   paceTargets            { units within 2 h, within 8 h, within 24 h } (Target); nil with no tape
 --                          or no hours, and a duration whose hours are unknown has none.
@@ -25,7 +29,8 @@ local _, GC = ...
 --                          goes up at, less the units already up at or under the post's price.
 --   returnRounds, returnShort, returnShortIndex  streakFor's answer
 --   slowDurationIndex, slowWhy  3 and "pace" (under half a sale expected at the Settings duration)
---                          or "history" (came back unsold SLOW_SHORT_ROUNDS times under 24 h), when
+--                          or "history" (came back unsold SLOW_SHORT_ROUNDS times under 24 h) or
+--                          "gear" (above), when
 --                          the slow sellers rule picks 24 h; GC.Sell.PostDurationFor reads it after
 --                          a duration the player picked and a followed group's
 --   paceRecent             the entries of `recent` the owned list does not hold yet, which
@@ -72,10 +77,26 @@ local function notYetOwned(entries, ownedLots)
   return #left > 0 and left or nil
 end
 
+-- Whether the slow sellers rule may pick this position's duration: on, no followed group's duration,
+-- a shorter one set, and something to post.
+local function mayPickDay(position, ctx)
+  local setting = validIndex(ctx.settingIndex)
+  return ctx.slowOn and not validIndex(position.ruleDurationIndex) and setting ~= nil and setting < 3
+    and finite(position.bagQty) and position.bagQty > 0
+end
+
 --- Writes the pace fields above on `position`, from its tape and `ctx`.
 function P.Decorate(position, ctx)
-  if type(position) ~= "table" or position.variantKind or position.unresolved then return end
+  if type(position) ~= "table" or position.unresolved then return end
   ctx = type(ctx) == "table" and ctx or {}
+  if position.variantKind then
+    local sold = position.tape
+    if position.variantKind == "level" and type(sold) == "table" and finite(sold.perDay) and sold.perDay > 0
+        and mayPickDay(position, ctx) then
+      position.slowDurationIndex, position.slowWhy = 3, "gear"
+    end
+    return
+  end
   local hoursOf = type(ctx.hoursOf) == "function" and ctx.hoursOf or function() return nil end
   local tape = position.tape
   if type(tape) == "table" and finite(tape.perDay) then
@@ -90,10 +111,8 @@ function P.Decorate(position, ctx)
   position.returnShort = finite(short) and short or 0
   position.returnShortIndex = validIndex(shortIndex)
 
-  local setting = validIndex(ctx.settingIndex)
-  if ctx.slowOn and not validIndex(position.ruleDurationIndex) and setting and setting < 3
-      and finite(position.bagQty) and position.bagQty > 0 then
-    local hours = hoursOf(setting)
+  if mayPickDay(position, ctx) then
+    local hours = hoursOf(validIndex(ctx.settingIndex))
     local why
     if position.pacePerDay ~= nil and finite(hours) and position.pacePerDay * hours / 24 < P.SLOW_EXPECTED then
       why = "pace"

@@ -1185,7 +1185,8 @@ local function build(sniperFrame)
   -- WoW: Forever's row 3 (retail has the cancel threshold): on until the player turns it off.
   if isForeverClient() then
     toggleRow(posting, 3, GC.L["Post slow sellers for 24 h"], "foreverSlowSellers24h",
-      GC.L["When you pick no duration and no group sets one, an item that sells under one per post, or came back unsold twice, goes up for 24 h."], true)
+      GC.L["When you pick no duration and no group sets one, an item that sells under one per post, or came back unsold twice, goes up for 24 h."]
+        .. " " .. GC.L["Weapons and armor with a suffix, as in \"of the Bear\", always do."], true)
   end
 
   if tooltipCard then
