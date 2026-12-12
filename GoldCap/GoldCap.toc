@@ -24,6 +24,10 @@
 ## Category-zhCN: 拍卖
 ## Category-zhTW: 拍賣
 
+Libs/LibStub.lua
+Libs/CallbackHandler-1.0.lua
+Libs/LibDataBroker-1.1.lua
+Libs/LibDBIcon-1.0.lua
 Core/Util.lua
 Core/Game.lua
 Core/ForeverCheck.lua

@@ -1,3 +1,4 @@
+require("spec.spec_helper") -- the loadfile that leaves GoldCap/Libs out
 local Post = require("spec.support.mail_send")
 local realPrint = print
 

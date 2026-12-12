@@ -1663,7 +1663,7 @@ GC.slashHandlers.sales = function()
 end
 
 -- The minimap's addon compartment (TOC directives, Patch 10.1.0) is the engine's own
--- answer to "give the addon a button", so no minimap-icon library is embedded for it.
+-- answer to "give the addon a button"; UI/MinimapButton.lua's, on the minimap itself, is apart from it.
 -- Patch 11.0.0 dropped the third menuButtonFrame argument from automatic registrations:
 -- the click handler receives (addonName, buttonName) and needs neither.
 function GoldCap_OnAddonCompartmentClick()

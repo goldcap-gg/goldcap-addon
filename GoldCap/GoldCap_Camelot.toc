@@ -27,6 +27,10 @@
 # WoW: Forever. Same files as GoldCap.toc except Data/MarketData.lua (retail prices);
 # spec/camelot_toc_spec.lua keeps the two in step.
 
+Libs/LibStub.lua
+Libs/CallbackHandler-1.0.lua
+Libs/LibDataBroker-1.1.lua
+Libs/LibDBIcon-1.0.lua
 Core/Util.lua
 Core/Game.lua
 Core/ForeverCheck.lua

@@ -95,10 +95,13 @@ local function region(kind, parent)
       function a:SetToAlpha(v) self.to = v end
       function a:SetDuration(v) self.duration = v end
       function a:SetSmoothing(v) self.smoothing = v end
+      function a:SetOrder(v) self.order = v end
+      function a:SetStartDelay(v) self.startDelay = v end
       gs.animations[#gs.animations + 1] = a
       return a
     end
     function g:SetLooping(v) gs.looping = v end
+    function g:SetToFinalAlpha(v) gs.toFinalAlpha = v end
     function g:Play() gs.playing = true; gs.plays = (gs.plays or 0) + 1 end
     function g:Stop() gs.playing = false end
     function g:IsPlaying() return gs.playing end
@@ -127,6 +130,10 @@ function W.Texture(parent)
   function t:SetColorTexture(...) s.color = { ... } end
   function t:SetTextureSliceMargins(...) s.slice = { ... } end
   function t:SetVertexColor(...) s.vertex = { ... } end
+  function t:GetVertexColor()
+    local v = s.vertex or { 1, 1, 1, 1 }
+    return v[1], v[2], v[3], v[4] or 1
+  end
   function t:SetDesaturated(flag) s.desaturated = flag and true or false end
   function t:SetBlendMode(mode) s.blend = mode end
   function t:SetTexCoord(...) s.texCoord = { ... } end
@@ -213,6 +220,9 @@ function W.CreateFrame(kind, _, parent)
   end
   function f:GetFrameLevel() return s.level end
   function f:SetFrameStrata(strata) s.strata = strata end
+  -- Frame:SetFixedFrameLevel / SetFixedFrameStrata: a new parent no longer changes them.
+  function f:SetFixedFrameLevel(v) s.fixedLevel = v and true or false end
+  function f:SetFixedFrameStrata(v) s.fixedStrata = v and true or false end
   -- Frame:SetAlpha: the frame's own alpha, which the client multiplies into everything it and its
   -- children draw (a Texture's SetAlpha, above, replaces its vertex alpha instead).
   function f:SetAlpha(a) s.alpha = a end
@@ -341,6 +351,9 @@ function W.CreateFrame(kind, _, parent)
     function f:RegisterForClicks(...) s.clicks = { ... } end
     function f:SetPushedTexture(t) s.pushed = t end
     function f:GetPushedTexture() return s.pushed end
+    function f:SetHighlightTexture(t) s.highlight = t end
+    function f:LockHighlight() s.highlightLocked = true end
+    function f:UnlockHighlight() s.highlightLocked = false end
     function f:IsEnabled() return s.enabled end
     function f:SetMotionScriptsWhileDisabled(on) s.motionWhileDisabled = on and true or false end
     function f:Enable()

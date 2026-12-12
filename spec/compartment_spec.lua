@@ -1,7 +1,8 @@
 require("spec.spec_helper")
 
 -- The minimap addon compartment (TOC directives, Patch 10.1.0) is the engine's own answer
--- to "give the addon a button", which is why no icon library is embedded for it. Verified
+-- to "give the addon a button", and needs no library (the minimap button's LibDBIcon could add an
+-- entry too: spec/minimap_button_spec.lua holds that it does not). Verified
 -- on warcraft.wiki.gg 2026-08-27: the compartment is present in current versions (12.1.0)
 -- and Patch 11.0.0 dropped the third menuButtonFrame argument, so an automatic (TOC)
 -- registration's click handler receives (addonName, buttonName) only.
