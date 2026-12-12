@@ -196,12 +196,12 @@ GC.Locales.ukUA = {
     "GoldCap тепер рахує, що випадає з вашої здобичі, для шансів випадіння на goldcap.gg. Він зберігає назви істот, об'єктів і місць, але ніколи не імена гравців. Companion почне ділитися цим, коли вийде ця частина. Щоб зупинити, введіть /gc loot off.",
   ["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
     "Якщо Companion під'єднано, завершені сесії фарму надсилаються на goldcap.gg, щоб порахувати золото за годину по місцях: час, зони й підземелля, здобич, рівень, клас і розмір групи, але ніколи не ім'я персонажа. Уже збережені сесії теж надішлються.",
+  ["Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name."] =
+    "Завершені сесії фарму надсилаються на goldcap.gg, щоб порахувати золото за годину, без імені персонажа.",
   ["Turn it off in %s."] =
     "Вимкнути можна в %s.",
   ["Share farm sessions"] =
     "Ділитися сесіями фарму",
-  ["Sharing on"] =
-    "Надсилання увімкнено",
   ["Sharing off"] =
     "Надсилання вимкнено",
   ["Farm sessions are no longer shared."] =

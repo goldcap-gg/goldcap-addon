@@ -202,12 +202,12 @@ GC.Locales.koKR = {
     "이제 GoldCap이 전리품에서 무엇이 나오는지 세어 goldcap.gg의 드롭률에 씁니다. 생물, 사물, 장소의 이름은 저장하지만 플레이어의 이름은 절대 저장하지 않습니다. 해당 기능이 공개되면 Companion이 공유합니다. 멈추려면 /gc loot off를 입력하세요.",
   ["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
     "Companion이 연결되어 있으면 끝난 파밍 기록이 goldcap.gg로 전송되어 장소별 시간당 골드를 계산하는 데 쓰입니다. 보내는 정보는 시간, 지역과 던전, 전리품, 레벨, 직업, 파티 인원이며 캐릭터 이름은 절대 보내지 않습니다. 이미 저장된 기록도 전송됩니다.",
+  ["Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name."] =
+    "끝난 파밍 기록은 시간당 골드를 계산하기 위해 goldcap.gg로 전송되며, 캐릭터 이름은 절대 보내지 않습니다.",
   ["Turn it off in %s."] =
     "%s에서 끌 수 있습니다.",
   ["Share farm sessions"] =
     "파밍 기록 공유",
-  ["Sharing on"] =
-    "공유 켜짐",
   ["Sharing off"] =
     "공유 꺼짐",
   ["Farm sessions are no longer shared."] =

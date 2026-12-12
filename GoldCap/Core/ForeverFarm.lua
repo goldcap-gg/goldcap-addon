@@ -141,12 +141,12 @@ function Farm.SetShare(prefs, on)
   if type(prefs) == "table" then prefs.farmShare = on == true end
 end
 
--- What is shared and where to stop it: the line in chat, and the FARM tab's tooltip.
+-- What is shared, in full, for the switch's tooltip; and the one line in chat, with where to stop it.
 function Farm.ShareText()
   return GC.L["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."]
 end
 function Farm.ShareLine()
-  return Farm.ShareText() .. " " .. GC.L["Turn it off in %s."]:format(GC.L["Settings"] .. " > " .. GC.L["LOOT"])
+  return GC.L["Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name."] .. " " .. GC.L["Turn it off in %s."]:format(GC.L["Settings"] .. " > " .. GC.L["LOOT"])
 end
 
 -- Who looted and where, at one loot: { lvl, class, party, inst }, each nil when the client did not

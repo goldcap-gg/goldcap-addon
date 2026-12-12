@@ -2,13 +2,12 @@
 
 ## Unreleased
 
-- WoW: Forever: with the Companion paired, the farm sessions you have finished go to goldcap.gg, to
-  work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never
-  your character's name. The sessions already kept go too. GoldCap says so once in chat, and the
-  switch is Share farm sessions in Settings > LOOT. The FARM tab shows whether it is on.
+- WoW: Forever: your finished farm sessions help work out gold an hour on goldcap.gg: time, places,
+  loot, level, class and group size, never your character's name. Share farm sessions in
+  Settings > LOOT turns it off.
 - WoW: Forever: the loot counter also keeps the names of what you loot, so a boar is called a boar
-  on goldcap.gg, and which dungeon it was in. It never keeps a player's name. /gc loot off stops it, and stops
-  sharing your farm sessions too. /gc loot clear removes what it kept.
+  on goldcap.gg, and which dungeon it was in. It never keeps a player's name. /gc loot off stops
+  both, /gc loot clear removes what it kept.
 
 ## 0.58.0 (2026-12-12)
 

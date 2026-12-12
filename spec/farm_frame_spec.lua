@@ -184,7 +184,7 @@ describe("FARM tab", function()
   end)
 
   describe("sharing", function()
-    it("says over the last sessions whether they are shared, and explains it on hover", function()
+    it("says over the last sessions only that they are not shared, and explains it on hover", function()
       loot(1000, 1411, {}, 100)
       local build, on = GC.FarmClient.View, false
       GC.FarmClient.View = function(at)
@@ -195,9 +195,6 @@ describe("FARM tab", function()
       T.Show()
       local share, lines = view().list.share, {}
       assert.equal("Sharing off", textOf(share.text))
-      on = true
-      T.RefreshIfShown()
-      assert.equal("Sharing on", textOf(share.text))
       local had = _G.GameTooltip
       _G.GameTooltip = { SetOwner = function() end, SetText = function(_, s) lines[1] = s end,
         AddLine = function(_, s) lines[2] = s end, Show = function() end, Hide = function() end }
@@ -205,6 +202,9 @@ describe("FARM tab", function()
       _G.GameTooltip = had
       assert.equal("Share farm sessions", lines[1])
       assert.is_truthy(lines[2]:gsub("%s+", " "):find("never your character's name", 1, true))
+      on = true
+      T.RefreshIfShown()
+      assert.is_false(share:IsShown())
     end)
   end)
 

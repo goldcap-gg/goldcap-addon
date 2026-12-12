@@ -178,7 +178,7 @@ local function words(vm)
       coins(vm.card.min)) or GC.L["Loot cards are off."]
     return d
   end
-  d.share = vm.share and GC.L["Sharing on"] or GC.L["Sharing off"]
+  d.share = not vm.share and GC.L["Sharing off"] or nil
   local n = vm.now
   if n then
     local t = n.t
@@ -324,7 +324,7 @@ local function createList(c)
   l.content:SetSize(FD.WIDTH, 1)
   l.scroll:SetScrollChild(l.content)
   l.none = label(l.content, 12, Theme.color.fgMuted)
-  -- Whether these sessions are shared: what that means on hover, the switch on a click.
+  -- Only while these sessions are not shared: what sharing means on hover, the switch on a click.
   l.share = CreateFrame("Button", nil, c)
   l.share.text = label(l.share, 11, Theme.color.fgDim)
   l.share.text:SetPoint("TOPLEFT", l.share, "TOPLEFT", 0, 0)
@@ -332,7 +332,7 @@ local function createList(c)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, Theme.TooltipAnchor and Theme.TooltipAnchor(self) or "ANCHOR_RIGHT")
     GameTooltip:SetText(GC.Util.ClientText(GC.L["Share farm sessions"]), 1, 1, 1)
-    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.ForeverFarm.ShareLine())), nil, nil, nil, true)
+    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.ForeverFarm.ShareText())), nil, nil, nil, true)
     GameTooltip:Show()
   end)
   l.share:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -646,11 +646,15 @@ end
 local function layoutList(d, W, y, H)
   local l = view.list
   put(l.head, upper(GC.L["Last sessions"]))
-  put(l.share.text, d.share)
-  local sw = hug(l.share.text)
-  local sh = heightOf(l.share.text)
-  reveal(l.share)
-  at(l.share, view.container, W - sw, y, sw, sh)
+  local sw, sh = 0, 0
+  if d.share then
+    put(l.share.text, d.share)
+    sw, sh = hug(l.share.text), heightOf(l.share.text)
+    reveal(l.share)
+    at(l.share, view.container, W - sw, y, sw, sh)
+  else
+    l.share:Hide()
+  end
   local hh = wrapTo(l.head, W - sw - FD.TILE_GAP)
   at(l.head, view.container, 0, y)
   y = y + math.max(hh, sh) + FD.SMALL + 2

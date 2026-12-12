@@ -201,12 +201,12 @@ GC.Locales.zhCN = {
     "GoldCap 现在会统计你拾取时掉落的物品，用于 goldcap.gg 的掉落率。它会保存生物、物体和地点的名称，绝不保存玩家的名字。该功能发布后由 Companion 分享。输入 /gc loot off 可停止。",
   ["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
     "配对 Companion 后，你已结束的刷金记录会发送到 goldcap.gg，用来计算每个地点的每小时金币：时间、区域和地下城、战利品、等级、职业和队伍人数，绝不包含你的角色名。已保存的记录也会发送。",
+  ["Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name."] =
+    "你已结束的刷金记录会发送到 goldcap.gg，用来计算每小时金币，绝不包含你的角色名。",
   ["Turn it off in %s."] =
     "可在 %s 中关闭。",
   ["Share farm sessions"] =
     "分享刷金记录",
-  ["Sharing on"] =
-    "分享已开启",
   ["Sharing off"] =
     "分享已关闭",
   ["Farm sessions are no longer shared."] =

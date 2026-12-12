@@ -193,12 +193,12 @@ GC.Locales.ruRU = {
     "GoldCap теперь считает, что выпадает из вашей добычи, для шансов выпадения на goldcap.gg. Он хранит названия существ, объектов и мест, но никогда не имена игроков. Companion начнёт делиться этим, когда выйдет эта часть. Чтобы остановить, введите /gc loot off.",
   ["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
     "Если Companion подключён, завершённые сессии фарма отправляются на goldcap.gg, чтобы посчитать золото в час по местам: время, зоны и подземелья, добыча, уровень, класс и размер группы, но никогда не имя персонажа. Уже сохранённые сессии тоже отправятся.",
+  ["Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name."] =
+    "Завершённые сессии фарма отправляются на goldcap.gg, чтобы посчитать золото в час, без имени персонажа.",
   ["Turn it off in %s."] =
     "Отключить можно в %s.",
   ["Share farm sessions"] =
     "Делиться сессиями фарма",
-  ["Sharing on"] =
-    "Отправка включена",
   ["Sharing off"] =
     "Отправка выключена",
   ["Farm sessions are no longer shared."] =

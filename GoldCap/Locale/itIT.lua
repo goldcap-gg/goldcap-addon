@@ -204,12 +204,12 @@ GC.Locales.itIT = {
     "GoldCap ora conta cosa esce da ciò che saccheggi, per le probabilità di bottino su goldcap.gg. Conserva i nomi di creature, oggetti e luoghi, mai quelli dei giocatori. Il Companion li condividerà quando quella parte sarà pubblicata. Scrivi /gc loot off per smettere.",
   ["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
     "Con il Companion associato, le tue sessioni di farm concluse vanno su goldcap.gg, per calcolare l'oro all'ora di ogni luogo: tempo, zone e spedizioni, bottino, livello, classe e dimensione del gruppo, mai il nome del tuo personaggio. Vanno anche le sessioni già salvate.",
+  ["Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name."] =
+    "Le tue sessioni di farm concluse vanno su goldcap.gg per calcolare l'oro all'ora, mai con il nome del tuo personaggio.",
   ["Turn it off in %s."] =
     "Disattivalo in %s.",
   ["Share farm sessions"] =
     "Condividi le sessioni di farm",
-  ["Sharing on"] =
-    "Condivisione attiva",
   ["Sharing off"] =
     "Condivisione disattivata",
   ["Farm sessions are no longer shared."] =

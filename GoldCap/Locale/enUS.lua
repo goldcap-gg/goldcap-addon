@@ -174,12 +174,12 @@ GC.Locales.enUS = {
     "GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop.",
   ["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
     "With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too.",
+  ["Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name."] =
+    "Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name.",
   ["Turn it off in %s."] =
     "Turn it off in %s.",
   ["Share farm sessions"] =
     "Share farm sessions",
-  ["Sharing on"] =
-    "Sharing on",
   ["Sharing off"] =
     "Sharing off",
   ["Farm sessions are no longer shared."] =
