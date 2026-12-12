@@ -194,10 +194,10 @@ GC.Locales.ukUA = {
   ["Everything here is bought"] = "Тут усе куплено",
   ["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."] =
     "GoldCap тепер рахує, що випадає з вашої здобичі, для шансів випадіння на goldcap.gg. Він зберігає назви істот, об'єктів і місць, але ніколи не імена гравців. Companion почне ділитися цим, коли вийде ця частина. Щоб зупинити, введіть /gc loot off.",
-  ["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
-    "Якщо Companion під'єднано, завершені сесії фарму надсилаються на goldcap.gg, щоб порахувати золото за годину по місцях: час, зони й підземелля, здобич, рівень, клас і розмір групи, але ніколи не ім'я персонажа. Уже збережені сесії теж надішлються.",
-  ["Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name."] =
-    "Завершені сесії фарму надсилаються на goldcap.gg, щоб порахувати золото за годину, без імені персонажа.",
+  ["With the Companion paired, your farm sessions go to goldcap.gg. Where to farm > My farms shows them with gold an hour by place, and they count in gold an hour by place for everyone. Sent: time, zones and dungeons, the spots on the map where you looted, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
+    "Якщо Companion під'єднано, сесії фарму надсилаються на goldcap.gg. У розділі Where to farm > My farms їх видно із золотом за годину по місцях, і вони ж враховуються в золоті за годину по місцях для всіх. Надсилаються час, зони й підземелля, місця на карті, де ви зібрали здобич, сама здобич, рівень, клас і розмір групи, але ніколи не ім'я персонажа. Уже збережені сесії теж надішлються.",
+  ["With the Companion paired, your farms show on goldcap.gg, in Where to farm > My farms, with gold an hour by place. They also count in everyone's gold an hour by place, never with your character's name."] =
+    "Якщо Companion під'єднано, ваш фарм видно на goldcap.gg, у розділі Where to farm > My farms, із золотом за годину по місцях. Він враховується і в золоті за годину по місцях для всіх, але завжди без імені персонажа.",
   ["Turn it off in %s."] =
     "Вимкнути можна в %s.",
   ["Share farm sessions"] =

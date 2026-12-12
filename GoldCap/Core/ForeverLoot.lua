@@ -98,15 +98,27 @@ local function remember(seen, mark)
   if #seen.list > C.SEEN then seen.set[table.remove(seen.list, 1)] = nil end
 end
 
--- One loot window into the store. A source counts once per kind of opening (its GUID plus the
--- spell that opened it): LOOT_READY and LOOT_OPENED of one window, or a half-looted corpse opened
--- again, add nothing; skinning a corpse after looting it is its own "s" row.
-function GC.ForeverLoot.Record(store, window, ctx, seen)
-  if type(store) ~= "table" or type(window) ~= "table" or window.fishing == true then return 0 end
-  store.rows = type(store.rows) == "table" and store.rows or {}
-  store.n = tonumber(store.n) or 0
-  local level = tonumber(ctx.level) or 0
-  local bySource, order = {}, {}
+-- Final review I3: UNIT_SPELLCAST_SUCCEEDED fires for every player spell -- Auto Shot, Shoot, a
+-- wand, melee "next swing" abilities, instants, some procs -- not only the ones that open a
+-- creature's loot. Only these open one: Skinning (every rank) and Pick Pocket. The value is what the
+-- farm session counts the creature as (Core/ForeverFarm.lua's k): a skin, or a creature looted.
+local GATHER_SPELLS = {
+  [921] = "m",   -- Pick Pocket
+  [8613] = "s",  -- Skinning (Apprentice)
+  [8617] = "s",  -- Skinning (Journeyman)
+  [8618] = "s",  -- Skinning (Expert)
+  [10768] = "s", -- Skinning (Artisan)
+}
+
+-- The sources of one loot window that count, in its order, each then marked in `seen`:
+-- { key, kind = "m" (a creature looted) | "s" (skinned) | "n" (an object), id, coin, items }. A source
+-- counts once per kind of opening (its GUID plus the spell that opened it): LOOT_READY and
+-- LOOT_OPENED of one window, or a half-looted corpse opened again, add nothing; skinning a corpse
+-- after looting it is its own. The recorder and the farm session (Services/FarmClient_Camelot.lua)
+-- each keep marks of their own, because the farm session counts with the recorder off too.
+function GC.ForeverLoot.Fresh(window, ctx, seen)
+  local bySource, fresh = {}, {}
+  if type(window) ~= "table" or window.fishing == true then return fresh end
   for _, slot in ipairs(window.slots or {}) do
     for _, src in ipairs(slot.sources or {}) do
       local guid, qty = src[1], tonumber(src[2])
@@ -115,9 +127,11 @@ function GC.ForeverLoot.Record(store, window, ctx, seen)
       if key and not (seen and seen.set[mark]) then
         local b = bySource[mark]
         if not b then
-          b = { key = key, coin = 0, items = {} }
+          local source, id = GC.ForeverLoot.Source(guid)
+          b = { key = key, mark = mark, id = id, coin = 0, items = {},
+            kind = source == "o" and "n" or GATHER_SPELLS[ctx.spell or 0] or "m" }
           bySource[mark] = b
-          order[#order + 1] = mark
+          fresh[#fresh + 1] = b
         end
         if qty and qty > 0 then
           if slot.kind == "money" then
@@ -129,8 +143,20 @@ function GC.ForeverLoot.Record(store, window, ctx, seen)
       end
     end
   end
-  for _, mark in ipairs(order) do
-    local b = bySource[mark]
+  if seen then
+    for _, b in ipairs(fresh) do remember(seen, b.mark) end
+  end
+  return fresh
+end
+
+-- One loot window into the store: a row per source that counts (Fresh).
+function GC.ForeverLoot.Record(store, window, ctx, seen)
+  if type(store) ~= "table" then return 0 end
+  store.rows = type(store.rows) == "table" and store.rows or {}
+  store.n = tonumber(store.n) or 0
+  local level = tonumber(ctx.level) or 0
+  local fresh = GC.ForeverLoot.Fresh(window, ctx, seen)
+  for _, b in ipairs(fresh) do
     if store.rows[b.key] == nil then
       if store.n >= C.MAX_KEYS then GC.ForeverLoot.Rotate(store, ctx.now) end
       store.n = store.n + 1
@@ -150,23 +176,11 @@ function GC.ForeverLoot.Record(store, window, ctx, seen)
       end
     end
     store.rows[b.key] = GC.ForeverLoot.EncodeRow(r)
-    if seen then remember(seen, mark) end
   end
-  return #order
+  return #fresh
 end
 
 -- The client. Every read guarded: a missing API reads as nothing to record, never an error.
-
--- Final review I3: UNIT_SPELLCAST_SUCCEEDED fires for every player spell -- Auto Shot, Shoot, a
--- wand, melee "next swing" abilities, instants, some procs -- not only the ones that open a
--- creature's loot. Only these open one: Skinning (every rank) and Pick Pocket.
-local GATHER_SPELLS = {
-  [921] = true,   -- Pick Pocket
-  [8613] = true,  -- Skinning (Apprentice)
-  [8617] = true,  -- Skinning (Journeyman)
-  [8618] = true,  -- Skinning (Expert)
-  [10768] = true, -- Skinning (Artisan)
-}
 
 local lastSpell
 -- The spell this loot session (LOOT_READY through LOOT_CLOSED) is filed under, decided once at
@@ -269,7 +283,7 @@ function GC.ForeverLoot.ReadWindow()
       -- confirmed in the beta: /gc forever prints a recorded row).
       local src = { pcall(_G.GetLootSourceInfo, slot) }
       if src[1] then
-        for i = 2, #src, 2 do entry.sources[#entry.sources + 1] = { src[i], src[i + 1] } end
+        for i = 2, #src, 2 do entry.sources[#entry.sources + 1] = { plain(src[i]), plain(src[i + 1]) } end
       end
       if kind == "money" then
         local copper = 0
@@ -297,17 +311,23 @@ function GC.ForeverLoot.OnLootClosed()
   sessionOpen, sessionSpell = false, nil
 end
 
+-- The spell the open window is filed under, nil for none. The recorder and the farm session both ask,
+-- in whichever order the client calls their frames, and the first one settles it for both.
+function GC.ForeverLoot.WindowSpell()
+  if not sessionOpen then
+    sessionOpen = true
+    sessionSpell = (lastSpell and clock() - lastSpell.at <= C.SPELL_WINDOW) and lastSpell.id or nil
+  end
+  return sessionSpell
+end
+
 -- LOOT_READY and LOOT_OPENED (both registered: whichever this client sends; one window counts once).
 function GC.ForeverLoot.OnLootReady()
   local now = time()
   local store = GC.ForeverLoot.Store(now)
   if not store then return end
-  if not sessionOpen then
-    sessionOpen = true
-    sessionSpell = (lastSpell and clock() - lastSpell.at <= C.SPELL_WINDOW) and lastSpell.id or nil
-  end
   local p = GC.Game and GC.Game.Passport and GC.Game.Passport() or {}
-  local ctx = { map = mapID(), level = playerLevel(), spell = sessionSpell, now = now, region = p.regionId, build = p.build }
+  local ctx = { map = mapID(), level = playerLevel(), spell = GC.ForeverLoot.WindowSpell(), now = now, region = p.regionId, build = p.build }
   GC.ForeverLoot.Ensure(store, ctx)
   local window = readWindow()
   GC.ForeverLoot.Record(store, window, ctx, seenMarks)

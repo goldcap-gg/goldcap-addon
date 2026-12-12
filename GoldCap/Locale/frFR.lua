@@ -201,10 +201,10 @@ GC.Locales.frFR = {
   ["From goldcap.gg: manage it there"] = "De goldcap.gg : gère-la là-bas",
   ["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."] =
     "GoldCap compte maintenant ce qui tombe de ce que vous pillez, pour les taux de butin sur goldcap.gg. Il garde les noms des créatures, des objets et des lieux, jamais ceux des joueurs. Le Companion les partagera quand cette partie sera publiée. Tapez /gc loot off pour arrêter.",
-  ["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
-    "Avec le Companion associé, vos sessions de farm terminées vont sur goldcap.gg, pour calculer l'or par heure de chaque lieu : temps, zones et donjons, butin, niveau, classe et taille du groupe, jamais le nom de votre personnage. Les sessions déjà gardées partent aussi.",
-  ["Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name."] =
-    "Vos sessions de farm terminées vont sur goldcap.gg pour calculer l'or par heure, jamais avec le nom de votre personnage.",
+  ["With the Companion paired, your farm sessions go to goldcap.gg. Where to farm > My farms shows them with gold an hour by place, and they count in gold an hour by place for everyone. Sent: time, zones and dungeons, the spots on the map where you looted, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
+    "Avec le Companion associé, vos sessions de farm vont sur goldcap.gg. Où farmer > Mes farms les montre avec l'or par heure de chaque lieu, et elles comptent dans l'or par heure de chaque lieu pour tout le monde. Sont envoyés : temps, zones et donjons, les endroits de la carte où vous avez pillé, butin, niveau, classe et taille du groupe, jamais le nom de votre personnage. Les sessions déjà gardées partent aussi.",
+  ["With the Companion paired, your farms show on goldcap.gg, in Where to farm > My farms, with gold an hour by place. They also count in everyone's gold an hour by place, never with your character's name."] =
+    "Avec le Companion associé, vos farms apparaissent sur goldcap.gg, dans Où farmer > Mes farms, avec l'or par heure de chaque lieu. Ils comptent aussi dans l'or par heure de chaque lieu pour tout le monde, jamais avec le nom de votre personnage.",
   ["Turn it off in %s."] =
     "À désactiver dans %s.",
   ["Share farm sessions"] =

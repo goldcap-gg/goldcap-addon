@@ -200,10 +200,10 @@ GC.Locales.zhTW = {
   ["From goldcap.gg: manage it there"] = "來自 goldcap.gg：請在那裡管理",
   ["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."] =
     "GoldCap 現在會統計你拾取時掉落的物品，用於 goldcap.gg 的掉落率。它會保存生物、物體和地點的名稱，絕不保存玩家的名字。該功能發布後由 Companion 分享。輸入 /gc loot off 可停止。",
-  ["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
-    "配對 Companion 後，你已結束的刷金記錄會傳送到 goldcap.gg，用來計算每個地點的每小時金幣：時間、區域和地城、戰利品、等級、職業和隊伍人數，絕不包含你的角色名稱。已保存的記錄也會傳送。",
-  ["Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name."] =
-    "你已結束的刷金記錄會傳送到 goldcap.gg，用來計算每小時金幣，絕不包含你的角色名稱。",
+  ["With the Companion paired, your farm sessions go to goldcap.gg. Where to farm > My farms shows them with gold an hour by place, and they count in gold an hour by place for everyone. Sent: time, zones and dungeons, the spots on the map where you looted, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
+    "配對 Companion 後，你的刷金記錄會傳送到 goldcap.gg。在「去哪裡刷 > 我的刷金」中可以看到這些記錄和每個地點的每小時金幣，它們也會計入所有人看到的每個地點的每小時金幣。傳送的內容：時間、區域和地城、你在地圖上拾取的位置、戰利品、等級、職業和隊伍人數，絕不包含你的角色名稱。已保存的記錄也會傳送。",
+  ["With the Companion paired, your farms show on goldcap.gg, in Where to farm > My farms, with gold an hour by place. They also count in everyone's gold an hour by place, never with your character's name."] =
+    "配對 Companion 後，你的刷金記錄會顯示在 goldcap.gg 的「去哪裡刷 > 我的刷金」中，並附上每個地點的每小時金幣。它們也會計入所有人看到的每個地點的每小時金幣，絕不包含你的角色名稱。",
   ["Turn it off in %s."] =
     "可在 %s 中關閉。",
   ["Share farm sessions"] =

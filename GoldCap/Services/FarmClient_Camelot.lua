@@ -16,6 +16,11 @@ local _, GC = ...
 -- The clock: each loot, and a look every POLL_SECONDS whether the player moves (IsPlayerMoving),
 -- fights (UnitAffectingCombat) or casts (UnitCastingInfo, UnitChannelInfo). Standing still for
 -- more than three minutes is time away.
+--
+-- What was looted and where: the window's sources as the loot recorder counts them
+-- (GC.ForeverLoot.Fresh), at the player's place on the zone's map. C_Map.GetPlayerMapPosition is in
+-- Blizzard's own Forever source (build 71346: their world map, flight map and minimap ask the same);
+-- what it answers an addon in the game is not measured.
 GC.FarmClient = GC.FarmClient or {}
 local FC = GC.FarmClient
 local Farm = GC.ForeverFarm
@@ -59,6 +64,21 @@ function FC.Zone()
   return id
 end
 
+-- Where the player stands on the zone's map: its uiMapID, x and y (0 to 1). nil when the client does
+-- not say (an instance) or hands a secret.
+function FC.Spot()
+  local ok, map, x, y = pcall(function()
+    local id = FC.Zone()
+    local pos = id and plain(_G.C_Map.GetPlayerMapPosition(id, "player"))
+    if not pos then return nil end
+    return id, pos:GetXY()
+  end)
+  if not ok then return nil end
+  x, y = plain(x), plain(y)
+  if type(x) ~= "number" or type(y) ~= "number" then return nil end
+  return map, x, y
+end
+
 -- Who loots and where, for the session (Core/ForeverFarm.lua's stamp). GetNumGroupMembers counts the
 -- player, and is 0 alone.
 function FC.Who()
@@ -72,7 +92,7 @@ function FC.Who()
   }
 end
 
--- Sharing ended sessions with goldcap.gg: nil until the player was told, then true or false.
+-- Sharing sessions with goldcap.gg: nil until the player was told, then true or false.
 function FC.Share() return Farm.Share(GC.ForeverScan.Prefs()) end
 function FC.SetShare(on)
   Farm.SetShare(GC.ForeverScan.Prefs(), on)
@@ -126,6 +146,14 @@ local function read()
     local had = window.slots[slot.slot]
     if not had or (slot.kind == "item" and not had.itemID) then window.slots[slot.slot] = slot end
   end
+  return w
+end
+
+local seenMarks = { list = {}, set = {} } -- the farm session's own, apart from the recorder's
+
+local function countSources(s, w)
+  local fresh = GC.ForeverLoot.Fresh(w, { spell = GC.ForeverLoot.WindowSpell() }, seenMarks)
+  if #fresh > 0 then Farm.Sources(s, fresh, FC.Spot()) end
 end
 
 -- LOOT_READY and LOOT_OPENED: the first of a window starts or carries on the session.
@@ -137,7 +165,9 @@ function FC.OnLootOpen(now)
     Farm.Loot(r, now or time(), FC.Zone(), FC.Price, FC.Who())
     refreshSold()
   end
-  read()
+  local w = read()
+  -- Under pcall: the kinds and the spots must not cost the window its coin and items.
+  pcall(countSources, r.cur, w)
 end
 
 function FC.OnLootClosed() window.open = false end

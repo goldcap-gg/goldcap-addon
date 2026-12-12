@@ -3,7 +3,7 @@ local _, GC = ...
 -- WoW: Forever's farm session (decision 8 of the farm design, wow-auction
 -- .superpowers/sdd/2026-12-06-reach/farm.md): what one stretch of farming brought in, and how fast.
 -- Pure: Services/FarmClient_Camelot.lua reads the client and hands in the clock, the zone, the coin,
--- each item and the prices; nothing here calls the game. Only GoldCap_Camelot.toc loads it.
+-- each item, each source and the prices; nothing here calls the game. Only GoldCap_Camelot.toc loads it.
 --
 -- A session starts at the first loot. It ends after IDLE_SECONDS without loot, at the next login
 -- (a logout ends it), or on /gc farm reset, and the next loot starts a new one. Its time is played
@@ -19,14 +19,17 @@ local _, GC = ...
 -- pick (Basis): each item at the better of the two (the default, as the bags' "best"), at a vendor,
 -- or on the auction house.
 --
--- Per character. The companion shares the ended ones, and only once the player was told and
--- while they leave it on (Farm.Share): GoldCapDB.forever.farm[<character GUID>] =
+-- Per character. The companion shares them, and only once the player was told and while they leave it
+-- on (Farm.Share): GoldCapDB.forever.farm[<character GUID>] =
 --   { v = 1, cur = <session> | nil, past = { <session>, ... } }      past: newest first, at most KEEP
 --   session = { start, lastLoot, loots, coin (copper), lootPlayed (seconds, the session's time),
 --     map = <uiMapID of its first loot> | nil,
 --     lvl = <the player's level>, class = "ROGUE" | nil,  -- at its latest loot
 --     party = <the most in the group at a loot, 1 alone> | nil,
 --     inst = <instance id> | nil,               -- when every loot was in that one instance
+--     k = { m = creatures looted, s = skinned, n = herbs, veins and chests } | nil, -- sources, not windows
+--     pts = { ["<uiMapID>:<x>:<y>:<m|s|n>:<creature or object id>"] = loots } | nil,
+--       -- where on the zone's map, x and y in half percents from its top left, 0 to 200
 --     last, played, pz = { [uiMapID] = s }      -- the clock, and the time since the last loot
 --     zones = { [uiMapID] = seconds }, items = { [itemID] = { n = units, q = quality, b = true (bound) } },
 --     ended = <epoch of its last loot> | nil }  -- set when it ends, with each item's v and a
@@ -43,6 +46,7 @@ local C = {
   CARD_MIN = 10000,    -- a card for one unit worth 1g or more after the cut, unless the player says
   QUEUE_MAX = 3,       -- cards waiting behind the one on screen
   TOP_ITEMS = 3, TOP_ZONES = 3,
+  MAX_POINTS = 400,    -- spots kept per session (pts); past it only those already there count on
 }
 Farm.C = C
 
@@ -83,7 +87,7 @@ end
 
 local function newSession(now)
   return { start = now, lastLoot = now, loots = 0, coin = 0, lootPlayed = 0, last = now, played = 0,
-    pz = {}, zones = {}, items = {} }
+    pz = {}, zones = {}, items = {}, k = { m = 0, s = 0, n = 0 } }
 end
 
 -- A reading of the session's clock at `now`, the player in zone `map`: what it adds waits in
@@ -130,7 +134,7 @@ function Farm.Latest(r, now, price)
   return Farm.Current(r, now, price) or (r and r.past[1]) or nil
 end
 
--- Whether ended sessions go to goldcap.gg, for every character of the save: nil until the player
+-- Whether sessions go to goldcap.gg, for every character of the save: nil until the player
 -- has been told (FC.MaybeShareIntro), then true, or false once they turned it off. Only true shares.
 function Farm.Share(prefs)
   if type(prefs) ~= "table" or type(prefs.farmShare) ~= "boolean" then return nil end
@@ -143,10 +147,10 @@ end
 
 -- What is shared, in full, for the switch's tooltip; and the one line in chat, with where to stop it.
 function Farm.ShareText()
-  return GC.L["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."]
+  return GC.L["With the Companion paired, your farm sessions go to goldcap.gg. Where to farm > My farms shows them with gold an hour by place, and they count in gold an hour by place for everyone. Sent: time, zones and dungeons, the spots on the map where you looted, loot, level, class and group size, never your character's name. The sessions already kept go too."]
 end
 function Farm.ShareLine()
-  return GC.L["Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name."] .. " " .. GC.L["Turn it off in %s."]:format(GC.L["Settings"] .. " > " .. GC.L["LOOT"])
+  return GC.L["With the Companion paired, your farms show on goldcap.gg, in Where to farm > My farms, with gold an hour by place. They also count in everyone's gold an hour by place, never with your character's name."] .. " " .. GC.L["Turn it off in %s."]:format(GC.L["Settings"] .. " > " .. GC.L["LOOT"])
 end
 
 -- Who looted and where, at one loot: { lvl, class, party, inst }, each nil when the client did not
@@ -194,6 +198,27 @@ end
 function Farm.Coin(s, copper)
   if type(s) == "table" and type(copper) == "number" and copper > 0 then
     s.coin = (s.coin or 0) + math.floor(copper)
+  end
+end
+
+-- The sources one loot window added (GC.ForeverLoot.Fresh), looted at `x` and `y` (0 to 1) of zone
+-- `map`'s map; a place the client did not say, or 0 and 0, costs them their spot and not their count.
+-- A session begun before kinds were kept stays without: its counts would not be the whole of it.
+function Farm.Sources(s, fresh, map, x, y)
+  if type(s) ~= "table" or type(s.k) ~= "table" then return end
+  for _, b in ipairs(fresh) do s.k[b.kind] = (s.k[b.kind] or 0) + 1 end
+  if not (type(map) == "number" and map > 0 and type(x) == "number" and type(y) == "number") then return end
+  if not (x >= 0 and x <= 1 and y >= 0 and y <= 1) or (x == 0 and y == 0) then return end
+  s.pts = type(s.pts) == "table" and s.pts or {}
+  local kept = 0
+  for _ in pairs(s.pts) do kept = kept + 1 end
+  for _, b in ipairs(fresh) do
+    local key = ("%d:%d:%d:%s:%d"):format(map, math.floor(x * 200 + 0.5), math.floor(y * 200 + 0.5), b.kind, b.id)
+    if s.pts[key] then
+      s.pts[key] = s.pts[key] + 1
+    elseif kept < C.MAX_POINTS then
+      s.pts[key], kept = 1, kept + 1
+    end
   end
 end
 

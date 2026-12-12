@@ -200,10 +200,10 @@ GC.Locales.koKR = {
   ["From goldcap.gg: manage it there"] = "goldcap.gg 목록: 거기서 관리하세요",
   ["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."] =
     "이제 GoldCap이 전리품에서 무엇이 나오는지 세어 goldcap.gg의 드롭률에 씁니다. 생물, 사물, 장소의 이름은 저장하지만 플레이어의 이름은 절대 저장하지 않습니다. 해당 기능이 공개되면 Companion이 공유합니다. 멈추려면 /gc loot off를 입력하세요.",
-  ["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
-    "Companion이 연결되어 있으면 끝난 파밍 기록이 goldcap.gg로 전송되어 장소별 시간당 골드를 계산하는 데 쓰입니다. 보내는 정보는 시간, 지역과 던전, 전리품, 레벨, 직업, 파티 인원이며 캐릭터 이름은 절대 보내지 않습니다. 이미 저장된 기록도 전송됩니다.",
-  ["Your finished farm sessions go to goldcap.gg to work out gold an hour, never with your character's name."] =
-    "끝난 파밍 기록은 시간당 골드를 계산하기 위해 goldcap.gg로 전송되며, 캐릭터 이름은 절대 보내지 않습니다.",
+  ["With the Companion paired, your farm sessions go to goldcap.gg. Where to farm > My farms shows them with gold an hour by place, and they count in gold an hour by place for everyone. Sent: time, zones and dungeons, the spots on the map where you looted, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
+    "Companion이 연결되어 있으면 파밍 기록이 goldcap.gg로 전송됩니다. 파밍 장소 > 내 파밍에서 장소별 시간당 골드와 함께 볼 수 있으며, 모두가 보는 장소별 시간당 골드에도 반영됩니다. 보내는 정보는 시간, 지역과 던전, 지도에서 전리품을 얻은 위치, 전리품, 레벨, 직업, 파티 인원이며 캐릭터 이름은 절대 보내지 않습니다. 이미 저장된 기록도 전송됩니다.",
+  ["With the Companion paired, your farms show on goldcap.gg, in Where to farm > My farms, with gold an hour by place. They also count in everyone's gold an hour by place, never with your character's name."] =
+    "Companion이 연결되어 있으면 내 파밍이 goldcap.gg의 파밍 장소 > 내 파밍에 장소별 시간당 골드와 함께 표시됩니다. 모두가 보는 장소별 시간당 골드에도 반영되며, 캐릭터 이름은 절대 보내지 않습니다.",
   ["Turn it off in %s."] =
     "%s에서 끌 수 있습니다.",
   ["Share farm sessions"] =
