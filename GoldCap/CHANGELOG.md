@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.58.0 (unreleased)
+## 0.58.0 (2026-12-12)
 
 - WoW: Forever: DEALS, ITEMS finds more armor and weapons with a suffix, as in "of the Bear": pieces
   that sell often here now show at a higher price than before, as long as they still pay after the
