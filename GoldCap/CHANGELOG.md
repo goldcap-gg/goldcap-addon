@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- WoW: Forever: with the Companion paired, the farm sessions you have finished go to goldcap.gg, so
-  everyone can see gold an hour: time, zones and dungeons, loot, level, class and group size, never
+- WoW: Forever: with the Companion paired, the farm sessions you have finished go to goldcap.gg, to
+  work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never
   your character's name. The sessions already kept go too. GoldCap says so once in chat, and the
   switch is Share farm sessions in Settings > LOOT. The FARM tab shows whether it is on.
 - WoW: Forever: the loot counter also keeps what creatures, herbs, veins and chests are called and

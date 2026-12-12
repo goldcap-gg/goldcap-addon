@@ -202,8 +202,8 @@ GC.Locales.itIT = {
   ["From goldcap.gg: manage it there"] = "Da goldcap.gg: gestiscila lì",
   ["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."] =
     "GoldCap ora conta cosa esce da ciò che saccheggi, per le probabilità di bottino su goldcap.gg. Conserva i nomi di creature, oggetti e luoghi, mai quelli dei giocatori. Il Companion li condividerà quando quella parte sarà pubblicata. Scrivi /gc loot off per smettere.",
-  ["With the Companion paired, your ended farm sessions go to goldcap.gg, so everyone can see gold an hour: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
-    "Con il Companion associato, le tue sessioni di farm concluse vanno su goldcap.gg, così tutti vedono l'oro all'ora: tempo, zone e spedizioni, bottino, livello, classe e dimensione del gruppo, mai il nome del tuo personaggio. Vanno anche le sessioni già salvate.",
+  ["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
+    "Con il Companion associato, le tue sessioni di farm concluse vanno su goldcap.gg, per calcolare l'oro all'ora di ogni luogo: tempo, zone e spedizioni, bottino, livello, classe e dimensione del gruppo, mai il nome del tuo personaggio. Vanno anche le sessioni già salvate.",
   ["Turn it off in %s."] =
     "Disattivalo in %s.",
   ["Share farm sessions"] =

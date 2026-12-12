@@ -143,7 +143,7 @@ end
 
 -- What is shared and where to stop it: the line in chat, and the FARM tab's tooltip.
 function Farm.ShareText()
-  return GC.L["With the Companion paired, your ended farm sessions go to goldcap.gg, so everyone can see gold an hour: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."]
+  return GC.L["With the Companion paired, your ended farm sessions go to goldcap.gg, to work out gold an hour by place: time, zones and dungeons, loot, level, class and group size, never your character's name. The sessions already kept go too."]
 end
 function Farm.ShareLine()
   return Farm.ShareText() .. " " .. GC.L["Turn it off in %s."]:format(GC.L["Settings"] .. " > " .. GC.L["LOOT"])
