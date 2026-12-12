@@ -1,3 +1,4 @@
+require("spec.spec_helper") -- the loadfile that leaves GoldCap/Libs out
 -- The answer of a live Check on WoW: Forever's Deals board goes to the board's own count of
 -- checks (GC.ForeverDeals.Checked), whoever sent it: the verify walk or the gear loop's own
 -- Check. Any other row's answer is counted as before, when it is the check of a find. The whole

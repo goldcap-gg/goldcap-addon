@@ -18,6 +18,9 @@ You may not, without prior written permission:
   - use the GoldCap name, logo or branding for anything you distribute;
   - use this source code, in whole or in part, in another addon or product.
 
+The libraries in GoldCap/Libs are other people's work, under their own terms,
+and nothing above applies to them. GoldCap/Libs/README.txt names their authors.
+
 The official builds are published on CurseForge and Wago from tagged commits
 of this repository.
 

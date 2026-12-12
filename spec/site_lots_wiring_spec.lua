@@ -1,3 +1,4 @@
+require("spec.spec_helper") -- the loadfile that leaves GoldCap/Libs out
 local realPrint = print
 
 -- The lots goldcap.gg holds open for what the player bought on another computer

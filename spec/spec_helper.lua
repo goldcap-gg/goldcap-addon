@@ -16,9 +16,12 @@ _G.securecallfunction = _G.securecallfunction or helper.securecallfunction
 -- Every UI file reads the design tokens (UI/Kit/Tokens.lua), which both TOCs load before any other
 -- UI file. A spec that builds its own GC and loads a UI file with loadfile gets the same: the
 -- tokens are put on that GC first, unless it already has them.
+-- The libraries (GoldCap/Libs) are left out of a spec that loads a whole TOC: they need a client with
+-- a minimap, which such a spec does not build. helper.loadLibs loads them for the one that does.
 local realLoadfile = loadfile
 -- luacheck: push ignore 122 -- deliberately replacing loadfile itself; the wrapper is this block's job.
 function loadfile(path, ...)
+  if type(path) == "string" and path:match("^GoldCap/Libs/") then return function() end end
   local chunk, err = realLoadfile(path, ...)
   if chunk and type(path) == "string" and path:match("^GoldCap/UI/") and not path:match("^GoldCap/UI/Kit/Tokens%.lua$") then
     local inner = chunk
@@ -46,6 +49,22 @@ helper.SELL_FILES = { "Services/Sell/State.lua", "Services/Sell/Quotes.lua", "Se
 --- The Sell tab's view, in the order both TOCs load it: one block right after UI/SellViewModel.lua
 --- and before UI/SoldFrame.lua (spec/sell_ui_structure_spec.lua holds the TOCs to this list).
 helper.SELL_UI_FILES = { "UI/Sell/Frame.lua", "UI/Sell/Book.lua", "UI/Sell/Row.lua", "UI/Sell/Tooltips.lua", "UI/Sell/Inspector.lua", "UI/Sell/List.lua", "UI/Sell/Window.lua", "UI/Sell/Sold.lua", "UI/Sell/CostDialog.lua", "UI/Sell/Toolbar.lua", "UI/Sell/Dock.lua", "UI/Sell/PostPanel.lua", "UI/Sell/Keys.lua" }
+
+--- Other people's libraries GoldCap ships (GoldCap/Libs), in the order both TOCs load them, before
+--- any file of GoldCap's (spec/minimap_button_spec.lua holds the TOCs to this list).
+helper.LIB_FILES = { "Libs/LibStub.lua", "Libs/CallbackHandler-1.0.lua", "Libs/LibDataBroker-1.1.lua",
+  "Libs/LibDBIcon-1.0.lua" }
+
+--- Loads them fresh, as the client does at login: LibStub keeps what it has in a global, so a spec
+--- clears it first. They read Minimap and CreateFrame as they load: put a spec's own there before.
+--- The bare names they take from the client beyond Lua's are its string and maths aliases.
+function helper.loadLibs()
+  _G.strmatch = _G.strmatch or string.match
+  math.atan2 = math.atan2 or math.atan -- luacheck: ignore 122
+  _G.LibStub = nil
+  for _, path in ipairs(helper.LIB_FILES) do assert(realLoadfile("GoldCap/" .. path))("GoldCap", {}) end
+  return _G.LibStub
+end
 
 -- An amount in the Sell view's own coins (GC.Sell._FormatAmount), written the short way a spec
 -- reads best: helper.money("1g90s") is "1[gold] 90[silver]", helper.money("2450g") is

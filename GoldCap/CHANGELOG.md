@@ -1,5 +1,12 @@
 # GoldCap
 
+## 0.57.1 (2026-12-12)
+
+- The GoldCap button by the minimap takes the look of your button drawer. In FlareUI's drawer on
+  WoW: Forever it stayed round among square ones. On the minimap it stands where you left it, with
+  the same menu and tooltip. Hide this button, used inside FlareUI's drawer, takes it out after
+  /reload.
+
 ## 0.57.0 (2026-12-11)
 
 - WoW: Forever: SELL, MY LOTS: the CANCEL button asks once for the whole queue and shows the deposits

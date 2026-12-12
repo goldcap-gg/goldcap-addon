@@ -1,82 +1,51 @@
 local _, GC = ...
 
--- GoldCap's own round button on the minimap's edge (the owner, 2026-10-27 00:30: the Disenchant
--- entry above the bags blended in, and he asked for a button of GoldCap's by the minimap; on
--- WoW: Forever since 2026-11-16, where there is no Disenchant window and the button is the deals
--- board's alone: every Disenchant read below answers nothing there).
+-- GoldCap's button on the minimap's edge (the owner, 2026-10-27 00:30: the Disenchant entry above
+-- the bags blended in, and he asked for a button of GoldCap's by the minimap; on WoW: Forever since
+-- 2026-11-16, where there is no Disenchant window and the button is the deals board's alone: every
+-- Disenchant read below answers nothing there).
 -- It replaces that entry. A left click opens a menu: the deals board (what the addon compartment's
 -- entry opens, which stays as it is), Disenchant for an enchanter, the farm window on WoW: Forever,
 -- and Hide this button; a left drag moves it round the minimap's edge. For a character that knows Disenchant it counts, in a gold pill,
 -- the items queued to disenchant (UI/DisenchantFrame.lua's Counts), painted whenever the window's plan
 -- is read (DisenchantFrame calls Refresh), in combat too: nothing here is protected.
 --
--- Its look is Blizzard's own round map button's (Blizzard_WorldMap/Blizzard_WorldMapTemplates.xml,
--- WorldMapTrackingOptionsButtonTemplate, live 12.1.5): 32 square, the dark round background
--- (Interface\Minimap\UI-Minimap-Background, 25 at 2,-4), the icon (20 at 7,-6), the ring
--- (Interface\Minimap\MiniMap-TrackingBorder, 54 from the top left) and the additive highlight
--- (Interface\Minimap\UI-Minimap-ZoomButton-Highlight). The icon is GoldCap's mark, as the windows'
--- headers draw it. No library is embedded for it.
+-- LibDBIcon-1.0 (GoldCap/Libs) draws it, places it and drags it, from a LibDataBroker launcher. Until
+-- 0.57.0 GoldCap drew its own, and a button drawer (FlareUI's; a player's report, 2026-12-12) restyles
+-- that library's buttons alone, so GoldCap's stayed round among square ones. A drawer makes its own
+-- button from the launcher and calls the handlers here with it, while the library's button is out of
+-- sight: a handler works on the frame it is given, never on `button`.
 --
--- Where it stands: GC.db.minimap = { angle = degrees, hide = true | nil }, for the account (GoldCapDB
--- is account-wide), made on first use. The angle is counted from the minimap's right, as math does;
--- the default, DEFAULT_ANGLE, is the lower left, where few buttons sit. A square minimap (a minimap
--- addon's GetMinimapShape answering "SQUARE") keeps it on the square's edge. /gc minimap shows or
--- hides it.
+-- Where it stands: GC.db.minimap = { minimapPos = degrees, hide = true | nil }, the library's own
+-- table, for the account (GoldCapDB is account-wide), made on first use. Degrees from the minimap's
+-- right, 225 (the lower left) until it is moved. /gc minimap shows or hides it.
 GC.MinimapButton = {}
 local MB = GC.MinimapButton
 
-MB.NAME = "GoldCapMinimapButton"
--- How far out from the minimap's edge its centre stands, and its angle until the player drags it.
-MB.EDGE = 5
-MB.DEFAULT_ANGLE = 225
+-- The name it is registered under. The addon compartment's entry has the same one, and the same icon
+-- (the TOC's): a drawer shows the two as one.
+MB.NAME = "GoldCap"
 
-local SIZE = 32
-local MINIMAP = "Interface\\Minimap\\"
--- The count's pill: badge.png (the kit's), its height and its least width; where it sits.
+-- The count's pill: badge.png (the kit's), its height and its least width.
 local PILL_H, PILL_MIN = 14, 14
 
-local button
+-- The library's button, and the frame over it that carries the count's pill.
+local button, badge
+-- The button the tooltip was last opened on: the library's, or a drawer's.
+local tipOwner
 
--- One guarded client call (Core/Util.lua's Ask).
-local ask = GC.Util.Ask
+local function icons() return _G.LibStub("LibDBIcon-1.0") end
 
 local function store()
   if type(GC.db) ~= "table" then return {} end
   if type(GC.db.minimap) ~= "table" then GC.db.minimap = {} end
-  return GC.db.minimap
-end
-
-local function angleOf()
-  local angle = store().angle
-  return type(angle) == "number" and angle or MB.DEFAULT_ANGLE
-end
-
--- Its centre at `angle` on the minimap's edge: on the circle, or on a square minimap's outline.
-local function place(angle)
-  local minimap = _G.Minimap
-  if not (button and minimap) then return end
-  local rad = math.rad(angle)
-  local x, y = math.cos(rad), math.sin(rad)
-  local shape = type(_G.GetMinimapShape) == "function" and ask(_G.GetMinimapShape) or "ROUND"
-  if shape == "SQUARE" then
-    local most = math.max(math.abs(x), math.abs(y))
-    x, y = x / most, y / most
+  local saved = GC.db.minimap
+  -- Up to 0.57.0 the same degrees were kept under `angle`.
+  if saved.angle ~= nil then
+    if saved.minimapPos == nil and type(saved.angle) == "number" then saved.minimapPos = saved.angle end
+    saved.angle = nil
   end
-  local rx = (minimap:GetWidth() or 0) / 2 + MB.EDGE
-  local ry = (minimap:GetHeight() or 0) / 2 + MB.EDGE
-  button:ClearAllPoints()
-  button:SetPoint("CENTER", minimap, "CENTER", x * rx, y * ry)
-end
-
--- The angle from the minimap's centre to the cursor, in degrees from 0 to 360.
-local function cursorAngle()
-  local minimap = _G.Minimap
-  local mx, my = minimap:GetCenter()
-  local scale = minimap:GetEffectiveScale()
-  local cx, cy = _G.GetCursorPosition()
-  if not (mx and my and scale and cx and cy) or scale <= 0 then return nil end
-  local atan2 = math.atan2 or math.atan
-  return math.deg(atan2(cy / scale - my, cx / scale - mx)) % 360
+  return saved
 end
 
 -- The Disenchant window's counts (nil for a character without Disenchant, and while no plan was
@@ -92,45 +61,19 @@ local function knows()
   return DF ~= nil and DF.Known ~= nil and DF.Known() == true
 end
 
-local function onDragUpdate()
-  local angle = cursorAngle()
-  if angle then
-    button.dragAngle = angle
-    place(angle)
-  end
-end
-
-local function onDragStart(self)
-  self:SetScript("OnUpdate", onDragUpdate)
-end
-
-local function onDragStop(self)
-  self:SetScript("OnUpdate", nil)
-  if self.dragAngle then
-    store().angle = self.dragAngle
-    self.dragAngle = nil
-  end
-  place(angleOf())
-end
-
 -- The count's pill from the Disenchant window's last plan: the items queued to disenchant, for a
 -- character that knows Disenchant, only above 0.
 local function paintPill()
+  if not badge then return end
   local n = counts()
   local on = type(n) == "number" and n > 0
-  button.pill:SetShown(on)
-  button.count:SetShown(on)
+  badge:SetShown(on)
   if not on then return end
   -- Cleared and set again: a one-line FontString shown again can come back undrawn (the addon
   -- notes, "Text").
-  button.count:SetText("")
-  button.count:SetText(tostring(n))
-  local w = math.max(PILL_MIN, math.ceil(button.count:GetStringWidth() or 0) + 6)
-  button.pill:ClearAllPoints()
-  button.pill:SetPoint("CENTER", button, "TOPRIGHT", -5, -5)
-  button.pill:SetSize(w, PILL_H)
-  button.count:ClearAllPoints()
-  button.count:SetPoint("CENTER", button.pill, "CENTER", 0, 0)
+  badge.count:SetText("")
+  badge.count:SetText(tostring(n))
+  badge:SetSize(math.max(PILL_MIN, math.ceil(badge.count:GetStringWidth() or 0) + 6), PILL_H)
 end
 
 -- Its tooltip: GoldCap; for an enchanter how many are worth disenchanting (their learned mats pay
@@ -143,6 +86,7 @@ local function showTip(self)
   if not tooltip then return end
   local n, ah, vendor, worth, learning = counts(true)
   paintPill()
+  tipOwner = self
   tooltip:SetOwner(self, "ANCHOR_LEFT")
   local text = GC.Util.ClientText
   local KB = GC.Kit.Tokens.blizzard
@@ -173,12 +117,12 @@ end
 function MB.SetHidden(hide)
   store().hide = hide and true or false
   if hide then
-    if button then button:Hide() end
+    if button then icons():Hide(MB.NAME) end
     GC.Print(GC.L["The GoldCap button by the minimap is hidden. Type /gc minimap to bring it back."])
     return
   end
-  MB.Build()
-  button:Show()
+  if not MB.Build() then return end
+  icons():Show(MB.NAME)
   MB.Refresh()
   local DF = GC.DisenchantFrame
   if DF and DF.Refresh then DF.Refresh() end
@@ -204,60 +148,50 @@ local function openMenu(self)
   end)
 end
 
---- Builds the button on the minimap, once.
-function MB.Build()
-  if button or not _G.Minimap then return button end
+-- Where the Disenchant window is not loaded (WoW: Forever) the menu would offer the deals board
+-- alone: a left click opens it straight, and the menu, with Hide, is the right click's.
+local function onClick(self, mouse)
+  if GC.DisenchantFrame == nil and mouse ~= "RightButton" then return GC.Sniper.Toggle() end
+  openMenu(self)
+end
+
+-- The count: the kit's badge in gold, its figure in the lettering on gold above it, at the button's
+-- top right. A frame of its own, so that it stands over the library's ring.
+local function buildBadge()
   local T = GC.Theme
   local K = GC.Kit.Tokens.blizzard
-  local b = CreateFrame("Button", MB.NAME, _G.Minimap)
-  b:SetSize(SIZE, SIZE)
-  b:SetFrameStrata("MEDIUM")
-  b:SetFrameLevel(8)
-  -- Where the Disenchant window is not loaded (WoW: Forever) the menu would offer the deals board
-  -- alone: a left click opens it straight, and the menu, with Hide, is the right click's.
-  b.direct = GC.DisenchantFrame == nil
-  if b.direct then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") else b:RegisterForClicks("LeftButtonUp") end
-  b:RegisterForDrag("LeftButton")
-  b.back = b:CreateTexture(nil, "BACKGROUND")
-  b.back:SetTexture(MINIMAP .. "UI-Minimap-Background")
-  b.back:SetSize(25, 25)
-  b.back:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -4)
-  b.logo = b:CreateTexture(nil, "ARTWORK")
-  b.logo:SetTexture(T.MEDIA .. "GoldCap")
-  b.logo:SetSize(20, 20)
-  b.logo:SetPoint("TOPLEFT", b, "TOPLEFT", 7, -6)
-  -- The ring over the icon, under the count's pill (Blizzard's stands in OVERLAY: here ARTWORK's top).
-  b.border = b:CreateTexture(nil, "ARTWORK", nil, 2)
-  b.border:SetTexture(MINIMAP .. "MiniMap-TrackingBorder")
-  b.border:SetSize(54, 54)
-  b.border:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
-  b.wash = b:CreateTexture(nil, "HIGHLIGHT")
-  b.wash:SetTexture(MINIMAP .. "UI-Minimap-ZoomButton-Highlight")
-  b.wash:SetBlendMode("ADD")
-  b.wash:SetAllPoints()
-  -- The count: the kit's badge in gold, its figure in the lettering on gold above it, at the top right.
-  b.pill = b:CreateTexture(nil, "OVERLAY", nil, -1)
-  b.pill:SetTexture(T.MEDIA .. "badge.png")
-  b.pill:SetTextureSliceMargins(T.SLICE.badge, T.SLICE.badge, T.SLICE.badge, T.SLICE.badge)
-  b.pill:SetVertexColor(K.gold[1], K.gold[2], K.gold[3], 1)
-  b.count = T.Num(b, 9, true)
-  b.count:SetWordWrap(false)
-  b.count:SetJustifyH("CENTER")
-  b.count:SetTextColor(K.onGold[1], K.onGold[2], K.onGold[3], 1)
-  b.pill:Hide()
-  b.count:Hide()
-  b:SetScript("OnClick", function(self, mouse)
-    if self.direct and mouse ~= "RightButton" then return GC.Sniper.Toggle() end
-    openMenu(self)
-  end)
-  b:SetScript("OnDragStart", onDragStart)
-  b:SetScript("OnDragStop", onDragStop)
-  b:SetScript("OnEnter", showTip)
-  b:SetScript("OnLeave", hideTip)
-  button = b
-  MB._button = b
-  place(angleOf())
-  return b
+  local f = CreateFrame("Frame", nil, button)
+  f:SetSize(PILL_MIN, PILL_H)
+  f:SetPoint("CENTER", button, "TOPRIGHT", -5, -5)
+  f.pill = f:CreateTexture(nil, "ARTWORK")
+  f.pill:SetTexture(T.MEDIA .. "badge.png")
+  f.pill:SetTextureSliceMargins(T.SLICE.badge, T.SLICE.badge, T.SLICE.badge, T.SLICE.badge)
+  f.pill:SetVertexColor(K.gold[1], K.gold[2], K.gold[3], 1)
+  f.pill:SetAllPoints()
+  f.count = T.Num(f, 9, true)
+  f.count:SetWordWrap(false)
+  f.count:SetJustifyH("CENTER")
+  f.count:SetTextColor(K.onGold[1], K.onGold[2], K.onGold[3], 1)
+  f.count:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f:Hide()
+  return f
+end
+
+--- Registers the button with the library, once.
+function MB.Build()
+  if button or not _G.Minimap then return button end
+  local launcher = _G.LibStub("LibDataBroker-1.1"):NewDataObject(MB.NAME, {
+    type = "launcher",
+    icon = GC.Theme.MEDIA .. "GoldCap",
+    OnClick = onClick,
+    OnEnter = showTip,
+    OnLeave = hideTip,
+  })
+  icons():Register(MB.NAME, launcher, store())
+  button = icons():GetMinimapButton(MB.NAME)
+  badge = buildBadge()
+  MB._button, MB._badge = button, badge
+  return button
 end
 
 --- Whether the button shows on the minimap.
@@ -265,10 +199,12 @@ function MB.Shown()
   return button ~= nil and button:IsShown()
 end
 
--- Its tooltip again, while it shows for this button: the counts it names changed.
+-- Its tooltip again, while it shows: the counts it names changed.
 local function repaintTip()
   local tooltip = _G.GameTooltip
-  if tooltip and tooltip.IsOwned and tooltip:IsOwned(button) and tooltip:IsShown() then showTip(button) end
+  if tipOwner and tooltip and tooltip.IsOwned and tooltip:IsOwned(tipOwner) and tooltip:IsShown() then
+    showTip(tipOwner)
+  end
 end
 
 --- Paints the count from the Disenchant window's last plan: the items queued to disenchant, for a
@@ -279,7 +215,8 @@ function MB.Refresh()
   repaintTip()
 end
 
---- PLAYER_LOGIN: built unless the player hid it (GC.db exists by then).
+--- PLAYER_LOGIN: built unless the player hid it (GC.db exists by then). Hidden, it is not even
+--- registered: a button drawer shows every registered button, the hidden ones too.
 function MB.OnEvent(event)
   if event == "PLAYER_LOGIN" then
     if store().hide then return end

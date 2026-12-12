@@ -1,6 +1,8 @@
 std = "lua51"
 max_line_length = false
 self = false
+-- Other people's libraries, shipped as their authors publish them (GoldCap/Libs/README.txt).
+exclude_files = { "GoldCap/Libs" }
 
 -- both keys so the busted std applies when luacheck runs from addon/ (local)
 -- AND from the repo root (CI passes paths like addon/spec/...)
