@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.57.1 (unreleased)
+## 0.57.1 (2026-12-12)
 
 - The GoldCap button by the minimap takes the look of your button drawer. In FlareUI's drawer on
   WoW: Forever it stayed round among square ones. On the minimap it stands where you left it, with
