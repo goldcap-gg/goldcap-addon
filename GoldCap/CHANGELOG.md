@@ -1,5 +1,12 @@
 # GoldCap
 
+## 0.59.2 (2026-12-13)
+
+- WoW: Forever: at the Blackwater auctioneers outside the goblin towns, like Quickcoin at the
+  Crossroads, GoldCap could sometimes scan the house and show its prices as your faction's. It no
+  longer does. If that happened to you, a full SCAN at your faction's auction house puts your prices
+  right.
+
 ## 0.59.1 (2026-12-13)
 
 - WoW: Forever: the farm clock no longer counts the time you stand still. It paused on screen, then
