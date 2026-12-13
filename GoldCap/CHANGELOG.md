@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.59.2 (unreleased)
+## 0.59.2 (2026-12-13)
 
 - WoW: Forever: at the Blackwater auctioneers outside the goblin towns, like Quickcoin at the
   Crossroads, GoldCap could sometimes scan the house and show its prices as your faction's. It no
