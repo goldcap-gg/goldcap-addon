@@ -125,16 +125,11 @@ local function usual(r, shown, price, basis)
   return value
 end
 
--- How long after the clock's last reading the window's clock runs on: two of FarmClient's looks.
--- Past it the player has stood still, and the window stops the clock there (paused) rather than
--- run it to the clock's gap and then take those minutes back, as the record does.
-FV.STILL_SECONDS = 2 * Farm.C.POLL_SECONDS
-
 --- The window's model for record `r` at `now` (`price` and `cfg` as Build's). nil without a record;
 --- { state = "none" } before the first loot; else the open session, or the last that ended:
 ---   { state = "running" | "ended", t (Totals at now), clock ("09:11"), time ("9m"), map (the zone it
 ---     spent most time in, else the one it started in), loot (best, as Build's),
----     paused (running, and the player has stood still past STILL_SECONDS: the clock stands),
+---     paused (running, and the player has stood still past Farm.C.STILL_SECONDS: the clock stands),
 ---     wait ("in 3 min": running without a gold an hour yet) | nil,
 ---     under ("under 5 min": ended without one) | nil, ago ("2h ago": ended) | nil,
 ---     usual = { perHour, pct (gold an hour against it, rounded) } | nil }
@@ -144,8 +139,8 @@ function FV.Mini(r, now, price, cfg)
   local s = Farm.Latest(r, now, price)
   if not s then return { state = "none" } end
   local basis = Farm.Basis(cfg)
-  local still = not s.ended and type(s.last) == "number" and now - s.last > FV.STILL_SECONDS
-  local t = Farm.Totals(s, price, basis, still and s.last + FV.STILL_SECONDS or now)
+  local still = not s.ended and type(s.last) == "number" and now - s.last > Farm.C.STILL_SECONDS
+  local t = Farm.Totals(s, price, basis, now)
   local m = {
     state = t.open and "running" or "ended", t = t, clock = FV.Clock(t.seconds), time = Farm.Duration(t.seconds),
     map = (t.zones[1] and t.zones[1].map) or t.map, loot = bestLoot(t), paused = false,

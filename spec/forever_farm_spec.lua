@@ -49,28 +49,30 @@ describe("ForeverFarm", function()
     end)
   end)
 
+  -- The player at it from one second to another, the adapter's look every 15 s.
+  local function busy(r, from, to, map)
+    for at = from + 15, to, 15 do F.Activity(r, at, map, price) end
+  end
+
   describe("the clock", function()
     -- Each case: events { kind, at, map }; what the open session (or, once ended, the last one)
     -- counts. "L" a loot, "A" the player moving, fighting or casting.
     local CASES = {
       { name = "counts from the first loot to the last while the player keeps at it",
-        events = { { "L", 0, 1 }, { "A", 60, 1 }, { "A", 120, 1 }, { "L", 150, 1 } },
-        played = 150, loots = 2, zones = { [1] = 150 } },
-      { name = "counts a silence over three minutes as time away, and keeps the session",
-        events = { { "L", 0, 1 }, { "L", 400, 1 } },
-        played = 0, loots = 2, zones = {} },
-      { name = "bridges loots more than three minutes apart through what the player did between",
-        events = { { "L", 0, 1 }, { "A", 100, 1 }, { "A", 250, 1 }, { "L", 300, 1 } },
-        played = 300, loots = 2, zones = { [1] = 300 } },
+        events = { { "L", 0, 1 }, { "A", 30, 1 }, { "A", 60, 1 }, { "L", 80, 1 } },
+        played = 80, loots = 2, zones = { [1] = 80 } },
+      { name = "counts half a minute of standing still, the rest is time away, and keeps the session",
+        events = { { "L", 0, 1 }, { "A", 83, 1 }, { "A", 98, 1 }, { "L", 400, 1 } },
+        played = 75, loots = 2, zones = { [1] = 75 } },
       { name = "gives each zone the time spent in it",
-        events = { { "L", 0, 1 }, { "A", 60, 1 }, { "A", 120, 2 }, { "L", 150, 2 } },
-        played = 150, loots = 2, zones = { [1] = 60, [2] = 90 } },
+        events = { { "L", 0, 1 }, { "A", 20, 1 }, { "A", 45, 2 }, { "L", 60, 2 } },
+        played = 60, loots = 2, zones = { [1] = 20, [2] = 40 } },
       { name = "keeps the time after the last loot out until another loot follows",
-        events = { { "L", 0, 1 }, { "L", 100, 1 }, { "A", 200, 1 }, { "A", 290, 1 } },
-        played = 100, loots = 2, zones = { [1] = 100 } },
+        events = { { "L", 0, 1 }, { "L", 25, 1 }, { "A", 50, 1 }, { "A", 75, 1 } },
+        played = 25, loots = 2, zones = { [1] = 25 } },
       { name = "counts no zone it cannot name, but still the time",
-        events = { { "L", 0, 0 }, { "A", 60, nil }, { "L", 90, 0 } },
-        played = 90, loots = 2, zones = {} },
+        events = { { "L", 0, 0 }, { "A", 20, nil }, { "L", 40, 0 } },
+        played = 40, loots = 2, zones = {} },
     }
     for _, case in ipairs(CASES) do
       it(case.name, function()
@@ -96,6 +98,7 @@ describe("ForeverFarm", function()
     it("ends a session ten minutes after its last loot, without the time after it, and the next loot starts another", function()
       local r = F.Record({}, "P")
       F.Loot(r, 0, 1, price)
+      busy(r, 0, 120, 1)
       F.Loot(r, 120, 1, price)
       F.Activity(r, 200, 1, price)               -- after the last loot: not the farm's
       assert.is_not_nil(F.Current(r, 720, price)) -- exactly ten minutes: still open
@@ -307,8 +310,8 @@ describe("ForeverFarm", function()
       F.Receive(s, 7909, 1, 2)
       F.Receive(s, 4306, 2, 1)
       F.Receive(s, 9999, 1, 2)
-      F.Activity(r, 150, 1, price)
-      F.Activity(r, 300, 2, price)
+      busy(r, 0, 150, 1)
+      busy(r, 150, 400, 2)
       F.Loot(r, 400, 2, price)
       local t = F.Totals(s, price, "best")
       assert.same({

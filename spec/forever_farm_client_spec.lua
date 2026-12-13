@@ -106,8 +106,8 @@ describe("FarmClient (WoW: Forever)", function()
     moving = true
     GC.FarmClient.OnPoll(200)
     GC.FarmClient.OnLootOpen(300)
-    assert.equal(200, record().cur.lootPlayed)          -- 100 -> 200 a gap of 100; 200 -> 300 another
-    assert.same({ [21] = 200 }, record().cur.zones)
+    assert.equal(60, record().cur.lootPlayed)           -- half a minute of each silence: 100 -> 200, 200 -> 300
+    assert.same({ [21] = 60 }, record().cur.zones)
     GC.FarmClient.OnEnteringWorld(false)                -- a /reload keeps it
     assert.is_not_nil(record().cur)
     GC.FarmClient.OnEnteringWorld(true)

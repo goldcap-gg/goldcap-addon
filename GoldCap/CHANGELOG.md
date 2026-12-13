@@ -1,5 +1,11 @@
 # GoldCap
 
+## 0.59.1 (2026-12-13)
+
+- WoW: Forever: the farm clock no longer counts the time you stand still. It paused on screen, then
+  added up to three minutes back the moment you moved, so gold an hour came out too low. It now goes
+  on from where it stood.
+
 ## 0.59.0 (2026-12-13)
 
 - WoW: Forever: see your own farms on goldcap.gg, Where to farm, My farms: gold an hour by place, and
