@@ -94,16 +94,31 @@ end
 -- owner's loot log, Core/ForeverLoot.lua, 2026-11-22); a town's own map, should it have one, is
 -- walked up to its zone.
 GC.ForeverScan.NEUTRAL_MAPS = { [1434] = true, [1446] = true, [1452] = true }
+-- The capitals, where the factions' own auction houses stand: Stormwind, Orgrimmar, Ironforge,
+-- Thunder Bluff, Darnassus, Undercity (the client's UiMap.db2, Forever 1.60.1.71346).
+GC.ForeverScan.CAPITAL_MAPS = { [1453] = true, [1454] = true, [1455] = true, [1456] = true,
+  [1457] = true, [1458] = true }
 
---- Whether map `mapID`, or a map above it (`parentOf(mapID)`, the parent's id or nil), is one of
---- Blackwater's zones.
-function GC.ForeverScan.IsNeutralMap(mapID, parentOf)
+-- Whether map `mapID`, or a map above it (`parentOf(mapID)`, the parent's id or nil), is in `maps`.
+local function within(maps, mapID, parentOf)
   for _ = 1, 8 do
     if type(mapID) ~= "number" or mapID <= 0 then return false end
-    if GC.ForeverScan.NEUTRAL_MAPS[mapID] then return true end
+    if maps[mapID] then return true end
     mapID = parentOf and parentOf(mapID) or nil
   end
   return false
+end
+
+--- Whether map `mapID` is in one of Blackwater's zones.
+function GC.ForeverScan.IsNeutralMap(mapID, parentOf)
+  return within(GC.ForeverScan.NEUTRAL_MAPS, mapID, parentOf)
+end
+
+--- Whether an auction house opened on map `mapID` is Blackwater when the client quotes no deposit:
+--- anywhere outside the capitals. False with no map to judge by.
+function GC.ForeverScan.IsNeutralUnquoted(mapID, parentOf)
+  if type(mapID) ~= "number" or mapID <= 0 then return false end
+  return not within(GC.ForeverScan.CAPITAL_MAPS, mapID, parentOf)
 end
 
 -- Blackwater is not only in its zones: the Azeroth Commerce Authority's auctioneers open it too,
@@ -112,7 +127,9 @@ end
 -- Blackwater house (116, 117, 118, 121, 125) DepositRate 25, and the client quotes with the open
 -- house's rate: C_AuctionHouse.CalculateCommodityDeposit(2589, 1, 200), Linen Cloth at 13 copper
 -- x200, answered 650 at Quickcoin and 130 at Undercity (owner, 2026-12-05). Duration index 1 has
--- factor 1. The line sits at 15%, between the two.
+-- factor 1. The line sits at 15%, between the two. The client does not always quote: at Quickcoin on
+-- 2026-12-13 it answered nil for a whole visit of two and a half minutes, then 650 after a /reload
+-- (owner's journal; why is not known). The map answers then (IsNeutralUnquoted).
 GC.ForeverScan.NEUTRAL_DEPOSIT_RATE = 0.15
 
 local function positive(v)
@@ -134,7 +151,7 @@ function GC.ForeverScan.New(driver)
   local ahOpen = false
   -- The auction house open is Blackwater (driver.neutral, asked as it opens): nothing read there is
   -- scanned, folded, saved or boarded. `unsettled`: the client quoted no deposit at the open, so the
-  -- zone answered alone and the question is asked again before anything of the visit is kept
+  -- map answered alone and the question is asked again before anything of the visit is kept
   -- (settle).
   local neutral, unsettled = false, false
   -- Said at an open, once a session: the visit's first Blackwater house is named in chat without
@@ -201,7 +218,7 @@ function GC.ForeverScan.New(driver)
   end
 
   -- driver.neutral answers the verdict and the deposit that decided it. With no deposit, the
-  -- verdict is the zone's, and a false one is asked again (settle). Returns what the journal keeps:
+  -- verdict is the map's, and a false one is asked again (settle). Returns what the journal keeps:
   -- the deposit, else what the client answered instead.
   local function ask()
     if driver.neutral == nil then
@@ -761,8 +778,8 @@ function GC.ForeverScan.New(driver)
 
   function obj:OnAuctionHouseShow()
     ahOpen = true
-    -- The verdict and the deposit the client quoted, in the journal: whether the client quotes it
-    -- inside AUCTION_HOUSE_SHOW is not known yet. No deposit means the zone answered alone.
+    -- The verdict and the deposit the client quoted, in the journal. No deposit means the map
+    -- answered alone.
     local answer = ask()
     note("opened", neutral and "neutral" or "faction", answer)
     if neutral and not toldAtOpen then
@@ -1065,28 +1082,32 @@ local function realDriver()
     store = function() return GC.ForeverScan.Store() end,
     -- Whether the open house is Blackwater, and the deposit that said so: Blackwater's zones
     -- (GC.ForeverScan.IsNeutralMap) from where the player stands, else the deposit the client quotes
-    -- for 200 Linen Cloth (GC.ForeverScan.IsNeutralDeposit). No deposit to judge by: the zone's
-    -- answer, nil for the deposit, and what the client answered instead, for the journal.
+    -- for 200 Linen Cloth (GC.ForeverScan.IsNeutralDeposit). No deposit to judge by: whether the
+    -- player stands outside the capitals (GC.ForeverScan.IsNeutralUnquoted), nil for the deposit,
+    -- and what the client answered instead, for the journal.
     neutral = function()
       local map = _G.C_Map
+      local mapID
+      local function parentOf(m)
+        local okI, info = pcall(map.GetMapInfo, m)
+        return okI and type(info) == "table" and info.parentMapID or nil
+      end
       if type(map) == "table" and type(map.GetBestMapForUnit) == "function" then
         local ok, id = pcall(map.GetBestMapForUnit, "player")
-        if GC.ForeverScan.IsNeutralMap(ok and id or nil, function(m)
-          local okI, info = pcall(map.GetMapInfo, m)
-          return okI and type(info) == "table" and info.parentMapID or nil
-        end) then
-          return true, nil, "zone"
-        end
+        mapID = ok and id or nil
+        if GC.ForeverScan.IsNeutralMap(mapID, parentOf) then return true, nil, "zone" end
       end
       local okD, deposit = pcall(ah.CalculateCommodityDeposit, LINEN, 1, 200)
-      if not okD then return false, nil, "no quote" end
+      if not okD then return GC.ForeverScan.IsNeutralUnquoted(mapID, parentOf), nil, "no quote" end
       local item = _G.C_Item
       local info = type(item) == "table" and item.GetItemInfo or _G.GetItemInfo
       local okI, sellPrice = false, nil
       if type(info) == "function" then okI, sellPrice = pcall(function() return select(11, info(LINEN)) end) end
       local vendor = okI and type(sellPrice) == "number" and sellPrice > 0 and sellPrice or LINEN_VENDOR_PRICE
       local verdict = GC.ForeverScan.IsNeutralDeposit(deposit, vendor, 200)
-      if verdict == nil then return false, nil, "quote " .. tostring(deposit) end
+      if verdict == nil then
+        return GC.ForeverScan.IsNeutralUnquoted(mapID, parentOf), nil, "quote " .. tostring(deposit)
+      end
       return verdict, deposit
     end,
     passport = function()

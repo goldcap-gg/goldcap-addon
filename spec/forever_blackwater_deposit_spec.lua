@@ -126,9 +126,18 @@ describe("Blackwater by its deposit", function()
         { name = "Booty Bay's zone, whatever the deposit", map = 1434, deposit = 130, want = true, note = "zone" },
         { name = "Quickcoin's deposit", map = 1413, deposit = 650, want = true, note = 650 },
         { name = "a faction house's deposit", map = 1413, deposit = 130, want = false, note = 130 },
-        { name = "no deposit: the zone's answer", map = 1413, deposit = nil, want = false, note = "quote nil" },
-        { name = "a deposit of 0: the zone's answer", map = 1413, deposit = 0, want = false, note = "quote 0" },
+        { name = "a faction house's deposit in its capital", map = 1454, deposit = 130, want = false, note = 130 },
+        -- No deposit: a faction's auction house stands in a capital and nowhere else.
+        { name = "Quickcoin, no deposit", map = 1413, deposit = nil, want = true, note = "quote nil" },
+        { name = "Quickcoin, a deposit of 0", map = 1413, deposit = 0, want = true, note = "quote 0" },
+        { name = "Orgrimmar, no deposit", map = 1454, deposit = nil, want = false, note = "quote nil" },
+        { name = "Stormwind, no deposit", map = 1453, deposit = nil, want = false, note = "quote nil" },
+        { name = "a map inside Undercity, no deposit", map = 9001, deposit = nil, want = false, note = "quote nil" },
+        { name = "no map and no deposit", map = nil, deposit = nil, want = false, note = "quote nil" },
       }
+      _G.C_Map.GetMapInfo = function(id)
+        return { mapID = id, name = "Zone", mapType = 3, parentMapID = id == 9001 and 1458 or 1414 }
+      end
       for _, c in ipairs(cases) do
         db.foreverScan = { requestedAt = os.time() - 60 }  -- inside the throttle: nothing is asked for
         map, deposits = c.map, { c.deposit }
@@ -181,10 +190,30 @@ describe("Blackwater by its deposit", function()
       assert.equal(1, told())
     end)
 
-    -- Whether the client quotes inside AUCTION_HOUSE_SHOW is not known: a scan begun on the zone's
-    -- answer is asked about again before anything of it is kept.
-    describe("with no deposit at the open", function()
+    -- The owner's visit to Quickcoin, 2026-12-13 (journal): the client quoted nil at the open, at the
+    -- end of the pass, before the save and at the close, two and a half minutes on, and 52,308 of
+    -- Blackwater's lots were saved as the Horde's.
+    it("scans, saves and boards nothing at Quickcoin when the client never quotes a deposit", function()
+      deposits = { nil }
+      lots = { { 2589, 20, 1340 }, { 2592, 1, 5000 } }
+      local requests = 0
+      _G.C_AuctionHouse.ReplicateItems = function() requests = requests + 1 end
+      assert.equal("neutral", GC.ForeverScan.OnAuctionHouseShow())
+      GC.ForeverScan.OnReplicateUpdate()  -- another addon's full scan
+      GC.ForeverScan.OnBrowsePassDone({ [2589] = { floor = 60, qty = 45 } })
+      runAll()
+      GC.ForeverScan.OnAuctionHouseClosed()
+      assert.equal(0, requests)
+      assert.same({}, board)
+      assert.is_nil(db.foreverScan.fold)
+      assert.equal(1, told())
+    end)
+
+    -- In a capital a visit with no quote is scanned, and asked about again before anything of it is
+    -- kept.
+    describe("with no deposit at the open, in a capital", function()
       before_each(function()
+        map = 1454
         deposits = { nil }
         lots = { { 2589, 20, 1340 }, { 2592, 1, 5000 } }
       end)
