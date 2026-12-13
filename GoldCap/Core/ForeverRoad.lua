@@ -52,9 +52,9 @@ function GC.ForeverRoad.Plain(copper)
   return ("%dc"):format(c)
 end
 
--- The played-time clock's one rule, here and in the farm session (Core/ForeverFarm.lua): a reading
--- at `now` adds the time since the clock's last reading to `c.played` when that is at most
--- GAP_SECONDS; a longer silence is time away and adds nothing. Answers the seconds it added.
+-- The played-time clock's rule (the farm session has its own, Core/ForeverFarm.lua): a reading at
+-- `now` adds the time since the clock's last reading to `c.played` when that is at most GAP_SECONDS;
+-- a longer silence is time away and adds nothing. Answers the seconds it added.
 function GC.ForeverRoad.Advance(c, now)
   local added = 0
   if type(c.last) == "number" and now >= c.last and now - c.last <= C.GAP_SECONDS then

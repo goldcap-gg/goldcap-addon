@@ -14,8 +14,8 @@ local _, GC = ...
 -- whether a group's split coin reads as the whole is not measured yet: the in-game check asks.
 --
 -- The clock: each loot, and a look every POLL_SECONDS whether the player moves (IsPlayerMoving),
--- fights (UnitAffectingCombat) or casts (UnitCastingInfo, UnitChannelInfo). Standing still for
--- more than three minutes is time away.
+-- fights (UnitAffectingCombat) or casts (UnitCastingInfo, UnitChannelInfo). Standing still counts
+-- for half a minute, then the clock stands (Farm.C.STILL_SECONDS).
 --
 -- What was looted and where: the window's sources as the loot recorder counts them
 -- (GC.ForeverLoot.Fresh), at the player's place on the zone's map. C_Map.GetPlayerMapPosition is in

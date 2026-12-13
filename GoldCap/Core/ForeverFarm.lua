@@ -7,10 +7,10 @@ local _, GC = ...
 --
 -- A session starts at the first loot. It ends after IDLE_SECONDS without loot, at the next login
 -- (a logout ends it), or on /gc farm reset, and the next loot starts a new one. Its time is played
--- time from its first loot to its last, on Road to 40's clock (GC.ForeverRoad.Advance): the
--- adapter reads the clock at each loot and every POLL_SECONDS while the player moves, fights or
--- casts, and a silence over GAP_SECONDS counts as time away. Time after the last loot is not the
--- farm's: it waits in `played` and `pz` and is kept only when another loot follows.
+-- time from its first loot to its last: the adapter reads the clock at each loot and every
+-- POLL_SECONDS while the player moves, fights or casts, and a silence counts for its first
+-- STILL_SECONDS, the rest is time away. Time after the last loot is not the farm's: it waits in
+-- `played` and `pz` and is kept only when another loot follows.
 --
 -- Its worth: the coin, and each item at a vendor and on the auction house after its cut, priced
 -- the way the bags are (GC.ForeverValue.StackValue: a bound item at a vendor only). An open
@@ -42,6 +42,7 @@ local C = {
   KEEP = 10,           -- ended sessions kept per character
   RATE_SECONDS = 300,  -- gold an hour only from five minutes farmed: two quick loots say nothing
   POLL_SECONDS = 15,   -- how often the adapter looks whether the player moves, fights or casts
+  STILL_SECONDS = 30,  -- two looks: past them the player stands still, and the clock stands too
   RARE = 3,            -- Enum.ItemQuality.Rare: a card for rare and better, whatever its price
   CARD_MIN = 10000,    -- a card for one unit worth 1g or more after the cut, unless the player says
   QUEUE_MAX = 3,       -- cards waiting behind the one on screen
@@ -90,11 +91,19 @@ local function newSession(now)
     pz = {}, zones = {}, items = {}, k = { m = 0, s = 0, n = 0 } }
 end
 
+-- What the clock ran from its last reading to `now`: it stands once the player has stood still for
+-- STILL_SECONDS, and goes on from there.
+local function ran(s, now)
+  if type(s.last) ~= "number" or now < s.last then return 0 end
+  return math.min(now - s.last, C.STILL_SECONDS)
+end
+
 -- A reading of the session's clock at `now`, the player in zone `map`: what it adds waits in
 -- `played` and `pz` until a loot keeps it.
 local function tick(s, now, map)
   s.pz = type(s.pz) == "table" and s.pz or {}
-  local added = GC.ForeverRoad.Advance(s, now)
+  local added = ran(s, now)
+  s.played, s.last = (s.played or 0) + added, now
   if added > 0 and type(map) == "number" and map > 0 then s.pz[map] = (s.pz[map] or 0) + added end
 end
 
@@ -259,15 +268,12 @@ local function bySeconds(a, b)
 end
 
 -- The session's time at `now`: an ended one's, its first loot to its last; an open one's, what it
--- would be if a loot came now (Farm.Loot's tick: the time since the clock's last reading counts
--- unless it is over GC.ForeverRoad's GAP_SECONDS), so a window open on it runs on while the player
--- farms. Without `now`, the time at the last loot.
+-- would be if a loot came now (Farm.Loot's tick), so a window open on it runs on while the player
+-- farms, stands while they stand still and never goes back. Without `now`, the time at the last loot.
 function Farm.LiveSeconds(s, now)
   local kept = s.lootPlayed or 0
   if s.ended or type(now) ~= "number" then return kept end
-  local since = type(s.last) == "number" and now - s.last or -1
-  local gap = GC.ForeverRoad.C.GAP_SECONDS
-  return math.max(kept, (s.played or 0) + ((since >= 0 and since <= gap) and since or 0))
+  return math.max(kept, (s.played or 0) + ran(s, now))
 end
 
 -- The session's figures: time (at `now`, Farm.LiveSeconds; at its last loot without `now`), coin,
