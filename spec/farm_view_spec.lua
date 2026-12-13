@@ -49,10 +49,10 @@ describe("FarmView", function()
   describe("the live clock", function()
     -- { what, seconds since the clock's last reading, played at the last loot, played since, want }
     local CASES = {
-      { "runs on from the last reading", 40, 100, 20, 160 },
+      { "runs on from the last reading", 25, 100, 20, 145 },
       { "never goes under the time at the last loot", -5, 100, 0, 100 },
-      { "drops a silence longer than the gap as time away", 181, 100, 20, 120 },
-      { "counts a silence of the gap exactly", 180, 100, 0, 280 },
+      { "counts two looks of standing still", 30, 100, 0, 130 },
+      { "stands there however long the player does", 179, 100, 20, 150 },
     }
     for _, c in ipairs(CASES) do
       it(c[1], function()
@@ -70,6 +70,7 @@ describe("FarmView", function()
       local r = farmed(0, { 120 }, { { 7909, 1, 2 } })
       local s = r.cur
       assert.equal(120, F.Totals(s, price, "best").seconds)          -- as at the last loot
+      for at = 135, 285, 15 do F.Activity(r, at, 14, price) end
       assert.is_nil(F.Totals(s, price, "best", 290).perHour)          -- 290 s: not yet
       local t = F.Totals(s, price, "best", 300)
       assert.equal(300, t.seconds)
@@ -207,6 +208,19 @@ describe("FarmView", function()
       for _, at in ipairs({ 31, 179, 181, 500 }) do
         m = V.Mini(r, 1120 + at, price, nil)
         assert.same({ true, "02:30", "running" }, { m.paused, m.clock, m.state }, tostring(at))
+      end
+    end)
+
+    it("goes on from where it stood when the player moves again, and the FARM tab says the same", function()
+      for _, away in ipairs({ 31, 83, 179, 400 }) do
+        local r = farmed(1000, { 120 }, { { 2589, 1, 1 } })
+        local at = 1120 + away
+        assert.equal("02:30", V.Mini(r, at, price, nil).clock, tostring(away))
+        assert.equal(150, V.Build(r, at, price, nil, 14).now.t.seconds, tostring(away))
+        F.Activity(r, at, 14, price)
+        local m = V.Mini(r, at, price, nil)
+        assert.same({ false, "02:30" }, { m.paused, m.clock }, tostring(away))
+        assert.equal("02:40", V.Mini(r, at + 10, price, nil).clock, tostring(away))
       end
     end)
 
