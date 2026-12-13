@@ -1,6 +1,6 @@
 # GoldCap
 
-## Unreleased
+## 0.59.0 (2026-12-13)
 
 - WoW: Forever: see your own farms on goldcap.gg, Where to farm, My farms: gold an hour by place, and
   a map of where you looted. It takes the Companion, paired. Your farms also count in everyone's
