@@ -276,7 +276,7 @@ describe("locale layer", function()
       "Upgrades for your gear on the auction house: %d. Type /gc upgrades to see them.",
       "Stat weights: %s",
       "Unknown stat %s. Use one of: %s",
-      "GoldCap now counts what drops from what you loot, with no names, for drop rates on goldcap.gg. The Companion shares it once that part is released. Type /gc loot off to stop.",
+      "GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop.",
       "Loot counting is on.",
       -- Final review fix dispatch, M7: the off message also points at the new /gc loot clear.
       "Loot counting is off. Type /gc loot clear to remove what was recorded.",

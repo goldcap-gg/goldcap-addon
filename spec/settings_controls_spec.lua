@@ -413,6 +413,20 @@ describe("Settings controls", function()
       GC.FarmMini = nil
     end)
 
+    it("turns sharing farm sessions on and off from LOOT, and the card's DEFAULTS leaves it alone", function()
+      local share = false
+      GC.FarmClient = { Share = function() return share end, SetShare = function(on) share = on end }
+      GC.SettingsUI.Toggle()
+      local t = toggleOf(_G.GoldCapSniperFrame, "Share farm sessions")
+      assert.is_false(t.checkButton:GetChecked())
+      t.checkButton.scripts.OnClick(t.checkButton)
+      assert.is_true(share)
+      t.checkButton.scripts.OnClick(t.checkButton)
+      assert.is_false(share)
+      assert.is_nil(GC.db.settings.sniper.farmShare)
+      GC.FarmClient = nil
+    end)
+
     after_each(function() _G.GetBuildInfo = nil end)
 
     it("builds no VENDOR card", function()

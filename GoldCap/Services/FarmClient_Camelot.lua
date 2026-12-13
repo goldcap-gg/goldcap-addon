@@ -16,6 +16,11 @@ local _, GC = ...
 -- The clock: each loot, and a look every POLL_SECONDS whether the player moves (IsPlayerMoving),
 -- fights (UnitAffectingCombat) or casts (UnitCastingInfo, UnitChannelInfo). Standing still for
 -- more than three minutes is time away.
+--
+-- What was looted and where: the window's sources as the loot recorder counts them
+-- (GC.ForeverLoot.Fresh), at the player's place on the zone's map. C_Map.GetPlayerMapPosition is in
+-- Blizzard's own Forever source (build 71346: their world map, flight map and minimap ask the same);
+-- what it answers an addon in the game is not measured.
 GC.FarmClient = GC.FarmClient or {}
 local FC = GC.FarmClient
 local Farm = GC.ForeverFarm
@@ -59,6 +64,54 @@ function FC.Zone()
   return id
 end
 
+-- Where the player stands on the zone's map: its uiMapID, x and y (0 to 1). nil when the client does
+-- not say (an instance) or hands a secret.
+function FC.Spot()
+  local ok, map, x, y = pcall(function()
+    local id = FC.Zone()
+    local pos = id and plain(_G.C_Map.GetPlayerMapPosition(id, "player"))
+    if not pos then return nil end
+    return id, pos:GetXY()
+  end)
+  if not ok then return nil end
+  x, y = plain(x), plain(y)
+  if type(x) ~= "number" or type(y) ~= "number" then return nil end
+  return map, x, y
+end
+
+-- Who loots and where, for the session (Core/ForeverFarm.lua's stamp). GetNumGroupMembers counts the
+-- player, and is 0 alone.
+function FC.Who()
+  local lvl, class = plain(ask(_G.UnitLevel, "player")), plain(ask(_G.UnitClassBase, "player"))
+  local members = plain(ask(_G.GetNumGroupMembers))
+  return {
+    lvl = (type(lvl) == "number" and lvl > 0) and lvl or nil,
+    class = (type(class) == "string" and class ~= "") and class or nil,
+    party = type(members) == "number" and math.max(1, members) or nil,
+    inst = GC.ForeverLootNames and (GC.ForeverLootNames.Instance()) or nil,
+  }
+end
+
+-- Sharing sessions with goldcap.gg: nil until the player was told, then true or false.
+function FC.Share() return Farm.Share(GC.ForeverScan.Prefs()) end
+function FC.SetShare(on)
+  Farm.SetShare(GC.ForeverScan.Prefs(), on)
+  if GC.Farm and GC.Farm.RefreshIfShown then pcall(GC.Farm.RefreshIfShown) end
+end
+
+-- At login: says once what is shared and how to stop it, and only then turns it on. Not at the login
+-- the loot recorder's own first line is printed (`lootIntro`), and not while the player keeps the
+-- recorder off. What the player turned off stays off.
+local held = false
+function FC.MaybeShareIntro(lootIntro)
+  held = held or lootIntro == true
+  local p = GC.ForeverScan and GC.ForeverScan.Prefs()
+  if held or not p or p.lootOff or Farm.Share(p) ~= nil then return false end
+  GC.Print(Farm.ShareLine())
+  FC.SetShare(true)
+  return true
+end
+
 -- Enum.ItemBind: on pickup, quest, and the account bindings: none go to the auction house.
 local BOUND = { [1] = true, [4] = true, [7] = true, [8] = true, [9] = true }
 local function bound(itemID)
@@ -93,6 +146,14 @@ local function read()
     local had = window.slots[slot.slot]
     if not had or (slot.kind == "item" and not had.itemID) then window.slots[slot.slot] = slot end
   end
+  return w
+end
+
+local seenMarks = { list = {}, set = {} } -- the farm session's own, apart from the recorder's
+
+local function countSources(s, w)
+  local fresh = GC.ForeverLoot.Fresh(w, { spell = GC.ForeverLoot.WindowSpell() }, seenMarks)
+  if #fresh > 0 then Farm.Sources(s, fresh, FC.Spot()) end
 end
 
 -- LOOT_READY and LOOT_OPENED: the first of a window starts or carries on the session.
@@ -101,10 +162,12 @@ function FC.OnLootOpen(now)
   if not r then return end
   if not window.open then
     window.open, window.slots, window.credited = true, {}, {}
-    Farm.Loot(r, now or time(), FC.Zone(), FC.Price)
+    Farm.Loot(r, now or time(), FC.Zone(), FC.Price, FC.Who())
     refreshSold()
   end
-  read()
+  local w = read()
+  -- Under pcall: the kinds and the spots must not cost the window its coin and items.
+  pcall(countSources, r.cur, w)
 end
 
 function FC.OnLootClosed() window.open = false end
@@ -190,7 +253,9 @@ end
 function FC.View(now)
   local r = FC.Record()
   if not r then return nil end
-  return GC.FarmView.Build(r, now or time(), FC.Price, settings(), FC.Zone())
+  local vm = GC.FarmView.Build(r, now or time(), FC.Price, settings(), FC.Zone())
+  vm.share = FC.Share() == true
+  return vm
 end
 
 -- Free slots in the plain bags, the backpack and bags 1 to NUM_BAG_SLOTS: a bag of another family

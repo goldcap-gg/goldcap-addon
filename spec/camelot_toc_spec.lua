@@ -174,7 +174,10 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     -- The farm session: its rules beside the loot recorder whose window reader it shares, the file
     -- that reads the loot window beside the other Forever reader, the loot card after the deal
     -- sound it plays, and the Sold tab's farm card after the other Forever addition to that tab.
-    ["Core/ForeverFarm.lua"] = "Core/ForeverLoot.lua",
+    -- What the recorder's sources are called, right after it, before the farm session that asks it
+    -- for the instance.
+    ["Core/ForeverLootNames.lua"] = "Core/ForeverLoot.lua",
+    ["Core/ForeverFarm.lua"] = "Core/ForeverLootNames.lua",
     ["Services/FarmClient_Camelot.lua"] = "Services/SourcesClient_Camelot.lua",
     ["UI/LootCard_Camelot.lua"] = "UI/DealSound.lua",
     ["UI/SoldFarm_Camelot.lua"] = "UI/SellPace_Camelot.lua",
@@ -234,6 +237,21 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     end
     table.sort(readers)
     assert.same({ "Core/ForeverDeals.lua", "Core/ForeverValue.lua" }, readers)
+  end)
+
+  -- The farm session counts what was looted and where (Services/FarmClient_Camelot.lua) through
+  -- Core/ForeverLoot.lua, a file retail loads too: there nothing asks for it.
+  it("asks on retail neither for the player's place on the map nor for a window's sources", function()
+    for _, f in ipairs(retailF) do
+      local h = assert(io.open("GoldCap/" .. f, "r"))
+      local text = h:read("*a")
+      h:close()
+      assert.is_nil(text:find("GetPlayerMapPosition", 1, true), f)
+      if f ~= "Core/ForeverLoot.lua" then
+        assert.is_nil(text:find("ForeverLoot.Fresh", 1, true), f)
+        assert.is_nil(text:find("ForeverLoot.WindowSpell", 1, true), f)
+      end
+    end
   end)
 end)
 

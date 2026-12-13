@@ -189,8 +189,20 @@ GC.Locales.ruRU = {
   ["Could not read that amount. Type it like 12g 50s."] = "Не удалось прочитать сумму. Введите так: 12g 50s.",
   ["Don't skip"] = "Не пропускать",
   ["Everything here is bought"] = "Здесь всё куплено",
-  ["GoldCap now counts what drops from what you loot, with no names, for drop rates on goldcap.gg. The Companion shares it once that part is released. Type /gc loot off to stop."] =
-    "GoldCap теперь считает, что выпадает из добычи, без имён, для шансов выпадения на goldcap.gg. Companion начнёт это передавать, когда эта часть выйдет. Введите /gc loot off, чтобы отключить.",
+  ["GoldCap now counts what drops from what you loot, for drop rates on goldcap.gg. It keeps the names of creatures, objects and places, never the names of players. The Companion shares it once that part is released. Type /gc loot off to stop."] =
+    "GoldCap теперь считает, что выпадает из вашей добычи, для шансов выпадения на goldcap.gg. Он хранит названия существ, объектов и мест, но никогда не имена игроков. Companion начнёт делиться этим, когда выйдет эта часть. Чтобы остановить, введите /gc loot off.",
+  ["With the Companion paired, your farm sessions go to goldcap.gg. Where to farm > My farms shows them with gold an hour by place, and they count in gold an hour by place for everyone. Sent: time, zones and dungeons, the spots on the map where you looted, loot, level, class and group size, never your character's name. The sessions already kept go too."] =
+    "Если Companion подключён, сессии фарма отправляются на goldcap.gg. В разделе Где фармить > Мой фарм они видны с золотом в час по местам, и они же учитываются в золоте в час по местам для всех. Отправляются время, зоны и подземелья, места на карте, где вы собрали добычу, сама добыча, уровень, класс и размер группы, но никогда не имя персонажа. Уже сохранённые сессии тоже отправятся.",
+  ["With the Companion paired, your farms show on goldcap.gg, in Where to farm > My farms, with gold an hour by place. They also count in everyone's gold an hour by place, never with your character's name."] =
+    "Если Companion подключён, ваш фарм виден на goldcap.gg, в разделе Где фармить > Мой фарм, с золотом в час по местам. Он учитывается и в золоте в час по местам для всех, но всегда без имени персонажа.",
+  ["Turn it off in %s."] =
+    "Отключить можно в %s.",
+  ["Share farm sessions"] =
+    "Делиться сессиями фарма",
+  ["Sharing off"] =
+    "Отправка выключена",
+  ["Farm sessions are no longer shared."] =
+    "Сессии фарма больше не отправляются.",
   ["Items in your bags that fetch more on the auction house than at a vendor: %d (%s more)."] =
     "Предметов в сумках, которые на аукционе стоят больше, чем у торговца: %d (на %s больше).",
   ["Items still loading: %d. Open this again in a moment."] =
