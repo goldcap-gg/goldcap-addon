@@ -1385,7 +1385,8 @@ end
 -- piece the character holds already is demand_limit.
 -- What it is sold at: the day's `postUnit`, or a step under the cheapest other copy of the piece when
 -- one is up for less (ForeverGearFlips.PostUnder), since buyers take that one first. That price is the
--- answer's `exitUnit` and the candidate's `postUnit`, which the buy is recorded with and SELL keeps.
+-- answer's `exitUnit` and the candidate's `postUnit`, which the buy is recorded with and SELL first
+-- posts it at.
 -- Posted at `postUnit` the buy has to make the player's minimum after the 5% cut, the lot and the
 -- deposit (profit_below_minimum); under another copy it has to make UNDER_MARGIN of the lot too
 -- (cheaper_lots_up). Both refusals carry what the buy would make, so the row and the window show that
@@ -1457,6 +1458,9 @@ function GC.SniperDecision._GearFlipLot(input)
   end
   if short then return refusal(post < flip.postUnit and "cheaper_lots_up" or "profit_below_minimum", short) end
   picked.candidate.postUnit = post
+  -- SELL prices the piece again each day by the lots of its own key, so the strategy's post goes along
+  -- only where that key is the piece's whole market.
+  picked.candidate.topUnit = input.oneKey == true and flip.postUnit or nil
   return {
     version = GC.SniperDecision.VERSION, status = "WATCH", buyable = false, reasons = {},
     candidate = picked.candidate, quantity = picked.quantity, entryTotal = picked.entryTotal,

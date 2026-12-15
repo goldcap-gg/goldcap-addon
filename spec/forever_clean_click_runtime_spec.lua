@@ -1132,9 +1132,13 @@ describe("Clean click ordering, driven end to end", function()
     end)
 
     -- Another copy of the piece is up for less than the day's post: the Check prices the buy a silver
-    -- under it, and that is the price the window says and SELL keeps, not the board row's post.
-    for _, way in ipairs({ "completed", "rescan" }) do
-      it("records a gear flip bought under another copy with the price its Check named (" .. way .. ")", function()
+    -- under it, and that is the price the window says and SELL first posts it at, not the board row's post.
+    -- With every copy of the piece read, the record keeps the strategy's post and the cost too, for the
+    -- days SELL prices it again.
+    for _, case in ipairs({ { way = "completed" }, { way = "rescan" }, { way = "completed", oneKey = true },
+      { way = "rescan", oneKey = true } }) do
+      local way, oneKey = case.way, case.oneKey
+      it("records a gear flip bought under another copy with the price its Check named (" .. way .. (oneKey and ", its only key)" or ")"), function()
         local GC = loadSniper()
         helper.loadModule("Core/Flips.lua", GC)
         helper.loadModule("Core/ForeverItemMarket.lua", GC)
@@ -1146,7 +1150,7 @@ describe("Clean click ordering, driven end to end", function()
         finally(function() _G.UnitName = nil end)
         local decision = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 1400000, kind = "gearflip",
           lots = { { auctionID = 9, buyout = 1300000, quantity = 1, itemLevel = 60 },
-            { auctionID = 10, buyout = 1700000, quantity = 1, itemLevel = 60 } }, minimumProfit = 20, marketFresh = true,
+            { auctionID = 10, buyout = 1700000, quantity = 1, itemLevel = 60 } }, minimumProfit = 20, marketFresh = true, oneKey = oneKey,
           flip = { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false } })
         local deal = foreverDeal(42, false)
         deal.forever, deal.ceiling, deal.refUnit, deal.postUnit, deal.holdDays = "gearflip", 1400000, 2000000, 1900000, 5
@@ -1163,7 +1167,8 @@ describe("Clean click ordering, driven end to end", function()
         else
           getUpvalue(GC.Sniper.OnPurchaseCompleted, "resolvePurchase")(row, true, "sniped (listing changed on rescan)")
         end
-        assert.same({ at = 100000, post = 1699900, holdDays = 5 }, GC.ForeverGearFlips.Live("Aya-Firemaw", 42, 100000))
+        assert.same({ at = 100000, post = 1699900, holdDays = 5, top = oneKey and 1900000 or nil,
+          paid = oneKey and 1300000 or nil }, GC.ForeverGearFlips.Live("Aya-Firemaw", 42, 100000))
         assert.equal(1900000, deal.postUnit) -- the board's own row is left as it was
       end)
     end

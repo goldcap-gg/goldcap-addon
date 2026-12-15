@@ -11144,7 +11144,7 @@ function GC.Sniper._LotPurchaseDeal(row, deal, candidate)
   purchaseDeal.itemKey = GC.Acquisitions.LotItemKey(deal.itemID, candidate)
   -- A gear flip's: what the Check would post it at, under another copy of the piece when one is up for
   -- less than the row's own post (SniperDecision._GearFlipLot).
-  if candidate.postUnit then purchaseDeal.postUnit = candidate.postUnit end
+  if candidate.postUnit then purchaseDeal.postUnit, purchaseDeal.topUnit = candidate.postUnit, candidate.topUnit end
   row.purchaseDeal = purchaseDeal
   pendingAuction[purchaseDeal.auctionID] = row
   return purchaseDeal

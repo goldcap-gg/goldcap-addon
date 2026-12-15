@@ -245,6 +245,27 @@ describe("ForeverGearFlips", function()
       end)
     end
 
+    it("keeps the strategy's post and what the piece cost when it is given both", function()
+      assert.is_true(F.Record(CHAR, 30001, 1599900, 5, NOW, 1900000, 1300000))
+      local kept = { at = NOW, post = 1599900, holdDays = 5, top = 1900000, paid = 1300000 }
+      assert.same(kept, root.foreverGearFlips.chars[CHAR][30001])
+      assert.same(kept, F.Live(CHAR, 30001, NOW))
+    end)
+
+    local partial = {
+      { name = "no cost", top = 1900000 },
+      { name = "no strategy's post", paid = 1300000 },
+      { name = "a strategy's post off the silver grid", top = 1900050, paid = 1300000 },
+      { name = "a strategy's post under the post", top = 1500000, paid = 1300000 },
+      { name = "a cost that is not whole", top = 1900000, paid = 1300000.5 },
+    }
+    for _, case in ipairs(partial) do
+      it("is written without the two for " .. case.name, function()
+        assert.is_true(F.Record(CHAR, 30001, 1599900, 5, NOW, case.top, case.paid))
+        assert.same({ at = NOW, post = 1599900, holdDays = 5 }, F.Live(CHAR, 30001, NOW))
+      end)
+    end
+
     -- Kept a month after its buy, the life of the mail the piece came in: SELL prices the piece by it
     -- all that time. It holds the item against a second buy only for its hold and two days more.
     it("is kept 30 days after its buy", function()

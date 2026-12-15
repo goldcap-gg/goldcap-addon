@@ -255,6 +255,15 @@ describe("Forever gear flips", function()
       end)
     end
 
+    it("hands the strategy's post on to SELL only when the search read every copy of the piece", function()
+      local lots = { lot(1, 1300000), lot(2, 1700000) }
+      local d = decide(lots, {}, nil, false, true)
+      assert.same({ 1699900, POST }, { d.candidate.postUnit, d.candidate.topUnit })
+      d = decide(lots, {}, 1800000, false, false)
+      assert.equal(1699900, d.candidate.postUnit)
+      assert.is_nil(d.candidate.topUnit)
+    end)
+
     it("names the strategy's own post with no cheaper copy up", function()
       local d = decide({ lot(1, 1300000), lot(2, POST) })
       assert.same({ POST, POST }, { d.exitUnit, d.candidate.postUnit })
