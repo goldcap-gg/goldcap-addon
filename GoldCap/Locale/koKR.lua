@@ -2561,6 +2561,7 @@ GC.Locales.koKR = {
   ["Each stat now and with the set on"] = "능력치별 현재 수치와 세트 착용 시 수치",
   ["What the gear itself gives, without talents and buffs."] = "특성과 강화 효과를 제외한 장비 자체의 수치입니다.",
   ["%d more stats"] = "능력치 %d개 더",
+  ["1 more stat"] = "능력치 1개 더",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "완료",
   ["Your pick"] = "내 선택",

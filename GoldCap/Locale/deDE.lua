@@ -2643,6 +2643,7 @@ GC.Locales.deDE = {
   ["Each stat now and with the set on"] = "Jeder Wert jetzt und mit dem Set",
   ["What the gear itself gives, without talents and buffs."] = "Was die Ausrüstung selbst bringt, ohne Talente und Buffs.",
   ["%d more stats"] = "%d weitere Werte",
+  ["1 more stat"] = "1 weiterer Wert",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Fertig",
   ["Your pick"] = "Deine Wahl",

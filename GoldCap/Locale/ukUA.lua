@@ -2708,6 +2708,7 @@ GC.Locales.ukUA = {
   ["Each stat now and with the set on"] = "Кожна характеристика зараз і з набором",
   ["What the gear itself gives, without talents and buffs."] = "Лише те, що дає саме спорядження, без талантів і бафів.",
   ["%d more stats"] = "ще характеристик: %d",
+  ["1 more stat"] = "ще одна характеристика",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Готово",
   ["Your pick"] = "Ваш вибір",

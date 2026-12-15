@@ -20,7 +20,7 @@ describe("HERO tab", function()
     "GetMoney", "RAID_CLASS_COLORS", "GetClassAtlas", "C_Texture", "C_PaperDollInfo", "GetInventorySlotInfo",
     "GetCoinTextureString", "ChatFrame_OpenChat", "InCombatLockdown", "ITEM_MOD_STRENGTH_SHORT",
     "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT", "ITEM_MOD_DAMAGE_PER_SECOND_SHORT", "RESISTANCE0_NAME",
-    "ITEM_MOD_SPIRIT_SHORT",
+    "ITEM_MOD_SPIRIT_SHORT", "ITEM_MOD_BLOCK_VALUE_SHORT",
     "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND", "INVTYPE_CHEST", "INVTYPE_HEAD", "INVTYPE_FINGER",
     "INVTYPE_CLOAK", "INVTYPE_HAND", "INVTYPE_FEET", "INVTYPE_WRIST", "INVTYPE_LEGS", "INVTYPE_NECK",
     "INVTYPE_SHOULDER", "INVTYPE_WAIST", "INVTYPE_RANGED", "INVTYPE_TRINKET",
@@ -677,6 +677,17 @@ describe("HERO tab", function()
         assert.equal(#KEYS14, #lines())                              -- the card has them all
         leave(plate().frame)
       end
+    end)
+
+    it("says one stat left out in the singular", function()
+      -- Short ones into the second line, then one too long for what is left of it.
+      _G.ITEM_MOD_BLOCK_VALUE_SHORT = ("Block value of every shield "):rep(2)
+      for _, key in ipairs({ "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_INTELLECT_SHORT", "ITEM_MOD_CRIT_RATING_SHORT",
+        "ITEM_MOD_DODGE_RATING_SHORT", "ITEM_MOD_BLOCK_VALUE_SHORT" }) do gear.given[101][key] = 110 end
+      W.state(H._view.container).width = 520
+      H.Show()
+      assert.equal(8, #changes())
+      assert.equal("1 more stat", textOf(plate().more))
     end)
 
     -- Nothing past the card's edge or over another part, in the longest languages.

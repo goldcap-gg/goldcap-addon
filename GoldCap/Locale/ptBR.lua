@@ -2633,6 +2633,7 @@ GC.Locales.ptBR = {
   ["Each stat now and with the set on"] = "Cada atributo agora e com o conjunto",
   ["What the gear itself gives, without talents and buffs."] = "O que o equipamento dá por si só, sem talentos nem bônus.",
   ["%d more stats"] = "mais %d atributos",
+  ["1 more stat"] = "mais 1 atributo",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Pronto",
   ["Your pick"] = "Sua escolha",

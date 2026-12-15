@@ -1574,7 +1574,7 @@ local function layoutChanges(p, stats, inner, y, top)
     -- The last ones give way to the count until it fits after them.
     local w
     repeat
-      put(p.more, GC.L["%d more stats"]:format(#parts - n))
+      put(p.more, #parts - n == 1 and GC.L["1 more stat"] or GC.L["%d more stats"]:format(#parts - n))
       w = hug(p.more)
       local last = spots[n]
       local after = last.line == HD.CHANGE_LINES and last.x + last.w + gap or 0

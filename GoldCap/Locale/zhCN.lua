@@ -2519,6 +2519,7 @@ GC.Locales.zhCN = {
   ["Each stat now and with the set on"] = "每项属性：现在与换上套装后",
   ["What the gear itself gives, without talents and buffs."] = "只计算装备本身的属性，不含天赋和增益效果。",
   ["%d more stats"] = "还有 %d 项属性",
+  ["1 more stat"] = "还有 1 项属性",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "完成",
   ["Your pick"] = "你的选择",

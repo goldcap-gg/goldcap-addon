@@ -2642,6 +2642,7 @@ GC.Locales.esES = {
   ["Each stat now and with the set on"] = "Cada estadística ahora y con el conjunto puesto",
   ["What the gear itself gives, without talents and buffs."] = "Lo que da el equipo por sí solo, sin talentos ni beneficios.",
   ["%d more stats"] = "%d estadísticas más",
+  ["1 more stat"] = "1 estadística más",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Hecho",
   ["Your pick"] = "Tu elección",

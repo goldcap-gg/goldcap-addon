@@ -2705,6 +2705,7 @@ GC.Locales.ruRU = {
   ["Each stat now and with the set on"] = "Каждая характеристика сейчас и с набором",
   ["What the gear itself gives, without talents and buffs."] = "Только то, что даёт само снаряжение, без талантов и баффов.",
   ["%d more stats"] = "ещё характеристик: %d",
+  ["1 more stat"] = "ещё одна характеристика",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Готово",
   ["Your pick"] = "Ваш выбор",

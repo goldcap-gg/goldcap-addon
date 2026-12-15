@@ -171,6 +171,19 @@ describe("HERO's live service", function()
     assert.equal(1, #printed)                             -- the same count, not said again
   end)
 
+  it("takes an empty answer for an item without stats only once the client has loaded the item", function()
+    local d = HC.Driver()
+    INFO[3901] = { loc = "INVTYPE_TRINKET", class = 4, sub = 0, stats = {} }
+    holdInfo[3901] = true
+    assert.is_nil(d.stats("item:3901"))
+    INFO[3901].stats = { ITEM_MOD_STRENGTH_SHORT = 2 }              -- it has, and it says something
+    holdInfo[3901] = nil
+    assert.same({ ITEM_MOD_STRENGTH_SHORT = 2 }, d.stats("item:3901"))
+    INFO[3902] = { loc = "INVTYPE_TRINKET", class = 4, sub = 0, stats = {} }
+    assert.same({}, d.stats("item:3902"))                           -- loaded, and it gives none
+    INFO[3901], INFO[3902] = nil, nil
+  end)
+
   it("listens for the bags only while the tab is up, and tells the tab when they change", function()
     local f = assert(HC._events)
     assert.is_nil(f.events.BAG_UPDATE_DELAYED)
