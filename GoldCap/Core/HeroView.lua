@@ -6,7 +6,7 @@ local _, GC = ...
 -- (UI/HeroFrame.lua) paints what this answers and writes the list.
 --
 --   local v = GC.HeroView.Build(ov, { r = result, lines = list lines, bought = { [itemID] = n },
---     level = the character's level })
+--     level = the character's level, gear = { equipped = fn(slot), stats = fn(link) } })
 --
 -- ov: the overview, or nil (no job yet, no scan, no stats call). r: the live service's answer, for
 -- what the overview does not say (no scan, no stats, no weights, a stale scan, whether the service
@@ -22,7 +22,9 @@ local _, GC = ...
 --   plate     the engine's set: count, cost, left, gain (in the figure), now and after (the
 --             character's DPS with the DPS model, else nil), pct, missing (its picks the list
 --             lacks and has not bought), held and heldCost (the slots whose piece is on the list,
---             what those pieces cost), nothing (no set, or an empty one)
+--             what those pieces cost), nothing (no set, or an empty one), stats (SetStats: what
+--             everything worn gives now and with the set on; nil without opts.gear, or while a piece
+--             has not answered, and then statsWait: the ids it waits on)
 --   progress  while it weighs: done and total compared slots, items in the scan
 --   notes     lines to say beside the plate: a stale scan, items the service stopped asking for
 --   strip     the slots as the character sheet reads them (STRIP), each { slot, art, group,
@@ -200,6 +202,55 @@ local function choicesOf(row, s, pick, budget)
     return a.itemString < b.itemString
   end)
   for _, c in ipairs(rest) do add(V.ChoiceOffer(c, budget)) end
+  return out
+end
+
+-- What everything the character wears gives, now and with the set on: each stat HERO knows, weighed
+-- or not (a rogue's lost spirit is said too), in the stat weights' order: { token, key, name (the
+-- client's), now, after, change, loss }. gear: the service's driver (equipped, stats). on: the set's
+-- offers by inventory slot; a two-hander takes both hands. The gear's own numbers, never the
+-- character sheet's: talents and buffs that scale a stat would make "after" a guess. Weapon damage
+-- per second is left out: hands and a bow do not add up (the plate says the character's DPS). The
+-- slots are the strip's: a shirt and a tabard give nothing. nil and the ids it waits on while a
+-- piece has not answered: a total short of a piece would be a wrong one.
+function V.SetStats(gear, on)
+  local now, after, waits = {}, {}, {}
+  local function add(sum, link)
+    local stats = gear.stats(link)
+    if type(stats) ~= "table" then
+      local id = tonumber(link:match("item:(%d+)"))
+      if id then waits[id] = true end
+      return
+    end
+    for key, n in pairs(stats) do
+      if type(n) == "number" then sum[key] = (sum[key] or 0) + n end
+    end
+  end
+  local twoHand = on[16] ~= nil and on[16].twoHand == true
+  for _, e in ipairs(V.STRIP) do
+    local slot = e[1]
+    local worn = gear.equipped(slot)
+    if worn then add(now, worn) end
+    if not (twoHand and slot == 17) then
+      local link = on[slot] and on[slot].itemString or worn
+      if link then add(after, link) end
+    end
+  end
+  if next(waits) ~= nil then return nil, waits end
+  local any = {}
+  for _, sum in ipairs({ now, after }) do
+    for key, n in pairs(sum) do
+      if n ~= 0 then any[key] = n end
+    end
+  end
+  local out = {}
+  for _, part in ipairs(U().DiffParts(any)) do
+    if part.token ~= "DPS" then
+      local was, is = now[part.key] or 0, after[part.key] or 0
+      out[#out + 1] = { token = part.token, key = part.key, name = part.name, now = was, after = is, change = is - was,
+        loss = is < was }
+    end
+  end
   return out
 end
 
@@ -435,6 +486,7 @@ function V.Build(ov, opts)
   -- piece for is done; Add counts GoldCap's picks for the rest.
   local set = ov.set
   local plate = { count = 0, cost = 0, left = 0, gain = 0, missing = 0, held = 0, heldCost = 0 }
+  local on = {}
   for _, row in ipairs(v.slotRows) do
     if row.ticked then
       plate.held = plate.held + 1
@@ -442,6 +494,7 @@ function V.Build(ov, opts)
     end
     local p = row.setPick
     if row.kind == "offer" and (row.ticked or p) then
+      on[row.slot] = row.offer
       plate.count = plate.count + 1
       plate.gain = plate.gain + (row.figure or 0)
       plate.cost = plate.cost + (tonumber(row.offer.price) or 0)
@@ -453,6 +506,7 @@ function V.Build(ov, opts)
     plate.left = (tonumber(v.budget) or (tonumber(set.cost) or 0) + (tonumber(set.left) or 0)) - plate.cost
   end
   plate.nothing = not set or plate.count == 0
+  if opts.gear and not plate.nothing then plate.stats, plate.statsWait = V.SetStats(opts.gear, on) end
   if kind == "dps" then
     plate.now = V.DpsNow(r.model)
     if plate.now then

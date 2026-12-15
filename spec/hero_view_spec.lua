@@ -294,6 +294,63 @@ describe("HeroView", function()
     end)
   end)
 
+  describe("the set's stats", function()
+    -- What the character wears and what each item string gives, as the service's driver answers:
+    -- the worn pieces of the world above are item:9<slot>.
+    local AGI, STA, SPI, ARMOR, DPS = "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT", "ITEM_MOD_SPIRIT_SHORT",
+      "RESISTANCE0_NAME", "ITEM_MOD_DAMAGE_PER_SECOND_SHORT"
+    local function gear(worn, stats)
+      return { equipped = function(slot) return worn[slot] end, stats = function(link) return stats[link] end }
+    end
+    local function said(v)
+      local out = {}
+      for _, s in ipairs(v.plate.stats or {}) do out[#out + 1] = ("%s %d>%d %+d"):format(s.token, s.now, s.after, s.change) end
+      return out
+    end
+
+    it("adds up everything worn now and with the set on, and the change between them", function()
+      local v = V.Build(world(), { r = {}, gear = gear(
+        { [15] = "item:915", [5] = "item:95", [11] = "item:911", [12] = "item:912", [13] = "item:913" },
+        { ["item:915"] = { [AGI] = 2, [ARMOR] = 10 }, ["item:95"] = { [SPI] = 4, [ARMOR] = 40 }, ["item:911"] = { [STA] = 1 },
+          ["item:912"] = { [STA] = 3 }, ["item:913"] = { [AGI] = 5 },
+          ["item:101"] = { [AGI] = 6, [ARMOR] = 12 }, ["item:102"] = { [AGI] = 3, [STA] = 2, [ARMOR] = 38 },
+          ["item:105"] = { [AGI] = 4 } }) })
+      -- The cloak, the chest and the first ring are the set; the second ring and the trinket stay on.
+      assert.same({ "AGI 7>18 +11", "STA 4>5 +1", "SPI 4>0 -4", "ARMOR 50>50 +0" }, said(v))
+      assert.is_true(v.plate.stats[3].loss)
+      assert.is_false(v.plate.stats[4].loss)
+    end)
+
+    it("counts the piece the list holds for a slot in GoldCap's pick's place", function()
+      local ov = overview({ BACK = { offer = offer(101, 1000, 5, "set") } })
+      local r = { slots = { { group = "BACK", alts = { { itemID = 201, itemString = "item:201", version = "0", unit = 900, gain = 4 } } } } }
+      local g = gear({ [15] = "item:915" }, { ["item:915"] = { [AGI] = 1 }, ["item:101"] = { [AGI] = 6 },
+        ["item:201"] = { [AGI] = 5 } })
+      assert.same({ "AGI 1>6 +5" }, said(V.Build(ov, { r = r, gear = g })))
+      assert.same({ "AGI 1>5 +4" }, said(V.Build(ov, { r = r, gear = g, lines = { { i = 201, q = 1, ver = "0" } } })))
+    end)
+
+    it("takes both hands off for a two-hander, and never adds up weapon damage", function()
+      local ov = overview({ MAINHAND = { offer = offer(301, 1000, 5, "set", { twoHand = true }) } })
+      local v = V.Build(ov, { r = {}, gear = gear({ [16] = "item:916", [17] = "item:917" },
+        { ["item:916"] = { [AGI] = 2, [DPS] = 10 }, ["item:917"] = { [STA] = 3, [DPS] = 8 },
+          ["item:301"] = { [AGI] = 9, [DPS] = 20 } }) })
+      assert.same({ "AGI 2>9 +7", "STA 3>0 -3" }, said(v))
+    end)
+
+    it("says nothing while a piece has not answered, and names the items it waits on", function()
+      local ov = overview({ BACK = { offer = offer(101, 1000, 5, "set") } })
+      local v = V.Build(ov, { r = {}, gear = gear({ [15] = "item:915", [13] = "item:913" }, { ["item:915"] = { [AGI] = 1 } }) })
+      assert.is_nil(v.plate.stats)
+      assert.same({ [101] = true, [913] = true }, v.plate.statsWait)
+    end)
+
+    it("says nothing without a set or a client that answers for stats", function()
+      assert.is_nil(V.Build(overview({}), { r = {}, gear = gear({}, {}) }).plate.stats)
+      assert.is_nil(V.Build(world(), { r = {} }).plate.stats)
+    end)
+  end)
+
   describe("the spec", function()
     local COMBAT = { spec = "combat", points = { 0, 12, 0 }, name = "Combat", at = 2, answered = true,
       names = { "Assassination", "Combat", "Subtlety" }, icons = { 132292, 132090, 132320 } }
