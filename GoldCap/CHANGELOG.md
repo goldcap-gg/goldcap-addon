@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.60.0 (unreleased)
+## 0.60.0 (2026-12-15)
 
 - WoW: Forever: DEALS, ITEMS offers more blue and purple gear: pieces GoldCap used to turn down though
   they still paid. The buy window names the price SELL will first post the piece at.
