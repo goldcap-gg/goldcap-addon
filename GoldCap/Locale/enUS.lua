@@ -2620,6 +2620,12 @@ GC.Locales.enUS = {
   ["Click the row for other choices"] = "Click the row for other choices",
   ["Shift: full tooltips"] = "Shift: full tooltips",
   ["%d more"] = "%d more",
+  -- HERO: what the set changes in all, on its plate, and the card under the cursor there.
+  ["All your gear"] = "All your gear",
+  ["Each stat now and with the set on"] = "Each stat now and with the set on",
+  ["What the gear itself gives, without talents and buffs."] = "What the gear itself gives, without talents and buffs.",
+  ["%d more stats"] = "%d more stats",
+  ["1 more stat"] = "1 more stat",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Done",
   ["Your pick"] = "Your pick",

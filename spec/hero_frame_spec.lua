@@ -15,11 +15,12 @@ local W = require("spec.support.wow_frames")
 describe("HERO tab", function()
   local GC, H, restore, saved, timers, delays, prefs, result, ov, road, builds, views, toggled, windowShown
   local selected, tipShown, tipOwner, tipText, chat, host, snapshots, boughtOn, asked, wornLinks
-  local tipLines, tipLink, compared, equipped, tipPoints, compareKey, alwaysCompare
+  local tipLines, tipLink, compared, equipped, tipPoints, compareKey, alwaysCompare, gear
   local KEYS = { "UIParent", "C_Item", "C_Timer", "GameTooltip", "HandleModifiedItemClick", "UnitClass", "UnitLevel",
     "GetMoney", "RAID_CLASS_COLORS", "GetClassAtlas", "C_Texture", "C_PaperDollInfo", "GetInventorySlotInfo",
     "GetCoinTextureString", "ChatFrame_OpenChat", "InCombatLockdown", "ITEM_MOD_STRENGTH_SHORT",
     "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT", "ITEM_MOD_DAMAGE_PER_SECOND_SHORT", "RESISTANCE0_NAME",
+    "ITEM_MOD_SPIRIT_SHORT", "ITEM_MOD_BLOCK_VALUE_SHORT",
     "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND", "INVTYPE_CHEST", "INVTYPE_HEAD", "INVTYPE_FINGER",
     "INVTYPE_CLOAK", "INVTYPE_HAND", "INVTYPE_FEET", "INVTYPE_WRIST", "INVTYPE_LEGS", "INVTYPE_NECK",
     "INVTYPE_SHOULDER", "INVTYPE_WAIST", "INVTYPE_RANGED", "INVTYPE_TRINKET",
@@ -116,6 +117,25 @@ describe("HERO tab", function()
       model = { K = 7, base = 25, crit = 0.2, per = { AP = 0.1, STR = 0.1, AGI = 0.2 } },
       heroSpec = { spec = "combat", role = "melee", points = { 0, 12, 0 }, name = "Combat", at = 2, answered = true,
         names = { "Assassination", "Combat", "Subtlety" }, icons = { 132292, 132090, 132320 } } }
+  end
+
+  -- The service's driver, as far as the set's stats read it: what is worn by slot and what each item
+  -- gives (nil: the client has not answered). `worn` and `stats` by itemID.
+  local function gearDriver(worn, stats)
+    return { worn = worn, given = stats,
+      equipped = function(slot) return worn[slot] and "item:" .. worn[slot] or nil end,
+      stats = function(link) return stats[tonumber(link:match("item:(%d+)"))] end }
+  end
+
+  -- What aWorld's rogue wears, a trinket with it, and what its set brings: agility, stamina and armor
+  -- up, spirit down, strength as it was.
+  local function aGear()
+    return gearDriver({ [15] = 9015, [5] = 9005, [10] = 9010, [9] = 9009, [13] = 9013 }, {
+      [9015] = { ITEM_MOD_AGILITY_SHORT = 2, ITEM_MOD_SPIRIT_SHORT = 4 },
+      [9005] = { ITEM_MOD_STAMINA_SHORT = 3, RESISTANCE0_NAME = 100 }, [9010] = { ITEM_MOD_STRENGTH_SHORT = 3 },
+      [9009] = {}, [9013] = { ITEM_MOD_STAMINA_SHORT = 5 },
+      [101] = { ITEM_MOD_AGILITY_SHORT = 5 }, [105] = { ITEM_MOD_AGILITY_SHORT = 4 },
+      [102] = { ITEM_MOD_AGILITY_SHORT = 8, ITEM_MOD_STAMINA_SHORT = 5, RESISTANCE0_NAME = 140 } })
   end
 
   local function run() return prefs.heroList and GC.AppRuns.Get(prefs.heroList) or nil end
@@ -215,6 +235,7 @@ describe("HERO tab", function()
       [4] = { r = 0.64, g = 0.21, b = 0.93, hex = "|cffa335ee" } }
     _G.ITEM_MOD_STRENGTH_SHORT, _G.ITEM_MOD_AGILITY_SHORT, _G.ITEM_MOD_STAMINA_SHORT = "Strength", "Agility", "Stamina"
     _G.ITEM_MOD_DAMAGE_PER_SECOND_SHORT, _G.RESISTANCE0_NAME = "Damage Per Second", "Armor"
+    _G.ITEM_MOD_SPIRIT_SHORT = "Spirit"
     _G.INVTYPE_WEAPONMAINHAND, _G.INVTYPE_CHEST, _G.INVTYPE_HEAD = "Main Hand", "Chest", "Head"
     _G.INVTYPE_WEAPONOFFHAND, _G.INVTYPE_FINGER, _G.INVTYPE_CLOAK, _G.INVTYPE_HAND = "Off Hand", "Finger", "Back", "Hands"
     _G.INVTYPE_FEET, _G.INVTYPE_WRIST, _G.INVTYPE_LEGS, _G.INVTYPE_NECK = "Feet", "Wrist", "Legs", "Neck"
@@ -248,7 +269,7 @@ describe("HERO tab", function()
     }
     helper.loadModule("UI/HeroFrame.lua", GC)
     H = GC.Hero
-    result, ov = aResult(), aWorld()
+    result, ov, gear = aResult(), aWorld(), nil
     road = { money = 50000, bags = 61500, gain = 3112, gainItems = 12, cost = 1000000, level = 21, progress = 17.5 }
     -- The live service: what the tab asked of it, in order (`asked`), and a build counted for its
     -- Open and for each Request it paints.
@@ -258,6 +279,7 @@ describe("HERO tab", function()
       Close = function() asked[#asked + 1] = "close" end,
       Result = function() return result end,
       Overview = function() return ov end,
+      Driver = function() return gear end,
       Request = function(why)
         asked[#asked + 1] = why
         if H.IsShown() then
@@ -494,6 +516,208 @@ describe("HERO tab", function()
         assert.equal(case[2], textOf(H._view.message.text))
       end
     end)
+  end)
+
+  describe("the set's stats", function()
+    local requested, uncached
+    local function enter(f) W.state(f).scripts.OnEnter(f) end
+    local function leave(f) W.state(f).scripts.OnLeave(f) end
+    local function card() return H._view.setCard end
+    local function cardShown() return card() ~= nil and shown(card().frame) end
+    -- The plate's line: what is shown, in order, the icons left out.
+    local function changes()
+      local out = {}
+      for _, fs in ipairs(plate().changes) do if shown(fs) then out[#out + 1] = (textOf(fs):gsub("|T.-|t ", "")) end end
+      return out
+    end
+    -- The card's stat lines: "name: was > now (change)", the parts shown.
+    local function lines()
+      local out = {}
+      for _, l in ipairs(card().stats) do
+        if shown(l.name) then
+          local t = textOf(l.name):gsub("|T.-|t ", "") .. ":"
+          if shown(l.was) then t = t .. " " .. textOf(l.was) .. " >" end
+          if shown(l.now) then t = t .. " " .. textOf(l.now) end
+          if shown(l.change) then t = t .. " (" .. textOf(l.change) .. ")" end
+          assert.equal(shown(l.was), shown(l.caret))
+          assert.equal(shown(l.change), shown(l.arrow))
+          out[#out + 1] = t
+        end
+      end
+      return out
+    end
+    before_each(function()
+      gear, requested, uncached = aGear(), {}, {}
+      _G.C_Item.IsItemDataCachedByID = function(id) return not uncached[id] end
+      _G.C_Item.RequestLoadItemDataByID = function(id) requested[#requested + 1] = id end
+    end)
+
+    it("says on the plate what the set changes in all, each stat after its own icon, a loss in red", function()
+      H.Show()
+      assert.same({ "+15 Agility", "+2 Stamina", "-4 Spirit", "+40 Armor" }, changes())
+      local raw = W.state(plate().changes[1]).text
+      assert.truthy(raw:find("Interface\\Icons\\Spell_Holy_BlessingOfAgility", 1, true))
+      assert.truthy(raw:find(GC.Util.Colored(GC.Theme.color.green, "+15 Agility"), 1, true))
+      assert.truthy(W.state(plate().changes[3]).text:find(GC.Util.Colored(GC.Theme.color.red, "-4 Spirit"), 1, true))
+      assert.is_true(shown(plate().changeRule))
+      assert.is_false(shown(plate().more))
+      -- One line here, under the columns and inside the plate.
+      local r = H._view.rects
+      assert.equal(r["plate.change1"].y, r["plate.change4"].y)
+      for _, part in ipairs({ "plate.your", "plate.left", "plate.open" }) do
+        assert.is_true(r["plate.change1"].y >= r[part].y + r[part].h, part)
+      end
+      assert.is_true(r["plate.change1"].y + r["plate.change1"].h < r.plate.y + r.plate.h)
+    end)
+
+    it("follows the player's own choices, and says nothing where the set moves no stat", function()
+      H.Show()
+      gear.given[103] = { ITEM_MOD_STRENGTH_SHORT = 1, ITEM_MOD_AGILITY_SHORT = 1 }
+      press(rowOf("Bristlebark Gloves").box)
+      assert.same({ "-2 Strength", "+16 Agility", "+2 Stamina", "-4 Spirit", "+40 Armor" }, changes())
+      local tall = H._view.rects.plate.h
+      for id in pairs(gear.given) do gear.given[id] = {} end
+      H.Render(result, NOW)
+      assert.same({}, changes())
+      assert.is_false(shown(plate().changeRule))
+      assert.is_true(H._view.rects.plate.h < tall)
+      gear = nil                                                     -- a client that reports no item stats
+      H.Render(result, NOW)
+      assert.same({}, changes())
+      enter(plate().frame)
+      assert.is_false(cardShown())
+    end)
+
+    it("shows every stat of everything worn under the cursor: now, with the set on, the change", function()
+      H.Show()
+      enter(plate().frame)
+      assert.is_true(cardShown())
+      assert.equal("TOOLTIP", W.state(card().frame).strata)
+      assert.is_false(card().frame:IsMouseEnabled())
+      assert.equal("All your gear", textOf(card().title))
+      assert.equal("Each stat now and with the set on", textOf(card().sub))
+      assert.equal("What the gear itself gives, without talents and buffs.", textOf(card().foot))
+      assert.same({ "Strength: 3", "Agility: 2 > 17 (15)", "Stamina: 8 > 10 (2)", "Spirit: 4 > 0 (4)", "Armor: 100 > 140 (40)" },
+        lines())
+      -- Up green, down red, a stat that stays dim.
+      local l = card().stats
+      assert.same(rgb(GC.Theme.color.fgDim), colourOf(l[1].name))
+      assert.same(rgb(GC.Theme.color.fgDim), colourOf(l[1].now))
+      assert.same(rgb(GC.Theme.color.green), colourOf(l[2].change))
+      assert.same(rgb(GC.Theme.color.red), colourOf(l[4].change))
+      assert.same(rgb(GC.Theme.color.fgMuted), colourOf(l[4].name))
+      leave(plate().frame)
+      assert.is_false(cardShown())
+      assert.is_nil(H._view.hover)
+    end)
+
+    it("keeps the card up to date while the cursor stays, one hover at a time, gone with the plate or the tab", function()
+      H.Show()
+      enter(plate().frame)
+      gear.given[101].ITEM_MOD_AGILITY_SHORT = 6
+      H.Render(result, NOW)
+      assert.is_true(cardShown())
+      assert.equal("Agility: 2 > 18 (16)", lines()[2])
+      enter(rowOf("Webwing Cloak"))                                  -- a piece's card takes its place
+      assert.is_false(cardShown())
+      assert.is_true(shown(H._view.card.frame))
+      enter(plate().frame)
+      assert.is_true(cardShown())
+      assert.is_false(shown(H._view.card.frame))
+      local full = ov
+      ov = overview({})                                              -- nothing fits the gold any more
+      H.Render(result, NOW)
+      assert.is_false(cardShown())
+      ov = full
+      H.Render(result, NOW)
+      enter(plate().frame)
+      assert.is_true(cardShown())
+      H.Hide()
+      assert.is_false(cardShown())
+    end)
+
+    it("waits for a piece the client has not loaded: asks for it once and says the totals when it comes", function()
+      local trinket = gear.given[9013]
+      gear.given[9013], uncached[9013] = nil, true
+      H.Show()
+      H.Render(result, NOW)
+      assert.same({ 9013 }, requested)
+      assert.same({}, changes())
+      enter(plate().frame)
+      assert.is_false(cardShown())
+      gear.given[9013], uncached[9013] = trinket, nil
+      H.OnItemInfo(9013)
+      runTimers()
+      assert.same({ "+15 Agility", "+2 Stamina", "-4 Spirit", "+40 Armor" }, changes())
+    end)
+
+    it("gives the changes two lines at most, then says how many more there are", function()
+      local KEYS14 = { "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT", "ITEM_MOD_INTELLECT_SHORT",
+        "ITEM_MOD_SPIRIT_SHORT", "RESISTANCE0_NAME", "ITEM_MOD_ATTACK_POWER_SHORT", "ITEM_MOD_CRIT_RATING_SHORT",
+        "ITEM_MOD_HIT_RATING_SHORT", "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT", "ITEM_MOD_DODGE_RATING_SHORT",
+        "ITEM_MOD_PARRY_RATING_SHORT", "ITEM_MOD_BLOCK_RATING_SHORT", "ITEM_MOD_BLOCK_VALUE_SHORT" }
+      for i, key in ipairs(KEYS14) do gear.given[101][key] = 10 + i end
+      for _, width in ipairs({ 520, 600 }) do
+        W.state(H._view.container).width = width
+        H.Show()
+        local said, r, ys, n = changes(), H._view.rects, {}, 0
+        assert.is_true(shown(plate().more))
+        assert.equal((#KEYS14 - #said) .. " more stats", textOf(plate().more))
+        for name, spot in pairs(r) do
+          if name:find("^plate%.change") or name == "plate.more" then
+            if not ys[spot.y] then ys[spot.y], n = true, n + 1 end
+            assert.is_true(spot.x >= H.C.PLATE_PX and spot.x + spot.w <= width - H.C.PLATE_PX, name .. " past the plate")
+          end
+        end
+        assert.equal(2, n)
+        local last = r["plate.change" .. #said]
+        assert.equal(last.y, r["plate.more"].y)
+        assert.is_true(r["plate.more"].x >= last.x + last.w)
+        enter(plate().frame)
+        assert.equal(#KEYS14, #lines())                              -- the card has them all
+        leave(plate().frame)
+      end
+    end)
+
+    it("says one stat left out in the singular", function()
+      -- Short ones into the second line, then one too long for what is left of it.
+      _G.ITEM_MOD_BLOCK_VALUE_SHORT = ("Block value of every shield "):rep(2)
+      for _, key in ipairs({ "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_INTELLECT_SHORT", "ITEM_MOD_CRIT_RATING_SHORT",
+        "ITEM_MOD_DODGE_RATING_SHORT", "ITEM_MOD_BLOCK_VALUE_SHORT" }) do gear.given[101][key] = 110 end
+      W.state(H._view.container).width = 520
+      H.Show()
+      assert.equal(8, #changes())
+      assert.equal("1 more stat", textOf(plate().more))
+    end)
+
+    -- Nothing past the card's edge or over another part, in the longest languages.
+    for _, code in ipairs({ "enUS", "deDE", "ruRU", "frFR" }) do
+      it("lays the set's card inside its frame in " .. code, function()
+        if code ~= "enUS" then
+          local loc = helper.loadModule("Locale/Core.lua")
+          helper.loadModule("Locale/" .. code .. ".lua", loc)
+          local words = loc.Locales[code]
+          GC.L = setmetatable({}, { __index = function(_, k) return words[k] or k end })
+        end
+        _G.ITEM_MOD_SPIRIT_SHORT = "Magiewiderstand gegen Feuerschaden"
+        gear.given[101].RESISTANCE0_NAME = 12345
+        H.Show()
+        enter(plate().frame)
+        local c, w, h = card(), card().frame:GetWidth(), card().frame:GetHeight()
+        local n = 0
+        for name, r in pairs(c.rects) do
+          assert.is_true(r.x >= 0 and r.x + r.w <= w + 0.001, code .. ": " .. name .. " past the card")
+          assert.is_true(r.y >= 0 and r.y + r.h <= h + 0.001, code .. ": " .. name .. " under the card")
+          n = n + 1
+        end
+        assert.is_true(n > 20)
+        for i = 1, 5 do
+          local name, now, was = c.rects["stat" .. i .. ".name"], c.rects["stat" .. i .. ".now"], c.rects["stat" .. i .. ".was"]
+          assert.is_true(name.x + name.w < (was or now).x, code .. ": a name runs into its numbers")
+        end
+        assert.is_true(c.rects.foot.y > c.rects["stat5.name"].y + c.rects["stat5.name"].h)
+      end)
+    end
   end)
 
   describe("the strip", function()
@@ -1970,7 +2194,7 @@ describe("HERO tab", function()
 
     before_each(function()
       _G.GetCoinTextureString = clientCoins
-      ov = fullWorld()
+      ov, gear = fullWorld(), aGear()                               -- the set's stats under the plate too
     end)
 
     it("fits the default window, header, plate and strip over at least seven rows", function()

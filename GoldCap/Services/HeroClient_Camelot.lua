@@ -277,6 +277,9 @@ local function newDriver()
         if ok and type(t) == "table" and next(t) == nil then Prof.Count("statsEmpty") end
       end
       if not (ok and type(t) == "table") then return nil end
+      -- Nothing at all from an item the client has not loaded is no answer yet, not an item without
+      -- stats: kept, it would leave the piece out of every sum for the session.
+      if next(t) == nil and d.info(s) == nil then return nil end
       keptStats[key] = t
       return t
     end,

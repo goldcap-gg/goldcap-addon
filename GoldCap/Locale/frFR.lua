@@ -2639,6 +2639,12 @@ GC.Locales.frFR = {
   ["Click the row for other choices"] = "Clique sur la ligne pour d'autres choix",
   ["Shift: full tooltips"] = "Maj : infobulles complètes",
   ["%d more"] = "%d de plus",
+  -- HERO: what the set changes in all, on its plate, and the card under the cursor there.
+  ["All your gear"] = "Tout ton équipement",
+  ["Each stat now and with the set on"] = "Chaque caractéristique maintenant et avec l'ensemble",
+  ["What the gear itself gives, without talents and buffs."] = "Ce que donne l'équipement seul, sans les talents ni les améliorations.",
+  ["%d more stats"] = "%d caractéristiques de plus",
+  ["1 more stat"] = "1 caractéristique de plus",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Terminé",
   ["Your pick"] = "Ton choix",

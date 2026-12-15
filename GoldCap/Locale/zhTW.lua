@@ -2515,6 +2515,12 @@ GC.Locales.zhTW = {
   ["Click the row for other choices"] = "點擊該行查看其他選擇",
   ["Shift: full tooltips"] = "Shift：完整提示",
   ["%d more"] = "還有 %d 件",
+  -- HERO: what the set changes in all, on its plate, and the card under the cursor there.
+  ["All your gear"] = "你的全部裝備",
+  ["Each stat now and with the set on"] = "每項屬性：現在與換上套裝後",
+  ["What the gear itself gives, without talents and buffs."] = "只計算裝備本身的屬性，不含天賦和增益效果。",
+  ["%d more stats"] = "還有 %d 項屬性",
+  ["1 more stat"] = "還有 1 項屬性",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "完成",
   ["Your pick"] = "你的選擇",

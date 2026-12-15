@@ -41,6 +41,9 @@ local HD = {
   -- The plate.
   PLATE_PX = 14, PLATE_PY = 9, PLATE_GAP = 14, BIG = 24, PRIMARY_H = 30, SECOND_H = 26, BTN_MIN = 120, MID_MIN = 110,
   BAR_H = 6,
+  -- What the set changes in all, under the plate's columns: a stat's icon, the room between two
+  -- changes and between two lines, and how many lines of them the plate gives.
+  CHANGE_ICON = 14, CHANGE_GAP = 12, CHANGE_LINE_GAP = 3, CHANGE_LINES = 2,
   -- The strip: a slot's square, its badge under it.
   SLOT = 32, SLOT_MIN_GAP = 2, BADGE = 10, BADGE_GAP = 3, BADGE_H = 13, RING = 2,
   -- The list: its heading row, a row's least height, its columns.
@@ -434,6 +437,7 @@ function Hero.IsShown() return shown() end
 -- on) }, or nil.
 local function hideHover()
   if view.card then view.card.frame:Hide() end
+  if view.setCard then view.setCard.frame:Hide() end
   for _, key in ipairs({ "itemTip", "wornTip" }) do
     if view[key] then view[key]:Hide() end
   end
@@ -529,9 +533,9 @@ end
 --                (only a row that has any) and Shift for the whole tooltips.
 -- Fixed width at the window's own scale, as tall as what it holds; TOOLTIP strata, no mouse.
 
--- The card's frame and its parts, made once.
-local function newCard()
-  local f = CreateFrame("Frame", "GoldCapHeroCard", UIParent)
+-- A card's frame, `name`d: the window's own look over everything, no mouse.
+local function cardFrame(name)
+  local f = CreateFrame("Frame", name, UIParent)
   f:SetFrameStrata("TOOLTIP")
   f:EnableMouse(false)
   f:SetClampedToScreen(true)
@@ -548,6 +552,22 @@ local function newCard()
       Theme.ShapeTexture(f, "BORDER", "panel", GC.Kit.Tokens.ink((ibc[4] or 0.06) * 2), true):SetAllPoints(f)
     end
   end
+  return f
+end
+
+-- `n` thin rules of a card, between its parts.
+local function cardRules(f, n)
+  local hr, rules = Theme.color.border, {}
+  for i = 1, n do
+    rules[i] = f:CreateTexture(nil, "ARTWORK")
+    rules[i]:SetColorTexture(hr[1], hr[2], hr[3], (hr[4] or 0.06) * 1.5)
+  end
+  return rules
+end
+
+-- The hovered piece's card and its parts, made once.
+local function newCard()
+  local f = cardFrame("GoldCapHeroCard")
   local c = { frame = f, stats = {}, rects = {} }
   c.icon = KP.NewIcon(f, HD.CARD_ICON)
   c.name = Theme.Semibold(f, 16)
@@ -557,12 +577,7 @@ local function newCard()
   -- The level a piece for later asks for, in the game's words and red, as its own tooltip says it.
   c.req = Theme.Label(f, 12)
   setColor(c.req, Theme.color.red)
-  local hr = Theme.color.border
-  c.rules = {}
-  for i = 1, 3 do
-    c.rules[i] = f:CreateTexture(nil, "ARTWORK")
-    c.rules[i]:SetColorTexture(hr[1], hr[2], hr[3], (hr[4] or 0.06) * 1.5)
-  end
+  c.rules = cardRules(f, 3)
   c.big = Theme.Num(f, 26, true)
   setColor(c.big, Theme.color.green)
   c.unit = Theme.Label(f, 12)
@@ -588,9 +603,7 @@ local function statLine(c, i)
   local f = c.frame
   s = { name = Theme.Label(f, 13), was = Theme.Num(f, 12), now = Theme.Num(f, 12), change = Theme.Num(f, 13, true),
     caret = f:CreateTexture(nil, "ARTWORK"), arrow = f:CreateTexture(nil, "ARTWORK") }
-  setColor(s.name, Theme.color.fgMuted)
   setColor(s.was, Theme.color.fgDim)
-  setColor(s.now, Theme.color.fgMuted)
   s.caret:SetSize(HD.CARD_CARET, HD.CARD_CARET)
   Theme.SetIcon(s.caret, "caretRight", Theme.color.fgDim)
   s.arrow:SetSize(HD.CARD_ARROW, HD.CARD_ARROW)
@@ -626,6 +639,145 @@ local function statsInOrder(diffs)
     return (a.key or "") < (b.key or "")
   end)
   return parts
+end
+
+-- The stat lines of a card `c` from `y` down, placed by `place`, one for each of `list`: { name,
+-- change (nil: the stat stays as it is), loss, was, now }. In columns: the name on the left; what is
+-- worn, the caret and what it brings, each number right-aligned in its own column; the arrow, and
+-- the change right-aligned at the edge. A stat that stays has its one number, dim. Every line
+-- centred on its first line's height, a little apart. Answers where the next part starts.
+local function paintStats(c, list, y, place)
+  local P, W, B = HD.CARD_PAD, HD.CARD_W, Theme.color
+  local lines = {}
+  local wasCol, nowCol, changeCol = 0, 0, 0
+  for i, e in ipairs(list) do
+    local s = statLine(c, i)
+    local l = { s = s }
+    put(s.name, e.name or "")
+    setColor(s.name, e.change and B.fgMuted or B.fgDim)
+    setColor(s.now, e.change and B.fgMuted or B.fgDim)
+    if e.change then
+      local colour = e.loss and B.red or B.green
+      put(s.change, statNumber(e.change))
+      setColor(s.change, colour)
+      Theme.SetIcon(s.arrow, e.loss and "arrowDown" or "arrowUp", colour)
+      s.arrow:Show()
+      l.change = hug(s.change)
+      changeCol = math.max(changeCol, l.change)
+    else
+      s.change:Hide()
+      s.arrow:Hide()
+    end
+    if e.was then
+      put(s.was, statNumber(e.was))
+      l.was = hug(s.was)
+      wasCol = math.max(wasCol, l.was)
+    else
+      s.was:Hide()
+    end
+    if e.now then
+      put(s.now, statNumber(e.now))
+      l.now = hug(s.now)
+      nowCol = math.max(nowCol, l.now)
+    else
+      s.now:Hide()
+    end
+    s.caret:SetShown(l.was ~= nil and l.now ~= nil)
+    lines[i] = l
+  end
+  local n = #lines
+  -- The columns, from the right edge: the changes, the arrow, what it brings, the caret, what is worn.
+  local A, K = HD.CARD_ARROW, HD.CARD_CARET
+  local arrowX = W - P - changeCol - 3 - A
+  local nowRight = arrowX - 2 * HD.CARD_GAP
+  local caretX = nowRight - nowCol - 4 - K
+  local wasRight = caretX - 4
+  local nameEnd = wasCol > 0 and wasRight - wasCol or nowCol > 0 and nowRight - nowCol or arrowX
+  local nameRoom = math.max(1, nameEnd - HD.CARD_GAP - P)
+  for i, l in ipairs(lines) do
+    local s = l.s
+    local key = "stat" .. i .. "."
+    hug(s.name)
+    local nameOne = heightOf(s.name)
+    local nw, nh = fitTo(s.name, nameRoom)
+    local numH = heightOf(l.change and s.change or s.now)
+    local tall = math.max(nameOne, numH, A)
+    local function mid(h) return y + math.floor((tall - h) / 2) end
+    place(s.name, key .. "name", P, mid(nameOne), nw, nh)
+    if l.change then
+      place(s.change, key .. "change", W - P - l.change, mid(numH), l.change, numH)
+      place(s.arrow, key .. "arrow", arrowX, mid(A), A, A)
+    end
+    if l.was then
+      local wh = heightOf(s.was)
+      place(s.was, key .. "was", wasRight - l.was, mid(wh), l.was, wh)
+      place(s.caret, key .. "caret", caretX, mid(K), K, K)
+    end
+    if l.now then
+      local mh = heightOf(s.now)
+      place(s.now, key .. "now", nowRight - l.now, mid(mh), l.now, mh)
+    end
+    y = y + math.max(tall, mid(nameOne) - y + nh) + HD.CARD_LINE_GAP
+  end
+  for i = n + 1, #c.stats do
+    local s = c.stats[i]
+    for _, part in ipairs({ s.name, s.was, s.caret, s.now, s.arrow, s.change }) do part:Hide() end
+  end
+  return n > 0 and y + HD.CARD_GAP - HD.CARD_LINE_GAP or y
+end
+
+-- A stat's icon inside a line of text, `size` high, its own black edge cut off; "" without one.
+local function statIcon(token, size)
+  local file = STAT_ICON[token]
+  return file and ("|T%s:%d:%d:0:0:64:64:5:59:5:59|t "):format(file, size, size) or ""
+end
+
+-- The set's card, made once: the plate's hover. Its words, every stat of everything worn (now, with
+-- the set on, the change), and what the numbers are.
+local function newSetCard()
+  local f = cardFrame("GoldCapHeroSetCard")
+  local c = { frame = f, stats = {}, rects = {}, rules = cardRules(f, 2) }
+  c.title = Theme.Semibold(f, 16)
+  setColor(c.title, Theme.color.fg)
+  c.sub, c.foot = Theme.Label(f, 12), Theme.Label(f, 12)
+  setColor(c.sub, Theme.color.fgDim)
+  setColor(c.foot, Theme.color.fgDim)
+  return c
+end
+
+-- The set's card filled from the plate's stats (GC.HeroView.SetStats) and laid out, as tall as they are.
+local function paintSetCard(c, stats)
+  local f, P, W = c.frame, HD.CARD_PAD, HD.CARD_W
+  local inner, y = W - 2 * P, P
+  c.rects = {}
+  local function place(region, name, x, top, w, h)
+    at(region, f, x, top)
+    c.rects[name] = { x = x, y = top, w = w, h = h }
+  end
+  local function words(fs, name, text, gap)
+    put(fs, text)
+    local h = wrapTo(fs, inner)
+    place(fs, name, P, y, inner, h)
+    y = y + h + gap
+  end
+  local function rule(i)
+    place(c.rules[i], "rule" .. i, P, y, inner, 1)
+    c.rules[i]:SetSize(inner, 1)
+    y = y + 1 + HD.CARD_GAP
+  end
+  words(c.title, "title", GC.L["All your gear"], 2)
+  words(c.sub, "sub", GC.L["Each stat now and with the set on"], HD.CARD_GAP)
+  rule(1)
+  local list = {}
+  for i, s in ipairs(stats) do
+    local moved = s.change ~= 0
+    list[i] = { name = statIcon(s.token, HD.CHANGE_ICON) .. (s.name or ""), change = moved and s.change or nil,
+      loss = s.loss, was = moved and s.now or nil, now = s.after }
+  end
+  y = paintStats(c, list, y, place)
+  rule(2)
+  words(c.foot, "foot", GC.L["What the gear itself gives, without talents and buffs."], 0)
+  f:SetSize(W, y + P - 1)
 end
 
 -- The card filled for `row` and laid out, as tall as its parts; the items it still waits on (an id
@@ -771,76 +923,19 @@ local function paintCard(c, row)
   place(c.replaces, "replaces", textX, y + math.floor((lineH - rh) / 2), W - P - textX, rh)
   y = y + lineH + HD.CARD_GAP
 
-  -- The stats, one a line, in columns: the client's name for it on the left; what is worn, the caret
-  -- and what it brings, each number right-aligned in its own column; the arrow, and the change
-  -- right-aligned at the edge. Every line centred on its first line's height, a little apart.
+  -- The stats: what is worn and what it brings, where something is worn and the client's numbers add
+  -- up to the change (a pair of rings, both hands, a suffix the link does not carry: the engine's
+  -- diff is the truth). Over an empty slot the change says it all.
   local newStats, wornStats = itemStats(link), row.worn and itemStats(row.worn) or nil
-  local B = Theme.color
-  local lines = {}
-  local wasCol, nowCol, changeCol = 0, 0, 0
+  local list = {}
   for i, part in ipairs(statsInOrder(o.diffs)) do
-    local s = statLine(c, i)
-    local up = not part.loss
-    local colour = up and B.green or B.red
-    put(s.name, part.name or "")
-    put(s.change, statNumber(part.value))
-    setColor(s.change, colour)
-    Theme.SetIcon(s.arrow, up and "arrowUp" or "arrowDown", colour)
-    s.arrow:Show()
-    local l = { s = s, change = hug(s.change) }
-    changeCol = math.max(changeCol, l.change)
-    -- What is worn and what it brings, where something is worn and the client's numbers add up to
-    -- the change (a pair of rings, both hands, a suffix the link does not carry: the engine's diff
-    -- is the truth). Over an empty slot the change says it all.
     local was, now = wornStats and tonumber(wornStats[part.key]), newStats and tonumber(newStats[part.key])
     local both = newStats ~= nil and wornStats ~= nil and (was ~= nil or now ~= nil)
       and math.abs((now or 0) - (was or 0) - (tonumber(part.value) or 0)) < 0.05
-    if both then
-      put(s.was, statNumber(was or 0))
-      put(s.now, statNumber(now or 0))
-      l.was, l.now = hug(s.was), hug(s.now)
-      wasCol, nowCol = math.max(wasCol, l.was), math.max(nowCol, l.now)
-      s.caret:Show()
-    else
-      s.was:Hide()
-      s.now:Hide()
-      s.caret:Hide()
-    end
-    lines[i] = l
+    list[i] = { name = part.name, change = part.value, loss = part.loss, was = both and (was or 0) or nil,
+      now = both and (now or 0) or nil }
   end
-  local n = #lines
-  -- The columns, from the right edge: the changes, the arrow, what it brings, the caret, what is worn.
-  local A, K = HD.CARD_ARROW, HD.CARD_CARET
-  local arrowX = W - P - changeCol - 3 - A
-  local nowRight = arrowX - 2 * HD.CARD_GAP
-  local caretX = nowRight - nowCol - 4 - K
-  local wasRight = caretX - 4
-  local nameRoom = math.max(1, (wasCol > 0 and wasRight - wasCol or arrowX) - HD.CARD_GAP - P)
-  for i, l in ipairs(lines) do
-    local s = l.s
-    local key = "stat" .. i .. "."
-    hug(s.name)
-    local nameOne = heightOf(s.name)
-    local nw2, nh2 = fitTo(s.name, nameRoom)
-    local numH = heightOf(s.change)
-    local tall = math.max(nameOne, numH, A)
-    local function mid(h) return y + math.floor((tall - h) / 2) end
-    place(s.name, key .. "name", P, mid(nameOne), nw2, nh2)
-    place(s.change, key .. "change", W - P - l.change, mid(numH), l.change, numH)
-    place(s.arrow, key .. "arrow", arrowX, mid(A), A, A)
-    if l.was then
-      local wh, mh = heightOf(s.was), heightOf(s.now)
-      place(s.was, key .. "was", wasRight - l.was, mid(wh), l.was, wh)
-      place(s.caret, key .. "caret", caretX, mid(K), K, K)
-      place(s.now, key .. "now", nowRight - l.now, mid(mh), l.now, mh)
-    end
-    y = y + math.max(tall, mid(nameOne) - y + nh2) + HD.CARD_LINE_GAP
-  end
-  for i = n + 1, #c.stats do
-    local s = c.stats[i]
-    for _, part in ipairs({ s.name, s.was, s.caret, s.now, s.arrow, s.change }) do part:Hide() end
-  end
-  if n > 0 then y = y + HD.CARD_GAP - HD.CARD_LINE_GAP end
+  y = paintStats(c, list, y, place)
 
   -- The foot: why, and what the player can do.
   rule(3)
@@ -952,6 +1047,14 @@ local function placeHover(owner, tips)
   end
 end
 
+-- A card's frame at the window's own scale (Theme.SetScale), wherever it stands.
+local function windowScale(f)
+  local window = view.container:GetParent()
+  local ws = window and window.GetEffectiveScale and window:GetEffectiveScale()
+  local us = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+  if f.SetScale and type(ws) == "number" and type(us) == "number" and us > 0 then f:SetScale(ws / us) end
+end
+
 -- The hover drawn as it is now: the pair while Shift is held, else the card; placed once.
 local function drawHover()
   local h = view.hover
@@ -969,11 +1072,7 @@ local function drawHover()
   else
     view.card = view.card or newCard()
     local f = view.card.frame
-    -- At the window's own scale (Theme.SetScale), wherever it stands.
-    local window = view.container:GetParent()
-    local ws = window and window.GetEffectiveScale and window:GetEffectiveScale()
-    local us = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
-    if f.SetScale and type(ws) == "number" and type(us) == "number" and us > 0 then f:SetScale(ws / us) end
+    windowScale(f)
     h.waits = paintCard(view.card, h.row)
     f:Show()
     tips = { f }
@@ -997,6 +1096,21 @@ local function hoverPiece(owner, row)
   end
   pcall(view.keys.RegisterEvent, view.keys, "MODIFIER_STATE_CHANGED")
   drawHover()
+end
+
+-- The plate under the cursor: the set's card, every stat of everything worn. Nothing while the plate
+-- has no stats to show (GC.HeroView.SetStats).
+local function hoverSet(owner)
+  hideHover()
+  local pl = state.vm and state.vm.plate
+  if not (pl and pl.stats) then return end
+  view.hover = { owner = owner, row = { kind = "set" } }
+  view.setCard = view.setCard or newSetCard()
+  local f = view.setCard.frame
+  windowScale(f)
+  paintSetCard(view.setCard, pl.stats)
+  f:Show()
+  placeHover(owner, { f })
 end
 
 -- The card again, in place, once the client has an item it waited on: only while the same hover
@@ -1394,7 +1508,8 @@ end
 -- The engine's set for the budget, in a gold frame: what it adds (in the figure), the character's
 -- DPS before and after with the DPS model, how many pieces and what they cost, how many of them the
 -- BUY list holds and what those cost, what is left of the budget; "Add N to BUY list" (its picks
--- the list lacks) and "Open BUY".
+-- the list lacks) and "Open BUY". Under them what the set changes in all, stat by stat (layoutChanges);
+-- the cursor on the plate shows every stat of everything worn (hoverSet).
 local function createPlate(container)
   local gold = Theme.color.gold
   local p = { frame = Theme.Card(container, { gold[1], gold[2], gold[3], 0.07 }, { gold[1], gold[2], gold[3], 0.55 }) }
@@ -1416,6 +1531,13 @@ local function createPlate(container)
   p.held = Theme.Label(f, 12)
   setColor(p.held, Theme.color.fgMuted)
   setColor(p.left, Theme.color.fgMuted)
+  p.changes = {}
+  p.changeRule = f:CreateTexture(nil, "ARTWORK")
+  p.changeRule:SetColorTexture(gold[1], gold[2], gold[3], 0.25)
+  p.more = Theme.Label(f, 12)
+  setColor(p.more, Theme.color.fgDim)
+  f:SetScript("OnEnter", hoverSet)
+  f:SetScript("OnLeave", hideHover)
   p.note = Theme.Label(f, 11)
   setColor(p.note, Theme.color.amber)
   p.add = Theme.Button(f, "primary", "plaque")
@@ -1427,8 +1549,62 @@ local function createPlate(container)
   return p
 end
 
+-- What the set changes in all (`stats`, GC.HeroView.SetStats), under the plate's columns at `top`
+-- of the plate, `y` its place in the tab: each stat that moves after its own icon, as many to a line
+-- as fit `inner`, none broken, a loss in red. CHANGE_LINES lines at most, then how many more there
+-- are: the plate's hover has them all. Answers the room it took, 0 with nothing to say.
+local function layoutChanges(p, stats, inner, y, top)
+  local diffs = {}
+  for _, s in ipairs(stats or {}) do diffs[s.key] = s.change ~= 0 and s.change or nil end
+  local parts = GC.ForeverUpgrades.DiffParts(diffs)
+  local gap, spots, x, line = HD.CHANGE_GAP, {}, 0, 1
+  for i, part in ipairs(parts) do
+    local fs = p.changes[i] or Theme.Label(p.frame, 12)
+    p.changes[i] = fs
+    put(fs, statIcon(part.token, HD.CHANGE_ICON)
+      .. GC.Util.Colored(part.loss and Theme.color.red or Theme.color.green, part.text))
+    local w = hug(fs)
+    if x > 0 and x + w > inner then line, x = line + 1, 0 end
+    if line > HD.CHANGE_LINES then break end
+    spots[i] = { fs = fs, name = "plate.change" .. i, x = x, line = line, w = w }
+    x = x + w + gap
+  end
+  local n = #spots
+  if n < #parts then
+    -- The last ones give way to the count until it fits after them.
+    local w
+    repeat
+      put(p.more, #parts - n == 1 and GC.L["1 more stat"] or GC.L["%d more stats"]:format(#parts - n))
+      w = hug(p.more)
+      local last = spots[n]
+      local after = last.line == HD.CHANGE_LINES and last.x + last.w + gap or 0
+      if after + w <= inner then
+        spots[n + 1] = { fs = p.more, name = "plate.more", x = after, line = HD.CHANGE_LINES, w = w }
+        break
+      end
+      spots[n], n = nil, n - 1
+    until n == 0
+  else
+    p.more:Hide()
+  end
+  for i = n + 1, #p.changes do p.changes[i]:Hide() end
+  p.changeRule:SetShown(n > 0)
+  if n == 0 then return 0 end
+  local lineH = 0
+  for _, s in ipairs(spots) do lineH = math.max(lineH, heightOf(s.fs)) end
+  at(p.changeRule, p.frame, HD.PLATE_PX, top + HD.SMALL, inner, 1)
+  local first = top + 2 * HD.SMALL + 1
+  for _, s in ipairs(spots) do
+    local sy = first + (s.line - 1) * (lineH + HD.CHANGE_LINE_GAP)
+    at(s.fs, p.frame, HD.PLATE_PX + s.x, sy)
+    record(s.name, HD.PLATE_PX + s.x, y + sy, s.w, lineH)
+  end
+  local lines = spots[#spots].line
+  return 2 * HD.SMALL + 1 + lines * lineH + (lines - 1) * HD.CHANGE_LINE_GAP
+end
+
 -- The plate at `y`, `width` wide: three columns, the words in the first two wrapping where the tab
--- is narrow, the notes under them across the width. Answers its height.
+-- is narrow, what the set changes and the notes under them across the width. Answers its height.
 local function layoutPlate(vm, width, y)
   local p, f, V = view.plate, view.plate.frame, GC.HeroView
   local pl = vm.plate
@@ -1522,7 +1698,8 @@ local function layoutPlate(vm, width, y)
     p.note:Hide()
   end
   local bodyH = math.max(leftH, midH, btnH)
-  local h = 2 * HD.PLATE_PY + bodyH + noteH
+  local changesH = layoutChanges(p, pl.stats, inner, y, HD.PLATE_PY + bodyH)
+  local h = 2 * HD.PLATE_PY + bodyH + changesH + noteH
   at(f, view.container, 0, y, width, h)
   record("plate", 0, y, width, h)
   local x = HD.PLATE_PX
@@ -1565,8 +1742,9 @@ local function layoutPlate(vm, width, y)
   at(p.open, f, bx, by)
   record("plate.open", bx, y + by, btnW, HD.SECOND_H)
   if p.note:IsShown() then
-    at(p.note, f, x, HD.PLATE_PY + bodyH + HD.SMALL)
-    record("plate.note", x, y + HD.PLATE_PY + bodyH + HD.SMALL, inner, noteH - HD.SMALL)
+    local ny = HD.PLATE_PY + bodyH + changesH + HD.SMALL
+    at(p.note, f, x, ny)
+    record("plate.note", x, y + ny, inner, noteH - HD.SMALL)
   end
   f:Show()
   return h
@@ -3499,6 +3677,12 @@ local function overview()
   return L and L.Overview and L.Overview() or nil
 end
 
+-- The client's answers for what is worn and what each piece gives (the service's driver), or nil.
+local function gearOf()
+  local L = service()
+  return L and L.Driver and L.Driver() or nil
+end
+
 -- What `owner` shows now: a row's piece (an option's too), or the piece of a slot of the strip.
 local function pieceOf(owner)
   if owner.data then return owner.data end
@@ -3519,6 +3703,11 @@ local function keepHover()
   if not owner:IsVisible() then return hideHover() end
   if h.row.kind == "worn" then
     if owner.tipLink ~= h.row.worn or (owner.cell and owner.cell.row) then hideHover() end
+    return
+  end
+  if h.row.kind == "set" then
+    local pl = state.vm and state.vm.plate
+    if pl and pl.stats then paintSetCard(view.setCard, pl.stats) else hideHover() end
     return
   end
   local now = pieceOf(owner)
@@ -3583,8 +3772,11 @@ paint = function(mayHold)
   if state.roadDirty then readRoad() end
   readList()
   local vm = GC.HeroView.Build(overview(), { r = r, lines = state.lines, bought = state.bought, level = levelOf(),
-    open = state.open, chosen = chosenSlots() })
+    open = state.open, chosen = chosenSlots(), gear = gearOf() })
   state.vm = vm
+  -- A piece the set's stats wait on is asked for; its data paints them (Hero.OnItemInfo).
+  view.setWaits = vm.plate and vm.plate.statsWait or nil
+  for id in pairs(view.setWaits or {}) do loaded(id) end
   local hold = mayHold == true and state.listVm ~= nil and listOver() and not sameRows(state.listVm, vm)
   lightOff()
   local y = layoutTop(vm, r, width) + HD.GAP
@@ -3792,9 +3984,12 @@ end
 function Hero.OnItemInfo(itemID, why)
   if Prof.on then Prof.Trigger(why or "iteminfo") end
   refillCard(itemID)
-  -- A piece the list shows without its data: painted again, as any answer is (requestPaint).
-  if view.rowWaits and view.rowWaits[itemID] then
-    view.rowWaits[itemID] = nil
+  -- A piece the list shows without its data, or one the set's stats wait on: painted again, as any
+  -- answer is (requestPaint).
+  local row, set = view.rowWaits and view.rowWaits[itemID], view.setWaits and view.setWaits[itemID]
+  if row or set then
+    if row then view.rowWaits[itemID] = nil end
+    if set then view.setWaits[itemID] = nil end
     state.dirty = true
     requestPaint()
   end
