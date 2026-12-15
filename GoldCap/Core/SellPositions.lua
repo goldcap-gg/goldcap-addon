@@ -170,7 +170,8 @@ GC.SellPositions.AUCTION_SOLD = AUCTION_SOLD
 -- 5 Shellfish sold, buyoutAmount 1100 the sale's total, and 10 still up at 220 each), so the live
 -- lot of a sold row's auctionID carries `soldQty` and `soldTotal` (nil while nothing sold): listed
 -- plus sold is what went up. A sold row is { auctionID, itemID, positionKey, isCommodity, soldQty,
--- soldTotal (nil when the client gives none), seenAt, deliverAt }, MY LOTS' SOLD OUT and its banner
+-- soldTotal (nil when the client gives none), seenAt, deliverAt, itemName (gear's own name, when
+-- the caller read one: Owned.Classify) }, MY LOTS' SOLD OUT and its banner
 -- (Core/SoldLots.lua); never a lot, so nothing that reads lots (the cancel queue, the upload,
 -- the deck count) can take it for one.
 -- `deliverAt` is when its gold reaches the mailbox, nil without a countdown: a sold row's time
@@ -185,7 +186,7 @@ function GC.SellPositions.NormalizeOwnedLots(auctionInfos, seenAt)
     if auction.status == AUCTION_SOLD then
       if positionKey and positive(auction.auctionID) and exact(seenAt or 0) then
         sold[#sold + 1] = { auctionID = auction.auctionID, itemID = itemID, positionKey = positionKey,
-          isCommodity = isCommodity == true, soldQty = quantity,
+          isCommodity = isCommodity == true, soldQty = quantity, itemName = auction.itemName,
           soldTotal = positive(auction.buyoutAmount) and auction.buyoutAmount or nil, seenAt = seenAt or 0,
           deliverAt = positive(auction.timeLeftSeconds) and (seenAt or 0) + auction.timeLeftSeconds or nil }
       end
@@ -367,6 +368,39 @@ function GC.SellPositions.IsCommodity(position)
     and position.positionKey:find("commodity:", 1, true) == 1
 end
 
+-- Whether a sale tape is too old to price by, and whether it holds enough sales to.
+local function tapeStale(tape, now)
+  local at = type(tape) == "table" and tape.at or nil
+  return type(at) == "number" and type(now) == "number" and now - at > GC.SellPositions.TAPE_STALE_HOURS * 3600
+end
+
+local function tapeTells(tape)
+  return type(tape) == "table" and type(tape.hours) == "number" and tape.hours >= GC.SellPositions.TAPE_OVERCUT_HOURS
+    and type(tape.sales) == "number" and tape.sales >= GC.SellPositions.TAPE_OVERCUT_SALES
+    and positive(tape.median)
+end
+
+-- What a dear version of a piece ("of the Bear") bought on WoW: Forever's ITEMS is posted at today:
+-- the share of its median the buy was planned at (GC.ForeverItemMarket.ExitShare), less for each
+-- whole day since the latest such buy, so a new piece does not open at an old one's price. nil for any
+-- other piece: one the player came by otherwise, one a followed group prices, or one whose version's
+-- sales are not known. With none left in the bags the version is read off a lot's own link.
+local function dearUnit(position, salesFor, now)
+  local IM = GC.ForeverItemMarket
+  if not (IM and salesFor) or position.variantKind ~= "level" or position.rule or type(now) ~= "number" then return nil end
+  local boughtAt
+  for _, batch in ipairs(position.batches or {}) do
+    if batch.source == "goldcap" and positive(batch.remainingQty) and type(batch.acquiredAt) == "number" then
+      boughtAt = math.max(boughtAt or batch.acquiredAt, batch.acquiredAt)
+    end
+  end
+  if not boughtAt then return nil end
+  local tape, lot = position.tape, position.ownedLots[1]
+  if not tape and lot and type(lot.itemLink) == "string" then tape = salesFor(position.itemID, lot.itemLink) end
+  if tapeStale(tape, now) or not tapeTells(tape) or not IM.IsDear(tape.median, true) then return nil end
+  return math.floor(tape.median * IM.ExitShare(tape.median, true, math.floor((now - boughtAt) / 86400)) + 1e-6)
+end
+
 local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAge, chosenUnits, scanProjects, rules,
     defaultPrice, cancelForfeit, oneLevelPerItem, salesFor, relistDeposit, gearFlipFor)
   table.sort(position.ownedLots, stableLotOrder)
@@ -474,11 +508,7 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
     local link = type(stack) == "table" and type(stack.link) == "string" and stack.link or nil
     position.tape = link and salesFor and salesFor(position.itemID, link) or nil
   end
-  local tapeAt = type(position.tape) == "table" and position.tape.at or nil
-  if type(tapeAt) == "number" and type(now) == "number"
-      and now - tapeAt > GC.SellPositions.TAPE_STALE_HOURS * 3600 then
-    position.tape = nil
-  end
+  if tapeStale(position.tape, now) then position.tape = nil end
   -- Followed groups (spec/sell_group_rules_spec.lua): the selling rule of the group the player
   -- follows that holds this item, read at this position's own item level, so a variant under the
   -- group's level gets the rule without its prices (Core/GroupRules.lua). Handed in by the caller
@@ -637,10 +667,7 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
   -- were. The market's own figures, where there are any, come first. Under overcut's own setting.
   local tape = position.tape
   local tapeSold, tapeReach
-  if overcutOn and type(tape) == "table" and type(tape.hours) == "number"
-      and tape.hours >= GC.SellPositions.TAPE_OVERCUT_HOURS and type(tape.sales) == "number"
-      and tape.sales >= GC.SellPositions.TAPE_OVERCUT_SALES and type(tape.median) == "number"
-      and tape.median > 0 then
+  if overcutOn and tapeTells(tape) then
     tapeSold, tapeReach = tape.perDay, tape.median
   end
   -- spikePct travels alongside targetUnit here for the same reason it does in the
@@ -659,10 +686,7 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
   -- (GC.ForeverItemMarket.C.EXIT_SHARE). Above, the tape already caps the climb over lots that are up.
   local fallbackValue = position.marketValue
   local IM = GC.ForeverItemMarket
-  if fallbackValue == nil and position.variantKind and IM and type(tape) == "table"
-      and type(tape.hours) == "number" and tape.hours >= GC.SellPositions.TAPE_OVERCUT_HOURS
-      and type(tape.sales) == "number" and tape.sales >= GC.SellPositions.TAPE_OVERCUT_SALES
-      and positive(tape.median) then
+  if fallbackValue == nil and position.variantKind and IM and tapeTells(tape) then
     fallbackValue = math.floor(tape.median * IM.C.EXIT_SHARE)
   end
   if positive(position.bagQty) then
@@ -705,6 +729,17 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
       stepRec.unit, stepRec.mode, stepRec.ruleRounds = target, "rule", rounds
       stepRec.belowCost = (stepRec.breakeven ~= nil and target < stepRec.breakeven) or false
     end
+  end
+
+  -- A dear version bought on ITEMS (dearUnit): at its price of the day, or the one above when that is
+  -- lower, never under what gives its money back after the cut. Mode "rule": the post plan lists at
+  -- it as it stands. A price the seller typed still wins (below).
+  local dear = dearUnit(position, salesFor, now)
+  local dearRec = position.postRecommendation
+  if dear and type(dearRec) == "table" and positive(dearRec.unit) then
+    local unit = math.max(math.min(dearRec.unit, dear), dearRec.breakeven or 0, position.postFloor or 0)
+    dearRec.unit, dearRec.mode, dearRec.defaultId = GC.Flips.SilverUp(unit, commodity) or unit, "rule", nil
+    dearRec.belowCost = false
   end
 
   -- WoW: Forever's gear flips (`gearFlipFor`, Core/ForeverGearFlips.lua's ForPosition, which only
@@ -846,7 +881,10 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
   -- urgent weighing uses the price the weighing above does, `weighedUnit`; a raise follows the
   -- market alone (`fresh`, on the grid the relist sits at): a typed or default post price is the
   -- player's own ask, no reason to cancel.
-  if type(cancelForfeit) == "function" and fresh and not flip then
+  -- Neither is for a dear version bought on ITEMS: its price falls by the day, so under dearer lots it
+  -- would be pulled and go up at the same price again, a deposit lost every round.
+  if dear then position.facts.underpriced, position.underpricedUnit = false, nil end
+  if type(cancelForfeit) == "function" and fresh and not flip and not dear then
     local top = GC.Flips.SilverDown(weighedUnit, commodity)
     local raiseTop = GC.Flips.SilverDown(fresh, commodity)
     for _, ownedLot in ipairs(position.ownedLots) do

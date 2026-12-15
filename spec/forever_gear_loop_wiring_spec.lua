@@ -95,6 +95,7 @@ describe("Forever gear loop wiring", function()
     -- Every kept price is the client's own this session, but those in `state.unanswered`: kept from
     -- an earlier session, the client not having given its own yet.
     GC.ForeverValue = {
+      CachedQuality = function() return nil end,
       VendorUnit = function(id, ask)
         if ask ~= false then state.asks = (state.asks or 0) + 1 end
         return vendor[id]
@@ -832,6 +833,33 @@ describe("Forever gear loop wiring", function()
         answer({ row(15210, 16, 14299, 2880, 1) }, false, true)
         local r = GC.ForeverDeals.LiveRow(15210)
         assert.equal(shown and 2880 or nil, r and r.unitPrice)
+      end)
+    end
+  end)
+
+  -- A version worth 10g and more, of a green piece alone: what the client does not say the quality of
+  -- is left for a later round.
+  describe("a key far under a dear version's price", function()
+    for name, case in pairs({ ["green"] = { 2, 70000, true }, ["blue"] = { 3, 70000, false },
+        ["of a quality not known yet"] = { nil, 70000, false }, ["green, but over 40%"] = { 2, 80100, false } }) do
+      it(name .. (case[3] and " is a row" or " is none"), function()
+        helper.loadModule("Core/ForeverItemMarket.lua", GC)
+        GC.Buy = { _VersionOfKey = function() return "12761" end }
+        GC.Data = {
+          ForeverVersionsKnown = function() return true end,
+          ForeverVersionTop = function(id) return id == 15210 and 200000 or nil end,
+          ForeverVersionSales = function()
+            return { units = 20, sales = 20, median = 200000, p25 = 180000, perDay = 20 / 7, hours = 168 }
+          end,
+          ForeverSales = function() return nil end,
+        }
+        GC.ForeverValue.CachedQuality = function() return case[1] end
+        vendor[15210] = 8000
+        advance(2.25)
+        answer({ row(15210, 16, 14299, case[2], 1) }, false, true)
+        local r = GC.ForeverDeals.LiveRow(15210)
+        assert.equal(case[3] and case[2] or nil, r and r.unitPrice)
+        if case[3] then assert.same({ 200000, 160000 }, { r.refUnit, r.exitUnit }) end
       end)
     end
   end)

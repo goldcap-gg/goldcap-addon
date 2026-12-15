@@ -524,6 +524,9 @@ describe("lost deposits on WoW: Forever, wired", function()
       -- Not booked until a read the query answers no longer lists the lot.
       assert.same({}, cancelled())
       rig.owned = {}
+      -- The client answers a query twice: an empty list is believed once the second says so too.
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      assert.same({}, cancelled())
       rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
       -- Quoted again at the setting (8 h), and the cancel fee on top.
       assert.same({ { key = "deposit\1" .. 555, kind = "cancelled", source = "auction", itemID = 190316,
@@ -622,6 +625,53 @@ describe("lost deposits on WoW: Forever, wired", function()
       rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
       local rows = cancelled()
       assert.same({ 1, "deposit\1" .. 555 }, { #rows, rows[1] and rows[1].key })
+    end)
+
+    local function soldRow(auctionID, quantity)
+      return { auctionID = auctionID, itemKey = { itemID = 190316 }, status = 1, quantity = quantity,
+        buyoutAmount = 9900, timeLeftSeconds = 3300 }
+    end
+
+    -- WoW: Forever sends AUCTION_CANCELED for a lot somebody bought too (owner's save, 2026-12-15:
+    -- Disciple's Pants 656104071, sold 157 s after it went up, booked as cancelled with its deposit
+    -- lost while the client listed it as Sold).
+    it("books nothing for a cancel event about a lot that sold", function()
+      GC.ForeverDeposits.RecordPost(555, { itemID = 190316, quantity = 1, duration = 3, isCommodity = false },
+        GC.Ledger.Context(), 4000)
+      rig.onEvent(nil, "AUCTION_CANCELED", 555)
+      rig.owned = { soldRow(555, 1), ownedLot(556, 20) }
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      assert.same({}, cancelled())
+      assert.is_nil(_G.GoldCapDB.foreverDeposits.posts[555].cancelledAt)
+    end)
+
+    -- The same save: the auction house opened, the query's first answer held no lot at all, and the
+    -- second, 0.1 s on, all 44. The first one settled the cancel.
+    it("settles no cancel on the empty answer that comes before the list", function()
+      rig.owned = { ownedLot(555, 20), ownedLot(556, 20) }
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      rig.onEvent(nil, "AUCTION_CANCELED", 555)
+      rig.owned = {}
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      assert.same({}, cancelled())
+      rig.owned = { soldRow(555, 20), ownedLot(556, 20) }
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      assert.same({}, cancelled())
+      for _, row in ipairs(_G.GoldCapDB.ownedLots) do assert.is_nil(row.cancelledAt) end
+    end)
+
+    -- A part-sold lot keeps its sold part in the list after Blizzard's own window cancels the rest.
+    it("books the rest of a part-sold lot cancelled from Blizzard's own window", function()
+      GC.ForeverDeposits.RecordPost(555, { itemID = 190316, quantity = 20, duration = 2, isCommodity = true },
+        GC.Ledger.Context(), 4000)
+      rig.owned = { soldRow(555, 15), ownedLot(555, 5), ownedLot(556, 20) }
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      rig.onEvent(nil, "AUCTION_CANCELED", 555)
+      rig.owned = { soldRow(555, 15), ownedLot(556, 20) }
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      local rows = cancelled()
+      assert.same({ 1, 5, 70 }, { #rows, rows[1] and rows[1].qty, rows[1] and rows[1].deposit })
     end)
 
     it("writes nothing for a lot nobody knows", function()
@@ -737,6 +787,7 @@ describe("lost deposits on WoW: Forever, wired", function()
       rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
       rig.onEvent(nil, "AUCTION_CANCELED", 555)
       rig.owned = {}
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED") -- the client answers a query twice, on both games
       rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
       assert.equal(5000, _G.GoldCapDB.ownedLots[1].cancelledAt)
       for _, entry in ipairs(GC.Ledger.GetEntries()) do

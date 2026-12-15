@@ -42,13 +42,57 @@ describe("ForeverItemMarket", function()
       assert.equal(20000, M.Reference(sold(14, 50000), true, "v").ceiling)
       assert.equal(20000, M.Reference(sold(15, 50000), true).ceiling) -- a piece with no version
       assert.equal(25000, M.Reference(sold(35, 50000), false, "v").ceiling) -- not gear: its own rule
-      assert.is_nil(M.Reference(sold(70, 100000), true, "v")) -- 10g and over stays out
+      assert.is_nil(M.Reference(sold(70, 100000), true, "v")) -- 10g and over is the dear rule's, below
+    end)
+
+    it("takes a dearer version of a green piece at 40% however fast it sells", function()
+      local r = M.Reference(sold(7, 100000), true, "12761", true)
+      assert.same({ 100000, 40000, "12761" }, { r.ref, r.ceiling, r.version })
+      assert.equal(80000, M.Reference(sold(70, 200000), true, "12761", true).ceiling)
+      assert.is_not_nil(M.Reference(sold(7, 299999), true, "12761", true))
+      assert.is_nil(M.Reference(sold(70, 300000), true, "12761", true)) -- dearer still: too few to measure
+      assert.is_nil(M.Reference(sold(6, 200000), true, "12761", true))
+    end)
+
+    it("takes no other gear at that price: not green, the plain version, or no version at all", function()
+      assert.is_nil(M.Reference(sold(70, 200000), true, "12761", false))
+      assert.is_nil(M.Reference(sold(70, 200000), true, "12761"))
+      assert.is_nil(M.Reference(sold(70, 200000), true, "0", true))
+      assert.is_nil(M.Reference(sold(70, 200000), true, nil, true))
+      assert.equal(100000, M.Reference(sold(35, 200000), false).ceiling) -- not gear: its own rule
     end)
 
     it("is nothing without a median, a tape, or a sale", function()
       assert.is_nil(M.Reference(nil, false))
       assert.is_nil(M.Reference({ units = 0, sales = 0, perDay = 0, hours = 168 }, false))
       assert.is_nil(M.Reference({ sales = 50, median = 100 }, false))
+    end)
+  end)
+
+  describe("MostUnit", function()
+    it("is the most any version of a piece may cost, with its dearest one's median known", function()
+      assert.equal(3000, M.MostUnit(6000))
+      assert.equal(49999, M.MostUnit(99999))
+      assert.equal(49999, M.MostUnit(100000)) -- a cheaper version of the same piece may still be half of 9g99s99c
+      assert.equal(80000, M.MostUnit(200000))
+      assert.equal(119999, M.MostUnit(900000))
+    end)
+  end)
+
+  describe("ExitShare", function()
+    it("is 90% of the median, whatever the day", function()
+      assert.equal(0.90, M.ExitShare(99999, "12761", 0))
+      assert.equal(0.90, M.ExitShare(99999, "12761", 4))
+      assert.equal(0.90, M.ExitShare(200000, nil, 0)) -- not gear
+      assert.equal(0.90, M.ExitShare(300000, "12761", 0))
+    end)
+
+    it("of a dear version starts lower and falls each day, and stops falling", function()
+      local got = {}
+      for day = 0, 6 do got[#got + 1] = M.ExitShare(200000, "12761", day) end
+      assert.same({ 0.80, 0.70, 0.60, 0.50, 0.40, 0.40, 0.40 }, got)
+      assert.equal(0.80, M.ExitShare(200000, "12761"))
+      assert.equal(0.80, M.ExitShare(200000, "12761", -3)) -- a clock set back
     end)
   end)
 
@@ -60,6 +104,11 @@ describe("ForeverItemMarket", function()
       -- exit 900, cut 45, deposit 20% of the 100c vendor price
       assert.same({ 1, 400, 900, 20, 435, 435 }, { p.take, p.cost, p.exit, p.deposit, p.profit, p.firstProfit })
       assert.equal(0.6, p.discount)
+    end)
+
+    it("resells a dear version at the price it is first posted at", function()
+      local p = M.Plan({ ref = 200000, ceiling = 80000, version = "12761" }, { 70000 }, 1000, 1)
+      assert.same({ 160000, 160000 - 8000 - 1000 - 70000 }, { p.exit, p.firstProfit })
     end)
 
     it("sells one copper under the next lot it leaves on the book", function()

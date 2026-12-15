@@ -18,6 +18,8 @@ local _, GC = ...
 -- before, 03-07.12.2026; the 8 big houses, every such lot bought and posted for 24 h), 84-86% of the
 -- pieces in profit, over zero on every house. At 50-60% it was 6-9% and lost on two of them; a
 -- version sold 3-6 times a week lost at every price.
+-- A green piece's version with a median of 10g and more lost for being posted at 90% of it: posted
+-- lower, and for less each day, it pays too (DEAR_VERSION).
 GC.ForeverItemMarket = {}
 local M = GC.ForeverItemMarket
 
@@ -26,6 +28,9 @@ M.C = {
   GEAR = { share = 0.40, minPerWeek = 7, maxRef = 100000 },
   -- One version of a piece ("of the Bear"), sold this often: up to this share of its median.
   FAST_VERSION = { share = 0.50, minPerWeek = 15 },
+  -- A dearer version of a green piece, from GEAR.maxRef up to this median. `exits`: the share of the
+  -- median it is posted at on the day it is bought and on each day after, the last one standing.
+  DEAR_VERSION = { share = 0.40, maxRef = 300000, exits = { 0.80, 0.70, 0.60, 0.50, 0.40 } },
   -- Where the resale is listed: under the median, so it sells in the 48 h the backtest gave it.
   EXIT_SHARE = 0.90,
   -- One 8-hour post's deposit on Forever, a share of the vendor price (Red Linen Bag: vendor 2s
@@ -43,19 +48,41 @@ local function positive(n)
   return type(n) == "number" and n == n and n > 0
 end
 
+-- Whether a version ("0" is the plain piece) with this median is the dear rule's.
+function M.IsDear(median, version)
+  return positive(median) and version ~= nil and version ~= "0" and median >= C.GEAR.maxRef
+    and median < C.DEAR_VERSION.maxRef
+end
+
+-- The share of its median a piece is posted at `days` whole days after it was bought (nil: that day).
+function M.ExitShare(median, version, days)
+  if not M.IsDear(median, version) then return C.EXIT_SHARE end
+  local exits = C.DEAR_VERSION.exits
+  return exits[math.max(1, math.min(#exits, (days or 0) + 1))]
+end
+
+-- The most a lot of any version of a piece may cost, `top` the median of its dearest one.
+function M.MostUnit(top)
+  local most = math.floor(math.min(top, C.GEAR.maxRef - 1) * C.FAST_VERSION.share)
+  if top < C.GEAR.maxRef then return most end
+  return math.max(most, math.floor(math.min(top, C.DEAR_VERSION.maxRef - 1) * C.DEAR_VERSION.share))
+end
+
 -- `sold`: GC.Data.ForeverSales or ForeverVersionSales. `gear`: a weapon or armor, measured per
--- version. `version`: the figures are one version's own, which a fast one is allowed more for. nil
+-- version. `version`: the figures are one version's own, which a fast one is allowed more for.
+-- `green`: the client says the piece is of that quality, the only one a dear version is taken of. nil
 -- when the item does not sell often enough, or its gear is too dear, to be a deal.
-function M.Reference(sold, gear, version)
+function M.Reference(sold, gear, version, green)
   if type(sold) ~= "table" or not positive(sold.median) or not positive(sold.hours) then return nil end
   local rule = gear and C.GEAR or C.NOT_GEAR
   local perWeek = (sold.sales or 0) * C.WEEK_HOURS / sold.hours
   if perWeek < rule.minPerWeek then return nil end
-  if rule.maxRef and sold.median >= rule.maxRef then return nil end
-  local share = rule.share
-  if gear and version and perWeek >= C.FAST_VERSION.minPerWeek then share = C.FAST_VERSION.share end
+  local dear = gear and green and M.IsDear(sold.median, version)
+  if rule.maxRef and sold.median >= rule.maxRef and not dear then return nil end
+  local share = dear and C.DEAR_VERSION.share or rule.share
+  if gear and version and not dear and perWeek >= C.FAST_VERSION.minPerWeek then share = C.FAST_VERSION.share end
   return { ref = sold.median, ceiling = math.floor(sold.median * share), perWeek = perWeek,
-    perDay = sold.perDay, gear = gear and true or false }
+    perDay = sold.perDay, gear = gear and true or false, version = gear and version or nil }
 end
 
 -- One 8-hour post's deposit for an item a vendor pays `vendor` for; 0 when it pays nothing.
@@ -64,9 +91,10 @@ function M.Deposit(vendor)
 end
 
 -- The buy: of `units` (one version's lot prices, cheapest first, over the ceiling too), the lots
--- at or under the ceiling, as many as there is `room` for. Each resells at 90% of the median, or
--- one copper under the first lot the buy leaves on the book when that is lower: a lot under the
--- median the player had no room for still has to be beaten. `deposit` (M.Deposit) is paid once a
+-- at or under the ceiling, as many as there is `room` for. Each resells at 90% of the median (a dear
+-- version, `ref.version`, at the share it is first posted at), or one copper under the first lot the
+-- buy leaves on the book when that is lower: a lot under the median the player had no room for still
+-- has to be beaten. `deposit` (M.Deposit) is paid once a
 -- lot, as the post that does not sell. `firstProfit` is what one press makes (an item buy is one
 -- lot); `profit` all of them. nil when nothing is to be bought.
 function M.Plan(ref, units, deposit, room)
@@ -78,7 +106,7 @@ function M.Plan(ref, units, deposit, room)
     cost = cost + unit
   end
   if take == 0 then return nil end
-  local exit = math.floor(ref.ref * C.EXIT_SHARE)
+  local exit = math.floor(ref.ref * M.ExitShare(ref.ref, ref.version) + 1e-6)
   local after = units[take + 1]
   if positive(after) and after - 1 < exit then exit = after - 1 end
   deposit = positive(deposit) and deposit or 0

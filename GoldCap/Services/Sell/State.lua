@@ -56,6 +56,8 @@ GC.SellState = {
   -- The sold rows the owned list still holds until their gold is collected (NormalizeOwnedLots'
   -- second list), for MY LOTS' SOLD OUT, its banner and the deck's badge (Core/SoldLots.lua).
   soldLots = {},
+  -- Whether the last answer of the owned list held no lot at all (GC.Sell.OnOwnedAuctions).
+  ownedAnswerEmpty = nil,
   -- When each sold row was first seen, for "51 min ago" (GC.SoldLots.Stamp), and when the last
   -- owned read was. Kept for the session: a sale stays dated across closing the auction house.
   soldSeen = {}, soldReadAt = nil,

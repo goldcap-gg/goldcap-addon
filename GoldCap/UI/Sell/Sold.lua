@@ -282,6 +282,12 @@ local function matches(name)
   return not UI.chips.search or tostring(name or ""):lower():find(UI.chips.search, 1, true) ~= nil
 end
 
+-- A sold item's name: the sold row's own (a suffixed piece's), else the one its position was shown
+-- under this session, else the item's.
+local function soldName(item)
+  return item.itemName or S.knownNames[item.positionKey] or itemName(item.itemID)
+end
+
 --- The MY LOTS entries for the sold side, around `entries` (the live rows, already built):
 -- the banner first, then the SOLD OUT heading and its rows, then the quiet line.
 function Sold.PushEntries(entries)
@@ -291,7 +297,7 @@ function Sold.PushEntries(entries)
   for _, entry in ipairs(entries) do out[#out + 1] = entry end
   local shown = {}
   for _, sold in ipairs(summary.soldOut) do
-    local name = itemName(sold.itemID)
+    local name = soldName(sold)
     if matches(name) then
       shown[#shown + 1] = { kind = "soldOut", sold = sold,
         position = { itemID = sold.itemID, itemName = name, positionKey = sold.positionKey } }
@@ -356,7 +362,7 @@ function Sold.Paint(row, entry)
     for i, chip in ipairs(bits.chips) do
       local item = summary.chips[i]
       bits.chips[i].goldcapShown = item ~= nil
-      if item then setChip(chip, itemName(item.itemID) .. "  " .. money(item.net), green()) end
+      if item then setChip(chip, soldName(item) .. "  " .. money(item.net), green()) end
     end
     bits.more:SetText(summary.more > 0 and (GC.L["+%d more"]):format(summary.more) or "")
     setColor(bits.more, Theme.color.fgDim)
