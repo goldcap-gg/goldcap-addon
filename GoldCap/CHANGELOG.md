@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.61.0 (unreleased)
+## 0.61.0 (2026-12-16)
 
 - WoW: Forever: HERO now adds up your whole set, not only one piece at a time. Under the gain you see
   every stat the set changes in all, the losses too, and with the cursor on that panel the totals of
