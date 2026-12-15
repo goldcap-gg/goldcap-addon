@@ -278,7 +278,8 @@ describe("MY LOTS with a part-sold lot", function()
       local out = rowsOf("soldOut")
       assert.equal(1, #out)
       assert.equal("Wool Cloth", out[1].cells.item.text)
-      assert.equal("all 62 sold · money in your mailbox", out[1].itemStock.text)
+      -- Its countdown is the gold's delivery, 3500 s: an hour from the sale, not at once.
+      assert.equal("all 62 sold · money arrives in 59 min", out[1].itemStock.text)
       assert.equal(net(9500), out[1].soldChip.goldcapText)
       assert.is_false(out[1].action.shown)
       -- Seen first a minute after a read that did not have it: the sale is dated.
@@ -286,6 +287,13 @@ describe("MY LOTS with a part-sold lot", function()
       _G.time = function() return NOW + 60 + 51 * 60 end
       GC.SellUI.List.RenderRows()
       assert.equal("one sale · 51 min ago", rowsOf("soldOut")[1].soldNote.text)
+      assert.equal("all 62 sold · money arrives in 8 min", rowsOf("soldOut")[1].itemStock.text)
+      assert.matches(" on its way to your mailbox", rowsOf("soldBanner")[1].soldBanner.big.text, 1, true)
+      -- Delivered: it waits there now, and the banner says so too.
+      _G.time = function() return NOW + 60 + 3591 end
+      GC.SellUI.List.RenderRows()
+      assert.equal("all 62 sold · money in your mailbox", rowsOf("soldOut")[1].itemStock.text)
+      assert.matches(" waiting in your mailbox", rowsOf("soldBanner")[1].soldBanner.big.text, 1, true)
       -- The SOLD OUT heading stands over it, under the live lot.
       local order = {}
       for _, row in ipairs(GC.SellUI.rows) do if row.shown then order[#order + 1] = row.kind end end
@@ -334,7 +342,7 @@ describe("MY LOTS with a part-sold lot", function()
       readRoster()
       local banner = rowsOf("soldBanner")[1]
       assert.equal("SINCE YOU LAST LOOKED · 3 SALES", banner.soldBanner.title.text)
-      assert.equal(net(1045 + 9500 + 95) .. " waiting in your mailbox", banner.soldBanner.big.text)
+      assert.equal(net(1045 + 9500 + 95) .. " on its way to your mailbox", banner.soldBanner.big.text)
       assert.matches("Wool Cloth  " .. net(9500), banner.soldBanner.chips[1].goldcapText, 1, true)
       assert.matches("Shellfish  " .. net(1045), banner.soldBanner.chips[2].goldcapText, 1, true)
       assert.equal("+1 more", banner.soldBanner.more.text)
@@ -358,7 +366,7 @@ describe("MY LOTS with a part-sold lot", function()
       -- The line of a sold-out row whose cost is known: what it brought, what it cost and the profit
       -- as a percent of that, in the chip's colour.
       local function line(qty, netCopper, cost, pct, color)
-        return ("all %d sold for %s · paid %s (%s) · money in your mailbox"):format(qty,
+        return ("all %d sold for %s · paid %s (%s) · money arrives in 59 min"):format(qty,
           GC.Sell._FormatAmount(netCopper), GC.Sell._FormatAmount(cost), GC.Util.Colored(color, pct))
       end
 
@@ -376,7 +384,7 @@ describe("MY LOTS with a part-sold lot", function()
         -- The banner keeps the money, and adds the profit of all of it: the sold-out lot and the
         -- part sold of the Shellfish still listed (5 at 1s each).
         local bits = banner()
-        assert.equal(net(1045 + 9500) .. " waiting in your mailbox", bits.big.text)
+        assert.equal(net(1045 + 9500) .. " on its way to your mailbox", bits.big.text)
         -- 3845 on what the wool and those 5 cost, 6200 + 500: 57%.
         assert.equal(signed(3300 + 545) .. " profit · +57%", bits.profit.text)
         assert.same({ 0, 1, 0, 1 }, bits.profit.color)
@@ -403,7 +411,7 @@ describe("MY LOTS with a part-sold lot", function()
         readRoster()
         local out = rowsOf("soldOut")[1]
         assert.equal(net(9500), out.soldChip.goldcapText)
-        assert.equal("all 62 sold · money in your mailbox", out.itemStock.text)
+        assert.equal("all 62 sold · money arrives in 59 min", out.itemStock.text)
         local bits = banner()
         assert.is_false(bits.profit.shown)
         assert.equal(84, rowsOf("soldBanner")[1].fitHeight)

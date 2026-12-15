@@ -331,15 +331,19 @@ function Sold.Paint(row, entry)
     -- brought, what the units cost and the profit as a percent of that, in the chip's colour (the
     -- player again: "it would be nice to see the paid 4g 3s on these"); without it the row is as it
     -- always was, the money after the cut on the chip.
-    local profit = sold.profit
+    -- The gold is an hour on its way (a sold row's countdown): until then the line says when it lands.
+    local profit, arrives = sold.profit, GC.SoldLots.Arrives(sold.deliverAt, time())
     if profit then
       local pct, loss = percent(sold.net, sold.cost)
       local paid = formatCell(sold.cost)
         .. (pct and (" (" .. GC.Util.Colored(loss and Theme.color.red or green(), pct) .. ")") or "")
-      row.itemStock:SetText((GC.L["all %d sold for %s · paid %s · money in your mailbox"]):format(sold.soldQty,
-        formatCell(sold.net), paid))
+      row.itemStock:SetText(arrives
+        and (GC.L["all %d sold for %s · paid %s · money arrives in %d min"]):format(sold.soldQty, formatCell(sold.net),
+          paid, arrives)
+        or (GC.L["all %d sold for %s · paid %s · money in your mailbox"]):format(sold.soldQty, formatCell(sold.net), paid))
     else
-      row.itemStock:SetText((GC.L["all %d sold · money in your mailbox"]):format(sold.soldQty))
+      row.itemStock:SetText(arrives and (GC.L["all %d sold · money arrives in %d min"]):format(sold.soldQty, arrives)
+        or (GC.L["all %d sold · money in your mailbox"]):format(sold.soldQty))
     end
     paintRing(row, 1, true)
     row.soldChipShown = profit ~= nil or sold.net ~= nil
@@ -352,8 +356,13 @@ function Sold.Paint(row, entry)
     bits.title:SetText(summary.sales == 1 and GC.L["SINCE YOU LAST LOOKED · 1 SALE"]
       or (GC.L["SINCE YOU LAST LOOKED · %d SALES"]):format(summary.sales))
     setColor(bits.title, Theme.color.fgDim)
-    bits.big:SetText(summary.net and (GC.L["%s waiting in your mailbox"]):format(money(summary.net))
-      or GC.L["Waiting in your mailbox"])
+    if GC.SoldLots.Arrives(summary.deliverAt, time()) then
+      bits.big:SetText(summary.net and (GC.L["%s on its way to your mailbox"]):format(money(summary.net))
+        or GC.L["On its way to your mailbox"])
+    else
+      bits.big:SetText(summary.net and (GC.L["%s waiting in your mailbox"]):format(money(summary.net))
+        or GC.L["Waiting in your mailbox"])
+    end
     setColor(bits.big, green())
     local profit = bannerProfit(summary)
     bits.profitShown = profit ~= nil

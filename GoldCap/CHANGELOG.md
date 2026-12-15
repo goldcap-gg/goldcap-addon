@@ -1,5 +1,10 @@
 # GoldCap
 
+## 0.61.1 (unreleased)
+
+- SELL, SOLD OUT says in how many minutes a sale's gold reaches your mailbox. It used to say the money
+  was there as soon as the piece sold.
+
 ## 0.61.0 (2026-12-16)
 
 - WoW: Forever: HERO now adds up your whole set, not only one piece at a time. Under the gain you see
