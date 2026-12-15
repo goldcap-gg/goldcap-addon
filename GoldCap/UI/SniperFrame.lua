@@ -6817,8 +6817,9 @@ local function recordPurchaseFacts(deal, purchase)
   -- Delivered by mail: BUY and the craft queue count it as held from now on (retail only).
   if GC.MailStock then GC.MailStock.Bought(context and context.char, deal.itemID, purchase.quantity) end
   -- WoW: Forever's gear flips (Core/ForeverGearFlips.lua): held from now on too, and a piece bought
-  -- from a gear flip row is recorded with that day's post and its hold, on this character.
-  if GC.ForeverGearFlips then GC.ForeverGearFlips.Bought(context, deal.boardDeal or deal, purchase.quantity, now) end
+  -- from a gear flip row is recorded with the price its Check named and its hold, on this character.
+  -- `deal` is the bid's own copy of the row (GC.Sniper._LotPurchaseDeal), which carries both.
+  if GC.ForeverGearFlips then GC.ForeverGearFlips.Bought(context, deal, purchase.quantity, now) end
   updateSellTabLabel()
   consumePurchasedDeal(deal, purchase.quantity)
 end
@@ -6964,10 +6965,10 @@ resolvePurchase = function(row, success, note, purchase, purchaseDeal)
         -- trustworthy is left to record it from. What it must still do is stop the board
         -- advertising a listing that is now gone. One lot of the row: a realm lot's own copy.
         -- WoW: Forever's gear flips (Core/ForeverGearFlips.lua): the piece is held from now on all
-        -- the same, and recorded from the row it came from, whose post and hold the copy carries --
+        -- the same, and recorded from the bid's own copy of its row, which carries its price and hold --
         -- the rescan's "sniped (listing changed on rescan)" included, a buy taken as made.
         if GC.ForeverGearFlips then
-          GC.ForeverGearFlips.Bought(GC.Ledger.Context(), deal.boardDeal or deal, deal.qty or 1, time())
+          GC.ForeverGearFlips.Bought(GC.Ledger.Context(), deal, deal.qty or 1, time())
         end
         consumePurchasedDeal(deal, deal.boardDeal and deal.qty or nil)
       end
@@ -11141,6 +11142,9 @@ function GC.Sniper._LotPurchaseDeal(row, deal, candidate)
   purchaseDeal.qty = math.max(1, candidate.quantity or 1) -- never 0: unitPrice divides by it below
   purchaseDeal.unitPrice = math.floor(candidate.buyout / purchaseDeal.qty)
   purchaseDeal.itemKey = GC.Acquisitions.LotItemKey(deal.itemID, candidate)
+  -- A gear flip's: what the Check would post it at, under another copy of the piece when one is up for
+  -- less than the row's own post (SniperDecision._GearFlipLot).
+  if candidate.postUnit then purchaseDeal.postUnit = candidate.postUnit end
   row.purchaseDeal = purchaseDeal
   pendingAuction[purchaseDeal.auctionID] = row
   return purchaseDeal

@@ -614,8 +614,8 @@ GC.Locales.ukUA = {
   ["The cancel did not go through: the lot is still listed"] = "Скасування не пройшло: лот досі виставлений",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "Найдешевший лот уже не настільки нижчий за еталонну ціну.",
-  ["Another lot of this piece is up for less than its sale price."] =
-    "Інший лот цієї речі виставлено дешевше за її ціну продажу.",
+  ["Another copy of this item is already up for less. Posted under it, this buy makes too little for the risk."] =
+    "Такий самий предмет уже виставлено дешевше. Якщо продавати ще дешевше, прибуток замалий для такого ризику.",
   ["Waiting for a fresh look at this piece's market."] =
     "Чекаємо на свіжий погляд на ринок цієї речі.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =

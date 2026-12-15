@@ -51,6 +51,9 @@ M.DEPOSIT_SCALE = 3
 -- A record holds the item against a second buy for its hold and this many days more, for a piece
 -- still on its way back or still up; past that only a piece really there holds it.
 M.KEEP_EXTRA_DAYS = 2
+-- A piece posted under another copy of it (PostUnder) has to make this share of its lot's price, or
+-- the player's minimum when that is more: a thinner one does not cover the copies that go lower still.
+M.UNDER_MARGIN = 0.10
 -- A record is kept this many days after its buy, the life of the mail the piece came in: SELL prices
 -- a piece still unsold by it, at market, until then.
 M.KEEP_DAYS = 30
@@ -117,6 +120,13 @@ end
 --- A post price on an item auction's grid, whole silver, rounded up (GC.Flips.SilverUp).
 function M.PostGrid(post)
   return GC.Flips.SilverUp(post, false)
+end
+
+--- What a piece is posted at with another copy of it up at `other`: `post`, or one step of the grid
+--- under the copy when it asks less. `other` nil: none is up.
+function M.PostUnder(post, other)
+  if not whole(other) or other >= post then return post end
+  return GC.Flips.SilverUp(math.max(0, other - GC.Flips.PriceStep(false)), false)
 end
 
 --- One 24-hour post's deposit for an item a vendor pays `vendor` for: 0 without a vendor price.
@@ -233,7 +243,8 @@ local session = {}
 
 --- A buy went through (UI/SniperFrame.lua's recordPurchaseFacts): `qty` units of `deal.itemID` at
 --- `now`, on the character `context` names. Counted as held this session whatever row it came from;
---- a gear flip row's (`deal.forever` "gearflip") is recorded with its post and its hold.
+--- a gear flip row's (`deal.forever` "gearflip") is recorded with its post, the price its Check named
+--- (UI/SniperFrame.lua's _LotPurchaseDeal), and its hold.
 function M.Bought(context, deal, qty, now)
   if type(deal) ~= "table" or not whole(deal.itemID) or not whole(qty) then return end
   now = finite(now) and now or time()

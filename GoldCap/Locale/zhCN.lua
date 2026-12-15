@@ -585,8 +585,8 @@ GC.Locales.zhCN = {
   ["The cancel did not go through: the lot is still listed"] = "取消未成功：该批仍在上架中",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "最便宜的挂单已不再明显低于参考价格。",
-  ["Another lot of this piece is up for less than its sale price."] =
-    "这件装备有另一个挂单低于它的售价。",
+  ["Another copy of this item is already up for less. Posted under it, this buy makes too little for the risk."] =
+    "已有同一件物品以更低价格上架。再压低价格出售，利润太少，不值得冒险。",
   ["Waiting for a fresh look at this piece's market."] =
     "正在等待重新查看这件装备的行情。",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =

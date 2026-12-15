@@ -1032,11 +1032,23 @@ describe("Forever gear loop wiring", function()
         assert.is_true(turn())
         S._GearOutcome(30001, { reasons = { "cheaper_lots_up" } }, 1)
         S._GearOutcome(30001, { reasons = { "cheaper_lots_up" } }, 1)   -- the player's own Check of it
-        S._GearOutcome(30001, { candidate = { auctionID = 1 } }, 1)
-        S._GearOutcome(30001, { candidate = { auctionID = 1 } }, 1)
+        S._GearOutcome(30001, { candidate = { auctionID = 1 }, exitUnit = GC.ForeverDeals.LiveRow(30001).postUnit }, 1)
+        S._GearOutcome(30001, { candidate = { auctionID = 1 }, exitUnit = GC.ForeverDeals.LiveRow(30001).postUnit }, 1)
         GC.ForeverDeals.Bought(30001, 1)
         assert.same({ since = 50000, rings = 1, found = 1, checked = 1, ["refused:cheaper_lots_up"] = 1, armed = 1,
           bought = 1 }, gear())
+      end)
+
+      -- Its Check priced it under another copy of the piece: a buy the board's own post did not make.
+      it("counts a find armed to be posted under another copy, and not one armed at its post", function()
+        answer({ row(30001, 60, 14299, 1300000, 1) }, true, true)
+        assert.is_true(turn())
+        local post = GC.ForeverDeals.LiveRow(30001).postUnit
+        S._GearOutcome(30001, { candidate = { auctionID = 1 }, exitUnit = post }, 1)
+        assert.is_nil(gear().under)
+        S._GearOutcome(30001, { candidate = { auctionID = 1 }, exitUnit = post - 100 }, 1)
+        S._GearOutcome(30001, { candidate = { auctionID = 1 }, exitUnit = post - 100 }, 1)
+        assert.same({ 1, 1 }, { gear().armed, gear().under })
       end)
 
       it("counts a find whose Check found no lot", function()
@@ -1072,7 +1084,7 @@ describe("Forever gear loop wiring", function()
       it("counts nothing of a gear flip row the loop did not find", function()
         local flip = GC.ForeverGearFlips.Sighting(30001, 1300000, wall)
         assert.equal("new", GC.ForeverDeals.LiveGearFlip(30001, 1300000, 1, flip, wall))
-        S._GearOutcome(30001, { candidate = { auctionID = 1 } }, 1)
+        S._GearOutcome(30001, { candidate = { auctionID = 1 }, exitUnit = GC.ForeverDeals.LiveRow(30001).postUnit }, 1)
         assert.is_nil(gear().armed)
       end)
 

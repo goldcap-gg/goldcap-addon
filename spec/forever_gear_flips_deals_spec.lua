@@ -206,21 +206,17 @@ describe("Forever gear flips", function()
       { name = "a piece held", reason = "demand_limit", lots = { lot(1, 1300000) }, held = true },
       { name = "a post under the minimum profit", reason = "profit_below_minimum", lots = { lot(1, 1300000) },
         minimum = 600000 },
-      -- A piece SELL posts at its post price would not sell with another lot of it cheaper.
-      { name = "a second lot between the buy line and the post", reason = "cheaper_lots_up",
-        lots = { lot(1, 1300000), lot(2, POST - 100) } },
+      -- Posted under another copy of the piece, the buy makes too little.
       { name = "a second lot under the buy line", reason = "cheaper_lots_up",
         lots = { lot(1, 1300000), lot(2, 1350000) } },
-      { name = "a lot of another suffix under the post", reason = "cheaper_lots_up",
-        lots = { lot(1, 1300000), lot(2, 1800000, "12730", 14300) } },
       { name = "a lot under the floor", reason = "cheaper_lots_up", lots = { lot(1, 1300000), lot(2, 100) } },
-      { name = "the player's own lot under the post", reason = "cheaper_lots_up", lots = { lot(1, 1300000) },
+      { name = "the player's own lot under the post", reason = "demand_limit", lots = { lot(1, 1300000) },
         own = { lot(9, 1700000) } },
       { name = "a row of the lot it would buy that stands for two auctions", reason = "cheaper_lots_up",
         lots = { (function() local l = lot(1, 1300000); l.listed = 2; return l end)() } },
       -- WoW: Forever files a random-suffix piece under one key per suffix, and the search reads one.
-      { name = "another key of the item the browse read under the post", reason = "cheaper_lots_up",
-        lots = { lot(1, 1300000) }, otherKey = POST - 1 },
+      { name = "another key of the item the browse read near the lot's own price", reason = "cheaper_lots_up",
+        lots = { lot(1, 1300000) }, otherKey = 1350000 },
       -- The other keys unknown: a refusal that waits for the gear loop's next read of the class.
       { name = "a lone lot while the item's class has not been read whole lately", reason = "market_unread",
         lots = { lot(1, 1300000) }, stale = true, waiting = true },
@@ -237,6 +233,57 @@ describe("Forever gear flips", function()
       end)
     end
 
+    -- Another copy of the piece is up for less than the post, and a silver under it the buy still pays:
+    -- the piece is bought, and that price is the one the window names and SELL posts it at.
+    local under = {
+      { name = "a copy just under the post", lots = { lot(1, 1300000), lot(2, POST - 100) }, post = POST - 200 },
+      { name = "the cheapest of several", lots = { lot(1, 1300000), lot(2, 1800000), lot(3, 1700000) }, post = 1699900 },
+      { name = "a copy of another suffix", lots = { lot(1, 1300000), lot(2, 1800000, "12730", 14300) }, post = 1799900 },
+      { name = "another key of the item", lots = { lot(1, 1300000) }, otherKey = 1700000, post = 1699900 },
+      { name = "another key under the search's own copy", lots = { lot(1, 1300000), lot(2, 1800000) },
+        otherKey = 1700000, post = 1699900 },
+      { name = "a copy with copper in its price, on the silver grid", lots = { lot(1, 1300000), lot(2, 1700055) },
+        post = 1700000 },
+    }
+    for _, case in ipairs(under) do
+      it("posts under " .. case.name, function()
+        local d = decide(case.lots, {}, case.otherKey)
+        assert.same({ "WATCH", 1, {} }, { d.status, d.candidate and d.candidate.auctionID, d.reasons })
+        assert.same({ case.post, case.post, 2000000 }, { d.exitUnit, d.candidate.postUnit, d.refUnit })
+        assert.equal(F.Profit(case.post, 1300000, DEPOSIT), d.stressProfit)
+        assert.equal(d.stressProfit, d.estProfit)
+      end)
+    end
+
+    it("names the strategy's own post with no cheaper copy up", function()
+      local d = decide({ lot(1, 1300000), lot(2, POST) })
+      assert.same({ POST, POST }, { d.exitUnit, d.candidate.postUnit })
+    end)
+
+    it("asks a tenth of the lot, or the player's minimum when that is more, of a piece posted under a copy", function()
+      -- 1,475,000c after the cut, the lot and the deposit: 100,053c, under a tenth of 1,300,000c.
+      local d = decide({ lot(1, 1300000), lot(2, 1475100) })
+      assert.same({ "AVOID", { "cheaper_lots_up" }, 100053, 130000 }, { d.status, d.reasons, d.stressProfit, d.requiredProfit })
+      GC.db.settings.sniper.foreverMinimumProfitCopper = 400000
+      d = decide({ lot(1, 1300000), lot(2, 1700000) })
+      assert.same({ "AVOID", { "cheaper_lots_up" }, 313708, 400000 }, { d.status, d.reasons, d.stressProfit, d.requiredProfit })
+    end)
+
+    -- The row and the window say what the refused buy would really make, not the figure the board
+    -- worked out before it knew of the other copy ("AVOID" beside "+12g").
+    it("carries what the refused buy would make, and names no lot to buy", function()
+      local d = decide({ lot(1, 1300000), lot(2, 1350000) })
+      assert.same({ 1, 1300000, 1349900, F.Profit(1349900, 1300000, DEPOSIT) },
+        { d.quantity, d.entryTotal, d.exitUnit, d.stressProfit })
+      assert.is_true(d.stressProfit < 0)
+      assert.is_nil(d.candidate)
+    end)
+
+    it("waits for the other keys when the search's own copies still leave a buy", function()
+      local d = decide({ lot(1, 1300000), lot(2, 1700000) }, {}, nil, true)
+      assert.same({ { "market_unread" }, true }, { d.reasons, d.waiting })
+    end)
+
     it("passes a lone lot under the buy line with everything else at or over the post, the player's own too", function()
       local alone = lot(1, 1300000)
       alone.listed = 1
@@ -248,7 +295,7 @@ describe("Forever gear flips", function()
     it("passes a piece whose search read its whole market without a fresh read of its class", function()
       local d = decide({ lot(1, 1300000, nil, 0) }, {}, nil, true, true)
       assert.same({ "WATCH", 1, {} }, { d.status, d.candidate.auctionID, d.reasons })
-      d = decide({ lot(1, 1300000, nil, 0), lot(2, POST - 1, nil, 0) }, {}, nil, true, true)
+      d = decide({ lot(1, 1300000, nil, 0), lot(2, 1350000, nil, 0) }, {}, nil, true, true)
       assert.same({ "cheaper_lots_up" }, d.reasons)
     end)
 
@@ -260,7 +307,7 @@ describe("Forever gear flips", function()
     end)
 
     it("names the reason in words", function()
-      assert.equal("Another lot of this piece is up for less than its sale price.",
+      assert.equal("Another copy of this item is already up for less. Posted under it, this buy makes too little for the risk.",
         GC.SniperDecision.ReasonText("cheaper_lots_up"))
       assert.equal("Waiting for a fresh look at this piece's market.", GC.SniperDecision.ReasonText("market_unread"))
     end)

@@ -720,8 +720,8 @@ GC.Locales.enUS = {
     "The button waits a moment before it can be pressed, so this is never an accidental double-click.",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "The cheapest listing is no longer far enough under the reference price.",
-  ["Another lot of this piece is up for less than its sale price."] =
-    "Another lot of this piece is up for less than its sale price.",
+  ["Another copy of this item is already up for less. Posted under it, this buy makes too little for the risk."] =
+    "Another copy of this item is already up for less. Posted under it, this buy makes too little for the risk.",
   ["Waiting for a fresh look at this piece's market."] =
     "Waiting for a fresh look at this piece's market.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =

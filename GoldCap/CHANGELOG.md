@@ -1,5 +1,12 @@
 # GoldCap
 
+## 0.60.0 (unreleased)
+
+- WoW: Forever: DEALS, ITEMS offers more blue and purple gear: pieces GoldCap used to turn down though
+  they still paid. The buy window names the price SELL will post the piece at, and SELL keeps it.
+- WoW: Forever: a blue or purple piece the check turns down shows what the buy would really make, not
+  the estimate from before the check, and the reason is in plainer words.
+
 ## 0.59.2 (2026-12-13)
 
 - WoW: Forever: at the Blackwater auctioneers outside the goblin towns, like Quickcoin at the

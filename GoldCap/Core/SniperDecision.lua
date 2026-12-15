@@ -303,7 +303,7 @@ local REASON_TEXT = {
   book_missing = "No live listings came back for this item.",
   no_comparable_lot = "Nothing listed matches the item level the reference price was measured on.",
   price_rose = "The cheapest listing is no longer far enough under the reference price.",
-  cheaper_lots_up = "Another lot of this piece is up for less than its sale price.",
+  cheaper_lots_up = "Another copy of this item is already up for less. Posted under it, this buy makes too little for the risk.",
   market_unread = "Waiting for a fresh look at this piece's market.",
   book_exhausted = "Not enough units on the Auction House to fill that quantity.",
   competing_ask_missing = "Nothing left to sell against after this buy, so there is no exit price.",
@@ -1381,14 +1381,20 @@ end
 -- Kind "gearflip" of EvaluateCeilingLot (Core/ForeverGearFlips.lua, GCF1's G): one piece, the
 -- cheapest lot of any version at or under the buy line (`ceilingUnit`) and at or over the floor, 5%
 -- of the usual price. `flip`, from GC.ForeverDeals.CeilingFor: { floorUnit, postUnit, refUnit (the
--- usual price), depositUnit (one 24-hour post's), held }. No lot in the window is price_rose, a
--- piece the character holds already is demand_limit, any other lot of the search under `postUnit`
--- is cheaper_lots_up, and a post at `postUnit` that makes less than the minimum after the 5% cut,
--- the lot and the deposit is profit_below_minimum. `input.ownLots`: the player's own lots the same
--- search answered, which are never bought and count as other lots. `input.otherKeyUnit`: the
--- cheapest lot of the item's other keys the gear loop's browse read lately
+-- usual price), depositUnit (one 24-hour post's), held }. No lot in the window is price_rose and a
+-- piece the character holds already is demand_limit.
+-- What it is sold at: the day's `postUnit`, or a step under the cheapest other copy of the piece when
+-- one is up for less (ForeverGearFlips.PostUnder), since buyers take that one first. That price is the
+-- answer's `exitUnit` and the candidate's `postUnit`, which the buy is recorded with and SELL keeps.
+-- Posted at `postUnit` the buy has to make the player's minimum after the 5% cut, the lot and the
+-- deposit (profit_below_minimum); under another copy it has to make UNDER_MARGIN of the lot too
+-- (cheaper_lots_up). Both refusals carry what the buy would make, so the row and the window show that
+-- and not the board's figure from before the Check.
+-- `input.ownLots`: the player's own lots the same search answered, which are never bought; one under
+-- `postUnit` is a piece held (demand_limit), as the player does not sell against their own. `input.otherKeyUnit`:
+-- the cheapest lot of the item's other keys the gear loop's browse read lately
 -- (GC.Sniper._GearOtherKeyFloor), nil when it read none: the search reads one key, and WoW: Forever
--- files a random-suffix piece under one key per suffix. Under `postUnit` it is cheaper_lots_up too.
+-- files a random-suffix piece under one key per suffix. It is another copy as well.
 -- `input.marketFresh`: whether the gear loop read the item's class whole lately
 -- (GC.Sniper._GearMarketFresh). Without it the other keys are unknown: market_unread, a refusal
 -- that waits (`waiting`), and the row stays on the board for the Check after the next read.
@@ -1415,26 +1421,47 @@ function GC.SniperDecision._GearFlipLot(input)
   local picked = GC.Caps.DecideRealm({ c = input.ceilingUnit, l = 0 }, window)
   if not picked then return refusal("price_rose") end
   if flip.held then return refusal("demand_limit") end
-  -- A piece SELL posts at `postUnit` does not sell while another lot of it is up for less: any lot
-  -- but the one bought, of any version, under the floor or the buy line too, and the player's own.
-  -- The bought one's row may stand for several identical auctions (`listed`): the others count.
-  for _, list in ipairs({ input.lots, type(input.ownLots) == "table" and input.ownLots or {} }) do
-    for _, lot in ipairs(list) do
-      if positiveEntry(lot, "auctionID", "buyout") and math.floor(lot.buyout / (lot.quantity or 1)) < flip.postUnit
-          and (lot.auctionID ~= picked.candidate.auctionID or (isInteger(lot.listed) and lot.listed > 1)) then
-        return refusal("cheaper_lots_up")
-      end
+  for _, lot in ipairs(type(input.ownLots) == "table" and input.ownLots or {}) do
+    if positiveEntry(lot, "auctionID", "buyout") and math.floor(lot.buyout / (lot.quantity or 1)) < flip.postUnit then
+      return refusal("demand_limit")
     end
   end
+  -- The cheapest other copy: any lot but the one bought, of any version, under the floor or the buy
+  -- line too. The bought one's row may stand for several identical auctions (`listed`): the others count.
+  local other
+  for _, lot in ipairs(input.lots) do
+    if positiveEntry(lot, "auctionID", "buyout")
+        and (lot.auctionID ~= picked.candidate.auctionID or (isInteger(lot.listed) and lot.listed > 1)) then
+      local unit = math.floor(lot.buyout / (lot.quantity or 1))
+      if not other or unit < other then other = unit end
+    end
+  end
+  -- The post with `copy` the cheapest other one, what the buy makes at it, and the refusal when that
+  -- is too little for a piece posted under a copy.
+  local function priced(copy)
+    local post = F.PostUnder(flip.postUnit, copy)
+    local profit = F.Profit(post, picked.unit, flip.depositUnit)
+    local required = input.minimumProfit
+    if post < flip.postUnit then required = math.max(required, math.ceil(picked.unit * F.UNDER_MARGIN)) end
+    local short = profit < required and {
+      quantity = picked.quantity, entryTotal = picked.entryTotal, entryUnitDisplay = picked.entryUnitDisplay,
+      unit = picked.unit, exitUnit = post, refUnit = flip.refUnit, stressProfit = profit, requiredProfit = required,
+    } or nil
+    return post, profit, short
+  end
+  local post, profit, short = priced(other)
+  if short and post < flip.postUnit then return refusal("cheaper_lots_up", short) end
   if input.marketFresh ~= true and input.oneKey ~= true then return refusal("market_unread", { waiting = true }) end
-  if isInteger(input.otherKeyUnit) and input.otherKeyUnit < flip.postUnit then return refusal("cheaper_lots_up") end
-  local profit = F.Profit(flip.postUnit, picked.unit, flip.depositUnit)
-  if profit < input.minimumProfit then return refusal("profit_below_minimum") end
+  if isInteger(input.otherKeyUnit) and (not other or input.otherKeyUnit < other) then
+    post, profit, short = priced(input.otherKeyUnit)
+  end
+  if short then return refusal(post < flip.postUnit and "cheaper_lots_up" or "profit_below_minimum", short) end
+  picked.candidate.postUnit = post
   return {
     version = GC.SniperDecision.VERSION, status = "WATCH", buyable = false, reasons = {},
     candidate = picked.candidate, quantity = picked.quantity, entryTotal = picked.entryTotal,
     entryUnitDisplay = picked.entryUnitDisplay, unit = picked.unit, ceiling = input.ceilingUnit,
-    forever = "gearflip", exitUnit = flip.postUnit, refUnit = flip.refUnit, stressProfit = profit,
+    forever = "gearflip", exitUnit = post, refUnit = flip.refUnit, stressProfit = profit,
     estProfit = profit, reference = flip.refUnit,
   }
 end

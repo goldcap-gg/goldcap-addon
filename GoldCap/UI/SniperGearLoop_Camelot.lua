@@ -941,7 +941,13 @@ function S._GearOutcome(itemID, decision, lotCount)
   end
   if decision.waiting then waiting[itemID] = true else waiting[itemID] = nil end
   Loop.NoteOutcome(GC.db, itemID, outcome)
-  if row.forever == "gearflip" then gearStep(itemID, row.unitPrice, outcome) end
+  if row.forever == "gearflip" then
+    gearStep(itemID, row.unitPrice, outcome)
+    -- Armed to be posted under another copy of the piece, not at the row's own post.
+    if decision.candidate and (decision.exitUnit or 0) < (row.postUnit or 0) then
+      gearStep(itemID, row.unitPrice, "under")
+    end
+  end
 end
 
 local bought = GC.ForeverDeals.Bought

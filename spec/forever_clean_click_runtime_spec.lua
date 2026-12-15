@@ -1131,6 +1131,74 @@ describe("Clean click ordering, driven end to end", function()
       assert.is_true(GC.ForeverGearFlips.Held("Aya-Firemaw", 42, 100000))
     end)
 
+    -- Another copy of the piece is up for less than the day's post: the Check prices the buy a silver
+    -- under it, and that is the price the window says and SELL keeps, not the board row's post.
+    for _, way in ipairs({ "completed", "rescan" }) do
+      it("records a gear flip bought under another copy with the price its Check named (" .. way .. ")", function()
+        local GC = loadSniper()
+        helper.loadModule("Core/Flips.lua", GC)
+        helper.loadModule("Core/ForeverItemMarket.lua", GC)
+        foreverCeiling(GC, 42, 1400000, 2000000, "gearflip")
+        GC.ForeverScan = { Root = function() return saved end }
+        helper.loadModule("Core/ForeverGearFlips.lua", GC)
+        _G.UnitName = function() return "Aya" end
+        GC.Game = { RealmName = function() return "Firemaw" end, CharacterKey = function() return "Aya-Firemaw" end }
+        finally(function() _G.UnitName = nil end)
+        local decision = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 1400000, kind = "gearflip",
+          lots = { { auctionID = 9, buyout = 1300000, quantity = 1, itemLevel = 60 },
+            { auctionID = 10, buyout = 1700000, quantity = 1, itemLevel = 60 } }, minimumProfit = 20, marketFresh = true,
+          flip = { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false } })
+        local deal = foreverDeal(42, false)
+        deal.forever, deal.ceiling, deal.refUnit, deal.postUnit, deal.holdDays = "gearflip", 1400000, 2000000, 1900000, 5
+        local row = { deal = deal, purchaseStage = "requerying" }
+        local d = panelDialog(row, deal)
+        setUpvalue(GC.Sniper.OnCommodityPriceUpdated, "dialog", d)
+        local finishRequery = getUpvalue(GC.Sniper.OnCommoditySearchResults, "finishRequery")
+        getUpvalue(finishRequery, "applyRequeryResult")(row, 42, { isCommodity = false, decision = decision })
+        assert.equal(("posted at %s on SELL for 24 hours, after the 5%% cut and the deposit")
+          :format(GC.Util.FormatMoney(1699900)), d.verdictAmountNote.text)
+        clickHandler(GC)() -- PlaceBid
+        if way == "completed" then
+          GC.Sniper.OnPurchaseCompleted(9)
+        else
+          getUpvalue(GC.Sniper.OnPurchaseCompleted, "resolvePurchase")(row, true, "sniped (listing changed on rescan)")
+        end
+        assert.same({ at = 100000, post = 1699900, holdDays = 5 }, GC.ForeverGearFlips.Live("Aya-Firemaw", 42, 100000))
+        assert.equal(1900000, deal.postUnit) -- the board's own row is left as it was
+      end)
+    end
+
+    -- Refused under another copy with a profit over the player's own minimum: the window shows that
+    -- profit, not the board's, and its sentence holds beside it.
+    it("shows what a gear flip refused under another copy would make, and why it is too little", function()
+      local GC = loadSniper()
+      helper.loadModule("Core/Flips.lua", GC)
+      helper.loadModule("Core/ForeverItemMarket.lua", GC)
+      foreverCeiling(GC, 42, 1400000, 2000000, "gearflip")
+      helper.loadModule("Core/ForeverGearFlips.lua", GC)
+      local decision = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 1400000, kind = "gearflip",
+        lots = { { auctionID = 9, buyout = 1300000, quantity = 1, itemLevel = 60 },
+          { auctionID = 10, buyout = 1475100, quantity = 1, itemLevel = 60 } }, minimumProfit = 20, marketFresh = true,
+        flip = { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false } })
+      local deal = foreverDeal(42, false)
+      deal.forever, deal.ceiling, deal.refUnit, deal.postUnit, deal.holdDays = "gearflip", 1400000, 2000000, 1900000, 5
+      deal.estProfit = 503803
+      local row = { deal = deal, purchaseStage = "requerying" }
+      local d = panelDialog(row, deal)
+      setUpvalue(GC.Sniper.OnCommodityPriceUpdated, "dialog", d)
+      local finishRequery = getUpvalue(GC.Sniper.OnCommoditySearchResults, "finishRequery")
+      getUpvalue(finishRequery, "applyRequeryResult")(row, 42, { isCommodity = false, decision = decision })
+      assert.equal("+" .. GC.Util.FormatMoney(100053), d.verdictAmount.text)
+      assert.equal(GC.SniperDecision.ReasonText("cheaper_lots_up"), d.verdictHead.text)
+      local bids = 0
+      _G.C_AuctionHouse.PlaceBid = function() bids = bids + 1 end
+      clickHandler(GC)() -- the button is CHECK on a refusal
+      assert.equal(0, bids)
+      local _, _, profit, measured = GC.BoardRows.Figures(deal, { quantity = decision.quantity,
+        entryTotal = decision.entryTotal, stressProfit = decision.stressProfit })
+      assert.same({ 100053, true }, { profit, measured })
+    end)
+
     -- The Sniper's fallback for an item buy whose completion never came: the rescan no longer shows
     -- the lot it bid on ("sniped (listing changed on rescan)"), and the buy is taken as made, with no
     -- purchase facts. A gear flip bought that way is held, and recorded from the row it came from.
@@ -1209,7 +1277,9 @@ describe("Clean click ordering, driven end to end", function()
     -- row it would buy from stands for.
     it("a gear flip's Check refuses on the player's own lot under its post, and on a row of two", function()
       local GC = loadSniper()
-      GC.ForeverGearFlips = { Profit = function(post, unit, deposit) return math.floor(post * 95 / 100) - unit - deposit end }
+      helper.loadModule("Core/Flips.lua", GC)
+      helper.loadModule("Core/ForeverItemMarket.lua", GC)
+      helper.loadModule("Core/ForeverGearFlips.lua", GC)
       foreverCeiling(GC, 42, 1400000, 1900000, "gearflip",
         { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false })
       local live = checkRows(GC, { { auctionID = 5, buyoutAmount = 1300000, quantity = 1 },
@@ -1217,7 +1287,7 @@ describe("Clean click ordering, driven end to end", function()
       assert.same({ 5, {} }, { live.decision.candidate and live.decision.candidate.auctionID, live.decision.reasons })
       live = checkRows(GC, { { auctionID = 5, buyoutAmount = 1300000, quantity = 1 },
         { auctionID = 6, buyoutAmount = 1700000, quantity = 1, containsOwnerItem = true } })
-      assert.same({ "cheaper_lots_up" }, live.decision.reasons)
+      assert.same({ "demand_limit" }, live.decision.reasons)
       live = checkRows(GC, { { auctionID = 5, buyoutAmount = 1300000, quantity = 2 } })
       assert.same({ "cheaper_lots_up" }, live.decision.reasons)
     end)
@@ -1227,7 +1297,9 @@ describe("Clean click ordering, driven end to end", function()
     -- answer stands for the click only while what it weighed of them holds (GC.Sniper._PrewarmStands).
     it("a gear flip's Check weighs the item's other keys the gear loop read, and its answer stands while they hold", function()
       local GC = loadSniper()
-      GC.ForeverGearFlips = { Profit = function(post, unit, deposit) return math.floor(post * 95 / 100) - unit - deposit end }
+      helper.loadModule("Core/Flips.lua", GC)
+      helper.loadModule("Core/ForeverItemMarket.lua", GC)
+      helper.loadModule("Core/ForeverGearFlips.lua", GC)
       foreverCeiling(GC, 42, 1400000, 1900000, "gearflip",
         { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false })
       local other
@@ -1236,7 +1308,7 @@ describe("Clean click ordering, driven end to end", function()
       local live = checkRows(GC, rows)
       assert.same({ 5, {} }, { live.decision.candidate and live.decision.candidate.auctionID, live.decision.reasons })
       assert.is_true(GC.Sniper._PrewarmStands(42, live))
-      other = 1700000                       -- read since: the click Checks again, and that Check refuses
+      other = 1350000                       -- read since: the click Checks again, and that Check refuses
       assert.is_false(GC.Sniper._PrewarmStands(42, live))
       live = checkRows(GC, rows)
       assert.same({ "cheaper_lots_up" }, live.decision.reasons)
@@ -1253,7 +1325,9 @@ describe("Clean click ordering, driven end to end", function()
     -- unknown: the Check waits, and the row stays on the board for the Check after that read.
     it("a gear flip's Check waits for a fresh read of its class, and its row stays on the board", function()
       local GC = loadSniper()
-      GC.ForeverGearFlips = { Profit = function(post, unit, deposit) return math.floor(post * 95 / 100) - unit - deposit end }
+      helper.loadModule("Core/Flips.lua", GC)
+      helper.loadModule("Core/ForeverItemMarket.lua", GC)
+      helper.loadModule("Core/ForeverGearFlips.lua", GC)
       foreverCeiling(GC, 42, 1400000, 1900000, "gearflip",
         { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false })
       local fresh, other = false, nil
@@ -1275,7 +1349,7 @@ describe("Clean click ordering, driven end to end", function()
       assert.is_false(GC.Sniper._PrewarmStands(42, live))
       live = checkRows(GC, rows)
       assert.same({ 5, {} }, { live.decision.candidate and live.decision.candidate.auctionID, live.decision.reasons })
-      other = 1700000                       -- and a cheaper other key refuses as before, for good
+      other = 1350000                       -- and a cheaper other key refuses as before, for good
       live = checkRows(GC, rows)
       assert.same({ { "cheaper_lots_up" }, nil }, { live.decision.reasons, live.decision.waiting })
       stamp(deal, live)
@@ -1288,7 +1362,9 @@ describe("Clean click ordering, driven end to end", function()
     -- waited for the read while its own buy window held the loop.
     it("a gear flip of a piece with no suffix passes without a fresh read of its class", function()
       local GC = loadSniper()
-      GC.ForeverGearFlips = { Profit = function(post, unit, deposit) return math.floor(post * 95 / 100) - unit - deposit end }
+      helper.loadModule("Core/Flips.lua", GC)
+      helper.loadModule("Core/ForeverItemMarket.lua", GC)
+      helper.loadModule("Core/ForeverGearFlips.lua", GC)
       foreverCeiling(GC, 42, 1400000, 1900000, "gearflip",
         { floorUnit = 100000, postUnit = 1900000, refUnit = 2000000, depositUnit = 1197, held = false })
       local fresh, other = false, nil

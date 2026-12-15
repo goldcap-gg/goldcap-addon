@@ -593,8 +593,8 @@ GC.Locales.koKR = {
   ["The cancel did not go through: the lot is still listed"] = "취소가 처리되지 않았습니다. 물량이 아직 등록되어 있습니다",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "가장 싼 매물이 더 이상 기준 가격보다 충분히 낮지 않습니다.",
-  ["Another lot of this piece is up for less than its sale price."] =
-    "이 아이템의 다른 매물이 판매 가격보다 싸게 올라와 있습니다.",
+  ["Another copy of this item is already up for less. Posted under it, this buy makes too little for the risk."] =
+    "같은 아이템이 이미 더 싸게 올라와 있습니다. 그보다 싸게 올리면 위험에 비해 이익이 너무 적습니다.",
   ["Waiting for a fresh look at this piece's market."] =
     "이 아이템의 시세를 새로 확인하는 중입니다.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =

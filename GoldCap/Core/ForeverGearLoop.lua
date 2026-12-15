@@ -351,10 +351,11 @@ end
 --- moved (bought by somebody else, or another lot settled the row); `late` it waited
 --- HIT_WAIT_SECONDS for one; and what the Check and the player made of it (NoteOutcome's outcomes):
 --- `goneAtBuy` the player's buy got "The item was not found." (UI/SniperFrame_Camelot.lua).
+--- `under` counts beside `armed`: the Check priced the piece under another copy of it.
 --- A lot can count under more than one: refused while its keys were unread, then armed.
 --- `gearLots` keeps the lots found, by "item:unit", for GEAR_LOT_SECONDS: { at, <step> = true }.
 local GEAR_COUNTS = { open = true, rings = true, found = true, again = true, checked = true, left = true,
-  late = true, gone = true, armed = true, bought = true, goneAtBuy = true }
+  late = true, gone = true, armed = true, under = true, bought = true, goneAtBuy = true }
 local function gearCount(what)
   return type(what) == "string" and (GEAR_COUNTS[what] or what:find("^refused:") ~= nil)
 end
