@@ -5,7 +5,8 @@
 - WoW: Forever: DEALS, ITEMS offers more blue and purple gear: pieces GoldCap used to turn down though
   they still paid. The buy window names the price SELL will first post the piece at.
 - WoW: Forever: a blue or purple piece bought on ITEMS that comes back unsold no longer goes up at the
-  same price again: SELL prices it by what is up that day.
+  same price again: SELL prices it by what is up that day, also on a day your market has no list of
+  blue and purple gear.
 - WoW: Forever: a blue or purple piece the check turns down shows what the buy would really make, not
   the estimate from before the check, and the reason is in plainer words.
 - WoW: Forever: the tooltip of a piece of gear no longer jumps while a scan runs: its Disenchant lines

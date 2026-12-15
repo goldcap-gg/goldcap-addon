@@ -207,12 +207,17 @@ describe("ForeverGearFlips", function()
   end)
 
   describe("without G", function()
-    it("is silent: no sighting, no flip for SELL, and the record is kept", function()
+    it("offers nothing to buy, and SELL still prices the piece it bought by its record", function()
       assert.is_true(F.Record(CHAR, 30001, 1900000, 5, NOW - DAY))
+      local position = { itemID = 30001, positionKey = "item:30001:60:0:0" }
+      local listed = F.ForPosition(position, NOW)
+      assert.equal(1900000, listed.post)
       rule, gear = nil, {}
       assert.is_nil(F.Rule(30001))
       assert.is_nil(F.Sighting(30001, 1300000, NOW))
-      assert.is_nil(F.ForPosition({ itemID = 30001, positionKey = "item:30001:60:0:0" }, NOW))
+      assert.same(listed, F.ForPosition(position, NOW))
+      -- A piece no gear flip row bought stays SELL's as any other.
+      assert.is_nil(F.ForPosition({ itemID = 30002, positionKey = "item:30002:60:0:0" }, NOW))
       assert.same({ at = NOW - DAY, post = 1900000, holdDays = 5 }, F.Live(CHAR, 30001, NOW))
       assert.same({ at = NOW - DAY, post = 1900000, holdDays = 5 }, root.foreverGearFlips.chars[CHAR][30001])
     end)

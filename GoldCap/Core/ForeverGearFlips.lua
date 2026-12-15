@@ -350,8 +350,8 @@ function M.Sighting(itemID, unit, now)
 end
 
 --- SELL's gear flip for a position (Core/SellPositions.lua's decoratePosition, handed it by
---- Services/Sell/Compose.lua): nil without G, and unless this character has a kept record of the
---- item, bought from a gear flip row. { post, named, holdDays, at, days, pastHold, bound, durationIndex },
+--- Services/Sell/Compose.lua): nil unless this character has a kept record of the item, bought from a
+--- gear flip row, whatever G says now. { post, named, holdDays, at, days, pastHold, bound, durationIndex },
 --- all the record's: `post`, the most it is posted at, on the silver grid; its hold, its buy and the
 --- whole days since; `bound`, the least SELL asks under a cheaper lot: past the hold SellBound, on the
 --- vendor price known now, within it what gives the money back (Even), or nil for a record that keeps
@@ -361,10 +361,8 @@ end
 function M.ForPosition(position, now, empty)
   if type(position) ~= "table" or not whole(position.itemID) or not finite(now) then return nil end
   if type(position.positionKey) == "string" and position.positionKey:find("^commodity:") then return nil end
-  -- Without G the feature is silent, here as on the board: the piece is SELL's as any other's, and
-  -- its record stays for a payload that carries G again. A G with no item today still prices it.
-  local D = GC.Data
-  if not (D and D.ForeverGearRule and D.ForeverGearRule()) then return nil end
+  -- The record alone: a market can lose its G between the buy and the sale, and the piece is still the
+  -- one bought at that price and for that hold. Without G only the board is silent (Sighting).
   local rec = M.Live(M.Char(), position.itemID, now)
   if not rec then return nil end
   local held = math.max(0, now - rec.at)

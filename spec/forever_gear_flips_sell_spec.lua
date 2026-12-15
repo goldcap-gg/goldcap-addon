@@ -415,38 +415,36 @@ describe("SELL's gear flips (WoW: Forever)", function()
     end)
   end)
 
-  -- G reaches the addon only in the Companion's payload. A payload without it leaves the feature
-  -- silent: a recorded piece is SELL's as any other's, and its record stays for one that has G.
+  -- G reaches the addon only in the Companion's payload, and a market can lose it overnight. The board
+  -- is silent then; a piece already bought is still sold by its record.
   describe("without G", function()
-    before_each(function()
+    local function unlisted()
       gear = {}
       GC.Data.ForeverGearRule = function() return nil end
-      record(1)
+    end
+    before_each(function() record(1) end)
+
+    it("prices a recorded piece as it did with G: its post, 24 hours, its days held", function()
+      local listed = one({ bought = 1 })
+      unlisted()
+      local p = one({ bought = 1 })
+      assert.same({ POST, "gearflip", 3 }, { p.postRecommendation.unit, p.postRecommendation.mode, p.flipDurationIndex })
+      assert.same(listed.gearFlip, p.gearFlip)
     end)
 
-    it("prices a recorded piece as SELL would, with no days held", function()
-      local with, without = both({ bought = 1 })
-      local p, q = with[1], without[1]
-      assert.is_nil(p.gearFlip)
-      assert.is_nil(p.flipDurationIndex)
-      assert.same({ q.postRecommendation.unit, q.postRecommendation.mode },
-        { p.postRecommendation.unit, p.postRecommendation.mode })
-      assert.not_equal("gearflip", p.postRecommendation.mode)
+    it("gives its lots the same advice, and no cancel inside the hold", function()
+      local opts = { listed = POST, levels = withOurs(POST, { { unitPrice = 1500000, quantity = 1 } }) }
+      local listed = build(opts)
+      unlisted()
+      local now = build(opts)
+      assert.equal(listed[1].recommendation.action, now[1].recommendation.action)
+      assert.equal(0, #GC.CancelQueue.Build(now))
     end)
 
-    it("leaves its lots to MY LOTS and the CANCEL queue as before", function()
-      local with, without = both({ listed = POST, levels = withOurs(POST, { { unitPrice = 1500000, quantity = 1 } }) })
-      assert.is_nil(with[1].gearFlip)
-      assert.equal(without[1].recommendation.action, with[1].recommendation.action)
-      assert.equal(#GC.CancelQueue.Build(without), #GC.CancelQueue.Build(with))
-    end)
-
-    it("keeps the record, and prices the piece by it again once G is back", function()
-      one()
-      assert.same({ at = NOW - DAY, post = POST, holdDays = 5 }, GC.ForeverGearFlips.Live(CHAR, 30001, NOW))
-      GC.Data.ForeverGearRule = function() return { buyPct = 70, postPct = 95, holdDays = 5 } end
-      local p = one()
-      assert.same({ 1, false, POST }, { p.gearFlip.days, p.gearFlip.pastHold, p.postRecommendation.unit })
+    it("leaves a piece no gear flip row bought to SELL", function()
+      unlisted()
+      GC.ForeverGearFlips.Sold(30001, NOW, CONTEXT)
+      assert.is_nil(one({ bought = 1 }).gearFlip)
     end)
 
     it("still prices it by its record under a G that lists no item today", function()
