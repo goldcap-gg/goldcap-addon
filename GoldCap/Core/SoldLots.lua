@@ -128,6 +128,7 @@ function SoldLots.Summary(sold, lots, keep, costing)
           outByKey[row.positionKey] = entry
           out.soldOut[#out.soldOut + 1] = entry
         end
+        entry.itemName = entry.itemName or row.itemName
         entry.soldQty = entry.soldQty + row.soldQty
       end
       entry.sales = entry.sales + 1
@@ -139,6 +140,7 @@ function SoldLots.Summary(sold, lots, keep, costing)
           itemOrder[#itemOrder + 1] = itemNet[row.positionKey]
         end
         itemNet[row.positionKey].net = itemNet[row.positionKey].net + net
+        itemNet[row.positionKey].itemName = itemNet[row.positionKey].itemName or row.itemName
       end
     end
   end

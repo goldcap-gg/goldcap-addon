@@ -91,6 +91,20 @@ end
 -- pin stopped matching and the tab announced "Lot cancelled; wait for it to return to bags"
 -- about a lot that was still live. So: read the remembered answer first, and write every fresh
 -- answer back into it, exactly as the bag classifier does.
+--
+-- A sold row of gear is named here too (`itemName`), for SOLD OUT and the banner: by its link, else
+-- by its item key, which Blizzard's own list names it by (AuctionHouseUtil's
+-- GetDisplayTextFromOwnedAuctionData). On WoW: Forever that name has the suffix, the item's has not.
+local function nameSold(auction)
+  local link = auction.itemLink
+  local name = type(link) == "string" and link:match("|h%[(.-)%]|h") or nil
+  if (name == nil or name == "") and auction.itemKey and C_AuctionHouse and C_AuctionHouse.GetItemKeyInfo then
+    local ok, info = pcall(C_AuctionHouse.GetItemKeyInfo, auction.itemKey)
+    name = ok and type(info) == "table" and info.itemName or nil
+  end
+  return type(name) == "string" and name ~= "" and name or nil
+end
+
 function Owned.Classify(auctions)
   local cache = Bags.CommodityKinds()
   for _, auction in ipairs(auctions or {}) do
@@ -106,6 +120,9 @@ function Owned.Classify(auctions)
           if cache then cache[itemID] = auction.isCommodity end
         end
       end
+    end
+    if auction.status == GC.SellPositions.AUCTION_SOLD and auction.isCommodity == false then
+      auction.itemName = nameSold(auction)
     end
     -- What the next ITEM_KEY_ITEM_INFO_RECEIVED has to re-run for: a lot nobody can key yet.
     if type(itemID) == "number" then
@@ -152,7 +169,23 @@ end
 -- MY LOTS until /reload, put its sales under SOLD OUT and booked its deposit as lost. So such a
 -- claim waits for the next read that answers a query (asked for here): a lot that read still lists
 -- was not cancelled, one it no longer lists was, and only then is the cancel booked (SettleCancel).
+-- It sends the event for a lot somebody bought too (owner's save, 2026-12-15: Disciple's Pants
+-- 656104071): one the read shows sold was not cancelled either (soldWhole).
 GC.Sell.claimedCancels = {}
+
+-- Whether `soldQty` units, what the list shows sold of `auctionID` with nothing of it still up, are
+-- all that went up. Fewer, and the rest was cancelled: the sold part stays in the list. Posted is
+-- the post's record, else what the last read held live and sold; with neither, it sold.
+local function soldWhole(auctionID, soldQty)
+  if not soldQty then return false end
+  local posted = GC.ForeverDeposits and GC.ForeverDeposits.PostedQuantity(auctionID)
+  if not posted then
+    for _, lot in ipairs(S.ownedLots or {}) do
+      if lot.auctionID == auctionID then posted = lot.quantity + (lot.soldQty or 0) end
+    end
+  end
+  return posted == nil or soldQty >= posted
+end
 
 -- What a cancel the server answered costs, once it is certain: the deposit's ledger row on WoW:
 -- Forever (Core/ForeverDeposits.lua) and the stamp on the saved owned list. Before a read drops the
@@ -188,6 +221,7 @@ function GC.Sell.OnAuctionCanceled(auctionID)
   if not auctionID then return end
   if lots[auctionID] == nil then
     GC.Sell.claimedCancels[auctionID] = time()
+    S.ownedAnswerEmpty = nil -- an empty answer from before the event says nothing about it
     Owned.Request()
     return nil
   end
@@ -261,15 +295,24 @@ function GC.Sell.OnOwnedAuctions(answered)
   -- The rows as the client gave them, for the holdings record below: `auctions` loses the lots
   -- whose cancel is on its way, which are still the player's until they come back.
   local roster = auctions
-  -- A cancel nobody here sent is settled by the first answered read after it (claimedCancels).
-  if answered and next(GC.Sell.claimedCancels) then
-    local listed = {}
-    for _, auction in ipairs(auctions) do
-      if auction.status ~= GC.SellPositions.AUCTION_SOLD then listed[auction.auctionID] = true end
-    end
-    for auctionID in pairs(GC.Sell.claimedCancels) do
-      GC.Sell.claimedCancels[auctionID] = nil
-      if not listed[auctionID] then GC.Sell.SettleCancel(auctionID) end
+  -- A cancel nobody here sent is settled by the first answered read after it (claimedCancels). Not
+  -- by an empty one alone: as the auction house opens, the first of a query's two answers holds no
+  -- lot and the second, 0.1 s on, all of them (owner's journal, 2026-12-15: 0, then 44). A list that
+  -- is empty indeed answers empty twice.
+  if answered then
+    local believed = #auctions > 0 or S.ownedAnswerEmpty
+    S.ownedAnswerEmpty = #auctions == 0
+    if believed and next(GC.Sell.claimedCancels) then
+      local listed, sold = {}, {}
+      for _, auction in ipairs(auctions) do
+        local id = auction.auctionID
+        if auction.status ~= GC.SellPositions.AUCTION_SOLD then listed[id] = true
+        else sold[id] = (sold[id] or 0) + (exact(auction.quantity) and auction.quantity or 1) end
+      end
+      for auctionID in pairs(GC.Sell.claimedCancels) do
+        GC.Sell.claimedCancels[auctionID] = nil
+        if not listed[auctionID] and not soldWhole(auctionID, sold[auctionID]) then GC.Sell.SettleCancel(auctionID) end
+      end
     end
   end
   -- WoW: Forever (Core/ForeverDeposits.lua, which only GoldCap_Camelot.toc loads): a recorded lot a

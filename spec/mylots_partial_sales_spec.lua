@@ -296,6 +296,36 @@ describe("MY LOTS with a part-sold lot", function()
       assert.equal(0, #rowsOf("soldOut"))
     end)
 
+    -- WoW: Forever's gear sells under a suffix ("... of Shadow Protection"), and SOLD OUT named the
+    -- bare item (owner, 2026-12-16). Blizzard's own list names a sold row by its item key.
+    it("names a sold-out version by its own name, on its row and on the banner", function()
+      local asked = {}
+      _G.C_AuctionHouse.GetItemKeyInfo = function(key)
+        asked[key.itemSuffix] = true
+        if key.itemSuffix == 14324 then return { itemName = "Disciple's Pants of Shadow Protection", isCommodity = false } end
+        return { itemName = "", isCommodity = false }
+      end
+      OWNED = {
+        { auctionID = 7002, itemKey = { itemID = 6267, itemLevel = 12, itemSuffix = 14324 }, quantity = 1, status = 1,
+          buyoutAmount = 9900, timeLeftSeconds = 3500 },
+        -- Its link names it, so the client is asked nothing for a name.
+        { auctionID = 7003, itemKey = { itemID = 6267, itemLevel = 12, itemSuffix = 14337 }, quantity = 1, status = 1,
+          buyoutAmount = 4900, timeLeftSeconds = 3500, isCommodity = false,
+          itemLink = "|cff1eff00|Hitem:6267|h[Disciple's Pants of Frozen Wrath]|h|r" },
+        -- Nothing but an empty name yet: the item's.
+        { auctionID = 7004, itemKey = { itemID = OTHER, itemLevel = 12, itemSuffix = 5 }, quantity = 1, status = 1,
+          buyoutAmount = 100, timeLeftSeconds = 3500, isCommodity = false },
+      }
+      readRoster()
+      local names = {}
+      for _, row in ipairs(rowsOf("soldOut")) do names[#names + 1] = row.cells.item.text end
+      assert.same({ "Disciple's Pants of Shadow Protection", "Disciple's Pants of Frozen Wrath", "Wool Cloth" }, names)
+      assert.is_nil(asked[14337])
+      local chips = rowsOf("soldBanner")[1].soldBanner.chips
+      assert.matches("Disciple's Pants of Shadow Protection  ", chips[1].goldcapText, 1, true)
+      assert.matches("Disciple's Pants of Frozen Wrath  ", chips[2].goldcapText, 1, true)
+    end)
+
     it("adds up what waits in the mailbox in a banner, with the items that brought most", function()
       OWNED[#OWNED + 1] = { auctionID = 7002, itemKey = { itemID = OTHER }, quantity = 62, status = 1,
         buyoutAmount = 10000, timeLeftSeconds = 3500 }

@@ -144,6 +144,8 @@ describe("Owned lots event wiring", function()
     onEvent(nil, "AUCTION_CANCELED", 555)
     assert.is_nil(_G.GoldCapDB.ownedLots[1].cancelledAt)
     _G.C_AuctionHouse.GetOwnedAuctions = function() return {} end
+    onEvent(nil, "OWNED_AUCTIONS_UPDATED") -- the client answers a query twice: one empty answer is not believed
+    assert.is_nil(_G.GoldCapDB.ownedLots[1].cancelledAt)
     onEvent(nil, "OWNED_AUCTIONS_UPDATED")
     assert.equal(5000, _G.GoldCapDB.ownedLots[1].cancelledAt)
   end)

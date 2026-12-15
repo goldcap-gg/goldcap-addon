@@ -443,6 +443,13 @@ function M.Streak(itemID, context, now)
   return rounds, short, shortIndex
 end
 
+--- How many units went up as `auctionID`, or nil when the post was not recorded.
+function M.PostedQuantity(auctionID)
+  local s = store(false)
+  local record = s and whole(auctionID) and s.posts[auctionID]
+  return type(record) == "table" and whole(record.quantity) and record.quantity or nil
+end
+
 --- The deposit recorded for `auctionID`'s post, or nil; with `quantity`, its share for that many of
 --- the units posted (a lot can sell in part): floor(deposit * min(quantity, posted) / posted).
 function M.DepositOf(auctionID, quantity)

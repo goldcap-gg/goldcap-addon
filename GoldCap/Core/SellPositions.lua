@@ -170,7 +170,8 @@ GC.SellPositions.AUCTION_SOLD = AUCTION_SOLD
 -- 5 Shellfish sold, buyoutAmount 1100 the sale's total, and 10 still up at 220 each), so the live
 -- lot of a sold row's auctionID carries `soldQty` and `soldTotal` (nil while nothing sold): listed
 -- plus sold is what went up. A sold row is { auctionID, itemID, positionKey, isCommodity, soldQty,
--- soldTotal (nil when the client gives none), seenAt, deliverAt }, MY LOTS' SOLD OUT and its banner
+-- soldTotal (nil when the client gives none), seenAt, deliverAt, itemName (gear's own name, when
+-- the caller read one: Owned.Classify) }, MY LOTS' SOLD OUT and its banner
 -- (Core/SoldLots.lua); never a lot, so nothing that reads lots (the cancel queue, the upload,
 -- the deck count) can take it for one.
 -- `deliverAt` is when its gold reaches the mailbox, nil without a countdown: a sold row's time
@@ -185,7 +186,7 @@ function GC.SellPositions.NormalizeOwnedLots(auctionInfos, seenAt)
     if auction.status == AUCTION_SOLD then
       if positionKey and positive(auction.auctionID) and exact(seenAt or 0) then
         sold[#sold + 1] = { auctionID = auction.auctionID, itemID = itemID, positionKey = positionKey,
-          isCommodity = isCommodity == true, soldQty = quantity,
+          isCommodity = isCommodity == true, soldQty = quantity, itemName = auction.itemName,
           soldTotal = positive(auction.buyoutAmount) and auction.buyoutAmount or nil, seenAt = seenAt or 0,
           deliverAt = positive(auction.timeLeftSeconds) and (seenAt or 0) + auction.timeLeftSeconds or nil }
       end
