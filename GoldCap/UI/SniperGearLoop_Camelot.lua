@@ -112,12 +112,11 @@ local function marketFor(itemID, key, unit)
     end
   end
   if not (IM and D and D.ForeverVersionsKnown and D.ForeverVersionsKnown()) then return nil end
-  local rule = IM.C.GEAR
   local version
   local top = D.ForeverVersionTop(itemID)
   if top then
-    -- Which version it is, and so how fast it sells, is not read yet: the fast one's share.
-    if unit > math.floor(math.min(top, rule.maxRef - 1) * IM.C.FAST_VERSION.share) then return nil end
+    -- Which version it is, and so what it sells for and how fast, is not read yet: the most any may cost.
+    if unit > IM.MostUnit(top) then return nil end
     version = GC.Buy and GC.Buy._VersionOfKey and GC.Buy._VersionOfKey(itemID,
       { itemLevel = key.itemLevel or 0, itemSuffix = key.itemSuffix or 0, species = key.battlePetSpeciesID or 0 })
     if not version then
@@ -131,7 +130,8 @@ local function marketFor(itemID, key, unit)
   local slot = itemID .. ":" .. (version or "")
   local ref = refs[slot]
   if ref == nil then
-    ref = IM.Reference(version and D.ForeverVersionSales(itemID, version) or D.ForeverSales(itemID), true, version) or false
+    ref = IM.Reference(version and D.ForeverVersionSales(itemID, version) or D.ForeverSales(itemID), true, version,
+      GC.ForeverValue.CachedQuality(itemID) == 2) or false
     refs[slot] = ref
   end
   if not ref or unit > ref.ceiling then return nil end

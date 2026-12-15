@@ -5,6 +5,9 @@
 - WoW: Forever: HERO now adds up your whole set, not only one piece at a time. Under the gain you see
   every stat the set changes in all, the losses too, and with the cursor on that panel the totals of
   everything you wear: each stat now, with the set on, and the difference.
+- WoW: Forever: DEALS, ITEMS now offers dearer green gear as well: pieces worth more gold each, which
+  GoldCap used to leave out. One that comes back unsold goes up in SELL for a little less each day, and
+  never for less than it cost you.
 
 ## 0.60.0 (2026-12-15)
 

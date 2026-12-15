@@ -333,6 +333,109 @@ describe("WoW: Forever's sale pace", function()
         assert.equal(2500, rec.unit)
       end)
     end)
+
+    -- A dear version bought on ITEMS: posted under its usual price to begin with, for less each day
+    -- it has not sold, and never at a loss.
+    describe("a dear suffixed piece bought on ITEMS", function()
+      local link = "|cff1eff00|Hitem:10101::::::::55:::1:12761:::::|h[Councillor's Pants of Shadow Wrath]|h|r"
+      local KEY, DAY, BOUGHT = "item:10101:58:14350:0", 86400, 1000000
+      -- The batches as the owner's save has them (15.12.2026): a buy from DEALS keeps no `targetUnit` on
+      -- WoW: Forever, not one of 1,892, so nothing here may lean on it.
+      -- `o`: days held, paid, levels, median, batch (fields over the batch's), rules
+      local function post(o)
+        helper.loadModule("Core/ForeverItemMarket.lua", GC)
+        local batch = { id = "acq:1", source = "goldcap", itemID = 10101, positionKey = KEY, remainingQty = 1,
+          remainingTotal = o.paid or 70000, acquiredAt = BOUGHT, sniperEvidenceKey = "snipe1", decisionEvidence = {}, character = CONTEXT.char,
+          region = CONTEXT.region }
+        for k, v in pairs(o.batch or {}) do batch[k] = v end
+        local now = BOUGHT + math.floor((o.days or 0) * DAY)
+        return GC.SellPositions.Build({ acquisitions = { o.also or batch, o.also and batch or nil }, ownedLots = {},
+          bagStock = { { positionKey = KEY, itemID = 10101, quoteKey = KEY, itemName = "Pants", quantity = o.also and 2 or 1,
+            stacks = { { bag = 0, slot = 1, quantity = 1, link = link } } } },
+          quotes = o.levels and { [KEY] = { unit = o.levels[1].unitPrice, at = now - 1, fresh = true, levels = o.levels } } or {},
+          statsByItemID = {}, context = CONTEXT, now = now, oneLevelPerItem = true, rules = o.rules,
+          salesFor = function(_, l)
+            return l and { units = 20, sales = 20, median = o.median or 200000, perDay = 20 / 7, hours = 168 }
+          end })[1].postRecommendation
+      end
+
+      it("goes up for less each day, with no other lot of it up", function()
+        local got = {}
+        for _, days in ipairs({ 0, 0.9, 1.1, 2.1, 3.1, 4.1, 9 }) do got[#got + 1] = post({ days = days, paid = 60000 }).unit end
+        assert.same({ 160000, 160000, 140000, 120000, 100000, 80000, 80000 }, got)
+      end)
+
+      it("goes under dearer lots, and matches a cheaper one", function()
+        local function at(unit) return { { unitPrice = unit, quantity = 1 }, { unitPrice = 400000, quantity = 1 } } end
+        assert.equal(160000, post({ levels = at(195000) }).unit)
+        assert.equal(110000, post({ levels = at(110000) }).unit)
+      end)
+
+      it("never goes under what gives its money back after the cut", function()
+        local low = post({ levels = { { unitPrice = 20000, quantity = 1 } }, paid = 70000 })
+        assert.equal(73700, low.unit) -- 70000 / 0.95, up to whole silver
+        assert.is_false(low.belowCost)
+        assert.equal(84300, post({ days = 6, paid = 80000 }).unit)
+      end)
+
+      -- What CANCEL does to a lot POST would put back at the same price costs a deposit a round.
+      describe("once it is up", function()
+        local function listed(unit, other, o)
+          o = o or {}
+          helper.loadModule("Core/ForeverItemMarket.lua", GC)
+          local now = BOUGHT + (o.days or 2) * DAY + 100
+          local p = GC.SellPositions.Build({
+            acquisitions = { { id = "acq:1", source = "goldcap", itemID = 10101, positionKey = KEY, remainingQty = 1,
+              remainingTotal = o.paid or 70000, acquiredAt = BOUGHT, sniperEvidenceKey = "snipe1", decisionEvidence = {}, character = CONTEXT.char,
+              region = CONTEXT.region } },
+            ownedLots = { { auctionID = 5, positionKey = KEY, itemID = 10101, quoteKey = KEY, itemName = "Pants",
+              quantity = 1, unitPrice = unit, link = link, itemLink = link } },
+            bagStock = {}, statsByItemID = {}, context = CONTEXT, now = now, oneLevelPerItem = true,
+            quotes = { [KEY] = { unit = other, at = now - 1, fresh = true,
+              levels = { { unitPrice = math.min(unit, other), quantity = 1 }, { unitPrice = math.max(unit, other), quantity = 1 } } } },
+            salesFor = function() return { units = 20, sales = 20, median = 200000, perDay = 20 / 7, hours = 168 } end,
+            cancelForfeit = function() return 500 end, relistDeposit = function() return 500 end })[1]
+          return p, p.ownedLots[1]
+        end
+
+        it("is neither raised nor called far too cheap under a dear lot", function()
+          local p, lot = listed(120000, 195000)
+          assert.is_nil(lot.raisePct)
+          assert.is_falsy(p.facts.raise)
+          assert.is_false(p.facts.underpriced)
+          assert.is_nil(p.underpricedUnit)
+        end)
+
+        it("is not pulled for a cheaper lot it would not go under", function()
+          local _, lot = listed(74000, 50000)
+          assert.is_not_true(lot.cancelWorth)
+        end)
+
+        it("is still pulled for a cheaper lot it can match", function()
+          local _, lot = listed(160000, 110000, { days = 0 })
+          assert.is_true(lot.cancelWorth)
+        end)
+      end)
+
+      it("is the only piece this is for", function()
+        assert.equal(180000, post({ days = 3, batch = { source = "manual" } }).unit)
+        assert.equal(81000, post({ days = 3, median = 90000, paid = 30000 }).unit)
+        assert.equal(270000, post({ days = 3, median = 300000 }).unit)
+      end)
+
+      it("counts its days from the latest buy of that version, so a new piece does not open at an old one's price", function()
+        local first = { id = "acq:0", source = "goldcap", itemID = 10101, positionKey = KEY, remainingQty = 1,
+          remainingTotal = 60000, acquiredAt = BOUGHT - 3 * DAY, sniperEvidenceKey = "snipe1", decisionEvidence = {}, character = CONTEXT.char,
+          region = CONTEXT.region }
+        assert.equal(160000, post({ also = first }).unit)
+        assert.equal(140000, post({ also = first, days = 1.5 }).unit)
+      end)
+
+      it("follows a group's rule where the player follows one for it", function()
+        local rules = { ruleFor = function() return { perItem = 1 } end }
+        assert.equal(180000, post({ days = 3, rules = rules }).unit)
+      end)
+    end)
   end)
 
   -- Review of Tasks 4-5, I2: A5 prices a post one rung above a tiny cheap lot, and the repost
