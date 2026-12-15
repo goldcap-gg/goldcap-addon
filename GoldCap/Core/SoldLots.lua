@@ -51,6 +51,13 @@ function SoldLots.OnItsWay(row, now)
   return type(row) == "table" and whole(row.deliverAt) and whole(now) and row.deliverAt > now
 end
 
+--- Whole minutes until the gold of `deliverAt` is in the mailbox, at least 1; nil once it is there,
+-- or with no countdown.
+function SoldLots.Arrives(deliverAt, now)
+  if not (whole(deliverAt) and whole(now)) or deliverAt <= now then return nil end
+  return math.ceil((deliverAt - now) / 60)
+end
+
 --- What a position's sold units cost: the first `soldQty` of `batches` (its own open purchase
 -- batches, this character's), oldest first, the allocation ReconcileSale books the sale with once
 -- the mail is read (GC.Acquisitions.Allocate). nil unless every unit is covered.
@@ -93,7 +100,7 @@ function SoldLots.Summary(sold, lots, keep, costing)
     if type(lot) == "table" and type(lot.positionKey) == "string" then listedPosition[lot.positionKey] = true end
   end
   local out = { sales = 0, net = nil, soldOut = {}, byAuction = {}, byPosition = {}, chips = {}, more = 0,
-    profit = nil, profitSales = 0, profitCost = nil }
+    profit = nil, profitSales = 0, profitCost = nil, deliverAt = nil }
   local outByKey, itemNet, itemOrder = {}, {}, {}
   local now = type(costing) == "table" and costing.now or nil
   local positions, positionOrder = {}, {}
@@ -132,6 +139,11 @@ function SoldLots.Summary(sold, lots, keep, costing)
         entry.soldQty = entry.soldQty + row.soldQty
       end
       entry.sales = entry.sales + 1
+      -- The last of the gold: until it lands, not all of it is in the mailbox.
+      if whole(row.deliverAt) then
+        entry.deliverAt = math.max(entry.deliverAt or 0, row.deliverAt)
+        out.deliverAt = math.max(out.deliverAt or 0, row.deliverAt)
+      end
       if net then entry.net = (entry.net or 0) + net end
       if row.soldAt and (not entry.soldAt or row.soldAt > entry.soldAt) then entry.soldAt = row.soldAt end
       if net then

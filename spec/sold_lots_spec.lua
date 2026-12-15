@@ -364,6 +364,13 @@ describe("Sold lots", function()
       assert.is_nil(after[2].soldAt)
     end)
 
+    it("says in how many minutes the gold is in the mailbox, rounded up, and nothing once it is", function()
+      assert.equal(22, GC.SoldLots.Arrives(1000 + 21 * 60 + 5, 1000))
+      assert.equal(1, GC.SoldLots.Arrives(1001, 1000))
+      assert.is_nil(GC.SoldLots.Arrives(1000, 1000))
+      assert.is_nil(GC.SoldLots.Arrives(nil, 1000))
+    end)
+
     it("says how long ago, in minutes and then hours", function()
       assert.equal("51 min ago", GC.SoldLots.Ago(1000, 1000 + 51 * 60 + 20))
       assert.equal("3 h ago", GC.SoldLots.Ago(1000, 1000 + 3 * 3600 + 5))
