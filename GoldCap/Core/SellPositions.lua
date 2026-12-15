@@ -710,11 +710,13 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
   -- WoW: Forever's gear flips (`gearFlipFor`, Core/ForeverGearFlips.lua's ForPosition, which only
   -- GoldCap_Camelot.toc loads): a piece this character bought from a gear flip row, and so has a
   -- record of, is priced by the strategy, as a followed group's rule prices its items. Its price,
-  -- `flip.unit`, is the record's post on the silver grid; once the piece has been held its hold, the
-  -- cheapest other lot less one step of the grid (the UNDERCUT fill) when that is lower, at a loss
-  -- if need be, but never under the flip's `bound` (5% of the usual price, or the least that beats a
-  -- vendor), so a lot of a silver or a cheap piece of another version on the key does not take it
-  -- down with it; and still the post with no other lot up. The bags open at it in mode "gearflip",
+  -- `flip.unit`, is the one its Check named (`flip.named`) the day it was bought and, within the
+  -- hold, while its lots have not been read; after that the record's post, or the cheapest other lot less one step of the
+  -- grid (the UNDERCUT fill) when that is lower, but never under the flip's `bound`: within the hold
+  -- what gives the piece's money back, past it 5% of the usual price, or the least that beats a
+  -- vendor, at a loss if need be. So a lot of a silver or a cheap piece of another version on the key
+  -- does not take it down with it, and with no other lot up it is the post. A record with no `bound`
+  -- (it keeps no cost) stays at its post for the hold. The bags open at it in mode "gearflip",
   -- which BuildPostPlan lists at as it stands (no floor raise, no queue raise): the seller's default
   -- price, the step down and the 90%-of-median fallback above give way to it, a price the seller
   -- typed still wins (below), and the posting queue holds it back for no loss (GC.PostQueue). It goes
@@ -724,8 +726,8 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
   position.gearFlip = flip
   position.flipDurationIndex = flip and flip.durationIndex or nil
   if flip then
-    flip.unit = flip.post
-    local competing = flip.pastHold and positive(flip.bound) and GC.SellPositions.CheapestCompetingUnit(levels) or nil
+    flip.unit = flip.named or flip.post
+    local competing = not flip.named and positive(flip.bound) and GC.SellPositions.CheapestCompetingUnit(levels) or nil
     if competing then
       -- No step under a lot at one step or less: the bound.
       local under = GC.SellPositions.FillUnit("under", competing, nil, commodity)
@@ -785,14 +787,15 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
     -- A gear flip's lots are weighed against its own price (`flip.unit`, above), not the market's
     -- advice: a lot at it or under it stands where POST would put it again, so it holds and its
     -- cancel is not worth it; a lot over it is worth its cancel when the drop to that price, times
-    -- its units, is more than the cancel loses. Within the hold that price is the post, so nothing
-    -- SELL put up is pulled; past it, the step under the cheapest other lot or the flip's bound, so
-    -- CANCEL pulls a lot over that. Never a raise, and no alarm for a lot far under its value: the
-    -- strategy prices it.
+    -- its units, is more than the cancel loses. Within the hold a lot up to the flip's post stands too,
+    -- whatever the bags would go at today: it is priced again when it comes back, so nothing SELL put
+    -- up is pulled. Past it, the step under the cheapest other lot or the flip's bound, so CANCEL pulls
+    -- a lot over that. Never a raise, and no alarm for a lot far under its value: the strategy prices it.
     local worthAny = false
+    local stands = flip.pastHold and flip.unit or math.max(flip.unit, flip.post)
     for _, ownedLot in ipairs(position.ownedLots) do
       ownedLot.urgentWorth, ownedLot.raisePct = false, nil
-      if ownedLot.unitPrice > flip.unit then
+      if ownedLot.unitPrice > stands then
         local gain = valueFor(ownedLot.quantity, ownedLot.unitPrice - flip.unit)
         local forfeit = forfeitOf(ownedLot)
         ownedLot.cancelForfeit = exact(forfeit) and forfeit or nil
@@ -802,7 +805,7 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
         ownedLot.cancelWorth = false
       end
     end
-    local rec = { unit = flip.unit, mode = "gearflip" }
+    local rec = { unit = worthAny and flip.unit or stands, mode = "gearflip" }
     position.recommendation = worthAny and { action = "repost", rec = rec } or { action = "hold", rec = rec }
     position.facts.underpriced, position.underpricedUnit = false, nil
   elseif type(advice) == "table" and advice.action == "repost" and fresh then

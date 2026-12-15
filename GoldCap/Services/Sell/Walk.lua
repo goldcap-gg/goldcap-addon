@@ -407,6 +407,7 @@ function Walk.SkipPending(pending, timedOut)
   S.refresh.skipped = (S.refresh.skipped or 0) + 1
   S.refresh.phase = "pricing"
   Walk.MarkProgress()
+  if not timedOut then Compose.NobodyUp(pending.itemID) end
   Walk.Advance()
 end
 

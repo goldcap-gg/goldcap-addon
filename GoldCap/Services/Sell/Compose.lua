@@ -244,9 +244,13 @@ function Compose.Positions(skipPaint)
     -- suffixed piece, what its own version sold (foreverSalesFor).
     salesFor = GC.Sell.OnForever() and GC.Data and GC.Data.ForeverSales and foreverSalesFor or nil,
     -- WoW: Forever only (Core/ForeverGearFlips.lua, which only GoldCap_Camelot.toc loads): a piece
-    -- goldcap.gg's gear flips buy opens at the strategy's post price for 24 h, and goes at market
-    -- once it has been held its hold.
-    gearFlipFor = GC.ForeverGearFlips and GC.ForeverGearFlips.ForPosition or nil,
+    -- goldcap.gg's gear flips buy opens at the price its Check named for 24 h, is priced by the lots up
+    -- each later day, and goes at market once it has been held its hold. "Nobody has one up" is told as
+    -- POST hears it (Services/Sell/Post.lua's postQuote).
+    gearFlipFor = GC.ForeverGearFlips and function(position, now)
+      return GC.ForeverGearFlips.ForPosition(position, now,
+        GC.SellWalk.RestedEmptyPostable(position.quoteKey or position.itemID, now))
+    end or nil,
     -- Followed groups: each item's selling rule and its unsold rounds (Core/GroupRules.lua,
     -- Core/SellRounds.lua), as functions so Core/SellPositions.lua stays pure. Both games load
     -- both; without SellRounds every position reads zero rounds.
@@ -303,6 +307,22 @@ function Compose.Reprice(quoteID)
   for _, position in ipairs(again) do finishPosition(position, paceCtx) end
   settle()
   View.paintDeck()
+end
+
+-- The auction house answered that nobody has `quoteID` up (Services/Sell/Walk.lua's SkipPending). For
+-- WoW: Forever's gear flips that is a price too, the piece's own post (Core/ForeverGearFlips.lua's
+-- ForPosition), so the piece is priced again for it. Composed whole: Compose.Reprice goes by the
+-- quotes, and there may have been none before either. One already at its post, and any other item,
+-- waits for the next compose.
+function Compose.NobodyUp(quoteID)
+  for _, position in ipairs(S.positions) do
+    local flip = position.gearFlip
+    if flip and flip.unit ~= flip.post and (position.quoteKey or position.itemID) == quoteID then
+      Compose.Positions()
+      View.render()
+      return
+    end
+  end
 end
 
 -- The posting queue, rebuilt from THESE positions every time -- never kept as a separate stateful

@@ -207,12 +207,17 @@ describe("ForeverGearFlips", function()
   end)
 
   describe("without G", function()
-    it("is silent: no sighting, no flip for SELL, and the record is kept", function()
+    it("offers nothing to buy, and SELL still prices the piece it bought by its record", function()
       assert.is_true(F.Record(CHAR, 30001, 1900000, 5, NOW - DAY))
+      local position = { itemID = 30001, positionKey = "item:30001:60:0:0" }
+      local listed = F.ForPosition(position, NOW)
+      assert.equal(1900000, listed.post)
       rule, gear = nil, {}
       assert.is_nil(F.Rule(30001))
       assert.is_nil(F.Sighting(30001, 1300000, NOW))
-      assert.is_nil(F.ForPosition({ itemID = 30001, positionKey = "item:30001:60:0:0" }, NOW))
+      assert.same(listed, F.ForPosition(position, NOW))
+      -- A piece no gear flip row bought stays SELL's as any other.
+      assert.is_nil(F.ForPosition({ itemID = 30002, positionKey = "item:30002:60:0:0" }, NOW))
       assert.same({ at = NOW - DAY, post = 1900000, holdDays = 5 }, F.Live(CHAR, 30001, NOW))
       assert.same({ at = NOW - DAY, post = 1900000, holdDays = 5 }, root.foreverGearFlips.chars[CHAR][30001])
     end)
@@ -242,6 +247,27 @@ describe("ForeverGearFlips", function()
         local a = case.args
         assert.is_false(F.Record(a[1], a[2], a[3], a[4], a[5]))
         assert.is_nil(root.foreverGearFlips)
+      end)
+    end
+
+    it("keeps the strategy's post and what the piece cost when it is given both", function()
+      assert.is_true(F.Record(CHAR, 30001, 1599900, 5, NOW, 1900000, 1300000))
+      local kept = { at = NOW, post = 1599900, holdDays = 5, top = 1900000, paid = 1300000 }
+      assert.same(kept, root.foreverGearFlips.chars[CHAR][30001])
+      assert.same(kept, F.Live(CHAR, 30001, NOW))
+    end)
+
+    local partial = {
+      { name = "no cost", top = 1900000 },
+      { name = "no strategy's post", paid = 1300000 },
+      { name = "a strategy's post off the silver grid", top = 1900050, paid = 1300000 },
+      { name = "a strategy's post under the post", top = 1500000, paid = 1300000 },
+      { name = "a cost that is not whole", top = 1900000, paid = 1300000.5 },
+    }
+    for _, case in ipairs(partial) do
+      it("is written without the two for " .. case.name, function()
+        assert.is_true(F.Record(CHAR, 30001, 1599900, 5, NOW, case.top, case.paid))
+        assert.same({ at = NOW, post = 1599900, holdDays = 5 }, F.Live(CHAR, 30001, NOW))
       end)
     end
 

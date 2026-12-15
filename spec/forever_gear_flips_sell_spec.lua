@@ -44,13 +44,16 @@ describe("SELL's gear flips (WoW: Forever)", function()
         auctionID = 555, firstSeenAt = NOW - DAY } } or {},
       bagStock = listed and {} or { { positionKey = KEY, itemID = 30001, quoteKey = KEY, itemName = "Gleaming Blade",
         quantity = 1, stacks = opts.stacks } },
-      quotes = levels and { [KEY] = { unit = opts.ask or levels[1].unitPrice, at = NOW - 1, levels = levels } } or {},
+      quotes = levels and { [KEY] = { unit = opts.ask or levels[1].unitPrice, at = NOW - 1,
+        levels = not opts.bookless and levels or nil, bookless = opts.bookless } } or {},
       statsByItemID = opts.stats or {}, context = CONTEXT, now = NOW, oneLevelPerItem = true,
       chosenUnits = opts.chosen and { [KEY] = opts.chosen } or nil, defaultPrice = opts.default,
       salesFor = opts.salesFor,
       rules = opts.rule and { ruleFor = function() return copy(opts.rule) end, roundsFor = function() return 0 end } or nil,
       cancelForfeit = function() return DEPOSIT end, relistDeposit = function() return DEPOSIT end,
-      gearFlipFor = not opts.noFlip and GC.ForeverGearFlips.ForPosition or nil,
+      gearFlipFor = not opts.noFlip and function(position, now)
+        return GC.ForeverGearFlips.ForPosition(position, now, opts.empty)
+      end or nil,
     })
   end
 
@@ -192,6 +195,92 @@ describe("SELL's gear flips (WoW: Forever)", function()
     end)
   end)
 
+  -- A record that also keeps the strategy's post of its buy day and what the piece cost: the day it was
+  -- bought it goes up at the price its Check named, and each later day, within its hold, at a price for
+  -- the lots up then: a step under the cheapest other one, never over the strategy's post and never
+  -- under what gives the money back after the cut (1300000 / 95%, on the grid: 1368500). Its lots up are
+  -- left alone all the hold.
+  describe("priced again each day of its hold", function()
+    local NAMED, EVEN = 1599900, 1368500
+
+    local function bought(daysAgo)
+      assert.is_true(GC.ForeverGearFlips.Record(CHAR, 30001, NAMED, 5, NOW - daysAgo * DAY, POST, 1300000))
+    end
+
+    local function at(unit) return { { unitPrice = unit, quantity = 1 }, { unitPrice = 2400000, quantity = 2 } } end
+
+    local cases = {
+      { name = "the day it was bought, at the price its Check named", days = 0, cheapest = 1500000, unit = NAMED },
+      { name = "the day it was bought, whatever dearer lot is the cheapest", days = 0, cheapest = 2100000, unit = NAMED },
+      { name = "a step under a copy that went lower", days = 1, cheapest = 1500000, unit = 1499900 },
+      { name = "a step under a dearer copy, the cheap one gone", days = 2, cheapest = 1750000, unit = 1749900 },
+      { name = "at the strategy's post, every copy dearer", days = 2, cheapest = 2100000, unit = POST },
+      { name = "at what gives its money back, under a copy near its cost", days = 4, cheapest = 1368500, unit = EVEN },
+      { name = "at what gives its money back, over a lot of a silver", days = 4, cheapest = 100, unit = EVEN },
+      { name = "past its hold, under any copy", days = 5, cheapest = 1200000, unit = 1199900 },
+      { name = "past its hold, at the bound of the strategy's post", days = 5, cheapest = 100, unit = 100000 },
+      { name = "past its hold, at the strategy's post under dearer copies", days = 6, cheapest = 2100000, unit = POST },
+    }
+    for _, case in ipairs(cases) do
+      it("goes " .. case.name, function()
+        bought(case.days)
+        local p = one({ levels = at(case.cheapest) })
+        assert.same({ case.unit, "gearflip", false }, { p.postRecommendation.unit, p.postRecommendation.mode,
+          p.postRecommendation.belowCost })
+        assert.equal(case.unit, plan(p).unitPrice)
+        local entries = GC.PostQueue.Build({ p }, {})
+        assert.equal(case.unit, entries[1] and entries[1].unitPrice)
+      end)
+    end
+
+    it("goes at the price its Check named until its lots are read: no quote, or one kept from before a reload", function()
+      bought(2)
+      assert.equal(NAMED, one({ levels = false }).postRecommendation.unit)
+      assert.equal(NAMED, one({ levels = at(2100000), bookless = true }).postRecommendation.unit)
+    end)
+
+    it("goes at the strategy's post when the auction house answered that nobody has one up", function()
+      bought(2)
+      assert.equal(POST, one({ levels = false, empty = true }).postRecommendation.unit)
+      bought(0)
+      assert.equal(NAMED, one({ levels = false, empty = true }).postRecommendation.unit)
+    end)
+
+    it("gives way to a price the seller typed", function()
+      bought(2)
+      assert.equal(1450000, one({ chosen = 1450000 }).postRecommendation.unit)
+    end)
+
+    for _, listed in ipairs({ NAMED, POST }) do
+      it(("leaves its lot up at %d when a cheaper copy appears, and CANCEL queues nothing"):format(listed), function()
+        bought(2)
+        local positions = build({ listed = listed, levels = withOurs(listed, at(1400000)) })
+        assert.equal("hold", positions[1].recommendation.action)
+        assert.equal(POST, positions[1].recommendation.rec.unit)
+        assert.is_false(positions[1].ownedLots[1].cancelWorth)
+        assert.equal(0, #GC.CancelQueue.Build(positions))
+      end)
+    end
+
+    for _, unread in ipairs({ { name = "no quote", levels = false },
+      { name = "a quote kept from before a reload", levels = withOurs(POST, at(1500000)), bookless = true } }) do
+      it("is not pulled past its hold before its lots are read: " .. unread.name, function()
+        bought(5)
+        local positions = build({ listed = POST, levels = unread.levels, bookless = unread.bookless })
+        assert.same({ "hold", POST }, { positions[1].recommendation.action, positions[1].recommendation.rec.unit })
+        assert.is_false(positions[1].ownedLots[1].cancelWorth)
+        assert.equal(0, #GC.CancelQueue.Build(positions))
+      end)
+    end
+
+    it("is pulled by CANCEL from over the cheapest other lot once past its hold, as before", function()
+      bought(5)
+      local positions = build({ listed = POST, levels = withOurs(POST, at(1500000)) })
+      assert.same({ "repost", 1499900 }, { positions[1].recommendation.action, positions[1].recommendation.rec.unit })
+      assert.equal(1, #GC.CancelQueue.Build(positions))
+    end)
+  end)
+
   describe("held its hold", function()
     before_each(function() record(5) end)
 
@@ -326,38 +415,36 @@ describe("SELL's gear flips (WoW: Forever)", function()
     end)
   end)
 
-  -- G reaches the addon only in the Companion's payload. A payload without it leaves the feature
-  -- silent: a recorded piece is SELL's as any other's, and its record stays for one that has G.
+  -- G reaches the addon only in the Companion's payload, and a market can lose it overnight. The board
+  -- is silent then; a piece already bought is still sold by its record.
   describe("without G", function()
-    before_each(function()
+    local function unlisted()
       gear = {}
       GC.Data.ForeverGearRule = function() return nil end
-      record(1)
+    end
+    before_each(function() record(1) end)
+
+    it("prices a recorded piece as it did with G: its post, 24 hours, its days held", function()
+      local listed = one({ bought = 1 })
+      unlisted()
+      local p = one({ bought = 1 })
+      assert.same({ POST, "gearflip", 3 }, { p.postRecommendation.unit, p.postRecommendation.mode, p.flipDurationIndex })
+      assert.same(listed.gearFlip, p.gearFlip)
     end)
 
-    it("prices a recorded piece as SELL would, with no days held", function()
-      local with, without = both({ bought = 1 })
-      local p, q = with[1], without[1]
-      assert.is_nil(p.gearFlip)
-      assert.is_nil(p.flipDurationIndex)
-      assert.same({ q.postRecommendation.unit, q.postRecommendation.mode },
-        { p.postRecommendation.unit, p.postRecommendation.mode })
-      assert.not_equal("gearflip", p.postRecommendation.mode)
+    it("gives its lots the same advice, and no cancel inside the hold", function()
+      local opts = { listed = POST, levels = withOurs(POST, { { unitPrice = 1500000, quantity = 1 } }) }
+      local listed = build(opts)
+      unlisted()
+      local now = build(opts)
+      assert.equal(listed[1].recommendation.action, now[1].recommendation.action)
+      assert.equal(0, #GC.CancelQueue.Build(now))
     end)
 
-    it("leaves its lots to MY LOTS and the CANCEL queue as before", function()
-      local with, without = both({ listed = POST, levels = withOurs(POST, { { unitPrice = 1500000, quantity = 1 } }) })
-      assert.is_nil(with[1].gearFlip)
-      assert.equal(without[1].recommendation.action, with[1].recommendation.action)
-      assert.equal(#GC.CancelQueue.Build(without), #GC.CancelQueue.Build(with))
-    end)
-
-    it("keeps the record, and prices the piece by it again once G is back", function()
-      one()
-      assert.same({ at = NOW - DAY, post = POST, holdDays = 5 }, GC.ForeverGearFlips.Live(CHAR, 30001, NOW))
-      GC.Data.ForeverGearRule = function() return { buyPct = 70, postPct = 95, holdDays = 5 } end
-      local p = one()
-      assert.same({ 1, false, POST }, { p.gearFlip.days, p.gearFlip.pastHold, p.postRecommendation.unit })
+    it("leaves a piece no gear flip row bought to SELL", function()
+      unlisted()
+      GC.ForeverGearFlips.Sold(30001, NOW, CONTEXT)
+      assert.is_nil(one({ bought = 1 }).gearFlip)
     end)
 
     it("still prices it by its record under a G that lists no item today", function()

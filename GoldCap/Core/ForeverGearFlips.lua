@@ -4,10 +4,11 @@ local _, GC = ...
 -- runs on retail, and every shared caller asks `if GC.ForeverGearFlips` first. goldcap.gg's gear
 -- flips strategy (GCF1's G, GC.Data.ForeverGear and ForeverGearRule) buys a blue or purple piece
 -- whose lot is at or under its buy line and at or over 5% of its usual price, whatever the suffix,
--- one piece of an item at a time; posts it at the post price of the day it bought it, for 24 hours,
--- again at the same price each time it comes back; and once the piece has been held `holdDays`
--- days, sells it at market, at a loss if need be, but never under 5% of its usual price nor for less
--- than a vendor pays for it. This file is that rule as the addon plays it:
+-- one piece of an item at a time; posts it for 24 hours, the day it bought it at that day's post price
+-- or under a cheaper copy of it (PostUnder), and each later day at a price for the lots up then, never
+-- under what gives the piece's money back (Even); and once the piece has been held `holdDays` days,
+-- sells it at market, at a loss if need be, but never under 5% of its usual price nor for less than a
+-- vendor pays for it. This file is that rule as the addon plays it:
 --   * the screen of the gear loop's browse (UI/SniperGearLoop_Camelot.lua's marketFor, Sighting);
 --   * what the Items board's row and its Check make (Profit, on a 24-hour post's deposit, never on
 --     a vendor price nobody knows);
@@ -17,11 +18,14 @@ local _, GC = ...
 --
 -- Saved in GoldCapDB.foreverGearFlips, reached through GC.ForeverScan.Root() and created on the
 -- first write (no DEFAULTS entry, no Init), so a retail save never gains the key:
---   { v = 1, chars = { ["Name-Realm"] = { [itemID] = { at, post, holdDays } } } }
--- `at` is when the buy went through, `post` the day's post price on the silver grid, `holdDays` the
--- day's hold. A record is kept KEEP_DAYS after its buy, is pruned past that at the next write, and
--- ends at the ledger's first sale of the item by that character after `at` (Sold, from
--- Core/Ledger.lua's inbox scan). At most MAX_PER_CHAR are kept a character, the oldest going first.
+--   { v = 1, chars = { ["Name-Realm"] = { [itemID] = { at, post, holdDays, top, paid } } } }
+-- `at` is when the buy went through, `post` the price its Check named, on the silver grid, `holdDays`
+-- the day's hold. `top`, the strategy's post price of that day, and `paid`, what the piece cost, come
+-- together or not at all: a record without them (one from before 0.60.0, or of a piece with other
+-- keys, whose lots SELL does not read) is posted at `post` for its whole hold. A record is kept
+-- KEEP_DAYS after its buy, is pruned past that at the next write, and ends at the ledger's first sale
+-- of the item by that character after `at` (Sold, from Core/Ledger.lua's inbox scan). At most
+-- MAX_PER_CHAR are kept a character, the oldest going first.
 -- SELL prices the piece by it all its life (at market once past the hold); it holds the item
 -- against a second buy only for its hold and KEEP_EXTRA_DAYS more.
 -- A save with a newer `v` is a shape this build does not know: nothing reads it and nothing writes
@@ -51,6 +55,9 @@ M.DEPOSIT_SCALE = 3
 -- A record holds the item against a second buy for its hold and this many days more, for a piece
 -- still on its way back or still up; past that only a piece really there holds it.
 M.KEEP_EXTRA_DAYS = 2
+-- A piece posted under another copy of it (PostUnder) has to make this share of its lot's price, or
+-- the player's minimum when that is more: a thinner one does not cover the copies that go lower still.
+M.UNDER_MARGIN = 0.10
 -- A record is kept this many days after its buy, the life of the mail the piece came in: SELL prices
 -- a piece still unsold by it, at market, until then.
 M.KEEP_DAYS = 30
@@ -119,6 +126,13 @@ function M.PostGrid(post)
   return GC.Flips.SilverUp(post, false)
 end
 
+--- What a piece is posted at with another copy of it up at `other`: `post`, or one step of the grid
+--- under the copy when it asks less. `other` nil: none is up.
+function M.PostUnder(post, other)
+  if not whole(other) or other >= post then return post end
+  return GC.Flips.SilverUp(math.max(0, other - GC.Flips.PriceStep(false)), false)
+end
+
 --- One 24-hour post's deposit for an item a vendor pays `vendor` for: 0 without a vendor price.
 function M.Deposit(vendor)
   return M.DEPOSIT_SCALE * GC.ForeverItemMarket.Deposit(vendor)
@@ -128,6 +142,12 @@ end
 --- lot and one 24-hour deposit.
 function M.Profit(post, unit, deposit)
   return math.floor(post * 95 / 100) - unit - (deposit or 0)
+end
+
+--- The least a piece bought at `paid` is posted at within its hold: what gives that back after the 5%
+--- cut, on the silver grid, rounded up.
+function M.Even(paid)
+  return M.PostGrid(math.ceil(paid * 100 / 95))
 end
 
 --- The least SELL asks for a piece posted at `post` once it has been held its hold: 5% of its usual
@@ -200,8 +220,9 @@ local function prune(s, now)
 end
 
 --- `char` bought a piece of `itemID` at `now`, to post at `post` (on the silver grid) and hold
---- `holdDays` days. True when it is written.
-function M.Record(char, itemID, post, holdDays, now)
+--- `holdDays` days. `top` (on the grid, `post` or more) and `paid`: the strategy's own post and what the
+--- piece cost, kept only when both are right. True when it is written.
+function M.Record(char, itemID, post, holdDays, now, top, paid)
   if not isKey(char) or not whole(itemID) or not whole(post) or post % 100 ~= 0 or not days(holdDays)
       or not finite(now) then
     return false
@@ -213,19 +234,21 @@ function M.Record(char, itemID, post, holdDays, now)
     items = {}
     s.chars[char] = items
   end
-  items[itemID] = { at = now, post = post, holdDays = holdDays }
+  if not (whole(top) and top % 100 == 0 and top >= post and whole(paid)) then top, paid = nil, nil end
+  items[itemID] = { at = now, post = post, holdDays = holdDays, top = top, paid = paid }
   prune(s, now)
   return true
 end
 
---- `char`'s record of `itemID` at `now`, while it is kept (KEEP_DAYS): { at, post, holdDays }, or nil.
+--- `char`'s record of `itemID` at `now`, while it is kept (KEEP_DAYS): { at, post, holdDays, top, paid },
+--- or nil.
 function M.Live(char, itemID, now)
   if not isKey(char) or not finite(now) then return nil end
   local s = store(false)
   local items = s and s.chars[char]
   local rec = type(items) == "table" and items[itemID] or nil
   if not live(rec, now) then return nil end
-  return { at = rec.at, post = rec.post, holdDays = rec.holdDays }
+  return { at = rec.at, post = rec.post, holdDays = rec.holdDays, top = rec.top, paid = rec.paid }
 end
 
 -- This session's buys, by item: { n, at }. A session is one character.
@@ -233,7 +256,9 @@ local session = {}
 
 --- A buy went through (UI/SniperFrame.lua's recordPurchaseFacts): `qty` units of `deal.itemID` at
 --- `now`, on the character `context` names. Counted as held this session whatever row it came from;
---- a gear flip row's (`deal.forever` "gearflip") is recorded with its post and its hold.
+--- a gear flip row's (`deal.forever` "gearflip") is recorded with its post, the price its Check named,
+--- its hold, and, where the Check read every copy of the piece, the strategy's post and what it cost
+--- (UI/SniperFrame.lua's _LotPurchaseDeal).
 function M.Bought(context, deal, qty, now)
   if type(deal) ~= "table" or not whole(deal.itemID) or not whole(qty) then return end
   now = finite(now) and now or time()
@@ -241,7 +266,7 @@ function M.Bought(context, deal, qty, now)
   b.n, b.at = b.n + qty, now
   session[deal.itemID] = b
   if deal.forever == "gearflip" and type(context) == "table" then
-    M.Record(context.char, deal.itemID, deal.postUnit, deal.holdDays, now)
+    M.Record(context.char, deal.itemID, deal.postUnit, deal.holdDays, now, deal.topUnit, deal.unitPrice)
   end
 end
 
@@ -325,22 +350,32 @@ function M.Sighting(itemID, unit, now)
 end
 
 --- SELL's gear flip for a position (Core/SellPositions.lua's decoratePosition, handed it by
---- Services/Sell/Compose.lua): nil without G, and unless this character has a kept record of the
---- item, bought from a gear flip row. { post, holdDays, at, days, pastHold, bound, durationIndex },
---- all the record's: its buy day's post on the silver grid, its hold, its buy and the whole days
---- since; past the hold, `bound`, the least SELL then asks (SellBound, on the vendor price known now).
-function M.ForPosition(position, now)
+--- Services/Sell/Compose.lua): nil unless this character has a kept record of the item, bought from a
+--- gear flip row, whatever G says now. { post, named, holdDays, at, days, pastHold, bound, durationIndex },
+--- all the record's: `post`, the most it is posted at, on the silver grid; its hold, its buy and the
+--- whole days since; `bound`, the least SELL asks under a cheaper lot: past the hold SellBound, on the
+--- vendor price known now, within it what gives the money back (Even), or nil for a record that keeps
+--- no cost, which stays at its post. `named`: the price its Check named, when SELL is to post at that
+--- one and not weigh the lots: the day it was bought, and within the hold while no read of its lots is
+--- in hand (`empty`: the auction house answered that there are none).
+function M.ForPosition(position, now, empty)
   if type(position) ~= "table" or not whole(position.itemID) or not finite(now) then return nil end
   if type(position.positionKey) == "string" and position.positionKey:find("^commodity:") then return nil end
-  -- Without G the feature is silent, here as on the board: the piece is SELL's as any other's, and
-  -- its record stays for a payload that carries G again. A G with no item today still prices it.
-  local D = GC.Data
-  if not (D and D.ForeverGearRule and D.ForeverGearRule()) then return nil end
+  -- The record alone: a market can lose its G between the buy and the sale, and the piece is still the
+  -- one bought at that price and for that hold. Without G only the board is silent (Sighting).
   local rec = M.Live(M.Char(), position.itemID, now)
   if not rec then return nil end
   local held = math.max(0, now - rec.at)
   local pastHold = held >= rec.holdDays * M.DAY
-  return { post = rec.post, holdDays = rec.holdDays, at = rec.at, days = math.floor(held / M.DAY),
-    pastHold = pastHold, bound = pastHold and M.SellBound(rec.post, M.VendorUnit(position.itemID)) or nil,
-    durationIndex = M.DURATION_INDEX }
+  local post, bound, named = rec.top or rec.post, nil, nil
+  if pastHold then
+    bound = M.SellBound(post, M.VendorUnit(position.itemID))
+  elseif rec.paid then
+    bound = math.min(M.Even(rec.paid), post)
+  end
+  if rec.top and not pastHold and (held < M.DAY or type(position.levels) ~= "table" and not empty) then
+    named = rec.post
+  end
+  return { post = post, named = named, holdDays = rec.holdDays, at = rec.at, days = math.floor(held / M.DAY),
+    pastHold = pastHold, bound = bound, durationIndex = M.DURATION_INDEX }
 end

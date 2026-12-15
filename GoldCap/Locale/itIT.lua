@@ -617,8 +617,8 @@ GC.Locales.itIT = {
   ["The cancel did not go through: the lot is still listed"] = "L'annullamento non è andato a buon fine: il lotto è ancora in vendita",
   ["The cheapest listing is no longer far enough under the reference price."] =
     "L'inserzione più economica non è più abbastanza sotto il prezzo di riferimento.",
-  ["Another lot of this piece is up for less than its sale price."] =
-    "C'è un'altra inserzione di questo pezzo sotto il suo prezzo di vendita.",
+  ["Another copy of this item is already up for less. Posted under it, this buy makes too little for the risk."] =
+    "Lo stesso oggetto è già in vendita a meno. Messo sotto quel prezzo, questo acquisto rende troppo poco per il rischio.",
   ["Waiting for a fresh look at this piece's market."] =
     "In attesa di un nuovo sguardo al mercato di questo pezzo.",
   ["The cheapest price somebody ELSE is currently asking, from a live Auction House query. Your own listings are excluded, so the number never chases itself downwards."] =

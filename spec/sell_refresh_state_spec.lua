@@ -1060,6 +1060,33 @@ describe("Sell refresh state fence", function()
     assert.is_nil(refreshState(GC).drain["commodity:42"])
   end)
 
+  -- WoW: Forever's gear flips go up at another price once nobody else has one up
+  -- (Core/ForeverGearFlips.lua's ForPosition): that answer prices the piece again. Any other item
+  -- waits for the next compose, as before.
+  for _, case in ipairs({ { name = "prices a gear flip again", flip = { unit = 1399900, post = 1900000 }, more = 1 },
+    { name = "composes nothing for a gear flip already at its post", flip = { unit = 1900000, post = 1900000 }, more = 0 },
+    { name = "composes nothing for any other item", more = 0 } }) do
+    it("a real 'nothing listed' " .. case.name, function()
+      local now, sent, cache = { value = 100 }, { owned = 0, keys = {} }, {}
+      local GC = load(now, sent, cache, function() return { isCommodity = false } end)
+      local driver = GC.SellQuotes.driver
+      driver.item = function() return nil end
+      driver.hasFullResults = function() return true end
+      local builds, answered = 0, nil
+      GC.SellPositions.Build = function()
+        builds = builds + 1
+        answered = (GC.SellState.emptyAnswers[42] or {}).answered
+        return { { itemID = 42, positionKey = "item:42", bagQty = 1, gearFlip = case.flip } }
+      end
+      GC.Sell.Refresh(); GC.Sell.OnOwnedAuctions()
+      local before = builds
+      GC.Sell.OnItemSearchResults(42)
+      assert.is_true(GC.SellState.emptyAnswers[42].answered)
+      assert.equal(case.more, builds - before)
+      if case.more > 0 then assert.is_true(answered) end
+    end)
+  end
+
   -- A request that never came back was recorded exactly like a reply carrying no listings, so
   -- the tab told the player "Nothing listed on the AH right now" about an item the auction
   -- house had said nothing about at all.
