@@ -2628,6 +2628,11 @@ GC.Locales.ptBR = {
   ["Click the row for other choices"] = "Clique na linha para outras opções",
   ["Shift: full tooltips"] = "Shift: dicas completas",
   ["%d more"] = "mais %d",
+  -- HERO: what the set changes in all, on its plate, and the card under the cursor there.
+  ["All your gear"] = "Todo o seu equipamento",
+  ["Each stat now and with the set on"] = "Cada atributo agora e com o conjunto",
+  ["What the gear itself gives, without talents and buffs."] = "O que o equipamento dá por si só, sem talentos nem bônus.",
+  ["%d more stats"] = "mais %d atributos",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Pronto",
   ["Your pick"] = "Sua escolha",

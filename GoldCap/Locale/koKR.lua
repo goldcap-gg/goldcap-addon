@@ -2556,6 +2556,11 @@ GC.Locales.koKR = {
   ["Click the row for other choices"] = "행을 클릭하면 다른 선택지",
   ["Shift: full tooltips"] = "Shift: 전체 툴팁",
   ["%d more"] = "%d개 더",
+  -- HERO: what the set changes in all, on its plate, and the card under the cursor there.
+  ["All your gear"] = "착용 장비 전체",
+  ["Each stat now and with the set on"] = "능력치별 현재 수치와 세트 착용 시 수치",
+  ["What the gear itself gives, without talents and buffs."] = "특성과 강화 효과를 제외한 장비 자체의 수치입니다.",
+  ["%d more stats"] = "능력치 %d개 더",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "완료",
   ["Your pick"] = "내 선택",

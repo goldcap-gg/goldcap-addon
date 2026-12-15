@@ -2703,6 +2703,11 @@ GC.Locales.ukUA = {
   ["Click the row for other choices"] = "Клацніть рядок: інші варіанти",
   ["Shift: full tooltips"] = "Shift: повні підказки",
   ["%d more"] = "ще %d",
+  -- HERO: what the set changes in all, on its plate, and the card under the cursor there.
+  ["All your gear"] = "Усе ваше спорядження",
+  ["Each stat now and with the set on"] = "Кожна характеристика зараз і з набором",
+  ["What the gear itself gives, without talents and buffs."] = "Лише те, що дає саме спорядження, без талантів і бафів.",
+  ["%d more stats"] = "ще характеристик: %d",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Готово",
   ["Your pick"] = "Ваш вибір",

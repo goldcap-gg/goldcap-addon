@@ -2637,6 +2637,11 @@ GC.Locales.esES = {
   ["Click the row for other choices"] = "Haz clic en la fila para ver otras opciones",
   ["Shift: full tooltips"] = "Mayús: tooltips completos",
   ["%d more"] = "%d más",
+  -- HERO: what the set changes in all, on its plate, and the card under the cursor there.
+  ["All your gear"] = "Todo tu equipo",
+  ["Each stat now and with the set on"] = "Cada estadística ahora y con el conjunto puesto",
+  ["What the gear itself gives, without talents and buffs."] = "Lo que da el equipo por sí solo, sin talentos ni beneficios.",
+  ["%d more stats"] = "%d estadísticas más",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Hecho",
   ["Your pick"] = "Tu elección",

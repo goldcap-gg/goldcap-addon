@@ -2700,6 +2700,11 @@ GC.Locales.ruRU = {
   ["Click the row for other choices"] = "Щёлкните строку: другие варианты",
   ["Shift: full tooltips"] = "Shift: полные подсказки",
   ["%d more"] = "ещё %d",
+  -- HERO: what the set changes in all, on its plate, and the card under the cursor there.
+  ["All your gear"] = "Всё ваше снаряжение",
+  ["Each stat now and with the set on"] = "Каждая характеристика сейчас и с набором",
+  ["What the gear itself gives, without talents and buffs."] = "Только то, что даёт само снаряжение, без талантов и баффов.",
+  ["%d more stats"] = "ещё характеристик: %d",
   -- HERO: a slot's other choices under its row.
   ["Done"] = "Готово",
   ["Your pick"] = "Ваш выбор",

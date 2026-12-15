@@ -1,5 +1,11 @@
 # GoldCap
 
+## 0.61.0 (unreleased)
+
+- WoW: Forever: HERO now adds up your whole set, not only one piece at a time. Under the gain you see
+  every stat the set changes in all, the losses too, and with the cursor on that panel the totals of
+  everything you wear: each stat now, with the set on, and the difference.
+
 ## 0.60.0 (2026-12-15)
 
 - WoW: Forever: DEALS, ITEMS offers more blue and purple gear: pieces GoldCap used to turn down though
