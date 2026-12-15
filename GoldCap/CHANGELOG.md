@@ -8,6 +8,8 @@
   same price again: SELL prices it by what is up that day.
 - WoW: Forever: a blue or purple piece the check turns down shows what the buy would really make, not
   the estimate from before the check, and the reason is in plainer words.
+- WoW: Forever: the tooltip of a piece of gear no longer jumps while a scan runs: its Disenchant lines
+  came and went under the cursor.
 
 ## 0.59.2 (2026-12-13)
 

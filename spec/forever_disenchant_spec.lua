@@ -121,3 +121,56 @@ describe("ForeverDisenchant", function()
     assert.is_nil(D.Lines({ itemID = 1, quality = 2, itemLevel = 90, classID = 4, equipLoc = "INVTYPE_CHEST" }, driver))
   end)
 end)
+
+-- The game draws a bag slot's tooltip again every 0.2 s, and during a scan the client lets go of items
+-- it had a moment ago and loads them again (Core/Util.lua's ItemName): the materials' names and the
+-- whole block came and went, and the tooltip jumped (owner, 2026-12-15).
+describe("the disenchant lines of a tooltip that is drawn again", function()
+  local GC, held, asked
+  local CAPE = 14134
+
+  local function left()
+    local out = {}
+    for i, ln in ipairs(GC.Tooltip._ForeverDisenchant("item:" .. CAPE, CAPE) or {}) do out[i] = ln.left end
+    return out
+  end
+
+  before_each(function()
+    held, asked = true, 0
+    _G.C_Item = {
+      GetItemInfo = function()
+        if not held then return nil end
+        return "Twilight Cape", "item:" .. CAPE, 2, 35, 30, "Armor", "Cloth", 1, "INVTYPE_CLOAK", 1, 2111, 4, 1
+      end,
+      GetItemNameByID = function(id) return held and "Material " .. id or nil end,
+      GetItemIconByID = function(id) return id end,
+      RequestLoadItemDataByID = function() asked = asked + 1 end,
+    }
+    GC = helper.loadModule("Core/Util.lua")
+    GC.L = setmetatable({}, { __index = function(_, k) return k end })
+    helper.loadModule("Core/Trigger.lua", GC)
+    helper.loadModule("Core/ForeverDisenchant.lua", GC)
+    GC.Data = { GetItemValue = function() return nil end }
+    helper.loadModule("UI/Tooltip.lua", GC)
+  end)
+
+  after_each(function() _G.C_Item = nil end)
+
+  it("stay as they were once the client has let go of the item and of its materials", function()
+    local first = left()
+    assert.equal(4, #first)
+    assert.is_truthy(first[2]:find("Material 11083", 1, true))
+    held = false
+    local before = asked
+    assert.same(first, left())
+    assert.same(first, left())
+    assert.equal(before, asked) -- and nothing is asked of the client for it
+  end)
+
+  it("wait for an item the client has never had, and come once it has", function()
+    held = false
+    assert.same({}, left())
+    held = true
+    assert.equal(4, #left())
+  end)
+end)

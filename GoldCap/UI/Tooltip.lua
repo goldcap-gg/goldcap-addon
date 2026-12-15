@@ -365,11 +365,21 @@ end
 -- WoW: Forever: the disenchant lines of an item (Core/ForeverDisenchant.lua), from what the client
 -- has loaded of it; nil until it has, for anything that is not gear, and where the module is not
 -- loaded (retail). The materials are priced as every item is (GC.Data.GetItemValue).
+-- What the client said of an item is kept for the session, by item ID (one quality, level and slot each
+-- there), and a material's name by GC.Util.ItemName: a bag slot draws its tooltip again every 0.2 s,
+-- and during a scan the client lets go of items and loads them again, so the lines came and went under
+-- the cursor and the tooltip jumped (owner, 2026-12-15).
+local gearSeen = {}
 function GC.Tooltip._ForeverDisenchant(item, itemID)
   local D = GC.ForeverDisenchant
   if not (D and D.Lines and C_Item and C_Item.GetItemInfo) then return nil end
-  local ok, _, _, quality, itemLevel, _, _, _, _, equipLoc, _, _, classID = pcall(C_Item.GetItemInfo, item)
-  if not ok or type(quality) ~= "number" or type(itemLevel) ~= "number" then return nil end
+  local gear = gearSeen[itemID]
+  if not gear then
+    local ok, _, _, quality, itemLevel, _, _, _, _, equipLoc, _, _, classID = pcall(C_Item.GetItemInfo, item)
+    if not ok or type(quality) ~= "number" or type(itemLevel) ~= "number" then return nil end
+    gear = { itemID = itemID, quality = quality, itemLevel = itemLevel, classID = classID, equipLoc = equipLoc }
+    gearSeen[itemID] = gear
+  end
   -- The materials' names, asked of the client once a session at the first gear tooltip: an unloaded
   -- one was drawn as its id until the next look (owner, 2026-12-01).
   if not GC.Tooltip._matsAsked and D.Materials and C_Item.RequestLoadItemDataByID then
@@ -378,17 +388,12 @@ function GC.Tooltip._ForeverDisenchant(item, itemID)
   end
   -- Settings > TOOLTIP: each on until the player turns it off.
   local prefs = GC.db and GC.db.settings and GC.db.settings.sniper or {}
-  return D.Lines({ itemID = itemID, quality = quality, itemLevel = itemLevel, classID = classID, equipLoc = equipLoc }, {
+  return D.Lines(gear, {
     priceOf = function(id)
       local copper = GC.Tooltip.Headline(GC.Data.GetItemValue(id))
       return copper
     end,
-    nameOf = function(id)
-      local got, name = pcall(C_Item.GetItemNameByID, id)
-      if got and type(name) == "string" and name ~= "" then return name end
-      if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
-      return nil
-    end,
+    nameOf = GC.Util.ItemName,
     iconOf = function(id)
       local got, icon = pcall(C_Item.GetItemIconByID, id)
       return got and icon or nil
@@ -691,7 +696,7 @@ local function onTooltip(tooltip, data)
   local shown = {}
   if recipeID then
     addBlock(tooltip, recipeID, now, nil, shown, nil, stack)
-    local name = link and link:match("|h%[(.-)%]|h") or C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
+    local name = link and link:match("|h%[(.-)%]|h") or GC.Util.ItemName(itemID)
     addBlock(tooltip, itemID, now, (GC.L["Makes %s"]):format(name or ("item " .. itemID)), shown, link)
   else
     addBlock(tooltip, itemID, now, nil, shown, link, stack)
