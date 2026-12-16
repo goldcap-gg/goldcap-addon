@@ -10,6 +10,8 @@
 - WoW: Forever: DEALS, ITEMS: a piece that comes in several versions, like "of the Bear" and "of the
   Owl", now has a row for every version worth buying. Only one of them used to show, and buying it hid
   the rest.
+- WoW: Forever: DEALS, ITEMS checks the most profitable finds first when a lot of them turn up at once,
+  like right after you open the auction house. A row now shows one price, the one its check found.
 - SELL, SOLD OUT says in how many minutes a sale's gold reaches your mailbox. It used to say the money
   was there as soon as the piece sold.
 

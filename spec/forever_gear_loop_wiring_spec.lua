@@ -855,6 +855,19 @@ describe("Forever gear loop wiring", function()
       assert.same({ ["15210/16/14299"] = "armed", ["15210/16/14300"] = "refused:price_rose" }, said)
     end)
 
+    -- The owner's save, 2026-12-17: 156 finds in a round of 144 s and a Check a second, so each waited
+    -- 25 to 30 s for its own, the 80 silver ones behind the 6 silver ones that came before them.
+    it("of the finds waiting, the one that makes the most is Checked first, and of equals the oldest", function()
+      vendor[7001], vendor[7002], vendor[7003] = 1000, 1000, 9000
+      answer({ row(7001, 20, 0, 900, 1), row(7002, 20, 0, 900, 1) }, false)
+      clock = clock + 5
+      answer({ row(7003, 20, 0, 900, 1) }, false)
+      for _ = 1, 10 do turn(); answer({}, false) end
+      local order = {}
+      for _, r in ipairs(checked) do order[#order + 1] = GC.ForeverDeals.KeyOf(r) end
+      assert.same({ 7003, MONKEY, BEAR, 7001, 7002 }, order)
+    end)
+
     it("one bought leaves the other on the board, at the round's end too", function()
       GC.ForeverDeals.Bought(15210, 1, GC.ForeverDeals.LiveRow(MONKEY))
       assert.same({ [BEAR] = 1500 }, names())

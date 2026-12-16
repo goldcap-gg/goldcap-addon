@@ -1463,7 +1463,11 @@ local function setRowDeal(row, deal)
   -- discovery's estimate (GC.BoardRows.Figures). A watched placeholder is not a deal, and its
   -- cells below keep their own rules.
   local qty, total, profit = deal.qty, nil, deal.profit
-  if not deal.pinPlaceholder then qty, total, profit = GC.BoardRows.Figures(deal, verdict) end
+  local unit, measured = deal.unitPrice, nil
+  if not deal.pinPlaceholder then qty, total, profit, measured = GC.BoardRows.Figures(deal, verdict) end
+  -- WoW: Forever: one lot's unit price is its price. A Check that found a lot put up for less since the
+  -- browse left the row saying two ("4s", "3s 95c"; the owner, 2026-12-17).
+  if deal.forever and measured and qty == 1 then unit = total end
   -- A market row's cell shows the target, sold at the AH value; the stress exit it is admitted
   -- and sorted by is on its card and in its panel (Core/DealCard.lua Targets, 2026-11-21).
   local targets = not deal.pinPlaceholder and GC.DealCard and GC.DealCard.Targets(deal, verdict) or nil
@@ -1645,7 +1649,7 @@ local function setRowDeal(row, deal)
       row.priceText:SetTextColor(Theme.color.fgDim[1], Theme.color.fgDim[2], Theme.color.fgDim[3])
     end
   else
-    row.unitText:SetText(GC.Util.FormatMoney(deal.unitPrice))
+    row.unitText:SetText(GC.Util.FormatMoney(unit))
     row.unitText:SetTextColor(Theme.color.fg[1], Theme.color.fg[2], Theme.color.fg[3])
     -- Total cost, not per-unit -- and for a cap row or a checked one the real sum over the levels
     -- it buys, which the cheapest unit times the quantity is not.
@@ -10368,6 +10372,20 @@ local function evaluateLiveItemDeal(itemID, deal)
   return { isCommodity = false, decision = evaluateLive(itemID, nil) }
 end
 
+-- The old search a Check waited out (startRequery's drain case) has answered. The Check of a version's
+-- row goes out now, if its window still shows that row waiting: the versions of an item stand side by
+-- side, and a press on one while the cursor's check of the other was on its way asked for a second
+-- press (2026-12-17). A search, never a purchase: Buy arms on its answer as after any Check. Every
+-- other row keeps the second press.
+function GC.Sniper._AfterDrain(wait)
+  local row, deal = wait.row, wait.deal
+  if not GC.Sniper._VersionKeyed(deal) or not (dialog and dialog:IsVisible() and dialog.row == row) then return end
+  if row.purchaseStage ~= "check" or row.purchaseToken ~= wait.token then return end
+  dialog.primaryBtn:Disable()
+  setDialogStatus(GC.L["checking live price..."])
+  startRequery(row, deal)
+end
+
 -- Both search-result events can carry EITHER consumer, BOTH, or neither: a dialog-open
 -- requery (awaitingRequery[itemID]) and a hover pre-warm (prewarmAttempt.itemID == itemID) are
 -- independent, separately-keyed waiters on the same underlying SendSearchQuery/
@@ -10385,8 +10403,10 @@ function GC.Sniper.OnItemSearchResults(itemID, itemKey)
   if not driver.answersSearch(itemID, itemKey) then return end
   if requeryDraining[itemID] then
     local draining = requeryDraining[itemID]
+    local wait = GC.Sniper._drainWaitRequery[itemID]
     requeryDraining[itemID] = nil
     GC.Sniper._FinishDrainWait(itemID, draining)
+    if wait and wait.draining == draining then GC.Sniper._AfterDrain(wait) end
     return -- consume the old untagged result before any authoritative Check can restart
   end
   local attempt = awaitingRequery[itemID]

@@ -666,10 +666,19 @@ local function liveFinds()
       if list[i].kind == "gearflip" then gearStep(list[i].itemID, list[i].unit, "left") end
     end
   end
+  -- The one that makes the most first, and of equals the oldest. Oldest first made every find of a
+  -- busy round wait out the others, whatever they were worth (the owner's save, 2026-12-17: 156 finds
+  -- in 144 s at a Check a second, each Checked 25 to 30 s after it was seen).
+  for i = 1, #live do live[i].at = i end
+  table.sort(live, function(a, b)
+    local pa, pb = a.row.profit or 0, b.row.profit or 0
+    if pa ~= pb then return pa > pb end
+    return a.at < b.at
+  end)
   return live
 end
 
--- The new lots' Checks, oldest first: one query at most.
+-- The new lots' Checks, in liveFinds' order: one query at most.
 local function checkNext()
   local live = liveFinds()
   for i = 1, #live do

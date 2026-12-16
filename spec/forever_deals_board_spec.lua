@@ -495,6 +495,27 @@ describe("WoW: Forever", function()
     assert.equal("Under market", row.tierChip.label)
   end)
 
+  -- Owner, 2026-12-17: "Aboriginal Sash of the Eagle" read 4s a unit and 3s 95c to pay, the browse's
+  -- price and the one its Check had found since. Several units keep the cheapest one's price.
+  it("says one price for one lot, the one its Check found", function()
+    local api = loadSniper()
+    local setRowDeal = upvalue(api.refreshRows, "setRowDeal")
+    local verdicts = upvalue(upvalue(setRowDeal, "verdictFor"), "verdicts")
+    local said = {}
+    local row = fakeRow()
+    function row.unitText:SetText(t) said.unit = t end
+    function row.priceText:SetText(t) said.price = t end
+    local money = api.GC.Util.FormatMoney
+    local function read(quantity, total)
+      verdicts[19019] = { unitPrice = 8, at = 100, unverified = true, status = "WATCH", stressProfit = 5,
+        quantity = quantity, entryTotal = total }
+      setRowDeal(row, foreverRow(19019, "items", "market"))
+      return said.unit, said.price
+    end
+    assert.same({ money(7), money(7) }, { read(1, 7) })
+    assert.same({ money(8), money(17) }, { read(2, 17) })
+  end)
+
   -- A piece goldcap.gg's gear flips buy (Core/ForeverGearFlips.lua): under market, never a vendor's
   -- sure profit, and measured against its usual price, which SELL posts it under.
   it("names a gear flip under market everywhere, and never in a vendor's words", function()
