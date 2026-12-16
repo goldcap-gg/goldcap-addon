@@ -270,10 +270,17 @@ local function gearStep(itemID, unit, what)
   Loop.GearStep(GC.db, time(), itemID, unit, what)
 end
 
--- A lot the board took as a new row waits for its Check; a gear flip's is a find of the count.
-local function push(itemID, unit, kind)
-  rounds:Push(itemID, unit, GetTime(), kind)
-  if kind == "gearflip" then Loop.GearFind(GC.db, time(), itemID, unit) end
+-- A row the board just took waits for its Check, by its own name (GC.ForeverDeals.KeyOf): the
+-- versions of an item each wait for theirs. A gear flip's is a find of the count.
+local function push(row)
+  rounds:Push(GC.ForeverDeals.KeyOf(row), row.unitPrice, GetTime(), row.forever)
+  if row.forever == "gearflip" then Loop.GearFind(GC.db, time(), row.itemID, row.unitPrice) end
+end
+
+-- The key a version's row was seen under, as the journal writes one; nil for any other row.
+local function rowKeyText(row)
+  return row.slot ~= nil
+    and Loop.KeyText({ itemID = row.itemID, itemLevel = row.keyLevel, itemSuffix = row.keySuffix }) or nil
 end
 
 -- A lot under the vendor price goes to the board. True when it is a new row there (or its price
@@ -316,7 +323,7 @@ local function askAbout(list)
 end
 
 -- The ring's finds (ClickUp 1an60e00aga), for the save's journal (Loop.NoteHit, Loop.NoteRing):
---   ringTag[itemID]   the unit of a lot the ring saw first, until its Check is written down;
+--   ringTag[key]      the unit of a lot the ring saw first, by its row's name, until its Check is written down;
 --   ringFound[itemID] { unit, at, part }: a lot the ring saw first, until the next whole read of its
 --                     part (Loop.C.PARTS) says whether it was still up at that price.
 local ringTag, ringFound = {}, {}
@@ -326,10 +333,11 @@ local ringTag, ringFound = {}, {}
 local function takeMarket(m, settled, ring)
   local flip = m.market.kind == "gearflip"
   local live = flip and GC.ForeverDeals.LiveGearFlip or GC.ForeverDeals.LiveMarket
-  if live(m.itemID, m.unit, m.qty, m.market, time(), settled) ~= "new" then return false end
-  push(m.itemID, m.unit, flip and "gearflip" or nil)
+  local answer, row = live(m.itemID, m.unit, m.qty, m.market, time(), settled)
+  if answer ~= "new" then return false end
+  push(row)
   if ring then
-    ringTag[m.itemID] = m.unit
+    ringTag[GC.ForeverDeals.KeyOf(row)] = m.unit
     ringFound[m.itemID] = { unit = m.unit, at = GetTime(), part = ring.part }
     Loop.NoteRing(GC.db, time(), "finds")
   end
@@ -456,9 +464,9 @@ local function endRound()
     for _, v in ipairs(later[itemID] or {}) do
       sightings[#sightings + 1] = { kind = "gearflip", unit = v.floor, qty = v.qty, info = v.market }
     end
-    if GC.ForeverDeals.LiveBest(itemID, sightings, time()) == "new" then
-      local row = GC.ForeverDeals.LiveRow(itemID)
-      if row then push(itemID, row.unitPrice, row.forever) end
+    local answer, rows = GC.ForeverDeals.LiveBest(itemID, sightings, time())
+    if answer == "new" then
+      for i = 1, #rows do push(rows[i]) end
       fresh = true
     end
     local keys = {}
@@ -666,15 +674,16 @@ local function checkNext()
   local live = liveFinds()
   for i = 1, #live do
     local hit, row = live[i].hit, live[i].row
-    local named = S._named[hit.itemID]
+    local named = S._named[row.itemID]
     if named then named.at = GetTime() end
     if S._CheckNow(row) then
       rounds:Take(hit.itemID)
       G.run = G.run + 1
-      local key = named and named.entry and GC.KeyPoll.VariantKeyFor(named.entry, 0) or { itemID = hit.itemID }
+      local key = rowKeyText(row) or Loop.KeyText(named and named.entry and GC.KeyPoll.VariantKeyFor(named.entry, 0)
+        or { itemID = row.itemID })
       local via = ringTag[hit.itemID] == hit.unit and "ring" or nil
       ringTag[hit.itemID] = nil
-      Loop.NoteHit(GC.db, time(), Loop.KeyText(key), hit.unit, row.refUnit, GetTime() - hit.at, row.forever, via)
+      Loop.NoteHit(GC.db, time(), key, hit.unit, row.refUnit, GetTime() - hit.at, row.forever, via)
       if row.forever == "gearflip" then gearStep(hit.itemID, hit.unit, "checked") end
       return true
     end
@@ -928,8 +937,9 @@ end
 -- What became of a find (ClickUp 1an60dzy9nt): its Check's answer, from the one routing point every
 -- live decision on a lot goes through (UI/SniperFrame.lua's evaluateLiveItemDeal), and the buy.
 -- Written into the find's line of the save's journal, for reading where lots are lost.
-function S._GearOutcome(itemID, decision, lotCount)
-  local row = GC.ForeverDeals.LiveRow(itemID)
+-- `key`: the name of the row the Check was of, when an item has several.
+function S._GearOutcome(itemID, decision, lotCount, key)
+  local row = GC.ForeverDeals.LiveRow(key or itemID)
   if not row or type(decision) ~= "table" then return end
   local outcome
   if lotCount == 0 then
@@ -940,7 +950,7 @@ function S._GearOutcome(itemID, decision, lotCount)
     outcome = "refused:" .. tostring(decision.reasons and decision.reasons[1])
   end
   if decision.waiting then waiting[itemID] = true else waiting[itemID] = nil end
-  Loop.NoteOutcome(GC.db, itemID, outcome)
+  Loop.NoteOutcome(GC.db, itemID, outcome, rowKeyText(row))
   if row.forever == "gearflip" then
     gearStep(itemID, row.unitPrice, outcome)
     -- Armed to be posted under another copy of the piece, not at the row's own post.
@@ -951,17 +961,23 @@ function S._GearOutcome(itemID, decision, lotCount)
 end
 
 local bought = GC.ForeverDeals.Bought
-function GC.ForeverDeals.Bought(itemID, qty)
-  local row = GC.ForeverDeals.LiveRow(itemID)
+function GC.ForeverDeals.Bought(itemID, qty, deal)
+  local row = GC.ForeverDeals.LiveRow(deal and deal.slot or itemID)
   if row then
-    Loop.NoteOutcome(GC.db, itemID, "bought")
+    Loop.NoteOutcome(GC.db, itemID, "bought", rowKeyText(row))
     if row.forever == "gearflip" then gearStep(itemID, row.unitPrice, "bought") end
   end
   -- A round goes on through the buy window now (G.Hold): what it read of the item before the buy
   -- would put the lot just bought back on the board at the round's end. The next round reads it.
-  rounds:Forget(itemID)
+  -- Of a version's row, only what it read of that version: the item's others still stand.
+  if deal and deal.slot then
+    rounds:Forget(itemID, { itemLevel = deal.keyLevel, itemSuffix = deal.keySuffix })
+    rounds:Take(deal.slot)
+  else
+    rounds:Forget(itemID)
+  end
   ringFound[itemID] = nil
-  return bought(itemID, qty)
+  return bought(itemID, qty, deal)
 end
 
 -- The vendor price of an item the loop asked about is kept the moment the client has it.

@@ -765,12 +765,22 @@ function GC.Sniper._RealmCount()
   return count
 end
 
+-- A row's own name: its item, or on WoW: Forever the item and the version the row is priced for
+-- (`slot`, GC.ForeverDeals.KeyOf), of which an item may have several on the board. Everything kept
+-- per row -- its verdict, its NEW mark, its bell, which row is held under the cursor or the buy
+-- window -- is kept by this name; what is one per item stays by the item: the search on its way, a
+-- purchase, a pin, a hidden item. A field, not a local: this chunk sits at its 200-local ceiling.
+function GC.Sniper._RowKey(deal)
+  return deal.slot or deal.itemID
+end
+
 local function sortedDeals()
   -- T6: the hovered row's own deal (if any) is excluded here too, same as an
   -- activeItemID-pinned one -- refreshRows() below never re-stamps that row, so if its deal
   -- stayed in `list` it would render TWICE: frozen in its own row and fresh wherever the
   -- rest of the list now ranks it.
-  local hoveredItemID = hoveredRow and hoveredRow.deal and hoveredRow.deal.itemID
+  local rowKey = GC.Sniper._RowKey
+  local hoveredKey = hoveredRow and hoveredRow.deal and rowKey(hoveredRow.deal)
   -- Same reasoning, second case: refreshRows() also skips any row carrying a purchaseStage, so
   -- an open Check/Buy freezes that row on its deal. activeItemID is NOT a substitute here --
   -- armCheck deliberately releases the pin (so a second Check can be started) while leaving
@@ -781,7 +791,7 @@ local function sortedDeals()
     local frozenDeal = rows[i].purchaseStage and (rows[i].purchaseDeal or rows[i].deal) or nil
     if frozenDeal and frozenDeal.itemID then
       frozen = frozen or {}
-      frozen[frozenDeal.itemID] = true
+      frozen[rowKey(frozenDeal)] = true
     end
   end
   local list = {}
@@ -789,10 +799,13 @@ local function sortedDeals()
   -- its row is frozen under the cursor, under an open Check/Buy, or under a display pin.
   -- A closure inside this function, not a file-level helper: locals declared inside a function
   -- cost nothing against Lua's 200-local chunk ceiling, and this file sits at it.
-  local function renders(itemID)
-    return not activeItemID[itemID] and itemID ~= hoveredItemID
-      and not (frozen and frozen[itemID])
-      and not (dialog and dialog.row and dialog.deal and dialog.deal.itemID == itemID)
+  -- A purchase under way is of one version: the item's other rows stay on the board (the row it is
+  -- of is the frozen one).
+  local function renders(deal)
+    local key = rowKey(deal)
+    return (deal.slot ~= nil or not activeItemID[deal.itemID]) and key ~= hoveredKey
+      and not (frozen and frozen[key])
+      and not (dialog and dialog.row and dialog.deal and rowKey(dialog.deal) == key)
   end
   -- The NEW marks and "newest first" (Core/BoardNew.lua) are told every row the board's store
   -- holds, the ones held on screen and the refused ones too: left out here, a row under the cursor
@@ -809,8 +822,8 @@ local function sortedDeals()
   if GC.ForeverScan and GC.ForeverScan.Enabled and GC.ForeverScan.Enabled() and GC.ForeverDeals then
     for _, deal in ipairs(GC.ForeverDeals.Rows()) do
       if deal.board == board then
-        held[#held + 1] = deal.itemID
-        if renders(deal.itemID) then list[#list + 1] = deal end
+        held[#held + 1] = rowKey(deal)
+        if renders(deal) then list[#list + 1] = deal end
       end
     end
     return done()
@@ -821,7 +834,7 @@ local function sortedDeals()
   if board == "items" then
     for itemID, deal in pairs(GC.Sniper._realmDeals or {}) do
       held[#held + 1] = itemID
-      if renders(itemID) then list[#list + 1] = deal end
+      if renders(deal) then list[#list + 1] = deal end
     end
     return done()
   end
@@ -832,7 +845,7 @@ local function sortedDeals()
     -- cursor or a purchase.
     for _, deal in ipairs(scanDeals) do
       held[#held + 1] = deal.itemID
-      if renders(deal.itemID) then
+      if renders(deal) then
         list[#list + 1] = deal
       end
     end
@@ -840,7 +853,7 @@ local function sortedDeals()
   end
   for itemID, deal in pairs(deals) do
     held[#held + 1] = itemID
-    if renders(itemID) then
+    if renders(deal) then
       list[#list + 1] = deal
     end
   end
@@ -872,7 +885,7 @@ local SORT_VALUE = {
   profit = function(deal) local _, _, profit = GC.BoardRows.Figures(deal, verdictFor(deal)); return profit end,
   -- ITEM's header: newest first, by when the row came onto the board (Core/BoardNew.lua). Rows
   -- that came together keep the usual order (the comparator's tiebreak).
-  new = function(deal) return GC.BoardNew and GC.BoardNew.Since(GC.Sniper._Board(), deal.itemID) or 0 end,
+  new = function(deal) return GC.BoardNew and GC.BoardNew.Since(GC.Sniper._Board(), GC.Sniper._RowKey(deal)) or 0 end,
 }
 
 -- Applies the header-click sort override (if any) on a COPY of `list` -- `list` here is
@@ -974,12 +987,12 @@ end
 -- its own, longer clock (LIM.REFUSAL_TTL_SECONDS), and is let go of when it does, so the walk --
 -- which reads `verdicts` directly -- sees the same unasked question the board does.
 verdictFor = function(deal)
-  local v = deal and deal.itemID and verdicts[deal.itemID]
+  local v = deal and deal.itemID and verdicts[GC.Sniper._RowKey(deal)]
   if not v then return nil end
   if v.unitPrice ~= deal.unitPrice then return nil end
   if v.buyable and (GetTime() - v.at) > LIM.VERIFY_TRUST_SECONDS then return nil end
   if GC.Sniper._RefusalLapsed(v, GetTime()) then
-    verdicts[deal.itemID] = nil
+    verdicts[GC.Sniper._RowKey(deal)] = nil
     return nil
   end
   return v
@@ -1199,13 +1212,13 @@ local function renderList()
     -- computing. Every change to the board goes through refreshRows, and refreshRows is what
     -- calls this, so the published slice is never older than the board it describes.
     GC.Sniper._verifySlice = slice
-    for i = 1, #slice do inSlice[slice[i].itemID] = true end
+    for i = 1, #slice do inSlice[GC.Sniper._RowKey(slice[i])] = true end
   end
   for i = 1, #pinnedRows do
     local entry = pinnedRows[i]
     if not entry.pinPlaceholder
-        and (inSlice[entry.itemID] or GC.Sniper._drillQueue:Has(entry.itemID)) then
-      pendingRows[entry.itemID] = true
+        and (inSlice[GC.Sniper._RowKey(entry)] or GC.Sniper._drillQueue:Has(entry.itemID)) then
+      pendingRows[GC.Sniper._RowKey(entry)] = true
     end
   end
   GC.Sniper._pendingRows = pendingRows
@@ -1422,7 +1435,7 @@ local function setRowDeal(row, deal)
   -- OnFinished (that only runs on natural completion), so the flash/alpha reset that
   -- normally happens there has to be done explicitly here too. Only stops on an itemID
   -- CHANGE -- the same item re-stamped with a fresher price (still mid-flash) keeps flashing.
-  if row.flashAnim and row.deal and row.deal.itemID ~= deal.itemID then
+  if row.flashAnim and row.deal and GC.Sniper._RowKey(row.deal) ~= GC.Sniper._RowKey(deal) then
     row.flashAnim:Stop()
     row.flash:Hide()
     row.flash:SetAlpha(1)
@@ -1468,8 +1481,8 @@ local function setRowDeal(row, deal)
   -- otherwise a row that goes empty and comes back showing the exact same deal would stay
   -- invisible, `row:Show()` below being the one thing the skip must never skip.
   local sig = table.concat({
-    deal.itemID, deal.unitPrice, qty, tostring(deal.avail), tostring(total),
-    (GC.Sniper._pendingRows or {})[deal.itemID] and 1 or 0, profit, tostring(deal.discount),
+    GC.Sniper._RowKey(deal), deal.unitPrice, qty, tostring(deal.avail), tostring(total),
+    (GC.Sniper._pendingRows or {})[GC.Sniper._RowKey(deal)] and 1 or 0, profit, tostring(deal.discount),
     (verdict and verdict.unverified) and 1 or 0, GC.BoardRows.Bucket(verdict),
     deal.pinPlaceholder and 1 or 0, deal.priceUnknown and 1 or 0, tostring(deal.action),
     pinned and 1 or 0, (verdict and verdict.status) or "", (verdict and verdict.buyable) and 1 or 0,
@@ -1582,7 +1595,7 @@ local function setRowDeal(row, deal)
   -- An Items-board lot whose Check armed Buy (`unverified`: WATCH with a candidate) is not a
   -- refusal either: it read WATCH, and the player took the board's one row ready to buy for one
   -- still waiting on its Check (owner, 2026-11-23, "Deanship Claymore ... WATCH").
-  local chip = GC.BoardRows.Label(verdict, (GC.Sniper._pendingRows or {})[deal.itemID])
+  local chip = GC.BoardRows.Label(verdict, (GC.Sniper._pendingRows or {})[GC.Sniper._RowKey(deal)])
   if deal.forever and (not verdict or verdict.buyable or verdict.unverified) then
     -- A row of an item in a group the player follows says so (GC.Sniper._GroupNote has the rest);
     -- its kind is in the tooltip.
@@ -1814,7 +1827,7 @@ end
 -- part of the name of an uncommon item, whose name is green too (owner, 2026-12-01). "" for any
 -- other row, and for a watched placeholder, which is no row of the board.
 function GC.Sniper._NewMark(deal)
-  if deal.pinPlaceholder or not GC.BoardNew or not GC.BoardNew.IsNew(GC.Sniper._Board(), deal.itemID) then
+  if deal.pinPlaceholder or not GC.BoardNew or not GC.BoardNew.IsNew(GC.Sniper._Board(), GC.Sniper._RowKey(deal)) then
     return ""
   end
   return GC.Util.Colored(GC.Kit.Tokens.color.goldText, GC.L["NEW"]) .. " "
@@ -3378,9 +3391,10 @@ end
 -- cheapest lot of the item's other keys the gear loop read lately (GC.Sniper._GearOtherKeyFloor),
 -- and `marketFresh`: whether it read the item's class whole lately (GC.Sniper._GearMarketFresh),
 -- and `oneKey`: whether the search read every lot of the piece (SniperDecision._GearFlipLot), which
--- only a gear flip's Check reads.
-function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots, otherKeyUnit, marketFresh, oneKey)
-  local ceiling = GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(itemID)
+-- only a gear flip's Check reads. `key`: the name of the row the Check is of (GC.Sniper._RowKey),
+-- whose own price and version it is held to; nil for the item's row.
+function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots, otherKeyUnit, marketFresh, oneKey, key)
+  local ceiling = GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(key or itemID)
   if not ceiling then return nil end
   local input = { ceilingUnit = ceiling.ceilingUnit, kind = ceiling.kind,
     exitUnit = ceiling.exitUnit, lots = type(lots) == "table" and lots or {},
@@ -3389,7 +3403,7 @@ function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots, otherKeyUnit, market
   -- the player has left for it, read now, so a lot bought a moment ago counts.
   if ceiling.item then
     input.refUnit, input.depositUnit, input.version = ceiling.refUnit, ceiling.depositUnit, ceiling.version
-    input.room, input.perDay = GC.ForeverDeals.Room(itemID, ceiling.perDay), ceiling.perDay
+    input.room, input.perDay = GC.ForeverDeals.Room(itemID, ceiling.perDay, ceiling.version), ceiling.perDay
   end
   -- A gear flip's window, post and whether a piece is held (Core/ForeverGearFlips.lua).
   input.flip = ceiling.flip
@@ -3644,7 +3658,9 @@ driver = {
       variant.battlePetSpeciesID)
   end,
 
-  sendSearch = function(itemID)
+  -- `deal`: the row the search is for. A row priced for one version searches that version's own key,
+  -- the one it was seen under, whatever else is up of the item.
+  sendSearch = function(itemID, deal)
     trace("search: item " .. tostring(itemID))
     -- Every background search of ours waits for an unanswered keys batch (canDrillNow,
     -- maybeStartPrewarm, the verify walk, mayScan); the player's own Check does not -- it is the
@@ -3653,7 +3669,9 @@ driver = {
     -- background searches for the rest of its timeout. A late answer is still recognised for
     -- what it is (see _WriteOffKeys).
     if GC.Sniper._KeysOutstanding() then GC.Sniper._WriteOffKeys("search") end
-    local key = driver.variantKey(itemID) or C_AuctionHouse.MakeItemKey(itemID)
+    local key = GC.Sniper._VersionKeyed(deal)
+      and C_AuctionHouse.MakeItemKey(itemID, deal.keyLevel or 0, deal.keySuffix, 0)
+      or driver.variantKey(itemID) or C_AuctionHouse.MakeItemKey(itemID)
     driver.lastSearchKey[itemID] = key
     -- Classification is asked of the BARE key through driver.getKeyInfo on purpose: isCommodity
     -- is a fact about the ITEM, not about one of its item-level variants, and the bare key is
@@ -6801,9 +6819,9 @@ local function consumePurchasedDeal(deal, boughtQty)
   if GC.ForeverDeals and GC.ForeverDeals.Drop then
     local board = deal.boardDeal or deal
     if board.forever and type(boughtQty) == "number" and GC.ForeverDeals.Bought then
-      GC.ForeverDeals.Bought(deal.itemID, boughtQty)
+      GC.ForeverDeals.Bought(deal.itemID, boughtQty, board)
     else
-      GC.ForeverDeals.Drop(deal.itemID)
+      GC.ForeverDeals.Drop(deal.itemID, board)
     end
   end
 end
@@ -8055,7 +8073,7 @@ local function applyRequeryResult(row, itemID, live)
     if GC.Sniper._realmDeals then GC.Sniper._realmDeals[itemID] = nil end -- same reason as consumePurchasedDeal
     -- WoW: Forever: the lead comes off the board until the next scan says otherwise
     -- (GC.ForeverDeals.Drop); a board rebuilt from the same fold would put it straight back.
-    if GC.ForeverDeals and GC.ForeverDeals.Drop then GC.ForeverDeals.Drop(itemID) end
+    if GC.ForeverDeals and GC.ForeverDeals.Drop then GC.ForeverDeals.Drop(itemID, deal) end
     for i = #scanDeals, 1, -1 do
       if scanDeals[i].itemID == itemID then table.remove(scanDeals, i) end
     end
@@ -8155,12 +8173,13 @@ local function issueRequerySearch(attempt)
   local held = GC.Sniper._KeysOutstanding()
   if driver.isReady() and not held then
     -- The item's variant keys first, where they are owed: the search goes once they are in.
-    local naming = GC.Sniper._VariantsOwed(attempt.itemID) and GC.Sniper._SendNaming(attempt.itemID, attempt)
+    local naming = not GC.Sniper._VersionKeyed(attempt.deal) and GC.Sniper._VariantsOwed(attempt.itemID)
+      and GC.Sniper._SendNaming(attempt.itemID, attempt)
     if naming == "sent" then return end
     if naming == "wait" then pendingRequerySend[attempt.itemID] = attempt return end
     attempt.sent = true
     attempt.overBatch = GC.Sniper._OrphanLive()
-    driver.sendSearch(attempt.itemID)
+    driver.sendSearch(attempt.itemID, attempt.deal)
     return
   end
   pendingRequerySend[attempt.itemID] = attempt
@@ -8178,6 +8197,12 @@ end
 GC.Sniper._named = GC.Sniper._named or {}
 
 function GC.Sniper._VariantsOwed() return false end
+
+-- Whether a row names the very key its Check searches (WoW: Forever's row of one version): nothing is
+-- owed of its item's other keys then.
+function GC.Sniper._VersionKeyed(deal)
+  return type(deal) == "table" and deal.slot ~= nil and deal.keySuffix ~= nil
+end
 
 -- What the last browse by this item's name said, while it stands: an entry shaped like the key
 -- polls' ({ itemID, variants = { { itemLevel, itemSuffix, battlePetSpeciesID, floor } } }), or nil
@@ -8497,14 +8522,16 @@ local function maybeStartPrewarm(deal, auto, find)
   -- The item's variant keys first, where they are owed (GC.Sniper._VariantsOwed): this turn is the
   -- browse by its name, and the next one searches the variant it names. Searched on its bare key,
   -- an item filed under one key per suffix comes back with no lots, and the row reads "gone".
-  if GC.Sniper._VariantsOwed(itemID) then return GC.Sniper._SendNaming(itemID) == "sent" end
+  if not GC.Sniper._VersionKeyed(deal) and GC.Sniper._VariantsOwed(itemID) then
+    return GC.Sniper._SendNaming(itemID) == "sent"
+  end
 
   prewarmToken = prewarmToken + 1
   -- `find`: the check of something AUTO found (a drill, the gear loop's), counted when it answers.
   -- `auto`: a background Check (the verify walk's, the gear loop's), never a hover.
   local attempt = { itemID = itemID, token = prewarmToken, deal = deal, sent = true, find = find, auto = auto }
   prewarmAttempt = attempt
-  driver.sendSearch(itemID)
+  driver.sendSearch(itemID, deal)
   -- Which of the client's searches was this one (WoW: Forever counts them; nil on retail).
   attempt.seq = GC.Sniper._searchSeq
 
@@ -8536,7 +8563,7 @@ function GC.Sniper._HoverPrewarm(row)
     if GC.Sniper._PointerRow() ~= row or not row.deal or not (row.IsVisible and row:IsVisible()) then return false end
   elseif GC.Sniper._oneClickRows then
     GC.Sniper._warmRow = row -- GC.Sniper._PointerRow
-    GC.Sniper._warmItem = row.deal and row.deal.itemID -- GC.Sniper._TickOneClick
+    GC.Sniper._warmItem = row.deal and GC.Sniper._RowKey(row.deal) -- GC.Sniper._TickOneClick
   end
   if not row.deal then return false end
   if maybeStartPrewarm(row.deal) then
@@ -8554,7 +8581,7 @@ function GC.Sniper._HoverPrewarm(row)
     -- spent asking would claim the send for nothing.
     local warm = row.deal.prewarm
     if not (warm and GetTime() - warm.at <= LIM.PREWARM_TTL_SECONDS and GC.Sniper._PrewarmLatest(warm))
-        and not GC.Sniper._VariantsOwed(row.deal.itemID) then
+        and (GC.Sniper._VersionKeyed(row.deal) or not GC.Sniper._VariantsOwed(row.deal.itemID)) then
       GC.Sniper._hoverOwed = row
     end
   end
@@ -8590,7 +8617,7 @@ stampVerdict = function(deal, data, manual)
   for itemID, v in pairs(verdicts) do
     if GC.Sniper._RefusalLapsed(v, now) then verdicts[itemID] = nil end
   end
-  local previous = verdicts[deal.itemID]
+  local previous = verdicts[GC.Sniper._RowKey(deal)]
   local samePrice = previous and previous.unitPrice == deal.unitPrice
   -- A buy, for the bell: SAFE, or a lot the Check would buy (GC.BoardRows.Bucket's BUY).
   local wasBuyable = samePrice and (previous.buyable or (previous.unverified and GC.BoardRows.Bucket(previous) == "BUY"))
@@ -8612,7 +8639,7 @@ stampVerdict = function(deal, data, manual)
     token = decision and decision.reasons and decision.reasons[1]
     reason = GC.SniperDecision.ReasonText(token or "live_verification_required")
   end
-  verdicts[deal.itemID] = {
+  verdicts[GC.Sniper._RowKey(deal)] = {
     unitPrice = deal.unitPrice, at = GetTime(), manual = kept,
     buyable = buyable, unverified = unverified, status = status, reason = reason,
     stressProfit = data and data.decision and data.decision.stressProfit,
@@ -8663,7 +8690,7 @@ stampVerdict = function(deal, data, manual)
     setStatus(GC.Sniper._hiddenShown, 4)
   end
 
-  local buys = buyable or (unverified and GC.BoardRows.Bucket(verdicts[deal.itemID]) == "BUY")
+  local buys = buyable or (unverified and GC.BoardRows.Bucket(verdicts[GC.Sniper._RowKey(deal)]) == "BUY")
   if manual or not buys or wasBuyable then return end -- ping the transition only, never every re-check
   -- Final review I6: a cap decision rings through drainCapPings instead (the cap branch of
   -- evaluateLiveCommodityDeal/evaluateLiveItemDeal queues the deal into pendingCapPings, and it
@@ -8674,9 +8701,10 @@ stampVerdict = function(deal, data, manual)
   -- Per ITEM, never a global mute. A watched item whose floor is reset every few seconds is a
   -- real sequence of opportunities and every one of them still SHOWS -- but a bell every five
   -- seconds stops carrying information, and two different items must never silence each other.
-  local rang = GC.Sniper._rangAt[deal.itemID]
+  local key = GC.Sniper._RowKey(deal)
+  local rang = GC.Sniper._rangAt[key]
   if rang and (GetTime() - rang) < LIM.RING_FLOOR_SECONDS then return end
-  GC.Sniper._rangAt[deal.itemID] = GetTime()
+  GC.Sniper._rangAt[key] = GetTime()
   -- Find the row by the SAME key the verdict itself is filed under -- item and asking price --
   -- and NOT by table identity the way pingNewHotDeals does. That difference is the whole bug
   -- behind "the Buy button appeared but it never made a sound": identity is right for a HOT
@@ -8688,7 +8716,7 @@ stampVerdict = function(deal, data, manual)
   -- noise -- but "not on screen" has to mean what the player sees, not what Lua allocated.
   for i = 1, #rows do
     local row = rows[i]
-    if row.deal and row.deal.itemID == deal.itemID
+    if row.deal and GC.Sniper._RowKey(row.deal) == key
         and row.deal.unitPrice == deal.unitPrice and row:IsShown() then
       flashRow(row)
       -- A deal: the item is looked at more often for a while (GC.Sniper._hot). A lot is not: its
@@ -8713,7 +8741,7 @@ end
 -- a caller with no render of its own ahead knows to ask for one. A field, not a local: this
 -- chunk sits near its 200-local ceiling.
 function GC.Sniper._LeavePane(deal)
-  local v = deal and deal.itemID and verdicts[deal.itemID]
+  local v = deal and deal.itemID and verdicts[GC.Sniper._RowKey(deal)]
   if not (v and v.manual) then return false end
   v.manual = nil
   return true
@@ -8754,7 +8782,7 @@ local function resolvePrewarm(itemID, data)
   -- That answer, when it is a buy, is a deal (DEALS' AUTO readout, Core/AutoReadout.lua).
   local counted = false
   if deal and deal.forever and GC.ForeverDeals and GC.ForeverDeals.Checked then
-    counted = attempt.auto and GC.ForeverDeals.Checked(itemID) or false
+    counted = attempt.auto and GC.ForeverDeals.Checked(GC.Sniper._RowKey(deal)) or false
   elseif attempt.find and GC.AutoReadout then
     GC.AutoReadout.Note("checked")
     counted = true
@@ -8768,7 +8796,7 @@ local function resolvePrewarm(itemID, data)
   -- filed under a price nothing on the board is asking. The pre-warm cache above is still set:
   -- that is keyed by the attempt, not by price.
   if not (data and data.decision and data.decision.cap) then stampVerdict(deal, data) end
-  if counted and data and GC.AutoReadout and GC.BoardRows.IsBuy(verdicts[itemID]) then
+  if counted and data and GC.AutoReadout and GC.BoardRows.IsBuy(verdicts[GC.Sniper._RowKey(deal)]) then
     GC.AutoReadout.Note("deals")
   end
 end
@@ -8834,7 +8862,7 @@ function GC.Sniper._VerifySlice(list)
     -- top rows filled with buys it could not make, re-checked every two minutes, while the
     -- affordable deal beneath them never got its first look (review I-2). Gold arriving gives
     -- it a seat back -- and the walk's first claim (stepVerifyWalk, GC.Sniper.OnPlayerMoney).
-    local v = verdicts[deal.itemID]
+    local v = verdicts[GC.Sniper._RowKey(deal)]
     local seated = true
     if v and v.needsGold and v.unitPrice == deal.unitPrice then
       wallet = wallet or GetMoney()
@@ -8877,7 +8905,7 @@ local function stepVerifyWalk()
   -- out a refusal's re-check interval. GC.Sniper.OnPlayerMoney also brings the walk forward.
   for i = 1, limit do
     local deal = list[i]
-    local v = verdicts[deal.itemID]
+    local v = verdicts[GC.Sniper._RowKey(deal)]
     if v and v.needsGold and v.unitPrice == deal.unitPrice and not deal.pinPlaceholder
         and not GC.Sniper._IsWatched(deal.itemID) and v.needsGold <= GetMoney() then
       if maybeStartPrewarm(deal, true) then
@@ -8902,7 +8930,7 @@ local function stepVerifyWalk()
     -- A placeholder is skipped too -- there is nothing to buy and its unitPrice may be 0, so
     -- verifying one would burn a search slot and stamp a verdict keyed to a meaningless price.
     if not GC.Sniper._IsWatched(deal.itemID) and not deal.pinPlaceholder then
-      local v = verdicts[deal.itemID]
+      local v = verdicts[GC.Sniper._RowKey(deal)]
       if not (v and v.unitPrice == deal.unitPrice) then
         -- Stop on a query actually going out -- one per walk at most. A row that DECLINED to
         -- send is not progress and must not end the walk: its blocker may never clear (an
@@ -8923,7 +8951,7 @@ local function stepVerifyWalk()
       -- may have moved underneath it since. Only reached for a row pass 1 already confirmed
       -- carries a same-price verdict (a mismatched or absent one would have sent above and
       -- returned) -- an AVOID verdict gets the long leash, everything else the normal one.
-      local v = verdicts[deal.itemID]
+      local v = verdicts[GC.Sniper._RowKey(deal)]
       if v and v.unitPrice == deal.unitPrice then
         local interval = (v.status == "AVOID") and LIM.VERIFY_AVOID_INTERVAL_SECONDS
           or LIM.VERIFY_INTERVAL_SECONDS
@@ -9736,12 +9764,13 @@ function GC.Sniper.OnThrottleReady()
       if not driver.isReady() then return end
       if held then GC.Sniper._WriteOffKeys("check") end
       pendingRequerySend[itemID] = nil
-      local naming = GC.Sniper._VariantsOwed(itemID) and GC.Sniper._SendNaming(itemID, attempt)
+      local naming = not GC.Sniper._VersionKeyed(attempt.deal) and GC.Sniper._VariantsOwed(itemID)
+        and GC.Sniper._SendNaming(itemID, attempt)
       if naming == "sent" then return end
       if naming == "wait" then pendingRequerySend[itemID] = attempt return end
       attempt.sent = true
       attempt.overBatch = GC.Sniper._OrphanLive()
-      driver.sendSearch(itemID)
+      driver.sendSearch(itemID, attempt.deal)
       return
     end
   end
@@ -10256,7 +10285,8 @@ end
 -- M8: this is not only a reader. On the cap path it WRITES the Items board (the cap deal goes
 -- into GC.Sniper._realmDeals), files that deal's verdict, and queues its board-ring into
 -- pendingCapPings -- see the cap branch below.
-local function evaluateLiveItemDeal(itemID)
+-- `deal`: the row the search was for, whose own ceiling a WoW: Forever lot is held to.
+local function evaluateLiveItemDeal(itemID, deal)
   if not driver.itemResult(itemID) then return nil end
   -- Live price caps, addon task 5: judged against the player's own price FIRST -- see the
   -- matching branch in evaluateLiveCommodityDeal above for why GC.Caps.For needs no market
@@ -10302,16 +10332,17 @@ local function evaluateLiveItemDeal(itemID)
   -- A gear flip's also weighs the item's other keys, which this search does not read, and whether
   -- the gear loop read them lately: the answer keeps what it weighed (`otherKey`, `fresh`) and under
   -- which key (`searched`), for the click it stands for (GC.Sniper._PrewarmStands).
-  if GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(itemID) then
+  local key = deal and GC.Sniper._RowKey(deal) or itemID
+  if GC.ForeverDeals and GC.ForeverDeals.CeilingFor and GC.ForeverDeals.CeilingFor(key) then
     local lots = driver.itemLots(itemID)
     local searched = driver.lastSearchKey[itemID]
     local otherKey, fresh = GC.Sniper._GearOtherKeyFloor(itemID, searched), GC.Sniper._GearMarketFresh(itemID)
     -- The search read the piece's whole market: its key names no suffix and the loop read no other
     -- key of it (SniperDecision._GearFlipLot's `oneKey`). The key it went out with, else the bare one.
     local oneKey = ((type(searched) == "table" and searched.itemSuffix) or 0) == 0 and otherKey == nil
-    local ceilingLot = GC.Sniper._DecideCeilingLot(itemID, lots, driver.ownItemLots(itemID), otherKey, fresh, oneKey)
+    local ceilingLot = GC.Sniper._DecideCeilingLot(itemID, lots, driver.ownItemLots(itemID), otherKey, fresh, oneKey, key)
     if ceilingLot then
-      GC.Sniper._GearOutcome(itemID, ceilingLot, #lots)
+      GC.Sniper._GearOutcome(itemID, ceilingLot, #lots, key)
       return { isCommodity = false, decision = ceilingLot, otherKey = otherKey, fresh = fresh, oneKey = oneKey,
         searched = searched }
     end
@@ -10370,7 +10401,7 @@ function GC.Sniper.OnItemSearchResults(itemID, itemKey)
     if not isPrewarm then return end
     attempt = nil
   end
-  local liveDeal = evaluateLiveItemDeal(itemID)
+  local liveDeal = evaluateLiveItemDeal(itemID, (attempt or prewarmAttempt).deal)
   if attempt then finishRequery(attempt, liveDeal) end
   if isPrewarm then resolvePrewarm(itemID, liveDeal) end
 end
@@ -13098,11 +13129,11 @@ function GC.Sniper._LeaveDeadEnd()
   if left then
     local list, at = GC.Sniper._DealRows(), nil
     for i, r in ipairs(list) do
-      if r.deal.itemID == left.itemID then at = i end
+      if GC.Sniper._RowKey(r.deal) == GC.Sniper._RowKey(left) then at = i end
     end
     for i = (at or #list) + 1, #list do
       if GC.Sniper._RowOpens(list[i]) then
-        GC.Sniper._pick = { itemID = list[i].deal.itemID, slot = at }
+        GC.Sniper._pick = { key = GC.Sniper._RowKey(list[i].deal), slot = at }
         GC.Sniper._pickCursor = GC.Util.CursorMark()
         break
       end
@@ -13162,9 +13193,9 @@ end
 -- that moved up into its place, with that deal's tooltip. The cursor coming onto a row hands
 -- control back to the mouse (ClearPick). Fields, not locals: this chunk sits near Lua's 200-local
 -- ceiling.
-GC.Sniper._pick = nil      -- { itemID, slot } or nil
+GC.Sniper._pick = nil      -- { key (GC.Sniper._RowKey), slot } or nil
 GC.Sniper._pickRow = nil   -- the row the pick is drawn on
-GC.Sniper._pickTip = nil   -- the itemID whose tooltip the pick last drew (deal tables are rebuilt)
+GC.Sniper._pickTip = nil   -- the row's name whose tooltip the pick last drew (deal tables are rebuilt)
 
 -- The board's deals in order, as rows: shown, carrying a deal, not a header or a label line.
 function GC.Sniper._DealRows()
@@ -13184,7 +13215,7 @@ function GC.Sniper._PickedRow(list)
   list = list or GC.Sniper._DealRows()
   if #list == 0 then return nil end
   for i, row in ipairs(list) do
-    if row.deal.itemID == pick.itemID then return row, i end
+    if GC.Sniper._RowKey(row.deal) == pick.key then return row, i end
   end
   local i = math.min(pick.slot, #list)
   return list[i], i
@@ -13208,13 +13239,13 @@ function GC.Sniper._PaintPick(showTip)
     GC.Sniper._pickTip = nil
     return
   end
-  GC.Sniper._pick.itemID, GC.Sniper._pick.slot = row.deal.itemID, i
+  GC.Sniper._pick.key, GC.Sniper._pick.slot = GC.Sniper._RowKey(row.deal), i
   row.highlight:Show()
   row.rail:Show()
   -- While the buy window is up its own panel is what the player reads; the tooltip waits for it.
   if dialog and dialog:IsVisible() then return end
-  if (showTip or GC.Sniper._pickTip ~= row.deal.itemID) and row.drawTooltip then
-    GC.Sniper._pickTip = row.deal.itemID
+  if (showTip or GC.Sniper._pickTip ~= GC.Sniper._RowKey(row.deal)) and row.drawTooltip then
+    GC.Sniper._pickTip = GC.Sniper._RowKey(row.deal)
     row.drawTooltip(row)
   end
 end
@@ -13330,7 +13361,7 @@ function GC.Sniper.MovePick(delta)
     i = delta > 0 and 1 or #list
   end
   local row = list[i]
-  GC.Sniper._pick = { itemID = row.deal.itemID, slot = i }
+  GC.Sniper._pick = { key = GC.Sniper._RowKey(row.deal), slot = i }
   GC.Sniper._pickCursor = GC.Util.CursorMark()
   GC.Sniper._ScrollToRow(row)
   GC.Sniper._PaintPick(true)
@@ -13358,11 +13389,11 @@ function GC.Sniper.HideKey()
   local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
   if cfg and cfg.hiddenItems and cfg.hiddenItems[deal.itemID] then return nil end
   for i, row in ipairs(list) do
-    if row.deal.itemID == deal.itemID then at = i end
+    if GC.Sniper._RowKey(row.deal) == GC.Sniper._RowKey(deal) then at = i end
   end
   if dialog and dialog:IsVisible() then GC.Sniper._CancelDialog() end
   -- Kept on the place, so the render inside the hide draws the pick on the deal moving up.
-  GC.Sniper._pick = { itemID = deal.itemID, slot = at or (GC.Sniper._pick and GC.Sniper._pick.slot) or 1 }
+  GC.Sniper._pick = { key = GC.Sniper._RowKey(deal), slot = at or (GC.Sniper._pick and GC.Sniper._pick.slot) or 1 }
   GC.Sniper._pickCursor = GC.Util.CursorMark()
   GC.Sniper._ToggleHidden(deal.itemID)
   return deal.itemID
@@ -14580,7 +14611,7 @@ local function createFrame()
     local list = renderList()
     local checked, newest = 0, nil
     for i = 1, math.min(#list, LIM.VERIFY_TOP_ROWS) do
-      local v = verdicts[list[i].itemID]
+      local v = verdicts[GC.Sniper._RowKey(list[i])]
       if v and v.unitPrice == list[i].unitPrice then
         checked = checked + 1
         if not newest or v.at > newest then newest = v.at end

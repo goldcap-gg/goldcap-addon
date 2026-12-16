@@ -66,7 +66,7 @@ end
 function GC.Sniper._TickOneClick()
   local row = GC.Sniper._PointerRow()
   local deal = row and row.deal
-  if deal and deal.itemID ~= GC.Sniper._warmItem and row.buy and row.buy:IsShown() then
+  if deal and GC.Sniper._RowKey(deal) ~= GC.Sniper._warmItem and row.buy and row.buy:IsShown() then
     local _, why = GC.Sniper._OneClick(row)
     if why == "unchecked" or why == "searched since" then GC.Sniper._HoverPrewarm(row) end
   end

@@ -245,6 +245,159 @@ describe("ForeverDeals live rows", function()
       assert.is_nil(rowOf(15210))
     end)
   end)
+
+  -- The versions of one item ("of the Monkey", "of the Bear") are goods of their own: each has its
+  -- own price, its own key to search and its own buyers, so each is a row of its own.
+  describe("several versions of one item", function()
+    local MONKEY, BEAR = "12729", "12718"
+    after_each(function() _G.C_Item, _G.C_Container = nil, nil end)
+    local function info(version, over)
+      local i = { ref = { ref = 5000, ceiling = 2000, perDay = 2, gear = true }, version = version, vendor = 300,
+        key = { itemLevel = 16, itemSuffix = version == MONKEY and 14299 or 14315 } }
+      for k, v in pairs(over or {}) do i[k] = v end
+      return i
+    end
+    local bear = { ref = { ref = 9000, ceiling = 3600, perDay = 3, gear = true } }
+    local function sighting(version, unit, over)
+      return { kind = "market", unit = unit, qty = 1, info = info(version, over) }
+    end
+    local function rowsOf(itemID)
+      local out = {}
+      for _, r in ipairs(D.Rows(clock)) do
+        if r.itemID == itemID then out[r.version or r.forever] = r end
+      end
+      return out
+    end
+    local function count(t)
+      local n = 0
+      for _ in pairs(t) do n = n + 1 end
+      return n
+    end
+
+    it("are a row each, seen one by one or at the round's end, through a rebuild", function()
+      assert.equal("new", (D.LiveMarket(15210, 1800, 1, info(MONKEY), clock)))
+      assert.equal("new", (D.LiveMarket(15210, 1800, 1, info(BEAR, bear), clock)))
+      assert.equal("same", (D.LiveMarket(15210, 1800, 2, info(MONKEY), clock)))
+      local rows = rowsOf(15210)
+      assert.equal(2, count(rows))
+      assert.same({ 14299, 14315 }, { rows[MONKEY].keySuffix, rows[BEAR].keySuffix })
+      local answer, fresh = D.LiveBest(15210, { sighting(MONKEY, 1800), sighting(BEAR, 1700, bear) }, clock)
+      assert.equal("new", answer) -- the bear's price moved
+      assert.same({ BEAR }, { fresh[1].version })
+      assert.is_nil(fresh[2])
+      saved = { at = 4500, items = {} }
+      rows = rowsOf(15210)
+      assert.same({ 2, 1800, 1700 }, { count(rows), rows[MONKEY].unitPrice, rows[BEAR].unitPrice })
+    end)
+
+    it("are each judged by their own price, under their own name", function()
+      D.LiveBest(15210, { sighting(MONKEY, 1800), sighting(BEAR, 1800, bear) }, clock)
+      local rows = rowsOf(15210)
+      assert.not_equal(D.KeyOf(rows[MONKEY]), D.KeyOf(rows[BEAR]))
+      for version, want in pairs({ [MONKEY] = { 2000, 5000, 2 }, [BEAR] = { 3600, 9000, 3 } }) do
+        local c = D.CeilingFor(D.KeyOf(rows[version]))
+        assert.same({ want[1], want[2], want[3], version }, { c.ceilingUnit, c.refUnit, c.perDay, c.version })
+        assert.equal(rows[version], D.LiveRow(D.KeyOf(rows[version])))
+      end
+      -- asked by the item alone, the row that makes the most answers, as before
+      assert.equal(rows[BEAR], D.LiveRow(15210))
+      assert.equal(BEAR, D.CeilingFor(15210).version)
+      assert.is_true(D.Listed(15210))
+    end)
+
+    it("a row with no version keeps the item for its name", function()
+      D.Live(3021, 2200, 1, 2426, clock)
+      assert.equal(3021, D.KeyOf(rowOf(3021)))
+      assert.is_nil(rowOf(3021).slot)
+    end)
+
+    it("a Check that found one gone takes that one off, and it alone stays off", function()
+      D.LiveBest(15210, { sighting(MONKEY, 1800), sighting(BEAR, 1800, bear) }, clock)
+      D.Drop(15210, rowsOf(15210)[BEAR])
+      local rows = rowsOf(15210)
+      assert.same({ 1, 1800 }, { count(rows), rows[MONKEY].unitPrice })
+      assert.equal(rows[MONKEY], D.LiveRow(15210))
+      D.LiveBest(15210, { sighting(MONKEY, 1800), sighting(BEAR, 1800, bear) }, clock + 19)
+      rows = rowsOf(15210)
+      assert.is_not_nil(rows[MONKEY])
+      assert.is_nil(rows[BEAR])
+    end)
+
+    it("a bought one leaves the others up, and their room is their own", function()
+      D.LiveBest(15210, { sighting(MONKEY, 1800), sighting(BEAR, 1800, bear) }, clock)
+      D.Bought(15210, 1, rowsOf(15210)[BEAR])
+      local rows = rowsOf(15210)
+      assert.same({ 1, 1800 }, { count(rows), rows[MONKEY].unitPrice })
+      -- 3 a day: room for one bear, and it is in the mail. The monkey's is whole.
+      assert.equal(0, D.Room(15210, 3, BEAR))
+      assert.equal(1, D.Room(15210, 2, MONKEY))
+      D.LiveBest(15210, { sighting(MONKEY, 1800), sighting(BEAR, 1800, bear) }, clock + 19)
+      rows = rowsOf(15210)
+      assert.is_not_nil(rows[MONKEY])
+      assert.is_nil(rows[BEAR])
+    end)
+
+    it("the bags take room from the version they hold; one whose link says nothing takes it from each", function()
+      local function link(bonus)
+        return "|cff1eff00|Hitem:15210::::::::16::::1:" .. bonus .. ":|h[Curved Dagger]|h|r"
+      end
+      local bag = { { itemID = 15210, stackCount = 1, hyperlink = link(BEAR) } }
+      _G.C_Item = { GetItemCount = function() return #bag end }
+      _G.C_Container = { GetContainerNumSlots = function(b) return b == 0 and #bag or 0 end,
+        GetContainerItemInfo = function(_, slot) return bag[slot] end }
+      helper.loadModule("Core/ForeverGear.lua", GC)
+      assert.equal(0, D.Room(15210, 3, BEAR))
+      assert.equal(1, D.Room(15210, 2, MONKEY))
+      assert.equal(0, D.Room(15210, 2)) -- a row of no version counts them all
+      bag[1].hyperlink = nil
+      assert.equal(0, D.Room(15210, 2, MONKEY))
+    end)
+
+    it("at the round's end a version no longer seen leaves, and a vendor lot that makes more stands alone", function()
+      D.LiveBest(15210, { sighting(MONKEY, 1800), sighting(BEAR, 1800, bear) }, clock)
+      D.LiveBest(15210, { sighting(MONKEY, 1800) }, clock + 19)
+      assert.is_nil(rowsOf(15210)[BEAR])
+      assert.equal("new", (D.LiveBest(15210, { { unit = 100, qty = 1, vendor = 9000 }, sighting(MONKEY, 1800) },
+        clock + 38)))
+      local rows = rowsOf(15210)
+      assert.same({ 1, 8900 }, { count(rows), rows.vendor.profit })
+      -- and gives way again once the versions make more
+      assert.equal("new", (D.LiveBest(15210, { sighting(MONKEY, 1800), sighting(BEAR, 1800, bear) }, clock + 57)))
+      rows = rowsOf(15210)
+      assert.same({ 2, nil }, { count(rows), rows.vendor })
+    end)
+
+    it("leave together once a round no longer sees the item, each counted", function()
+      D.LiveBest(15210, { sighting(MONKEY, 1800), sighting(BEAR, 1800, bear) }, clock)
+      assert.equal(2, D.LiveKeep({}))
+      assert.same({}, rowsOf(15210))
+    end)
+
+    it("one under the minimum is counted beside one that shows, and comes up once it is lowered", function()
+      GC.db.settings.sniper.foreverMinimumProfitCopper = 3000 -- the monkey makes 2415
+      D.Rows(clock)
+      D.LiveBest(15210, { sighting(MONKEY, 1800), sighting(BEAR, 1800, bear) }, clock)
+      assert.is_nil(rowsOf(15210)[MONKEY])
+      assert.equal(1, (D.UnderMinimum("items")))
+      GC.db.settings.sniper.foreverMinimumProfitCopper = 1000
+      assert.equal(2, count(rowsOf(15210)))
+      assert.equal(0, (D.UnderMinimum("items")))
+    end)
+
+    it("are a find each for AUTO's readout", function()
+      local notes = {}
+      GC.AutoReadout = { Note = function(what) notes[what] = (notes[what] or 0) + 1 end }
+      D.Rows(clock) -- the first look
+      D.LiveBest(15210, { sighting(MONKEY, 1800), sighting(BEAR, 1800, bear) }, clock)
+      for _, r in pairs(rowsOf(15210)) do D.Found(D.KeyOf(r)) end
+      saved.rev = 2
+      D.Rows(clock)
+      assert.equal(2, notes.finds)
+      for _, r in pairs(rowsOf(15210)) do assert.is_true(D.Checked(D.KeyOf(r))) end
+      assert.equal(2, notes.checked)
+    end)
+  end)
+
   -- The kinds menu on ITEMS (Core/ForeverKinds.lua): a live row is of a kind ticked, or a pin.
   -- Item 3021 is a weapon (2/7), 4000 cloth (4/1).
   describe("the kinds ticked on ITEMS", function()

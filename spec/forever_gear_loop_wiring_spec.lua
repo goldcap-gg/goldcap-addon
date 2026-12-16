@@ -814,6 +814,62 @@ describe("Forever gear loop wiring", function()
     end)
   end)
 
+  -- Two versions of one item, each under what it sells for: a row, a Check and a journal line each.
+  describe("two versions of one item under what they sell for", function()
+    local MONKEY, BEAR = "15210:12729", "15210:12730"
+    before_each(function()
+      helper.loadModule("Core/ForeverItemMarket.lua", GC)
+      local versions = { [14299] = "12729", [14300] = "12730" }
+      GC.Buy = { _VersionOfKey = function(_, lot) return versions[lot.itemSuffix] end }
+      local median = { ["12729"] = 6000, ["12730"] = 5000 }
+      GC.Data = {
+        ForeverVersionsKnown = function() return true end,
+        ForeverVersionTop = function(id) return id == 15210 and 6000 or nil end,
+        ForeverVersionSales = function(_, version)
+          return { units = 14, sales = 14, median = median[version], p25 = median[version] - 500, perDay = 2, hours = 168 }
+        end,
+        ForeverSales = function() return nil end,
+      }
+      vendor[15210] = 300
+      advance(2.25)
+      answer({ row(15210, 16, 14299, 2000, 1), row(15210, 16, 14300, 1500, 1) }, false, true)
+    end)
+
+    local function names()
+      local out = {}
+      for _, r in ipairs(GC.ForeverDeals.Rows()) do out[GC.ForeverDeals.KeyOf(r)] = r.unitPrice end
+      return out
+    end
+
+    it("are Checked one after the other, and each answer is written to its own find", function()
+      assert.same({ [MONKEY] = 2000, [BEAR] = 1500 }, names())
+      for _ = 1, 4 do turn(); answer({}, false) end
+      local keys = {}
+      for _, r in ipairs(checked) do keys[GC.ForeverDeals.KeyOf(r)] = r.keySuffix end
+      assert.same({ [MONKEY] = 14299, [BEAR] = 14300 }, keys)
+      assert.equal(2, #checked)
+      S._GearOutcome(15210, { candidate = { auctionID = 1 } }, 1, MONKEY)
+      S._GearOutcome(15210, { reasons = { "price_rose" } }, 1, BEAR)
+      local said = {}
+      for _, line in ipairs(GC.db.foreverGearLoop.hits) do said[line:match(" (%S+) ")] = line:match("=(%S+)$") end
+      assert.same({ ["15210/16/14299"] = "armed", ["15210/16/14300"] = "refused:price_rose" }, said)
+    end)
+
+    it("one bought leaves the other on the board, at the round's end too", function()
+      GC.ForeverDeals.Bought(15210, 1, GC.ForeverDeals.LiveRow(MONKEY))
+      assert.same({ [BEAR] = 1500 }, names())
+      assert.is_true(endRoundWith())
+      assert.same({ [BEAR] = 1500 }, names())
+    end)
+
+    it("both leave once a whole round lists neither", function()
+      assert.is_true(endRoundWith())
+      assert.same({ [MONKEY] = 2000, [BEAR] = 1500 }, names())
+      assert.is_true(endRoundWith())
+      assert.same({}, names())
+    end)
+  end)
+
   -- A version that sells often is a deal at a higher share of its median than a slower one.
   describe("a key at 48% of what its version sells for", function()
     for sales, shown in pairs({ [15] = true, [14] = false }) do

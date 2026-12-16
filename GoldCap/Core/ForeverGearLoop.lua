@@ -222,14 +222,25 @@ function L.New(driver)
 
   --- The player bought a lot of the item: what the round read of it before the buy is of lots that
   --- may be gone, and its end would put the row back. The next round reads the item again, and its
-  --- waiting Check goes too.
-  function obj:Forget(itemID)
-    if round then round.under[itemID], round.market[itemID], round.keys[itemID] = nil, nil, nil end
-    self:Take(itemID)
+  --- waiting Check goes too. With `key` ({ itemLevel, itemSuffix }) only what was read of that key:
+  --- the item's other versions are rows of their own.
+  function obj:Forget(itemID, key)
+    if round then
+      for _, seen in ipairs({ round.under, round.market, round.keys }) do
+        local rest = {}
+        for _, v in ipairs(key and seen[itemID] or {}) do
+          if v.itemLevel ~= key.itemLevel or v.itemSuffix ~= key.itemSuffix then rest[#rest + 1] = v end
+        end
+        seen[itemID] = #rest > 0 and rest or nil
+      end
+    end
+    if not key then self:Take(itemID) end
   end
 
-  --- A lot the board took as a new row waits for its Check. `kind`: its row's ("gearflip" for a
-  --- gear flip's, else nil), kept with it for the gear flips' count (L.NoteGear).
+  --- A lot the board took as a new row waits for its Check. `itemID`: the row's name on the board,
+  --- its item or its item and version (GC.ForeverDeals.KeyOf), as for every function of the queue.
+  --- `kind`: its row's ("gearflip" for a gear flip's), kept with it for the gear flips' count
+  --- (L.NoteGear).
   function obj:Push(itemID, unit, now, kind)
     if round then round.hits = round.hits + 1 end
     if driver.onPush then driver.onPush(itemID) end
@@ -401,11 +412,12 @@ end
 
 --- What became of the newest find of the item: "gone" (its Check found no lot), "armed" (Buy is
 --- ready), "refused:<reason>", "bought", "goneAtBuy" (the buy was answered "The item was not
---- found."). The same outcome twice in a row is written once.
-function L.NoteOutcome(root, itemID, outcome)
+--- found."). The same outcome twice in a row is written once. `keyText` (L.KeyText): the newest find
+--- of that key, for an item with a row a version.
+function L.NoteOutcome(root, itemID, outcome, keyText)
   local j = L.Journal(root, false)
   if not j or type(itemID) ~= "number" or type(outcome) ~= "string" then return end
-  local prefix = " " .. itemID .. "/"
+  local prefix = keyText and " " .. keyText .. " " or " " .. itemID .. "/"
   for i = #j.hits, 1, -1 do
     local line = j.hits[i]
     if line:find(prefix, 1, true) then
