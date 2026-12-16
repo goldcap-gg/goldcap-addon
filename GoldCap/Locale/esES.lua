@@ -2741,6 +2741,14 @@ GC.Locales.esES = {
     "Mostrar en ITEMS",
   ["Show everything"] =
     "Mostrar todo",
+  ["Min profit per item"] =
+    "Beneficio mínimo por objeto",
+  ["The least profit a piece has to make is picked here too. Now: %s."] =
+    "Aquí también eliges el beneficio mínimo de cada objeto. Ahora: %s.",
+  ["Show deals from %s"] =
+    "Mostrar ofertas desde %s",
+  ["Sets this board's minimum profit to %s. You can change it in Settings at any time."] =
+    "Fija el beneficio mínimo de este tablero en %s. Puedes cambiarlo en Ajustes cuando quieras.",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Elige qué muestra el tablero ITEMS. Entre escaneos, el sniper solo lee las armas y armaduras que marques, así sus ofertas aparecen antes. Las recetas, mascotas y otros objetos siguen llegando del escaneo completo cada 15 minutos: desmarcarlos solo los oculta. Los objetos fijados se muestran siempre.",
   ["Min discount %"] =

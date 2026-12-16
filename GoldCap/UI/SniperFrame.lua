@@ -2776,6 +2776,13 @@ function GC.Sniper._UnderMinimum(pattern)
   return pattern:format(n, GC.Util.FormatMoney(minimum))
 end
 
+-- The minimum the empty board's button brings the board on screen down to, nil when there is none to
+-- offer (GC.ForeverDeals.LowerMinimum).
+function GC.Sniper._LowerMinimum()
+  if not (isForever() and GC.ForeverDeals and GC.ForeverDeals.LowerMinimum) then return nil end
+  return GC.ForeverDeals.LowerMinimum(GC.Sniper._Board())
+end
+
 -- The same on the status line, as "N hidden: the live check refused them", whose hold and hand-back
 -- to the readout (GC.Sniper._AgeReadout) it shares. Said when there is news: another tab, another
 -- minimum (SETTINGS), or a count that was 0. A count that only moves (vendor prices loading, a gear
@@ -3166,9 +3173,14 @@ function GC.Sniper._UpdateEmptyState(shownCount)
       -- runs (owner, 2026-12-06).
       local text = GC.L["Full scan of the auction house…"] .. "\n"
         .. GC.L["Deals appear as soon as the scan finds them."]
-      -- Auto keeps the scan state on between scans, so the player's own filters are said here too.
+      -- Auto keeps the scan state on between scans, so the player's own filters are said here too,
+      -- and the board's minimum profit last, right over the button that brings it down: a player on
+      -- 40s saw "Full scan…" over an empty ITEMS all day and took the addon for broken (2026-12-16).
       local filtered = GC.Sniper._FilteredLine()
       if filtered then text = text .. "\n" .. filtered end
+      if GC.Sniper._LowerMinimum() then
+        text = text .. "\n\n" .. GC.Sniper._UnderMinimum(GC.L["%d found under your %s minimum profit."])
+      end
       label:SetText(refusedLine and (refusedLine .. "\n" .. text) or text)
       label:Show()
       return
@@ -3189,7 +3201,8 @@ function GC.Sniper._UpdateEmptyState(shownCount)
       text = GC.L["No deals passed the safety checks right now."] .. "\n" .. refusedLine
       if under then text = text .. "\n" .. under end
     elseif GC.ForeverScan.Fold and GC.ForeverScan.Fold() and under then
-      text = under .. "\n" .. GC.L["Lower it in Settings to see them."]
+      -- The button under the words does it, where there is one (UI/SniperFrame_Camelot.lua).
+      text = GC.Sniper._LowerMinimum() and under or under .. "\n" .. GC.L["Lower it in Settings to see them."]
     elseif GC.ForeverScan.Fold and GC.ForeverScan.Fold() then
       text = GC.L["No deals in your last scan."] .. "\n"
         .. GC.L["GoldCap looks for items listed cheaper than they are worth. SCAN looks again."]
@@ -8591,12 +8604,12 @@ stampVerdict = function(deal, data, manual)
   -- flag every realm row disappeared from the board the moment its own check came back, which
   -- is the one moment it finally had something to say.
   local unverified = (decision and decision.candidate and decision.status == "WATCH") and true or nil
-  local status, reason
+  local status, reason, token
   if not data then
     status, reason = "Gone", GC.L["listing gone: bought out or repriced"]
   else
     status = decision and decision.status or "WATCH"
-    local token = decision and decision.reasons and decision.reasons[1]
+    token = decision and decision.reasons and decision.reasons[1]
     reason = GC.SniperDecision.ReasonText(token or "live_verification_required")
   end
   verdicts[deal.itemID] = {
@@ -8615,6 +8628,9 @@ stampVerdict = function(deal, data, manual)
     -- What the buy needs, when the wallet limit alone refused it (SniperDecision.Evaluate):
     -- renderList keeps the row, GC.BoardRows labels it "needs <gold>".
     needsGold = decision and decision.needsGold or nil,
+    -- Refused for the player's own minimum profit: forgotten when a setting changes
+    -- (GC.Sniper.OnSettingsChanged), so a minimum brought down does not leave the row hidden.
+    underMinimum = token == "profit_below_minimum" or nil,
     -- A gear flip waiting for the gear loop's next read of its class (SniperDecision's
     -- market_unread): renderList keeps the row for the Check after that read.
     waiting = decision and decision.waiting or nil,
@@ -8995,7 +9011,7 @@ end
 -- runs on the next tick; the open pane's held Buy is asked again at once.
 function GC.Sniper.OnSettingsChanged()
   for itemID, v in pairs(verdicts) do
-    if v.needsGold then verdicts[itemID] = nil end
+    if v.needsGold or v.underMinimum then verdicts[itemID] = nil end
   end
   verifyWalkAt = 0
   askHeldPaneAgain(function() return true end)

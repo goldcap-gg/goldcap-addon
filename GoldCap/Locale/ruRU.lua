@@ -2802,6 +2802,14 @@ GC.Locales.ruRU = {
     "Показывать на ПРЕДМЕТАХ",
   ["Show everything"] =
     "Показывать всё",
+  ["Min profit per item"] =
+    "Мин. прибыль с предмета",
+  ["The least profit a piece has to make is picked here too. Now: %s."] =
+    "Здесь же выбирается наименьшая прибыль с предмета. Сейчас: %s.",
+  ["Show deals from %s"] =
+    "Показать сделки от %s",
+  ["Sets this board's minimum profit to %s. You can change it in Settings at any time."] =
+    "Ставит минимум прибыли этой доски на %s. Изменить его можно в любой момент в настройках.",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Выберите, что показывает доска ПРЕДМЕТЫ. Между сканами снайпер читает только отмеченные оружие и броню, поэтому сделки по ним находятся быстрее. Рецепты, питомцы и прочие предметы по-прежнему приходят из полного скана раз в 15 минут: снятая галочка их только прячет. Закреплённые предметы видны всегда.",
   ["Min discount %"] =

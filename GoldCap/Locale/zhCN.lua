@@ -2618,6 +2618,14 @@ GC.Locales.zhCN = {
     "在 ITEMS 显示",
   ["Show everything"] =
     "全部显示",
+  ["Min profit per item"] =
+    "每件最低利润",
+  ["The least profit a piece has to make is picked here too. Now: %s."] =
+    "每件物品的最低利润也在这里选择。当前：%s。",
+  ["Show deals from %s"] =
+    "显示 %s 起的交易",
+  ["Sets this board's minimum profit to %s. You can change it in Settings at any time."] =
+    "将此面板的最低利润设为 %s。你可以随时在设置中更改。",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "选择 ITEMS 面板显示哪些物品。两次扫描之间，狙击只读取你勾选的武器和护甲，因此它们的交易出现得更快。配方、宠物和其他物品仍来自每 15 分钟一次的完整扫描：取消勾选只会隐藏它们。置顶的物品始终显示。",
   ["Min discount %"] =

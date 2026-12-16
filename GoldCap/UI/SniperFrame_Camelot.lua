@@ -256,6 +256,17 @@ local function kindsSave()
   return scan and scan.Prefs and scan.Prefs() or nil
 end
 
+local function sniperSettings()
+  return GC.db and GC.db.settings and GC.db.settings.sniper
+end
+
+-- A minimum profit picked on the board itself: the save SETTINGS writes, and what SETTINGS does after.
+local function setMinimum(board, copper)
+  if not GC.ForeverDeals.SetMinimum(board, copper) then return end
+  if GC.Sniper.OnSettingsChanged then GC.Sniper.OnSettingsChanged() end
+  GC.Sniper._PaintBoardChips()
+end
+
 local function openKinds(button)
   local menu = _G.MenuUtil
   if not (menu and menu.CreateContextMenu) then return end
@@ -274,18 +285,33 @@ local function openKinds(button)
       Kinds.TickAll(kindsSave())
       GC.Sniper._PaintBoardChips()
     end)
+    -- ITEMS' minimum profit, which stood in SETTINGS alone: a player raised it once, forgot it, and
+    -- read an empty board as a broken one (2026-12-16).
+    root:CreateTitle(text(GC.L["Min profit per item"]))
+    for _, copper in ipairs(GC.ForeverDeals.MinimumChoices("items")) do
+      root:CreateRadio(text(GC.Util.PlainMoney(copper)),
+        function() return GC.ForeverDeals.MinimumProfit(sniperSettings(), "items") == copper end,
+        function() setMinimum("items", copper) end)
+    end
   end)
+end
+
+-- The button as wide as its widest face in the player's language, with `suffix` after each: the row
+-- is laid out once for it, and again when the suffix changes.
+local function fitKinds(button, suffix)
+  local faces = { faceText("all") }
+  for _, kind in ipairs(Kinds.LIST) do faces[#faces + 1] = kindLabel(kind) end
+  for n = 2, #Kinds.LIST - 1 do faces[#faces + 1] = faceText(n) end
+  if suffix ~= "" then
+    for i, face in ipairs(faces) do faces[i] = GC.Util.Upper(face) .. suffix end
+  end
+  button:FitLabels(faces, 96)
 end
 
 local function makeKindsButton(owner, retail)
   local button = GC.Theme.Button(owner.boardChips.items, "ghost", "plaque")
   button:SetSize(150, retail:GetHeight())
   button:SetUppercase(true)
-  -- As wide as its widest face in the player's language: the row is laid out once for it.
-  local faces = { faceText("all") }
-  for _, kind in ipairs(Kinds.LIST) do faces[#faces + 1] = kindLabel(kind) end
-  for n = 2, #Kinds.LIST - 1 do faces[#faces + 1] = faceText(n) end
-  button:FitLabels(faces, 96)
   button:SetScript("OnClick", function(self) openKinds(self) end)
   -- HookScript: the kit's button keeps its own hover on OnEnter and OnLeave.
   button:HookScript("OnEnter", function(self)
@@ -294,10 +320,63 @@ local function makeKindsButton(owner, retail)
     tip:SetOwner(self, GC.Theme.TooltipAnchor and GC.Theme.TooltipAnchor(self) or "ANCHOR_RIGHT")
     tip:SetText(GC.Util.ClientText(GC.L["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."]),
       1, 1, 1, 1, true)
+    local white = GC.Kit.Tokens.blizzard.tipWhite
+    tip:AddLine(GC.Util.ClientText(GC.L["The least profit a piece has to make is picked here too. Now: %s."]:format(
+      GC.Util.PlainMoney(GC.ForeverDeals.MinimumProfit(sniperSettings(), "items")))), white[1], white[2], white[3], true)
     tip:Show()
   end)
   button:HookScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
   return button
+end
+
+-- The button under the empty board's words (GC.Sniper._UpdateEmptyState) while the board's minimum
+-- profit is what keeps deals off it: "Show deals from 10s". Painted with the tabs, on the auction
+-- house ticker, never in a render (refreshRows says why); the words are written again when what it
+-- offers changes, since a sighting the minimum turned away renders nothing.
+local function paintEmptyAction(owner)
+  local words = owner.emptyText
+  if not (words and owner.scroll and GC.Sniper._LowerMinimum) then return end
+  local board = GC.Sniper._Board()
+  local target = words:IsShown() and GC.Sniper._LowerMinimum() or nil
+  local button = owner.emptyAction
+  if target and not button then
+    button = GC.Theme.Button(owner.scroll, "primary", "plaque")
+    button:SetSize(150, 26)
+    button:SetPoint("TOP", words, "BOTTOM", 0, -12)
+    button:SetScript("OnClick", function(self)
+      if self.target then setMinimum(self.board, self.target) end
+    end)
+    button:HookScript("OnEnter", function(self)
+      local tip = _G.GameTooltip
+      if not (tip and self.target) then return end
+      tip:SetOwner(self, GC.Theme.TooltipAnchor and GC.Theme.TooltipAnchor(self) or "ANCHOR_RIGHT")
+      tip:SetText(GC.Util.ClientText(GC.L["Sets this board's minimum profit to %s. You can change it in Settings at any time."]:format(
+        GC.Util.PlainMoney(self.target))), 1, 1, 1, 1, true)
+      tip:Show()
+    end)
+    button:HookScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+    owner.emptyAction = button
+  end
+  if not button then return end
+  if button.target ~= target or button.board ~= board then
+    button.target, button.board = target, board
+    if target then
+      local label = GC.L["Show deals from %s"]:format(GC.Util.PlainMoney(target))
+      button:SetLabel(label)
+      button:FitLabels({ label }, 150)
+    end
+    button:SetShown(target ~= nil)
+    -- The scan's ring hangs under the words: under the button while it is up.
+    if owner.emptySpinner then
+      owner.emptySpinner:ClearAllPoints()
+      owner.emptySpinner:SetPoint("TOP", target and button or words, "BOTTOM", 0, -16)
+    end
+  end
+  local found = target and GC.ForeverDeals.UnderMinimum(board) or nil
+  if owner._emptyFound ~= found then
+    owner._emptyFound = found
+    if words:IsShown() then GC.Sniper._UpdateEmptyState(0) end
+  end
 end
 
 -- The slot's paint (GC.Sniper._PaintBoardChips): the kinds button in it whenever it is not already,
@@ -314,10 +393,23 @@ function GC.Sniper._PaintBoardToggle(owner)
   end
   local ticked = Kinds.Ticked(kindsSave())
   if GC.Sniper._Board() == "items" then button:Show() else button:Hide() end
+  -- A minimum raised over the built-in one is on the button's face, "ALL ITEMS · 40s+". The face is in
+  -- capitals by itself then: the button's own would write the amount "40S+".
+  local minimum = GC.ForeverDeals.MinimumProfit(sniperSettings(), "items")
+  local raised = minimum > GC.ForeverDeals.C.MIN_PROFIT_COPPER
+  local suffix = raised and " · " .. GC.Util.PlainMoney(minimum) .. "+" or ""
+  if button.kindsSuffix ~= suffix then
+    button.kindsSuffix, button.kindsFace = suffix, nil
+    button:SetUppercase(not raised)
+    fitKinds(button, suffix)
+    owner._boardRowLayout = nil -- another width
+  end
   local face = faceText(Kinds.Face(ticked))
+  if raised then face = GC.Util.Upper(face) .. suffix end
   if button.kindsFace ~= face then
     button.kindsFace = face
     button:SetLabel(face)
   end
-  button:SetVariant(Kinds.Narrowed(ticked) and "active" or "ghost")
+  button:SetVariant((raised or Kinds.Narrowed(ticked)) and "active" or "ghost")
+  paintEmptyAction(owner)
 end

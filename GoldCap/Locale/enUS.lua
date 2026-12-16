@@ -2724,6 +2724,14 @@ GC.Locales.enUS = {
     "Show on ITEMS",
   ["Show everything"] =
     "Show everything",
+  ["Min profit per item"] =
+    "Min profit per item",
+  ["The least profit a piece has to make is picked here too. Now: %s."] =
+    "The least profit a piece has to make is picked here too. Now: %s.",
+  ["Show deals from %s"] =
+    "Show deals from %s",
+  ["Sets this board's minimum profit to %s. You can change it in Settings at any time."] =
+    "Sets this board's minimum profit to %s. You can change it in Settings at any time.",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show.",
   ["Min discount %"] =

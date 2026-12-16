@@ -93,6 +93,10 @@ local C = {
   GEARFLIP_CAPITAL_SHARE = 1.0,
   -- A live row (below) whose Check found the lot gone is not put back at that price for this long.
   LIVE_REFUSED_SECONDS = 120,
+  -- The minimums the ALL ITEMS menu offers besides the built-in one, and the one the empty board's
+  -- button brings a board down to, where that shows something (LowerMinimum).
+  MINIMUM_STEPS = { items = { 500, 1000, 2500, 5000, 10000 } },
+  LOWER_MINIMUM = { items = 1000 },
 }
 GC.ForeverDeals.C = C
 
@@ -128,6 +132,30 @@ function GC.ForeverDeals.MinimumProfit(settings, board)
   if not key then error("GC.ForeverDeals.MinimumProfit: board must be \"commodities\" or \"items\"", 2) end
   local own = type(settings) == "table" and GC.ForeverDeals.ValidMinimum(settings[key]) or nil
   return own or C.MIN_PROFIT_COPPER
+end
+
+-- Writes `board`'s minimum, as its row in SETTINGS does. False, writing nothing, for an amount that is
+-- none or without a save. The board is built again by its own clock (foldChanged).
+function GC.ForeverDeals.SetMinimum(board, copper)
+  local settings = GC.db and GC.db.settings and GC.db.settings.sniper
+  local key, value = GC.ForeverDeals.MINIMUM_KEYS[board], GC.ForeverDeals.ValidMinimum(copper)
+  if not (type(settings) == "table" and key and value) then return false end
+  settings[key] = value
+  return true
+end
+
+-- The minimums to pick `board`'s from, least first: the built-in one, the steps, and the one in force
+-- when it is neither (typed in SETTINGS).
+function GC.ForeverDeals.MinimumChoices(board)
+  local now = GC.ForeverDeals.MinimumProfit(GC.db and GC.db.settings and GC.db.settings.sniper, board)
+  local out, has = { C.MIN_PROFIT_COPPER }, now == C.MIN_PROFIT_COPPER
+  for _, step in ipairs(C.MINIMUM_STEPS[board] or {}) do
+    out[#out + 1] = step
+    has = has or step == now
+  end
+  if not has then out[#out + 1] = now end
+  table.sort(out)
+  return out
 end
 
 local KEEP = 0.95 -- the 5% cut, as Core/ForeverValue.lua and Core/DealMath.lua apply it
@@ -398,7 +426,8 @@ end
 
 -- One item's row from its entry `e`, decoded, with a ladder: the row (nil for none), whether the
 -- client has no vendor price for it yet, whether it waits on the client's commodity answer, and
--- the board whose minimum alone turned every candidate away (nil when none was).
+-- the board whose minimum alone turned every candidate away (nil when none was) with the most one
+-- of them would make, held to the minimum as the row would be.
 local function itemLead(itemID, e, ctx, admits)
   local vendor = ctx.vendorFor(itemID)
   local vendorRow, noVendor
@@ -471,7 +500,15 @@ local function itemLead(itemID, e, ctx, admits)
     row = vendorRow
   end
   local notSure = commodity == nil
-  if not row then return nil, noVendor, notSure, board end
+  if not row then
+    local most = math.max(groupRow and groupRow.estProfit or 0, marketRow and marketRow.estProfit or 0,
+      itemRow and itemRow.firstProfit or 0)
+    if vendorRow then
+      local one = commodity == false and vendorRow.refUnit - vendorRow.unitPrice or vendorRow.estProfit
+      most = math.max(most, math.min(one, vendorRow.estProfit))
+    end
+    return nil, noVendor, notSure, board, most
+  end
   if groupName then row.capGroup, row.capFollowed = groupName, true end
   row.isCommodity = commodity == true
   row.board = board
@@ -550,9 +587,9 @@ local function buildStep(b, over)
     if encoded then e, onlyFloor = decodeEntry(encoded, b.fold.at) end
     if e then
       if onlyFloor and i <= b.own then b.floorOnly = b.floorOnly + 1 end
-      local row, noVendor, notSure, below = itemLead(itemID, e, ctx, admits)
+      local row, noVendor, notSure, below, most = itemLead(itemID, e, ctx, admits)
       if row then b.cands[row.board][itemID] = row end
-      if below then b.under[below][itemID] = true end
+      if below then b.under[below][itemID] = most end
       if noVendor then b.missing[#b.missing + 1] = itemID end
       if notSure then b.unsure[#b.unsure + 1] = itemID end
     end
@@ -830,8 +867,8 @@ end
 -- 90% exit): what it makes is the strategy's post after the 5% cut, less the lot and one 24-hour
 -- deposit. No row while a piece is held, asked again at every build.
 --
--- A live row is always on ITEMS, so `admit` carries the ITEMS minimum. nil and true when that
--- minimum alone turned the sighting away (the count under the minimum, UnderMinimum).
+-- A live row is always on ITEMS, so `admit` carries the ITEMS minimum. nil and what the sighting would
+-- make when that minimum alone turned it away (the count under the minimum, UnderMinimum).
 function GC.ForeverDeals._LiveRow(itemID, l, admit)
   -- A kind unticked on ITEMS (`admit.kinds`): no row, and no count under the minimum.
   if not kindShown(itemID, admit.kinds, admit.kindOf, admit.watchPins) then return nil end
@@ -843,7 +880,7 @@ function GC.ForeverDeals._LiveRow(itemID, l, admit)
     if F.HeldNow(itemID) then return nil end
     local profit = F.Profit(l.post, l.unit, l.deposit)
     if profit <= 0 then return nil end
-    if not GC.DealMath.BoardAdmits({ itemID = itemID, estProfit = profit }, admit) then return nil, true end
+    if not GC.DealMath.BoardAdmits({ itemID = itemID, estProfit = profit }, admit) then return nil, profit end
     local row = lead(itemID, { ladder = { { l.unit, 1 } }, qty = l.qty }, "gearflip", l.buy, l.usual, 1, l.unit, profit)
     row.floorUnit, row.postUnit, row.exitUnit, row.depositUnit = l.floor, l.post, l.post, l.deposit
     row.holdDays, row.maxUnits = l.holdDays, 1
@@ -860,7 +897,9 @@ function GC.ForeverDeals._LiveRow(itemID, l, admit)
     local room = GC.ForeverDeals.Room(itemID, l.ref.perDay)
     local plan = IM.Plan(l.ref, { l.unit }, IM.Deposit(l.vendor), room)
     if not plan or plan.profit <= 0 then return nil end
-    if not GC.DealMath.BoardAdmits({ itemID = itemID, estProfit = plan.firstProfit }, admit) then return nil, true end
+    if not GC.DealMath.BoardAdmits({ itemID = itemID, estProfit = plan.firstProfit }, admit) then
+      return nil, plan.firstProfit
+    end
     local row = lead(itemID, { ladder = { { l.unit, 1 } }, qty = l.qty }, "market", l.ref.ceiling, l.ref.ref,
       1, l.unit, plan.profit)
     row.exitUnit, row.depositUnit, row.firstProfit = plan.exit, plan.deposit, plan.firstProfit
@@ -872,7 +911,7 @@ function GC.ForeverDeals._LiveRow(itemID, l, admit)
   end
   local row = belowVendor(itemID, { ladder = { { l.unit, 1 } }, qty = l.qty }, l.vendor)
   if not row then return nil end
-  if not GC.DealMath.BoardAdmits(row, admit) then return nil, true end
+  if not GC.DealMath.BoardAdmits(row, admit) then return nil, row.estProfit end
   row.isCommodity, row.board, row.live = false, "items", true
   return row
 end
@@ -913,6 +952,7 @@ local function liveTake(itemID, l, now, settled)
   local row, below = GC.ForeverDeals._LiveRow(itemID, l, liveAdmit())
   if not row then
     -- The latest sighting says whether the minimum is what keeps the item off.
+    l.under = below
     if not (shown and shown.live) then liveUnder[itemID] = below and l or nil end
     return nil
   end
@@ -1040,7 +1080,7 @@ local function board(fold, rows)
       kept[#kept + 1] = row
       byItem[itemID] = row
     else
-      live[itemID] = nil
+      live[itemID], l.under = nil, below
       if below then liveUnder[itemID] = l end
     end
   end
@@ -1211,9 +1251,9 @@ local function patch(fold, now)
     patchWait[itemID], backlog[itemID], unsureItems[itemID] = nil, nil, nil
     local e = decodeEntry(entryOf(fold, itemID), fold.at)
     if e then
-      local row, noVendor, notSure, below = itemLead(itemID, e, ctx, admits)
+      local row, noVendor, notSure, below, most = itemLead(itemID, e, ctx, admits)
       if row then cands[row.board][itemID] = row end
-      if below then under[below][itemID] = true end
+      if below then under[below][itemID] = most end
       if noVendor then missing[#missing + 1] = itemID end
       if notSure then unsure[#unsure + 1] = itemID end
     end
@@ -1673,23 +1713,34 @@ end
 -- build would not; ITEMS counts the live sightings the minimum turned away too, since nearly every
 -- ITEMS row is live. An item with a row on either board is not counted, and neither is one past
 -- ROW_CAP or a pin (a pin always has its row). Reads the last build, never builds. 0 without a scan.
-function GC.ForeverDeals.UnderMinimum(boardName)
+-- With `from`, only the items that make that much: the ones a minimum of `from` would show.
+function GC.ForeverDeals.UnderMinimum(boardName, from)
   local settings = GC.db and GC.db.settings and GC.db.settings.sniper
   local minimum = GC.ForeverDeals.MinimumProfit(settings, boardName)
   if not (currentFold() and cache.under) then return 0, minimum end
+  from = from or 0
+  local sightings = boardName == "items" and liveUnder or {}
+  local under = cache.under[boardName]
   local n = 0
-  local function count(set)
-    for itemID in pairs(set) do
-      if not cache.byItem[itemID] then n = n + 1 end
-    end
+  for itemID, most in pairs(under) do
+    local l = sightings[itemID]
+    if not cache.byItem[itemID] and (most >= from or l and l.under >= from) then n = n + 1 end
   end
-  count(cache.under[boardName])
-  if boardName == "items" then
-    for itemID in pairs(liveUnder) do
-      if not cache.under.items[itemID] and not cache.byItem[itemID] then n = n + 1 end
-    end
+  for itemID, l in pairs(sightings) do
+    if not under[itemID] and not cache.byItem[itemID] and l.under >= from then n = n + 1 end
   end
   return n, minimum
+end
+
+-- The minimum to bring `board` down to so that it shows something its own minimum keeps off now:
+-- C.LOWER_MINIMUM's, else the built-in one; nil when neither would show anything.
+function GC.ForeverDeals.LowerMinimum(board)
+  local _, minimum = GC.ForeverDeals.UnderMinimum(board)
+  local step = C.LOWER_MINIMUM[board]
+  if step and step < minimum and GC.ForeverDeals.UnderMinimum(board, step) > 0 then return step end
+  local least = C.MIN_PROFIT_COPPER
+  if least < minimum and GC.ForeverDeals.UnderMinimum(board, least) > 0 then return least end
+  return nil
 end
 
 -- Whether the board shows a row of the item, of either kind. Reads the last build, never builds.

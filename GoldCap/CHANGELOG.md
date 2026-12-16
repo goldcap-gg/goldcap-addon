@@ -2,6 +2,11 @@
 
 ## 0.61.1 (unreleased)
 
+- WoW: Forever: DEALS tells you when your own minimum profit is what keeps the list empty, with Auto on
+  too, and a button under it shows those deals in one press.
+- WoW: Forever: DEALS, ITEMS: the minimum profit per item can be picked right on the board, in the ALL
+  ITEMS menu, and the button names it once you raise it. A piece the live check refused for being under
+  your minimum comes back as soon as you lower it.
 - SELL, SOLD OUT says in how many minutes a sale's gold reaches your mailbox. It used to say the money
   was there as soon as the piece sold.
 

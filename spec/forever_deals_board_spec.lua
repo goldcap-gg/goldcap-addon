@@ -271,6 +271,31 @@ describe("WoW: Forever", function()
       assert.is_nil(api.emptyText:find("minimum profit", 1, true))
     end)
 
+    -- 2026-12-16: a player on 40s, Auto on, read "Full scan…" over an empty ITEMS and took the addon
+    -- for broken: the scan's words came first and the minimum was never named.
+    it("is said over Auto's scan words too, while a lower minimum would show something", function()
+      local api = loadSniper()
+      underMinimum(api, {}, { commodities = { 0, 20 }, items = { 12, 4000 } })
+      api.GC.ForeverScan.IsBusy = function() return true end
+      local lower = 1000
+      api.GC.ForeverDeals.LowerMinimum = function(board) return board == "items" and lower or nil end
+      api.GC.Sniper._SetBoard("items")
+      api.GC.Sniper._UpdateEmptyState(0)
+      assert.is_truthy(api.emptyText:find("Full scan of the auction house…", 1, true))
+      assert.is_truthy(api.emptyText:find("12 found under your 4000c minimum profit.", 1, true))
+      lower = nil
+      api.GC.Sniper._UpdateEmptyState(0)
+      assert.is_nil(api.emptyText:find("minimum profit", 1, true))
+    end)
+
+    it("does not send to Settings while the button under the words does it", function()
+      local api = loadSniper()
+      underMinimum(api, {}, { commodities = { 14, 4000 }, items = { 0, 20 } })
+      api.GC.ForeverDeals.LowerMinimum = function() return 20 end
+      api.GC.Sniper._UpdateEmptyState(0)
+      assert.equal("14 found under your 4000c minimum profit.", api.emptyText)
+    end)
+
     it("a tab with rows says it on the status line when there is news, never over another message from the clock",
       function()
         local api = loadSniper()
