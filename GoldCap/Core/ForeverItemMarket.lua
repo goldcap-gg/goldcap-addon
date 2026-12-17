@@ -18,6 +18,10 @@ local _, GC = ...
 -- before, 03-07.12.2026; the 8 big houses, every such lot bought and posted for 24 h), 84-86% of the
 -- pieces in profit, over zero on every house. At 50-60% it was 6-9% and lost on two of them; a
 -- version sold 3-6 times a week lost at every price.
+-- A version its house sold 3 to 6 times a week lost by its own median at every price. By the lower of
+-- that and what the other big houses sold it for (the site works it out, GCF1's W), lots at up to 30%
+-- of it returned 119% and 122% of the gold paid on two stretches of tape (03-07.12 and 08-11.12.2026),
+-- 78-80% of the pieces in profit, over zero on all eight houses (RARE_VERSION).
 -- What is no gear is bought by the median but does not sell near it: over 379 such buys made in DEALS
 -- (25.11-02.12.2026, 95 players) the sales came at 0.78 of "90% of the median" and at 1.00 of 90% of
 -- p25, the price a quarter of the week's sales went under. So that is what its row and its Check count
@@ -32,6 +36,8 @@ M.C = {
   GEAR = { share = 0.40, minPerWeek = 7, maxRef = 100000 },
   -- One version of a piece ("of the Bear"), sold this often: up to this share of its median.
   FAST_VERSION = { share = 0.50, minPerWeek = 15 },
+  -- One version of a piece, sold this seldom: up to this share of what the site says it is worth.
+  RARE_VERSION = { share = 0.30, minPerWeek = 3 },
   -- A dearer version of a green piece, from GEAR.maxRef up to this median. `exits`: the share of the
   -- median it is posted at on the day it is bought and on each day after, the last one standing.
   DEAR_VERSION = { share = 0.40, maxRef = 300000, exits = { 0.80, 0.70, 0.60, 0.50, 0.40 } },
@@ -81,7 +87,12 @@ function M.Reference(sold, gear, version, green)
   if type(sold) ~= "table" or not positive(sold.median) or not positive(sold.hours) then return nil end
   local rule = gear and C.GEAR or C.NOT_GEAR
   local perWeek = (sold.sales or 0) * C.WEEK_HOURS / sold.hours
-  if perWeek < rule.minPerWeek then return nil end
+  if perWeek < rule.minPerWeek then
+    if not (gear and version and positive(sold.rare)) or perWeek < C.RARE_VERSION.minPerWeek
+        or sold.rare >= rule.maxRef then return nil end
+    return { ref = sold.rare, ceiling = math.floor(sold.rare * C.RARE_VERSION.share), perWeek = perWeek,
+      perDay = sold.perDay, gear = true, version = version }
+  end
   local dear = gear and green and M.IsDear(sold.median, version)
   if rule.maxRef and sold.median >= rule.maxRef and not dear then return nil end
   local share = dear and C.DEAR_VERSION.share or rule.share

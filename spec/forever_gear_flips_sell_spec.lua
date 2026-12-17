@@ -135,6 +135,17 @@ describe("SELL's gear flips (WoW: Forever)", function()
       assert.equal(POST, one({ levels = false, stacks = stacks, salesFor = sold }).postRecommendation.unit)
     end)
 
+    it("a lone piece of a version seldom sold goes at 90% of what the site says it is worth", function()
+      local link = "|cffa335ee|Hitem:30001::::::::60:::1:12729:::::|h[Gleaming Blade of the Bear]|h|r"
+      local stacks = { { bag = 0, slot = 1, quantity = 1, link = link } }
+      for _, sales in ipairs({ 3, 6 }) do
+        local sold = function(_, l)
+          return l and { units = sales, sales = sales, median = 90000, rare = 50000, perDay = sales / 7, hours = 168 }
+        end
+        assert.equal(45000, one({ levels = false, stacks = stacks, salesFor = sold, noFlip = true }).postRecommendation.unit)
+      end
+    end)
+
     it("gives way to a price the seller typed", function()
       local p = one({ chosen = 1750000 })
       assert.same({ 1750000, "chosen" }, { p.postRecommendation.unit, p.postRecommendation.mode })

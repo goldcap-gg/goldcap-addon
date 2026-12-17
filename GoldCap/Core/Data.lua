@@ -696,7 +696,7 @@ local function versionsOf(itemID)
   if type(hours) ~= "number" or hours < GC.Data.FOREVER_SALES_MIN_HOURS then return nil end
   local item = p.versions and p.versions[itemID]
   if not item then return nil end
-  return item, hours, p.ts
+  return item, hours, p.ts, p.rare and p.rare[itemID]
 end
 
 -- Whether the payload carries V at all: without it (an older site, or a house with no suffixed
@@ -716,13 +716,14 @@ end
 
 -- What one version of the item sold for, shaped as ForeverSales: `version` is the bonus key
 -- (GC.ForeverGear.BonusKey, "0" the plain one). A version the item's V entries leave out sold
--- nothing. nil when the site does not tell the item's versions apart.
+-- nothing. nil when the site does not tell the item's versions apart. `rare` (GCF1's W): what the
+-- site says a version sold too seldom here to price alone is worth, nil for every other.
 function GC.Data.ForeverVersionSales(itemID, version)
-  local item, hours, at = versionsOf(itemID)
+  local item, hours, at, rare = versionsOf(itemID)
   if not item then return nil end
   local s = type(version) == "string" and item[version] or nil
   if not s then return { units = 0, sales = 0, perDay = 0, hours = hours, at = at } end
-  return { units = s.units, sales = s.sales, median = s.median, p25 = s.p25,
+  return { units = s.units, sales = s.sales, median = s.median, p25 = s.p25, rare = rare and rare[version],
     perDay = s.units * 24 / hours, hours = hours, at = at }
 end
 

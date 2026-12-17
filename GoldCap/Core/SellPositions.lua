@@ -682,12 +682,13 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
     isCommodity = commodity }
   -- A suffixed piece of WoW: Forever gear (ClickUp 1an60dzy9nt) has no market value as a variant,
   -- and with no other lot of it up nothing priced its post at all. With its own version's tape it
-  -- falls back to the exit its buy on the Deals board was planned at: 90% of that version's median
-  -- (GC.ForeverItemMarket.C.EXIT_SHARE). Above, the tape already caps the climb over lots that are up.
+  -- falls back to the exit its buy on the Deals board was planned at: 90% of that version's median, or
+  -- of what the site says a version seldom sold is worth (GC.ForeverItemMarket.C.EXIT_SHARE). Above, the tape already caps the climb over lots that are up.
   local fallbackValue = position.marketValue
   local IM = GC.ForeverItemMarket
-  if fallbackValue == nil and position.variantKind and IM and tapeTells(tape) then
-    fallbackValue = math.floor(tape.median * IM.C.EXIT_SHARE)
+  if fallbackValue == nil and position.variantKind and IM then
+    local worth = tape and tape.rare or tapeTells(tape) and tape.median or nil
+    if worth then fallbackValue = math.floor(worth * IM.C.EXIT_SHARE) end
   end
   if positive(position.bagQty) then
     position.postRecommendation = GC.Flips.RecommendPost(paidUnit, fresh, fallbackValue, postOpts)

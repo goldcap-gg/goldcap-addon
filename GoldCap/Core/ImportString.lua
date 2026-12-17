@@ -470,6 +470,9 @@ end
 --   V:<id>=<version>=<units>=<sales>=<median>=<p25>,...  the same window per version of an item
 --                       with random suffixes: the version is its bonus IDs sorted and joined by
 --                       "." ("0" the plain one), the median the window's own
+--   W:<id>=<version>:<price>/<version>:<price>,...  the versions of V the house sold 3 to 6 times,
+--                       too few to say what they sell for: what they are worth with the other big
+--                       houses' sales of them, whole copper. Only on the houses it was measured on
 --   E:<N>,<id>=<from>=<own>=<sib>=<rest>=<median>=<sales>=<xregion>,...  a crafted item its own
 --                       house sold fewer than N times in those hours: `from` f when this house and
 --                       the other faction's made up N sales, r when the whole region did, - when it
@@ -562,6 +565,23 @@ function GC.ImportString.ParseForever(str)
           end
           item[version] = { units = tonumber(units), sales = tonumber(count),
             median = tonumber(median), p25 = tonumber(p25) }
+        end
+      end
+    elseif kind == "W" then
+      -- What a version this house seldom sells is worth (the grammar above). A bad one drops itself.
+      result.rare = result.rare or {}
+      for token in body:gmatch("[^,]+") do
+        local id, list = token:match("^(%d+)=(.+)$")
+        for part in (list or ""):gmatch("[^/]+") do
+          local version, price = part:match("^([%d%.]+):(%d+)$")
+          if version then
+            local item = result.rare[tonumber(id)]
+            if not item then
+              item = {}
+              result.rare[tonumber(id)] = item
+            end
+            item[version] = tonumber(price)
+          end
         end
       end
     elseif kind == "R" then

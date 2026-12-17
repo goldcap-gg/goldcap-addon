@@ -222,6 +222,21 @@ describe("adopting the crowd payload", function()
     assert.is_false(GC.Data.ForeverVersionsKnown()) -- a site from before V
   end)
 
+  it("says what a version its house seldom sells is worth, where the site does", function()
+    load(16001)
+    local V = ";H:48;V:15210=12729=4=4=6000=5500,15210=0=6=5=4000=3900,15211=7.12=3=3=900=800"
+    _G.GoldCap_AppData = { foreverString = body() .. V .. ";P:2589=42;W:15210=12729:4500/bad/0:x,15211=7.12:850,nope" }
+    GC.Data.AdoptAppData()
+    assert.equal(4500, GC.Data.ForeverVersionSales(15210, "12729").rare)
+    assert.equal(6000, GC.Data.ForeverVersionSales(15210, "12729").median)
+    assert.is_nil(GC.Data.ForeverVersionSales(15210, "0").rare)   -- a malformed one drops itself
+    assert.equal(850, GC.Data.ForeverVersionSales(15211, "7.12").rare)
+    assert.equal(42, GC.Data.ForeverSellChance(2589))
+    _G.GoldCap_AppData = { foreverString = body() .. V }           -- a site from before W
+    GC.Data.AdoptAppData()
+    assert.is_nil(GC.Data.ForeverVersionSales(15210, "12729").rare)
+  end)
+
   it("never adopts another market's prices as this character's", function()
     for _, case in ipairs({
       { "Classic Beta PvP 1", "Horde" },   -- another realm

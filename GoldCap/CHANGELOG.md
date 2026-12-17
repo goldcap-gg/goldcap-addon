@@ -10,6 +10,8 @@
 - WoW: Forever: DEALS, ITEMS: recipes, bags, quest items and anything else that is not gear now show a
   profit closer to what they really sell for. It used to promise too much, so some of these rows show
   less than before and a few are gone.
+- WoW: Forever: DEALS, ITEMS: versions of gear that rarely sell on your auction house can be deals too
+  now, on the Normal and PvP auction houses of Europe and America. They used to be left out.
 
 ## 0.61.1 (2026-12-17)
 

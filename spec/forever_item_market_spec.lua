@@ -71,6 +71,22 @@ describe("ForeverItemMarket", function()
       assert.is_nil(M.Reference(s, false).resale)      -- a payload without it: 90% of the median
     end)
 
+    it("takes a version sold 3 to 6 times a week at 30% of what the site says it is worth, and only then", function()
+      local s = sold(3, 9000); s.rare = 5000
+      local r = M.Reference(s, true, "12729")
+      assert.same({ 5000, 1500, "12729" }, { r.ref, r.ceiling, r.version })
+      assert.equal(4500, M.Plan(r, { 1000 }, 0, 1).exit)
+      assert.is_nil(M.Reference(sold(3, 9000), true, "12729"))      -- the site says nothing of it
+      assert.is_nil(M.Reference(s, true))                           -- no version
+      assert.is_nil(M.Reference(s, false, "12729"))                 -- not gear
+      s = sold(2, 9000); s.rare = 5000
+      assert.is_nil(M.Reference(s, true, "12729"))
+      s = sold(7, 9000); s.rare = 5000
+      assert.equal(9000, M.Reference(s, true, "12729").ref)         -- sold often enough to say it alone
+      s = sold(3, 200000); s.rare = 100000
+      assert.is_nil(M.Reference(s, true, "12729", true))            -- too dear to have been measured
+    end)
+
     it("is nothing without a median, a tape, or a sale", function()
       assert.is_nil(M.Reference(nil, false))
       assert.is_nil(M.Reference({ units = 0, sales = 0, perDay = 0, hours = 168 }, false))
