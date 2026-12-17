@@ -271,6 +271,31 @@ describe("WoW: Forever", function()
       assert.is_nil(api.emptyText:find("minimum profit", 1, true))
     end)
 
+    -- 2026-12-16: a player on 40s, Auto on, read "Full scan…" over an empty ITEMS and took the addon
+    -- for broken: the scan's words came first and the minimum was never named.
+    it("is said over Auto's scan words too, while a lower minimum would show something", function()
+      local api = loadSniper()
+      underMinimum(api, {}, { commodities = { 0, 20 }, items = { 12, 4000 } })
+      api.GC.ForeverScan.IsBusy = function() return true end
+      local lower = 1000
+      api.GC.ForeverDeals.LowerMinimum = function(board) return board == "items" and lower or nil end
+      api.GC.Sniper._SetBoard("items")
+      api.GC.Sniper._UpdateEmptyState(0)
+      assert.is_truthy(api.emptyText:find("Full scan of the auction house…", 1, true))
+      assert.is_truthy(api.emptyText:find("12 found under your 4000c minimum profit.", 1, true))
+      lower = nil
+      api.GC.Sniper._UpdateEmptyState(0)
+      assert.is_nil(api.emptyText:find("minimum profit", 1, true))
+    end)
+
+    it("does not send to Settings while the button under the words does it", function()
+      local api = loadSniper()
+      underMinimum(api, {}, { commodities = { 14, 4000 }, items = { 0, 20 } })
+      api.GC.ForeverDeals.LowerMinimum = function() return 20 end
+      api.GC.Sniper._UpdateEmptyState(0)
+      assert.equal("14 found under your 4000c minimum profit.", api.emptyText)
+    end)
+
     it("a tab with rows says it on the status line when there is news, never over another message from the clock",
       function()
         local api = loadSniper()
@@ -468,6 +493,27 @@ describe("WoW: Forever", function()
     verdicts[19019] = { unitPrice = 8, at = 100, buyable = false, unverified = true, status = "WATCH" }
     setRowDeal(row, foreverRow(19019, "items", "market"))
     assert.equal("Under market", row.tierChip.label)
+  end)
+
+  -- Owner, 2026-12-17: "Aboriginal Sash of the Eagle" read 4s a unit and 3s 95c to pay, the browse's
+  -- price and the one its Check had found since. Several units keep the cheapest one's price.
+  it("says one price for one lot, the one its Check found", function()
+    local api = loadSniper()
+    local setRowDeal = upvalue(api.refreshRows, "setRowDeal")
+    local verdicts = upvalue(upvalue(setRowDeal, "verdictFor"), "verdicts")
+    local said = {}
+    local row = fakeRow()
+    function row.unitText:SetText(t) said.unit = t end
+    function row.priceText:SetText(t) said.price = t end
+    local money = api.GC.Util.FormatMoney
+    local function read(quantity, total)
+      verdicts[19019] = { unitPrice = 8, at = 100, unverified = true, status = "WATCH", stressProfit = 5,
+        quantity = quantity, entryTotal = total }
+      setRowDeal(row, foreverRow(19019, "items", "market"))
+      return said.unit, said.price
+    end
+    assert.same({ money(7), money(7) }, { read(1, 7) })
+    assert.same({ money(8), money(17) }, { read(2, 17) })
   end)
 
   -- A piece goldcap.gg's gear flips buy (Core/ForeverGearFlips.lua): under market, never a vendor's

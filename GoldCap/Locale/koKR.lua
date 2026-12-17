@@ -2660,6 +2660,14 @@ GC.Locales.koKR = {
     "ITEMS에 표시",
   ["Show everything"] =
     "모두 표시",
+  ["Min profit per item"] =
+    "아이템당 최소 수익",
+  ["The least profit a piece has to make is picked here too. Now: %s."] =
+    "아이템당 최소 수익도 여기서 고를 수 있습니다. 현재: %s.",
+  ["Show deals from %s"] =
+    "%s부터 거래 표시",
+  ["Sets this board's minimum profit to %s. You can change it in Settings at any time."] =
+    "이 보드의 최소 수익을 %s(으)로 설정합니다. 설정에서 언제든지 바꿀 수 있습니다.",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "ITEMS 보드에 표시할 것을 고르세요. 스캔 사이에 스나이퍼는 선택한 무기와 방어구만 읽으므로 그 거래가 더 빨리 나타납니다. 제조법, 애완동물, 기타 아이템은 계속 15분마다 전체 스캔에서 옵니다. 선택을 해제하면 숨기기만 합니다. 고정한 아이템은 항상 표시됩니다.",
   ["Min discount %"] =

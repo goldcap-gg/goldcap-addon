@@ -2735,6 +2735,14 @@ GC.Locales.itIT = {
     "Mostra su ITEMS",
   ["Show everything"] =
     "Mostra tutto",
+  ["Min profit per item"] =
+    "Profitto min. per oggetto",
+  ["The least profit a piece has to make is picked here too. Now: %s."] =
+    "Qui scegli anche il profitto minimo per oggetto. Ora: %s.",
+  ["Show deals from %s"] =
+    "Mostra offerte da %s",
+  ["Sets this board's minimum profit to %s. You can change it in Settings at any time."] =
+    "Imposta il profitto minimo di questa bacheca su %s. Puoi cambiarlo quando vuoi nelle Impostazioni.",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Scegli cosa mostra la bacheca ITEMS. Tra una scansione e l'altra lo sniper legge solo le armi e le armature spuntate, così le loro offerte arrivano prima. Ricette, mascotte e altri oggetti arrivano sempre dalla scansione completa ogni 15 minuti: togliere la spunta li nasconde soltanto. Gli oggetti fissati si vedono sempre.",
   ["Min discount %"] =

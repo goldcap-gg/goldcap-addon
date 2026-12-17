@@ -53,14 +53,14 @@ describe("Forever's minimum profit, one a board", function()
       assert.equal("commodities", rows[1].board)
       assert.equal(32, rows[1].profit)                -- 32c, over 20c though under 40s
       assert.is_nil(cands.items[BLADE])               -- 30s the piece, under 40s
-      assert.same({ [BLADE] = true }, under.items)
+      assert.same({ [BLADE] = 3000 }, under.items)      -- what it would make
       assert.same({}, under.commodities)
 
       rows, _, _, _, _, under = D.Build(saved, ctx({ commodities = 40, items = 2000 }))
       assert.equal(1, #rows)
       assert.equal(BLADE, rows[1].itemID)
       assert.equal("items", rows[1].board)
-      assert.same({ [MEAT] = true }, under.commodities)
+      assert.same({ [MEAT] = 32 }, under.commodities)
       assert.same({}, under.items)
     end)
 
@@ -206,11 +206,99 @@ describe("Forever's minimum profit, one a board", function()
       assert.equal(0, (D.UnderMinimum("items")))
     end)
 
+    it("counts only what makes a given amount, the fold's and the live sightings' alike", function()
+      D.Rows(clock)                                           -- the blade makes 30s
+      assert.is_nil(D.Live(3021, 2200, 1, 2426, clock))       -- 226c
+      assert.equal(2, (D.UnderMinimum("items")))
+      assert.equal(2, (D.UnderMinimum("items", 226)))
+      assert.equal(1, (D.UnderMinimum("items", 227)))
+      assert.equal(1, (D.UnderMinimum("items", 3000)))
+      assert.equal(0, (D.UnderMinimum("items", 3001)))
+    end)
+
+    it("holds an item's amount to one piece of it, as its row is", function()
+      -- 53 swords at 6c each: 318c the row, 6c the press.
+      vendor[2495] = 506
+      saved.items = { [BLADE] = "500,53,1,;0x53" }
+      D.Rows(clock)
+      assert.equal(1, (D.UnderMinimum("items", 6)))
+      assert.equal(0, (D.UnderMinimum("items", 7)))
+    end)
+
     it("is 0 without a scan, and on retail", function()
       saved = nil
       assert.same({ 0, 4000 }, { D.UnderMinimum("items") })
       GC.ForeverScan.Enabled = function() return false end
       assert.equal(0, (D.UnderMinimum("commodities")))
+    end)
+  end)
+
+  -- The empty board's button (GC.Sniper's "Show deals from 10s") and the ALL ITEMS menu.
+  describe("a lower minimum", function()
+    it("is 10s for ITEMS while something under the minimum makes that much", function()
+      D.Rows(clock)
+      assert.equal(1000, D.LowerMinimum("items"))
+    end)
+
+    it("is the built-in 20c when nothing found makes 10s, and none when nothing makes that either", function()
+      saved.items = {}
+      D.Rows(clock)
+      assert.is_nil(D.Live(3021, 2200, 1, 2426, clock))       -- 226c
+      assert.equal(20, D.LowerMinimum("items"))
+      assert.is_nil(D.Live(3021, 2411, 1, 2426, clock))       -- 15c
+      assert.equal(1, (D.UnderMinimum("items")))
+      assert.is_nil(D.LowerMinimum("items"))
+    end)
+
+    it("is never at or over the minimum in force", function()
+      sniper.foreverMinimumProfitCopper = 1000
+      saved.items = {}
+      D.Rows(clock)
+      assert.is_nil(D.Live(3021, 2200, 1, 2426, clock))
+      assert.equal(20, D.LowerMinimum("items"))
+      sniper.foreverMinimumProfitCopper = nil                 -- the built-in 20c
+      D.Refresh(clock)
+      assert.is_nil(D.LowerMinimum("items"))
+    end)
+
+    it("is the built-in 20c for COMMODITIES, whose buys make less", function()
+      sniper.foreverCommodityMinimumProfitCopper = 4000
+      D.Rows(clock)
+      assert.equal(20, D.LowerMinimum("commodities"))
+    end)
+
+    it("is none without a scan", function()
+      saved = nil
+      assert.is_nil(D.LowerMinimum("items"))
+    end)
+
+    it("set, brings the rows up at the next refresh, with no new sighting", function()
+      saved.items = { [BLADE] = BLADE_ENTRY }
+      D.Rows(clock)
+      assert.is_nil(D.Live(3021, 10000, 1, 12426, clock))     -- 24s26c
+      assert.equal(0, #D.Rows(clock))
+      assert.is_true(D.SetMinimum("items", D.LowerMinimum("items")))
+      assert.equal(1000, sniper.foreverMinimumProfitCopper)
+      assert.equal(20, sniper.foreverCommodityMinimumProfitCopper) -- the other board keeps its own
+      D.Refresh(clock)
+      assert.is_not_nil(rowOf(BLADE))
+      assert.is_not_nil(rowOf(3021))
+    end)
+
+    it("refuses an amount that is none, and writes nothing without a save", function()
+      assert.is_false(D.SetMinimum("items", -1))
+      assert.is_false(D.SetMinimum("items", "10s"))
+      assert.equal(4000, sniper.foreverMinimumProfitCopper)
+      GC.db = nil
+      assert.is_false(D.SetMinimum("items", 1000))
+    end)
+
+    it("is picked from a short list that always holds the one in force", function()
+      assert.same({ 20, 500, 1000, 2500, 4000, 5000, 10000 }, D.MinimumChoices("items")) -- 40s typed in Settings
+      sniper.foreverMinimumProfitCopper = 2500
+      assert.same({ 20, 500, 1000, 2500, 5000, 10000 }, D.MinimumChoices("items"))
+      sniper.foreverMinimumProfitCopper = 30000
+      assert.same({ 20, 500, 1000, 2500, 5000, 10000, 30000 }, D.MinimumChoices("items"))
     end)
   end)
 end)

@@ -1295,6 +1295,25 @@ describe("Deals background verification", function()
       assert.equal(0, upvalue(api.renderList, "refusedCount"))
     end)
 
+    -- 2026-12-16: the minimum brought down left every row its Checks had refused for it hidden for
+    -- up to half an hour.
+    it("forgets a refusal for the player's own minimum profit when a setting changes, and no other", function()
+      local api = loadSniper(safe)
+      board(api, { deal(1, 100), deal(2, 100) })
+      local finish = upvalue(api.GC.Sniper.OnItemSearchResults, "finishRequery")
+      local stamp = upvalue(upvalue(finish, "applyRequeryResult"), "stampVerdict")
+      for id, reason in pairs({ "profit_below_minimum", "price_rose" }) do
+        stamp(deal(id, 100), { isCommodity = true, levels = {},
+          decision = { status = "AVOID", buyable = false, reasons = { reason } } })
+      end
+      assert.equal(0, #api.renderList())
+      api.GC.Sniper.OnSettingsChanged()
+      local rows = api.renderList()
+      assert.equal(1, #rows)
+      assert.equal(1, rows[1].itemID)
+      assert.equal(1, upvalue(api.renderList, "refusedCount"))
+    end)
+
     -- The pane's Buy is held with the reason beside it, rather than turning into a Check that
     -- would only come back with the same answer.
     it("holds the pane's Buy and says what the buy needs", function()

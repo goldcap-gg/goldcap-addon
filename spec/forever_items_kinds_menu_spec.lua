@@ -4,13 +4,14 @@ local helper = require("spec.spec_helper")
 -- GC.Sniper._PaintBoardToggle), in the slot retail's "Only what I lack" holds. The widgets are
 -- recorders of what the file asks of them; the save is GC.ForeverScan.Prefs()'s table.
 describe("Forever ITEMS kinds menu", function()
-  local GC, S, prefs, board, made, menus, repaints
+  local GC, S, prefs, board, made, menus, repaints, sniper, settingsChanged, lower, under, written
 
   local function widget()
     local w = { shown = true, scripts = {}, hooks = {} }
     function w:Show() self.shown = true end
     function w:Hide() self.shown = false end
     function w:IsShown() return self.shown end
+    function w:SetShown(on) self.shown = on and true or false end
     function w:SetSize(width, height) self.width, self.height = width, height end
     function w:GetHeight() return self.height or 22 end
     function w:GetWidth() return self.width or 0 end
@@ -20,7 +21,7 @@ describe("Forever ITEMS kinds menu", function()
     function w:SetVariant(name) self.variant = name end
     function w:SetScript(name, fn) self.scripts[name] = fn end
     function w:HookScript(name, fn) self.hooks[name] = fn end
-    function w:SetPoint() end
+    function w:SetPoint(...) self.point = { ... } end
     function w:ClearAllPoints() end
     return w
   end
@@ -31,6 +32,11 @@ describe("Forever ITEMS kinds menu", function()
     function r:CreateTitle(text) self.items[#self.items + 1] = { kind = "title", text = text } end
     function r:CreateCheckbox(text, isSelected, setSelected)
       local e = { kind = "check", text = text, isSelected = isSelected, setSelected = setSelected }
+      self.items[#self.items + 1] = e
+      return e
+    end
+    function r:CreateRadio(text, isSelected, setSelected)
+      local e = { kind = "radio", text = text, isSelected = isSelected, setSelected = setSelected }
       self.items[#self.items + 1] = e
       return e
     end
@@ -63,9 +69,14 @@ describe("Forever ITEMS kinds menu", function()
 
   before_each(function()
     prefs, board, made, menus, repaints = {}, "items", {}, {}, 0
+    sniper, settingsChanged, lower, under, written = {}, 0, nil, 0, 0
     GC = helper.loadModule("Core/Util.lua")
     helper.loadModule("Core/ForeverGearLoop.lua", GC)
     helper.loadModule("Core/ForeverKinds.lua", GC)
+    helper.loadModule("Core/DealMath.lua", GC)
+    helper.loadModule("Core/ForeverDeals.lua", GC)
+    GC.ForeverDeals.UnderMinimum = function() return under, GC.ForeverDeals.MinimumProfit(sniper, "items") end
+    GC.db = { settings = { sniper = sniper } }
     GC.L = setmetatable({}, { __index = function(_, key) return key end })
     GC.Theme = { Button = function(parent, variant)
       local w = widget()
@@ -80,6 +91,9 @@ describe("Forever ITEMS kinds menu", function()
     GC.Sniper = {
       _Board = function() return board end,
       _PaintBoardChips = function() repaints = repaints + 1 end,
+      OnSettingsChanged = function() settingsChanged = settingsChanged + 1 end,
+      _LowerMinimum = function() return lower end,
+      _UpdateEmptyState = function() written = written + 1 end,
     }
     S = GC.Sniper
     helper.loadModule("UI/SniperFrame_Camelot.lua", GC)
@@ -196,9 +210,126 @@ describe("Forever ITEMS kinds menu", function()
       local o = owner()
       S._PaintBoardToggle(o)
       local items = open(o)
-      items[#items].fn()
+      items[10].fn()
       assert.is_nil(prefs.itemsKinds)
       assert.equal(1, repaints)
+    end)
+
+    it("ends with ITEMS' minimum profit, the one in force picked", function()
+      sniper.foreverMinimumProfitCopper = 4000 -- 40s, typed in SETTINGS
+      local o = owner()
+      S._PaintBoardToggle(o)
+      local items = open(o)
+      assert.same({ "title", "Min profit per item" }, { items[11].kind, items[11].text })
+      local texts, picked = {}, {}
+      for i = 12, #items do
+        assert.equal("radio", items[i].kind)
+        texts[#texts + 1] = items[i].text
+        if items[i].isSelected() then picked[#picked + 1] = items[i].text end
+      end
+      assert.same({ "20c", "5s", "10s", "25s", "40s", "50s", "1g" }, texts)
+      assert.same({ "40s" }, picked)
+    end)
+
+    it("writes the minimum picked as SETTINGS does, and lets the board know", function()
+      local o = owner()
+      S._PaintBoardToggle(o)
+      local items = open(o)
+      assert.equal("10s", items[14].text)
+      items[14].setSelected()
+      assert.equal(1000, sniper.foreverMinimumProfitCopper)
+      assert.is_true(items[14].isSelected())
+      assert.equal(1, settingsChanged)
+      assert.equal(1, repaints)
+    end)
+  end)
+
+  describe("a raised minimum on its face", function()
+    it("is named and lit, the amount in the game's own small letters, the row laid out for the width", function()
+      local o = owner()
+      S._PaintBoardToggle(o)
+      assert.equal("All items", o.lackToggle.label)
+      assert.is_true(o.lackToggle.uppercase)
+      sniper.foreverMinimumProfitCopper = 4000
+      o._boardRowLayout = "laid out"
+      S._PaintBoardToggle(o)
+      assert.equal("ALL ITEMS · 40s+", o.lackToggle.label)
+      assert.is_false(o.lackToggle.uppercase)
+      assert.equal("active", o.lackToggle.variant)
+      assert.is_nil(o._boardRowLayout)
+      assert.equal("WEAPONS · 40s+", o.lackToggle.fitted[2])
+      o._boardRowLayout = "laid out"
+      S._PaintBoardToggle(o) -- nothing moved: nothing is measured again
+      assert.equal("laid out", o._boardRowLayout)
+      sniper.foreverMinimumProfitCopper = 20
+      S._PaintBoardToggle(o)
+      assert.equal("All items", o.lackToggle.label)
+      assert.equal("ghost", o.lackToggle.variant)
+    end)
+  end)
+
+  describe("the empty board's button", function()
+    local function emptyOwner()
+      local o = owner()
+      o.emptyText, o.scroll, o.emptySpinner = widget(), widget(), widget()
+      S._PaintBoardToggle(o) -- the kinds button
+      return o
+    end
+
+    it("is not made while there is nothing to offer", function()
+      local o = emptyOwner()
+      assert.is_nil(o.emptyAction)
+      assert.equal(1, #made)
+    end)
+
+    it("offers the lower minimum under the words, the scan's ring under it", function()
+      sniper.foreverMinimumProfitCopper, lower, under = 4000, 1000, 12
+      local o = emptyOwner()
+      local button = o.emptyAction
+      assert.is_true(button.shown)
+      assert.equal(o.scroll, button.parent)
+      assert.equal("primary", button.made)
+      assert.equal("Show deals from 10s", button.label)
+      assert.equal(o.emptyText, button.point[2])
+      assert.equal(button, o.emptySpinner.point[2])
+      assert.equal(1, written)        -- the words over it say how many
+      S._PaintBoardToggle(o)
+      assert.equal(1, written)
+      under = 13
+      S._PaintBoardToggle(o)
+      assert.equal(2, written)
+    end)
+
+    it("brings the minimum down and goes", function()
+      sniper.foreverMinimumProfitCopper, lower, under = 4000, 1000, 12
+      local o = emptyOwner()
+      o.emptyAction.scripts.OnClick(o.emptyAction)
+      assert.equal(1000, sniper.foreverMinimumProfitCopper)
+      assert.equal(1, settingsChanged)
+      lower, under = nil, 0
+      S._PaintBoardToggle(o)
+      assert.is_false(o.emptyAction.shown)
+      assert.equal(o.emptyText, o.emptySpinner.point[2])
+    end)
+
+    it("goes when rows are up", function()
+      sniper.foreverMinimumProfitCopper, lower, under = 4000, 1000, 12
+      local o = emptyOwner()
+      o.emptyText:Hide()
+      local before = written
+      S._PaintBoardToggle(o)
+      assert.is_false(o.emptyAction.shown)
+      assert.equal(before, written)   -- never writes "no deals" over rows
+    end)
+
+    it("is COMMODITIES' own there", function()
+      board, lower, under = "commodities", 20, 3
+      sniper.foreverCommodityMinimumProfitCopper = 4000
+      local o = emptyOwner()
+      assert.equal("Show deals from 20c", o.emptyAction.label)
+      o.emptyAction.scripts.OnClick(o.emptyAction)
+      assert.equal(20, sniper.foreverCommodityMinimumProfitCopper)
+      assert.is_nil(sniper.foreverMinimumProfitCopper)
     end)
   end)
 end)

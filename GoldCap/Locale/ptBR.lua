@@ -2732,6 +2732,14 @@ GC.Locales.ptBR = {
     "Mostrar em ITEMS",
   ["Show everything"] =
     "Mostrar tudo",
+  ["Min profit per item"] =
+    "Lucro mínimo por item",
+  ["The least profit a piece has to make is picked here too. Now: %s."] =
+    "O lucro mínimo por item também é escolhido aqui. Agora: %s.",
+  ["Show deals from %s"] =
+    "Mostrar ofertas a partir de %s",
+  ["Sets this board's minimum profit to %s. You can change it in Settings at any time."] =
+    "Define o lucro mínimo deste quadro como %s. Você pode mudá-lo nas Configurações quando quiser.",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Escolha o que o quadro ITEMS mostra. Entre as varreduras, o sniper lê só as armas e armaduras marcadas, então as ofertas delas aparecem antes. Receitas, mascotes e outros itens continuam vindo da varredura completa a cada 15 minutos: desmarcá-los só os esconde. Itens fixados sempre aparecem.",
   ["Min discount %"] =

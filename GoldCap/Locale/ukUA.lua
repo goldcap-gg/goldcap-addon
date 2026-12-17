@@ -2805,6 +2805,14 @@ GC.Locales.ukUA = {
     "Показувати на ПРЕДМЕТАХ",
   ["Show everything"] =
     "Показувати все",
+  ["Min profit per item"] =
+    "Мін. прибуток з предмета",
+  ["The least profit a piece has to make is picked here too. Now: %s."] =
+    "Тут же обирається найменший прибуток з предмета. Зараз: %s.",
+  ["Show deals from %s"] =
+    "Показати угоди від %s",
+  ["Sets this board's minimum profit to %s. You can change it in Settings at any time."] =
+    "Встановлює мінімум прибутку цієї дошки на %s. Змінити його можна будь-коли в налаштуваннях.",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Виберіть, що показує дошка ПРЕДМЕТИ. Між скануваннями снайпер читає лише позначені зброю та броню, тож угоди з ними знаходяться швидше. Рецепти, улюбленці й інші предмети, як і раніше, надходять із повного сканування раз на 15 хвилин: зняте позначення їх лише ховає. Закріплені предмети видно завжди.",
   ["Min discount %"] =

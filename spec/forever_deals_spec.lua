@@ -1303,7 +1303,7 @@ describe("ForeverDeals", function()
     it("counts no unticked kind under the ITEMS minimum", function()
       local _, _, _, _, _, under = D.Build(three(), ctx({ kindOf = kindOf, kinds = { weapons = true },
         minimumProfit = { commodities = 20, items = 100000 } }))
-      assert.is_true(under.items[1])
+      assert.equal(51, under.items[1]) -- what it would make
       assert.is_nil(under.items[2])
     end)
   end)

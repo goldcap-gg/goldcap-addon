@@ -2743,6 +2743,14 @@ GC.Locales.frFR = {
     "Afficher sur ITEMS",
   ["Show everything"] =
     "Tout afficher",
+  ["Min profit per item"] =
+    "Profit min. par objet",
+  ["The least profit a piece has to make is picked here too. Now: %s."] =
+    "Le profit minimum par objet se choisit aussi ici. Actuel : %s.",
+  ["Show deals from %s"] =
+    "Afficher les affaires dès %s",
+  ["Sets this board's minimum profit to %s. You can change it in Settings at any time."] =
+    "Règle le profit minimum de ce tableau sur %s. Vous pouvez le changer à tout moment dans les Réglages.",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Choisissez ce qu'affiche le tableau ITEMS. Entre deux scans, le sniper ne lit que les armes et armures cochées, leurs affaires apparaissent donc plus tôt. Les recettes, mascottes et autres objets viennent toujours du scan complet toutes les 15 minutes : les décocher ne fait que les masquer. Les objets épinglés s'affichent toujours.",
   ["Min discount %"] =
