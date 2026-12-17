@@ -2224,6 +2224,7 @@ GC.Locales.enUS = {
   ["Pass: page %s of %s"] = "Pass: page %s of %s",
   ["Requests: %s per minute"] = "Requests: %s per minute",
   ["Weapons: page %s"] = "Weapons: page %s",
+  ["Pets: page %s"] = "Pets: page %s",
   ["Your prices: %s"] = "Your prices: %s",
   ["batch %s of %s"] = "batch %s of %s",
   ["full scan in %s min"] = "full scan in %s min",

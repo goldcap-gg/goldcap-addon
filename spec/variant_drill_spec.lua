@@ -309,7 +309,7 @@ describe("Variant drill", function()
 
     -- Two versions of an item stand side by side on WoW: Forever: a press on one while the cursor's
     -- check of the other is on its way waits that search out and then Checks, with no second press.
-    it("lets the Check of a version's row go once it has drained, if the window still waits on that row", function()
+    it("lets the Check of a row the gear loop keeps go once it has drained, if the window still waits on that row", function()
       local GC = loadSniper()
       driverOf(GC).sendSearch(159840)
       local row = { purchaseStage = "check", purchaseToken = 3 }
@@ -330,6 +330,7 @@ describe("Variant drill", function()
       end
       local version = { itemID = 159840, slot = "159840:12722", keyLevel = 20, keySuffix = 14310 }
       assert.equal(1, drained(version, 3))
+      assert.equal(1, drained({ itemID = 159840, live = true }, 3)) -- a pet's: no version, the loop's all the same
       assert.equal(0, drained(version, 2))             -- the row has been pressed again since
       assert.equal(0, drained({ itemID = 159840 }, 3)) -- any other row keeps its second press
       window.row = {}

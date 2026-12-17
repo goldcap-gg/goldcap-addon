@@ -2162,6 +2162,7 @@ GC.Locales.koKR = {
   ["Pass: page %s of %s"] = "탐색: %s/%s쪽",
   ["Requests: %s per minute"] = "요청: 분당 %s",
   ["Weapons: page %s"] = "무기: %s쪽",
+  ["Pets: page %s"] = "애완동물: %s쪽",
   ["Your prices: %s"] = "내 가격: %s",
   ["batch %s of %s"] = "묶음 %s/%s",
   ["full scan in %s min"] = "%s분 후 전체 검색",

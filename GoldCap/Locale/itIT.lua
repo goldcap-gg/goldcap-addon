@@ -2232,6 +2232,7 @@ GC.Locales.itIT = {
   ["Pass: page %s of %s"] = "Passata: pagina %s di %s",
   ["Requests: %s per minute"] = "Richieste: %s al minuto",
   ["Weapons: page %s"] = "Armi: pagina %s",
+  ["Pets: page %s"] = "Mascotte: pagina %s",
   ["Your prices: %s"] = "I tuoi prezzi: %s",
   ["batch %s of %s"] = "lotto %s di %s",
   ["full scan in %s min"] = "scansione completa tra %s min",

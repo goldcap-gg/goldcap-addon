@@ -17,10 +17,13 @@ local _, GC = ...
 -- flips buy, in their window (GC.ForeverDeals.LiveGearFlip, Core/ForeverGearFlips.lua). It buys
 -- nothing: a purchase is the player's click in the buy window, as for every other row.
 --
--- Only the gear the player ticked on ITEMS is read (Core/ForeverKinds.lua, the menu in
--- UI/SniperFrame_Camelot.lua): the parts left unticked are skipped, the ring reads the ticked classes
--- and subclasses alone, and with no gear ticked the loop stands down. Weapons alone are a round of
--- about 8 pages instead of 56.
+-- Pets are a round's last part, with no ring before it: each is measured against the item's own
+-- figure, as the full scan's rows of what is no gear are (notGearFor).
+--
+-- Only what the player ticked on ITEMS is read (Core/ForeverKinds.lua, the menu in
+-- UI/SniperFrame_Camelot.lua): the parts left unticked are skipped, the ring reads the ticked gear's
+-- classes and subclasses alone, and with no part ticked the loop stands down. Weapons alone are a
+-- round of about 8 pages instead of 57.
 --
 -- One browse list serves everybody, so the loop keeps to the arbiter's rules:
 --   * it sends only in a turn GC.Sniper.OnThrottleReady hands it, one message a turn, in the
@@ -43,6 +46,7 @@ local LIM = {
   HOLD_SECONDS = 5,     -- how long a stop waits for the page on the wire before giving it up
   REST_SECONDS = 2,     -- after a round cut short
   GAP_SECONDS = 0.5,    -- between two classes: the turn a waiting keys batch goes in
+  PETS_SECONDS = 5,     -- between two rounds of pets alone, a page each: no page a second for one page
   BETWEEN_SECONDS = 20, -- a round held between its classes this long starts over
   -- The buy window holds the class being read instead of ending the round: viewing an item sent
   -- ITEMS back to Weapons (Stuvi, Discord 2026-11-30). The list stays the client's through it: an
@@ -66,7 +70,7 @@ local G = { on = false, classAt = 1, active = nil, sent = false, outAt = nil, st
   sending = false, run = 1, nextAt = 0, pokeAt = 0, ringAt = -LIM.RING_SECONDS, asked = {}, passes = {},
   round = 0, ringBefore = nil, ringRun = 0, ringFrom = nil,
   -- The kinds ticked on ITEMS (Core/ForeverKinds.lua): their key, the set, the first part they read
-  -- (nil with no gear ticked), and the keys of the round's last whole ring (`ringRead`: of the ring
+  -- (nil with none ticked), and the keys of the round's last whole ring (`ringRead`: of the ring
   -- being read), for its journal line.
   kindsKey = nil, ticked = nil, firstPart = nil, ringKeys = 0, ringRead = 0 }
 S._gear = G
@@ -96,7 +100,19 @@ end
 -- `refs` keeps a round's answers per item and version: a class holds many keys of one item.
 local refs = {}
 G.unread = 0
+
+-- A key of a part that is no gear (pets): the item has no versions, and is held to the rule the full
+-- scan's rows of such items are (Core/ForeverDeals.lua's itemUnderMarket).
+local function notGearFor(itemID, key, unit)
+  local IM, D = GC.ForeverItemMarket, GC.Data
+  local ref = IM and D and D.ForeverSales and IM.Reference(D.ForeverSales(itemID), false) or nil
+  if not ref or unit > ref.ceiling then return nil end
+  return { ref = ref, ceiling = ref.ceiling, vendor = GC.ForeverValue.VendorUnit(itemID, false),
+    key = { itemLevel = key.itemLevel or 0, itemSuffix = key.itemSuffix or 0 } }
+end
+
 local function marketFor(itemID, key, unit)
+  if Loop.C.PARTS[G.classAt].notGear then return notGearFor(itemID, key, unit) end
   local IM, D = GC.ForeverItemMarket, GC.Data
   -- goldcap.gg's gear flips (GCF1's G, Core/ForeverGearFlips.lua) first, by their own window, before
   -- anything is read of versions: whatever the key's suffix, and whether or not the payload tells
@@ -509,14 +525,15 @@ local function classDone()
   partReadAt[G.classAt] = G.classFrom
   weighRingFinds(G.classAt, G.classFrom)
   -- The next part the player ticked on ITEMS; past the last, the round is read whole.
-  local nextPart = K.NextPart(G.ticked, G.classAt)
+  local nextPart, rest = K.NextPart(G.ticked, G.classAt), LIM.GAP_SECONDS
   if nextPart then
     G.classAt = nextPart
   else
     G.classAt = G.firstPart
     endRound()
+    if Loop.C.PARTS[G.firstPart].notGear then rest = LIM.PETS_SECONDS end
   end
-  G.nextAt = GetTime() + LIM.GAP_SECONDS
+  G.nextAt = GetTime() + rest
 end
 
 -- A ring read whole: the gear flips' keys are its, a key it no longer lists is gone, and a gear
@@ -600,7 +617,7 @@ end
 -- and a purchase under way, were not up (G.Hold).
 function G.MayRun(playerBusy, windowAside)
   if not G.on or not S._AutoOnItems(windowAside) then return false end
-  -- No gear ticked on ITEMS: nothing for the loop to read.
+  -- No gear and no pets ticked on ITEMS: nothing for the loop to read.
   if not G.firstPart then return false end
   local scan = GC.ForeverScan
   if not (scan and scan.Enabled and scan.Enabled()) then return false end
@@ -888,8 +905,8 @@ function G.Tick()
       G.classAt = G.firstPart
       partReadAt = {}
     end
-    -- The ring goes once before each part while G lists pieces; then the part.
-    if G.ringBefore ~= G.classAt and ringWanted() then
+    -- The ring goes once before each part of gear while G lists pieces; then the part.
+    if G.ringBefore ~= G.classAt and not Loop.C.PARTS[G.classAt].notGear and ringWanted() then
       G.ringBefore = G.classAt
       G.active = G.ring
       G.ringRun, G.ringFrom, ringNext, G.ringRead = G.ringRun + 1, now, {}, 0

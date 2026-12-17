@@ -5,11 +5,11 @@ local _, GC = ...
 -- 09.12.2026); the owner chose that the sniper reads only what is ticked, and that the gear flips
 -- follow the ticks too: «на доске ровно то, что выбрано».
 --
--- Weapons and the four armor kinds are the gear loop's parts (Core/ForeverGearLoop.lua's C.PARTS,
--- by name), so a choice of them is what the loop reads between scans and what its ring of blue and
--- purple gear reads. Recipes (class 9), pets (Miscellaneous / CompanionPet, 15/2: 92 items so filed
--- on build 1.60.1.71309, the Cat Carriers among them) and other items only reach the board through
--- the full scan, so their ticks only hide rows.
+-- Weapons, the four armor kinds and pets (Miscellaneous / CompanionPet, 15/2: 92 items so filed on
+-- build 1.60.1.71309, the Cat Carriers among them) are the gear loop's parts (Core/ForeverGearLoop.lua's
+-- C.PARTS, by name), so a choice of them is what the loop reads between scans; its ring of blue and
+-- purple gear reads the gear among them. Recipes (class 9) and other items only reach the board
+-- through the full scan, so their ticks only hide rows.
 --
 -- The save (GoldCapDB.forever.itemsKinds, Forever only, account-wide) keeps an unticked kind as
 -- false and nothing else: no key is a tick, so a new kind arrives ticked. A choice that ticks
@@ -20,7 +20,7 @@ GC.ForeverKinds = GC.ForeverKinds or {}
 local K = GC.ForeverKinds
 local Loop = GC.ForeverGearLoop
 
--- The menu's order. The first five are C.PARTS' names.
+-- The menu's order. The first five and pets are C.PARTS' names.
 K.LIST = { "weapons", "cloth", "leather", "mail", "rest", "recipes", "pets", "other" }
 
 local KNOWN = {}
@@ -31,7 +31,6 @@ function K.Of(classID, subClassID)
   local part = Loop.PartOf(classID, subClassID)
   if part then return Loop.C.PARTS[part].name end
   if classID == 9 then return "recipes" end
-  if classID == 15 and subClassID == 2 then return "pets" end
   return "other"
 end
 
@@ -106,10 +105,12 @@ end
 function K.Ring(ticked)
   local filters, all = {}, true
   for _, part in ipairs(Loop.C.PARTS) do
-    if ticked[part.name] then
-      for _, f in ipairs(part.itemClassFilters) do filters[#filters + 1] = f end
-    else
-      all = false
+    if not part.notGear then
+      if ticked[part.name] then
+        for _, f in ipairs(part.itemClassFilters) do filters[#filters + 1] = f end
+      else
+        all = false
+      end
     end
   end
   if all then return Loop.C.RING end

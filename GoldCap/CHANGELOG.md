@@ -1,5 +1,11 @@
 # GoldCap
 
+## 0.61.2 (unreleased)
+
+- WoW: Forever: DEALS, ITEMS keeps looking for pets while Auto is on, as it does for weapons and armor.
+  They used to come with a full scan only, so a cheap one put up after it could take a quarter of an
+  hour to show.
+
 ## 0.61.1 (2026-12-17)
 
 - WoW: Forever: DEALS tells you when your own minimum profit is what keeps the list empty, with Auto on

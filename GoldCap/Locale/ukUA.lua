@@ -2305,6 +2305,7 @@ GC.Locales.ukUA = {
   ["Pass: page %s of %s"] = "Прохід: стор. %s з %s",
   ["Requests: %s per minute"] = "Запити: %s за хвилину",
   ["Weapons: page %s"] = "Зброя: стор. %s",
+  ["Pets: page %s"] = "Улюбленці: стор. %s",
   ["Your prices: %s"] = "Ваші ціни: %s",
   ["batch %s of %s"] = "пакет %s з %s",
   ["full scan in %s min"] = "повне сканування через %s хв",

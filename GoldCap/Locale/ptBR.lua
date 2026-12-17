@@ -2229,6 +2229,7 @@ GC.Locales.ptBR = {
   ["Pass: page %s of %s"] = "Passada: página %s de %s",
   ["Requests: %s per minute"] = "Consultas: %s por minuto",
   ["Weapons: page %s"] = "Armas: página %s",
+  ["Pets: page %s"] = "Mascotes: página %s",
   ["Your prices: %s"] = "Seus preços: %s",
   ["batch %s of %s"] = "lote %s de %s",
   ["full scan in %s min"] = "varredura completa em %s min",

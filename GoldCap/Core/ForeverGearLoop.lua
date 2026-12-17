@@ -13,6 +13,7 @@ local _, GC = ...
 -- its cheapest price and how many are up, which is all the vendor test needs. The server does not
 -- honour the price sort, so a class is read whole. It does honour subclasses and qualities: armor
 -- is read in parts, and the pieces the gear flips buy have a ring of their own (C.PARTS, C.RING).
+-- Pets are read last, a page of their own.
 --
 -- Pure: this module judges rows and keeps a round's figures. It sends nothing and reads no clock
 -- but the one it is handed.
@@ -38,6 +39,11 @@ L.C = {
       { classID = 4, subClassID = 5 }, { classID = 4, subClassID = 6 }, { classID = 4, subClassID = 7 },
       { classID = 4, subClassID = 8 }, { classID = 4, subClassID = 9 }, { classID = 4, subClassID = 10 },
       { classID = 4, subClassID = 11 } } },
+    -- Pets (Miscellaneous / CompanionPet, the query of Blizzard's own Pet category): 46 keys on the
+    -- owner's market on 2026-12-17, one page. They came with the full scan alone, so a cheap one put up
+    -- after it was seen a quarter of an hour later or never. `notGear`: judged as the full scan's rows
+    -- of such items are (GC.ForeverItemMarket's NOT_GEAR), and never in the ring.
+    { name = "pets", notGear = true, itemClassFilters = { { classID = 15, subClassID = 2 } } },
   },
   -- Blue and purple weapons and armor alone, read before each part while goldcap.gg's gear flips
   -- list pieces (GCF1's G, Core/ForeverGearFlips.lua). Enum.AuctionHouseFilter.RareQuality and

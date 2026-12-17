@@ -5477,7 +5477,8 @@ function GC.Sniper._AutoReadoutState()
   if items and gear and gear.rounds then
     local at = gear.rounds:StartedAt()
     local reading = gear.active and gear.active.Progress and gear.active:Progress()
-    s.gear = { armor = (gear.classAt or 1) > 1, page = reading and reading.pages or 0,
+    local part = GC.ForeverGearLoop.C.PARTS[gear.classAt or 1]
+    s.gear = { armor = (gear.classAt or 1) > 1, pets = part.name == "pets", page = reading and reading.pages or 0,
       seconds = at and whole(now - at) or nil, last = whole(gear.lastRound) }
   elseif items then
     local poll = GC.Sniper._keyPoll
@@ -10372,14 +10373,15 @@ local function evaluateLiveItemDeal(itemID, deal)
   return { isCommodity = false, decision = evaluateLive(itemID, nil) }
 end
 
--- The old search a Check waited out (startRequery's drain case) has answered. The Check of a version's
--- row goes out now, if its window still shows that row waiting: the versions of an item stand side by
--- side, and a press on one while the cursor's check of the other was on its way asked for a second
--- press (2026-12-17). A search, never a purchase: Buy arms on its answer as after any Check. Every
--- other row keeps the second press.
+-- The old search a Check waited out (startRequery's drain case) has answered. The Check of a row the
+-- gear loop keeps (`live`, WoW: Forever alone) goes out now, if its window still shows that row
+-- waiting: the loop Checks its finds by itself, and the versions of an item stand side by side, so a
+-- press while such a check was on its way asked for a second press (2026-12-17). A search, never a
+-- purchase: Buy arms on its answer as after any Check. Every other row keeps the second press.
 function GC.Sniper._AfterDrain(wait)
   local row, deal = wait.row, wait.deal
-  if not GC.Sniper._VersionKeyed(deal) or not (dialog and dialog:IsVisible() and dialog.row == row) then return end
+  if not (deal.live or GC.Sniper._VersionKeyed(deal)) then return end
+  if not (dialog and dialog:IsVisible() and dialog.row == row) then return end
   if row.purchaseStage ~= "check" or row.purchaseToken ~= wait.token then return end
   dialog.primaryBtn:Disable()
   setDialogStatus(GC.L["checking live price..."])

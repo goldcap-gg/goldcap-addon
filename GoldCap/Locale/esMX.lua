@@ -2239,6 +2239,7 @@ GC.Locales.esMX = {
   ["Pass: page %s of %s"] = "Pasada: página %s de %s",
   ["Requests: %s per minute"] = "Consultas: %s por minuto",
   ["Weapons: page %s"] = "Armas: página %s",
+  ["Pets: page %s"] = "Mascotas: página %s",
   ["Your prices: %s"] = "Tus precios: %s",
   ["batch %s of %s"] = "lote %s de %s",
   ["full scan in %s min"] = "escaneo completo en %s min",
