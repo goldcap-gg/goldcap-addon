@@ -64,6 +64,14 @@ local LIM = {
   -- 70 to 107 s (GoldCapDB.foreverGearLoop.rounds, 26-30.11.2026), so 60 s left a Check a few seconds
   -- a round and it waited the rest. A round and a half of the longest measured.
   KEY_SECONDS = 160,
+  -- How long a Check's verdict stands before the board's walk asks again (GC.Sniper._RecheckSeconds),
+  -- for a row of a kind the loop reads: each round reads its lot again, and drops the row with the lot.
+  -- At the walk's own 30 s the top 24 rows took 663 of 1,284 requests in 19 minutes, 77 lots asked over
+  -- and over, and a round took 114 to 168 s (owner's client, GoldCapDB.browseBidTrace, 2026-12-17).
+  -- Inside the 120 s a BUY stands unchecked (UI/SniperFrame.lua's LIM.VERIFY_TRUST_SECONDS).
+  RECHECK_SECONDS = 90,
+  -- The loop is reading while a page of it was answered this lately.
+  READING_SECONDS = 20,
 }
 
 local G = { on = false, classAt = 1, active = nil, sent = false, outAt = nil, stopping = false,
@@ -806,6 +814,20 @@ function S._GearTurn(playerBusy, last)
   return page()
 end
 
+-- The board's walk asks again about a row the loop reads itself only this often, while it reads.
+-- (`partAt`: an item's part, asked of the client once; the walk asks for each row once a second.)
+local recheckSeconds, partAt = S._RecheckSeconds, {}
+if type(recheckSeconds) == "function" then
+  function S._RecheckSeconds(deal, v)
+    local seconds = recheckSeconds(deal, v)
+    if not (G.on and G.ticked and G.readAt) or GetTime() - G.readAt > LIM.READING_SECONDS then return seconds end
+    local part = partAt[deal.itemID] or partOf(deal.itemID)
+    partAt[deal.itemID] = part
+    if not (part and G.ticked[Loop.C.PARTS[part].name]) then return seconds end
+    return math.max(seconds, LIM.RECHECK_SECONDS)
+  end
+end
+
 -- A browse answer (GC.Sniper.OnBrowseResults, OnBrowseResultsAdded). True when it is the loop's.
 function S._GearBrowse(added)
   local pass = G.active
@@ -823,6 +845,7 @@ function S._GearBrowse(added)
   -- A keys batch written off just before this page went may still answer first.
   if S._keysOrphan and S._IsOrphanAnswer(C_AuctionHouse.GetBrowseResults()) then return true end
   G.outAt, G.resumed = nil, nil
+  G.readAt = GetTime()
   if G.stopping then
     G.Abort("held")
     return true

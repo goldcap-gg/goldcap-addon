@@ -365,6 +365,22 @@ describe("Deals background verification", function()
     assert.same({ 1, 1 }, sent)
   end)
 
+  -- WoW: Forever's gear loop answers a longer one for the rows it reads itself.
+  it("asks GC.Sniper._RecheckSeconds how long a row's verdict stands", function()
+    local api = loadSniper(safe)
+    local asked
+    api.GC.Sniper._RecheckSeconds = function(d, v) asked = { d.itemID, v.status }; return 90 end
+    board(api, { deal(1, 100) })
+
+    tickAt(api, 101)
+    api.GC.Sniper.OnCommoditySearchResults(1)
+    tickAt(api, 101 + 89)
+    assert.same({ 1 }, sent)
+    assert.equal(1, asked[1])
+    tickAt(api, 101 + 91)
+    assert.same({ 1, 1 }, sent)
+  end)
+
   it("never looks past the widened top-24 rows", function()
     local api = loadSniper(safe)
     local deals = {}

@@ -8895,6 +8895,12 @@ function GC.Sniper._VerifySlice(list)
   return slice
 end
 
+-- How long verdict `v` stands before the walk asks about `deal` again. WoW: Forever's gear loop
+-- answers a longer time for the rows whose lots it reads itself (UI/SniperGearLoop_Camelot.lua).
+function GC.Sniper._RecheckSeconds(deal, v)
+  return v.status == "AVOID" and LIM.VERIFY_AVOID_INTERVAL_SECONDS or LIM.VERIFY_INTERVAL_SECONDS
+end
+
 local function stepVerifyWalk()
   if verifyWalkStandsDown() then return false end
 
@@ -8958,9 +8964,7 @@ local function stepVerifyWalk()
       -- returned) -- an AVOID verdict gets the long leash, everything else the normal one.
       local v = verdicts[GC.Sniper._RowKey(deal)]
       if v and v.unitPrice == deal.unitPrice then
-        local interval = (v.status == "AVOID") and LIM.VERIFY_AVOID_INTERVAL_SECONDS
-          or LIM.VERIFY_INTERVAL_SECONDS
-        if (now - v.at) >= interval then
+        if (now - v.at) >= GC.Sniper._RecheckSeconds(deal, v) then
           if maybeStartPrewarm(deal, true) then
             verifyWalkAt = now + LIM.VERIFY_WALK_SECONDS
             return true
@@ -14627,10 +14631,11 @@ local function createFrame()
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(GC.Util.ClientText(self.label or GC.L["HIDDEN %d"]:format(0)), 1, 1, 1)
     GameTooltip:AddLine(GC.Util.ClientText(GC.L["Background check"]), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3])
-    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText((GC.L["GoldCap re-checks the top %d rows against the live auction house about every %ds. Rows it refuses are hidden. Buying always stays a click you make."])
-      :format(LIM.VERIFY_TOP_ROWS, LIM.VERIFY_INTERVAL_SECONDS))), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3], true)
-
     local list = renderList()
+    local every = list[1] and GC.Sniper._RecheckSeconds(list[1], { status = "BUY" }) or LIM.VERIFY_INTERVAL_SECONDS
+    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText((GC.L["GoldCap re-checks the top %d rows against the live auction house about every %ds. Rows it refuses are hidden. Buying always stays a click you make."])
+      :format(LIM.VERIFY_TOP_ROWS, every))), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3], true)
+
     local checked, newest = 0, nil
     for i = 1, math.min(#list, LIM.VERIFY_TOP_ROWS) do
       local v = verdicts[GC.Sniper._RowKey(list[i])]

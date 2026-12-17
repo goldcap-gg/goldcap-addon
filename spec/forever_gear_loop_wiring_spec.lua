@@ -142,6 +142,7 @@ describe("Forever gear loop wiring", function()
       _TrySendKeysBatch = function() batches = batches + 1; return true end,
       _TrySendCapBatch = function() batches = batches + 1; return true end,
       -- Retail's own answers, which the file replaces.
+      _RecheckSeconds = function(_, v) return v.status == "AVOID" and 120 or 30 end,
       _GearTurn = function() return false end,
       _GearBrowse = function() return false end,
     }
@@ -225,6 +226,52 @@ describe("Forever gear loop wiring", function()
     state.drills = 0
     assert.is_false(S._GearShare(false, function() return true end))
     assert.equal(1, #sent)
+  end)
+
+  -- The walk that re-checks the board's rows (UI/SniperFrame.lua's stepVerifyWalk) asks how long a
+  -- verdict stands. The loop reads its rows' lots again each round, so there they are asked again less.
+  describe("the board's re-checks", function()
+    local SWORD, RECIPE = { itemID = 1 }, { itemID = 2 }
+    local OK, AVOID = { status = "BUY" }, { status = "AVOID" }
+
+    before_each(function()
+      _G.C_Item.GetItemInfoInstant = function(id)
+        if id == 1 then return id, nil, nil, nil, nil, 2, 7 end
+        if id == 2 then return id, nil, nil, nil, nil, 9, 1 end
+      end
+    end)
+
+    it("stay as often as they were until the loop has read a page", function()
+      assert.equal(30, S._RecheckSeconds(SWORD, OK))
+      advance(2.25)
+      assert.equal(30, S._RecheckSeconds(SWORD, OK))
+    end)
+
+    it("are rarer for what the loop reads, inside the time a BUY stands, and no other", function()
+      advance(2.25)
+      answer({ row(1, 5, 0, 10, 1) }, false, true)
+      assert.equal(90, S._RecheckSeconds(SWORD, OK))
+      assert.equal(120, S._RecheckSeconds(SWORD, AVOID)) -- a refusal's own, longer leash stands
+      assert.equal(30, S._RecheckSeconds(RECIPE, OK))    -- the full scan alone reads these
+    end)
+
+    it("are as often as before for a kind unticked, and for one the client does not name", function()
+      state.prefs = { itemsKinds = { weapons = false } }
+      advance(2.25)
+      answer({ row(11, 5, 0, 10, 1) }, false, true)
+      assert.equal(30, S._RecheckSeconds(SWORD, OK))
+      assert.equal(30, S._RecheckSeconds({ itemID = 3 }, OK))
+    end)
+
+    it("go back to what they were once the loop has read nothing for twenty seconds", function()
+      advance(2.25)
+      answer({ row(1, 5, 0, 10, 1) }, false, true)
+      state.auto = false
+      advance(19)
+      assert.equal(90, S._RecheckSeconds(SWORD, OK))
+      advance(2)
+      assert.equal(30, S._RecheckSeconds(SWORD, OK))
+    end)
   end)
 
   describe("a key under the vendor price", function()

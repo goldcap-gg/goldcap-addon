@@ -5,6 +5,8 @@
 - WoW: Forever: DEALS, ITEMS keeps looking for pets while Auto is on, as it does for weapons and armor.
   They used to come with a full scan only, so a cheap one put up after it could take a quarter of an
   hour to show.
+- WoW: Forever: DEALS, ITEMS: with Auto on, the search gets round the auction house faster, so a new
+  deal shows up sooner.
 
 ## 0.61.1 (2026-12-17)
 
