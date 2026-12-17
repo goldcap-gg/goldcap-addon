@@ -1878,14 +1878,14 @@ function GC.ForeverDeals.UnderMinimum(boardName, from)
   return n, minimum
 end
 
--- The minimum to bring `board` down to so that it shows something its own minimum keeps off now:
+-- The minimum to bring `boardName` down to so that it shows something its own minimum keeps off now:
 -- C.LOWER_MINIMUM's, else the built-in one; nil when neither would show anything.
-function GC.ForeverDeals.LowerMinimum(board)
-  local _, minimum = GC.ForeverDeals.UnderMinimum(board)
-  local step = C.LOWER_MINIMUM[board]
-  if step and step < minimum and GC.ForeverDeals.UnderMinimum(board, step) > 0 then return step end
+function GC.ForeverDeals.LowerMinimum(boardName)
+  local _, minimum = GC.ForeverDeals.UnderMinimum(boardName)
+  local lower = C.LOWER_MINIMUM[boardName]
+  if lower and lower < minimum and GC.ForeverDeals.UnderMinimum(boardName, lower) > 0 then return lower end
   local least = C.MIN_PROFIT_COPPER
-  if least < minimum and GC.ForeverDeals.UnderMinimum(board, least) > 0 then return least end
+  if least < minimum and GC.ForeverDeals.UnderMinimum(boardName, least) > 0 then return least end
   return nil
 end
 
