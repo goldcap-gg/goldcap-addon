@@ -3407,6 +3407,7 @@ function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots, otherKeyUnit, market
   -- the player has left for it, read now, so a lot bought a moment ago counts.
   if ceiling.item then
     input.refUnit, input.depositUnit, input.version = ceiling.refUnit, ceiling.depositUnit, ceiling.version
+    input.resaleUnit = ceiling.resaleUnit
     input.room, input.perDay = GC.ForeverDeals.Room(itemID, ceiling.perDay, ceiling.version), ceiling.perDay
   end
   -- A gear flip's window, post and whether a piece is held (Core/ForeverGearFlips.lua).
@@ -5477,7 +5478,8 @@ function GC.Sniper._AutoReadoutState()
   if items and gear and gear.rounds then
     local at = gear.rounds:StartedAt()
     local reading = gear.active and gear.active.Progress and gear.active:Progress()
-    s.gear = { armor = (gear.classAt or 1) > 1, page = reading and reading.pages or 0,
+    local part = GC.ForeverGearLoop.C.PARTS[gear.classAt or 1]
+    s.gear = { armor = (gear.classAt or 1) > 1, pets = part.name == "pets", page = reading and reading.pages or 0,
       seconds = at and whole(now - at) or nil, last = whole(gear.lastRound) }
   elseif items then
     local poll = GC.Sniper._keyPoll
@@ -8894,6 +8896,12 @@ function GC.Sniper._VerifySlice(list)
   return slice
 end
 
+-- How long verdict `v` stands before the walk asks about `deal` again. WoW: Forever's gear loop
+-- answers a longer time for the rows whose lots it reads itself (UI/SniperGearLoop_Camelot.lua).
+function GC.Sniper._RecheckSeconds(_deal, v)
+  return v.status == "AVOID" and LIM.VERIFY_AVOID_INTERVAL_SECONDS or LIM.VERIFY_INTERVAL_SECONDS
+end
+
 local function stepVerifyWalk()
   if verifyWalkStandsDown() then return false end
 
@@ -8957,9 +8965,7 @@ local function stepVerifyWalk()
       -- returned) -- an AVOID verdict gets the long leash, everything else the normal one.
       local v = verdicts[GC.Sniper._RowKey(deal)]
       if v and v.unitPrice == deal.unitPrice then
-        local interval = (v.status == "AVOID") and LIM.VERIFY_AVOID_INTERVAL_SECONDS
-          or LIM.VERIFY_INTERVAL_SECONDS
-        if (now - v.at) >= interval then
+        if (now - v.at) >= GC.Sniper._RecheckSeconds(deal, v) then
           if maybeStartPrewarm(deal, true) then
             verifyWalkAt = now + LIM.VERIFY_WALK_SECONDS
             return true
@@ -10372,14 +10378,15 @@ local function evaluateLiveItemDeal(itemID, deal)
   return { isCommodity = false, decision = evaluateLive(itemID, nil) }
 end
 
--- The old search a Check waited out (startRequery's drain case) has answered. The Check of a version's
--- row goes out now, if its window still shows that row waiting: the versions of an item stand side by
--- side, and a press on one while the cursor's check of the other was on its way asked for a second
--- press (2026-12-17). A search, never a purchase: Buy arms on its answer as after any Check. Every
--- other row keeps the second press.
+-- The old search a Check waited out (startRequery's drain case) has answered. The Check of a row the
+-- gear loop keeps (`live`, WoW: Forever alone) goes out now, if its window still shows that row
+-- waiting: the loop Checks its finds by itself, and the versions of an item stand side by side, so a
+-- press while such a check was on its way asked for a second press (2026-12-17). A search, never a
+-- purchase: Buy arms on its answer as after any Check. Every other row keeps the second press.
 function GC.Sniper._AfterDrain(wait)
   local row, deal = wait.row, wait.deal
-  if not GC.Sniper._VersionKeyed(deal) or not (dialog and dialog:IsVisible() and dialog.row == row) then return end
+  if not (deal.live or GC.Sniper._VersionKeyed(deal)) then return end
+  if not (dialog and dialog:IsVisible() and dialog.row == row) then return end
   if row.purchaseStage ~= "check" or row.purchaseToken ~= wait.token then return end
   dialog.primaryBtn:Disable()
   setDialogStatus(GC.L["checking live price..."])
@@ -14625,10 +14632,11 @@ local function createFrame()
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(GC.Util.ClientText(self.label or GC.L["HIDDEN %d"]:format(0)), 1, 1, 1)
     GameTooltip:AddLine(GC.Util.ClientText(GC.L["Background check"]), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3])
-    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText((GC.L["GoldCap re-checks the top %d rows against the live auction house about every %ds. Rows it refuses are hidden. Buying always stays a click you make."])
-      :format(LIM.VERIFY_TOP_ROWS, LIM.VERIFY_INTERVAL_SECONDS))), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3], true)
-
     local list = renderList()
+    local every = list[1] and GC.Sniper._RecheckSeconds(list[1], { status = "BUY" }) or LIM.VERIFY_INTERVAL_SECONDS
+    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText((GC.L["GoldCap re-checks the top %d rows against the live auction house about every %ds. Rows it refuses are hidden. Buying always stays a click you make."])
+      :format(LIM.VERIFY_TOP_ROWS, every))), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3], true)
+
     local checked, newest = 0, nil
     for i = 1, math.min(#list, LIM.VERIFY_TOP_ROWS) do
       local v = verdicts[GC.Sniper._RowKey(list[i])]

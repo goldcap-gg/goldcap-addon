@@ -382,6 +382,7 @@ local function itemUnderMarket(itemID, e, ctx, isCommodity, vendor)
   local row = lead(itemID, e, "market", ref.ceiling, ref.ref, plan.take, plan.cost, plan.profit)
   row.exitUnit, row.depositUnit, row.firstProfit = plan.exit, plan.deposit, plan.firstProfit
   row.refSource, row.soldPerDay, row.maxUnits, row.item = "sold", ref.perDay, room, true
+  row.resaleUnit = ref.resale
   return row
 end
 
@@ -931,6 +932,7 @@ function GC.ForeverDeals._LiveRow(itemID, l, admit)
       1, l.unit, plan.profit)
     row.exitUnit, row.depositUnit, row.firstProfit = plan.exit, plan.deposit, plan.firstProfit
     row.refSource, row.soldPerDay, row.maxUnits, row.item, row.version = "sold", l.ref.perDay, room, true, l.version
+    row.resaleUnit = l.ref.resale
     if l.version ~= nil then row.slot = rowKey(itemID, l) end
     -- The key its Check searches: the version's own (UI/SniperGearLoop_Camelot.lua's nameFrom).
     row.keyLevel, row.keySuffix = l.keyLevel, l.keySuffix
@@ -1601,8 +1603,10 @@ function GC.ForeverDeals.CeilingFor(key)
       depositUnit = vendor and F.Deposit(vendor) or row.depositUnit, held = F.HeldNow(itemID) }
   end
   -- An item under what it sells for (ClickUp 1an60dzy9nt): the median the Check sells against,
-  -- the version it was priced for (gear), and its sales a day, which the room is worked out from.
+  -- the version it was priced for (gear), its sales a day, which the room is worked out from, and
+  -- what it is resold at where that is not the median's share (what is no gear).
   if row.item then
+    out.resaleUnit = row.resaleUnit
     out.item, out.refUnit, out.version, out.perDay = true, row.refUnit, row.version, row.soldPerDay
   end
   return out

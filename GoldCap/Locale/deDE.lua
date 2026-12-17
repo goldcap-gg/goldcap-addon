@@ -2238,6 +2238,7 @@ GC.Locales.deDE = {
   ["Pass: page %s of %s"] = "Durchlauf: Seite %s von %s",
   ["Requests: %s per minute"] = "Anfragen: %s pro Minute",
   ["Weapons: page %s"] = "Waffen: Seite %s",
+  ["Pets: page %s"] = "Haustiere: Seite %s",
   ["Your prices: %s"] = "Deine Preise: %s",
   ["batch %s of %s"] = "Paket %s von %s",
   ["full scan in %s min"] = "Vollscan in %s Min.",

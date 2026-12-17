@@ -142,6 +142,7 @@ describe("Forever gear loop wiring", function()
       _TrySendKeysBatch = function() batches = batches + 1; return true end,
       _TrySendCapBatch = function() batches = batches + 1; return true end,
       -- Retail's own answers, which the file replaces.
+      _RecheckSeconds = function(_, v) return v.status == "AVOID" and 120 or 30 end,
       _GearTurn = function() return false end,
       _GearBrowse = function() return false end,
     }
@@ -163,7 +164,7 @@ describe("Forever gear loop wiring", function()
     assert.is_true(state.cancelled)
   end)
 
-  it("browses weapons, then armor in the four parts of the client's tree, each whole, then starts over", function()
+  it("browses weapons, then armor in the four parts of the client's tree, then pets, each whole, then starts over", function()
     advance(2.25)
     assert.equal(1, #sent)
     assert.same({ { classID = 2 } }, sent[1].itemClassFilters)
@@ -183,7 +184,10 @@ describe("Forever gear loop wiring", function()
     assert.equal(9, #sent[6].itemClassFilters)    -- the rest of armor: plate, shields, jewelry, relics
     assert.is_true(answer({ row(3, 5, 0, 10, 1) }, true, true))
     advance(0.75)
-    assert.same({ { classID = 2 } }, sent[7].itemClassFilters)
+    assert.same({ { classID = 15, subClassID = 2 } }, sent[7].itemClassFilters)
+    assert.is_true(answer({ row(4, 1, 0, 10, 1) }, true, true))
+    advance(0.75)
+    assert.same({ { classID = 2 } }, sent[8].itemClassFilters)
     assert.equal(1, #GC.db.foreverGearLoop.rounds)
   end)
 
@@ -222,6 +226,52 @@ describe("Forever gear loop wiring", function()
     state.drills = 0
     assert.is_false(S._GearShare(false, function() return true end))
     assert.equal(1, #sent)
+  end)
+
+  -- The walk that re-checks the board's rows (UI/SniperFrame.lua's stepVerifyWalk) asks how long a
+  -- verdict stands. The loop reads its rows' lots again each round, so there they are asked again less.
+  describe("the board's re-checks", function()
+    local SWORD, RECIPE = { itemID = 1 }, { itemID = 2 }
+    local OK, AVOID = { status = "BUY" }, { status = "AVOID" }
+
+    before_each(function()
+      _G.C_Item.GetItemInfoInstant = function(id)
+        if id == 1 then return id, nil, nil, nil, nil, 2, 7 end
+        if id == 2 then return id, nil, nil, nil, nil, 9, 1 end
+      end
+    end)
+
+    it("stay as often as they were until the loop has read a page", function()
+      assert.equal(30, S._RecheckSeconds(SWORD, OK))
+      advance(2.25)
+      assert.equal(30, S._RecheckSeconds(SWORD, OK))
+    end)
+
+    it("are rarer for what the loop reads, inside the time a BUY stands, and no other", function()
+      advance(2.25)
+      answer({ row(1, 5, 0, 10, 1) }, false, true)
+      assert.equal(90, S._RecheckSeconds(SWORD, OK))
+      assert.equal(120, S._RecheckSeconds(SWORD, AVOID)) -- a refusal's own, longer leash stands
+      assert.equal(30, S._RecheckSeconds(RECIPE, OK))    -- the full scan alone reads these
+    end)
+
+    it("are as often as before for a kind unticked, and for one the client does not name", function()
+      state.prefs = { itemsKinds = { weapons = false } }
+      advance(2.25)
+      answer({ row(11, 5, 0, 10, 1) }, false, true)
+      assert.equal(30, S._RecheckSeconds(SWORD, OK))
+      assert.equal(30, S._RecheckSeconds({ itemID = 3 }, OK))
+    end)
+
+    it("go back to what they were once the loop has read nothing for twenty seconds", function()
+      advance(2.25)
+      answer({ row(1, 5, 0, 10, 1) }, false, true)
+      state.auto = false
+      advance(19)
+      assert.equal(90, S._RecheckSeconds(SWORD, OK))
+      advance(2)
+      assert.equal(30, S._RecheckSeconds(SWORD, OK))
+    end)
   end)
 
   describe("a key under the vendor price", function()
@@ -536,8 +586,8 @@ describe("Forever gear loop wiring", function()
       return f.classID .. "/" .. tostring(f.subClassID)
     end
 
-    it("reads weapons alone, round after round, with only weapons of the gear ticked", function()
-      untick("cloth", "leather", "mail", "rest")
+    it("reads weapons alone, round after round, with only weapons ticked", function()
+      untick("cloth", "leather", "mail", "rest", "pets")
       advance(2.25)
       assert.same({ { classID = 2 } }, sent[1].itemClassFilters)
       assert.is_true(answer({ row(1, 5, 0, 10, 1) }, true, true))
@@ -548,7 +598,7 @@ describe("Forever gear loop wiring", function()
     end)
 
     it("skips the parts left unticked", function()
-      untick("weapons", "leather", "rest")
+      untick("weapons", "leather", "rest", "pets")
       advance(2.25)
       local order = {}
       for _ = 1, 3 do
@@ -573,8 +623,8 @@ describe("Forever gear loop wiring", function()
       assert.equal("4/1", filterOf(sent[#sent]))
     end)
 
-    it("sends nothing with no gear ticked", function()
-      untick("weapons", "cloth", "leather", "mail", "rest")
+    it("sends nothing with no gear and no pets ticked", function()
+      untick("weapons", "cloth", "leather", "mail", "rest", "pets")
       for _ = 1, 40 do advance(0.25) end
       assert.equal(0, #sent)
       assert.equal(0, #(GC.db.foreverGearLoop and GC.db.foreverGearLoop.rounds or {}))
@@ -595,7 +645,7 @@ describe("Forever gear loop wiring", function()
       assert.same({ { classID = 2 } }, sent[3].itemClassFilters)
       for i = 3, #sent do assert.are_not.equal("4/1", filterOf(sent[i])) end
       for _, line in ipairs(GC.db.foreverGearLoop.rounds) do
-        assert.matches("^%d+ [%d.]+ 0 4 ", line)   -- only whole rounds of the four parts ticked
+        assert.matches("^%d+ [%d.]+ 0 5 ", line)   -- only whole rounds of the five parts ticked
       end
     end)
 
@@ -814,6 +864,92 @@ describe("Forever gear loop wiring", function()
     end)
   end)
 
+  -- The owner, 2026-12-17: not one pet ever seen on ITEMS. They came with the full scan alone.
+  describe("pets", function()
+    local SLIME, KITTEN = 275682, 8489
+    local function petsOf(query) return query.itemClassFilters[1].classID == 15 end
+    before_each(function()
+      helper.loadModule("Core/ForeverItemMarket.lua", GC)
+      GC.Buy = { _VersionOfKey = function() state.versionReads = (state.versionReads or 0) + 1 end }
+      GC.Data = {
+        ForeverVersionsKnown = function() return true end,
+        ForeverVersionTop = function() return nil end,
+        ForeverVersionSales = function() return nil end,
+        ForeverSales = function(id)
+          local week = ({ [SLIME] = 136, [KITTEN] = 34 })[id]
+          return week and { units = week, sales = week, median = 10000, p25 = 9500, perDay = week / 7, hours = 168 } or nil
+        end,
+      }
+      vendor[SLIME], vendor[KITTEN] = 1000, 1000
+      advance(1.5)                       -- the auction house settles; nothing is out yet
+    end)
+
+    local function roundWith(slime, kitten)
+      return endRoundWith(function(query)
+        return petsOf(query) and { row(SLIME, 1, 0, slime, 3), row(KITTEN, 1, 0, kitten, 2) } or {}
+      end)
+    end
+
+    it("are read once a round, after the gear, in a query of their own", function()
+      assert.is_true(roundWith(9000, 9000))
+      local asked = {}
+      for _, query in ipairs(sent) do if petsOf(query) then asked[#asked + 1] = query end end
+      assert.equal(1, #asked)
+      assert.equal(asked[1], sent[#sent])
+      assert.same({ { classID = 15, subClassID = 2 } }, asked[1].itemClassFilters)
+    end)
+
+    it("are held to the rule for what is no gear: half the usual price, sold often", function()
+      assert.is_true(roundWith(5000, 1500))
+      local r = GC.ForeverDeals.LiveRow(SLIME)
+      assert.same({ "market", 10000, 5000 }, { r.forever, r.refUnit, r.unitPrice })
+      assert.is_nil(r.version)
+      assert.is_nil(GC.ForeverDeals.LiveRow(KITTEN))         -- 34 a week: not sold often enough
+      assert.is_nil(state.versionReads)                      -- no version is asked for
+    end)
+
+    it("over half the usual price are no row", function()
+      assert.is_true(roundWith(5001, 9000))
+      assert.is_nil(GC.ForeverDeals.LiveRow(SLIME))
+    end)
+
+    it("get their Check on the next turn, and leave once a round no longer sees the lot", function()
+      assert.is_true(roundWith(4000, 9000))
+      assert.is_true(turn())
+      assert.equal(SLIME, checked[1].itemID)
+      assert.is_true(roundWith(9000, 9000))
+      assert.is_nil(GC.ForeverDeals.LiveRow(SLIME))
+    end)
+
+    it("are read with no gear ticked, and no ring of gear goes with them", function()
+      GC.ForeverGearFlips = { Sighting = function() return nil end }
+      GC.Data.ForeverGearRule = function() return { holdDays = 5 } end
+      GC.Data.ForeverGear = function() return nil end
+      state.prefs = { itemsKinds = { weapons = false, cloth = false, leather = false, mail = false, rest = false } }
+      assert.is_true(roundWith(4000, 9000))
+      for _, query in ipairs(sent) do
+        assert.is_false(isRing(query))
+        assert.is_true(petsOf(query))
+      end
+      assert.is_not_nil(GC.ForeverDeals.LiveRow(SLIME))
+      assert.is_true(turn())             -- its Check, ahead of the next page
+      assert.equal(SLIME, checked[1].itemID)
+      -- One page is the whole round: the next waits five seconds, not half of one.
+      local n = #sent
+      for _ = 1, 9 do advance(0.5) end
+      assert.equal(n, #sent)
+      advance(0.5)
+      assert.equal(n + 1, #sent)
+    end)
+
+    it("are skipped when unticked", function()
+      state.prefs = { itemsKinds = { pets = false } }
+      assert.is_true(roundWith(4000, 9000))
+      for _, query in ipairs(sent) do assert.is_false(petsOf(query)) end
+      assert.is_nil(GC.ForeverDeals.LiveRow(SLIME))
+    end)
+  end)
+
   -- Two versions of one item, each under what it sells for: a row, a Check and a journal line each.
   describe("two versions of one item under what they sell for", function()
     local MONKEY, BEAR = "15210:12729", "15210:12730"
@@ -971,19 +1107,20 @@ describe("Forever gear loop wiring", function()
 
     -- ClickUp 1an60e00aga: while G lists pieces, a ring of the blue and purple gear goes before each
     -- part, and the gear flips are its own.
-    it("rings the blue and purple gear before each part, then starts over", function()
+    it("rings the blue and purple gear before each part of gear, not before pets, then starts over", function()
       assert.is_true(isRing(sent[1]))
       assert.same({ 9, 10 }, sent[1].filters)
       assert.same({ { classID = 2 }, { classID = 4 } }, sent[1].itemClassFilters)
       answer({}, true, true)
       local order = {}
-      for _ = 1, 10 do
+      for _ = 1, 11 do
         advance(0.75)
         local q = sent[#sent]
-        order[#order + 1] = isRing(q) and "ring" or (classOf(q) == 2 and "weapons" or tostring(q.itemClassFilters[1].subClassID))
+        order[#order + 1] = isRing(q) and "ring" or (classOf(q) == 2 and "weapons" or classOf(q) == 15 and "pets"
+          or tostring(q.itemClassFilters[1].subClassID))
         answer({}, true, true)
       end
-      assert.same({ "weapons", "ring", "1", "ring", "2", "ring", "3", "ring", "0", "ring" }, order)
+      assert.same({ "weapons", "ring", "1", "ring", "2", "ring", "3", "ring", "0", "pets", "ring" }, order)
       assert.equal(1, #GC.db.foreverGearLoop.rounds)
     end)
 
@@ -1008,7 +1145,7 @@ describe("Forever gear loop wiring", function()
     it("writes the keys of the round's last whole ring in its line", function()
       answer({ row(30001, 30, 0, 3000000, 1), row(30002, 30, 0, 3000000, 1), row(30003, 30, 0, 3000000, 1) },
         true, true)                       -- the first ring: three keys
-      for _ = 1, 9 do
+      for _ = 1, 10 do
         advance(0.75)
         if isRing(sent[#sent]) then
           answer({ row(30001, 30, 0, 3000000, 1), row(30002, 30, 0, 3000000, 1) }, true, true)

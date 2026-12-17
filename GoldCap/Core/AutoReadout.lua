@@ -15,7 +15,7 @@ local _, GC = ...
 --   items   the Items board's realm poll: { round, batch, batches, targets, nextIn }
 --   caps    the caps' poll: { count, batch, batches, nextIn }
 --   full    the full scan (WoW: Forever): { running, dueIn }
---   gear    the gear loop (WoW: Forever's Items board): { armor, page, seconds, last }
+--   gear    the gear loop (WoW: Forever's Items board): { armor, pets, page, seconds, last }
 --   queue   checks waiting: { depth, oldest }
 --   hot     items in the after-deal hot set
 --   counts  { finds, checked, deals } over the last five minutes (Counts)
@@ -100,7 +100,8 @@ function AR.Fit(list, width, measure)
 end
 
 local function gearHead(g)
-  return (g.armor and GC.L["Armor: page %s"] or GC.L["Weapons: page %s"]):format(n(math.max(g.page or 0, 1)))
+  local head = g.pets and GC.L["Pets: page %s"] or g.armor and GC.L["Armor: page %s"] or GC.L["Weapons: page %s"]
+  return head:format(n(math.max(g.page or 0, 1)))
 end
 
 local function itemsRungs(it)

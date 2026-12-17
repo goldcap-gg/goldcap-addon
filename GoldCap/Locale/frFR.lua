@@ -2239,6 +2239,7 @@ GC.Locales.frFR = {
   ["Pass: page %s of %s"] = "Passe : page %s sur %s",
   ["Requests: %s per minute"] = "Requêtes : %s par minute",
   ["Weapons: page %s"] = "Armes : page %s",
+  ["Pets: page %s"] = "Mascottes : page %s",
   ["Your prices: %s"] = "Tes prix : %s",
   ["batch %s of %s"] = "lot %s sur %s",
   ["full scan in %s min"] = "analyse complète dans %s min",

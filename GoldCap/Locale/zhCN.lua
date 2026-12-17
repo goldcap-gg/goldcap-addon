@@ -2123,6 +2123,7 @@ GC.Locales.zhCN = {
   ["Pass: page %s of %s"] = "浏览：第 %s/%s 页",
   ["Requests: %s per minute"] = "请求：每分钟 %s",
   ["Weapons: page %s"] = "武器：第 %s 页",
+  ["Pets: page %s"] = "宠物：第 %s 页",
   ["Your prices: %s"] = "你的价格：%s",
   ["batch %s of %s"] = "批次 %s/%s",
   ["full scan in %s min"] = "%s 分钟后完整扫描",

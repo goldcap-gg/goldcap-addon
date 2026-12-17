@@ -627,6 +627,16 @@ describe("ForeverDeals", function()
       assert.equal(60, math.floor(r.discount * 100 + 0.5))
     end)
 
+    it("counts on 90% of the price a quarter of its sales went under, and lists nothing that leaves no profit", function()
+      commodity[5762], vendor[5762] = false, 100
+      local function at(p25)
+        return c({ salesFor = function() return { units = 70, sales = 70, median = 1000, p25 = p25, hours = 168, perDay = 10 } end })
+      end
+      local r = D.Build(fold({ [5762] = "400,1,1,;0x1" }), at(600))[1]
+      assert.same({ 1000, 500, 540, 540 - 27 - 20 - 400 }, { r.refUnit, r.ceiling, r.exitUnit, r.firstProfit })
+      assert.equal(0, #D.Build(fold({ [5762] = "400,1,1,;0x1" }), at(450)))
+    end)
+
     it("takes no more than half a day of its sales, and has the resale beat the lot it leaves", function()
       commodity[5762] = false
       local rows = D.Build(fold({ [5762] = "300,3,3,;0x1 100x1 50x1" }), c({ salesFor = sold(35, 1000) })) -- 300, 400, 450
@@ -1002,7 +1012,7 @@ describe("ForeverDeals", function()
       _G.C_Item = { RequestLoadItemDataByID = function() end, GetItemCount = function() return held end }
       D.Rows(clock)
       assert.same({ ceilingUnit = 500, kind = "market", exitUnit = 1000, refUnit = 1000, depositUnit = 20,
-        minimumProfit = 20, maxUnits = 5, item = true, perDay = 10 }, D.CeilingFor(5762))
+        minimumProfit = 20, maxUnits = 5, item = true, perDay = 10, resaleUnit = 810 }, D.CeilingFor(5762))
       assert.equal(5, D.Room(5762, 10))
       held = 2
       assert.equal(3, D.Room(5762, 10))

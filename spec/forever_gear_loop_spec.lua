@@ -429,11 +429,14 @@ describe("ForeverGearLoop", function()
   -- ClickUp 1an60e00aga: armor read in the parts of the client's own armor tree, every subclass in
   -- exactly one part, weapons first.
   describe("the parts a round reads", function()
-    it("reads weapons, then cloth, leather, mail and the rest of armor", function()
+    it("reads weapons, then cloth, leather, mail and the rest of armor, then pets", function()
       local names = {}
       for i, part in ipairs(L.C.PARTS) do names[i] = part.name end
-      assert.same({ "weapons", "cloth", "leather", "mail", "rest" }, names)
+      assert.same({ "weapons", "cloth", "leather", "mail", "rest", "pets" }, names)
       assert.same({ { classID = 2 } }, L.C.PARTS[1].itemClassFilters)
+      -- Miscellaneous / CompanionPet, as Blizzard's own Pet category asks for them.
+      assert.same({ { classID = 15, subClassID = 2 } }, L.C.PARTS[6].itemClassFilters)
+      for i, part in ipairs(L.C.PARTS) do assert.equal(i == 6, part.notGear == true, part.name) end
     end)
 
     it("puts every armor subclass of the client in exactly one part, and weapons of any subclass in the first", function()
@@ -452,6 +455,7 @@ describe("ForeverGearLoop", function()
       assert.equal(4, L.PartOf(4, 3))
       assert.equal(5, L.PartOf(4, 4))
       assert.equal(5, L.PartOf(4, 6))
+      assert.equal(6, L.PartOf(15, 2))
       assert.is_nil(L.PartOf(15, 0))
       assert.is_nil(L.PartOf(4, nil))
     end)

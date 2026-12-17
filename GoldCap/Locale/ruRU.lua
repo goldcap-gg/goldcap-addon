@@ -2302,6 +2302,7 @@ GC.Locales.ruRU = {
   ["Pass: page %s of %s"] = "Проход: стр. %s из %s",
   ["Requests: %s per minute"] = "Запросы: %s в минуту",
   ["Weapons: page %s"] = "Оружие: стр. %s",
+  ["Pets: page %s"] = "Питомцы: стр. %s",
   ["Your prices: %s"] = "Ваши цены: %s",
   ["batch %s of %s"] = "пакет %s из %s",
   ["full scan in %s min"] = "полное сканирование через %s мин",

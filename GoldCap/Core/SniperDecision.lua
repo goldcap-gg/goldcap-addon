@@ -1334,8 +1334,8 @@ function GC.SniperDecision.EvaluateCeilingLot(input)
 end
 
 -- Kind "market" of EvaluateCeilingLot. The resale estimate a single auction has no quote step to
--- check is held to the live lots instead: GC.ForeverItemMarket.Plan sells at 90% of the median (a
--- dear version at the lower share it is first posted at),
+-- check is held to the live lots instead: GC.ForeverItemMarket.Plan sells at `resaleUnit` (what is no
+-- gear), or without one at 90% of the median (a dear version at the lower share it is first posted at),
 -- or one copper under the first lot the buy leaves (one it has no `room` for included), after
 -- the 5% cut and `depositUnit`, and the press buys the cheapest lot under the ceiling when that
 -- one lot makes the minimum. `version`: the bonus key the row was priced for; a lot whose link
@@ -1347,6 +1347,7 @@ function GC.SniperDecision._MarketLot(input)
   local IM = GC.ForeverItemMarket
   if not IM or not isInteger(input.ceilingUnit) or input.ceilingUnit <= 0
       or not isInteger(input.refUnit) or input.refUnit <= 0 or not isInteger(input.room)
+      or (input.resaleUnit ~= nil and (not isInteger(input.resaleUnit) or input.resaleUnit <= 0))
       or type(input.lots) ~= "table" or not isInteger(input.minimumProfit) or input.minimumProfit < 0 then
     return refusal("invalid_input")
   end
@@ -1365,8 +1366,8 @@ function GC.SniperDecision._MarketLot(input)
   table.sort(same, function(a, b) return a.buyout < b.buyout end)
   local units = {}
   for i, lot in ipairs(same) do units[i] = lot.buyout end
-  local plan = IM.Plan({ ref = input.refUnit, ceiling = input.ceilingUnit, version = input.version }, units,
-    input.depositUnit, input.room)
+  local plan = IM.Plan({ ref = input.refUnit, ceiling = input.ceilingUnit, version = input.version,
+    resale = input.resaleUnit }, units, input.depositUnit, input.room)
   if not plan then return refusal("price_rose") end
   if plan.firstProfit < input.minimumProfit then return refusal("profit_below_minimum") end
   local picked = GC.Caps.DecideRealm({ c = input.ceilingUnit, l = 0 }, { same[1] })

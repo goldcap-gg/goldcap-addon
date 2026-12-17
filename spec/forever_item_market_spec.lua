@@ -62,6 +62,31 @@ describe("ForeverItemMarket", function()
       assert.equal(100000, M.Reference(sold(35, 200000), false).ceiling) -- not gear: its own rule
     end)
 
+    it("resells what is no gear at 90% of what a quarter of its sales went under, gear by its median", function()
+      local s = sold(35, 1000); s.p25 = 600
+      assert.equal(540, M.Reference(s, false).resale)
+      assert.equal(500, M.Reference(s, false).ceiling) -- what may be paid stays half the median
+      assert.is_nil(M.Reference(s, true, "v").resale)
+      s.p25 = nil
+      assert.is_nil(M.Reference(s, false).resale)      -- a payload without it: 90% of the median
+    end)
+
+    it("takes a version sold 3 to 6 times a week at 30% of what the site says it is worth, and only then", function()
+      local s = sold(3, 9000); s.rare = 5000
+      local r = M.Reference(s, true, "12729")
+      assert.same({ 5000, 1500, "12729" }, { r.ref, r.ceiling, r.version })
+      assert.equal(4500, M.Plan(r, { 1000 }, 0, 1).exit)
+      assert.is_nil(M.Reference(sold(3, 9000), true, "12729"))      -- the site says nothing of it
+      assert.is_nil(M.Reference(s, true))                           -- no version
+      assert.is_nil(M.Reference(s, false, "12729"))                 -- not gear
+      s = sold(2, 9000); s.rare = 5000
+      assert.is_nil(M.Reference(s, true, "12729"))
+      s = sold(7, 9000); s.rare = 5000
+      assert.equal(9000, M.Reference(s, true, "12729").ref)         -- sold often enough to say it alone
+      s = sold(3, 200000); s.rare = 100000
+      assert.is_nil(M.Reference(s, true, "12729", true))            -- too dear to have been measured
+    end)
+
     it("is nothing without a median, a tape, or a sale", function()
       assert.is_nil(M.Reference(nil, false))
       assert.is_nil(M.Reference({ units = 0, sales = 0, perDay = 0, hours = 168 }, false))
@@ -109,6 +134,13 @@ describe("ForeverItemMarket", function()
     it("resells a dear version at the price it is first posted at", function()
       local p = M.Plan({ ref = 200000, ceiling = 80000, version = "12761" }, { 70000 }, 1000, 1)
       assert.same({ 160000, 160000 - 8000 - 1000 - 70000 }, { p.exit, p.firstProfit })
+    end)
+
+    it("resells at the reference's own resale when it names one, and still under a cheaper lot left", function()
+      local r = { ref = 1000, ceiling = 500, perDay = 5, resale = 540 }
+      assert.same({ 540, 540 - 27 - 400 }, { M.Plan(r, { 400 }, 0, 2).exit, M.Plan(r, { 400 }, 0, 2).profit })
+      assert.equal(519, M.Plan(r, { 400, 520 }, 0, 2).exit)
+      assert.equal(540, M.Plan(r, { 400, 700 }, 0, 2).exit)
     end)
 
     it("sells one copper under the next lot it leaves on the book", function()

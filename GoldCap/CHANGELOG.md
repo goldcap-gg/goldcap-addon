@@ -1,5 +1,18 @@
 # GoldCap
 
+## 0.61.2 (2026-12-18)
+
+- WoW: Forever: DEALS, ITEMS keeps looking for pets while Auto is on, as it does for weapons and armor.
+  They used to come with a full scan only, so a cheap one put up after it could take a quarter of an
+  hour to show.
+- WoW: Forever: DEALS, ITEMS: with Auto on, the search gets round the auction house faster, so a new
+  deal shows up sooner.
+- WoW: Forever: DEALS, ITEMS: recipes, bags, quest items and anything else that is not gear now show a
+  profit closer to what they really sell for. It used to promise too much, so some of these rows show
+  less than before and a few are gone.
+- WoW: Forever: DEALS, ITEMS: versions of gear that rarely sell on your auction house can be deals too
+  now, on the Normal and PvP auction houses of Europe and America. They used to be left out.
+
 ## 0.61.1 (2026-12-17)
 
 - WoW: Forever: DEALS tells you when your own minimum profit is what keeps the list empty, with Auto on

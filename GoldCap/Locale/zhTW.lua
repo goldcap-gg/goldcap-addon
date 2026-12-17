@@ -2124,6 +2124,7 @@ GC.Locales.zhTW = {
   ["Pass: page %s of %s"] = "瀏覽：第 %s/%s 頁",
   ["Requests: %s per minute"] = "請求：每分鐘 %s",
   ["Weapons: page %s"] = "武器：第 %s 頁",
+  ["Pets: page %s"] = "寵物：第 %s 頁",
   ["Your prices: %s"] = "你的價格：%s",
   ["batch %s of %s"] = "批次 %s/%s",
   ["full scan in %s min"] = "%s 分鐘後完整掃描",
