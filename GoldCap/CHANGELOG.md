@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.61.1 (unreleased)
+## 0.61.1 (2026-12-17)
 
 - WoW: Forever: DEALS tells you when your own minimum profit is what keeps the list empty, with Auto on
   too, and a button under it shows those deals in one press.
