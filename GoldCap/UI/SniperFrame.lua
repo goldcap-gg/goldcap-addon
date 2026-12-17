@@ -8898,7 +8898,7 @@ end
 
 -- How long verdict `v` stands before the walk asks about `deal` again. WoW: Forever's gear loop
 -- answers a longer time for the rows whose lots it reads itself (UI/SniperGearLoop_Camelot.lua).
-function GC.Sniper._RecheckSeconds(deal, v)
+function GC.Sniper._RecheckSeconds(_deal, v)
   return v.status == "AVOID" and LIM.VERIFY_AVOID_INTERVAL_SECONDS or LIM.VERIFY_INTERVAL_SECONDS
 end
 
