@@ -18,13 +18,17 @@ local _, GC = ...
 -- before, 03-07.12.2026; the 8 big houses, every such lot bought and posted for 24 h), 84-86% of the
 -- pieces in profit, over zero on every house. At 50-60% it was 6-9% and lost on two of them; a
 -- version sold 3-6 times a week lost at every price.
+-- What is no gear is bought by the median but does not sell near it: over 379 such buys made in DEALS
+-- (25.11-02.12.2026, 95 players) the sales came at 0.78 of "90% of the median" and at 1.00 of 90% of
+-- p25, the price a quarter of the week's sales went under. So that is what its row and its Check count
+-- on (NOT_GEAR.exitOfQuarter); on the tape the lots it leaves out were the losing ones.
 -- A green piece's version with a median of 10g and more lost for being posted at 90% of it: posted
 -- lower, and for less each day, it pays too (DEAR_VERSION).
 GC.ForeverItemMarket = {}
 local M = GC.ForeverItemMarket
 
 M.C = {
-  NOT_GEAR = { share = 0.50, minPerWeek = 35 },
+  NOT_GEAR = { share = 0.50, minPerWeek = 35, exitOfQuarter = 0.90 },
   GEAR = { share = 0.40, minPerWeek = 7, maxRef = 100000 },
   -- One version of a piece ("of the Bear"), sold this often: up to this share of its median.
   FAST_VERSION = { share = 0.50, minPerWeek = 15 },
@@ -71,7 +75,8 @@ end
 -- `sold`: GC.Data.ForeverSales or ForeverVersionSales. `gear`: a weapon or armor, measured per
 -- version. `version`: the figures are one version's own, which a fast one is allowed more for.
 -- `green`: the client says the piece is of that quality, the only one a dear version is taken of. nil
--- when the item does not sell often enough, or its gear is too dear, to be a deal.
+-- when the item does not sell often enough, or its gear is too dear, to be a deal. `resale`: the unit
+-- price what is no gear is resold at, nil where the median's share is (M.ExitShare).
 function M.Reference(sold, gear, version, green)
   if type(sold) ~= "table" or not positive(sold.median) or not positive(sold.hours) then return nil end
   local rule = gear and C.GEAR or C.NOT_GEAR
@@ -81,7 +86,8 @@ function M.Reference(sold, gear, version, green)
   if rule.maxRef and sold.median >= rule.maxRef and not dear then return nil end
   local share = dear and C.DEAR_VERSION.share or rule.share
   if gear and version and not dear and perWeek >= C.FAST_VERSION.minPerWeek then share = C.FAST_VERSION.share end
-  return { ref = sold.median, ceiling = math.floor(sold.median * share), perWeek = perWeek,
+  local resale = rule.exitOfQuarter and positive(sold.p25) and math.floor(sold.p25 * rule.exitOfQuarter + 1e-6) or nil
+  return { ref = sold.median, ceiling = math.floor(sold.median * share), resale = resale, perWeek = perWeek,
     perDay = sold.perDay, gear = gear and true or false, version = gear and version or nil }
 end
 
@@ -91,8 +97,8 @@ function M.Deposit(vendor)
 end
 
 -- The buy: of `units` (one version's lot prices, cheapest first, over the ceiling too), the lots
--- at or under the ceiling, as many as there is `room` for. Each resells at 90% of the median (a dear
--- version, `ref.version`, at the share it is first posted at), or one copper under the first lot the
+-- at or under the ceiling, as many as there is `room` for. Each resells at `ref.resale`, or without
+-- one at 90% of the median (a dear version, `ref.version`, at the share it is first posted at), or one copper under the first lot the
 -- buy leaves on the book when that is lower: a lot under the median the player had no room for still
 -- has to be beaten. `deposit` (M.Deposit) is paid once a
 -- lot, as the post that does not sell. `firstProfit` is what one press makes (an item buy is one
@@ -106,7 +112,7 @@ function M.Plan(ref, units, deposit, room)
     cost = cost + unit
   end
   if take == 0 then return nil end
-  local exit = math.floor(ref.ref * M.ExitShare(ref.ref, ref.version) + 1e-6)
+  local exit = ref.resale or math.floor(ref.ref * M.ExitShare(ref.ref, ref.version) + 1e-6)
   local after = units[take + 1]
   if positive(after) and after - 1 < exit then exit = after - 1 end
   deposit = positive(deposit) and deposit or 0

@@ -7,6 +7,9 @@
   hour to show.
 - WoW: Forever: DEALS, ITEMS: with Auto on, the search gets round the auction house faster, so a new
   deal shows up sooner.
+- WoW: Forever: DEALS, ITEMS: recipes, bags, quest items and anything else that is not gear now show a
+  profit closer to what they really sell for. It used to promise too much, so some of these rows show
+  less than before and a few are gone.
 
 ## 0.61.1 (2026-12-17)
 

@@ -62,6 +62,15 @@ describe("ForeverItemMarket", function()
       assert.equal(100000, M.Reference(sold(35, 200000), false).ceiling) -- not gear: its own rule
     end)
 
+    it("resells what is no gear at 90% of what a quarter of its sales went under, gear by its median", function()
+      local s = sold(35, 1000); s.p25 = 600
+      assert.equal(540, M.Reference(s, false).resale)
+      assert.equal(500, M.Reference(s, false).ceiling) -- what may be paid stays half the median
+      assert.is_nil(M.Reference(s, true, "v").resale)
+      s.p25 = nil
+      assert.is_nil(M.Reference(s, false).resale)      -- a payload without it: 90% of the median
+    end)
+
     it("is nothing without a median, a tape, or a sale", function()
       assert.is_nil(M.Reference(nil, false))
       assert.is_nil(M.Reference({ units = 0, sales = 0, perDay = 0, hours = 168 }, false))
@@ -109,6 +118,13 @@ describe("ForeverItemMarket", function()
     it("resells a dear version at the price it is first posted at", function()
       local p = M.Plan({ ref = 200000, ceiling = 80000, version = "12761" }, { 70000 }, 1000, 1)
       assert.same({ 160000, 160000 - 8000 - 1000 - 70000 }, { p.exit, p.firstProfit })
+    end)
+
+    it("resells at the reference's own resale when it names one, and still under a cheaper lot left", function()
+      local r = { ref = 1000, ceiling = 500, perDay = 5, resale = 540 }
+      assert.same({ 540, 540 - 27 - 400 }, { M.Plan(r, { 400 }, 0, 2).exit, M.Plan(r, { 400 }, 0, 2).profit })
+      assert.equal(519, M.Plan(r, { 400, 520 }, 0, 2).exit)
+      assert.equal(540, M.Plan(r, { 400, 700 }, 0, 2).exit)
     end)
 
     it("sells one copper under the next lot it leaves on the book", function()

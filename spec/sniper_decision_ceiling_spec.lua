@@ -379,6 +379,12 @@ describe("SniperDecision ceiling mode (WoW: Forever)", function()
         assert.same({ 160000, 160000 - 8000 - 20 - 70000 }, { d.exitUnit, d.stressProfit })
       end)
 
+      it("resells at the row's own resale price when it names one", function()
+        local d = S.EvaluateCeilingLot(market({ resaleUnit = 540 }))
+        assert.same({ 540, 540 - 27 - 20 - 400, 1000 }, { d.exitUnit, d.stressProfit, d.refUnit })
+        assert.same({ "invalid_input" }, S.EvaluateCeilingLot(market({ resaleUnit = 1.5 })).reasons)
+      end)
+
       it("resells one copper under a lot the player has no room left to take", function()
         local lots = { { auctionID = 7, buyout = 400, quantity = 1 }, { auctionID = 9, buyout = 450, quantity = 1 } }
         local d = S.EvaluateCeilingLot(market({ lots = lots, room = 1, minimumProfit = 0 }))

@@ -3407,6 +3407,7 @@ function GC.Sniper._DecideCeilingLot(itemID, lots, ownLots, otherKeyUnit, market
   -- the player has left for it, read now, so a lot bought a moment ago counts.
   if ceiling.item then
     input.refUnit, input.depositUnit, input.version = ceiling.refUnit, ceiling.depositUnit, ceiling.version
+    input.resaleUnit = ceiling.resaleUnit
     input.room, input.perDay = GC.ForeverDeals.Room(itemID, ceiling.perDay, ceiling.version), ceiling.perDay
   end
   -- A gear flip's window, post and whether a piece is held (Core/ForeverGearFlips.lua).
