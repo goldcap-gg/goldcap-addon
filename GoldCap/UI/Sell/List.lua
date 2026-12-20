@@ -148,7 +148,7 @@ local DECK_SHED = {
 -- and font scale; shownColumns never makes a column narrower than that.
 local FIT = {}
 -- The name keeps this much beside the week's columns, or they are not drawn.
-FIT.WEEK_ITEM_MIN = 220
+FIT.WEEK_ITEM_MIN = 190
 
 local function shownColumns()
   local width = INSP.listWidth()

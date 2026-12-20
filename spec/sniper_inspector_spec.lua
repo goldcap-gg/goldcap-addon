@@ -595,7 +595,7 @@ describe("check panel inspector", function()
       }, receipt(d))
     end)
 
-    -- The last 7 days as columns (UI/ForeverWeek_Camelot.lua), between the price and how it sells.
+    -- The last 7 days as columns (UI/ForeverWeek_Camelot.lua), under the receipt's rows.
     describe("with the item's last 7 days", function()
       local CLOTH = 8
 
@@ -615,25 +615,24 @@ describe("check panel inspector", function()
         return buy(d, ctx)
       end
 
-      local function order(d)
+      -- The panel laid out `height` pixels high (none: as high as it needs), and the receipt's rows
+      -- shown, the chart last.
+      local function order(d, height)
+        if height then d:SetHeight(height) end
+        local stack = SI.Stack(d)
         local out = {}
-        for _, part in ipairs(d.receiptBlock.parts) do
-          if part.chart then
-            if part.chart:IsShown() then out[#out + 1] = "chart" end
-          elseif part.title then
-            if part.title:IsShown() then out[#out + 1] = part.title:GetText() end
-          elseif part.row.label:IsShown() then
-            out[#out + 1] = part.row.label:GetText()
-          end
-        end
-        return out
+        for _, line in ipairs(receipt(d)) do out[#out + 1] = line[1] end
+        if d.weekChart:IsShown() then out[#out + 1] = "chart" end
+        return out, stack[3].height
       end
+      local ROWS = { "THE PRICE", "You pay", "A vendor pays", "HOW IT SELLS", "Sold this week", "Listings that sell" }
+      local WITH_CHART = { "THE PRICE", "You pay", "A vendor pays", "HOW IT SELLS", "Sold this week",
+        "Listings that sell", "chart" }
 
       it("draws a column a day, green where that day returns the lot", function()
         local d = panel()
         cloth(d)
-        assert.same({ "THE PRICE", "You pay", "A vendor pays", "chart", "HOW IT SELLS", "Sold this week",
-          "Listings that sell" }, order(d))
+        assert.same(WITH_CHART, order(d))
         local f, K = d.weekChart, GC.Kit.Tokens.color
         assert.equal("LAST 7 DAYS", f.title:GetText())
         assert.equal("down 60%", f.change:GetText())
@@ -655,14 +654,18 @@ describe("check panel inspector", function()
       it("keeps every part inside the frame it says it takes", function()
         local d = panel()
         cloth(d)
-        local f = d.weekChart
-        for i = 1, 7 do
-          if f.bars[i]:IsShown() then
-            local point, _, _, x, y = f.bars[i]:GetPoint()
-            local top = point == "BOTTOMLEFT" and y + f.bars[i]:GetHeight() or y
-            local bottom = point == "BOTTOMLEFT" and y or y - f.bars[i]:GetHeight()
-            assert.is_true(x >= 0 and x + f.bars[i]:GetWidth() <= f:GetWidth(), "column " .. i)
-            assert.is_true(top <= 0 and bottom >= -GC.ForeverWeekUI.HEIGHT, "column " .. i)
+        local f, WU = d.weekChart, GC.ForeverWeekUI
+        for _, height in ipairs({ WU.MIN_H, WU.MIN_H + 7, WU.MAX_H }) do
+          assert.is_true(WU.Paint(f, d.inspect.week, 294, height))
+          assert.equal(height, f:GetHeight())
+          for i = 1, 7 do
+            if f.bars[i]:IsShown() then
+              local point, _, _, x, y = f.bars[i]:GetPoint()
+              local top = point == "BOTTOMLEFT" and y + f.bars[i]:GetHeight() or y
+              local bottom = point == "BOTTOMLEFT" and y or y - f.bars[i]:GetHeight()
+              assert.is_true(x >= 0 and x + f.bars[i]:GetWidth() <= 294, "column " .. i)
+              assert.is_true(top <= 0 and bottom >= -height, "column " .. i)
+            end
           end
         end
       end)
@@ -671,6 +674,7 @@ describe("check panel inspector", function()
       it("says a day's date and price under the cursor", function()
         local d = panel()
         cloth(d)
+        SI.Stack(d)
         local saved = _G.GameTooltip
         _G.GameTooltip = CreateFrame("GameTooltip")
         local hits = d.weekChart.hits
@@ -683,47 +687,52 @@ describe("check panel inspector", function()
         _G.GameTooltip = saved
       end)
 
-      it("takes the same room while the check runs, and the answer moves nothing under it", function()
+      it("is up while the check runs, and the answer moves nothing", function()
         local d = panel()
         SI.Paint(d, { cv = { tone = "refuse" }, decision = {}, market = {}, levels = false,
           deal = { itemID = CLOTH, forever = "vendor", isCommodity = true, avail = 40, unitPrice = 10, qty = 10 },
           checkedAt = function() return nil end,
           board = { quantity = 10, entryTotal = 100, refUnit = 13, stressProfit = 30, ceiling = 12 } })
         SI.Pending(d)
-        assert.is_true(d.weekChart:IsShown())
-        local before, under = d.inspect.receiptH, order(d)
+        local rows, height = order(d)
+        assert.equal("chart", rows[#rows])
         cloth(d)
-        assert.equal(before, d.inspect.receiptH)
-        assert.same(under, order(d))
+        local after, same = order(d)
+        assert.same(rows, after)
+        assert.equal(height, same)
       end)
 
-      it("gives up the rows under it first on a short panel, then itself", function()
-        local d = panel()
+      -- A figure never gives way to the chart: it takes what the rows leave, and goes first.
+      it("takes the room the rows leave, lower on a shorter panel, and goes before any of them", function()
+        local d, WU = panel(), GC.ForeverWeekUI
         d.headerH, d.footerH = 52, 114
         cloth(d)
-        local ins, parts = d.inspect, d.receiptBlock.parts
-        local fixed = 52 + ins.heroH + 32 + 114 + (ins.ladderH or 0) + 4 + (d.banner:GetHeight() or 0)
-        local chartAt
-        for i, part in ipairs(parts) do if part.chart then chartAt = i end end
-        d:SetHeight(fixed + parts[chartAt].bottom + GC.Theme.pad.s)
-        SI.Stack(d)
-        local short = order(d)
-        assert.equal("chart", short[#short])
-        d:SetHeight(fixed + parts[chartAt].bottom + GC.Theme.pad.s - 1)
-        SI.Stack(d)
-        short = order(d)
-        assert.equal("A vendor pays", short[#short])
-        assert.is_false(d.weekChart:IsShown())
+        local ins = d.inspect
+        local rows = 52 + ins.heroH + 32 + 114 + ins.ladderH + 4 + (d.banner:GetHeight() or 0) + ins.receiptH
+        local chart = GC.Theme.pad.xs
+        assert.same(WITH_CHART, order(d, rows + chart + WU.MAX_H + 200))
+        assert.equal(WU.MAX_H, d.weekChart:GetHeight())
+        local shown, height = order(d, rows + chart + WU.MIN_H + 9)
+        assert.same(WITH_CHART, shown)
+        assert.equal(WU.MIN_H + 9, d.weekChart:GetHeight())
+        assert.equal(ins.receiptH + chart + WU.MIN_H + 9, height)
+        assert.same(WITH_CHART, order(d, rows + chart + WU.MIN_H))
+        shown, height = order(d, rows + chart + WU.MIN_H - 1)
+        assert.same(ROWS, shown)
+        assert.equal(ins.receiptH, height)
+        assert.same(ROWS, order(d, rows))
+        shown = order(d, rows - 1)
+        assert.equal("Sold this week", shown[#shown])
       end)
 
       it("leaves no chart of the last item behind, and draws none for one version of a piece", function()
         local d = panel()
         cloth(d)
+        SI.Stack(d)
         assert.is_true(d.weekChart:IsShown())
-        answer(d) -- the sword "of Power"
-        assert.is_false(d.weekChart:IsShown())
         GC.Data.ForeverWeek = function() return { lastDay = 20806, prices = { 5, 5, 5, 5, 5, 5, 5 } } end
-        answer(d)
+        answer(d) -- the sword "of Power"
+        SI.Stack(d)
         assert.is_false(d.weekChart:IsShown())
       end)
 
@@ -731,9 +740,7 @@ describe("check panel inspector", function()
         GC.Data.ForeverWeek = function() return nil end
         local d = panel()
         cloth(d)
-        assert.is_false(d.weekChart:IsShown())
-        assert.same({ "THE PRICE", "You pay", "A vendor pays", "HOW IT SELLS", "Sold this week", "Listings that sell" },
-          order(d))
+        assert.same(ROWS, order(d))
       end)
     end)
 

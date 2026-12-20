@@ -1893,9 +1893,14 @@ describe("Sell widget geometry and manual cost", function()
       for _, row in ipairs(rows) do assert.is_true(row.week == nil or not row.week.shown) end
     end)
 
-    it("gives its place up before it squeezes the item's name", function()
-      local GC = forever(520)
+    -- 600 is the list in a window nobody has resized, 520 in the narrowest there is.
+    it("is there in the default window, and gives its place up before it squeezes the item's name", function()
+      local GC = forever(600)
       local _, container = topRows(GC, { ORE })
+      assert.is_true(container.header.cells.week.shown)
+      assert.is_true(rowOf(GC, 42).week.shown)
+      GC = forever(520)
+      _, container = topRows(GC, { ORE })
       assert.is_false(container.header.cells.week.shown)
       assert.is_false(rowOf(GC, 42).week.shown)
       assert.is_true(container.header.cells.gross.shown)

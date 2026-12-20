@@ -12,13 +12,13 @@ local WU = GC.ForeverWeekUI
 local FW = GC.ForeverWeek
 
 -- The window's chart, top down: its title, room for a label over the highest column, the columns, the
--- days. One height whatever it shows: the check's answer must not move what is under it.
-local TITLE_H, LABEL_H, PLOT_H, DAYS_H, PAD = 16, 11, 46, 12, 4
-WU.HEIGHT = TITLE_H + LABEL_H + PLOT_H + DAYS_H + PAD
+-- days. The columns take what height the panel has left, between these two.
+local TITLE_H, LABEL_H, DAYS_H = 14, 10, 11
+WU.MIN_H, WU.MAX_H = TITLE_H + LABEL_H + 24 + DAYS_H, TITLE_H + LABEL_H + 60 + DAYS_H
 -- Right of the columns: the price they start at.
 local GUTTER, BAR_MAX, DASHES = 46, 24, 24
 -- A SELL row's.
-local ROW_W, ROW_H, ROW_BAR, ROW_DASHES = 90, 28, 9, 12
+local ROW_W, ROW_H, ROW_BAR, ROW_DASHES = 70, 28, 7, 10
 
 local function colour(fs, c) fs:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
 
@@ -80,7 +80,6 @@ function WU.Build(parent)
   local T, K = GC.Theme, GC.Kit.Tokens.color
   local f = CreateFrame("Frame", nil, parent)
   f:Hide()
-  f:SetHeight(WU.HEIGHT)
   f.title = T.Heading(f, 10)
   f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -2)
   colour(f.title, K.text3)
@@ -116,32 +115,33 @@ function WU.Build(parent)
   return f
 end
 
---- Draws `shown` ({ week, base, breakEven }, UI/SniperInspector.lua's SI._Week) `width` wide.
--- Answers whether there was anything to draw.
-function WU.Paint(f, shown, width)
+--- Draws `shown` ({ week, base, breakEven }, UI/SniperInspector.lua's SI._Week) `width` wide and
+-- `height` high, MIN_H to MAX_H. Answers whether there was anything to draw.
+function WU.Paint(f, shown, width, height)
   local model = shown and FW.Bars(shown.week, shown.base, shown.breakEven)
   if not model then
     f:Hide()
     return false
   end
   local K = GC.Kit.Tokens.color
-  f:SetWidth(width)
+  local plotH = height - TITLE_H - LABEL_H - DAYS_H
+  f:SetSize(width, height)
   f.title:SetText(GC.L["LAST 7 DAYS"])
   local text, warn = FW.ChangeText(FW.Change(shown.week))
   f.change:SetText(text or "")
   colour(f.change, warn and K.loss or K.text2)
   local top = -(TITLE_H + LABEL_H)
-  local step, base = plot(f, model, 0, top, width - GUTTER, PLOT_H, BAR_MAX)
+  local step, base = plot(f, model, 0, top, width - GUTTER, plotH, BAR_MAX)
   for i = 1, FW.DAYS do
     local day, bar, hit = FW.DayOfMonth(shown.week.lastDay, i), model.bars[i], f.hits[i]
     local x = math.floor(step * (i - 1))
     f.days[i]:ClearAllPoints()
     f.days[i]:SetWidth(math.floor(step))
-    f.days[i]:SetPoint("TOPLEFT", f, "TOPLEFT", x, top - PLOT_H - 2)
+    f.days[i]:SetPoint("TOPLEFT", f, "TOPLEFT", x, top - plotH - 2)
     f.days[i]:SetText(tostring(day))
     hit:ClearAllPoints()
     hit:SetPoint("TOPLEFT", f, "TOPLEFT", x, -TITLE_H)
-    hit:SetSize(math.floor(step), LABEL_H + PLOT_H + DAYS_H)
+    hit:SetSize(math.floor(step), LABEL_H + plotH + DAYS_H)
     hit.text = ("%d · %s"):format(day, bar and (GC.L["sold for %s"]):format(FW.Short(bar.price)) or GC.L["no sales"])
   end
   -- What the dearest day and the newest one were over or under the price.
@@ -152,7 +152,7 @@ function WU.Paint(f, shown, width)
     else
       label:ClearAllPoints()
       label:SetPoint("BOTTOM", f, "TOPLEFT", math.floor(step * (i - 0.5)),
-        base + (bar.up and math.floor(bar.share * PLOT_H + 0.5) or 0) + 1)
+        base + (bar.up and math.floor(bar.share * plotH + 0.5) or 0) + 1)
       label:SetText((bar.gap >= 0 and "+" or "-") .. FW.Short(bar.gap))
       label:Show()
     end

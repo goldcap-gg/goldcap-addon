@@ -10,8 +10,8 @@ local _, GC = ...
 --     its quantity, green under the buy limit, and a dashed gold line at the limit;
 --   the stat tiles (retail), or on WoW: Forever the receipt: THE PRICE and HOW IT SELLS, every
 --     figure once, a row each (Core/DealWeek.lua's Receipt decides them), with the return beside
---     the hero's figure. Between the two, the last 7 days' sale prices as columns against this lot
---     (UI/ForeverWeek_Camelot.lua), for an item the site sends them for;
+--     the hero's figure. Under them, in the room they leave, the last 7 days' sale prices as columns
+--     against this lot (UI/ForeverWeek_Camelot.lua), for an item the site sends them for;
 --   the footer, pinned to the bottom: WATCH FOR UNDER ..., CHECK and HIDE ITEM on a refusal; the
 --     quantity stepper, BUY and HIDE THIS ITEM on a buy.
 --
@@ -448,8 +448,9 @@ function SI.Paint(d, ctx)
     heroH = paintHero(d, ctx, refusedHero),
     ladderH = paintLadder(d, DC.Ladder(ctx.levels, limit, nil, ctx.state == "buy" and decision.quantity or nil)),
     tilesH = not receipt and paintTiles(d, tiles) or nil,
-    receiptH = receipt and SI._PaintReceipt(d, receipt, SI._ItemInfo(deal.itemID), SI._Week(deal, f, cheapest)) or nil,
+    receiptH = receipt and SI._PaintReceipt(d, receipt, SI._ItemInfo(deal.itemID)) or nil,
     figure = ctx.board and ctx.figure or nil,
+    week = receipt and SI._Week(deal, f, cheapest) or nil, -- drawn by SI._FitReceipt
   }
   SI._PaintReturn(d, receipt and ctx.state == "buy" and figureCopper or nil, decision.entryTotal, ctx)
   -- The reason is said in the hero; the status line under it does not say it again.
@@ -711,8 +712,8 @@ end
 
 --- Draws the receipt (Core/DealWeek.lua's Receipt) and answers its height. Each title and row
 -- keeps the height it ends at (b.parts), for SI.Stack to leave out the last rows on a short panel.
--- `info`: the item's (SI._ItemInfo), for its icon. `week`: SI._Week's, drawn under the first section.
-function SI._PaintReceipt(d, sections, info, week)
+-- `info`: the item's (SI._ItemInfo), for its icon.
+function SI._PaintReceipt(d, sections, info)
   local b = d.receiptBlock
   if not (b and sections and #sections > 0) then return nil end
   local T, K, Z = GC.Theme, GC.Kit.Tokens.color, SI._DIM
@@ -722,7 +723,6 @@ function SI._PaintReceipt(d, sections, info, week)
   local x0, y = T.pad.m, -T.pad.xs
   for _, title in ipairs(b.titles) do title:Hide() end
   for _, row in ipairs(b.rows) do rowParts(row, false) end
-  if d.weekChart then d.weekChart:Hide() end
   b.parts = {}
   local used = 0
   for si, section in ipairs(sections) do
@@ -770,13 +770,6 @@ function SI._PaintReceipt(d, sections, info, week)
       if not item.sub then row.sub:Hide() end
       b.parts[#b.parts + 1] = { row = row, bottom = -y }
     end
-    if si == 1 and d.weekChart and GC.ForeverWeekUI.Paint(d.weekChart, week, inner) then
-      y = y - T.pad.s
-      d.weekChart:ClearAllPoints()
-      d.weekChart:SetPoint("TOPLEFT", b, "TOPLEFT", x0, y)
-      y = y - GC.ForeverWeekUI.HEIGHT
-      b.parts[#b.parts + 1] = { chart = d.weekChart, bottom = -y }
-    end
   end
   return -y + T.pad.s
 end
@@ -798,8 +791,23 @@ function SI._PaintReturn(d, copper, total, ctx)
   d.returnLabel:Show()
 end
 
---- How much of the receipt fits `room` pixels: its last rows go first, and a title with no row
--- left under it goes with them. Answers the height shown, 0 when not even a title fits.
+--- The week's chart under the receipt's rows, as tall as `room` leaves it, and only with every row
+-- above it shown (`all`): a figure never gives way to it. Answers where the receipt ends.
+function SI._FitWeek(d, all, bottom, room)
+  if not d.weekChart then return bottom end
+  local T, WU = GC.Theme, GC.ForeverWeekUI
+  local top = bottom + T.pad.xs
+  local height = math.min(WU.MAX_H, type(room) == "number" and math.floor(room - top - T.pad.s) or WU.MAX_H)
+  local week = all and height >= WU.MIN_H and d.inspect and d.inspect.week or nil
+  if not WU.Paint(d.weekChart, week, (d:GetWidth() or 320) - 2 - 2 * T.pad.m, height) then return bottom end
+  d.weekChart:ClearAllPoints()
+  d.weekChart:SetPoint("TOPLEFT", d.receiptBlock, "TOPLEFT", T.pad.m, -top)
+  return top + height
+end
+
+--- How much of the receipt fits `room` pixels: the week's chart goes first, then its last rows, and
+-- a title with no row left under it goes with them. Answers the height shown, 0 when not even a
+-- title fits.
 function SI._FitReceipt(d, room)
   local b = d.receiptBlock
   local parts = b and b.parts or {}
@@ -813,14 +821,13 @@ function SI._FitReceipt(d, room)
   for i, part in ipairs(parts) do
     if part.title then
       if i <= keep then part.title:Show() else part.title:Hide() end
-    elseif part.chart then
-      if i <= keep then part.chart:Show() else part.chart:Hide() end
     else
       rowParts(part.row, i <= keep)
       if i <= keep and (part.row.sub:GetText() or "") == "" then part.row.sub:Hide() end
     end
   end
-  return keep > 0 and parts[keep].bottom + pad or 0
+  local bottom = SI._FitWeek(d, keep > 0 and keep == #parts, keep > 0 and parts[keep].bottom or 0, room)
+  return keep > 0 and bottom + pad or 0
 end
 
 --- The inspector's blocks under the hero, in their order, as layoutBlocks (UI/SniperFrame.lua)
