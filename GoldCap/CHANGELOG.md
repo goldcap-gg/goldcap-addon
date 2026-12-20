@@ -4,8 +4,9 @@
 
 - WoW: Forever: DEALS shows what an item sold for on each of the last 7 days, as columns against the
   price of the lot you are looking at. Green days cover the lot and the auction house's 5%, red days do
-  not, and a price that fell over the week says so. Gear with a suffix, like "of the Tiger", has no
-  columns: its versions sell for very different prices.
+  not, and a price that fell over the week says so. In a short window the columns make way for the
+  figures above them. Gear with a suffix, like "of the Tiger", has none: its versions sell for very
+  different prices.
 - WoW: Forever: SELL, TO POST shows the same 7 days on each row, against the price GoldCap would post at,
   when the window is wide enough.
 
