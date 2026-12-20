@@ -420,8 +420,10 @@ function GC.Tooltip.ItemLines(itemID, now, link)
     -- ...and what it sold for lately, and when, for whether to sell now.
     forever.usual = type(sales) == "table" and sales.median or nil
     forever.usualAt = type(sales) == "table" and sales.at or nil
-    -- ...and, for gear, whether it beats what the character looking wears.
-    local upgrades = GC.ForeverUpgrades
+    -- ...and, for gear, whether it beats what the character looking wears: on until the player turns
+    -- it off (Settings > TOOLTIPS), and then not worked out at all.
+    local prefs = GC.db and GC.db.settings and GC.db.settings.sniper or {}
+    local upgrades = prefs.tipUpgrade ~= false and GC.ForeverUpgrades or nil
     forever.upgrade = link and upgrades and upgrades.TooltipVerdict and upgrades.TooltipVerdict(link) or nil
     forever.disenchant = GC.Tooltip._ForeverDisenchant(link or itemID, itemID)
   end
@@ -562,7 +564,9 @@ local function addBlock(tooltip, itemID, now, heading, shown, link, stack)
       shown.hint = true
     elseif ln.kind == "verdict" then
       local c = B[VERDICT_COLOR[ln.tone] or VERDICT_COLOR.dim]
-      tooltip:AddLine(tip(ln.text), c[1], c[2], c[3])
+      -- Broken here: one long line (an upgrade with every stat it changes) drew the whole tooltip
+      -- as wide as itself, and the client's own wrap flag does not hold on WoW: Forever.
+      tooltip:AddLine(GC.Util.WrapText(tip(ln.text)), c[1], c[2], c[3])
     else
       tooltip:AddDoubleLine(tip(ln.left), tip(ln.right), B.tipLabel[1], B.tipLabel[2], B.tipLabel[3], B.tipWhite[1], B.tipWhite[2], B.tipWhite[3])
     end

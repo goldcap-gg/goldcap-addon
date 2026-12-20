@@ -685,24 +685,39 @@ describe("Settings controls", function()
           assert.equal("20c", fieldOf(_G.GoldCapSniperFrame, COMMODITIES).editBox:GetText())
         end)
 
-      -- One row more than before on the left; the right column (POSTING, AUTOMATION & ALERTS,
-      -- DISPLAY) stays the taller, so the scroll content, and the window the owner keeps at about
-      -- 830 px, is no taller for it.
-      it("leave the left column shorter than the right at the narrowest card", function()
+      -- The right column (POSTING, AUTOMATION & ALERTS, DISPLAY) stays the taller from a 360 px card
+      -- up, so the scroll content, and the window the owner keeps at about 830 px, is no taller for
+      -- what the left one holds. At the narrowest card, where its labels take two lines, the left may
+      -- pass it by at most one row (TOOLTIPS' third, 0.61.3): the page scrolls there as it did.
+      it("leave the left column no taller than the right, or by one row at the narrowest card", function()
         GC.SettingsUI.Toggle()
-        local function columnHeight(titles)
+        local function columnHeight(titles, width)
           local h = 0
           for i, title in ipairs(titles) do
             local card = cardByTitle(_G.GoldCapSniperFrame, title)
-            card.width = 256
-            card.scripts.OnSizeChanged(card, 256, card.height)
+            card.width = width
+            card.scripts.OnSizeChanged(card, width, card.height)
             h = h + card.height + (i > 1 and 12 or 0)
           end
           return h
         end
-        local left = columnHeight({ "WHAT COUNTS AS A DEAL", "TOOLTIPS", "LOOT" })
-        local right = columnHeight({ "POSTING", "AUTOMATION & ALERTS", "DISPLAY" })
-        assert.is_true(left < right, ("left %s, right %s"):format(left, right))
+        for _, case in ipairs({ { 256, 26 }, { 360, 0 }, { 440, 0 } }) do
+          local width, over = case[1], case[2]
+          local left = columnHeight({ "WHAT COUNTS AS A DEAL", "TOOLTIPS", "LOOT" }, width)
+          local right = columnHeight({ "POSTING", "AUTOMATION & ALERTS", "DISPLAY" }, width)
+          assert.is_true(left <= right + over, ("at %d: left %s, right %s"):format(width, left, right))
+        end
+      end)
+
+      it("the gear upgrade line has its switch under TOOLTIPS, on until the player turns it off", function()
+        GC.db.settings.sniper.tipUpgrade = nil
+        GC.SettingsUI.Toggle()
+        local t = toggleOf(_G.GoldCapSniperFrame, "Gear upgrades")
+        assert.equal("RIGHT", t.knob.points[1][1])
+        t.checkButton.scripts.OnClick(t.checkButton)
+        assert.is_false(GC.db.settings.sniper.tipUpgrade)
+        t.checkButton.scripts.OnClick(t.checkButton)
+        assert.is_true(GC.db.settings.sniper.tipUpgrade)
       end)
     end)
   end)

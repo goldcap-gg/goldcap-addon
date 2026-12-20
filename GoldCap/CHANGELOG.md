@@ -1,5 +1,11 @@
 # GoldCap
 
+## 0.61.3 (2026-12-20)
+
+- WoW: Forever: the "Upgrade" line GoldCap adds to gear in an item's tooltip now breaks into short lines.
+  With many stats in it, it used to stretch the whole tooltip across the screen.
+- WoW: Forever: that line can be turned off: SETTINGS, TOOLTIPS, "Gear upgrades".
+
 ## 0.61.2 (2026-12-18)
 
 - WoW: Forever: DEALS, ITEMS keeps looking for pets while Auto is on, as it does for weapons and armor.
