@@ -762,6 +762,36 @@ describe("Tooltip on a WoW: Forever item", function()
     assert.same({}, asked)
     assert.same({}, lines)
   end)
+
+  -- A player's shaman (Discord, 2026-12-20): one line of 106 characters drew the whole tooltip that
+  -- wide, the game's own lines and other addons' right-aligned ones with it.
+  it("breaks a long upgrade line instead of stretching the tooltip", function()
+    local red = function(text) return "|cffff1a1a" .. text .. "|r" end
+    local long = "Upgrade: " .. red("-11.5 DPS") .. " (" .. red("-18 Strength") .. ", "
+      .. red("-6.7 damage per second") .. "), +7 Stamina, +32 Intellect, +61 Spell Damage over your The Unstoppable Force"
+    GC.ForeverUpgrades.TooltipVerdict = function() return { { kind = "verdict", tone = "good", text = long } } end
+    postCall(_G.GameTooltip, { hyperlink = LINK })
+    assert.equal(1, #lines)
+    local n = 0
+    for line in (lines[1] .. "\n"):gmatch("(.-)\n") do
+      n = n + 1
+      local visible = line:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+      assert.is_true(#visible <= 60, visible)
+    end
+    assert.equal(3, n)
+    assert.equal(long, (lines[1]:gsub("\n", " ")))
+  end)
+
+  it("leaves the upgrade line out, and works none out, while its switch in Settings is off", function()
+    GC.db.settings.sniper = { tipUpgrade = false }
+    postCall(_G.GameTooltip, { hyperlink = LINK })
+    assert.same({}, asked)
+    assert.same({}, lines)
+    GC.db.settings.sniper.tipUpgrade = true
+    postCall(_G.GameTooltip, { hyperlink = LINK })
+    assert.same({ LINK }, asked)
+    assert.same({ UP[1].text }, lines)
+  end)
 end)
 
 -- GC.Tooltip.Headline is the one answer to "what does the tooltip say this fetches": the quest

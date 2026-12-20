@@ -765,11 +765,12 @@ local function build(sniperFrame)
   end
 
   -- TOOLTIP (WoW: Forever): what GoldCap adds under an item that is no part of Deals, Sell or
-  -- Buy: the disenchant value and its materials (Core/ForeverDisenchant.lua), a switch each
-  -- (owner, 2026-11-16). Under WHAT COUNTS, the left column's only other card there.
+  -- Buy: the disenchant value and its materials (Core/ForeverDisenchant.lua), and whether the piece
+  -- beats what the character wears (Core/ForeverUpgrades.lua), a switch each (owner, 2026-11-16;
+  -- the last one a player's ask, 2026-12-20). Under WHAT COUNTS, the left column's only other card there.
   local tooltipCard
   if isForeverClient() then
-    tooltipCard = card(content, GC.L["TOOLTIPS"], 2)
+    tooltipCard = card(content, GC.L["TOOLTIPS"], 3)
     tooltipCard:SetPoint("TOPLEFT", whatCounts, "BOTTOMLEFT", 0, -12)
     tooltipCard:SetPoint("RIGHT", content, "CENTER", -7, 0)
     columns.left[#columns.left + 1] = tooltipCard
@@ -1194,6 +1195,8 @@ local function build(sniperFrame)
       GC.L["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."], true)
     toggleRow(tooltipCard, 2, GC.L["Disenchant materials"], "tipDisenchantMats",
       GC.L["Under the disenchant value: each material with how many, its price and its chance."], true)
+    toggleRow(tooltipCard, 3, GC.L["Gear upgrades"], "tipUpgrade",
+      GC.L["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."], true)
   end
 
   if lootCard then
