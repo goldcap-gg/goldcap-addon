@@ -684,7 +684,7 @@ describe("check panel inspector", function()
         local d = panel()
         cloth(d)
         SI.Stack(d)
-        local saved = _G.GameTooltip
+        local tooltip = _G.GameTooltip
         _G.GameTooltip = CreateFrame("GameTooltip")
         local hits = d.weekChart.hits
         W.state(hits[1]).scripts.OnEnter(hits[1])
@@ -693,7 +693,7 @@ describe("check panel inspector", function()
         assert.equal("15, no sales", W.state(_G.GameTooltip).lines[1])
         W.state(hits[3]).scripts.OnLeave(hits[3])
         assert.is_false(_G.GameTooltip:IsShown())
-        _G.GameTooltip = saved
+        _G.GameTooltip = tooltip
       end)
 
       it("is up while the check runs, and the answer moves nothing", function()
