@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.62.0 (unreleased)
+## 0.62.0 (2026-12-21)
 
 - WoW: Forever: DEALS shows what an item sold for on each of the last 7 days, as a chart under the price
   of the lot you are looking at: a point a day, prices at the left, and the lot's price as a dashed line.
