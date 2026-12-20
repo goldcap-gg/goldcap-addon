@@ -311,6 +311,26 @@ describe("SELL's pace view on WoW: Forever", function()
       assert.is_truthy(hover():find("No sales here in the last day", 1, true))
     end)
 
+    -- A player on Discord, 2026-12-20: items nobody else had up stayed held back, "needs a fresh
+    -- price", however often REFRESH asked.
+    it("an item the auction house says nobody has up joins the queue, and the dock says so", function()
+      GC.Data.GetItemValue = function(itemID) return itemID == 10 and { mv = 12000 } or nil end
+      GC.SellCompose.Positions()
+      GC.SellCompose.Queue()
+      local function queued()
+        for _, entry in ipairs(GC.SellState.queueEntries) do
+          if entry.positionKey == "commodity:10" then return true end
+        end
+        return false
+      end
+      assert.is_false(queued())
+      GC.SellState.emptyAnswers[10] = { at = time(), answered = true }
+      GC.SellCompose.NobodyUp(10)
+      assert.is_true(queued())
+      GC.SellUI.List.RenderRows()
+      assert.is_truthy(container.dockSub.text:find("nothing listed: posts at your price", 1, true))
+    end)
+
     it("the dock grows by the measured height of the wrapped pace lines", function()
       ready(12000)
       local Forever = GC.SellUI.PostPanel.Forever
@@ -505,6 +525,17 @@ describe("SELL's pace view on WoW: Forever", function()
         for _, p in ipairs(GC.SellState.positions) do if p.itemID == 11 then moss = p end end
         assert.is_false(GC.SellPost.Ready(moss))
       end)
+    end)
+
+    it("retail still holds back an item nobody else has up", function()
+      GC.Data.GetItemValue = function(itemID) return itemID == 10 and { mv = 12000 } or nil end
+      GC.SellCompose.Positions()
+      GC.SellState.emptyAnswers[10] = { at = time(), answered = true }
+      GC.SellCompose.NobodyUp(10)
+      GC.SellCompose.Queue()
+      for _, entry in ipairs(GC.SellState.queueEntries) do assert.are_not.equal("commodity:10", entry.positionKey) end
+      GC.SellUI.List.RenderRows()
+      assert.is_nil((container.dockSub.text or ""):find("nothing listed", 1, true))
     end)
 
     it("retail SELL is unchanged", function()

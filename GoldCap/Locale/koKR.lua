@@ -856,6 +856,7 @@ GC.Locales.koKR = {
   ["not ready to cancel"] = "취소할 준비가 되지 않았습니다",
   ["not ready to post"] = "등록할 준비가 되지 않았습니다",
   ["nothing listed"] = "등록된 것이 없습니다",
+  ["nothing listed: posts at your price"] = "등록된 것이 없음: 내 가격으로 등록",
   ["of %d"] = "/ %d",
   ["off"] = "꺼짐",
   ["oldest units sell first"] = "오래된 것부터 먼저 팔립니다",

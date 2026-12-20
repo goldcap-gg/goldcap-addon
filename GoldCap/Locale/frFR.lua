@@ -896,6 +896,7 @@ GC.Locales.frFR = {
   ["not ready to cancel"] = "pas prêt à annuler",
   ["not ready to post"] = "pas prêt à mettre en vente",
   ["nothing listed"] = "rien en vente",
+  ["nothing listed: posts at your price"] = "rien en vente : mis en vente à ton prix",
   ["of %d"] = "sur %d",
   ["off"] = "désactivé",
   ["oldest units sell first"] = "les unités les plus anciennes se vendent d'abord",

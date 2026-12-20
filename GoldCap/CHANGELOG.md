@@ -1,5 +1,11 @@
 # GoldCap
 
+## 0.62.0 (unreleased)
+
+- WoW: Forever: SELL: an item nobody else has on the auction house goes into POST's queue with the rest,
+  at GoldCap's price or yours, and the bottom panel says that nothing is listed. It used to be held back
+  with "needs a fresh price. Press REFRESH", however often you pressed it.
+
 ## 0.61.3 (2026-12-20)
 
 - WoW: Forever: the "Upgrade" line GoldCap adds to gear in an item's tooltip now breaks into short lines.

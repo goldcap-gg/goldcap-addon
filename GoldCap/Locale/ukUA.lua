@@ -875,6 +875,7 @@ GC.Locales.ukUA = {
   ["not ready to post"] = "не готово до виставлення",
   ["nothing in your bags to price"] = "у сумках немає чого оцінювати",
   ["nothing listed"] = "нічого не виставлено",
+  ["nothing listed: posts at your price"] = "нічого не виставлено: виставить за вашою ціною",
   ["of %d"] = "з %d",
   ["off"] = "вимк",
   ["oldest units sell first"] = "спершу продаються старші",

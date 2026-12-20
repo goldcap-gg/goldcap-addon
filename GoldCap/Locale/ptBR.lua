@@ -894,6 +894,7 @@ GC.Locales.ptBR = {
   ["not ready to cancel"] = "ainda não dá para cancelar",
   ["not ready to post"] = "ainda não dá para anunciar",
   ["nothing listed"] = "nada anunciado",
+  ["nothing listed: posts at your price"] = "nada anunciado: anuncia pelo seu preço",
   ["of %d"] = "de %d",
   ["off"] = "desativado",
   ["oldest units sell first"] = "as unidades mais antigas vendem primeiro",

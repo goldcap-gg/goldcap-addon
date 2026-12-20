@@ -509,6 +509,11 @@ function GC.Sell._QueueOpts()
     opts.unitFor = function(p) return (effectivePostUnit(p)) end
     opts.minimumProfit = GC.ForeverDeals and function(p) return GC.Sell.MinimumProfit(p.positionKey) end or nil
     opts.returnHold = GC.ForeverPace and GC.ForeverPace.RETURN_HOLD
+    -- ...and an item the auction house answered nobody has up joins the queue at its own price, as
+    -- long as POST would post on that answer (GC.PostQueue's no_fresh_price).
+    opts.nobodyElse = function(p)
+      return GC.SellWalk.RestedEmptyPostable(p.quoteKey or p.itemID, time())
+    end
   end
   return opts
 end

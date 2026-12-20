@@ -132,7 +132,14 @@ local function evaluate(position, opts)
   if type(position.positionKey) ~= "string" or position.positionKey == "" or not positive(position.itemID) then
     return "unresolved_identity"
   end
-  if not positive(position.freshMarketUnit) then
+  -- WoW: Forever (opts.nobodyElse): the auction house answered, a moment ago, that nobody has one up.
+  -- That is a price too, with nobody to undercut: the post goes at GoldCap's own (the market value, a
+  -- suffixed version's own median) or the player's, as POST already posted it
+  -- (Services/Sell/Post.lua's postQuote). Held back as "no fresh price" instead, an item only its
+  -- seller had up never joined the queue, however often REFRESH asked (a player on Discord,
+  -- 2026-12-20: seven green pieces with a suffix, all held back).
+  local live = positive(position.freshMarketUnit)
+  if not live and not (opts and opts.nobodyElse and opts.nobodyElse(position)) then
     return "no_fresh_price"
   end
   local recommendation = position.postRecommendation
@@ -150,7 +157,7 @@ local function evaluate(position, opts)
   -- under it breaks the group's rule. Held back; a price the player typed still goes, and so does
   -- a gear flip's.
   local ruleFloor = type(position.rule) == "table" and position.rule.floorUnit or nil
-  if positive(ruleFloor) and position.freshMarketUnit < ruleFloor and recommendation.mode ~= "chosen"
+  if positive(ruleFloor) and live and position.freshMarketUnit < ruleFloor and recommendation.mode ~= "chosen"
       and not flip then
     return "below_rule_floor"
   end

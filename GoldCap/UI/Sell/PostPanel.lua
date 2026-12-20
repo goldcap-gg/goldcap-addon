@@ -489,6 +489,11 @@ function PostPanel.Paint(row, nextRow, hint)
     setColor(c.dockSub, Theme.color.red)
   else
     local line = (GC.L["×%d in bags"]):format(p.bagQty or 0)
+    -- WoW: Forever: the auction house answered that nobody has one up, so POST lists at YOUR PRICE,
+    -- GoldCap's or the player's, with nobody's lot to go under (GC.Sell._QueueOpts' nobodyElse).
+    if GC.Sell.OnForever() and GC.SellWalk.RestedEmptyPostable(p.quoteKey or p.itemID, time()) then
+      line = line .. " · " .. GC.L["nothing listed: posts at your price"]
+    end
     if depositNote then line = line .. " · " .. depositNote end
     local nextItem = nextRow and nextRow.position and nextRow.position.itemName
     if nextItem then line = line .. " · " .. (GC.L["then %s"]):format(nextItem) end

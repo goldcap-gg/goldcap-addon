@@ -898,6 +898,7 @@ GC.Locales.deDE = {
   ["not ready to cancel"] = "noch nicht bereit zum Abbrechen",
   ["not ready to post"] = "noch nicht bereit zum Einstellen",
   ["nothing listed"] = "nichts eingestellt",
+  ["nothing listed: posts at your price"] = "nichts eingestellt: geht zu deinem Preis rein",
   ["of %d"] = "von %d",
   ["off"] = "aus",
   ["oldest units sell first"] = "die ältesten Einheiten verkaufen sich zuerst",

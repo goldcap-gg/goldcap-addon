@@ -839,6 +839,7 @@ GC.Locales.zhTW = {
   ["not ready to cancel"] = "尚未可取消",
   ["not ready to post"] = "尚未可上架",
   ["nothing listed"] = "沒有上架",
+  ["nothing listed: posts at your price"] = "沒有上架：按你的價格上架",
   ["of %d"] = "/ %d",
   ["off"] = "關",
   ["oldest units sell first"] = "最早的貨先賣出",

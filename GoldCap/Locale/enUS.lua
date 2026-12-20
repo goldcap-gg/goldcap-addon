@@ -937,6 +937,7 @@ GC.Locales.enUS = {
   ["not ready to post"] = "not ready to post",
   ["nothing in your bags to price"] = "nothing in your bags to price",
   ["nothing listed"] = "nothing listed",
+  ["nothing listed: posts at your price"] = "nothing listed: posts at your price",
   ["nothing on offer"] = "nothing on offer",
   ["of %d"] = "of %d",
   ["off"] = "off",
