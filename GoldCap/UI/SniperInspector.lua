@@ -10,7 +10,7 @@ local _, GC = ...
 --     its quantity, green under the buy limit, and a dashed gold line at the limit;
 --   the stat tiles (retail), or on WoW: Forever the receipt: THE PRICE and HOW IT SELLS, every
 --     figure once, a row each (Core/DealWeek.lua's Receipt decides them), with the return beside
---     the hero's figure. Under them, in the room they leave, the last 7 days' sale prices as columns
+--     the hero's figure. Under them, in the room they leave, the last 7 days' sale prices as a line
 --     against this lot (UI/ForeverWeek_Camelot.lua), for an item the site sends them for;
 --   the footer, pinned to the bottom: WATCH FOR UNDER ..., CHECK and HIDE ITEM on a refusal; the
 --     quantity stepper, BUY and HIDE THIS ITEM on a buy.
@@ -693,15 +693,17 @@ function SI._BuildReceipt(d)
   if GC.ForeverWeekUI then d.weekChart = GC.ForeverWeekUI.Build(b) end
 end
 
---- What the week's chart is drawn from: the item's last 7 days, what one unit costs here and what a
--- day's price has to be to return it. nil for a version with a suffix, with no price, on retail.
+--- What the week's chart is drawn from: the item's last 7 days, what one unit costs here, and what a
+-- day's price has to be to return it (green over it, red under). nil for a version with a suffix,
+-- with no price, on retail.
 function SI._Week(deal, f, cheapest)
   if not (GC.ForeverWeekUI and GC.Data and GC.Data.ForeverWeek) or GC.DealWeek.Suffixed(deal.version) then return nil end
   local week = type(deal.itemID) == "number" and GC.Data.ForeverWeek(deal.itemID) or nil
   local unit = type(f.entryTotal) == "number" and type(f.quantity) == "number" and f.quantity > 0
     and f.entryTotal / f.quantity or cheapest
   if not (week and type(unit) == "number" and unit > 0) then return nil end
-  return { week = week, base = unit, breakEven = GC.ForeverWeek.BreakEven(unit) }
+  return { week = week, base = unit, goodFrom = GC.ForeverWeek.BreakEven(unit), soft = GC.Kit.Tokens.color.loss,
+    note = GC.L["Green: that day's price covers this lot and the auction house's 5%."] }
 end
 
 local function rowParts(row, shown)

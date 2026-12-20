@@ -475,8 +475,9 @@ end
 --                       houses' sales of them, whole copper. Only on the houses it was measured on
 --   T:<day>,<id>=<low>=<high>=<ddddddd>,...  what an item sold for on each of the last 7 closed days:
 --                       the newest of them in days since 1970-01-01, then per item its cheapest and
---                       dearest day's median sale in copper and a character a day, the oldest first
---                       (Core/ForeverWeek.lua reads it). Never an item V tells apart by version
+--                       dearest day's median sale in copper and a character a day, the oldest first:
+--                       "-" no sale, "+" off the scale (Core/ForeverWeek.lua reads it). Never an
+--                       item V tells apart by version
 --   E:<N>,<id>=<from>=<own>=<sib>=<rest>=<median>=<sales>=<xregion>,...  a crafted item its own
 --                       house sold fewer than N times in those hours: `from` f when this house and
 --                       the other faction's made up N sales, r when the whole region did, - when it
@@ -595,7 +596,7 @@ function GC.ImportString.ParseForever(str)
       if day then
         result.week = { day = tonumber(day), items = {} }
         for token in list:gmatch("[^,]+") do
-          local id, raw = token:match("^(%d+)=(%d+=%d+=[%w%-]+)$")
+          local id, raw = token:match("^(%d+)=(%d+=%d+=[%w%-%+]+)$")
           if id then result.week.items[tonumber(id)] = raw end
         end
       end

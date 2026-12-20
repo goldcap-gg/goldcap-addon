@@ -152,6 +152,24 @@ function W.Texture(parent)
   return t
 end
 
+-- A Line (Frame:CreateLine, SimpleLineAPIDocumentation.lua): a texture drawn from one point to
+-- another, `thickness` wide. Its own methods and the texture ones a line is drawn with; its ends are
+-- read back with GetStartPoint and GetEndPoint, as the client does.
+function W.Line(parent)
+  local l, s = region("Line", parent)
+  function l:SetStartPoint(relativePoint, relativeTo, x, y) s.start = { relativePoint, relativeTo, x or 0, y or 0 } end
+  function l:SetEndPoint(relativePoint, relativeTo, x, y) s.finish = { relativePoint, relativeTo, x or 0, y or 0 } end
+  function l:GetStartPoint() local p = s.start; if p then return p[1], p[2], p[3], p[4] end end
+  function l:GetEndPoint() local p = s.finish; if p then return p[1], p[2], p[3], p[4] end end
+  function l:ClearAllPoints() s.start, s.finish = nil, nil end
+  function l:SetThickness(px) s.thickness = px end
+  function l:GetThickness() return s.thickness or 1 end
+  function l:SetColorTexture(...) s.color = { ... } end
+  function l:SetVertexColor(...) s.vertex = { ... } end
+  function l:SetDrawLayer(layer, sublevel) s.drawLayer, s.sublevel = layer, sublevel end
+  return l
+end
+
 -- A MaskTexture (Frame:CreateMaskTexture, SimpleFrameAPIDocumentation.lua): placed like any region,
 -- its file and wrap modes set by SetTexture(file, wrapModeHorizontal, wrapModeVertical).
 function W.MaskTexture(parent)
@@ -278,6 +296,12 @@ function W.CreateFrame(kind, _, parent)
     STATE[t].layer = layer
     STATE[t].sublevel = sublevel
     return t
+  end
+  function f:CreateLine(_, layer, _, sublevel)
+    local l = W.Line(f)
+    STATE[l].layer = layer
+    STATE[l].sublevel = sublevel
+    return l
   end
   function f:CreateMaskTexture(_, layer, _, sublevel)
     local m = W.MaskTexture(f)

@@ -2,13 +2,14 @@
 
 ## 0.62.0 (unreleased)
 
-- WoW: Forever: DEALS shows what an item sold for on each of the last 7 days, as columns against the
-  price of the lot you are looking at. Green days cover the lot and the auction house's 5%, red days do
-  not, and a price that fell over the week says so. In a short window the columns make way for the
-  figures above them. Gear with a suffix, like "of the Tiger", has none: its versions sell for very
-  different prices.
-- WoW: Forever: SELL, TO POST shows the same 7 days on each row, against the price GoldCap would post at,
-  when the window is wide enough.
+- WoW: Forever: DEALS shows what an item sold for on each of the last 7 days, as a chart under the price
+  of the lot you are looking at: a point a day, prices at the left, and the lot's price as a dashed line.
+  Green days cover the lot and the auction house's 5%, red days do not, and a price that fell over the
+  week says so. In a short window the chart makes way for the figures above it. Gear with a suffix, like
+  "of the Tiger", has none: its versions sell for very different prices.
+- WoW: Forever: SELL shows the same 7 days for the item you are about to post, beside YOUR PRICE, and says
+  where your price stands: above every day, below every day, or above some of them. The dashed line moves
+  as you type a price. In a narrow window the chart makes way for the item's name.
 
 ## 0.61.3 (2026-12-20)
 

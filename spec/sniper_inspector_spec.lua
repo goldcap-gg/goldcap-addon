@@ -595,7 +595,7 @@ describe("check panel inspector", function()
       }, receipt(d))
     end)
 
-    -- The last 7 days as columns (UI/ForeverWeek_Camelot.lua), under the receipt's rows.
+    -- The last 7 days as a line (UI/ForeverWeek_Camelot.lua), under the receipt's rows.
     describe("with the item's last 7 days", function()
       local CLOTH = 8
 
@@ -604,7 +604,7 @@ describe("check panel inspector", function()
         helper.loadModule("UI/ForeverWeek_Camelot.lua", GC)
         GC.Data.ForeverWeek = function(itemID)
           if not forever or itemID ~= CLOTH then return nil end
-          return { lastDay = 20806, prices = { 20, 18, nil, 16, 12, 10, 8 } }
+          return { lastDay = 20806, prices = { 20, 18, nil, 16, 12, 10, 8 }, off = {} }
         end
       end)
 
@@ -629,42 +629,51 @@ describe("check panel inspector", function()
       local WITH_CHART = { "THE PRICE", "You pay", "A vendor pays", "HOW IT SELLS", "Sold this week",
         "Listings that sell", "chart" }
 
-      it("draws a column a day, green where that day returns the lot", function()
+      it("draws a point a day on a line from zero, green where that day returns the lot", function()
         local d = panel()
         cloth(d)
         assert.same(WITH_CHART, order(d))
         local f, K = d.weekChart, GC.Kit.Tokens.color
         assert.equal("LAST 7 DAYS", f.title:GetText())
-        assert.equal("down 60%", f.change:GetText())
-        assert.same({ K.loss[1], K.loss[2], K.loss[3], 1 }, W.state(f.change).color)
-        assert.is_false(f.bars[3]:IsShown())
+        assert.equal("down 60%", f.side:GetText())
+        assert.same({ K.loss[1], K.loss[2], K.loss[3], 1 }, W.state(f.side).color)
+        assert.is_false(f.dots[3]:IsShown())
         for i, tone in pairs({ [1] = K.profit, [5] = K.profit, [6] = K.loss, [7] = K.loss }) do
-          assert.is_true(f.bars[i]:IsShown())
-          assert.same({ tone[1], tone[2], tone[3], 0.9 }, W.state(f.bars[i]).color)
+          assert.is_true(f.dots[i]:IsShown())
+          assert.same({ tone[1], tone[2], tone[3], 1 }, W.state(f.dots[i]).color)
         end
-        assert.equal("BOTTOMLEFT", (f.bars[1]:GetPoint()))
-        assert.equal("TOPLEFT", (f.bars[7]:GetPoint()))
+        -- A day with no sale breaks the line on both sides of it.
+        local shown = {}
+        for i = 1, 6 do shown[i] = f.lines[i]:IsShown() end
+        assert.same({ true, false, false, true, true, true }, shown)
+        assert.equal("0", f.ticks[0]:GetText())
         assert.equal("13", f.days[1]:GetText())
         assert.equal("19", f.days[7]:GetText())
         assert.equal("10c", f.price:GetText())
-        assert.equal("-2c", f.labels[1]:GetText())
-        assert.equal("+10c", f.labels[2]:GetText())
+        assert.equal("8c", f.labels[1]:GetText()) -- the newest day
+        assert.equal("20c", f.labels[2]:GetText()) -- the dearest
       end)
 
       it("keeps every part inside the frame it says it takes", function()
         local d = panel()
         cloth(d)
         local f, WU = d.weekChart, GC.ForeverWeekUI
+        local function inside(x, y, height, what)
+          assert.is_true(x >= 0 and x <= 294 and y <= 0 and y >= -height, what)
+        end
         for _, height in ipairs({ WU.MIN_H, WU.MIN_H + 7, WU.MAX_H }) do
           assert.is_true(WU.Paint(f, d.inspect.week, 294, height))
           assert.equal(height, f:GetHeight())
           for i = 1, 7 do
-            if f.bars[i]:IsShown() then
-              local point, _, _, x, y = f.bars[i]:GetPoint()
-              local top = point == "BOTTOMLEFT" and y + f.bars[i]:GetHeight() or y
-              local bottom = point == "BOTTOMLEFT" and y or y - f.bars[i]:GetHeight()
-              assert.is_true(x >= 0 and x + f.bars[i]:GetWidth() <= 294, "column " .. i)
-              assert.is_true(top <= 0 and bottom >= -height, "column " .. i)
+            if f.dots[i]:IsShown() then
+              local _, _, _, x, y = f.dots[i]:GetPoint()
+              inside(x, y, height, "point " .. i)
+            end
+            if i < 7 and f.lines[i]:IsShown() then
+              local _, _, x1, y1 = f.lines[i]:GetStartPoint()
+              local _, _, x2, y2 = f.lines[i]:GetEndPoint()
+              inside(x1, y1, height, "line " .. i)
+              inside(x2, y2, height, "line " .. i)
             end
           end
         end

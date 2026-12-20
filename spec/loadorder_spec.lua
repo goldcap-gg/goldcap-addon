@@ -41,6 +41,7 @@ describe("TOC load order", function()
         StopMovingOrSizing = function() end,
         CreateFontString = function() return stubFrame() end,
         CreateTexture = function() return stubFrame() end,
+        CreateLine = function() return stubFrame() end,
         TitleText = { SetText = function() end },
         EnableMouseWheel = function() end,
         SetVerticalScroll = function() end,
@@ -68,6 +69,12 @@ describe("TOC load order", function()
         GetFrameLevel = function() return 1 end,
         SetFrameLevel = function() end,
         SetColorTexture = function() end,
+        -- WoW: Forever's week chart (UI/ForeverWeek_Camelot.lua): a Line's own methods
+        -- (SimpleLineAPIDocumentation.lua) and a texture's round mask.
+        SetThickness = function() end,
+        SetStartPoint = function() end,
+        SetEndPoint = function() end,
+        SetMask = function() end,
         -- Theme.Button's hover is a HIGHLIGHT-layer texture drawn by the engine rather than an
         -- OnEnter/OnLeave repaint, and it sets an additive blend at construction time.
         SetBlendMode = function() end,

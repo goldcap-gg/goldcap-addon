@@ -68,9 +68,6 @@ local EMPTY_ANSWER_AGE = GC.Sell.EMPTY_ANSWER_AGE
 -- the summary, whereas the market price is what every decision on this screen turns on.
 UI.COLUMNS = {
   { key = "item", flex = true, min = 200 },
-  -- WoW: Forever: the last 7 days' sale prices as columns (UI/ForeverWeek_Camelot.lua draws them over
-  -- this cell). Never laid out on retail, nor beside a name it would squeeze (UI/Sell/List.lua).
-  { key = "week", w = 72 },
   -- The three the posting deck is really about: what this stack fetches at the price GoldCap
   -- would list it at, that price, and how it compares with what it cost. They replaced COST /
   -- MARKET / PROFIT / WHAT TO DO on the row -- four columns whose headings, translated, ran
