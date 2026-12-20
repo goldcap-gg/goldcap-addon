@@ -838,6 +838,7 @@ GC.Locales.zhCN = {
   ["not ready to cancel"] = "尚未可取消",
   ["not ready to post"] = "尚未可上架",
   ["nothing listed"] = "没有挂单",
+  ["nothing listed: posts at your price"] = "没有挂单：按你的价格上架",
   ["of %d"] = "/ %d",
   ["off"] = "关",
   ["oldest units sell first"] = "最早的货先卖出",

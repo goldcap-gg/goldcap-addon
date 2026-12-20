@@ -899,6 +899,7 @@ GC.Locales.esES = {
   ["not ready to cancel"] = "aún no se puede cancelar",
   ["not ready to post"] = "aún no se puede publicar",
   ["nothing listed"] = "nada publicado",
+  ["nothing listed: posts at your price"] = "nada publicado: se publica a tu precio",
   ["of %d"] = "de %d",
   ["off"] = "desactivado",
   ["oldest units sell first"] = "las unidades más antiguas se venden primero",

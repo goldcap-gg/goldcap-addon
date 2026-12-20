@@ -895,6 +895,7 @@ GC.Locales.itIT = {
   ["not ready to cancel"] = "non ancora pronto per l'annullamento",
   ["not ready to post"] = "non ancora pronto per la vendita",
   ["nothing listed"] = "niente in vendita",
+  ["nothing listed: posts at your price"] = "niente in vendita: va in vendita al tuo prezzo",
   ["of %d"] = "di %d",
   ["off"] = "disattivo",
   ["oldest units sell first"] = "le unità più vecchie si vendono per prime",

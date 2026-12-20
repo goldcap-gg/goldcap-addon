@@ -865,6 +865,7 @@ GC.Locales.ruRU = {
   ["not ready to cancel"] = "не готово к отмене",
   ["not ready to post"] = "не готово к выставлению",
   ["nothing listed"] = "ничего не выставлено",
+  ["nothing listed: posts at your price"] = "ничего не выставлено: выставит по вашей цене",
   ["of %d"] = "из %d",
   ["off"] = "выкл",
   ["oldest units sell first"] = "сначала продаются старые",

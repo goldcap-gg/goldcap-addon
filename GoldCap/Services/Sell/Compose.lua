@@ -312,17 +312,22 @@ end
 -- The auction house answered that nobody has `quoteID` up (Services/Sell/Walk.lua's SkipPending). For
 -- WoW: Forever's gear flips that is a price too, the piece's own post (Core/ForeverGearFlips.lua's
 -- ForPosition), so the piece is priced again for it. Composed whole: Compose.Reprice goes by the
--- quotes, and there may have been none before either. One already at its post, and any other item,
--- waits for the next compose.
+-- quotes, and there may have been none before either. On WoW: Forever any other item it is joins the
+-- queue now (GC.Sell._QueueOpts' nobodyElse), not at the next compose.
 function Compose.NobodyUp(quoteID)
+  local mine = false
   for _, position in ipairs(S.positions) do
-    local flip = position.gearFlip
-    if flip and flip.unit ~= flip.post and (position.quoteKey or position.itemID) == quoteID then
-      Compose.Positions()
-      View.render()
-      return
+    if (position.quoteKey or position.itemID) == quoteID then
+      local flip = position.gearFlip
+      if flip and flip.unit ~= flip.post then
+        Compose.Positions()
+        View.render()
+        return
+      end
+      mine = true
     end
   end
+  if mine and GC.Sell.OnForever() and not S.postingRow then Compose.Queue() end
 end
 
 -- The posting queue, rebuilt from THESE positions every time -- never kept as a separate stateful
