@@ -126,7 +126,7 @@ local columnWidth = {}
 -- COST / UNIT by arithmetic, not by bad luck -- the column this whole tab exists to answer was
 -- off screen for every player who never resized. Splitting by deck is what buys the room back.
 local DECK_COLUMNS = {
-  post = { item = true, price = true, gross = true, action = true },
+  post = { item = true, week = true, price = true, gross = true, action = true },
   -- No cost/profit on a live lot: what a listed row is asked is "what did I list at, and who
   -- is under me". Its cost basis has not changed since it was posted and is one click away in
   -- the expansion. "Who is under me" is the line under YOUR PRICE now, in units, which is the
@@ -135,12 +135,11 @@ local DECK_COLUMNS = {
 }
 -- What a deck gives up once squeezing every minimum still does not fit, in order.
 --
--- Nothing, on either deck, since each is down to two figures and the button: at the narrowest
--- window the item name still clears ITEM_MIN with both at their minimum. The table stays so
--- that the next column anybody adds has to say where it goes when the room runs out.
+-- TO POST gives up the week's columns, long before anything else is squeezed (FIT.WEEK_ITEM_MIN):
+-- at the narrowest window the item name still clears ITEM_MIN with both figures at their minimum.
 -- MY LOTS gives up SOLD SO FAR first: the banner over the deck still adds up what sold.
 local DECK_SHED = {
-  post = {},
+  post = { "week" },
   listed = { "sold" },
 }
 
@@ -148,6 +147,8 @@ local DECK_SHED = {
 -- column must be to print its longest heading and second line in full in the active language
 -- and font scale; shownColumns never makes a column narrower than that.
 local FIT = {}
+-- The name keeps this much beside the week's columns, or they are not drawn.
+FIT.WEEK_ITEM_MIN = 220
 
 local function shownColumns()
   local width = INSP.listWidth()
@@ -161,6 +162,7 @@ local function shownColumns()
   for _, column in ipairs(COLUMNS) do
     if not inDeck[column.key] then dropped[column.key] = true end
   end
+  if not (UI.WeekOn and UI.WeekOn()) then dropped.week = true end
 
   -- A translation longer than the column's design width widens the column rather than being cut:
   -- the flexible ITEM column gives up the difference.
@@ -182,6 +184,7 @@ local function shownColumns()
   end
 
   if width > 0 then
+    if not dropped.week and remaining() < FIT.WEEK_ITEM_MIN then dropped.week = true end
     -- Squeeze everything that has a floor before giving anything up. Every minimum here was
     -- measured against a real string at Theme.Scale() 1.3, not guessed.
     if remaining() < ITEM_MIN then columnWidth.status = STATUS_MIN end
@@ -337,7 +340,7 @@ end
 local HEADINGS_POST = {
   item = "ITEM", gross = "YOU GET", price = "PRICE / UNIT",
   cost = "COST / UNIT", listed = "LISTED", market = "MARKET / UNIT",
-  profit = "PROFIT / UNIT", status = "WHAT TO DO",
+  profit = "PROFIT / UNIT", status = "WHAT TO DO", week = "7 DAYS",
 }
 -- @localised-keys
 local HEADINGS_LISTED = {
@@ -520,6 +523,7 @@ local function layoutCells(row)
   for _, column in ipairs(COLUMNS) do
     if dropped[column.key] then row.cells[column.key]:Hide() end
   end
+  if row.week and dropped.week then row.week:Hide() end
 end
 List.LayoutCells = layoutCells
 
@@ -529,6 +533,7 @@ List.LayoutCells = layoutCells
 -- the columns existed, and nothing made anybody update them.
 function List.ClearCells(row)
   for _, column in ipairs(COLUMNS) do row.cells[column.key]:SetText("") end
+  if row.week then row.week:Hide() end
 end
 
 -- Explanatory tooltip on any frame. Guarded for busted, where no WoW globals exist.

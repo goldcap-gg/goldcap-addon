@@ -1,5 +1,14 @@
 # GoldCap
 
+## 0.62.0 (unreleased)
+
+- WoW: Forever: DEALS shows what an item sold for on each of the last 7 days, as columns against the
+  price of the lot you are looking at. Green days cover the lot and the auction house's 5%, red days do
+  not, and a price that fell over the week says so. Gear with a suffix, like "of the Tiger", has no
+  columns: its versions sell for very different prices.
+- WoW: Forever: SELL, TO POST shows the same 7 days on each row, against the price GoldCap would post at,
+  when the window is wide enough.
+
 ## 0.61.3 (2026-12-20)
 
 - WoW: Forever: the "Upgrade" line GoldCap adds to gear in an item's tooltip now breaks into short lines.

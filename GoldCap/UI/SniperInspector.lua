@@ -10,7 +10,8 @@ local _, GC = ...
 --     its quantity, green under the buy limit, and a dashed gold line at the limit;
 --   the stat tiles (retail), or on WoW: Forever the receipt: THE PRICE and HOW IT SELLS, every
 --     figure once, a row each (Core/DealWeek.lua's Receipt decides them), with the return beside
---     the hero's figure;
+--     the hero's figure. Between the two, the last 7 days' sale prices as columns against this lot
+--     (UI/ForeverWeek_Camelot.lua), for an item the site sends them for;
 --   the footer, pinned to the bottom: WATCH FOR UNDER ..., CHECK and HIDE ITEM on a refusal; the
 --     quantity stepper, BUY and HIDE THIS ITEM on a buy.
 --
@@ -447,7 +448,7 @@ function SI.Paint(d, ctx)
     heroH = paintHero(d, ctx, refusedHero),
     ladderH = paintLadder(d, DC.Ladder(ctx.levels, limit, nil, ctx.state == "buy" and decision.quantity or nil)),
     tilesH = not receipt and paintTiles(d, tiles) or nil,
-    receiptH = receipt and SI._PaintReceipt(d, receipt, SI._ItemInfo(deal.itemID)) or nil,
+    receiptH = receipt and SI._PaintReceipt(d, receipt, SI._ItemInfo(deal.itemID), SI._Week(deal, f, cheapest)) or nil,
     figure = ctx.board and ctx.figure or nil,
   }
   SI._PaintReturn(d, receipt and ctx.state == "buy" and figureCopper or nil, decision.entryTotal, ctx)
@@ -688,6 +689,18 @@ function SI._BuildReceipt(d)
     d.returnLabel:Hide()
   end
   d.receiptBlock = b
+  if GC.ForeverWeekUI then d.weekChart = GC.ForeverWeekUI.Build(b) end
+end
+
+--- What the week's chart is drawn from: the item's last 7 days, what one unit costs here and what a
+-- day's price has to be to return it. nil for a version with a suffix, with no price, on retail.
+function SI._Week(deal, f, cheapest)
+  if not (GC.ForeverWeekUI and GC.Data and GC.Data.ForeverWeek) or GC.DealWeek.Suffixed(deal.version) then return nil end
+  local week = type(deal.itemID) == "number" and GC.Data.ForeverWeek(deal.itemID) or nil
+  local unit = type(f.entryTotal) == "number" and type(f.quantity) == "number" and f.quantity > 0
+    and f.entryTotal / f.quantity or cheapest
+  if not (week and type(unit) == "number" and unit > 0) then return nil end
+  return { week = week, base = unit, breakEven = GC.ForeverWeek.BreakEven(unit) }
 end
 
 local function rowParts(row, shown)
@@ -698,8 +711,8 @@ end
 
 --- Draws the receipt (Core/DealWeek.lua's Receipt) and answers its height. Each title and row
 -- keeps the height it ends at (b.parts), for SI.Stack to leave out the last rows on a short panel.
--- `info`: the item's (SI._ItemInfo), for its icon.
-function SI._PaintReceipt(d, sections, info)
+-- `info`: the item's (SI._ItemInfo), for its icon. `week`: SI._Week's, drawn under the first section.
+function SI._PaintReceipt(d, sections, info, week)
   local b = d.receiptBlock
   if not (b and sections and #sections > 0) then return nil end
   local T, K, Z = GC.Theme, GC.Kit.Tokens.color, SI._DIM
@@ -709,6 +722,7 @@ function SI._PaintReceipt(d, sections, info)
   local x0, y = T.pad.m, -T.pad.xs
   for _, title in ipairs(b.titles) do title:Hide() end
   for _, row in ipairs(b.rows) do rowParts(row, false) end
+  if d.weekChart then d.weekChart:Hide() end
   b.parts = {}
   local used = 0
   for si, section in ipairs(sections) do
@@ -756,6 +770,13 @@ function SI._PaintReceipt(d, sections, info)
       if not item.sub then row.sub:Hide() end
       b.parts[#b.parts + 1] = { row = row, bottom = -y }
     end
+    if si == 1 and d.weekChart and GC.ForeverWeekUI.Paint(d.weekChart, week, inner) then
+      y = y - T.pad.s
+      d.weekChart:ClearAllPoints()
+      d.weekChart:SetPoint("TOPLEFT", b, "TOPLEFT", x0, y)
+      y = y - GC.ForeverWeekUI.HEIGHT
+      b.parts[#b.parts + 1] = { chart = d.weekChart, bottom = -y }
+    end
   end
   return -y + T.pad.s
 end
@@ -792,6 +813,8 @@ function SI._FitReceipt(d, room)
   for i, part in ipairs(parts) do
     if part.title then
       if i <= keep then part.title:Show() else part.title:Hide() end
+    elseif part.chart then
+      if i <= keep then part.chart:Show() else part.chart:Hide() end
     else
       rowParts(part.row, i <= keep)
       if i <= keep and (part.row.sub:GetText() or "") == "" then part.row.sub:Hide() end

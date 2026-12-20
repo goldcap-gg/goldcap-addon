@@ -696,6 +696,7 @@ function Row.PaintPosition(row, entry, ctx)
   else net = ROW.postNet(p) end
   row.cells.gross:SetText(net and formatCell(net) or "-")
   setColor(row.cells.gross, net and Theme.color.fg or Theme.color.fgDim)
+  if UI.PaintWeek and not onListedDeck then UI.PaintWeek(row, p, rowUnit) end -- WoW: Forever
   row.cells.price:SetText(rowUnit and formatCell(rowUnit) or "-")
   -- A lot the cancel queue calls urgent is priced far under the market: that figure is
   -- the problem, and it is the one on this row that goes red.

@@ -595,6 +595,148 @@ describe("check panel inspector", function()
       }, receipt(d))
     end)
 
+    -- The last 7 days as columns (UI/ForeverWeek_Camelot.lua), between the price and how it sells.
+    describe("with the item's last 7 days", function()
+      local CLOTH = 8
+
+      before_each(function()
+        helper.loadModule("Core/ForeverWeek.lua", GC)
+        helper.loadModule("UI/ForeverWeek_Camelot.lua", GC)
+        GC.Data.ForeverWeek = function(itemID)
+          if not forever or itemID ~= CLOTH then return nil end
+          return { lastDay = 20806, prices = { 20, 18, nil, 16, 12, 10, 8 } }
+        end
+      end)
+
+      -- Ten units at 10c: a day has to reach 10.53c to return the lot.
+      local function cloth(d, extra)
+        local ctx = { deal = { itemID = CLOTH, forever = "vendor", isCommodity = true, avail = 40 } }
+        for k, v in pairs(extra or {}) do ctx[k] = v end
+        return buy(d, ctx)
+      end
+
+      local function order(d)
+        local out = {}
+        for _, part in ipairs(d.receiptBlock.parts) do
+          if part.chart then
+            if part.chart:IsShown() then out[#out + 1] = "chart" end
+          elseif part.title then
+            if part.title:IsShown() then out[#out + 1] = part.title:GetText() end
+          elseif part.row.label:IsShown() then
+            out[#out + 1] = part.row.label:GetText()
+          end
+        end
+        return out
+      end
+
+      it("draws a column a day, green where that day returns the lot", function()
+        local d = panel()
+        cloth(d)
+        assert.same({ "THE PRICE", "You pay", "A vendor pays", "chart", "HOW IT SELLS", "Sold this week",
+          "Listings that sell" }, order(d))
+        local f, K = d.weekChart, GC.Kit.Tokens.color
+        assert.equal("LAST 7 DAYS", f.title:GetText())
+        assert.equal("down 60%", f.change:GetText())
+        assert.same({ K.loss[1], K.loss[2], K.loss[3], 1 }, W.state(f.change).color)
+        assert.is_false(f.bars[3]:IsShown())
+        for i, tone in pairs({ [1] = K.profit, [5] = K.profit, [6] = K.loss, [7] = K.loss }) do
+          assert.is_true(f.bars[i]:IsShown())
+          assert.same({ tone[1], tone[2], tone[3], 0.9 }, W.state(f.bars[i]).color)
+        end
+        assert.equal("BOTTOMLEFT", (f.bars[1]:GetPoint()))
+        assert.equal("TOPLEFT", (f.bars[7]:GetPoint()))
+        assert.equal("13", f.days[1]:GetText())
+        assert.equal("19", f.days[7]:GetText())
+        assert.equal("10c", f.price:GetText())
+        assert.equal("-2c", f.labels[1]:GetText())
+        assert.equal("+10c", f.labels[2]:GetText())
+      end)
+
+      it("keeps every part inside the frame it says it takes", function()
+        local d = panel()
+        cloth(d)
+        local f = d.weekChart
+        for i = 1, 7 do
+          if f.bars[i]:IsShown() then
+            local point, _, _, x, y = f.bars[i]:GetPoint()
+            local top = point == "BOTTOMLEFT" and y + f.bars[i]:GetHeight() or y
+            local bottom = point == "BOTTOMLEFT" and y or y - f.bars[i]:GetHeight()
+            assert.is_true(x >= 0 and x + f.bars[i]:GetWidth() <= f:GetWidth(), "column " .. i)
+            assert.is_true(top <= 0 and bottom >= -GC.ForeverWeekUI.HEIGHT, "column " .. i)
+          end
+        end
+      end)
+
+      -- The client's tooltip face has no middle dot: GC.Util.ClientText puts a comma there.
+      it("says a day's date and price under the cursor", function()
+        local d = panel()
+        cloth(d)
+        local saved = _G.GameTooltip
+        _G.GameTooltip = CreateFrame("GameTooltip")
+        local hits = d.weekChart.hits
+        W.state(hits[1]).scripts.OnEnter(hits[1])
+        assert.equal("13, sold for 20c", W.state(_G.GameTooltip).lines[1])
+        W.state(hits[3]).scripts.OnEnter(hits[3])
+        assert.equal("15, no sales", W.state(_G.GameTooltip).lines[1])
+        W.state(hits[3]).scripts.OnLeave(hits[3])
+        assert.is_false(_G.GameTooltip:IsShown())
+        _G.GameTooltip = saved
+      end)
+
+      it("takes the same room while the check runs, and the answer moves nothing under it", function()
+        local d = panel()
+        SI.Paint(d, { cv = { tone = "refuse" }, decision = {}, market = {}, levels = false,
+          deal = { itemID = CLOTH, forever = "vendor", isCommodity = true, avail = 40, unitPrice = 10, qty = 10 },
+          checkedAt = function() return nil end,
+          board = { quantity = 10, entryTotal = 100, refUnit = 13, stressProfit = 30, ceiling = 12 } })
+        SI.Pending(d)
+        assert.is_true(d.weekChart:IsShown())
+        local before, under = d.inspect.receiptH, order(d)
+        cloth(d)
+        assert.equal(before, d.inspect.receiptH)
+        assert.same(under, order(d))
+      end)
+
+      it("gives up the rows under it first on a short panel, then itself", function()
+        local d = panel()
+        d.headerH, d.footerH = 52, 114
+        cloth(d)
+        local ins, parts = d.inspect, d.receiptBlock.parts
+        local fixed = 52 + ins.heroH + 32 + 114 + (ins.ladderH or 0) + 4 + (d.banner:GetHeight() or 0)
+        local chartAt
+        for i, part in ipairs(parts) do if part.chart then chartAt = i end end
+        d:SetHeight(fixed + parts[chartAt].bottom + GC.Theme.pad.s)
+        SI.Stack(d)
+        local short = order(d)
+        assert.equal("chart", short[#short])
+        d:SetHeight(fixed + parts[chartAt].bottom + GC.Theme.pad.s - 1)
+        SI.Stack(d)
+        short = order(d)
+        assert.equal("A vendor pays", short[#short])
+        assert.is_false(d.weekChart:IsShown())
+      end)
+
+      it("leaves no chart of the last item behind, and draws none for one version of a piece", function()
+        local d = panel()
+        cloth(d)
+        assert.is_true(d.weekChart:IsShown())
+        answer(d) -- the sword "of Power"
+        assert.is_false(d.weekChart:IsShown())
+        GC.Data.ForeverWeek = function() return { lastDay = 20806, prices = { 5, 5, 5, 5, 5, 5, 5 } } end
+        answer(d)
+        assert.is_false(d.weekChart:IsShown())
+      end)
+
+      it("draws none without the week", function()
+        GC.Data.ForeverWeek = function() return nil end
+        local d = panel()
+        cloth(d)
+        assert.is_false(d.weekChart:IsShown())
+        assert.same({ "THE PRICE", "You pay", "A vendor pays", "HOW IT SELLS", "Sold this week", "Listings that sell" },
+          order(d))
+      end)
+    end)
+
     it("draws none of it without Forever's figures, as on retail", function()
       forever = false
       local d = panel()

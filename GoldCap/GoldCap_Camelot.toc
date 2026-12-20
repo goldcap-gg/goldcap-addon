@@ -138,6 +138,7 @@ Core/BoardRows.lua
 Core/BoardNew.lua
 Core/DealCard.lua
 Core/DealWeek.lua
+Core/ForeverWeek.lua
 Core/BuyOverLimit.lua
 Core/WatchSet.lua
 Core/AutoScan.lua
@@ -207,6 +208,7 @@ UI/Sell/Keys.lua
 UI/SoldFrame.lua
 UI/SellPace_Camelot.lua
 UI/SoldFarm_Camelot.lua
+UI/ForeverWeek_Camelot.lua
 UI/SoldReceipt.lua
 UI/BuyCapEditor.lua
 UI/BuyFrame.lua
