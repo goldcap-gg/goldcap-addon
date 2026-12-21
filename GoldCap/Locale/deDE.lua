@@ -2017,8 +2017,8 @@ GC.Locales.deDE = {
   ["GoldCap's pick: part of the strongest mix your gold pays for"] =
     "GoldCaps Wahl: Teil der stärksten Kombination, die du mit deinem Gold bezahlen kannst",
   ["How HERO works"] = "So funktioniert HERO",
-  ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
-    "Öffne BUY und kaufe die Liste dort, im Auktionshaus. Unter „Wertgewichte“ legst du fest, was für deine Klasse zählt.",
+  ["Open BUY and buy the list there, at the auction house. Choose stats sets what HERO looks for."] =
+    "Öffne BUY und kaufe die Liste dort, im Auktionshaus. Unter „Werte wählen“ legst du fest, wonach HERO sucht.",
   ["HERO: gear upgrades for your character from the auction house"] =
     "HERO: Ausrüstungs-Upgrades für deinen Charakter aus dem Auktionshaus",
   ["Open BUY"] = "BUY öffnen",
@@ -2047,7 +2047,7 @@ GC.Locales.deDE = {
   ["Share in chat"] = "Im Chat teilen",
   ["Upgrades"] = "Upgrades",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
-  ["Stat weights"] = "Wertgewichte",
+  ["Choose stats"] = "Werte wählen",
   ["TOOLTIPS"] = "TOOLTIP",
   ["Disenchant value"] = "Entzauberungswert",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Unter Ausrüstung im Gegenstandstooltip: was eine Entzauberung im Schnitt wert ist, zu den Preisen deines Scans.",
@@ -2637,7 +2637,7 @@ GC.Locales.deDE = {
   ["You cannot change gear in combat."] = "Im Kampf kannst du keine Ausrüstung wechseln.",
   ["%d points"] = "%d Punkte",
   ["1 point"] = "1 Punkt",
-  ["Weights from"] = "Gewichte von",
+  ["HERO looks for"] = "HERO sucht nach",
   -- HERO: the label over what you wear, beside a hovered piece.
   ["You wear"] = "Du trägst",
   -- HERO's card for a hovered piece.
@@ -2778,4 +2778,26 @@ GC.Locales.deDE = {
   ["Listed %d times: %s."] = "%d-mal eingestellt: %s.",
   ["Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck."] =
     "Hohes Risiko: Ein Kauf darf bis zu %d%% deines Goldes kosten. Verkauft er sich nicht, steckt dieses Gold fest.",
+  -- HERO: the stats the player picks (Core/ForeverUpgrades.lua's Picks), and what they gain.
+  ["Your stats: %s"] = "Deine Werte: %s",
+  ["Your DPS %s → %s (-%d%%)"] = "Deine DPS %s → %s (-%d%%)",
+  ["What my spec wants"] = "Was meine Spezialisierung braucht",
+  ["Stats I pick"] = "Werte, die ich wähle",
+  ["HERO spends your gold on the most of the stats you pick. Nothing else counts."] =
+    "HERO gibt dein Gold für möglichst viel von den Werten aus, die du wählst. Sonst zählt nichts.",
+  ["More stats"] = "Mehr Werte",
+  ["Fewer stats"] = "Weniger Werte",
+  ["Pick at least one. Until then HERO looks for what your spec wants."] =
+    "Wähle mindestens einen. Bis dahin sucht HERO nach dem, was deine Spezialisierung braucht.",
+  ["Your weapon gives way only to one that hits about as hard."] =
+    "Deine Waffe weicht nur einer, die etwa gleich hart trifft.",
+  ["What matters more"] = "Was wichtiger ist",
+  ["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."] =
+    "Bei ×1 zählen alle gewählten Werte gleich. Bei ×2 zählt ein Wert für HERO doppelt.",
+  ["The list changes as you click"] = "Die Liste ändert sich beim Klicken",
+  ["Not an upgrade: none of the stats you picked"] = "Kein Upgrade: keiner der Werte, die du gewählt hast",
+  ["Your DPS"] = "Deine DPS",
+  ["HERO now looks for: %s"] = "HERO sucht jetzt nach: %s",
+  ["Name the stats you want, for example /gc weights only STA SPI"] =
+    "Nenne die gewünschten Werte, zum Beispiel /gc weights only STA SPI",
 }

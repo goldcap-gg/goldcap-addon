@@ -647,7 +647,7 @@ describe("locale layer", function()
       "Open BUY",
       -- The guide, "?" and the rail's tooltip.
       "How HERO works",
-      "Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class.",
+      "Open BUY and buy the list there, at the auction house. Choose stats sets what HERO looks for.",
       "HERO: gear upgrades for your character from the auction house",
       "Got it",
       "Nothing on the auction house fits the gold you carry yet.",
@@ -672,7 +672,7 @@ describe("locale layer", function()
       "Share in chat",
       "Upgrades",
       -- The tab as the character sheet: the doll, the slot panel and the bar.
-      "Stat weights",
+      "Choose stats",
       "Bought",
       -- HERO's window, variant 2 (06.12): the header, the plate, the strip, the list and the guide.
       "up to %s of %s",
@@ -735,7 +735,24 @@ describe("locale layer", function()
       "Equip",
       "You cannot change gear in combat.",
       -- The weights panel: its trees and its source switch.
-      "Weights from",
+      "HERO looks for",
+      -- The stats the player picks (hero_picks_spec.lua).
+      "Your stats: %s",
+      "Your DPS %s → %s (-%d%%)",
+      "What my spec wants",
+      "Stats I pick",
+      "HERO spends your gold on the most of the stats you pick. Nothing else counts.",
+      "More stats",
+      "Fewer stats",
+      "Pick at least one. Until then HERO looks for what your spec wants.",
+      "Your weapon gives way only to one that hits about as hard.",
+      "What matters more",
+      "At ×1 your picks count alike. At ×2 HERO counts a stat twice as much.",
+      "The list changes as you click",
+      "Not an upgrade: none of the stats you picked",
+      "Your DPS",
+      "HERO now looks for: %s",
+      "Name the stats you want, for example /gc weights only STA SPI",
       "1 point",
       "%d points",
       -- The label over what you wear, beside a hovered piece.

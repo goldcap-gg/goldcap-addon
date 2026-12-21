@@ -184,7 +184,8 @@ function Engine:Sync(gear, weights, skipUsable, opts)
       dual = ok and tostring(v) or "-"
     end
     ctx.flbKey = ctx.flb and o.flbKey or nil
-    ctx.key = table.concat({ fp(weights), tostring(GC.ForeverUpgrades.Derived(weights)), tostring(ctx.skipUsable),
+    ctx.key = table.concat({ fp(weights), tostring(GC.ForeverUpgrades.Derived(weights)),
+      tostring(GC.ForeverUpgrades.Picked(weights)), tostring(ctx.skipUsable),
       tostring(ctx.style), tostring(ctx.flb), tostring(ctx.flbKey), fp(ctx.model), ctx.level, tostring(ctx.class),
       dual }, "|")
     ctx.worn = {}

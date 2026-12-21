@@ -1907,8 +1907,8 @@ GC.Locales.zhCN = {
   ["Mount at 40"] = "40 级坐骑",
   ["GoldCap's pick: part of the strongest mix your gold pays for"] = "GoldCap 推荐：你的金币买得起的最强组合中的一件",
   ["How HERO works"] = "HERO 使用说明",
-  ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
-    "打开 BUY，在拍卖行里买下清单。“属性权重”决定哪些属性对你的职业重要。",
+  ["Open BUY and buy the list there, at the auction house. Choose stats sets what HERO looks for."] =
+    "打开 BUY，在拍卖行里买下清单。“选择属性”决定 HERO 寻找什么。",
   ["HERO: gear upgrades for your character from the auction house"] = "HERO：在拍卖行为你的角色找装备升级",
   ["Open BUY"] = "打开 BUY",
   ["Nothing on the auction house fits the gold you carry yet."] =
@@ -1936,7 +1936,7 @@ GC.Locales.zhCN = {
   ["Share in chat"] = "分享到聊天",
   ["Upgrades"] = "装备升级",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
-  ["Stat weights"] = "属性权重",
+  ["Choose stats"] = "选择属性",
   ["TOOLTIPS"] = "鼠标提示",
   ["Disenchant value"] = "分解价值",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "装备的物品提示下方：按你扫描的价格，分解一次平均值多少。",
@@ -2515,7 +2515,7 @@ GC.Locales.zhCN = {
   ["You cannot change gear in combat."] = "战斗中无法更换装备。",
   ["%d points"] = "%d 点",
   ["1 point"] = "1 点",
-  ["Weights from"] = "权重来源",
+  ["HERO looks for"] = "HERO 寻找",
   -- HERO: the label over what you wear, beside a hovered piece.
   ["You wear"] = "当前装备",
   -- HERO's card for a hovered piece.
@@ -2656,4 +2656,23 @@ GC.Locales.zhCN = {
   ["Listed %d times: %s."] = "上架 %d 次：%s。",
   ["Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck."] =
     "高风险：一次购买最多会用掉你 %d%% 的金币。如果卖不出去，这笔金币就会被套住。",
+  -- HERO: the stats the player picks (Core/ForeverUpgrades.lua's Picks), and what they gain.
+  ["Your stats: %s"] = "你的属性：%s",
+  ["Your DPS %s → %s (-%d%%)"] = "你的 DPS %s → %s（-%d%%）",
+  ["What my spec wants"] = "我的专精需要的",
+  ["Stats I pick"] = "我自己选的属性",
+  ["HERO spends your gold on the most of the stats you pick. Nothing else counts."] =
+    "HERO 会用你的金币尽量多地换取你选的属性，其他一概不计。",
+  ["More stats"] = "更多属性",
+  ["Fewer stats"] = "更少属性",
+  ["Pick at least one. Until then HERO looks for what your spec wants."] = "至少选一项。在此之前，HERO 按你的专精需要来找。",
+  ["Your weapon gives way only to one that hits about as hard."] = "只有威力相近的武器才会替换你的武器。",
+  ["What matters more"] = "哪项更重要",
+  ["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."] =
+    "×1 时所选属性同等重要；×2 时 HERO 把该属性按两倍计算。",
+  ["The list changes as you click"] = "列表随点击即时变化",
+  ["Not an upgrade: none of the stats you picked"] = "不是升级：没有你选的属性",
+  ["Your DPS"] = "你的 DPS",
+  ["HERO now looks for: %s"] = "HERO 现在寻找：%s",
+  ["Name the stats you want, for example /gc weights only STA SPI"] = "请写出你想要的属性，例如 /gc weights only STA SPI",
 }

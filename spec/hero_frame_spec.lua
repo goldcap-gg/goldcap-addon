@@ -355,7 +355,7 @@ describe("HERO tab", function()
       assert.equal("Combat (0 / 12 / 0)", textOf(t.spec))
       -- The words, then the kit's caret drawn in their line.
       local words, caret = textOf(t.weights.text):match("^(.-) (|T.-|t)$")
-      assert.equal("Stat weights", words)
+      assert.equal("Choose stats", words)
       assert.truthy(caret:find("icons.png", 1, true))
       assert.equal("?", textOf(t.help.text))
       press(t.weights)
@@ -1038,6 +1038,21 @@ describe("HERO tab", function()
       assert.is_false(shown(H._view.card.stats[1].now))
       assert.equal("5.5", textOf(H._view.card.stats[1].change))
       DPS[9016] = 10
+    end)
+
+    it("says a chance in percent, what is worn, what it brings and the change", function()
+      H.Show()
+      local stats = { [9016] = { ITEM_MOD_AGILITY_SHORT = 2, ITEM_MOD_CRIT_RATING_SHORT = 7 },
+        [201] = { ITEM_MOD_AGILITY_SHORT = 4, ITEM_MOD_CRIT_RATING_SHORT = 21 } }
+      _G.C_Item.GetItemStats = function(link) return stats[tonumber(tostring(link):match("item:(%d+)"))] end
+      ov.slots[13].worn = "|cff1eff00|Hitem:9016::::|h[Old Dagger]|h|r"
+      ov.slots[13].offer = offer(201, "Assassin's Blade", 2200, 6, "budget", { diffs = {
+        ITEM_MOD_AGILITY_SHORT = 2, ITEM_MOD_CRIT_RATING_SHORT = 1 } })
+      H.Render(result, NOW)
+      enter(rowOf("Assassin's Blade"))
+      local s = H._view.card.stats
+      assert.same({ "4", "2" }, { textOf(s[1].now), textOf(s[1].change) })
+      assert.same({ "0.5%", "1.5%", "1%" }, { textOf(s[2].was), textOf(s[2].now), textOf(s[2].change) })
     end)
 
     it("lays the stat lines out in columns, every number under its own kind, the lines a little apart", function()
@@ -2240,6 +2255,36 @@ describe("HERO tab", function()
       end)
     end
 
+    -- Three picked stats, their names on the plate and in the header: the longest the plate says.
+    for _, code in ipairs({ "enUS", "deDE", "ruRU", "frFR" }) do
+      it("fits the player's picked stats in " .. code .. ", at both sizes", function()
+        if code ~= "enUS" then
+          local loc = helper.loadModule("Locale/Core.lua")
+          helper.loadModule("Locale/" .. code .. ".lua", loc)
+          local words = loc.Locales[code]
+          GC.L = setmetatable({}, { __index = function(_, k) return words[k] or k end })
+        end
+        if code == "ruRU" then
+          _G.ITEM_MOD_STAMINA_SHORT, _G.ITEM_MOD_SPIRIT_SHORT, _G.ITEM_MOD_AGILITY_SHORT = "к выносливости", "к духу", "к ловкости"
+        elseif code == "deDE" then
+          _G.ITEM_MOD_STAMINA_SHORT, _G.ITEM_MOD_SPIRIT_SHORT, _G.ITEM_MOD_AGILITY_SHORT = "Ausdauer", "Willenskraft", "Beweglichkeit"
+        end
+        local U = GC.ForeverUpgrades
+        result.heroSpec.char = "Ana Lane-6949"
+        result.weightsCtx = U.WeightsCtx(result.heroSpec)
+        for _, token in ipairs({ "STA", "SPI", "AGI" }) do U.PickStat(prefs, result.weightsCtx, token) end
+        result.weights = U.WeightsFor(prefs, "ROGUE", result.model, result.weightsCtx)
+        H.Show()
+        local _, small = fits(520, 422)
+        local _, default = fits(600, 552)
+        -- By name where they fit in two lines, else the points, and the names in the line under them.
+        fits(900, 552)
+        assert.is_truthy(textOf(plate().big):find(_G.ITEM_MOD_SPIRIT_SHORT, 1, true))
+        assert.is_true(small >= 3, ("%s: %d rows at 520 x 422"):format(code, small))
+        assert.is_true(default >= 6, ("%s: %d rows at 600 x 552"):format(code, default))
+      end)
+    end
+
     -- A row's opener (a caret and "3 more") under its slot's word: one line, inside the slot column,
     -- and the whole tab still inside its bounds.
     for _, code in ipairs({ "enUS", "deDE", "ruRU", "frFR" }) do
@@ -2334,7 +2379,7 @@ describe("HERO tab", function()
       press(top().weights)
       local p = panel("weights")
       assert.is_true(shown(p.source))
-      assert.equal("WEIGHTS FROM", textOf(p.fromCap))
+      assert.equal("HERO LOOKS FOR", textOf(p.fromCap))
       local goldcap, flb = p.sources[1], p.sources[2]
       assert.same({ "GoldCap", "Forever Leveling BiS" }, { textOf(goldcap.text), textOf(flb.text) })
       -- The one in force filled gold.
@@ -2358,6 +2403,210 @@ describe("HERO tab", function()
       H.RefreshIfShown(true)
       assert.is_false(shown(p.source))
       assert.is_false(shown(p.fromCap))
+    end)
+
+    -- The stats the player picks (a tank shaman asked for stamina and spirit, 22.12). A shaman the client
+    -- names, its answer weighed by its picks as the service would.
+    describe("picking the stats", function()
+      local p, U
+      local function shaman()
+        U = GC.ForeverUpgrades
+        _G.UnitClass = function() return "Shaman", "SHAMAN", 7 end
+        local spec = GC.HeroSpec.Resolve("SHAMAN", { { line = 373, spent = 12, name = "Enhancement" } })
+        spec.char = "Ana Lane-6949"
+        result.heroSpec, result.weightsCtx = spec, U.WeightsCtx(spec)
+        gear = aGear()
+      end
+      local function ctx() return result.weightsCtx end
+      local function weighed() result.weights = U.WeightsFor(prefs, "SHAMAN", result.model, ctx()) end
+      local function chips()
+        local out = {}
+        for _, token in ipairs(U.TOKEN_ORDER) do
+          local b = p.chips[token]
+          if b and shown(b) then out[#out + 1] = token .. (b.on and "*" or "") end
+        end
+        return out
+      end
+      local function open()
+        H.Show()
+        press(top().weights)
+        p = panel("weights")
+      end
+      -- The picked stats' lines, each with the share lit on its switch ("STA ×1").
+      local function shares()
+        local out = {}
+        for _, token in ipairs(U.TOKEN_ORDER) do
+          local row = p.shares[token]
+          if row and shown(row.frame) then
+            local lit = "none"
+            for _, b in ipairs(row.segs) do if b.on then lit = textOf(b.text) end end
+            out[#out + 1] = token .. " " .. lit
+          end
+        end
+        return out
+      end
+      before_each(function() shaman() end)
+
+      it("offers it beside what the spec wants, and lights a stat at the click, the list a moment after", function()
+        open()
+        assert.is_true(shown(p.source))
+        assert.same({ true, false, true }, { shown(p.sources[1]), shown(p.sources[2]), shown(p.sources[3]) })
+        assert.same({ "What my spec wants", "Stats I pick" }, { textOf(p.sources[1].text), textOf(p.sources[3].text) })
+        assert.is_nil(next(p.chips))
+        press(p.sources[3])
+        assert.same(rgb(GC.Kit.Tokens.color.primaryText), colourOf(p.sources[3].text))
+        assert.is_false(shown(p.trees[1].frame))
+        assert.same({ "STR", "AGI", "STA", "INT", "SPI", "ARMOR", "DPS", "AP", "SP" }, chips())
+        assert.is_true(shown(p.pickNone))
+        assert.same({}, statsShown(p))
+        builds = 0
+        press(p.chips.STA)
+        assert.same({ STA = 1 }, (U.Picks(prefs, ctx())))
+        assert.is_true(p.chips.STA.on)
+        assert.is_true(shown(p.chips.STA.check))
+        assert.same(rgb(GC.Theme.color.goldHi), colourOf(p.chips.STA.name))
+        assert.equal(0, builds)
+        press(p.chips.SPI)
+        runTimers()
+        assert.equal(1, builds)                                     -- two clicks, one weighing
+        assert.is_false(shown(p.pickNone))
+        assert.equal("Your weapon gives way only to one that hits about as hard.", textOf(p.pickWeapon))
+        -- Two picks: which matters more, a switch a pick and no number to work out.
+        assert.same({}, statsShown(p))
+        assert.same({ "STA ×1", "SPI ×1" }, shares())
+        assert.equal("WHAT MATTERS MORE", textOf(p.pickCap))
+        local offered = {}
+        for i, b in ipairs(p.shares.STA.segs) do offered[i] = textOf(b.text) end
+        assert.same({ "×0.5", "×1", "×2", "×3" }, offered)
+        press(p.shares.STA.segs[3])
+        assert.same({ STA = 2, SPI = 1 }, (U.Picks(prefs, ctx())))
+        assert.same({ "STA ×2", "SPI ×1" }, shares())
+        assert.equal(1, builds)                                     -- lit at once, weighed a moment after
+        runTimers()
+        assert.equal(2, builds)
+        press(p.chips.STA)
+        assert.same({ SPI = 1 }, (U.Picks(prefs, ctx())))
+        assert.same({}, shares())
+        assert.is_false(shown(p.pickCap) or shown(p.pickHint))
+      end)
+
+      it("lights the share of the stat's own number, and none for a number typed between two", function()
+        U.SetPicks(prefs, ctx(), { AGI = 1, DPS = 14, CRIT = U.PICK_WEIGHTS.CRIT * 1.5 }, true)
+        open()
+        assert.same({ "AGI ×1", "DPS ×2", "CRIT none" }, shares())
+        press(p.sources[1])
+        assert.same({}, shares())
+      end)
+
+      it("shows every stat the class has a use for on More stats, and only the short list again", function()
+        open()
+        press(p.sources[3])
+        assert.equal("More stats", textOf(p.pickMore.text))
+        press(p.pickMore)
+        assert.equal("Fewer stats", textOf(p.pickMore.text))
+        local all = table.concat(chips(), " ")
+        assert.is_truthy(all:find("MP5") and all:find("DODGE"))
+        assert.is_nil(all:find("FERALAP") or all:find("RAP"))
+        press(p.chips.MP5)
+        press(p.pickMore)
+        assert.is_truthy(table.concat(chips(), " "):find("MP5*", 1, true))   -- a picked one stays in sight
+      end)
+
+      it("goes back to what the spec wants with the picks kept, and Reset clears them", function()
+        open()
+        press(p.sources[3])
+        press(p.chips.STA)
+        press(p.sources[1])
+        assert.is_false(shown(p.chips.STA))
+        assert.is_true(shown(p.trees[1].frame))
+        assert.is_true(#statsShown(p) > 2)
+        assert.is_nil(prefs.heroWeights)                            -- no choice against an addon that is not there
+        press(p.sources[3])
+        assert.is_true(p.chips.STA.on)
+        press(p.secondary)
+        assert.same({}, (U.Picks(prefs, ctx())))
+        assert.is_false(select(2, U.Picks(prefs, ctx())))
+      end)
+
+      it("stands beside Forever Leveling BiS as a third choice", function()
+        flbThere()
+        result.source, result.flbSpec, result.weightsCtx = "flbis", "beastmastery", nil
+        open()
+        assert.same({ "GoldCap", "Forever Leveling BiS", "Stats I pick" },
+          { textOf(p.sources[1].text), textOf(p.sources[2].text), textOf(p.sources[3].text) })
+        press(p.sources[3])
+        press(p.chips.SPI)
+        assert.is_false(shown(p.flb))
+        local c = U.WeightsCtx(result.heroSpec)
+        assert.equal("goldcap", (U.WeightSource(prefs, c)))
+        press(p.sources[2])
+        assert.equal("flbis", (U.WeightSource(prefs, c)))
+        assert.same({ SPI = 1 }, (U.Picks(prefs, c)))
+      end)
+
+      it("says the picked stats on the plate and in the header, the DPS they cost beside, the rest under them", function()
+        U.PickStat(prefs, ctx(), "STA")
+        U.PickStat(prefs, ctx(), "SPI")
+        weighed()
+        for _, s in ipairs(ov.slots) do if s.offer then s.offer.dps = -0.5 end end
+        H.Show()
+        -- aGear: stamina 8 to 10, spirit 4 to 0 with the set on.
+        assert.equal("+2 Stamina, -4 Spirit", textOf(plate().big))
+        assert.equal("Your DPS 30.0 → 28.5 (-5%)", textOf(plate().your))
+        local under = {}
+        for _, fs in ipairs(plate().changes) do if shown(fs) then under[#under + 1] = textOf(fs):gsub("|T.-|t ", "") end end
+        assert.same({ "+15 Agility", "+40 Armor" }, under)
+        assert.equal("+5", textOf(rowOf("Webwing Cloak").gain))
+        assert.equal("POINTS", textOf(list().heads[3]))
+        local link = textOf(top().weights.text):gsub(" |T.-|t", "")
+        assert.is_true(link == "Your stats: Stamina, Spirit" or link == "Your stats: 2", link)
+        W.state(H._view.container).width = 1100
+        H.Render(result, NOW)
+        assert.equal("Your stats: Stamina, Spirit", (textOf(top().weights.text):gsub(" |T.-|t", "")))
+      end)
+
+      for _, code in ipairs({ "enUS", "deDE", "esES", "frFR", "itIT", "ptBR", "ruRU", "ukUA" }) do
+        it("keeps every chip's and button's words inside the panel in " .. code, function()
+          if code ~= "enUS" then
+            local loc = helper.loadModule("Locale/Core.lua")
+            helper.loadModule("Locale/" .. code .. ".lua", loc)
+            local words = loc.Locales[code]
+            GC.L = setmetatable({}, { __index = function(_, k) return words[k] or k end })
+          end
+          for _, there in ipairs({ false, true }) do
+            if there then flbThere(); result.flbSpec = "beastmastery" end
+            for _, width in ipairs({ 520, 600 }) do
+              W.state(H._view.container).width = width
+              H.Show()
+              if H._state.panel ~= "weights" then press(top().weights) end
+              p = panel("weights")
+              press(p.sources[3])
+              if not (U.Picks(prefs, ctx())).STA then press(p.chips.STA) end
+              if not H._state.allStats then press(p.pickMore) end
+              if not (U.Picks(prefs, ctx())).DEF then press(p.chips.DEF) end
+              for _, token in ipairs({ "STA", "DEF" }) do
+                local row = p.shares[token]
+                for _, b in ipairs(row.segs) do
+                  assert.is_true(b.text:GetStringWidth() + 4 <= W.state(b).width, code .. ": " .. textOf(b.text))
+                end
+                assert.is_true(row.name:GetStringHeight() <= W.state(row.frame).height, code .. " " .. token)
+              end
+              local inner = W.state(p.body).width - 2 * H.C.PANEL_PAD
+              local cell = math.floor((inner - H.C.PICK_GAP) / 2)
+              for token, b in pairs(p.chips) do
+                if shown(b) then
+                  assert.equal(cell, W.state(b).width, token)
+                  assert.is_true(b.name:GetStringHeight() + 8 <= W.state(b).height, token .. " taller than its chip")
+                end
+              end
+              assert.is_true(p.pickMore.text:GetStringWidth() + 8 <= cell, code .. ": " .. textOf(p.pickMore.text))
+              for _, s in ipairs(p.sources) do
+                if shown(s) then assert.is_true(s.text:GetStringWidth() + 8 <= W.state(s).width, code .. ": " .. textOf(s.text)) end
+              end
+            end
+          end
+        end)
+      end
     end)
 
     it("shows the class's three talent trees as tabs, the spec's framed gold, with the points in each", function()

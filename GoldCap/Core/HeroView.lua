@@ -13,14 +13,18 @@ local _, GC = ...
 -- still weighs, the model and the source). The answer:
 --   state     "ready", "loading" (the service still weighs: the plate makes way for its progress),
 --             "noScan", "noStats" or "noWeights"
---   figure    { kind = "dps" | "points" | "flbis" }: the unit every gain is shown in. "dps" with the
---             DPS model (melee classes, hunters): what a piece adds to the character's DPS, the
---             model's own (offer.dps); "flbis" Forever Leveling BiS's score; "points" otherwise
---             (a caster, a healer, a tank, a cat: their models weigh, they give no figure of a
---             piece), the gain on the weights' scale
+--   figure    { kind = "dps" | "points" | "picks" | "flbis", own }: the unit every gain is shown in.
+--             "dps" with the DPS model (melee classes, hunters): what a piece adds to the character's
+--             DPS, the model's own (offer.dps); "flbis" Forever Leveling BiS's score; "picks" the
+--             stats the player picked, in points of them; "points" otherwise (a caster, a healer, a
+--             tank, a cat: their models weigh, they give no figure of a piece; and weights of the
+--             player's own, which rank by their sum, not by DPS), the gain on the weights' scale.
+--             own: the player set the weights (picked or typed)
 --   budget, money, share   the overview's
 --   plate     the engine's set: count, cost, left, gain (in the figure), now and after (the
---             character's DPS with the DPS model, else nil), pct, missing (its picks the list
+--             character's DPS with the DPS model, whatever the figure, else nil), pct (below 0 where
+--             the set costs DPS), picks (with picked stats, up to PLATE_PICKS of them: what each
+--             gains over the whole set, { name, change, loss, key, text }), missing (its picks the list
 --             lacks and has not bought), held and heldCost (the slots whose piece is on the list,
 --             what those pieces cost), nothing (no set, or an empty one), stats (SetStats: what
 --             everything worn gives now and with the set on; nil without opts.gear, or while a piece
@@ -50,12 +54,20 @@ V.STRIP = {
 
 local function U() return GC.ForeverUpgrades end
 
--- The unit of every gain (see the header): the DPS model's figure, Forever Leveling BiS's score, or
--- points on the weights' scale.
+-- Whether the player set the weights the answer was weighed by (picked stats, or numbers typed).
+local function ownWeights(r)
+  return r.source ~= "flbis" and type(r.weights) == "table" and not U().Derived(r.weights)
+    and (type(r.model) == "table" or U().Picked(r.weights))
+end
+
+-- The unit of every gain (see the header): the DPS model's figure, Forever Leveling BiS's score,
+-- points of the stats the player picked, or points on the weights' scale. A player's own weights
+-- never read as DPS: a shaman that wanted stamina was shown its best helmet as "-1.2 DPS" (22.12).
 function V.FigureKind(r)
   r = type(r) == "table" and r or {}
   if r.source == "flbis" then return "flbis" end
-  if U().IsDpsModel(r.model) then return "dps" end
+  if U().Picked(r.weights) then return "picks" end
+  if U().IsDpsModel(r.model) and not ownWeights(r) then return "dps" end
   return "points"
 end
 
@@ -67,14 +79,18 @@ function V.FigureOf(kind, piece)
   return tonumber(piece.gain) or 0
 end
 
--- A figure as the window writes it: signed, one decimal, "0.0" for less than 0.05 either way.
-function V.FigureText(v)
+-- A figure as the window writes it: signed, one decimal, "0.0" for less than 0.05 either way. In
+-- points of picked stats a whole one is written whole: it is a count of them.
+function V.FigureText(v, kind)
+  if kind == "picks" and type(v) == "number" and v ~= 0 and math.abs(v - math.floor(v + 0.5)) < 0.05 then
+    return ("%+d"):format(math.floor(v + 0.5))
+  end
   return (U().DpsFigure(v))
 end
 
 -- The figure with its unit, for the plate and the tooltip.
 function V.FigureWords(kind, v)
-  local text = V.FigureText(v)
+  local text = V.FigureText(v, kind)
   if kind == "dps" then return GC.L["%s DPS"]:format(text) end
   if kind == "flbis" then return GC.L["%s Forever Leveling BiS score"]:format(text) end
   return GC.L["%s points"]:format(text)
@@ -84,6 +100,70 @@ end
 function V.FigureUnit(kind)
   local key = kind == "dps" and "%s DPS" or (kind == "flbis" and "%s Forever Leveling BiS score" or "%s points")
   return (GC.L[key]:gsub("%%s", ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+-- The stats a piece's card lists when the player set the weights, in order: { name, value (the change),
+-- loss, token, key }: the stats that count, as the engine weighed them; then every other stat the
+-- piece changes, read from what is worn (gear: the service's driver), gains before losses, so a pick
+-- never hides its price; then what it does to the character's DPS by the model. nil when GoldCap or
+-- Forever Leveling BiS set the weights: the card lists the piece's own diffs as it did.
+function V.CardStats(row, figure, gear)
+  figure = type(figure) == "table" and figure or {}
+  local o = type(row) == "table" and row.offer or nil
+  if not (figure.own and o) then return nil end
+  local out = U().DiffParts(o.diffs)
+  local function sum(into, link, sign)
+    local stats = link and gear.stats(link)
+    if link and type(stats) ~= "table" then return false end
+    for key, n in pairs(stats or {}) do
+      if type(n) == "number" then into[key] = (into[key] or 0) + sign * n end
+    end
+    return true
+  end
+  local all = {}
+  if type(gear) == "table" and sum(all, o.itemString or o.link, 1) and sum(all, gear.equipped(row.slot), -1)
+      and (not (o.twoHand and row.slot == 16) or sum(all, gear.equipped(17), -1)) then
+    for key, n in pairs(all) do
+      if n == 0 or (o.diffs or {})[key] then all[key] = nil end
+    end
+    local others = U().DiffParts(all)
+    for _, loss in ipairs({ false, true }) do
+      for _, part in ipairs(others) do
+        if part.loss == loss then out[#out + 1] = part end
+      end
+    end
+  end
+  local _, sign = U().DpsFigure(o.dps)
+  if sign ~= 0 then out[#out + 1] = { name = GC.L["Your DPS"], value = o.dps, loss = sign < 0, token = "DPS" } end
+  return out
+end
+
+-- What the set gains of each stat the player picked, for the plate (stats: SetStats' answer; dps: what
+-- the set adds to the character's DPS, or nil): { name, change, loss, key, text }, in the weights'
+-- order. nil without the stats, with more of them than the plate has room for, or when none moves:
+-- the plate then says the points.
+V.PLATE_PICKS = 3
+function V.PlatePicks(weights, stats, dps)
+  if not (U().Picked(weights) and type(stats) == "table") then return nil end
+  local diffs = {}
+  for token in pairs(weights) do
+    for _, key in ipairs(U().TOKENS[token] or {}) do
+      for _, s in ipairs(stats) do
+        if s.key == key and s.change ~= 0 then diffs[key] = s.change end
+      end
+    end
+  end
+  local out = {}
+  for _, part in ipairs(U().DiffParts(diffs)) do
+    out[#out + 1] = { name = part.name, change = part.value, loss = part.loss, key = part.key, text = part.text }
+  end
+  if weights.DPS then
+    -- Weapon damage is no sum of the gear's (SetStats): the character's DPS stands for it.
+    if type(dps) ~= "number" then return nil end
+    out[#out + 1] = { name = GC.L["DPS"], change = dps, loss = dps < 0, text = V.FigureWords("dps", dps) }
+  end
+  if #out == 0 or #out > V.PLATE_PICKS then return nil end
+  return out
 end
 
 -- The character's DPS now by the DPS model (its base, each hit's crit counted), or nil.
@@ -248,7 +328,7 @@ function V.SetStats(gear, on)
     if part.token ~= "DPS" then
       local was, is = now[part.key] or 0, after[part.key] or 0
       out[#out + 1] = { token = part.token, key = part.key, name = part.name, now = was, after = is, change = is - was,
-        loss = is < was }
+        loss = is < was, percent = part.percent }
     end
   end
   return out
@@ -261,6 +341,7 @@ function V.Build(ov, opts)
   local kind = V.FigureKind(r)
   local v = { state = stateOf(ov, r), figure = { kind = kind }, rows = {}, strip = {}, stale = {}, notes = {},
     slotRows = {}, bySlot = {} }
+  v.figure.own = ownWeights(r) or nil
   local Up = U()
   local weighing = v.state == "loading"
   ov = type(ov) == "table" and ov or { slots = {} }
@@ -463,9 +544,9 @@ function V.Build(ov, opts)
       row = rowAt[e[1]] }
     local row = v.bySlot[e[1]]
     if row and row.kind == "offer" and row.ticked then
-      cell.badge = { kind = "on", text = V.FigureText(row.figure) }
+      cell.badge = { kind = "on", text = V.FigureText(row.figure, kind) }
     elseif row and row.kind == "offer" and row.why ~= "over" then
-      cell.badge = { kind = "off", text = V.FigureText(row.figure) }
+      cell.badge = { kind = "off", text = V.FigureText(row.figure, kind) }
     elseif s.reason == "in_bags" then
       cell.badge = { kind = "bags", text = GC.L["bags"] }
     elseif s.reason == "needs_level" then
@@ -486,7 +567,7 @@ function V.Build(ov, opts)
   -- piece for is done; Add counts GoldCap's picks for the rest.
   local set = ov.set
   local plate = { count = 0, cost = 0, left = 0, gain = 0, missing = 0, held = 0, heldCost = 0 }
-  local on = {}
+  local on, dps = {}, 0
   for _, row in ipairs(v.slotRows) do
     if row.ticked then
       plate.held = plate.held + 1
@@ -497,6 +578,7 @@ function V.Build(ov, opts)
       on[row.slot] = row.offer
       plate.count = plate.count + 1
       plate.gain = plate.gain + (row.figure or 0)
+      dps = dps + (tonumber(row.offer.dps) or 0)
       plate.cost = plate.cost + (tonumber(row.offer.price) or 0)
       if not (p and row.offer.itemString == p.itemString) then plate.yours = true end
     end
@@ -507,12 +589,15 @@ function V.Build(ov, opts)
   end
   plate.nothing = not set or plate.count == 0
   if opts.gear and not plate.nothing then plate.stats, plate.statsWait = V.SetStats(opts.gear, on) end
-  if kind == "dps" then
+  if r.source ~= "flbis" and Up.IsDpsModel(r.model) then
     plate.now = V.DpsNow(r.model)
     if plate.now then
-      plate.after = plate.now + plate.gain
-      plate.pct = plate.now > 0 and math.floor(100 * plate.gain / plate.now + 0.5) or nil
+      plate.after = plate.now + dps
+      plate.pct = plate.now > 0 and math.floor(100 * dps / plate.now + 0.5) or nil
     end
+  end
+  if kind == "picks" and not plate.nothing then
+    plate.picks = V.PlatePicks(r.weights, plate.stats, plate.now and dps or nil)
   end
   v.plate = plate
 

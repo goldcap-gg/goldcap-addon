@@ -8,6 +8,25 @@
 - WoW: Forever: SELL says how often you listed an item and how it ended, such as "Listed 6 times: 2 sold,
   3 unsold, 1 up now", in the bottom panel and in the item's tooltip. Gear with a suffix, like "of the
   Tiger", is counted on its own. Your past auctions count too, and the ones you cancelled do not.
+- WoW: Forever: HERO can look for the stats you pick instead of what your spec wants. Open Choose stats
+  (it was Stat weights), press Stats I pick and click the ones you are after, say Stamina and Spirit for
+  a tank that is leveling. HERO then spends your gold on the most of them, and the plate says what the
+  whole set brings: "+27 Stamina, +24 Spirit". The picks are kept for each character, and what your
+  spec wants is one click back. `/gc weights only STA SPI` does the same.
+- WoW: Forever: HERO, with two or more stats picked, asks which matters more: ×0.5, ×1, ×2 or ×3 beside
+  each. Leave them at ×1 and your picks count alike.
+- WoW: Forever: HERO, with stats you picked, keeps the weapon you fight with until one that hits about as
+  hard turns up. Pick Damage Per Second as well to weigh it against the rest.
+- WoW: Forever: HERO counts critical strike, hit, dodge, parry and block on gear at what they really give.
+  The game hands an addon their rating, 14 for 1% critical strike, and HERO took it for 14%. For hunters,
+  casters, healers, tanks and cats, a cheap piece with 1% crit or hit could come out far ahead of better
+  ones. HERO now says "+1% Critical Strike", as the item's own tooltip does.
+- WoW: Forever: HERO, with stat weights of your own: gains are now in points of your weights, and a
+  slot's choices are in that order. They were written as DPS, so the best Stamina helmet could read
+  "-1.2 DPS". What the set does to your DPS is still on the plate, and a loss is written as one.
+- WoW: Forever: HERO, with stats you picked or weights of your own: a piece's card lists every stat it
+  changes, not only the ones that count, so you see what you give up. The Upgrade line in an item's
+  tooltip starts with the stats you picked.
 
 ## 0.62.1 (2026-12-21)
 

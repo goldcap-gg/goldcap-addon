@@ -280,6 +280,7 @@ local function newDriver()
       -- Nothing at all from an item the client has not loaded is no answer yet, not an item without
       -- stats: kept, it would leave the piece out of every sum for the session.
       if next(t) == nil and d.info(s) == nil then return nil end
+      t = GC.ForeverUpgrades.InPercent(t)
       keptStats[key] = t
       return t
     end,
@@ -675,7 +676,8 @@ local function hookFlb()
     end
     local hero, scan = GC.Hero, GC.ForeverScan
     if not (hero and hero.OnFlbChanged and scan and scan.Prefs) then return end
-    if GC.ForeverUpgrades.WeightSource(scan.Prefs()) == "flbis" then hero.OnFlbChanged() end
+    local U = GC.ForeverUpgrades
+    if U.WeightSource(scan.Prefs(), U.WeightsCtx(HC.Spec())) == "flbis" then hero.OnFlbChanged() end
   end)
   if joined then flbHookedTo = api end
 end
@@ -736,9 +738,10 @@ local function plan(skipUsable, noFlb)
   local gear, fold = GC.ForeverScan.Gear()
   local class, prefs = classFile(), GC.ForeverScan.Prefs()
   local driver = statsCall() and realDriver() or nil
-  local source, spec = U.WeightSource(prefs)
+  local heroSpec = HC.Spec()
+  local source, spec = U.WeightSource(prefs, U.WeightsCtx(heroSpec))
   if noFlb then source = "goldcap" end
-  local p = { source = source, spec = spec, skip = skipUsable, heroSpec = HC.Spec() }
+  local p = { source = source, spec = spec, skip = skipUsable, heroSpec = heroSpec }
   if source == "flbis" and gear and driver then
     local at = table.concat({ flbKey(), tostring(gear), tostring(gear.at), playerLevel() }, "|")
     if at == flbFailedAt then
@@ -1092,7 +1095,7 @@ local function verdict(link, d)
   local U = GC.ForeverUpgrades
   local class, prefs = classFile(), GC.ForeverScan.Prefs()
   local style = wornStyle(d, prefs, class)
-  if U.WeightSource(prefs) == "flbis" then
+  if U.WeightSource(prefs, U.WeightsCtx(HC.Spec())) == "flbis" then
     local lines, failed = U.TooltipVerdict(link, d, U.WeightsFor(nil, class), { style = style, flb = true })
     if not failed then return lines end
   end
