@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.62.1 (unreleased)
+## 0.62.1 (2026-12-21)
 
 - SELL lists only what is in your bags, on the auction house or still on its way to you. NOT ON HAND is
   gone, and purchases you no longer have, such as gear you bought to disenchant, no longer fill NOT
