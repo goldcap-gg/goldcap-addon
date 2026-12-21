@@ -2037,6 +2037,8 @@ GC.Locales.ruRU = {
   ["Raise: next price is %d%% higher"] = "Поднять: следующая цена выше на %d%%",
   ["Your %d already up cover about %d h of sales. Type a number or press MAX to post more."] =
     "Уже выставленных %d шт. хватит примерно на %d ч продаж. Введите число или нажмите ВСЁ, чтобы выставить больше.",
+  ["Enough of these are up already. Press POST again to list yours anyway"] =
+    "Выставленных уже хватает. Нажмите «ВЫСТАВИТЬ» ещё раз, чтобы всё равно выставить",
   -- SELL: sale pace, duration and returns on WoW: Forever.
   ["About %d sell in %d h on this auction house."] = "Около %d шт. продаётся за %d ч на этом аукционе.",
   ["Nobody bought this here in the last %d days. Posting 1 to test the price."] =

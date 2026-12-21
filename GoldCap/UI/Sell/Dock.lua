@@ -303,8 +303,21 @@ local function onPostClick(row)
   if not step then
     -- Refused, so no protected call follows: what it said goes beside the button (Dock.Answer),
     -- and why into the journal (GC.SellJournal).
-    if Dock.unanswered then Dock.Answer(Dock.unanswered) end
-    GC.SellJournal.Note("press", GC.SellJournal.Key(row and row.position), S.pressNote or "refused")
+    -- Under its own item: a row's Post was answered under whatever the dock held, so "enough are up"
+    -- read as being about a schematic (owner's recording, 22.12). An item held for that comes to the
+    -- dock, where HOW MANY and MAX are; any other answer about a row that is not the dock's names it.
+    local position, said, shown = row and row.position, Dock.unanswered, UI.PostPanel.position
+    if S.pressNote == "enough" then
+      Dock.Take(position.positionKey)
+      -- Quoted now for the press that lists them all: a post's pin copies its deposit, and cannot ask.
+      local _, most = GC.SellUtil.postQuantity(position)
+      GC.SellBags.Deposit(position, most)
+    elseif said and S.pressNote ~= "other-post-out" and position and position.itemName and shown
+        and shown.positionKey ~= position.positionKey then
+      said = position.itemName .. ": " .. said
+    end
+    if said then Dock.Answer(said) end
+    GC.SellJournal.Note("press", GC.SellJournal.Key(position), S.pressNote or "refused")
     S.pressNote = nil
     return
   end

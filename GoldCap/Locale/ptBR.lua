@@ -1964,6 +1964,8 @@ GC.Locales.ptBR = {
   ["Raise: next price is %d%% higher"] = "Subir: o próximo preço é %d%% maior",
   ["Your %d already up cover about %d h of sales. Type a number or press MAX to post more."] =
     "Seus %d já anunciados cobrem cerca de %d h de vendas. Digite um número ou clique em MÁX. para anunciar mais.",
+  ["Enough of these are up already. Press POST again to list yours anyway"] =
+    "Já há o bastante anunciado. Clique em ANUNCIAR de novo para anunciar os seus mesmo assim",
   -- SELL: sale pace, duration and returns on WoW: Forever.
   ["About %d sell in %d h on this auction house."] = "Cerca de %d vendem em %d h nesta casa de leilões.",
   ["Nobody bought this here in the last %d days. Posting 1 to test the price."] =

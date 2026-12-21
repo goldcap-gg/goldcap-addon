@@ -1969,6 +1969,8 @@ GC.Locales.deDE = {
   ["Raise: next price is %d%% higher"] = "Erhöhen: nächster Preis %d%% höher",
   ["Your %d already up cover about %d h of sales. Type a number or press MAX to post more."] =
     "Deine %d eingestellten decken etwa %d Std. Verkäufe ab. Gib eine Zahl ein oder drück MAX, um mehr einzustellen.",
+  ["Enough of these are up already. Press POST again to list yours anyway"] =
+    "Davon ist schon genug eingestellt. Drück nochmal EINSTELLEN, um deine trotzdem einzustellen",
   -- SELL: sale pace, duration and returns on WoW: Forever.
   ["About %d sell in %d h on this auction house."] =
     "Etwa %d verkaufen sich in %d Std. in diesem Auktionshaus.",

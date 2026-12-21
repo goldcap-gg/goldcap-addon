@@ -260,8 +260,7 @@ describe("SELL by sale pace on WoW: Forever", function()
       local row = herbRow()
       GC.SellUI.Dock.OnPostClick(row)
       assert.equal(1, #posted)
-      assert.equal("Your 1 already up cover about 8 h of sales. Type a number or press MAX to post more.",
-        GC.Sell._lastStatus)
+      assert.is_truthy(root.status.text:find("Enough of these are up already", 1, true))
       -- Once the owned list holds the lot it counts from there, once.
       owned({ { auctionID = 501, itemKey = { itemID = 10 }, quantity = 1, unitPrice = 12000, isCommodity = true } })
       ready(12000)

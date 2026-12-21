@@ -1900,6 +1900,8 @@ GC.Locales.koKR = {
   ["Raise: next price is %d%% higher"] = "올리기: 다음 가격이 %d%% 높음",
   ["Your %d already up cover about %d h of sales. Type a number or press MAX to post more."] =
     "이미 올린 %d개로 약 %d시간 판매량을 채웁니다. 더 올리려면 숫자를 입력하거나 최대를 누르세요.",
+  ["Enough of these are up already. Press POST again to list yours anyway"] =
+    "이미 충분히 올렸습니다. 그래도 올리려면 등록을 다시 누르세요",
   -- SELL: sale pace, duration and returns on WoW: Forever.
   ["About %d sell in %d h on this auction house."] = "약 %d개가 %d시간 안에 이 경매장에서 팔립니다.",
   ["Nobody bought this here in the last %d days. Posting 1 to test the price."] =

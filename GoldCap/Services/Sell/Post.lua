@@ -381,13 +381,13 @@ function Post.PreparePost(row)
     unit = effectivePostUnit(position)
     if not unit then View.status(GC.L["Nothing listed on the AH right now"]); return end
   end
-  local plan, reason, listed = GC.SellPositions.BuildPostPlan(position, bagState, { unit = unit, fresh = true },
-    { overrideUnit = chosenKey and S.priceOverrides[chosenKey] or nil, overrideQuantity = chosenQty,
-      durationIndex = duration })
+  local opts = { overrideUnit = chosenKey and S.priceOverrides[chosenKey] or nil, overrideQuantity = chosenQty,
+    durationIndex = duration }
+  local plan, reason = GC.Sell.PlanPress(position, bagState, { unit = unit, fresh = true }, opts, chosenKey)
+  chosenQty = opts.overrideQuantity -- a second press of a held item lists all of it
   if not plan then
-    -- Refused: no protected call follows, so the sentence may be built here.
     if reason == "enough_listed" then
-      View.status(GC.Sell.EnoughListedText(position, listed, duration))
+      View.status(GC.L["Enough of these are up already. Press POST again to list yours anyway"])
     else
       View.status(reason == "ambiguous_variant" and GC.L["No exact bag variant"] or GC.L["Cannot post this position"])
     end

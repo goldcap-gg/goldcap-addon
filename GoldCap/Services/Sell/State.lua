@@ -136,6 +136,9 @@ GC.SellState = {
   -- The item the player put in the dock by key (UI/Sell/Keys.lua): the dock waits on its price
   -- rather than pass it over (UI.Dock.Current).
   dockPicked = nil,
+  -- The item whose last POST was answered "enough are up already", by positionKey, and when
+  -- (GC.Sell.PlanPress).
+  heldPress = nil, heldPressAt = nil,
   -- The followed group the GROUPS row (UI/Sell/Toolbar.lua) narrows the posting deck and POST's
   -- walk to: nil for all of it, "mine" for every followed group's items, else one group's key
   -- (Core/GroupRules.lua's GroupOf), with its name as the chip showed it. Kept until the auction
@@ -436,6 +439,29 @@ function GC.Sell.SlowSellersOn()
   local settings = type(GC.db) == "table" and GC.db.settings
   local sniper = type(settings) == "table" and settings.sniper
   return not (type(sniper) == "table" and sniper.foreverSlowSellers24h == false)
+end
+
+-- The plan of one press of POST (GC.SellPositions.BuildPostPlan). An item held because enough are up
+-- already is answered so once; pressed again while it is still the dock's, it lists all of it, as MAX
+-- would, `opts.overrideQuantity` saying so. POST pressed again and again did nothing (owner's recording,
+-- 22.12). A second has to pass, as before a cancel's confirm (Cancel.lua's REPOST_ARM_SECONDS): a double
+-- click is one press.
+local PRESS_AGAIN_SECONDS = 1
+function GC.Sell.PlanPress(position, bagState, live, opts, key)
+  local S, now = GC.SellState, GetTime and GetTime() or time()
+  local plan, reason = GC.SellPositions.BuildPostPlan(position, bagState, live, opts)
+  local again = reason == "enough_listed" and key ~= nil and S.heldPress == key and S.dockKey == key
+  if again and now - S.heldPressAt >= PRESS_AGAIN_SECONDS then
+    S.quantityOverrides[key], opts.overrideQuantity = GC.SellPositions.ALL, GC.SellPositions.ALL
+    plan, reason = GC.SellPositions.BuildPostPlan(position, bagState, live, opts)
+  end
+  if reason ~= "enough_listed" then
+    S.heldPress, S.heldPressAt = nil, nil
+    return plan, reason
+  end
+  S.pressNote = "enough" -- onPostClick brings the item to the dock on it (UI/Sell/Dock.lua)
+  if not again then S.heldPress, S.heldPressAt = key, now end
+  return plan, reason
 end
 
 -- What a post held for its sale pace says (GC.SellPositions.PostQuantity's "enough"): the units

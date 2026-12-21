@@ -1865,6 +1865,8 @@ GC.Locales.zhCN = {
   ["Raise: next price is %d%% higher"] = "提价：下一个价格高 %d%%",
   ["Your %d already up cover about %d h of sales. Type a number or press MAX to post more."] =
     "已上架的 %d 件约够 %d 小时的销量。输入数量或点击最大以上架更多。",
+  ["Enough of these are up already. Press POST again to list yours anyway"] =
+    "已上架的够多了。再按一次上架，仍可上架你的物品",
   -- SELL: sale pace, duration and returns on WoW: Forever.
   ["About %d sell in %d h on this auction house."] = "约 %d 件会在 %d 小时内于此拍卖行售出。",
   ["Nobody bought this here in the last %d days. Posting 1 to test the price."] =

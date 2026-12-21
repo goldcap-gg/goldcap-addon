@@ -2038,6 +2038,8 @@ GC.Locales.ukUA = {
   ["Raise: next price is %d%% higher"] = "Підняти: наступна ціна вища на %d%%",
   ["Your %d already up cover about %d h of sales. Type a number or press MAX to post more."] =
     "Уже виставлених %d шт. вистачить приблизно на %d год продажів. Введіть число або натисніть УСЕ, щоб виставити більше.",
+  ["Enough of these are up already. Press POST again to list yours anyway"] =
+    "Виставлених уже досить. Натисніть «ВИСТАВИТИ» ще раз, щоб усе одно виставити",
   -- SELL: sale pace, duration and returns on WoW: Forever.
   ["About %d sell in %d h on this auction house."] =
     "Близько %d шт. продається за %d год на цьому аукціоні.",

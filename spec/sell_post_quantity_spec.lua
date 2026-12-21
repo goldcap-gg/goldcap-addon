@@ -202,7 +202,8 @@ describe("one quantity rule", function()
     local GC = { Sell = {}, QuoteCache = { Fresh = function() return { unit = 200, at = 100 } end },
       Game = { Passport = function() return { interface = 16001 } end,
         IsForever = function(p) return p.interface >= 16000 and p.interface <= 16999 end },
-      SellPositions = { BuildPostPlan = function() return nil, "enough_listed", 10 end },
+      SellPositions = { BuildPostPlan = function() return nil, "enough_listed", 10 end,
+        PostQuantity = function() return 0, "enough" end },
       db = { settings = { sniper = { postDuration = 1 } } } }
     helper.loadModule("Core/GroupRules.lua", GC)
     helper.loadSell(GC)
@@ -218,7 +219,6 @@ describe("one quantity rule", function()
       scopeKey = "eu\1A-R\1commodity:42", ruleDurationIndex = 2 }, action = button, renderEntryID = "entry:post:42" })
     assert.equal(0, calls)
     assert.is_nil(GC.SellState.postingPin)
-    assert.equal("Your 10 already up cover about 8 h of sales. Type a number or press MAX to post more.",
-      status[#status])
+    assert.is_truthy(status[#status]:find("Enough of these are up already. Press POST again to list yours anyway", 1, true))
   end)
 end)

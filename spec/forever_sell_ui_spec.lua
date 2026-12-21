@@ -527,6 +527,102 @@ describe("SELL's pace view on WoW: Forever", function()
       assert.equal("commodity:10", GC.SellUI.Dock.Current().position.positionKey)
     end)
 
+    -- The owner's recording of 22.12: POST on Large Flat Tooth's row, again and again, did nothing but
+    -- write "What you already have up (2) covers..." under the schematic the dock was on.
+    describe("whose own row's POST is pressed", function()
+      local HELD = "Enough of these are up already. Press POST again to list yours anyway"
+      local clock
+      -- Two seconds after the last press unless said otherwise: a double click is one press.
+      local function pressRow(key, seconds)
+        clock = clock + (seconds or 2)
+        for _, row in ipairs(GC.SellUI.rows) do
+          if row:IsShown() and row.kind == "position" and row.position.positionKey == key then
+            GC.SellUI.Dock.OnPostClick(row)
+            return
+          end
+        end
+        error("no row of " .. key)
+      end
+
+      before_each(function()
+        BAGS = { [0] = { { itemID = 10, stackCount = 20, itemName = "Herb" },
+          { itemID = 11, stackCount = 5, itemName = "Moss" } } }
+        _G.C_Item.GetItemNameByID = function(id) return id == 11 and "Moss" or "Herb" end
+        GC.db.sellMarks = { ["commodity:10"] = true, ["commodity:11"] = true }
+        deposits[2] = 90
+        owned({ lot(1), lot(2) })
+        GC.QuoteCache.Set(GC.SellState.quotes, 11, 5000, time())
+        ready(12000)
+        assert.equal("commodity:11", GC.SellUI.Dock.Current().position.positionKey)
+        clock = 50
+        _G.GetTime = function() return clock end
+      end)
+
+      after_each(function() _G.GetTime = nil end)
+
+      it("takes a double click as one press", function()
+        pressRow("commodity:10")
+        pressRow("commodity:10", 0.2)
+        pressRow("commodity:10", 0.3)
+        assert.equal(0, #posted)
+        assert.equal(HELD, container.dockStatus.text)
+        pressRow("commodity:10", 0.6) -- a second and more after the first
+        assert.equal(20, posted[1].quantity)
+      end)
+
+      it("comes to the dock with the answer, and the next press lists it all", function()
+        pressRow("commodity:10")
+        assert.equal(0, #posted)
+        assert.equal("commodity:10", GC.SellUI.Dock.Current().position.positionKey)
+        assert.equal("Herb", container.queueLabel.text)
+        assert.equal(HELD, container.dockStatus.text)
+        assert.equal("Your 2 already up cover about 8 h of sales. Type a number or press MAX to post more.",
+          container.paceLines.text)
+        pressRow("commodity:10")
+        assert.equal(1, #posted)
+        assert.equal(20, posted[1].quantity)
+        assert.equal(90, GC.SellState.postingPin.deposit)
+      end)
+
+      it("lists it from the dock's POST as well", function()
+        pressRow("commodity:10")
+        clock = clock + 2
+        post()
+        assert.equal(20, posted[1].quantity)
+      end)
+
+      it("asks again once the player has been to another item", function()
+        pressRow("commodity:10")
+        GC.SellUI.Dock.Take("commodity:11")
+        pressRow("commodity:10")
+        assert.equal(0, #posted)
+        assert.equal("commodity:10", GC.SellUI.Dock.Current().position.positionKey)
+        pressRow("commodity:10")
+        assert.equal(20, posted[1].quantity)
+      end)
+
+      it("never lists more on one press than the sale pace wants once some have sold", function()
+        pressRow("commodity:10")
+        owned({})
+        ready(12000)
+        pressRow("commodity:10")
+        assert.equal(1, #posted)
+        assert.is_true(posted[1].quantity < 20)
+      end)
+
+      it("names the item in any other answer that is not about the dock's", function()
+        GC.SellQuotes.driver.keyInfo = function() return nil end
+        owned({})
+        ready(12000)
+        GC.SellUI.Dock.Take("commodity:11")
+        pressRow("commodity:10")
+        assert.equal("Herb: No exact auction key", container.dockStatus.text)
+        assert.equal("commodity:11", GC.SellUI.Dock.Current().position.positionKey)
+        pressRow("commodity:11")
+        assert.equal("No exact auction key", container.dockStatus.text)
+      end)
+    end)
+
     it("retail has no enough_listed reason, so its walk is as it was", function()
       setup(RETAIL)
       owned({ lot(1), lot(2) })

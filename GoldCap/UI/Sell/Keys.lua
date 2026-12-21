@@ -109,6 +109,19 @@ function Dock.ScrollTo(row)
   if target ~= current then scroll:SetVerticalScroll(target) end
 end
 
+-- Puts an item in the dock, by positionKey, its price waited for; an open item panel goes along. For the
+-- keys below, and for a POST held because enough are up (Dock.lua's onPostClick). Draws the list, so
+-- never on the way to a protected call.
+function Dock.Take(key)
+  Post.WalkAway()
+  S.dockKey, S.dockPicked = key, key
+  if next(UI.expanded) then
+    for other in pairs(UI.expanded) do UI.expanded[other] = nil end
+    UI.expanded[key] = true
+  end
+  UI.List.RenderRows()
+end
+
 -- SELL: next item (delta 1) and previous item (-1): the dock goes one item down or up the list, as
 -- a click on that row's line puts it there (UI/Sell/Row.lua), and an open item panel goes along
 -- with it, as SKIP takes it (Dock.MoveOn). The first press, while the keys are not yet in charge,
@@ -140,15 +153,7 @@ function Dock.MoveKey(delta)
   local key = list[i].position.positionKey
   takeFromCursor()
   Dock.keyed, Dock.keyedCursor = true, GC.Util.CursorMark()
-  if key ~= currentKey then
-    Post.WalkAway()
-    S.dockKey, S.dockPicked = key, key
-    if next(UI.expanded) then
-      for other in pairs(UI.expanded) do UI.expanded[other] = nil end
-      UI.expanded[key] = true
-    end
-    UI.List.RenderRows() -- paints the frame on the dock's new item (paintQueueButton)
-  end
+  if key ~= currentKey then Dock.Take(key) end -- paints the frame on the dock's new item (paintQueueButton)
   -- The render bound the rows anew; the dock's item is wherever its key landed.
   local row = Dock.Current()
   Dock.ScrollTo(row)

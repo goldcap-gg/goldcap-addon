@@ -153,7 +153,7 @@ function GC.Sell.Reset()
   for key in pairs(S.postedThisVisit) do S.postedThisVisit[key] = nil end
   for key in pairs(S.postedOut) do S.postedOut[key] = nil end
   for key in pairs(S.passedThisVisit) do S.passedThisVisit[key] = nil end
-  S.queueDone, S.dockKey = {}, nil
+  S.queueDone, S.dockKey, S.heldPress = {}, nil, nil
   -- And the GROUPS row starts at all of it (UI/Sell/Toolbar.lua).
   S.group, S.groupName = nil, nil
   -- The order the list settled on is this visit's: the next one sorts its rows again, while the
