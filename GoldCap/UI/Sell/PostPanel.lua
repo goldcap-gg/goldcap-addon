@@ -186,13 +186,16 @@ end
 local function fitItem(c)
   local right = controlsWidth(c)
   local x = DOCK.PAD + (c.dockIcon:IsShown() and DOCK.ICON + 8 or 0)
+  -- WoW: Forever: the item's last 7 days, between its words and the controls, when the words keep
+  -- their room beside it (UI/ForeverWeek_Camelot.lua). 0 on retail.
+  local chart = PostPanel.Week and PostPanel.Week.Room(c, right, x) or 0
   -- The group's line, when there is one (paintProgress), runs under the posting row, which stands
   -- that much higher.
   local strip = c.groupProgress:IsShown() and DOCK.STRIP_H or 0
   local function place(top)
     c.queueLabel:ClearAllPoints()
     c.queueLabel:SetPoint("TOPLEFT", c, "BOTTOMLEFT", x, top)
-    c.queueLabel:SetPoint("TOPRIGHT", c, "BOTTOMRIGHT", -right, top)
+    c.queueLabel:SetPoint("TOPRIGHT", c, "BOTTOMRIGHT", -(right + chart), top)
   end
   place(DOCK.H + strip)
   for _, line in ipairs({ c.dockSub, c.dockStatus }) do
@@ -213,9 +216,10 @@ local function fitItem(c)
   -- WoW: Forever's duration row and pace lines, under the stock line.
   if PostPanel.Forever then h = h + PostPanel.Forever.Height(c) end
   h = math.ceil(h)
-  local height = math.max(DOCK.H, h + 2 * DOCK.PAD)
+  local height = math.max(DOCK.H, h + 2 * DOCK.PAD, chart > 0 and PostPanel.Week.CHART_H + 2 * DOCK.PAD or 0)
   local mid = height / 2 + strip
   place(math.floor(mid + h / 2))
+  if chart > 0 then PostPanel.Week.Place(c, right, mid) end
   c.dockIcon:ClearAllPoints()
   c.dockIcon:SetPoint("LEFT", c, "BOTTOMLEFT", DOCK.PAD, mid)
   c.queueButton:ClearAllPoints()
@@ -375,6 +379,7 @@ function PostPanel.Build()
   c.groupProgress:Hide(); c.groupBar:Hide(); c.groupBarFill:Hide(); c.groupRule:Hide()
   PostPanel.Layout()
   if PostPanel.Forever then PostPanel.Forever.Build(c) end
+  if PostPanel.Week then PostPanel.Week.Build(c) end
 end
 
 -- Re-run on every resize: under DOCK.WIDE the row drops YOU GET and the price moves up against
@@ -397,6 +402,7 @@ local ITEM_WIDGETS = { "dockIcon", "dockSub", "qtyHead", "qtyBoxBg", "qtyMax", "
 local function hideItem(c)
   for _, name in ipairs(ITEM_WIDGETS) do c[name]:Hide() end
   if PostPanel.Forever then PostPanel.Forever.Hide(c) end
+  if PostPanel.Week then PostPanel.Week.Hide(c) end
 end
 
 -- The icon the row shows for the item.
@@ -489,6 +495,11 @@ function PostPanel.Paint(row, nextRow, hint)
     setColor(c.dockSub, Theme.color.red)
   else
     local line = (GC.L["×%d in bags"]):format(p.bagQty or 0)
+    -- WoW: Forever: the auction house answered that nobody has one up, so POST lists at YOUR PRICE,
+    -- GoldCap's or the player's, with nobody's lot to go under (GC.Sell._QueueOpts' nobodyElse).
+    if GC.Sell.OnForever() and GC.SellWalk.RestedEmptyPostable(p.quoteKey or p.itemID, time()) then
+      line = line .. " · " .. GC.L["nothing listed: posts at your price"]
+    end
     if depositNote then line = line .. " · " .. depositNote end
     local nextItem = nextRow and nextRow.position and nextRow.position.itemName
     if nextItem then line = line .. " · " .. (GC.L["then %s"]):format(nextItem) end
@@ -548,5 +559,6 @@ function PostPanel.Paint(row, nextRow, hint)
   c.skipButton:Show()
   if sending then c.skipButton:Disable() else c.skipButton:Enable() end
   if PostPanel.Forever then PostPanel.Forever.Paint(c, p, key, qty, most, why) end
+  if PostPanel.Week then PostPanel.Week.Paint(c, p, unit) end
   fitItem(c)
 end

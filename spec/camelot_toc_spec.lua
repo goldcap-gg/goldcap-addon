@@ -162,6 +162,10 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     ["UI/SniperGearLoop_Camelot.lua"] = "UI/SniperFrame_Camelot.lua",
     -- DEALS' BLACKWATER board: after the other Forever DEALS file it sits beside.
     ["UI/SniperBlackwater_Camelot.lua"] = "UI/SniperGearLoop_Camelot.lua",
+    -- The last 7 days' sale prices as columns: their sums beside what DEALS says about how an item
+    -- sells, and what the buy window and SELL draw them with after the Sell tab's own block.
+    ["Core/ForeverWeek.lua"] = "Core/DealWeek.lua",
+    ["UI/ForeverWeek_Camelot.lua"] = "UI/SoldFarm_Camelot.lua",
     -- The kinds DEALS' ITEMS board is narrowed to: beside the gear loop whose parts they are.
     ["Core/ForeverKinds.lua"] = "Core/ForeverGearLoop.lua",
     -- What gear disenchants into, for the tooltip: with the other Forever value rules.

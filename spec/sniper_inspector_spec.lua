@@ -595,6 +595,164 @@ describe("check panel inspector", function()
       }, receipt(d))
     end)
 
+    -- The last 7 days as a line (UI/ForeverWeek_Camelot.lua), under the receipt's rows.
+    describe("with the item's last 7 days", function()
+      local CLOTH = 8
+
+      before_each(function()
+        helper.loadModule("Core/ForeverWeek.lua", GC)
+        helper.loadModule("UI/ForeverWeek_Camelot.lua", GC)
+        GC.Data.ForeverWeek = function(itemID)
+          if not forever or itemID ~= CLOTH then return nil end
+          return { lastDay = 20806, prices = { 20, 18, nil, 16, 12, 10, 8 }, off = {} }
+        end
+      end)
+
+      -- Ten units at 10c: a day has to reach 10.53c to return the lot.
+      local function cloth(d, extra)
+        local ctx = { deal = { itemID = CLOTH, forever = "vendor", isCommodity = true, avail = 40 } }
+        for k, v in pairs(extra or {}) do ctx[k] = v end
+        return buy(d, ctx)
+      end
+
+      -- The panel laid out `height` pixels high (none: as high as it needs), and the receipt's rows
+      -- shown, the chart last.
+      local function order(d, height)
+        if height then d:SetHeight(height) end
+        local stack = SI.Stack(d)
+        local out = {}
+        for _, line in ipairs(receipt(d)) do out[#out + 1] = line[1] end
+        if d.weekChart:IsShown() then out[#out + 1] = "chart" end
+        return out, stack[3].height
+      end
+      local ROWS = { "THE PRICE", "You pay", "A vendor pays", "HOW IT SELLS", "Sold this week", "Listings that sell" }
+      local WITH_CHART = { "THE PRICE", "You pay", "A vendor pays", "HOW IT SELLS", "Sold this week",
+        "Listings that sell", "chart" }
+
+      it("draws a point a day on a line from zero, green where that day returns the lot", function()
+        local d = panel()
+        cloth(d)
+        assert.same(WITH_CHART, order(d))
+        local f, K = d.weekChart, GC.Kit.Tokens.color
+        assert.equal("LAST 7 DAYS", f.title:GetText())
+        assert.equal("down 60%", f.side:GetText())
+        assert.same({ K.loss[1], K.loss[2], K.loss[3], 1 }, W.state(f.side).color)
+        assert.is_false(f.dots[3]:IsShown())
+        for i, tone in pairs({ [1] = K.profit, [5] = K.profit, [6] = K.loss, [7] = K.loss }) do
+          assert.is_true(f.dots[i]:IsShown())
+          assert.same({ tone[1], tone[2], tone[3], 1 }, W.state(f.dots[i]).color)
+        end
+        -- A day with no sale breaks the line on both sides of it.
+        local shown = {}
+        for i = 1, 6 do shown[i] = f.lines[i]:IsShown() end
+        assert.same({ true, false, false, true, true, true }, shown)
+        assert.equal("0", f.ticks[0]:GetText())
+        assert.equal("13", f.days[1]:GetText())
+        assert.equal("19", f.days[7]:GetText())
+        assert.equal("10c", f.price:GetText())
+        assert.equal("8c", f.labels[1]:GetText()) -- the newest day
+        assert.equal("20c", f.labels[2]:GetText()) -- the dearest
+      end)
+
+      it("keeps every part inside the frame it says it takes", function()
+        local d = panel()
+        cloth(d)
+        local f, WU = d.weekChart, GC.ForeverWeekUI
+        local function inside(x, y, height, what)
+          assert.is_true(x >= 0 and x <= 294 and y <= 0 and y >= -height, what)
+        end
+        for _, height in ipairs({ WU.MIN_H, WU.MIN_H + 7, WU.MAX_H }) do
+          assert.is_true(WU.Paint(f, d.inspect.week, 294, height))
+          assert.equal(height, f:GetHeight())
+          for i = 1, 7 do
+            if f.dots[i]:IsShown() then
+              local _, _, _, x, y = f.dots[i]:GetPoint()
+              inside(x, y, height, "point " .. i)
+            end
+            if i < 7 and f.lines[i]:IsShown() then
+              local _, _, x1, y1 = f.lines[i]:GetStartPoint()
+              local _, _, x2, y2 = f.lines[i]:GetEndPoint()
+              inside(x1, y1, height, "line " .. i)
+              inside(x2, y2, height, "line " .. i)
+            end
+          end
+        end
+      end)
+
+      -- The client's tooltip face has no middle dot: GC.Util.ClientText puts a comma there.
+      it("says a day's date and price under the cursor", function()
+        local d = panel()
+        cloth(d)
+        SI.Stack(d)
+        local tooltip = _G.GameTooltip
+        _G.GameTooltip = CreateFrame("GameTooltip")
+        local hits = d.weekChart.hits
+        W.state(hits[1]).scripts.OnEnter(hits[1])
+        assert.equal("13, sold for 20c", W.state(_G.GameTooltip).lines[1])
+        W.state(hits[3]).scripts.OnEnter(hits[3])
+        assert.equal("15, no sales", W.state(_G.GameTooltip).lines[1])
+        W.state(hits[3]).scripts.OnLeave(hits[3])
+        assert.is_false(_G.GameTooltip:IsShown())
+        _G.GameTooltip = tooltip
+      end)
+
+      it("is up while the check runs, and the answer moves nothing", function()
+        local d = panel()
+        SI.Paint(d, { cv = { tone = "refuse" }, decision = {}, market = {}, levels = false,
+          deal = { itemID = CLOTH, forever = "vendor", isCommodity = true, avail = 40, unitPrice = 10, qty = 10 },
+          checkedAt = function() return nil end,
+          board = { quantity = 10, entryTotal = 100, refUnit = 13, stressProfit = 30, ceiling = 12 } })
+        SI.Pending(d)
+        local rows, height = order(d)
+        assert.equal("chart", rows[#rows])
+        cloth(d)
+        local after, same = order(d)
+        assert.same(rows, after)
+        assert.equal(height, same)
+      end)
+
+      -- A figure never gives way to the chart: it takes what the rows leave, and goes first.
+      it("takes the room the rows leave, lower on a shorter panel, and goes before any of them", function()
+        local d, WU = panel(), GC.ForeverWeekUI
+        d.headerH, d.footerH = 52, 114
+        cloth(d)
+        local ins = d.inspect
+        local rows = 52 + ins.heroH + 32 + 114 + ins.ladderH + 4 + (d.banner:GetHeight() or 0) + ins.receiptH
+        local chart = GC.Theme.pad.xs
+        assert.same(WITH_CHART, order(d, rows + chart + WU.MAX_H + 200))
+        assert.equal(WU.MAX_H, d.weekChart:GetHeight())
+        local shown, height = order(d, rows + chart + WU.MIN_H + 9)
+        assert.same(WITH_CHART, shown)
+        assert.equal(WU.MIN_H + 9, d.weekChart:GetHeight())
+        assert.equal(ins.receiptH + chart + WU.MIN_H + 9, height)
+        assert.same(WITH_CHART, order(d, rows + chart + WU.MIN_H))
+        shown, height = order(d, rows + chart + WU.MIN_H - 1)
+        assert.same(ROWS, shown)
+        assert.equal(ins.receiptH, height)
+        assert.same(ROWS, order(d, rows))
+        shown = order(d, rows - 1)
+        assert.equal("Sold this week", shown[#shown])
+      end)
+
+      it("leaves no chart of the last item behind, and draws none for one version of a piece", function()
+        local d = panel()
+        cloth(d)
+        SI.Stack(d)
+        assert.is_true(d.weekChart:IsShown())
+        GC.Data.ForeverWeek = function() return { lastDay = 20806, prices = { 5, 5, 5, 5, 5, 5, 5 } } end
+        answer(d) -- the sword "of Power"
+        SI.Stack(d)
+        assert.is_false(d.weekChart:IsShown())
+      end)
+
+      it("draws none without the week", function()
+        GC.Data.ForeverWeek = function() return nil end
+        local d = panel()
+        cloth(d)
+        assert.same(ROWS, order(d))
+      end)
+    end)
+
     it("draws none of it without Forever's figures, as on retail", function()
       forever = false
       local d = panel()

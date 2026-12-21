@@ -765,6 +765,22 @@ function GC.Data.ForeverSellChance(itemID)
   return p and p.sellChance and p.sellChance[itemID] or nil
 end
 
+-- WoW: Forever: what the item sold for on each of the last 7 days here (GCF1's T), as
+-- GC.ForeverWeek.Decode reads it; nil when the site has too few days of it. Never for an item whose
+-- versions the site tells apart: a day's price would be of every version together.
+function GC.Data.ForeverWeek(itemID)
+  local p = adoptedPayload()
+  local raw = p and p.week and p.week.items[itemID]
+  if not raw or GC.Data.ForeverHasVersions(itemID) then return nil end
+  return GC.ForeverWeek.Decode(raw, p.week.day)
+end
+
+-- Whether the payload carries the week at all: an older site, or a full payload, has none.
+function GC.Data.ForeverWeekKnown()
+  local p = adoptedPayload()
+  return p ~= nil and p.week ~= nil and next(p.week.items) ~= nil
+end
+
 function GC.Data.GetItemValue(itemID)
   -- 1. The region payload (GCM1): every commodity of the region at its latest snapshot, facts
   -- where it sold in the last day, p25 and reach where it has them. Ahead of the import on

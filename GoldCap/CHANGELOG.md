@@ -1,5 +1,19 @@
 # GoldCap
 
+## 0.62.0 (2026-12-21)
+
+- WoW: Forever: DEALS shows what an item sold for on each of the last 7 days, as a chart under the price
+  of the lot you are looking at: a point a day, prices at the left, and the lot's price as a dashed line.
+  Green days cover the lot and the auction house's 5%, red days do not, and a price that fell over the
+  week says so. In a short window the chart makes way for the figures above it. Gear with a suffix, like
+  "of the Tiger", has none: its versions sell for very different prices.
+- WoW: Forever: SELL shows the same 7 days for the item you are about to post, beside YOUR PRICE, and says
+  where your price stands: above every day, below every day, or above some of them. The dashed line moves
+  as you type a price. In a narrow window the chart makes way for the item's name.
+- WoW: Forever: SELL: an item nobody else has on the auction house goes into POST's queue with the rest,
+  at GoldCap's price or yours, and the bottom panel says that nothing is listed. It used to be held back
+  with "needs a fresh price. Press REFRESH", however often you pressed it.
+
 ## 0.61.3 (2026-12-20)
 
 - WoW: Forever: the "Upgrade" line GoldCap adds to gear in an item's tooltip now breaks into short lines.

@@ -9,14 +9,17 @@ local ThemeShape = require("spec.support.theme_shape")
 describe("SELL's pace view on WoW: Forever", function()
   local FOREVER = { interface = 16001 }
   local RETAIL = { interface = 120100 }
-  local GC, root, container, posted, timers, sales, BAGS, tooltip, deposits
+  local GC, root, container, posted, timers, sales, BAGS, tooltip, deposits, week
 
   local function region(kind, parent)
     local v = { __frame = true, kind = kind, parent = parent, shown = true, points = {}, scripts = {}, children = {} }
     if parent then parent.children[#parent.children + 1] = v end
-    function v:SetPoint() end
-    function v:ClearAllPoints() end
-    function v:SetSize() end function v:SetWidth() end function v:SetHeight() end
+    function v:SetPoint(...) self.points[#self.points + 1] = { ... } end
+    function v:ClearAllPoints() self.points = {} end
+    function v:SetSize(w, h) self.width, self.height = w, h end
+    function v:SetWidth(w) self.width = w end function v:SetHeight(h) self.height = h end
+    function v:GetWidth() return self.width end function v:GetHeight() return self.height end
+    function v:SetShown(on) self.shown = on and true or false end
     function v:SetText(t) self.text = t end function v:GetText() return self.text or "" end
     function v:SetLabel(t) self.label = t end
     function v:SetVariant(name) self.variant = name end
@@ -32,6 +35,15 @@ describe("SELL's pace view on WoW: Forever", function()
     function v:SetSpacing() end
     function v:SetAutoFocus() end function v:SetScrollChild() end
     function v:CreateTexture() return region("Texture", self) end
+    -- Frame:CreateLine and the Line's own methods (SimpleLineAPIDocumentation.lua).
+    function v:CreateLine()
+      local line = region("Line", self)
+      function line:SetThickness(px) self.thickness = px end
+      function line:SetStartPoint(_, _, x, y) self.from = { x, y } end
+      function line:SetEndPoint(_, _, x, y) self.to = { x, y } end
+      return line
+    end
+    function v:SetMask(file) self.mask = file end
     function v:SetAllPoints() end function v:SetColorTexture() end
     function v:SetTexture() end function v:SetTexCoord() end
     function v:SetTextureSliceMargins() end
@@ -45,6 +57,8 @@ describe("SELL's pace view on WoW: Forever", function()
     BAGS = { [0] = { { itemID = 10, stackCount = 20, itemName = "Herb" } } }
     posted, timers, tooltip, deposits = {}, {}, {}, {}
     sales = { units = 21, sales = 9, median = 12000, perDay = 3, hours = 168 }
+    -- What the herb sold for, 13 to 19 December, none on the 15th.
+    week = { lastDay = 20806, prices = { 12500, 13000, nil, 11000, 12000, 12800, 12600 }, off = {} }
     _G.time = function() return 1000 end
     _G.C_Timer = { After = function(seconds, fn) timers[#timers + 1] = { seconds = seconds, fn = fn } end }
     _G.CreateFrame = function(kind, _, parent) return region(kind, parent) end
@@ -81,6 +95,8 @@ describe("SELL's pace view on WoW: Forever", function()
         MEDIA = "",
         Label = function(p) return region("FontString", p) end,
         Num = function(p) return region("FontString", p) end,
+        Heading = function(p) return region("FontString", p) end,
+        Solid = function(p, layer) local t = region("Texture", p); t.layer = layer; return t end,
         Button = function(p) return region("Button", p) end,
         Card = function(p) local card = region("Frame", p); function card:SetTint() end return card end,
         SlicedTexture = function(p, layer) local t = region("Texture", p); t.layer = layer; return t end,
@@ -97,7 +113,8 @@ describe("SELL's pace view on WoW: Forever", function()
         GetEntries = function() return {} end },
       -- The same tape on either game: only Forever's compose may read it.
       Data = { GetItemValue = function() return nil end,
-        ForeverSales = function(itemID) return itemID == 10 and sales or nil end },
+        ForeverSales = function(itemID) return itemID == 10 and sales or nil end,
+        ForeverWeek = function(itemID) return itemID == 10 and week or nil end },
       db = { settings = { sniper = { postDuration = 2 } }, sellMarks = { ["commodity:10"] = true } },
     }
     helper.loadModule("Core/Util.lua", GC)
@@ -112,8 +129,13 @@ describe("SELL's pace view on WoW: Forever", function()
     if forever then helper.loadModule("Core/ForeverPace.lua", GC) end
     helper.loadModule("UI/SellViewModel.lua", GC)
     helper.loadSell(GC)
-    -- GoldCap_Camelot.toc alone loads the Sell pace view, after the Sell view.
-    if forever then helper.loadModule("UI/SellPace_Camelot.lua", GC) end
+    -- GoldCap_Camelot.toc alone loads the Sell pace view, after the Sell view, and the week's chart.
+    if forever then
+      helper.loadModule("UI/Kit/Tokens.lua", GC)
+      helper.loadModule("UI/SellPace_Camelot.lua", GC)
+      helper.loadModule("Core/ForeverWeek.lua", GC)
+      helper.loadModule("UI/ForeverWeek_Camelot.lua", GC)
+    end
     GC.Acquisitions.Init({})
 
     root = region("Frame")
@@ -122,6 +144,7 @@ describe("SELL's pace view on WoW: Forever", function()
     GC.Sell.Attach(root, { panelLeft = 8, panelRightInset = 8, top = -10, bottom = 8,
       rowWidth = 1100, rowHeight = 24 })
     container = GC.SellUI.container
+    container.width = 1000 -- the owner's window, 1098 wide, less SELL's side rail
     container:Show()
   end
 
@@ -311,6 +334,26 @@ describe("SELL's pace view on WoW: Forever", function()
       assert.is_truthy(hover():find("No sales here in the last day", 1, true))
     end)
 
+    -- A player on Discord, 2026-12-20: items nobody else had up stayed held back, "needs a fresh
+    -- price", however often REFRESH asked.
+    it("an item the auction house says nobody has up joins the queue, and the dock says so", function()
+      GC.Data.GetItemValue = function(itemID) return itemID == 10 and { mv = 12000 } or nil end
+      GC.SellCompose.Positions()
+      GC.SellCompose.Queue()
+      local function queued()
+        for _, entry in ipairs(GC.SellState.queueEntries) do
+          if entry.positionKey == "commodity:10" then return true end
+        end
+        return false
+      end
+      assert.is_false(queued())
+      GC.SellState.emptyAnswers[10] = { at = time(), answered = true }
+      GC.SellCompose.NobodyUp(10)
+      assert.is_true(queued())
+      GC.SellUI.List.RenderRows()
+      assert.is_truthy(container.dockSub.text:find("nothing listed: posts at your price", 1, true))
+    end)
+
     it("the dock grows by the measured height of the wrapped pace lines", function()
       ready(12000)
       local Forever = GC.SellUI.PostPanel.Forever
@@ -328,6 +371,54 @@ describe("SELL's pace view on WoW: Forever", function()
       -- An unmeasurable face falls back to one eleven-point line.
       c.paceLines.GetStringHeight = nil
       assert.equal(one, Forever.Height(c))
+    end)
+  end)
+
+  -- The item's last 7 days in the dock, against YOUR PRICE (UI/ForeverWeek_Camelot.lua).
+  describe("the week's chart in the dock", function()
+    before_each(function() setup(FOREVER) end)
+
+    local function chart() return container.weekChart end
+
+    it("draws the dock's item against the price POST lists at, between its words and the controls", function()
+      ready(12000)
+      local unit = GC.SellUtil.effectivePostUnit(position())
+      assert.is_true(chart():IsShown())
+      assert.equal(GC.ForeverWeek.Short(unit), chart().price.text)
+      assert.equal("your price: above 1 of 6 days", chart().side.text)
+      assert.is_false(chart().dots[3].shown) -- no sale on the 15th
+      -- Right of the item's words, which stop where it starts.
+      local point = chart().points[#chart().points]
+      assert.equal("RIGHT", point[1])
+      local words = container.queueLabel.points[2]
+      assert.is_true(-words[4] >= -point[4] + chart().width)
+    end)
+
+    it("moves its line with the price typed into YOUR PRICE", function()
+      ready(12000)
+      local box = container.priceBox
+      box.scripts.OnEditFocusGained(box)
+      box:SetText("1.4") -- gold, as this harness's price step reads the box
+      box.scripts.OnTextChanged(box, true)
+      assert.equal("1g40s", chart().price.text)
+      assert.equal("your price: above every day", chart().side.text)
+    end)
+
+    it("is not drawn where the item's words would lose their room, nor for an item with no week", function()
+      container.width = 560
+      ready(12000)
+      assert.is_false(chart():IsShown())
+      container.width = 1000
+      week = nil
+      ready(12000)
+      assert.is_false(chart():IsShown())
+    end)
+
+    it("is not drawn for one version of a piece", function()
+      ready(12000)
+      position().variantKind = "suffix"
+      GC.SellUI.List.RenderRows()
+      assert.is_false(chart():IsShown())
     end)
   end)
 
@@ -507,6 +598,17 @@ describe("SELL's pace view on WoW: Forever", function()
       end)
     end)
 
+    it("retail still holds back an item nobody else has up", function()
+      GC.Data.GetItemValue = function(itemID) return itemID == 10 and { mv = 12000 } or nil end
+      GC.SellCompose.Positions()
+      GC.SellState.emptyAnswers[10] = { at = time(), answered = true }
+      GC.SellCompose.NobodyUp(10)
+      GC.SellCompose.Queue()
+      for _, entry in ipairs(GC.SellState.queueEntries) do assert.are_not.equal("commodity:10", entry.positionKey) end
+      GC.SellUI.List.RenderRows()
+      assert.is_nil((container.dockSub.text or ""):find("nothing listed", 1, true))
+    end)
+
     it("retail SELL is unchanged", function()
       ready(12000)
       assert.is_nil(GC.SellUI.PostPanel.Forever)
@@ -515,6 +617,8 @@ describe("SELL's pace view on WoW: Forever", function()
       assert.is_nil(container.durationButtons)
       assert.is_nil(container.durationHead)
       assert.is_nil(container.paceLines)
+      assert.is_nil(GC.SellUI.PostPanel.Week)
+      assert.is_nil(container.weekChart)
       GC.SellState.quantityOverrides["commodity:10"] = 5
       container.qtyMax.scripts.OnClick(container.qtyMax)
       assert.is_nil(GC.SellState.quantityOverrides["commodity:10"]) -- MAX clears the typed number

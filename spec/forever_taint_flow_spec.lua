@@ -203,6 +203,7 @@ describe("A tainted auction house ticker never reaches a purchase click", functi
     GetFrameLevel = function() return 1 end,
     CreateFontString = function() return stubFrame() end,
     CreateTexture = function() return stubFrame() end,
+    CreateLine = function() return stubFrame() end,
     CreateAnimationGroup = function() return stubFrame() end,
     CreateAnimation = function() return stubFrame() end,
     IsPlaying = function() return false end,

@@ -152,6 +152,46 @@ describe("PostQueue", function()
     assert.equal("no_fresh_price", skip.reason)
   end)
 
+  -- WoW: Forever (opts.nobodyElse, GC.Sell._QueueOpts): the auction house answered that nobody has
+  -- one up. A player on Discord, 2026-12-20: seven green pieces with a suffix, every one held back as
+  -- "needs a fresh price", however often REFRESH asked.
+  describe("an item nobody else has up", function()
+    local function lone()
+      return build({
+        bagStock = { stock("commodity:4", 4, "Undated Herb", 5) },
+        statsByItemID = { [4] = { mv = 5000 } },
+      })
+    end
+
+    it("joins the queue at GoldCap's own price once the auction house said so", function()
+      local positions = lone()
+      local position = findPosition(positions, "commodity:4")
+      assert.is_nil(position.freshMarketUnit)
+      assert.is_true(position.postRecommendation.unit > 0)
+      local entries = GC.PostQueue.Build(positions, { nobodyElse = function(p) return p.itemID == 4 end })
+      local entry = findEntry(entries, "commodity:4")
+      assert.is_table(entry)
+      assert.equal(position.postRecommendation.unit, entry.unitPrice)
+    end)
+
+    it("is held back as before without that answer, and on retail, which passes none", function()
+      local _, skipped = GC.PostQueue.Build(lone(), { nobodyElse = function() return false end })
+      assert.equal("no_fresh_price", findSkip(skipped, "commodity:4").reason)
+      _, skipped = GC.PostQueue.Build(lone())
+      assert.equal("no_fresh_price", findSkip(skipped, "commodity:4").reason)
+    end)
+
+    -- A group's floor is held against the live market; with none there is nothing to hold it against,
+    -- and the post is raised to the floor anyway (GC.Flips.RecommendPost). Set by hand: a followed
+    -- group's rule comes from Core/GroupRules.lua, which this file does not load.
+    it("is not held under a group's floor it has no market to be under", function()
+      local positions = lone()
+      findPosition(positions, "commodity:4").rule = { floorUnit = 9000 }
+      local entries = GC.PostQueue.Build(positions, { nobodyElse = function() return true end })
+      assert.is_table(findEntry(entries, "commodity:4"))
+    end)
+  end)
+
   it("skips a position whose recommendation is below breakeven, reason below_breakeven", function()
     local quotes = {}
     -- Part 0 (silver-grid fix): a 100c/unit ask is exactly one silver, so the undercut candidate

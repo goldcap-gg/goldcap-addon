@@ -473,6 +473,11 @@ end
 --   W:<id>=<version>:<price>/<version>:<price>,...  the versions of V the house sold 3 to 6 times,
 --                       too few to say what they sell for: what they are worth with the other big
 --                       houses' sales of them, whole copper. Only on the houses it was measured on
+--   T:<day>,<id>=<low>=<high>=<ddddddd>,...  what an item sold for on each of the last 7 closed days:
+--                       the newest of them in days since 1970-01-01, then per item its cheapest and
+--                       dearest day's median sale in copper and a character a day, the oldest first:
+--                       "-" no sale, "+" off the scale (Core/ForeverWeek.lua reads it). Never an
+--                       item V tells apart by version
 --   E:<N>,<id>=<from>=<own>=<sib>=<rest>=<median>=<sales>=<xregion>,...  a crafted item its own
 --                       house sold fewer than N times in those hours: `from` f when this house and
 --                       the other faction's made up N sales, r when the whole region did, - when it
@@ -582,6 +587,17 @@ function GC.ImportString.ParseForever(str)
             end
             item[version] = tonumber(price)
           end
+        end
+      end
+    elseif kind == "T" then
+      -- Kept as the site wrote it and read when a chart is drawn (GC.ForeverWeek.Decode): five
+      -- thousand small tables at login would be for the few items a player looks at.
+      local day, list = body:match("^(%d+),(.+)$")
+      if day then
+        result.week = { day = tonumber(day), items = {} }
+        for token in list:gmatch("[^,]+") do
+          local id, raw = token:match("^(%d+)=(%d+=%d+=[%w%-%+]+)$")
+          if id then result.week.items[tonumber(id)] = raw end
         end
       end
     elseif kind == "R" then
