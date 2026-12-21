@@ -27,6 +27,12 @@
 - WoW: Forever: HERO, with stats you picked or weights of your own: a piece's card lists every stat it
   changes, not only the ones that count, so you see what you give up. The Upgrade line in an item's
   tooltip starts with the stats you picked.
+- BUY asks for the next item's price as soon as the auction house takes the question, not up to a second
+  later. Until then the button reads "...": it used to read "BUY 1" and do nothing when pressed.
+- WoW: Forever: BUY looks plain gear up once before you buy it, not twice, so an Upgrades list goes
+  noticeably faster from one piece to the next.
+- WoW: Forever: BUY shows what a suffixed piece itself goes for in your last scan. A Rigid Tunic of
+  Agility listed for 3g 85s used to say "market price" 19s 25c, which is the plain tunic's.
 
 ## 0.62.1 (2026-12-21)
 

@@ -106,6 +106,38 @@ describe("BuyRun", function()
     assert.equal(0, lineOf(21).buy)
   end)
 
+  -- The item's own price is its plain piece's (the Rigid Tunic of Agility, 22.12).
+  it("prices a line pinned to versions as those go, its cap still off the item's own price", function()
+    local asked, unit, ref = {}, 38500, { value = 1925, at = 900 }
+    local driver = { now = function() return 1000 end, haveOf = function() return 0 end,
+      usualUnit = function() return 1925 end, usualRef = function() return ref end,
+      capPct = function() return 130 end,
+      versionUnit = function(itemID, version, usual)
+        asked[#asked + 1] = itemID
+        assert.is_true(version["12718"])
+        assert.equal(1925, usual)
+        return unit
+      end }
+    run = GC.BuyRun.New({ code = "hero0002", name = "Upgrades", updatedAt = 1, lines = {
+      { i = 21, q = 1, ver = "12718" }, { i = 22, q = 1 },
+    } }, driver)
+    run:Refresh()
+    assert.same({ 21 }, asked)
+    assert.equal(38500, lineOf(21).usual)
+    assert.is_nil(lineOf(21).usualRef)
+    assert.equal(lineOf(22).cap, lineOf(21).cap)
+    assert.equal(1925, lineOf(22).usual)
+    assert.equal(ref, lineOf(22).usualRef)
+    -- None of them known: no price, rather than another version's.
+    unit = nil
+    run:Refresh()
+    assert.is_nil(lineOf(21).usual)
+    -- A driver that cannot tell versions apart answers the item's price, whose source stays named.
+    unit = 1925
+    run:Refresh()
+    assert.equal(ref, lineOf(21).usualRef)
+  end)
+
   it("left to spend uses the floor when one is known, else the usual price", function()
     run:SetFloor(5, 29400, 999)
     assert.equal(150 * 29400 + 0, run:Totals().left)   -- line 7 has no usual and no floor: counts 0

@@ -9785,6 +9785,13 @@ function GC.Sniper.OnThrottleReady()
     end
   end
 
+  -- The BUY tab's own line, while that tab is up: the player waits on it too, and everything else of
+  -- ours stands aside for its question while it is out.
+  if view == "buy" and GC.Buy and GC.Buy.OnThrottleReady then
+    GC.Buy.OnThrottleReady()
+    if GC.Buy.QuotePending() then return end
+  end
+
   -- A purchase attempt in flight (the quiet zone -- see GC.Sniper.IsPurchaseQuiet) owns the
   -- throttled search slot until it resolves. Nothing below this line may compete with it: not
   -- a drill-down, not the book pass's own page, not the watch loop, not the verify walk.

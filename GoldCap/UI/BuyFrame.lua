@@ -590,6 +590,7 @@ local DRIVER = {
   haveOf = haveOf,
   usualUnit = usualUnit,
   usualRef = usualRef,
+  versionUnit = function(itemID, version, usual) return GC.Buy._VersionUnit(itemID, version, usual) end,
   -- A run's own cap when it has been given one in the run menu, the global setting otherwise,
   -- clamped at the read either way (see runCapPct/globalCapPct above).
   capPct = runCapPct,
@@ -1983,6 +1984,10 @@ function GC.Buy._SettleRead(attempt, line, lots, sent)
     attempt.lotList = lots
   end
   local lot = judgeLots(attempt, line)
+  if attempt.phase == "all" and lot and GC.Buy._ReadArmed(attempt, lot) then
+    attempt.phase, attempt.armLots, attempt.armSeq = "arm", lots, attempt.keySeq
+    lot = judgeLots(attempt, line)
+  end
   attempt.stage, attempt.quotedAt = "quoted", time()
   noteLots(line, attempt, lot)
   if attempt.phase == "all" and lot then
@@ -2082,9 +2087,38 @@ function GC.Buy._StepByName(attempt)
   return false
 end
 
+-- Whether the whole-item read was already the armed one: a buy search (GC.Buy._SendLotRead's answer,
+-- kept as the attempt's `keySeq`) on the very key its cheapest lot is filed under, with nothing
+-- searched since. That is all PlaceBid asks for, and the same search sent again cost a throttle turn
+-- before every buy of plain gear on WoW: Forever (owner's recording, 22.12: the lots on screen, the
+-- button on "..." for 1 to 1.8 s more).
+function GC.Buy._ReadArmed(attempt, lot)
+  local key = attempt.key or {}
+  return attempt.keySeq ~= nil and attempt.keySeq == (GC.Buy._searchSeq or 0) and lot.auctionID ~= 0
+    and (lot.itemLevel or 0) == (key.itemLevel or 0) and (lot.itemSuffix or 0) == (key.itemSuffix or 0)
+    and (lot.species or 0) == (key.battlePetSpeciesID or 0)
+end
+
+-- What a unit of the versions a line buys goes for, given what the item goes for: the same, as only
+-- WoW: Forever's own scan tells an item's versions apart (UI/BuyFrame_Camelot.lua).
+function GC.Buy._VersionUnit(_, _, usual) return usual end
+
+-- A quote that cannot go yet: the line owes it (GC.Buy._ReleaseOwed asks the moment it can), and its
+-- button says so (actionLabel). A hover over the line a click is waiting on keeps the click's word.
+function GC.Buy._OweQuote(line, clicked)
+  GC.Buy._quoteOwed = line.itemID
+  if clicked then
+    GC.Buy._owedByClick = line.itemID
+  elseif GC.Buy._owedByClick ~= line.itemID then
+    GC.Buy._owedByClick = nil
+  end
+  GC.Buy.RefreshIfShown()
+end
+
 -- A gear line's first read: a sell search on the bare key, which answers with every variant's lots,
 -- the player's own in rows of their own (see "A gear line's read" above). A field, so WoW: Forever,
--- whose server answers no sell search, can read it its own way (UI/BuyFrame_Camelot.lua).
+-- whose server answers no sell search, can read it its own way (UI/BuyFrame_Camelot.lua). Answers
+-- true when it was a buy search, which a press may bid on (GC.Buy._ReadArmed): never here.
 function GC.Buy._SendLotRead(key, sorts)
   C_AuctionHouse.SendSellSearchQuery(key, sorts, true)
 end
@@ -2125,21 +2159,23 @@ local function quote(line, clicked)
     waitNote("quote", "parked", ("item=%s keys=%s look=%s browse=%s details=%s"):format(line.itemID,
       tostring(keys), tostring(lookPending()), tostring(browsing),
       tostring(not (keys or lookPending() or browsing) and "asked" or "-")))
-    GC.Buy._quoteOwed = line.itemID
-    -- A hover over the line a click is waiting on keeps the click's word (the button's "...").
-    if clicked then
-      GC.Buy._owedByClick = line.itemID
-    elseif GC.Buy._owedByClick ~= line.itemID then
-      GC.Buy._owedByClick = nil
-    end
-    GC.Buy.RefreshIfShown() -- the button says it is waiting (actionLabel)
+    GC.Buy._OweQuote(line, clicked)
     return
   end
-  if not throttleReady() then return end
+  -- Nor into a throttle that is not ready: a press there did nothing at all, on a button that still
+  -- read "BUY 1" (owner's recording, 22.12). The auction house takes the next message about 0.6 s after
+  -- one, 1.2 s after a purchase, as the client refreshes the lots itself.
+  if not throttleReady() then
+    GC.Buy._OweQuote(line, clicked)
+    return
+  end
   -- Claimed as "buy-quote", not "buy": the NOW batch (TrySendRefresh) already claims "buy", and
   -- under a stuck throttle flag GC.Util paces one forced send per consumer -- sharing a name
   -- would have the board's refresh and the player's own hover taking turns in one window.
-  if GC.Util and GC.Util.ClaimThrottleSend and not GC.Util.ClaimThrottleSend("buy-quote") then return end
+  if GC.Util and GC.Util.ClaimThrottleSend and not GC.Util.ClaimThrottleSend("buy-quote") then
+    GC.Buy._OweQuote(line, clicked)
+    return
+  end
 
   -- A gear line (the client will not sell it as a commodity) is read whole first: a sell search on
   -- the bare key answers with every variant's lots, the player's own in rows of their own so
@@ -2148,10 +2184,11 @@ local function quote(line, clicked)
   local exact = line.exactKey
   local lotLine = exact ~= nil or not askableItem(line.itemID)
   local key = exact or C_AuctionHouse.MakeItemKey(line.itemID)
+  local buySearch = false
   if exact then
     C_AuctionHouse.SendSearchQuery(key, lotSorts(), true)
   elseif lotLine then
-    GC.Buy._SendLotRead(key, lotSorts())
+    buySearch = GC.Buy._SendLotRead(key, lotSorts()) == true
   else
     C_AuctionHouse.SendSearchQuery(key, {}, false)
   end
@@ -2168,6 +2205,7 @@ local function quote(line, clicked)
     lots = lotLine or nil, phase = lotLine and (exact and "arm" or "all") or nil, key = lotLine and key or nil,
     -- The armed read's search count (quoteFresh), taken after the send the post-hooks counted.
     armSeq = exact and (GC.Buy._searchSeq or 0) or nil,
+    keySeq = buySearch and (GC.Buy._searchSeq or 0) or nil,
   }
   waitNote("quote", "armed", ("item=%s %s"):format(line.itemID,
     lotLine and (exact and "buy search, exact key" or "sell search, bare key") or "commodity search"))
@@ -5099,6 +5137,9 @@ function GC.Buy.OnPurchaseCompleted(auctionID)
       -- The dock shows the line it stays on, and Enter acts on it.
       GC.Buy.RefreshIfShown()
       if attempt.refreshed then GC.Buy.OnItemResults(attempt.key) end
+    else
+      -- The next line is asked about now, not at the next second's tick.
+      GC.Buy._AskFocus()
     end
     return true
   end
@@ -5218,12 +5259,8 @@ end
 -- enough on its own: Auto is paused for as long as this tab is up, so on a quiet client
 -- nothing else sends anything and no readiness event ever fires.
 function GC.Buy.Tick()
-  -- A gear line's armed search the throttle held back (sendArm): first, ahead of anything that
-  -- would search over it.
   local arming = GC.Buy._attempt
-  if arming and arming.armDue then sendArm(arming) end
-  -- A gear line's read waiting on a browse by the item's name (GC.Buy._StepByName).
-  if arming and arming.byName then GC.Buy._StepByName(arming) end
+  GC.Buy._StepRead()
   if GC.BuyWaitDiag and GC.BuyWaitDiag.On() then
     if arming and arming.stage == "quoting" and not quotePending(arming) and not arming.timedOutNoted then
       arming.timedOutNoted = true
@@ -5240,9 +5277,32 @@ function GC.Buy.Tick()
   -- A quote held back (see quote): asked for again once nothing holds it, ahead of the refresh,
   -- which would otherwise take the moment with a batch of its own.
   GC.Buy._ReleaseOwed()
-  -- The dock's line is asked for its price once each time the dock moves onto it (a pick, a
-  -- purchase moving it on, the first line of a run), so its first press can buy: two presses a
-  -- line, as Blizzard's own buy page. Marked done only once the ask is on the wire or owed.
+  GC.Buy._AskFocus()
+  GC.Buy.TrySendRefresh()
+end
+
+-- What a gear line's read has waiting: its armed search the throttle held back (sendArm), first,
+-- ahead of anything that would search over it; then a browse by the item's name (_StepByName).
+function GC.Buy._StepRead()
+  local attempt = GC.Buy._attempt
+  if attempt and attempt.armDue then sendArm(attempt) end
+  if attempt and attempt.byName then GC.Buy._StepByName(attempt) end
+end
+
+-- The auction house takes a message again (GC.Sniper.OnThrottleReady, with this tab on screen): the
+-- dock's line goes on at once. On the tick alone, every step of a read waited out the rest of its
+-- second, two or three steps a piece of gear.
+function GC.Buy.OnThrottleReady()
+  if not (container and container:IsShown()) then return end
+  GC.Buy._StepRead()
+  GC.Buy._ReleaseOwed()
+  GC.Buy._AskFocus()
+end
+
+-- The dock's line is asked for its price once each time the dock moves onto it (a pick, a purchase
+-- moving it on, the first line of a run), so its first press can buy: two presses a line, as
+-- Blizzard's own buy page. Marked done only once the ask is on the wire or owed.
+function GC.Buy._AskFocus()
   local focus = GC.Buy._focus
   if focus and focus ~= GC.Buy._quotedFocus and container and container:IsShown() then
     local line = lineFor(focus)
@@ -5252,7 +5312,6 @@ function GC.Buy.Tick()
       GC.Buy._quotedFocus = focus
     end
   end
-  GC.Buy.TrySendRefresh()
 end
 
 -- The batch's answer, routed here by GC.Sniper._FoldKeysBatch because this tab is what asked.

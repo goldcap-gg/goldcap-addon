@@ -414,6 +414,29 @@ describe("BUY floor refresh", function()
     assert.equal(7, gc.Sniper._keyPoll:Book()[501].floor)
   end)
 
+  -- The client's own "takes a message again" event reaches BUY's line at once while BUY is up, and
+  -- nothing else of ours is sent into the turn its question took (owner's recording, 22.12).
+  it("hands the auction house's ready event to BUY's line first, and only while BUY is up", function()
+    local gc = load()
+    gc.Buy.Show()
+    browseRows = { { itemKey = { itemID = 101 }, minPrice = 900 } }
+    gc.Sniper.OnBrowseResults()
+    local calls, pending = 0, true
+    gc.Buy.OnThrottleReady = function() calls = calls + 1 end
+    gc.Buy.QuotePending = function() return pending end
+    gc.Sniper._keyPoll:SetTargets({ 501 })
+    local before = #sent
+    gc.Sniper.OnThrottleReady()
+    assert.equal(1, calls)
+    assert.equal(before, #sent)
+
+    setView("deals")
+    pending = false
+    gc.Sniper.OnThrottleReady()
+    assert.equal(1, calls)
+    assert.same({ 501 }, sent[#sent])
+  end)
+
   -- A craft line is not bought at the auction house, so a slot in the one batch the run gets
   -- would be spent on a price nothing can act on. Its reagents ARE bought, and are asked about.
   it("asks about a craft line's reagents and never about the craft line itself", function()

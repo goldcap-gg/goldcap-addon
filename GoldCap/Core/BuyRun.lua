@@ -234,6 +234,11 @@ function GC.BuyRun.New(run, driver)
       -- `capFrom` says whose ceiling it is ("yours" / "target" / "default"), for the words.
       entry.cap, entry.capFrom = capFor({ cc = entry.capCopper }, entry.usual, capPct,
         lineCaps and lineCaps[entry.itemID])
+      -- A line pinned to versions says what those go for. The cap above stays off the item's own price.
+      if entry.version and driver.versionUnit then
+        local unit = driver.versionUnit(entry.itemID, entry.version, entry.usual)
+        if unit ~= entry.usual then entry.usual, entry.usualRef = unit, nil end
+      end
       -- The LARGER of the two, never their sum. `have` and `bought` are two views of the same
       -- units the moment a purchase is delivered -- the buyer's bags hold what they just bought --
       -- so subtracting both counted every purchase twice: a line needing 10 that filled 6 read

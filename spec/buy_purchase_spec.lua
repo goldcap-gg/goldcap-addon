@@ -2058,11 +2058,89 @@ describe("BUY purchase", function()
       assert.same({ { sortOrder = 4, reverseSort = false } }, sent[1].sorts)
       assert.is_true(sent[1].separate)
       assert.is_true(GC.Buy._attempt.lots)
+      -- That search is the one a press bids on: the lot's own key, a buy search, nothing after it.
+      -- The same search sent again held the button on "..." for a second or two (owner, 22.12).
       GC.Buy.OnItemResults(AT20)
-      assert.same(AT20, sent[#sent].key) -- the cheapest lot's own key, armed
-      GC.Buy.OnItemResults(AT20)
+      assert.equal(1, #sent)
       assert.equal("quoted", GC.Buy._attempt.stage)
       assert.equal(11, GC.Buy._attempt.lot.auctionID)
+      press()
+      assert.same({ { auctionID = 11, amount = 900 } }, placed)
+    end)
+
+    it("on WoW: Forever searches the lot's key again when anything searched since the read", function()
+      helper.loadModule("UI/BuyFrame_Camelot.lua", GC)
+      local make = _G.C_AuctionHouse.MakeItemKey
+      _G.C_AuctionHouse.MakeItemKey = function(itemID, level, suffix, species)
+        return make(itemID, level or 20, suffix, species)
+      end
+      pick(rowWithText("Dark Leather Boots"))
+      hooks.SendBrowseQuery() -- Blizzard's own pane, before the answer is in
+      GC.Buy.OnItemResults(AT20)
+      assert.equal(2, #sent)
+      assert.equal("quoting", GC.Buy._attempt.stage)
+      GC.Buy.OnItemResults(AT20)
+      assert.equal(11, GC.Buy._attempt.lot.auctionID)
+    end)
+
+    -- The auction house takes a message about 0.6 s after the last, 1.2 s after a purchase (owner's
+    -- recordings). Until then a line's question waits, its button says so, and it goes the moment
+    -- the client says it can (GC.Buy.OnThrottleReady), not at the next second's tick.
+    describe("while the auction house takes no message", function()
+      local ready
+      before_each(function()
+        ready = true
+        _G.C_AuctionHouse.IsThrottledMessageSystemReady = function() return ready end
+      end)
+
+      it("keeps a press for the moment it does, the button on ... meanwhile", function()
+        ready = false
+        GC.Buy._focus = 201
+        GC.Buy.RefreshIfShown()
+        press()
+        assert.equal(0, #sellSent)
+        assert.equal("...", dock().buy.label)
+        ready = true
+        GC.Buy.OnThrottleReady()
+        assert.equal(1, #sellSent)
+        assert.is_nil(GC.Buy._quoteOwed)
+        -- One question: the tick that follows asks nothing more.
+        GC.Buy.Tick()
+        assert.equal(1, #sellSent)
+      end)
+
+      it("sends the lot's own search the moment it does", function()
+        pick(rowWithText("Dark Leather Boots"))
+        ready = false
+        GC.Buy.OnItemResults(BARE)
+        assert.equal(0, #sent)
+        ready = true
+        GC.Buy.OnThrottleReady()
+        assert.same(AT20, sent[1].key)
+      end)
+
+      it("asks about the next line after a purchase, never offering it a press that does nothing", function()
+        readBoots()
+        press()
+        ready = false
+        GC.Buy.OnPurchaseCompleted(11)
+        assert.equal(101, dock().lineItemID)
+        assert.equal("...", dock().buy.label)
+        local asked = #searches
+        ready = true
+        GC.Buy.OnThrottleReady()
+        assert.equal(asked + 1, #searches)
+        assert.equal(101, searches[#searches])
+      end)
+
+      it("asks nothing once the tab is off the screen", function()
+        ready = false
+        pick(rowWithText("Dark Leather Boots"))
+        GC.Buy.Hide()
+        ready = true
+        GC.Buy.OnThrottleReady()
+        assert.equal(0, #sellSent)
+      end)
     end)
 
     -- Gear with random suffixes on WoW: Forever: its lots are filed under one key per suffix, and
@@ -2099,12 +2177,13 @@ describe("BUY purchase", function()
         assert.equal("quoting", GC.Buy._attempt.stage)
         local before = #sent
         GC.Buy.Tick()
+        GC.Buy.OnThrottleReady()
         assert.equal(before, #sent, "nothing is searched while the browse is out")
         named = { entry = { itemID = 201, variants = {
           { itemLevel = 20, itemSuffix = 14300, battlePetSpeciesID = 0, floor = 700 },
           { itemLevel = 20, itemSuffix = 14301, battlePetSpeciesID = 0, floor = 500 },
         } } }
-        GC.Buy.Tick()
+        GC.Buy.OnThrottleReady()                                    -- the browse's answer brings its turn
         assert.same(BEAR, sent[#sent].key)
         GC.Buy.OnItemResults(BEAR)
         assert.equal("quoted", GC.Buy._attempt.stage)
@@ -2150,6 +2229,22 @@ describe("BUY purchase", function()
         after_each(function()
           _G.C_AuctionHouse.GetItemKeySampleLink = nil
           GC.Buy._keyVersions = {}
+        end)
+
+        -- The Rigid Tunic of Agility of 22.12: "market price" 19s, the plain tunic's, on a line
+        -- whose one lot was 3g 85s.
+        it("says what its version goes for in the player's scan, never the plain item's price", function()
+          GC.Data.GetItemValue = function() return { mv = 1925 } end
+          local row = function() return plain(rowWithText("Dark Leather Boots").cells.price:GetText()) end
+          GC.ForeverScan = { Gear = function() return { items = { [201] = "500:0:0:12720 38500:0:0:12718 39900:0:0:12718" } } end }
+          GC.Buy.RefreshIfShown()
+          gearRun({ i = 201, q = 1, cc = 40425, ver = "12718" })
+          assert.is_truthy(row():find("38500", 1, true) or row():find("3g 85s", 1, true), row())
+          -- A scan with no lot of it: no price at all, the cap its own.
+          GC.ForeverScan.Gear = function() return nil end
+          gearRun({ i = 201, q = 1, cc = 40425, ver = "12718" })
+          assert.is_nil(row():find("19", 1, true), row())
+          GC.ForeverScan = nil
         end)
 
         it("arms the cheaper variant not known yet, reads it as another version, and bids on its own", function()

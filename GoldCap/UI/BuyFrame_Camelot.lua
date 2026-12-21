@@ -10,8 +10,23 @@ local _, GC = ...
 -- two sell searches for a Shredder Operating Manual page went unanswered and two buy searches for
 -- it were answered at once (probe 08.11). A buy search answers for that one key's lots, so an item
 -- listed in several variants (a random suffix) is read for the variant its bare key names.
+-- Being a buy search, it is also the one a press bids on when the lot is filed under that very key
+-- (GC.Buy._ReadArmed), so plain gear takes one search, not two.
 function GC.Buy._SendLotRead(key, sorts)
   C_AuctionHouse.SendSearchQuery(key, sorts, true)
+  return true
+end
+
+-- What a unit of the versions a line buys goes for: the cheapest lot of them in the player's own scan
+-- (Core/ForeverGear.lua), or nil when it holds none. The item's own price is the plain piece's: a list
+-- said "market price" 19s 25c for a Rigid Tunic of Agility whose one lot was 3g 85s (owner, 22.12).
+function GC.Buy._VersionUnit(itemID, version)
+  local gear = GC.ForeverScan and GC.ForeverScan.Gear and GC.ForeverScan.Gear() or nil
+  local best = nil
+  for _, lot in ipairs(gear and GC.ForeverGear.Decode(gear.items[itemID]) or {}) do
+    if lot.bonus and version[lot.bonus] and (best == nil or lot.unit < best) then best = lot.unit end
+  end
+  return best
 end
 
 -- A gear line whose bare key answered no rows may be gear with random suffixes ("... of the
