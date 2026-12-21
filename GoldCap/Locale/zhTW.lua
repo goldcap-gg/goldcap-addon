@@ -371,7 +371,6 @@ GC.Locales.zhTW = {
   ["Missing cost"] = "缺少成本",
   ["NO LIVE PRICE YET"] = "尚無即時價格",
   ["YOUR LISTS"] = "你的清單",
-  ["NOT ON HAND %d"] = "不在手邊 %d",
   ["NOTHING TO CANCEL"] = "沒有可取消的",
   ["Needs a live price check before it can be bought."] = "需要先做一次即時價格檢查才能購買。",
   ["Needs gold"] = "需要金幣",
@@ -391,9 +390,6 @@ GC.Locales.zhTW = {
   ["Not enough gold on this character to buy what GoldCap finds"] = "此角色金幣不足，買不起 GoldCap 找到的交易",
   ["Not enough gold for these finds. Your bags fetch %s on the auction house: post them on SELL."] = "金幣不足，買不起這些交易。背包物品在拍賣場可賣 %s，請在 SELL 上架。",
   ["Not enough units on the Auction House to fill that quantity."] = "拍賣場上的數量不足以湊齊這個量。",
-  ["Not in your bags or listed. Mail or bank?"] = "不在背包也未上架。在信箱或銀行嗎？",
-  ["Not on hand: the stock is in the mail, the bank, or on another character"] =
-    "不在手邊：存貨在信箱、銀行或其他角色身上",
   ["The deposit outweighs the gain and is lost if unsold"] = "押金高於收益，未售出則押金不退",
   ["Nothing is being held back."] = "沒有任何項目被保留。",
   ["Nothing left to sell against after this buy, so there is no exit price."] =
@@ -781,7 +777,6 @@ GC.Locales.zhTW = {
   ["imported %d items for %s (%s). Prices are live now."] =
     "已匯入 %d 個道具 · %s（%s）。價格已生效。",
   ["in the mail"] = "在信箱",
-  ["in the mail, the bank or on another character"] = "在信箱、銀行或其他角色身上",
   ["is what this market absorbs. Past that you are buying stock you will sit on"] =
     "是這個市場能消化的量。再多就是壓在手裡的庫存",
   ["item %d"] = "道具 %d",
@@ -835,7 +830,6 @@ GC.Locales.zhTW = {
   ["not enough gold on this character: you need %s"] = "此角色金幣不足：需要 %s",
   ["not enough units left for that quantity, re-checking what remains..."] =
     "剩餘數量不足以買這麼多，正在重新檢查還剩多少...",
-  ["not priced: nothing on hand to sell"] = "未定價：手頭沒有可賣的物品",
   ["not ready to cancel"] = "尚未可取消",
   ["not ready to post"] = "尚未可上架",
   ["nothing listed"] = "沒有上架",
@@ -877,6 +871,8 @@ GC.Locales.zhTW = {
   ["relisting now would lock in a loss or a stall. Hold"] = "現在重新上架會鎖住虧損或滯銷。先保留",
   ["removed %d duplicate purchase records left by a mail-scan bug"] =
     "已刪除信件掃描錯誤留下的 %d 筆重複購買紀錄",
+  ["stopped counting %d units as stock: no character of yours holds them any more"] =
+    "不再把 %d 件計為庫存：你的角色都已不再持有它們",
   ["removed %d duplicate sale records left by a mail-scan bug"] =
     "已刪除信件掃描錯誤留下的 %d 筆重複販售紀錄",
   ["took out purchases a mail-scan bug had filed under the wrong item"] =
@@ -1862,13 +1858,6 @@ GC.Locales.zhTW = {
     "拍賣場價格需要至少 %d 件在售。",
   ["Sell for at least %s each to break even."] =
     "每件至少賣 %s 才能保本。",
-  -- SELL: Sold/used on a NOT ON HAND row (UI/Sell/CostDialog.lua).
-  ["Sold/used"] = "已售/已用",
-  ["Sold/used?"] = "已售/已用？",
-  ["Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history."] =
-    "賣給了商人、用掉了或送人了：GoldCap 不再把這些物品算作庫存。你付出的成本仍保留在它們的紀錄裡。",
-  ["Click again to stop counting these units as stock. There is no undo."] =
-    "再點一次，就不再把這些物品算作庫存。此操作無法復原。",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "已上架足夠",
   -- SELL: holds and the raise offer on WoW: Forever.

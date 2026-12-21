@@ -1,5 +1,15 @@
 # GoldCap
 
+## 0.62.1 (2026-12-21)
+
+- SELL lists only what is in your bags, on the auction house or still on its way to you. NOT ON HAND is
+  gone, and purchases you no longer have, such as gear you bought to disenchant, no longer fill NOT
+  SELLING. Something you keep in the bank is back in SELL, with what you paid, once it is in your bags.
+- GoldCap stops counting a purchase as stock by itself when none of your characters has it any more:
+  disenchanted, used up or given away. It takes a few days to be sure, and a chat line says how many
+  units it was. Your sales and profits stay as they were.
+- Logging in, /reload and the mailbox no longer get slower as your old purchases pile up.
+
 ## 0.62.0 (2026-12-21)
 
 - WoW: Forever: DEALS shows what an item sold for on each of the last 7 days, as a chart under the price

@@ -86,6 +86,51 @@ describe("the holdings record", function()
     end)
   end)
 
+  -- What Core/GoneStock.lua reads: one character's own places, and the items the last readings put
+  -- anywhere else it could have sent them, which it never judges.
+  describe("Places and ElsewhereItems", function()
+    local me, alt = "Bob-Argent Dawn", "Ann-Argent Dawn"
+
+    it("are empty when nothing was ever read", function()
+      assert.is_nil(HR.Places(me))
+      assert.same({}, HR.ElsewhereItems(me, "eu"))
+    end)
+
+    it("Places gives this character's last reading of each place read", function()
+      HR.Record(me, "eu", "bags", { [1] = 1 }, true, NOW)
+      HR.Record(me, "eu", "mail", { [4] = 2 }, false, NOW - 5)
+      local places = HR.Places(me)
+      assert.same({ [1] = 1 }, places.bags.items)
+      assert.same({ at = NOW - 5, full = false, items = { [4] = 2 } }, places.mail)
+      assert.is_nil(places.bank)
+      assert.is_nil(places.auctions)
+    end)
+
+    it("ElsewhereItems leaves out every place of this character's own", function()
+      HR.Record(me, "eu", "bags", { [1] = 1 }, true, NOW)
+      HR.Record(me, "eu", "auctions", { [2] = 1 }, true, NOW)
+      HR.Record(me, "eu", "bank", { [3] = 1 }, true, NOW)
+      HR.Record(me, "eu", "mail", { [4] = 1 }, true, NOW)
+      assert.same({}, HR.ElsewhereItems(me, "eu"))
+    end)
+
+    it("counts every place of another character of the region, and none of another region", function()
+      HR.Record(alt, "eu", "bags", { [1] = 1 }, true, NOW)
+      HR.Record(alt, "eu", "auctions", { [2] = 1 }, true, NOW)
+      HR.Record("Cid-Stormrage", "us", "bags", { [5] = 1 }, true, NOW)
+      assert.same({ [1] = true, [2] = true }, HR.ElsewhereItems(me, "eu"))
+    end)
+
+    it("counts the region's warband bank, its guild banks and what this character mailed", function()
+      HR.RecordWarband("eu", { [6] = 2 }, true, NOW)
+      HR.RecordWarband("us", { [9] = 2 }, true, NOW)
+      HR.RecordGuildTab("Guild-Argent Dawn", "eu", 1, { [7] = 1 }, NOW)
+      GC.db.holdings.sends = { { from = me, to = alt, region = "eu", at = NOW, items = { [8] = 1 } },
+        { from = alt, to = me, region = "eu", at = NOW, items = { [10] = 1 } } }
+      assert.same({ [6] = true, [7] = true, [8] = true }, HR.ElsewhereItems(me, "eu"))
+    end)
+  end)
+
   describe("Prune", function()
     it("prune keeps 50 characters and drops 91-day-old ones", function()
       HR.Record("Old-Realm", "eu", "bags", { [1] = 1 }, true, NOW - 91 * DAY)
@@ -799,6 +844,33 @@ for _, toc in ipairs({ "GoldCap/GoldCap.toc", "GoldCap/GoldCap_Camelot.toc" }) d
       onEvent(nil, "MAIL_SHOW")
       onEvent(nil, "MAIL_INBOX_UPDATE")
       assert.same({ at = 5000, full = true, items = { [2589] = 20 } }, chars()["Aiyana-Dentarg"].mail)
+    end)
+
+    -- Walking from the mailbox straight to an auctioneer shuts it with no MAIL_CLOSED (in game
+    -- 2026-12-21: six lots back in the bags stayed judged as gone). So the judgement follows the
+    -- mailbox's last word, once the bags have had time to say what came out of it.
+    it("judges what is gone a moment after the mailbox's last word, with no MAIL_CLOSED", function()
+      local timers, runs = {}, 0
+      _G.C_Timer = { After = function(seconds, fn) timers[#timers + 1] = { seconds = seconds, fn = fn } end }
+      GC.GoneStock.Run = function() runs = runs + 1; return 0 end
+      local box = Mailbox.new({ { sender = "Alt", items = { [1] = { itemID = 2589, count = 20 } } } })
+      for name, fn in pairs(box.api) do _G[name] = fn end
+      local function settled(from)
+        for index = from, #timers do if timers[index].seconds == 2 then timers[index].fn() end end
+      end
+      onEvent(nil, "MAIL_SHOW")
+      onEvent(nil, "MAIL_INBOX_UPDATE")
+      assert.equal(0, runs)
+      -- A mail taken before the first pass has settled: only the last pass is judged.
+      onEvent(nil, "MAIL_INBOX_UPDATE")
+      settled(1)
+      assert.equal(1, runs)
+      -- The close itself judges nothing: the bags may not have said yet what the last mail held.
+      local before = #timers
+      onEvent(nil, "MAIL_CLOSED")
+      assert.equal(1, runs)
+      settled(before + 1)
+      assert.equal(1, runs)
     end)
 
     it("records the auctions from an answered read only, and only a whole one", function()

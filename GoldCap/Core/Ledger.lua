@@ -471,6 +471,36 @@ local function planSnapshot(mails, context, byKey)
     generation = generation + 1 }
 end
 
+-- How long past its expiry a mail's occurrence is kept although no complete scan has missed it: the
+-- expiry a scan reads can sit an hour off (BUCKET_MATCH_TOLERANCE), and a day covers that whole.
+local OCCURRENCE_GRACE = 86400
+
+--- Drops the occurrences no mail can answer to any more, once a login (Core/Init.lua): a mail a
+--- complete scan found gone (`present == false`, which nothing ever matches again), or one past its
+--- expiry by a day. Never one a ledger row still carries the key of: the row and its occurrence leave
+--- together, so a rescan can never mint a second key for a mail that is still in the inbox (the
+--- 2026-08-17 duplicates). A player who buys a thousand items a night kept a thousand of these a
+--- night for good, and every inbox update walked them all. Returns how many went.
+function GC.Ledger.PruneOccurrences(now)
+  if not db or type(now) ~= "number" or not validOccurrenceStore() then return 0 end
+  local onLedger = {}
+  for _, entry in ipairs(type(db.ledger) == "table" and db.ledger or {}) do
+    if type(entry) == "table" and type(entry.key) == "string" then onLedger[entry.key] = true end
+  end
+  local list, count, dropped = db.mailOccurrences, #db.mailOccurrences, 0
+  for index = 1, count do
+    local occurrence = list[index]
+    local expired = occurrence.expiryBucket * BUCKET_SECONDS + OCCURRENCE_GRACE < now
+    list[index] = nil
+    if not onLedger[occurrence.key] and (occurrence.present == false or expired) then
+      dropped = dropped + 1
+    else
+      list[index - dropped] = occurrence
+    end
+  end
+  return dropped
+end
+
 -- `complete` gates the ABSENCE inference and the presence/generation bookkeeping, exactly as
 -- before -- but the NEW occurrences a plan allocated, and the sequence numbers they consumed,
 -- persist on EVERY scan. An entry was just Appended under each planned occurrence's key, and

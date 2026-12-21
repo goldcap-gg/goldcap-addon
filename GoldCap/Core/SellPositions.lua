@@ -1138,6 +1138,14 @@ function GC.SellPositions.Build(args)
     end
   end
 
+  -- Which items are in the bags or up on the auction house, in any form: a purchase that cannot be
+  -- told which form it is (below) is still on hand when the bags hold the item in some form.
+  local onHand = {}
+  for _, stock in ipairs(args.bagStock or {}) do
+    if type(stock) == "table" and positive(stock.itemID) and positive(stock.quantity) then onHand[stock.itemID] = true end
+  end
+  for itemID in pairs(lotsByItem) do onHand[itemID] = true end
+
   for itemID, batches in pairs(scoped) do
     local target = uniqueVariants(known[itemID] or batches, lotsByItem[itemID] or {})
     for _, batch in ipairs(batches) do
@@ -1155,7 +1163,12 @@ function GC.SellPositions.Build(args)
           trackedQty = 0, listedQty = 0, exposureQty = batch.remainingQty,
           knownQty = batch.remainingQty, knownCost = batch.remainingTotal,
           listedValue = 0, coverage = "UNKNOWN", projectedNet = nil, profit = nil,
-          status = "REPAIR_IDENTITY", facts = { unassignedAcquisition = true },
+          -- `notOnHand`: none of the item is in the bags or listed, in any form. A purchase made
+          -- outside GoldCap and then disenchanted or used is exactly this, and there is nothing to
+          -- post (2026-12-21: a player had 1,158 of them in NOT SELLING, no way to clear one): SELL
+          -- shows it no more than the rest of what is not on hand (Services/Sell/Compose.lua's onHand).
+          status = "REPAIR_IDENTITY",
+          facts = { unassignedAcquisition = true, notOnHand = not onHand[batch.itemID] },
         }
       end
     end

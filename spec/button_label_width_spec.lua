@@ -36,8 +36,7 @@ describe("row button labels fit the button", function()
   -- `budget` is the character budget Korean and Chinese keep (7.8px a character at 1.3).
   local ROW_BUTTONS = {
     { what = "the 86px Sell action button", width = 86, room = 86, budget = 11,
-      keys = { "Set cost", "Post", "Cancel lot", "Cancel lot?", "Remove", "Remove?", "Confirm", "Pricing…",
-        "Sold/used", "Sold/used?" } },
+      keys = { "Set cost", "Post", "Cancel lot", "Cancel lot?", "Remove", "Remove?", "Confirm", "Pricing…" } },
     { what = "the 64px Deals buy button", width = 64, room = 64, budget = 8, keys = { "Buy", "Check", "Avoid" } },
     { what = "the 86px Sell action button beside its spinner", width = 86, room = 86 - 15, busy = true,
       budget = 9, keys = { "Posting…" } },

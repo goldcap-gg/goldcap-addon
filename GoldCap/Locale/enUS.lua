@@ -203,7 +203,6 @@ GC.Locales.enUS = {
   ["Max units per buy"] = "Max units per buy",
   ["Mount cost cleared."] = "Mount cost cleared.",
   ["Mount cost set to %s."] = "Mount cost set to %s.",
-  ["NOT ON HAND %d"] = "NOT ON HAND %d",
   ["Needs gold"] = "Needs gold",
   ["No answer yet, listening for a minute"] = "No answer yet, listening for a minute",
   ["No scan with gear in it yet. Open the auction house and let GoldCap scan it."] =
@@ -316,7 +315,6 @@ GC.Locales.enUS = {
   ["fresh"] = "fresh",
   ["hold"] = "hold",
   ["ilvl %d"] = "ilvl %d",
-  ["in the mail, the bank or on another character"] = "in the mail, the bank or on another character",
   ["leave these alone"] = "leave these alone",
   ["level %d"] = "level %d",
   ["market %s"] = "market %s",
@@ -328,7 +326,6 @@ GC.Locales.enUS = {
   ["no market figure for caged pets"] = "no market figure for caged pets",
   ["no market figure for this item level"] = "no market figure for this item level",
   ["not enough gold on this character: you need %s"] = "not enough gold on this character: you need %s",
-  ["not priced: nothing on hand to sell"] = "not priced: nothing on hand to sell",
   ["nothing at or under your cap of %s"] = "nothing at or under your cap of %s",
   ["oldest units sell first"] = "oldest units sell first",
   ["open the auction house once so GoldCap can tell how these sell"] =
@@ -527,9 +524,6 @@ GC.Locales.enUS = {
   ["No sales data for this item."] = "No sales data for this item.",
   ["Not enough units on the Auction House to fill that quantity."] =
     "Not enough units on the Auction House to fill that quantity.",
-  ["Not in your bags or listed. Mail or bank?"] = "Not in your bags or listed. Mail or bank?",
-  ["Not on hand: the stock is in the mail, the bank, or on another character"] =
-    "Not on hand: the stock is in the mail, the bank, or on another character",
   ["The deposit outweighs the gain and is lost if unsold"] = "The deposit outweighs the gain and is lost if unsold",
   ["Nothing is being held back."] = "Nothing is being held back.",
   ["Nothing left to sell against after this buy, so there is no exit price."] =
@@ -979,6 +973,9 @@ GC.Locales.enUS = {
   ["relisting now would lock in a loss or a stall. Hold"] = "relisting now would lock in a loss or a stall. Hold",
   ["removed %d duplicate purchase record left by a mail-scan bug"] = "removed %d duplicate purchase record left by a mail-scan bug",
   ["removed %d duplicate purchase records left by a mail-scan bug"] = "removed %d duplicate purchase records left by a mail-scan bug",
+  -- Core/GoneStock.lua: purchases no place holds any more, written off on their own.
+  ["stopped counting %d units as stock: no character of yours holds them any more"] =
+    "stopped counting %d units as stock: no character of yours holds them any more",
   ["removed %d duplicate sale record left by a mail-scan bug"] = "removed %d duplicate sale record left by a mail-scan bug",
   ["removed %d duplicate sale records left by a mail-scan bug"] = "removed %d duplicate sale records left by a mail-scan bug",
   ["took out purchases a mail-scan bug had filed under the wrong item"] =
@@ -1956,13 +1953,6 @@ GC.Locales.enUS = {
     "An auction house price needs at least %d listed.",
   ["Sell for at least %s each to break even."] =
     "Sell for at least %s each to break even.",
-  -- SELL: Sold/used on a NOT ON HAND row (UI/Sell/CostDialog.lua).
-  ["Sold/used"] = "Sold/used",
-  ["Sold/used?"] = "Sold/used?",
-  ["Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history."] =
-    "Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history.",
-  ["Click again to stop counting these units as stock. There is no undo."] =
-    "Click again to stop counting these units as stock. There is no undo.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "Enough listed",
   -- SELL: holds and the raise offer on WoW: Forever.

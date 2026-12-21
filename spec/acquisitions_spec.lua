@@ -207,38 +207,55 @@ describe("Acquisition store", function()
     assert.same({}, db.acquisitionRealized)
   end)
 
-  -- SELL's "Sold/used" on a NOT ON HAND row: the player says where the units went when nothing
-  -- else could see it. The lot stays, with its purchase; only what it still holds is spent.
-  it("retires a goldcap lot's remaining units under its own key and keeps the lot", function()
-    local batch = record({ source = "goldcap", evidenceKey = "deal:1", quantity = 4, total = 1440 })
+  -- Core/GoneStock.lua's write-off of units no place holds any more: the lots stay, with their
+  -- purchase; only what they still hold is spent, the oldest first.
+  it("writes off an item's oldest units under its own key and keeps the lots", function()
+    local old = record({ source = "goldcap", evidenceKey = "deal:1", quantity = 4, total = 1440, acquiredAt = 100 })
+    local new = record({ evidenceKey = "deal:2", quantity = 2, total = 1000, acquiredAt = 200 })
     assert.truthy(GC.Acquisitions.Consume("commodity:42", 1, "sale:1", 5, context))
-    assert.equal(3, GC.Acquisitions.Retire({ batch.id }, 20, context))
-    local key = table.concat({ "retired", batch.id, "20" }, "\1")
-    assert.equal(0, batch.remainingQty)
-    assert.equal(0, batch.remainingTotal)
-    assert.equal(4, batch.originalQty)
-    assert.equal(1440, batch.originalTotal)
-    assert.is_true(batch.consumedEvidenceKeys[key])
-    assert.is_true(batch.consumedEvidenceKeys["sale:1"])
+    assert.equal(4, GC.Acquisitions.WriteOff(42, 4, 300, context))
+    local key = table.concat({ "gone", "eu", context.char, "42", "300" }, "\1")
+    assert.equal(0, old.remainingQty)
+    assert.equal(0, old.remainingTotal)
+    assert.equal(4, old.originalQty)
+    assert.equal(1440, old.originalTotal)
+    assert.equal(1, new.remainingQty)
+    assert.equal(500, new.remainingTotal)
+    assert.is_true(old.consumedEvidenceKeys[key])
+    assert.is_true(old.consumedEvidenceKeys["sale:1"])
     assert.is_true(db.acquisitionConsumptionEvidence[key])
-    assert.equal(batch, GC.Acquisitions.GetAll()[1])
-    assert.equal(0, #GC.Acquisitions.GetActive(context))
+    assert.equal(old, GC.Acquisitions.GetAll()[1])
     assert.same({}, db.acquisitionRealized)
   end)
 
-  it("refuses to retire the same lot twice", function()
-    local batch = record({ source = "goldcap", evidenceKey = "deal:1" })
-    assert.equal(2, GC.Acquisitions.Retire({ batch.id }, 20, context))
-    assert.equal(0, GC.Acquisitions.Retire({ batch.id }, 20, context))
-    assert.equal(0, GC.Acquisitions.Retire({ batch.id }, 21, context))
-    assert.equal(0, batch.remainingQty)
+  it("writes off all or nothing, and the same write-off once", function()
+    record({ evidenceKey = "deal:1" })
+    assert.equal(0, GC.Acquisitions.WriteOff(42, 3, 20, context))
+    assert.equal(2, GC.Acquisitions.GetActive(context)[1].remainingQty)
+    assert.equal(1, GC.Acquisitions.WriteOff(42, 1, 20, context))
+    assert.equal(0, GC.Acquisitions.WriteOff(42, 1, 20, context))
+    assert.equal(1, GC.Acquisitions.GetActive(context)[1].remainingQty)
   end)
 
-  it("retires only this character's and region's lots", function()
+  -- A purchase GoldCap cannot tell the version of (bought outside GoldCap, of an item with several
+  -- versions) has no position key, and is written off with the rest of its item.
+  it("writes off a purchase that has no position key beside one that has", function()
+    local keyless = GC.Acquisitions.Record({ source = "auction_house", itemID = 42, quantity = 2, total = 5000,
+      acquiredAt = 50, evidenceKey = "mail:1", character = context.char, region = context.region })
+    local keyed = record({ evidenceKey = "deal:1", acquiredAt = 100 })
+    assert.is_nil(keyless.positionKey)
+    assert.equal(3, GC.Acquisitions.WriteOff(42, 3, 20, context))
+    assert.equal(0, keyless.remainingQty)
+    assert.equal(1, keyed.remainingQty)
+  end)
+
+  it("writes off only this character's and region's lots", function()
     local alt = record({ evidenceKey = "tx:alt", character = "B-R" })
+    local us = record({ evidenceKey = "tx:us", region = "us" })
     local mine = record({ evidenceKey = "tx:mine" })
-    assert.equal(2, GC.Acquisitions.Retire({ alt.id, mine.id }, 20, context))
+    assert.equal(2, GC.Acquisitions.WriteOff(42, 2, 20, context))
     assert.equal(2, alt.remainingQty)
+    assert.equal(2, us.remainingQty)
     assert.equal(0, mine.remainingQty)
   end)
 
@@ -444,6 +461,49 @@ describe("Acquisition store", function()
     assert.equal(2, #GC.Acquisitions.GetAll())
     assert.equal(42, GC.Acquisitions.GetAll()[1].itemID)
     assert.equal(44, GC.Acquisitions.GetAll()[2].itemID)
+  end)
+
+  -- The login pass reads the store once for all its rows (activeWithEvidenceIn): a player with
+  -- thousands of purchases waited 25 s on a /reload (2026-12-21). What it reads must still follow
+  -- what the pass itself writes, row by row.
+  describe("the login pass over the ledger", function()
+    local function mail(key, itemID, total)
+      return { key = key, kind = "buy", source = "mail", itemID = itemID, itemName = "Item " .. itemID,
+        qty = 1, total = total, at = 600, char = context.char, region = context.region }
+    end
+
+    it("books a buyer mail once when the ledger holds it twice", function()
+      local ledger = { mail("mail:1", 7001, 2500), mail("mail:1", 7001, 2500) }
+      GC.Acquisitions.MigrateLegacy({}, ledger)
+      local all = GC.Acquisitions.GetAll()
+      assert.equal(1, #all)
+      assert.equal("mail:1", all[1].mailEvidenceKey)
+    end)
+
+    it("finds a batch booked by an earlier row, and a sniper row's batch booked in the same pass", function()
+      local ledger = {
+        mail("mail:1", 7001, 2500),
+        { key = "snipe:9", kind = "buy", source = "goldcap_sniper", itemID = 9, qty = 1, total = 75, at = 520,
+          char = context.char, region = context.region },
+        mail("mail:2", 7002, 2600),
+        { key = "snipe:9", kind = "buy", source = "goldcap_sniper", itemID = 9, qty = 1, total = 75, at = 520,
+          char = context.char, region = context.region },
+        mail("mail:1", 7001, 2500),
+      }
+      GC.Acquisitions.MigrateLegacy({}, ledger)
+      assert.equal(3, #GC.Acquisitions.GetAll())
+      GC.Acquisitions.MigrateLegacy({}, ledger) -- the next login changes nothing
+      assert.equal(3, #GC.Acquisitions.GetAll())
+    end)
+
+    it("attaches a buyer mail to the batch that lost it, as at any login", function()
+      local batch = GC.Acquisitions.Record({ source = "auction_house", itemID = 7001, quantity = 1, total = 2500,
+        acquiredAt = 600, character = context.char, region = context.region })
+      GC.Acquisitions.MigrateLegacy({}, { mail("mail:1", 7001, 2500) })
+      assert.equal(1, #GC.Acquisitions.GetAll())
+      assert.equal("mail:1", batch.mailEvidenceKey)
+      assert.is_true(batch.evidenceKeys["mail:1"])
+    end)
   end)
 
   it("attaches buyer mail to one compatible active batch without replacing its source", function()

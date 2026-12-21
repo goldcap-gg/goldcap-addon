@@ -373,7 +373,6 @@ GC.Locales.koKR = {
   ["Missing cost"] = "매입가 없음",
   ["NO LIVE PRICE YET"] = "아직 실시간 가격 없음",
   ["YOUR LISTS"] = "내 목록",
-  ["NOT ON HAND %d"] = "수중에 없음 %d",
   ["NOTHING TO CANCEL"] = "취소할 것 없음",
   ["Needs a live price check before it can be bought."] = "구매하려면 먼저 실시간 시세 확인이 필요합니다.",
   ["Needs gold"] = "골드 필요",
@@ -393,9 +392,6 @@ GC.Locales.koKR = {
   ["Not enough gold on this character to buy what GoldCap finds"] = "이 캐릭터의 골드로는 GoldCap이 찾은 매물을 살 수 없음",
   ["Not enough gold for these finds. Your bags fetch %s on the auction house: post them on SELL."] = "찾은 매물을 살 골드가 부족합니다. 가방의 물건은 경매장에서 %s에 팔립니다. SELL에서 등록하세요.",
   ["Not enough units on the Auction House to fill that quantity."] = "경매장에 그 수량을 채울 만큼의 물량이 없습니다.",
-  ["Not in your bags or listed. Mail or bank?"] = "가방에도 없고 등록도 안 됨. 우편함이나 은행인가요?",
-  ["Not on hand: the stock is in the mail, the bank, or on another character"] =
-    "보유 중이 아님. 물량이 우편함, 은행 또는 다른 캐릭터에 있습니다",
   ["The deposit outweighs the gain and is lost if unsold"] = "등록비가 이익보다 크고, 팔리지 않으면 잃습니다",
   ["Nothing is being held back."] = "보류된 것이 없습니다.",
   ["Nothing left to sell against after this buy, so there is no exit price."] =
@@ -795,7 +791,6 @@ GC.Locales.koKR = {
   ["imported %d items for %s (%s). Prices are live now."] =
     "아이템 %d개를 가져왔습니다 · %s (%s). 이제 시세가 반영됩니다.",
   ["in the mail"] = "우편함에 있음",
-  ["in the mail, the bank or on another character"] = "우편함, 은행 또는 다른 캐릭터에 있음",
   ["is what this market absorbs. Past that you are buying stock you will sit on"] =
     "가 이 시장이 소화하는 양입니다. 그 이상은 떠안게 될 재고입니다",
   ["item %d"] = "아이템 %d",
@@ -852,7 +847,6 @@ GC.Locales.koKR = {
   ["not enough gold on this character: you need %s"] = "이 캐릭터의 골드가 부족합니다. %s 필요",
   ["not enough units left for that quantity, re-checking what remains..."] =
     "해당 수량만큼 남아 있지 않습니다. 남은 물량을 다시 확인하는 중...",
-  ["not priced: nothing on hand to sell"] = "가격 없음: 판매할 물건이 없습니다",
   ["not ready to cancel"] = "취소할 준비가 되지 않았습니다",
   ["not ready to post"] = "등록할 준비가 되지 않았습니다",
   ["nothing listed"] = "등록된 것이 없습니다",
@@ -897,6 +891,8 @@ GC.Locales.koKR = {
     "지금 재등록하면 손실이나 정체가 확정됩니다. 보류하세요",
   ["removed %d duplicate purchase records left by a mail-scan bug"] =
     "우편 검사 오류로 남은 중복 구매 기록 %d건을 삭제했습니다",
+  ["stopped counting %d units as stock: no character of yours holds them any more"] =
+    "어느 캐릭터에도 더 이상 없는 %d개를 재고에서 뺐습니다",
   ["removed %d duplicate sale records left by a mail-scan bug"] =
     "우편 검사 오류로 남은 중복 판매 기록 %d건을 삭제했습니다",
   ["took out purchases a mail-scan bug had filed under the wrong item"] =
@@ -1896,13 +1892,6 @@ GC.Locales.koKR = {
     "경매장 가격은 최소 %d개가 등록되어 있어야 합니다.",
   ["Sell for at least %s each to break even."] =
     "본전을 찾으려면 개당 최소 %s에 파세요.",
-  -- SELL: Sold/used on a NOT ON HAND row (UI/Sell/CostDialog.lua).
-  ["Sold/used"] = "소진 처리",
-  ["Sold/used?"] = "소진 처리?",
-  ["Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history."] =
-    "상인에게 팔았거나, 다 썼거나, 남에게 준 경우: GoldCap이 이 물량을 더 이상 재고로 세지 않습니다. 지불한 금액은 기록에 남습니다.",
-  ["Click again to stop counting these units as stock. There is no undo."] =
-    "한 번 더 누르면 이 물량을 더 이상 재고로 세지 않습니다. 되돌릴 수 없습니다.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "충분히 올림",
   -- SELL: holds and the raise offer on WoW: Forever.

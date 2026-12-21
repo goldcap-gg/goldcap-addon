@@ -378,7 +378,6 @@ GC.Locales.ukUA = {
   ["NO LIVE PRICE YET"] = "ПОКИ НЕМАЄ ЖИВОЇ ЦІНИ",
   ["YOUR LISTS"] = "ВАШІ СПИСКИ",
   ["NO COST"] = "БЕЗ ЧЕКА",
-  ["NOT ON HAND %d"] = "НЕМАЄ НА РУКАХ %d",
   ["NOTHING TO CANCEL"] = "НЕМА ЩО СКАСОВУВАТИ",
   ["Needs a live price check before it can be bought."] =
     "Перед покупкою потрібна жива перевірка ціни.",
@@ -404,10 +403,6 @@ GC.Locales.ukUA = {
   ["Not enough gold for these finds. Your bags fetch %s on the auction house: post them on SELL."] = "Бракує золота на знахідки. Речі в сумках коштують %s на аукціоні: виставте їх у SELL.",
   ["Not enough units on the Auction House to fill that quantity."] =
     "На аукціоні не вистачає одиниць, щоб набрати цю кількість.",
-  ["Not in your bags or listed. Mail or bank?"] =
-    "Немає в сумках і не виставлено. Пошта чи банк?",
-  ["Not on hand: the stock is in the mail, the bank, or on another character"] =
-    "Немає під рукою: запас у пошті, банку або на іншому персонажі",
   ["The deposit outweighs the gain and is lost if unsold"] = "Застава більша за вигоду і пропаде, якщо не куплять",
   ["Nothing is being held back."] = "Нічого не притримано.",
   ["Nothing left to sell against after this buy, so there is no exit price."] =
@@ -815,7 +810,6 @@ GC.Locales.ukUA = {
   ["imported %d items for %s (%s). Prices are live now."] =
     "імпортовано %d предметів для %s (%s). Ціни вже живі.",
   ["in the mail"] = "у пошті",
-  ["in the mail, the bank or on another character"] = "у пошті, у банку або на іншому персонажі",
   ["is what this market absorbs. Past that you are buying stock you will sit on"] =
     "стільки цей ринок перетравлює. Понад те ви купуєте товар, що зависне",
   ["item %d"] = "предмет %d",
@@ -870,7 +864,6 @@ GC.Locales.ukUA = {
   ["not enough gold on this character: you need %s"] = "недостатньо золота на цьому персонажі: потрібно %s",
   ["not enough units left for that quantity, re-checking what remains..."] =
     "для такої кількості одиниць уже не вистачає, перевіряємо ще раз, що лишилося...",
-  ["not priced: nothing on hand to sell"] = "без ціни: продавати нічого",
   ["not ready to cancel"] = "не готово до скасування",
   ["not ready to post"] = "не готово до виставлення",
   ["nothing in your bags to price"] = "у сумках немає чого оцінювати",
@@ -921,6 +914,8 @@ GC.Locales.ukUA = {
     "перевиставлення зараз зафіксує збиток або застій. Притримайте",
   ["removed %d duplicate purchase records left by a mail-scan bug"] =
     "видалено %d дубльованих записів купівлі, залишених помилкою сканування пошти",
+  ["stopped counting %d units as stock: no character of yours holds them any more"] =
+    "%d шт. більше не вважаються запасом: їх немає в жодного з ваших персонажів",
   ["removed %d duplicate sale records left by a mail-scan bug"] =
     "видалено %d дубльованих записів продажу, залишених помилкою сканування пошти",
   ["took out purchases a mail-scan bug had filed under the wrong item"] =
@@ -2035,13 +2030,6 @@ GC.Locales.ukUA = {
     "Для ціни аукціону потрібно щонайменше %d шт. у продажу.",
   ["Sell for at least %s each to break even."] =
     "Продавайте не дешевше %s за шт., щоб вийти в нуль.",
-  -- SELL: Sold/used on a NOT ON HAND row (UI/Sell/CostDialog.lua).
-  ["Sold/used"] = "Списати",
-  ["Sold/used?"] = "Списати?",
-  ["Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history."] =
-    "Продано торговцю, витрачено або віддано: GoldCap більше не рахує ці одиниці запасом. Те, що ви заплатили, лишається в їхній історії.",
-  ["Click again to stop counting these units as stock. There is no undo."] =
-    "Натисніть ще раз, щоб більше не рахувати ці одиниці запасом. Скасувати це не можна.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "Виставлено досить",
   -- SELL: holds and the raise offer on WoW: Forever.

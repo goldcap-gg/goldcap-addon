@@ -168,6 +168,52 @@ function HR.Prune(now)
   for i = 1, #kept - C.MAX_CHARS do s.chars[kept[i].key] = nil end
 end
 
+local function addItems(set, p)
+  if type(p) == "table" and type(p.items) == "table" then
+    for itemID, n in pairs(p.items) do
+      if isCount(itemID) and isCount(n) then set[itemID] = true end
+    end
+  end
+end
+
+--- `char`'s last reading of each place, as { bags = P, bank = P, mail = P, auctions = P } (a place
+--- never read is absent), or nil when nothing of it was read. Read-only: the store's own tables.
+function HR.Places(char)
+  local s = store(false)
+  local c = s and isKey(char) and s.chars[char] or nil
+  if type(c) ~= "table" then return nil end
+  local places = {}
+  for place in pairs(C.PLACES) do
+    if type(c[place]) == "table" then places[place] = c[place] end
+  end
+  return places
+end
+
+--- Every item the last readings put somewhere other than `char`'s own places, as
+--- { [itemID] = true }: another character of `region` (bags, bank, mailbox, auctions), the region's
+--- warband bank, a guild bank of the region, or a mail `char` sent with it. Core/GoneStock.lua
+--- judges no item found here: stock that only moved keeps its cost. Empty when nothing was read.
+function HR.ElsewhereItems(char, region)
+  local set = {}
+  local s = store(false)
+  if not s or not isKey(char) then return set end
+  for key, c in pairs(s.chars) do
+    if key ~= char and type(c) == "table" and c.region == region then
+      for place in pairs(C.PLACES) do addItems(set, c[place]) end
+    end
+  end
+  addItems(set, s.warband[region])
+  for _, g in pairs(s.guilds) do
+    if type(g) == "table" and g.region == region and type(g.tabs) == "table" then
+      for _, tab in pairs(g.tabs) do addItems(set, tab) end
+    end
+  end
+  for _, send in ipairs(s.sends) do
+    if type(send) == "table" and send.from == char then addItems(set, send) end
+  end
+  return set
+end
+
 --- Every item in `bags` (container ids) with its count, as { [itemID] = count }, and whether the
 --- reading is full: only when the first container reports slots (the backpack: none at login before
 --- the client has the bags) and every occupied slot names its item. `api` is C_Container's

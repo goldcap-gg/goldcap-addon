@@ -383,7 +383,6 @@ GC.Locales.itIT = {
   ["Missing cost"] = "Costo mancante",
   ["NO LIVE PRICE YET"] = "ANCORA NESSUN PREZZO DAL VIVO",
   ["YOUR LISTS"] = "LE TUE LISTE",
-  ["NOT ON HAND %d"] = "NON A PORTATA %d",
   ["NOTHING TO CANCEL"] = "NIENTE DA ANNULLARE",
   ["Needs a live price check before it can be bought."] =
     "Serve un controllo del prezzo dal vivo prima di poterlo comprare.",
@@ -410,10 +409,6 @@ GC.Locales.itIT = {
   ["Not enough gold for these finds. Your bags fetch %s on the auction house: post them on SELL."] = "Oro insufficiente per queste offerte. Le tue borse valgono %s all'asta: mettile in vendita in SELL.",
   ["Not enough units on the Auction House to fill that quantity."] =
     "Non ci sono abbastanza unità alla casa d'aste per quella quantità.",
-  ["Not in your bags or listed. Mail or bank?"] =
-    "Né nelle borse né in vendita. Posta o banca?",
-  ["Not on hand: the stock is in the mail, the bank, or on another character"] =
-    "Non a portata di mano: la scorta è nella posta, in banca o su un altro personaggio",
   ["The deposit outweighs the gain and is lost if unsold"] = "La cauzione supera il guadagno e si perde se resta invenduto",
   ["Nothing is being held back."] = "Non è trattenuto nulla.",
   ["Nothing left to sell against after this buy, so there is no exit price."] =
@@ -833,7 +828,6 @@ GC.Locales.itIT = {
   ["imported %d items for %s (%s). Prices are live now."] =
     "importati %d oggetti per %s (%s). I prezzi sono attivi.",
   ["in the mail"] = "nella posta",
-  ["in the mail, the bank or on another character"] = "nella posta, in banca o su un altro personaggio",
   ["is what this market absorbs. Past that you are buying stock you will sit on"] =
     "è quanto assorbe questo mercato. Oltre compri merce che ti resterà in mano",
   ["item %d"] = "oggetto %d",
@@ -891,7 +885,6 @@ GC.Locales.itIT = {
   ["not enough gold on this character: you need %s"] = "oro insufficiente su questo personaggio: ti servono %s",
   ["not enough units left for that quantity, re-checking what remains..."] =
     "non restano abbastanza unità per quella quantità, ricontrollo di ciò che resta...",
-  ["not priced: nothing on hand to sell"] = "nessun prezzo: niente da vendere a disposizione",
   ["not ready to cancel"] = "non ancora pronto per l'annullamento",
   ["not ready to post"] = "non ancora pronto per la vendita",
   ["nothing listed"] = "niente in vendita",
@@ -939,6 +932,8 @@ GC.Locales.itIT = {
     "rimettere in vendita adesso fisserebbe una perdita o uno stallo. Aspetta",
   ["removed %d duplicate purchase records left by a mail-scan bug"] =
     "eliminati %d registri di acquisto duplicati lasciati da un errore nella lettura della posta",
+  ["stopped counting %d units as stock: no character of yours holds them any more"] =
+    "%d unità non contano più come scorte: nessuno dei tuoi personaggi le ha ancora",
   ["removed %d duplicate sale records left by a mail-scan bug"] =
     "eliminati %d registri di vendita duplicati lasciati da un errore nella lettura della posta",
   ["took out purchases a mail-scan bug had filed under the wrong item"] =
@@ -1963,13 +1958,6 @@ GC.Locales.itIT = {
     "Un prezzo della casa d'aste richiede almeno %d unità in vendita.",
   ["Sell for at least %s each to break even."] =
     "Vendi ad almeno %s l'uno per andare in pari.",
-  -- SELL: Sold/used on a NOT ON HAND row (UI/Sell/CostDialog.lua).
-  ["Sold/used"] = "Esaurito",
-  ["Sold/used?"] = "Esaurito?",
-  ["Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history."] =
-    "Venduto a un mercante, consumato o regalato: GoldCap smette di contare queste unità come scorte. Quello che hai pagato resta nella loro cronologia.",
-  ["Click again to stop counting these units as stock. There is no undo."] =
-    "Clicca di nuovo per non contare più queste unità come scorte. Non si può annullare.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "Già abbastanza in vendita",
   -- SELL: holds and the raise offer on WoW: Forever.

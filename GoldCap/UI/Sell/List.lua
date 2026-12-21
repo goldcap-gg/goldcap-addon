@@ -1,5 +1,5 @@
 -- The Sell list: the deck on screen, row by row. List.RenderRows builds the entries for the deck --
--- its MY LOTS sections, the NOT ON HAND fold, the stock waiting for the auction house, and for the
+-- its MY LOTS sections, the stock waiting for the auction house, and for the
 -- open position the inspector's lines -- binds each to a pooled row (UI/Sell/Row.lua) and places it
 -- in the list or in the inspector. Also the columns and their headings, each sized to fit its
 -- words in every language. Moved from UI/SellFrame.lua as it was.
@@ -249,21 +249,15 @@ function ROW.bySection(filtered)
 end
 
 -- TO POST, once the player keeps a selling list (GC.Sell.IsSelling): what POST lists, then what
--- only its own row's Post does, each in the order it came. Stock not on hand belongs to neither:
--- it keeps its place at the end, where renderRows folds it.
+-- only its own row's Post does, each in the order it came.
 function ROW.bySelling(filtered)
   local selling = { id = "selling", positions = {} }
   local notSelling = { id = "notSelling", positions = {} }
-  local away = {}
   for _, position in ipairs(filtered) do
-    if not position.unresolved and (position.bagQty or 0) == 0 and (position.listedQty or 0) == 0 then
-      away[#away + 1] = position
-    else
-      -- A row whose identity is not settled is never POST's to list, whatever was bought.
-      local listable = not position.unresolved and type(position.positionKey) == "string"
-      local section = listable and GC.Sell.IsSelling(position) and selling or notSelling
-      section.positions[#section.positions + 1] = position
-    end
+    -- A row whose identity is not settled is never POST's to list, whatever was bought.
+    local listable = not position.unresolved and type(position.positionKey) == "string"
+    local section = listable and GC.Sell.IsSelling(position) and selling or notSelling
+    section.positions[#section.positions + 1] = position
   end
   local ordered, sectionOf = {}, {}
   for _, section in ipairs({ selling, notSelling }) do
@@ -272,7 +266,6 @@ function ROW.bySelling(filtered)
       sectionOf[position] = section
     end
   end
-  for _, position in ipairs(away) do ordered[#ordered + 1] = position end
   return ordered, sectionOf
 end
 
@@ -677,11 +670,6 @@ local function renderRows()
   local ctx = { onListed = onListed, heldBackReason = heldBackReason }
   UI.Sold.Summarize(onListed)
   local entries = {}
-  -- Stock that is neither in the bags nor listed is cost history, not work: it sits at the
-  -- bottom of the posting deck folded under one heading, so the rows a seller acts on are not
-  -- followed by a tail of rows they cannot. NO COST opens it by itself -- those positions are
-  -- most of what that chip exists to find, and Set cost lives on their rows.
-  local folded = {}
   -- The position whose detail panel is open, if it is on this deck at all: a deck change or a
   -- chip can take the row away, and a panel describing a row that is not there shuts.
   local openPosition
@@ -753,16 +741,13 @@ local function renderRows()
     end
   end
   for _, position in ipairs(filtered) do
-    local notOnHand = S.filterMode == "post" and not position.unresolved
-      and (position.bagQty or 0) == 0 and (position.listedQty or 0) == 0
     -- The search narrows what is DRAWN, after the ledger has been summed: the dock's totals
     -- are the deck's, and would otherwise jump about under every keystroke. Plain substring,
     -- lower-cased -- which folds ASCII only, so a Cyrillic name matches in the case it is
     -- written in; the client's Lua has no way to fold the rest.
     local name = type(position.itemName) == "string" and position.itemName:lower() or ""
     local matches = not UI.chips.search or name:find(UI.chips.search, 1, true) ~= nil
-    if matches and notOnHand then folded[#folded + 1] = position
-    elseif matches then
+    if matches then
       -- A heading goes in ahead of the first of its positions that is actually drawn, so a
       -- search that empties a section takes its heading with it.
       local section = sectionOf and sectionOf[position]
@@ -771,17 +756,6 @@ local function renderRows()
         entries[#entries + 1] = { kind = "section", position = position, section = section }
       end
       pushPosition(position)
-    end
-  end
-  -- Only a TAIL is folded. When nothing on the deck is on hand there is no work for the fold to
-  -- keep clear, and hiding the only rows there are would leave a heading over an empty list.
-  if #folded > 0 and #entries == 0 then
-    for _, position in ipairs(folded) do pushPosition(position) end
-  elseif #folded > 0 then
-    local open = UI.showNotOnHand or UI.chips.nocost
-    entries[#entries + 1] = { kind = "fold", position = folded[1], count = #folded, open = open }
-    if open then
-      for _, position in ipairs(folded) do pushPosition(position) end
     end
   end
   if S.filterMode == "post" then ROW.pushWaiting(entries) end

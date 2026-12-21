@@ -383,7 +383,6 @@ GC.Locales.ptBR = {
   ["Missing cost"] = "Custo faltando",
   ["NO LIVE PRICE YET"] = "AINDA SEM PREÇO AO VIVO",
   ["YOUR LISTS"] = "SUAS LISTAS",
-  ["NOT ON HAND %d"] = "FORA DE MÃO %d",
   ["NOTHING TO CANCEL"] = "NADA PARA CANCELAR",
   ["Needs a live price check before it can be bought."] =
     "Precisa de uma verificação de preço ao vivo antes de poder ser comprado.",
@@ -409,10 +408,6 @@ GC.Locales.ptBR = {
   ["Not enough gold for these finds. Your bags fetch %s on the auction house: post them on SELL."] = "Ouro insuficiente para essas ofertas. Suas bolsas valem %s na casa de leilões: anuncie-as em SELL.",
   ["Not enough units on the Auction House to fill that quantity."] =
     "Não há unidades suficientes na casa de leilões para essa quantidade.",
-  ["Not in your bags or listed. Mail or bank?"] =
-    "Nem nas bolsas nem anunciado. Correio ou banco?",
-  ["Not on hand: the stock is in the mail, the bank, or on another character"] =
-    "Não está à mão: o estoque está no correio, no banco ou em outro personagem",
   ["The deposit outweighs the gain and is lost if unsold"] = "O depósito supera o ganho e se perde se não vender",
   ["Nothing is being held back."] = "Nada está sendo retido.",
   ["Nothing left to sell against after this buy, so there is no exit price."] =
@@ -832,7 +827,6 @@ GC.Locales.ptBR = {
   ["imported %d items for %s (%s). Prices are live now."] =
     "importados %d itens para %s (%s). Os preços já estão valendo.",
   ["in the mail"] = "no correio",
-  ["in the mail, the bank or on another character"] = "no correio, no banco ou em outro personagem",
   ["is what this market absorbs. Past that you are buying stock you will sit on"] =
     "é o que este mercado absorve. Além disso você compra estoque que vai ficar parado",
   ["item %d"] = "item %d",
@@ -890,7 +884,6 @@ GC.Locales.ptBR = {
   ["not enough gold on this character: you need %s"] = "ouro insuficiente neste personagem: você precisa de %s",
   ["not enough units left for that quantity, re-checking what remains..."] =
     "não restam unidades suficientes para essa quantidade. Verificando de novo o que resta...",
-  ["not priced: nothing on hand to sell"] = "sem preço: nada em mãos para vender",
   ["not ready to cancel"] = "ainda não dá para cancelar",
   ["not ready to post"] = "ainda não dá para anunciar",
   ["nothing listed"] = "nada anunciado",
@@ -938,6 +931,8 @@ GC.Locales.ptBR = {
     "reanunciar agora travaria um prejuízo ou uma parada. Segure",
   ["removed %d duplicate purchase records left by a mail-scan bug"] =
     "apagados %d registros de compra duplicados deixados por uma falha na leitura do correio",
+  ["stopped counting %d units as stock: no character of yours holds them any more"] =
+    "%d unidades deixaram de contar como estoque: nenhum dos seus personagens as tem mais",
   ["removed %d duplicate sale records left by a mail-scan bug"] =
     "apagados %d registros de venda duplicados deixados por uma falha na leitura do correio",
   ["took out purchases a mail-scan bug had filed under the wrong item"] =
@@ -1961,13 +1956,6 @@ GC.Locales.ptBR = {
     "Um preço da casa de leilões precisa de pelo menos %d unidades à venda.",
   ["Sell for at least %s each to break even."] =
     "Venda por pelo menos %s cada para empatar.",
-  -- SELL: Sold/used on a NOT ON HAND row (UI/Sell/CostDialog.lua).
-  ["Sold/used"] = "Esgotado",
-  ["Sold/used?"] = "Esgotado?",
-  ["Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history."] =
-    "Vendido a um mercador, usado ou dado: o GoldCap deixa de contar estas unidades como estoque. O que você pagou continua no histórico delas.",
-  ["Click again to stop counting these units as stock. There is no undo."] =
-    "Clique de novo para deixar de contar estas unidades como estoque. Não dá para desfazer.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "Já há o bastante",
   -- SELL: holds and the raise offer on WoW: Forever.

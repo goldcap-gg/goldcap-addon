@@ -54,9 +54,6 @@ local ACTION_HELP = {
   ["Cancel lot?"] = { "Confirm the cancel", { "Clicking again cancels the live auction. It does not relist it: the deposit is forfeit, and the items return by mail rather than straight into your bags.", "The button waits a moment before it can be pressed, so this is never an accidental double-click." } },
   ["Remove"] = { "Remove this cost", { "Deletes a hand-entered cost you typed into Set cost, never a purchase GoldCap itself captured or matched to your mail.", "There is no undo. Clicking asks for a second click to confirm." } },
   ["Remove?"] = { "Confirm the removal", { "Clicking again deletes this hand-entered cost for good.", "A run of several purchases collapsed onto one line removes every one of them." } },
-  -- A NOT ON HAND row whose units the books still count (UI/Sell/CostDialog.lua, CostDialog.Retire).
-  ["Sold/used"] = { "Sold/used", { "Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history.", "Asks for a second click to confirm." } },
-  ["Sold/used?"] = { "Sold/used?", { "Click again to stop counting these units as stock. There is no undo." } },
 }
 Row.ACTION_HELP = ACTION_HELP
 
@@ -83,14 +80,11 @@ function ROW.itemTooltip(row)
     if stack and GameTooltip.SetBagItem then GameTooltip:SetBagItem(stack.bag, stack.slot)
     elseif lot and lot.itemLink and GameTooltip.SetHyperlink then GameTooltip:SetHyperlink(lot.itemLink)
     elseif GameTooltip.SetItemByID then GameTooltip:SetItemByID(row.position.itemID) end
-    -- Flags painted onto the row at the same time as the cells they describe (MARKET/UNIT's
-    -- fallback, the item cell's "· not on hand" suffix) -- read here rather than re-derived,
-    -- so the tooltip can never disagree with what the row is actually showing.
+    -- A flag painted onto the row at the same time as the cell it describes (MARKET/UNIT's
+    -- fallback) -- read here rather than re-derived, so the tooltip can never disagree with what
+    -- the row is actually showing.
     if row.marketFallback then
       GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["~ goldcap.gg market value, no live quote yet"])), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)
-    end
-    if row.notOnHand then
-      GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L["Not on hand: the stock is in the mail, the bank, or on another character"])), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)
     end
     UI.fmt.ruleTooltip(row.position)
     if UI.fmt.paceTooltip then UI.fmt.paceTooltip(row.position) end

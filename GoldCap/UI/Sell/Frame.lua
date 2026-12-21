@@ -41,9 +41,6 @@ GC.SellUI = {
   rows = {},
   -- The open position, by position key. One at a time.
   expanded = {},
-  -- Whether the posting deck's "not on hand" fold is open. The player's to set and kept for the
-  -- session: a fold that shut itself on every refresh would be a control that does not work.
-  showNotOnHand = false,
   -- The two chips beside the deck switch, keyed by the same stable ids UI/Sell/Toolbar.lua's
   -- CHIP_IDS carries. Flags
   -- that NARROW whichever deck is up rather than replacing it -- which is exactly what the five

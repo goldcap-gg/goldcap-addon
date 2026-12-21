@@ -801,6 +801,46 @@ describe("Sell positions", function()
     assert.equal(1, unresolved)
   end)
 
+  -- A purchase made outside GoldCap of an item with several forms has no form of its own. With none
+  -- of the item in the bags or listed, in any form, it is not on hand: disenchanted or used
+  -- (2026-12-21), and SELL shows it no more than other stock in no bag and on no auction
+  -- (Services/Sell/Compose.lua's onHand). With some of it there, it stays as it was.
+  describe("an unassigned purchase's notOnHand", function()
+    local function unassigned()
+      local b = batch("acq:outside", "auction_house", 1, 2500, 1, nil, nil, 77)
+      b.positionKey = nil
+      return b
+    end
+
+    local function row(rows)
+      for _, position in ipairs(rows) do
+        if position.unresolvedKind == "unassigned_acquisition" then return position end
+      end
+    end
+
+    it("is set when none of the item is in the bags or listed", function()
+      local position = row(build({ acquisitions = { unassigned() } }))
+      assert.is_true(position.facts.notOnHand)
+      assert.is_true(position.facts.unassignedAcquisition)
+    end)
+
+    it("is not set while the bags hold the item in any form", function()
+      local position = row(build({ acquisitions = { unassigned() },
+        bagStock = { { itemID = 77, positionKey = "item:77:0:0:0:1:5", quantity = 1, stacks = {} },
+          { itemID = 77, positionKey = "item:77:0:0:0:1:6", quantity = 1, stacks = {} } } }))
+      assert.is_false(position.facts.notOnHand)
+    end)
+
+    it("is not set while some of the item is listed", function()
+      local listed = lot("item:77:0:0:0:1:5", 1, 3000, 501)
+      listed.itemID = 77
+      local other = lot("item:77:0:0:0:1:6", 1, 3000, 502)
+      other.itemID = 77
+      local position = row(build({ acquisitions = { unassigned() }, ownedLots = { listed, other } }))
+      assert.is_false(position.facts.notOnHand)
+    end)
+  end)
+
   it("[FINAL I1] keeps pending and unresolved evidence visible without inventing a position", function()
     local active = batch("acq:1", "goldcap", 1, 100, 1)
     active.itemName = "Sold Ore"
