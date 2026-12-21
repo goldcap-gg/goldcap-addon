@@ -2587,6 +2587,84 @@ describe("BUY purchase", function()
       assert.equal("BUY ONE · 1000c", dock().buy.label)
     end)
 
+    -- Owner's recording, 22.12: Ranger Leggings x2, cap 1g 10s. The first went at 80s; the bought
+    -- variant's next lot was 1g 1s, under the cap, and the button asked that while the dock still listed
+    -- another variant's lots at 80s.
+    describe("with another variant cheaper than the armed one's next lot", function()
+      local AT25 = { itemID = 201, itemLevel = 25, itemSuffix = 0, battlePetSpeciesID = 0 }
+
+      local function buyFirst(cap)
+        LOTS = { lot(11, 800), lot(12, 1100), lot(13, 850, 2, 25) }
+        gearRun({ i = 201, q = 2, cc = cap or 1170 })
+        readBoots()
+        GC.Buy._focus = 201
+        assert.equal("BUY ONE · 800c", dock().buy.label)
+        press()
+        table.remove(LOTS, 1)
+        rowsFor[keyOf(AT20)] = { LOTS[1] } -- the client's own refresh, one lot fewer
+        GC.Buy.OnPurchaseCompleted(11)
+        GC.Buy.OnItemResults(AT20)
+      end
+
+      it("goes on to the cheaper variant after a purchase, and never offers the dearer lot", function()
+        buyFirst()
+        assert.same(AT25, sent[#sent].key)
+        assert.is_nil(GC.Buy._attempt.lot)
+        press() -- nothing in hand to bid on yet
+        assert.equal(1, #placed)
+        GC.Buy.OnItemResults(AT25)
+        assert.equal("BUY ONE · 850c", dock().buy.label)
+        press()
+        assert.same({ auctionID = 13, amount = 850 }, placed[2])
+      end)
+
+      it("costs the rest of the line by the cheaper variant while it is read", function()
+        buyFirst()
+        assert.equal("850c", rowWithText("Dark Leather Boots").cells.cost:GetText())
+      end)
+
+      it("comes back to the first variant when the other one's lots are gone", function()
+        buyFirst()
+        table.remove(LOTS, 2)
+        rowsFor[keyOf(AT25)] = {}
+        GC.Buy.OnItemResults(AT25)
+        assert.same(AT20, sent[#sent].key)
+        GC.Buy.OnItemResults(AT20)
+        assert.equal("BUY ONE · 1100c", dock().buy.label)
+      end)
+
+      it("sends nothing for a variant that asks the same", function()
+        LOTS = { lot(11, 800, 2), lot(13, 800, 1, 25) }
+        gearRun({ i = 201, q = 2, cc = 1170 })
+        readBoots()
+        GC.Buy._focus = 201
+        press()
+        local before = #sent
+        LOTS[1].quantity = 1
+        GC.Buy.OnPurchaseCompleted(11)
+        GC.Buy.OnItemResults(AT20)
+        assert.equal(before, #sent)
+        assert.equal("BUY ONE · 800c", dock().buy.label)
+      end)
+
+      -- The armed variant's 800 sold before its own read; what is left of both is over the cap.
+      it("goes to it when a raised cap lets it in", function()
+        LOTS = { lot(11, 800), lot(12, 1100), lot(13, 1000, 1, 25) }
+        gearRun({ i = 201, q = 1, cc = 900 })
+        pick(rowWithText("Dark Leather Boots"))
+        table.remove(LOTS, 1)
+        GC.Buy.OnItemResults(BARE)
+        rowsFor[keyOf(AT20)] = { LOTS[1] }
+        GC.Buy.OnItemResults(AT20)
+        assert.equal("over", GC.Buy._attempt.lotWhy)
+        assert.equal("RAISE CAP TO 1000c", dock().buy.label)
+        press()
+        assert.same(AT25, sent[#sent].key)
+        GC.Buy.OnItemResults(AT25)
+        assert.equal("BUY ONE · 1000c", dock().buy.label)
+      end)
+    end)
+
     it("arms no watchdog for a bid the client answered inside its own call", function()
       readBoots()
       _G.C_AuctionHouse.PlaceBid = function(auctionID) GC.Buy.OnPurchaseCompleted(auctionID) end

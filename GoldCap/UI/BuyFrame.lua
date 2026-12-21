@@ -1555,10 +1555,16 @@ local function rejudgeQuote()
   local line = lineFor(attempt.itemID)
   -- A gear line: the lot the next press bids on is chosen again from the same rows, so a press can
   -- never bid over a cap that moved down or past a wallet that emptied. A whole-item read that now
-  -- finds a lot under a raised cap searches that lot's own key, which is what a bid needs.
+  -- finds a lot under a raised cap searches that lot's own key, which is what a bid needs, and so
+  -- does an armed one when the raised cap lets a cheaper variant in (GC.Buy._CheaperVariant).
   if line and attempt.lots then
     local lot = judgeLots(attempt, line)
-    if lot and attempt.phase == "all" then armLot(attempt, lot) end
+    local cheaper = GC.Buy._CheaperVariant(attempt, line, lot)
+    if cheaper then
+      GC.Buy._ArmVariant(attempt, cheaper)
+    elseif lot and attempt.phase == "all" then
+      armLot(attempt, lot)
+    end
     return
   end
   if not (line and seen and seen.ladder) then return end
@@ -1974,6 +1980,26 @@ function GC.Buy.OnItemResults(itemKey)
   GC.Buy._SettleRead(attempt, line, GC.BuyLots.FromRows(answer), sent)
 end
 
+-- The lot of another variant an armed read goes on to instead of `lot`, the armed variant's own
+-- cheapest under the cap: one the whole-item read saw for less, or any under the cap when the armed
+-- variant has none left (sold before its own read, or bought out by this line's last press). Nil
+-- when the armed lot is the cheapest known, and once a read has gone on BD.MAX_REARMS times.
+-- After a purchase the client refreshes the bought variant alone, and its next lot was offered as
+-- it came: 1g 1s for Ranger Leggings with two more of another suffix up at 80s (owner's recording, 22.12).
+function GC.Buy._CheaperVariant(attempt, line, lot)
+  if attempt.phase ~= "arm" then return nil end
+  if (attempt.rearms or 0) >= (line.version and BD.MAX_REARMS_PINNED or BD.MAX_REARMS) then return nil end
+  local other = GC.BuyLots.Next(attempt.lotList or {}, line.cap, line.minIlvl, GetMoney and GetMoney() or nil,
+    line.version)
+  if not other or (lot and other.buyout >= lot.buyout) then return nil end
+  return other
+end
+
+function GC.Buy._ArmVariant(attempt, lot)
+  attempt.rearms = (attempt.rearms or 0) + 1
+  armLot(attempt, lot)
+end
+
 -- A read's lots in hand: the whole-item read's, which arm the cheapest lot's own key, or the armed
 -- key's, which a press bids on.
 function GC.Buy._SettleRead(attempt, line, lots, sent)
@@ -1989,24 +2015,17 @@ function GC.Buy._SettleRead(attempt, line, lots, sent)
     attempt.phase, attempt.armLots, attempt.armSeq = "arm", lots, attempt.keySeq
     lot = judgeLots(attempt, line)
   end
+  local cheaper = GC.Buy._CheaperVariant(attempt, line, lot)
   attempt.stage, attempt.quotedAt = "quoted", time()
-  noteLots(line, attempt, lot)
+  noteLots(line, attempt, cheaper or lot)
   if attempt.phase == "all" and lot then
     armLot(attempt, lot)
-  elseif attempt.phase == "arm" and not lot then
-    -- The armed variant has nothing left under the cap -- sold between the whole-item read and its
-    -- own, or bought out by this line's last press. Another variant the whole-item read saw may
-    -- still be: it is armed instead (a few times at most per read). With none, a read after a
-    -- purchase reads the item whole again on the next tick; any other says what it found.
-    local other = GC.BuyLots.Next(attempt.lotList or {}, line.cap, line.minIlvl, GetMoney and GetMoney() or nil,
-      line.version)
-    local rearms = line.version and BD.MAX_REARMS_PINNED or BD.MAX_REARMS
-    if other and (attempt.rearms or 0) < rearms then
-      attempt.rearms = (attempt.rearms or 0) + 1
-      armLot(attempt, other)
-    elseif attempt.afterBuy then
-      GC.Buy._attempt, GC.Buy._quotedFocus = nil, nil
-    end
+  elseif cheaper then
+    GC.Buy._ArmVariant(attempt, cheaper)
+  elseif attempt.phase == "arm" and not lot and attempt.afterBuy then
+    -- Bought out, and no other variant to go on to: the item is read whole again on the next tick.
+    -- Any other read says what it found.
+    GC.Buy._attempt, GC.Buy._quotedFocus = nil, nil
   end
   logAttempt(line)
   GC.Buy.RefreshIfShown()
