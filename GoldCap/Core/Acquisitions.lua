@@ -194,6 +194,33 @@ local function activeWithEvidence(key)
   return nil
 end
 
+-- What activeWithEvidence answers, for a pass over many ledger rows while no purchase store is
+-- written (`cache` as in hasEvidenceIn): every key to the first batch that carries it, in the
+-- store's order, read once. MigrateLegacy runs at every login over up to 5,000 ledger rows, and
+-- the scan per row made a login cost rows x batches: a save with 12,000 purchases took 4 s in the
+-- harness, and a player who buys thousands of items reported a 25 s /reload (2026-12-21).
+local function activeWithEvidenceIn(cache, key)
+  if not cache then return activeWithEvidence(key) end
+  if not key or not db then return nil end
+  local kept = cache.active
+  if not (type(kept) == "table" and kept.writes == writes and kept.db == db) then
+    local first = {}
+    for _, batch in ipairs(db.acquisitions) do
+      if type(batch.evidenceKeys) == "table" then
+        for evidenceKey, present in pairs(batch.evidenceKeys) do
+          if present and first[evidenceKey] == nil then first[evidenceKey] = batch end
+        end
+      end
+      if batch.mailEvidenceKey ~= nil and first[batch.mailEvidenceKey] == nil then
+        first[batch.mailEvidenceKey] = batch
+      end
+    end
+    kept = { writes = writes, db = db, first = first }
+    cache.active = kept
+  end
+  return kept.first[key]
+end
+
 local function pendingWithEvidence(key)
   if not key or not db then return nil end
   for index, pending in ipairs(db.acquisitionPending) do
@@ -1979,9 +2006,12 @@ function GC.Acquisitions.MigrateLegacy(flips, ledger)
     end
   end
 
+  -- One read of the store for the whole pass (activeWithEvidenceIn, repairAllocationsValid), kept
+  -- while nothing is written: at a login every row is usually on its batch already.
+  local cache = {}
   for _, entry in ipairs(ledger or {}) do
     if validBuyEntry(entry) and entry.source == "goldcap_sniper" then
-      local matched = activeWithEvidence(entry.key)
+      local matched = activeWithEvidenceIn(cache, entry.key)
       if not matched then
         matched = oldestCompatible(db.acquisitions, function(batch)
           return batch.source == "goldcap" and not batch.sniperEvidenceKey
@@ -2006,7 +2036,7 @@ function GC.Acquisitions.MigrateLegacy(flips, ledger)
         end
       end
     elseif validBuyEntry(entry) and entry.source == "mail" then
-      GC.Acquisitions.ReconcileBuy(entry)
+      GC.Acquisitions.ReconcileBuy(entry, { cache = cache })
     end
   end
   if importingFlips then db.acquisitionVersion = 1 end
@@ -2315,7 +2345,7 @@ function GC.Acquisitions.ReconcileBuy(entry, opts)
   local repairGroup, repairGroupState = repairGroupForMail(entry, cache)
   if repairGroupState == "BLOCKED" then return nil, false end
   if repairGroupState == "EXACT" then return reconcileRepairGroup(repairGroup, entry) end
-  local existing = activeWithEvidence(entry.key)
+  local existing = activeWithEvidenceIn(cache, entry.key)
   if existing then
     if not existing.itemName then
       wrote()
