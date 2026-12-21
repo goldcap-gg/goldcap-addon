@@ -846,6 +846,33 @@ for _, toc in ipairs({ "GoldCap/GoldCap.toc", "GoldCap/GoldCap_Camelot.toc" }) d
       assert.same({ at = 5000, full = true, items = { [2589] = 20 } }, chars()["Aiyana-Dentarg"].mail)
     end)
 
+    -- Walking from the mailbox straight to an auctioneer shuts it with no MAIL_CLOSED (in game
+    -- 2026-12-21: six lots back in the bags stayed judged as gone). So the judgement follows the
+    -- mailbox's last word, once the bags have had time to say what came out of it.
+    it("judges what is gone a moment after the mailbox's last word, with no MAIL_CLOSED", function()
+      local timers, runs = {}, 0
+      _G.C_Timer = { After = function(seconds, fn) timers[#timers + 1] = { seconds = seconds, fn = fn } end }
+      GC.GoneStock.Run = function() runs = runs + 1; return 0 end
+      local box = Mailbox.new({ { sender = "Alt", items = { [1] = { itemID = 2589, count = 20 } } } })
+      for name, fn in pairs(box.api) do _G[name] = fn end
+      local function settled(from)
+        for index = from, #timers do if timers[index].seconds == 2 then timers[index].fn() end end
+      end
+      onEvent(nil, "MAIL_SHOW")
+      onEvent(nil, "MAIL_INBOX_UPDATE")
+      assert.equal(0, runs)
+      -- A mail taken before the first pass has settled: only the last pass is judged.
+      onEvent(nil, "MAIL_INBOX_UPDATE")
+      settled(1)
+      assert.equal(1, runs)
+      -- The close itself judges nothing: the bags may not have said yet what the last mail held.
+      local before = #timers
+      onEvent(nil, "MAIL_CLOSED")
+      assert.equal(1, runs)
+      settled(before + 1)
+      assert.equal(1, runs)
+    end)
+
     it("records the auctions from an answered read only, and only a whole one", function()
       OWNED = { { auctionID = 1, itemKey = { itemID = 2589 }, quantity = 20, status = 0, timeLeftSeconds = 3600 },
         { auctionID = 2, itemKey = { itemID = 2592 }, quantity = 3, status = 1, timeLeftSeconds = 3600 } }

@@ -380,6 +380,9 @@ local LOGIN_LINE_DELAY = 5
 -- Seconds after the first loading screen before Core/GoneStock.lua judges the purchases: by then the
 -- client has brought the bags, and a reading cut short only makes it wait.
 local GONE_STOCK_DELAY = 20
+-- ...and after the mailbox's last word: long enough for the bags to say what came out of it, too
+-- short for any of it to be listed again.
+local GONE_STOCK_SETTLE = 2
 frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 -- Craft capture (Core/CraftCapture.lua). UNIT_SPELLCAST_SENT, not _SUCCEEDED: the materials
 -- leave the bags during the craft, so the snapshot this opens a session with has to be taken
@@ -1282,6 +1285,17 @@ frame:SetScript("OnEvent", function(_, event, ...)
     -- What the mailbox holds, for goldcap.gg's holdings (Core/HoldingsRecord.lua), from the same
     -- rows the scan just read. Both games.
     if GC.HoldingsRecord then pcall(GC.HoldingsRecord.OnInbox, inbox, event == "MAIL_SHOW", time()) end
+    -- The mailbox has been read: once it has said nothing new for a moment, what no place holds any
+    -- more stops counting as stock. Not at MAIL_CLOSED: walking straight to an auctioneer shuts the
+    -- mailbox without it (GC.Util.MailboxOpen), and what the player took out to list again stayed
+    -- judged as gone (in game 2026-12-21).
+    if GC.GoneStock and C_Timer and C_Timer.After then
+      local pass = (GC._goneStockPass or 0) + 1
+      GC._goneStockPass = pass
+      C_Timer.After(GONE_STOCK_SETTLE, function()
+        if GC._goneStockPass == pass then pcall(GC.GoneStock.Run, time()) end
+      end)
+    end
   elseif event == "MAIL_CLOSED" then
     if GC.Sniper.OnMailClosed then
       GC.Sniper.OnMailClosed()
@@ -1290,8 +1304,6 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if GC.MailStock then GC.MailStock.Closed() end
     -- A mail still waiting for the server's answer can no longer be told from one that failed.
     if GC.HoldingsRecord then pcall(GC.HoldingsRecord.SendDropped) end
-    -- The mailbox has just been read whole: what no place holds any more stops counting as stock.
-    if GC.GoneStock then pcall(GC.GoneStock.Run, time()) end
   elseif event == "MAIL_SEND_SUCCESS" then
     -- The mail SendMail's hook kept went: its recipient now holds what it carried (both games), and
     -- the cost of what it carried leaves this character's books for the one it was addressed to.

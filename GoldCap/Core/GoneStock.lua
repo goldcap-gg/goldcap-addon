@@ -133,7 +133,7 @@ local function store()
 end
 
 --- Judges the character at the keyboard's open purchases and writes off what is gone (above).
---- Returns the units written off. At the end of a mailbox visit and once after login
+--- Returns the units written off. A moment after the mailbox's last word and once after login
 --- (Core/Init.lua); does nothing while the character, its region or the stores are unknown.
 function G.Run(now)
   local ctx = GC.Ledger and GC.Ledger.Context and GC.Ledger.Context() or nil
