@@ -36,6 +36,10 @@ local C = {
   -- among STR/AGI/STA/INT/SPI): +1 agility for a rogue, +2 strength, +100 armour. A white piece
   -- worn has almost no score, so 5% of it let "+3 armour" for 6s through (owner's save, 2026-11-06).
   MIN_GAIN_POINTS = 1,
+  -- With the stats the player picked and weapon damage not among them (Picks): the hand the class
+  -- fights with keeps its weapon unless the new one swings for at least this share of it.
+  KEEP_SWING = 0.95,
+  FIGHTING_HAND = 0.5,     -- the least HANDS share of a hand the class fights with
   TOOLTIP_CHECKS = 5,      -- tooltip reads per slot and per pass, strongest first
   ALTS = 3,                -- other choices shown beside a slot's strongest piece
   -- Each cheaper choice costs at most this share of the one shown before it (the first, of the
@@ -114,6 +118,16 @@ for _, row in ipairs(GC.ForeverUpgrades.STAT_KEYS) do
     GC.ForeverUpgrades.TOKENS[row[i]] = keys
   end
 end
+-- What a point of each stat is worth beside the others when the player picks the stats (Picks): a
+-- point of every primary the same, so "stamina and spirit" buys the most points of the two together.
+-- Attack power is half a point of strength and weapon damage 14 attack power, as everywhere here;
+-- armour, crit, hit, mana regen and the defensive chances are what Core/HeroModels.lua's roles make
+-- of them at its typical character. Spell power is worth intellect, as in DEFAULT_WEIGHTS, and
+-- healing half of it. The panel shows each number and takes another.
+GC.ForeverUpgrades.PICK_WEIGHTS = { STR = 1, AGI = 1, STA = 1, INT = 1, SPI = 1, ARMOR = 0.035, DPS = 7, AP = 0.5,
+  SP = 1, HEAL = 0.5, RAP = 0.5, FERALAP = 0.5, CRIT = 3.4, HIT = 3.8, SPELLCRIT = 0.9, SPELLHIT = 1.9, MP5 = 0.6,
+  DEF = 0.3, DODGE = 2.3, PARRY = 2.3, BLOCK = 0.7, BLOCKVALUE = 0.15, HOLY = 1, FIRE = 1, NATURE = 1, FROST = 1,
+  SHADOW = 1, ARCANE = 1 }
 local NAME_KEY = { HEAL = "ITEM_MOD_SPELL_HEALING_DONE_SHORT" }
 function GC.ForeverUpgrades.TokenKey(token)
   local keys = GC.ForeverUpgrades.TOKENS[token]
@@ -676,6 +690,10 @@ local DERIVED = setmetatable({}, { __mode = "k" })
 -- Whether `weights` are such a table: two tables with the same numbers can weigh apart (newBench),
 -- so the engine's signature of what it weighed by says which it was.
 function GC.ForeverUpgrades.Derived(weights) return DERIVED[weights] ~= nil end
+-- The tables that are the stats the player picked (Picks), as keys, marked as they are read: HERO
+-- then says a gain in those stats, and keeps the weapon the class fights with (newBench).
+local PICKED = setmetatable({}, { __mode = "k" })
+function GC.ForeverUpgrades.Picked(weights) return weights ~= nil and PICKED[weights] ~= nil end
 
 -- Forever Leveling BiS, an addon of its own (README of its API, version 4): its weights for the
 -- spec the player picked there (/bis) and the character's level, read only through its public
@@ -696,8 +714,11 @@ end
 
 -- Where HERO's weights come from: "flbis" while Forever Leveling BiS can weigh (Flb) and the player
 -- has not chosen GoldCap's (prefs.heroWeights = "goldcap"), else "goldcap"; and Flb's spec, or nil.
-function GC.ForeverUpgrades.WeightSource(prefs)
+-- The stats the player picked for the character in ctx (WeightsCtx) win over both: they are GoldCap's
+-- to weigh.
+function GC.ForeverUpgrades.WeightSource(prefs, ctx)
   local _, spec = GC.ForeverUpgrades.Flb()
+  if GC.ForeverUpgrades.PicksInForce(prefs, ctx) then return "goldcap", spec end
   local own = type(prefs) == "table" and prefs.heroWeights or nil
   return spec and own ~= "goldcap" and "flbis" or "goldcap", spec
 end
@@ -732,6 +753,7 @@ end
 -- loaded, builds by its scores and by GoldCap's took turns, the list and its count jumping (owner's
 -- rogue, 2026-12-01). The caller weighs again by GoldCap's weights (bench.flbGaveUp) only when not
 -- one answer was a score and none still loads: it cannot score at all.
+local DPS_ALONE = { DPS = 1 }
 local function newBench(driver, weights, class, level, style, wornSpeed, loading, model, flb)
   local Score, DpsFactor = GC.ForeverUpgrades.Score, GC.ForeverUpgrades.DpsFactor
   local bench = {}
@@ -774,6 +796,22 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
     for token, w in pairs(weights) do
       if not GC.ForeverUpgrades.MODELLED[token] then rest[token] = w end
     end
+  end
+
+  -- With the stats the player picked and weapon damage not among them, nothing here counts what a
+  -- weapon hits for, and a tank picking stamina would be handed a dagger off the vendor's shelf for its
+  -- +9. So a hand the class fights with keeps its weapon until one that swings about as hard
+  -- (KEEP_SWING) brings more of the picked stats. swing: what a piece's weapon does in that hand.
+  local keepsWeapon = PICKED[weights] ~= nil and weights.DPS == nil
+  local function swing(stats, group, speed)
+    local hands = GC.ForeverUpgrades.HANDS[class]
+    if not hands or (hands[group] or 0) < C.FIGHTING_HAND then return 0 end
+    return (Score(stats, DPS_ALONE, DpsFactor(class, group, speed)))
+  end
+  local function weaker(stats, group, speed, b)
+    local theirs = 0
+    for _, w in ipairs(b.pair or { b }) do theirs = theirs + swing(w.stats, w.group, w.speed) end
+    return theirs > 0 and swing(stats, group, speed) < C.KEEP_SWING * theirs
   end
 
   -- What the character wears, per slot, scored in that slot's hand. false: worn, but its stats not
@@ -918,8 +956,10 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
   -- set from the model, that gain is K times the DPS it adds (swapDps) and what the stats the model
   -- does not count add at their weights; otherwise its score less b's. For Build and the tooltip.
   -- flb: its score is Forever Leveling BiS's for `link` (an item string or a link, `id` its item),
-  -- nil while that loads or fails.
+  -- nil while that loads or fails. nil too for a weaker weapon while the player's picks leave weapon
+  -- damage out (weaker).
   local function over(stats, group, equipLoc, speed, b, link, id)
+    if keepsWeapon and weaker(stats, group, speedIn(group, speed), b) then return nil end
     local s, p = Score(stats, weights, DpsFactor(class, group, speedIn(group, speed)))
     if flb then
       s = flbScore(link, group == "OFFHAND" and OFFHAND_WEAPON[equipLoc], id)
@@ -1182,6 +1222,7 @@ end
 --   { spec?, role?   the player's own spec and role for it (Core/HeroSpec.lua's override)
 --     sets?          { [spec] = weights }: the player's own weights in force for each spec
 --     named?         { [spec] = name }: the saved set (prefs.heroSets) each spec's weights came from
+--     picks?         { w = { [stat] = weight }, on? }: the stats the player picked, whatever the spec (Picks)
 --     seeded? }      true once the class's account-wide weights (prefs.weights) were copied in
 -- nil without a key (the client has not said who this is yet) or, unless `create`, before the first
 -- choice. Nothing is ever written under a missing key.
@@ -1228,9 +1269,81 @@ local function perCharacter(prefs, classFile, ctx, writing)
   return c
 end
 
+-- The stats a player picks for a character (a tank shaman asked for stamina and spirit while it
+-- levels, not damage: 22.12): heroChars[key].picks. HERO then weighs by them alone, each at its
+-- PICK_WEIGHTS number or the player's. One choice a character, not one a spec: what the player wants
+-- of its gear does not move with a talent point. Off, they are kept beside the spec's own weights,
+-- which they never touch.
+-- Answers the picks as { [stat] = weight } (empty for none; not to be written to) and whether the
+-- player weighs by them.
+function GC.ForeverUpgrades.Picks(prefs, ctx)
+  local c = type(ctx) == "table" and GC.ForeverUpgrades.HeroChar(prefs, ctx.char) or nil
+  local p = c and type(c.picks) == "table" and c.picks or nil
+  return p and type(p.w) == "table" and p.w or {}, p ~= nil and p.on == true
+end
+
+-- The picks HERO weighs by now, or nil: none until the first stat is picked, so a player who has
+-- just turned to them still sees what its spec wants.
+function GC.ForeverUpgrades.PicksInForce(prefs, ctx)
+  local w, on = GC.ForeverUpgrades.Picks(prefs, ctx)
+  if not on or next(w) == nil then return nil end
+  PICKED[w] = true
+  return w
+end
+
+-- Keeps `w` as the character's picks, in force when `on`. False, and nothing written, while the
+-- client has not said who the character is.
+function GC.ForeverUpgrades.SetPicks(prefs, ctx, w, on)
+  local c = type(ctx) == "table" and GC.ForeverUpgrades.HeroChar(prefs, ctx.char, true) or nil
+  if not c then return false end
+  local kept = {}
+  for token, v in pairs(w or {}) do
+    if GC.ForeverUpgrades.TOKENS[token] and type(v) == "number" and v > 0 then kept[token] = v end
+  end
+  c.picks = (on or next(kept) ~= nil) and { w = kept, on = on and true or nil } or nil
+  return true
+end
+
+-- A click on a stat: picked at its PICK_WEIGHTS number, or no longer; the picks in force either way.
+function GC.ForeverUpgrades.PickStat(prefs, ctx, token)
+  local w = {}
+  for k, v in pairs((GC.ForeverUpgrades.Picks(prefs, ctx))) do w[k] = v end
+  if w[token] then w[token] = nil else w[token] = GC.ForeverUpgrades.PICK_WEIGHTS[token] end
+  return GC.ForeverUpgrades.SetPicks(prefs, ctx, w, true)
+end
+
+-- The stats the panel offers a class to pick, in TOKEN_ORDER: the primaries, armour and what its
+-- DEFAULT_WEIGHTS name, with whatever is picked already; `all`: every stat that does something for the
+-- class. A druid's forms leave its weapon's damage out, the two attack powers of one class are for it
+-- alone, and a class without mana casts nothing.
+local PICK_FIRST = { STR = true, AGI = true, STA = true, INT = true, SPI = true, ARMOR = true }
+local ONLY_FOR = { FERALAP = "DRUID", RAP = "HUNTER" }
+local NO_MANA = { WARRIOR = true, ROGUE = true }
+local SPELLS = { SP = true, HEAL = true, SPELLCRIT = true, SPELLHIT = true, MP5 = true, HOLY = true, FIRE = true,
+  NATURE = true, FROST = true, SHADOW = true, ARCANE = true }
+function GC.ForeverUpgrades.PickTokens(classFile, picked, all)
+  local out, defaults = {}, GC.ForeverUpgrades.DEFAULT_WEIGHTS[classFile] or {}
+  for _, token in ipairs(GC.ForeverUpgrades.TOKEN_ORDER) do
+    local fits = not (ONLY_FOR[token] and ONLY_FOR[token] ~= classFile) and not (SPELLS[token] and NO_MANA[classFile])
+      and not (token == "DPS" and classFile == "DRUID")
+    if (picked or {})[token] or (fits and (all or PICK_FIRST[token] or defaults[token])) then out[#out + 1] = token end
+  end
+  return out
+end
+
+-- Whether the class fights with a weapon it holds or shoots, so its picks keep that weapon (newBench).
+function GC.ForeverUpgrades.FightsWithWeapon(classFile)
+  for _, share in pairs(GC.ForeverUpgrades.HANDS[classFile] or {}) do
+    if share >= C.FIGHTING_HAND then return true end
+  end
+  return false
+end
+
 -- The player's own weights in force for the character and spec in ctx, or nil (GoldCap's).
 local function ownWeights(prefs, classFile, ctx)
   if type(prefs) ~= "table" then return nil end
+  local picks = GC.ForeverUpgrades.PicksInForce(prefs, ctx)
+  if picks then return picks end
   local c = perCharacter(prefs, classFile, ctx)
   if c then
     local own = type(c.sets) == "table" and c.sets[ctx.spec] or nil
@@ -1252,9 +1365,18 @@ end
 
 -- The player's own weights for the character and spec in ctx: `weights` (a table, kept as handed)
 -- or nil (back to GoldCap's). With no character key, the class's account-wide table, as before.
--- `name`: the saved set (SaveSet) they came from, or nil.
+-- `name`: the saved set (SaveSet) they came from, or nil. While the player weighs by picked stats
+-- (Picks), a number typed is a pick's; a saved set takes their place, and a reset clears them.
 function GC.ForeverUpgrades.SetWeights(prefs, classFile, ctx, weights, name)
   if type(prefs) ~= "table" or not classFile then return end
+  if weights == nil then
+    if select(2, GC.ForeverUpgrades.Picks(prefs, ctx)) then GC.ForeverUpgrades.SetPicks(prefs, ctx, nil, false) end
+  elseif name == nil and GC.ForeverUpgrades.PicksInForce(prefs, ctx) then
+    GC.ForeverUpgrades.SetPicks(prefs, ctx, weights, true)
+    return
+  elseif select(2, GC.ForeverUpgrades.Picks(prefs, ctx)) then
+    GC.ForeverUpgrades.SetPicks(prefs, ctx, (GC.ForeverUpgrades.Picks(prefs, ctx)), false)
+  end
   local c = perCharacter(prefs, classFile, ctx, true)
   if not c then
     prefs.weights = type(prefs.weights) == "table" and prefs.weights or {}
@@ -1454,6 +1576,15 @@ function GC.ForeverUpgrades.ApplyWeights(weights, rest)
   return new
 end
 
+-- The stats a table weighs, by the client's names, in TOKEN_ORDER: "Stamina, Spirit".
+function GC.ForeverUpgrades.StatNames(weights)
+  local names = {}
+  for _, token in ipairs(GC.ForeverUpgrades.TOKEN_ORDER) do
+    if (weights or {})[token] then names[#names + 1] = _G[GC.ForeverUpgrades.TokenKey(token)] or token end
+  end
+  return table.concat(names, ", ")
+end
+
 function GC.ForeverUpgrades.WeightsText(weights)
   local parts = {}
   for _, token in ipairs(GC.ForeverUpgrades.TOKEN_ORDER) do
@@ -1582,6 +1713,10 @@ function GC.ForeverUpgrades.TooltipVerdict(link, driver, weights, opts)
   if bench.flbGaveUp() then return nil, true end
   if not goes then return nil end
   local _, parts = Score(stats, weights)
+  local picked = PICKED[weights] ~= nil
+  if picked and next(parts) == nil then
+    return { { kind = "verdict", tone = "dim", text = GC.L["Not an upgrade: none of the stats you picked"] } }
+  end
   if not flb and next(parts) == nil then
     local name = type(driver.className) == "function" and driver.className() or class
     if type(name) ~= "string" then return nil end
@@ -1622,7 +1757,8 @@ function GC.ForeverUpgrades.TooltipVerdict(link, driver, weights, opts)
     end
     if inside ~= "" then what = GC.L["%s (%s)"]:format(what, inside) end
     local rest = said(diff, U.MODELLED)
-    if rest ~= "" then what = what .. ", " .. rest end
+    -- The stats the player picked lead: they are why it is an upgrade, the DPS what it costs or adds.
+    if rest ~= "" then what = picked and rest .. ", " .. what or what .. ", " .. rest end
   else
     what = said(diff)
     if what == "" and flb then
@@ -1845,7 +1981,32 @@ local function saySets(prefs, class)
   end
 end
 
--- /gc weights [<TOKEN> <number> ... | reset | spec [<spec>] | role [<role>] | save <name> | use <name> | sets]
+-- /gc weights only <TOKEN> ...: exactly these stats picked (Picks). A word that is no stat changes
+-- nothing; with none named, the picks kept from before come back. True when something changed.
+local function slashOnly(prefs, class, ctx, arg)
+  local U = GC.ForeverUpgrades
+  local w = {}
+  for word in arg:gmatch("[^%s,+]+") do
+    local token = word:upper()
+    if not U.TOKENS[token] then
+      GC.Print(GC.L["Unknown stat %s. Use one of: %s"]:format(word, table.concat(U.TOKEN_ORDER, ", ")))
+      return false
+    end
+    w[token] = U.PICK_WEIGHTS[token]
+  end
+  if next(w) == nil then w = U.Picks(prefs, ctx) end
+  if next(w) == nil then
+    GC.Print(GC.L["Name the stats you want, for example /gc weights only STA SPI"])
+    return false
+  end
+  -- Before the client names the character, the class's own table: the same weights, kept as typed ones.
+  if not U.SetPicks(prefs, ctx, w, true) then U.SetWeights(prefs, class, ctx, w) end
+  GC.Print(GC.L["HERO now looks for: %s"]:format(U.StatNames(w)))
+  return true
+end
+
+-- /gc weights [<TOKEN> <number> ... | only <TOKEN> ... | reset | spec [<spec>] | role [<role>] | save <name> |
+-- use <name> | sets]
 -- The weights in force are the character's for its spec (WeightsCtx); a number typed, a reset or a
 -- set used changes those alone.
 function GC.ForeverUpgrades.SlashWeights(rest)
@@ -1861,6 +2022,12 @@ function GC.ForeverUpgrades.SlashWeights(rest)
   -- The weights in force, those from the character as the panel shows them (EditWeights).
   local w = client.Weigh and client.Weigh() or nil
   local model, ctx = w and w.model or nil, w and w.ctx or nil
+  if verb == "only" then
+    if slashOnly(prefs, class, ctx, arg) and GC.Hero and GC.Hero.RefreshIfShown then
+      GC.Hero.RefreshIfShown(true, "weights")
+    end
+    return
+  end
   local weights = GC.ForeverUpgrades.EditWeights(prefs, class, model, ctx)
   if verb == "sets" and arg == "" then
     return saySets(prefs, class)

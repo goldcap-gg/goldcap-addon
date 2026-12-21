@@ -2085,8 +2085,8 @@ GC.Locales.ukUA = {
   ["GoldCap's pick: part of the strongest mix your gold pays for"] =
     "Вибір GoldCap: частина найсильнішого набору, який можна купити за ваше золото",
   ["How HERO works"] = "Як працює HERO",
-  ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
-    "Відкрийте BUY і купіть список там, на аукціоні. Кнопка «Ваги характеристик» задає, що важливо для вашого класу.",
+  ["Open BUY and buy the list there, at the auction house. Choose stats sets what HERO looks for."] =
+    "Відкрийте BUY і купіть список там, на аукціоні. Кнопка «Вибрати стати» задає, що шукає HERO.",
   ["HERO: gear upgrades for your character from the auction house"] =
     "HERO: покращення спорядження для вашого персонажа з аукціону",
   ["Open BUY"] = "Відкрити BUY",
@@ -2115,7 +2115,7 @@ GC.Locales.ukUA = {
   ["Share in chat"] = "Поділитися в чаті",
   ["Upgrades"] = "Покращення",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
-  ["Stat weights"] = "Ваги характеристик",
+  ["Choose stats"] = "Вибрати стати",
   ["TOOLTIPS"] = "ПІДКАЗКА",
   ["Disenchant value"] = "Ціна розпилення",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Під спорядженням у підказці предмета: скільки в середньому дає одне розпилення за цінами вашого скану.",
@@ -2703,7 +2703,7 @@ GC.Locales.ukUA = {
   ["You cannot change gear in combat."] = "У бою не можна змінювати спорядження.",
   ["%d points"] = "Балів: %d",
   ["1 point"] = "1 бал",
-  ["Weights from"] = "Ваги від",
+  ["HERO looks for"] = "HERO шукає",
   -- HERO: the label over what you wear, beside a hovered piece.
   ["You wear"] = "Вдягнено",
   -- HERO's card for a hovered piece.
@@ -2835,4 +2835,24 @@ GC.Locales.ukUA = {
     "Ця купівля коштує %s. Ваш «%s»: %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "Приховано %d через ваші налаштування «%s» і «%s». Змініть їх у налаштуваннях, щоб побачити.",
+  -- HERO: the stats the player picks (Core/ForeverUpgrades.lua's Picks), and what they gain.
+  ["Your stats: %s"] = "Ваші стати: %s",
+  ["Your DPS %s → %s (-%d%%)"] = "Ваш DPS %s → %s (-%d%%)",
+  ["What my spec wants"] = "Що потрібно моєму спеку",
+  ["Stats I pick"] = "Стати, які виберу я",
+  ["HERO spends your gold on the most of the stats you pick. Nothing else counts."] =
+    "HERO витрачає ваше золото так, щоб вибраних статів було якомога більше. Решта не рахується.",
+  ["More stats"] = "Ще стати",
+  ["Fewer stats"] = "Менше статів",
+  ["Pick at least one. Until then HERO looks for what your spec wants."] =
+    "Виберіть хоча б один. До того HERO шукає те, що потрібно вашому спеку.",
+  ["Your weapon gives way only to one that hits about as hard."] =
+    "Ваша зброя поступиться місцем лише тій, що б'є приблизно так само сильно.",
+  ["How much a point of each counts"] = "Скільки важить одиниця кожного",
+  ["The list changes as you click"] = "Список змінюється з кожним клацанням",
+  ["Not an upgrade: none of the stats you picked"] = "Не покращення: немає жодного з вибраних вами статів",
+  ["Your DPS"] = "Ваш DPS",
+  ["HERO now looks for: %s"] = "Тепер HERO шукає: %s",
+  ["Name the stats you want, for example /gc weights only STA SPI"] =
+    "Назвіть потрібні стати, наприклад /gc weights only STA SPI",
 }

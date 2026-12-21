@@ -557,6 +557,26 @@ describe("HERO's live service", function()
     end)
   end)
 
+  -- The stats the player picks (hero_picks_spec.lua) through the client: they win over Forever Leveling
+  -- BiS for the character that picked, in HERO and in an item's tooltip, and give way when put aside.
+  it("weighs by the player's picks over Forever Leveling BiS, in the answer and the tooltip", function()
+    _G.ForeverLevelingBiS_API = { version = 4, GetSpec = function() return "arms", "twohand", "WARRIOR" end,
+      ScoreItem = function() return 5 end }
+    for _, f in ipairs({ "HeroSpec", "HeroModels", "HeroView" }) do helper.loadModule("Core/" .. f .. ".lua", GC) end
+    GC.Game.CharacterKey = function() return "Ana Lane-6949" end
+    local U, prefs = GC.ForeverUpgrades, GC.ForeverScan.Prefs()
+    assert.equal("flbis", U.Current().source)
+    local ctx = U.WeightsCtx(HC.Spec())
+    assert.is_true(U.PickStat(prefs, ctx, "STR"))
+    local r = U.Current()
+    assert.equal("goldcap", r.source)
+    assert.is_true(U.Picked(r.weights))
+    assert.equal("arms", r.flbSpec)                          -- still said, to switch back to
+    assert.equal("picks", GC.HeroView.FigureKind(r))
+    U.SetPicks(prefs, ctx, U.Picks(prefs, ctx), false)
+    assert.equal("flbis", U.Current().source)
+  end)
+
   describe("the tooltip's verdict", function()
     local RING = "|cff1eff00|Hitem:3002|h[Band]|h|r"
     local worn

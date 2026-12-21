@@ -2007,8 +2007,8 @@ GC.Locales.enUS = {
   ["GoldCap's pick: part of the strongest mix your gold pays for"] =
     "GoldCap's pick: part of the strongest mix your gold pays for",
   ["How HERO works"] = "How HERO works",
-  ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
-    "Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class.",
+  ["Open BUY and buy the list there, at the auction house. Choose stats sets what HERO looks for."] =
+    "Open BUY and buy the list there, at the auction house. Choose stats sets what HERO looks for.",
   ["HERO: gear upgrades for your character from the auction house"] =
     "HERO: gear upgrades for your character from the auction house",
   ["Open BUY"] = "Open BUY",
@@ -2037,7 +2037,7 @@ GC.Locales.enUS = {
   ["Share in chat"] = "Share in chat",
   ["Upgrades"] = "Upgrades",
   -- The HERO tab as the character sheet (Task 8b): the doll, the slot panel and the bar.
-  ["Stat weights"] = "Stat weights",
+  ["Choose stats"] = "Choose stats",
   ["TOOLTIPS"] = "TOOLTIPS",
   ["Disenchant value"] = "Disenchant value",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices.",
@@ -2622,7 +2622,7 @@ GC.Locales.enUS = {
   ["You cannot change gear in combat."] = "You cannot change gear in combat.",
   ["%d points"] = "%d points",
   ["1 point"] = "1 point",
-  ["Weights from"] = "Weights from",
+  ["HERO looks for"] = "HERO looks for",
   -- HERO: the label over what you wear, beside a hovered piece.
   ["You wear"] = "You wear",
   -- HERO's card for a hovered piece.
@@ -2756,4 +2756,24 @@ GC.Locales.enUS = {
     "This buy costs %s. Your %s is %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d hidden by your %s or %s. Change them in Settings to see them.",
+  -- HERO: the stats the player picks (Core/ForeverUpgrades.lua's Picks), and what they gain.
+  ["Your stats: %s"] = "Your stats: %s",
+  ["Your DPS %s → %s (-%d%%)"] = "Your DPS %s → %s (-%d%%)",
+  ["What my spec wants"] = "What my spec wants",
+  ["Stats I pick"] = "Stats I pick",
+  ["HERO spends your gold on the most of the stats you pick. Nothing else counts."] =
+    "HERO spends your gold on the most of the stats you pick. Nothing else counts.",
+  ["More stats"] = "More stats",
+  ["Fewer stats"] = "Fewer stats",
+  ["Pick at least one. Until then HERO looks for what your spec wants."] =
+    "Pick at least one. Until then HERO looks for what your spec wants.",
+  ["Your weapon gives way only to one that hits about as hard."] =
+    "Your weapon gives way only to one that hits about as hard.",
+  ["How much a point of each counts"] = "How much a point of each counts",
+  ["The list changes as you click"] = "The list changes as you click",
+  ["Not an upgrade: none of the stats you picked"] = "Not an upgrade: none of the stats you picked",
+  ["Your DPS"] = "Your DPS",
+  ["HERO now looks for: %s"] = "HERO now looks for: %s",
+  ["Name the stats you want, for example /gc weights only STA SPI"] =
+    "Name the stats you want, for example /gc weights only STA SPI",
 }

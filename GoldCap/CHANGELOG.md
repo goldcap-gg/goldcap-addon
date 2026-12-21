@@ -1,5 +1,21 @@
 # GoldCap
 
+## 0.63.0 (unreleased)
+
+- WoW: Forever: HERO can look for the stats you pick instead of what your spec wants. Open Choose stats
+  (it was Stat weights), press Stats I pick and click the ones you are after, say Stamina and Spirit for
+  a tank that is leveling. HERO then spends your gold on the most of them, and the plate says what the
+  whole set brings: "+27 Stamina, +24 Spirit". The picks are kept for each character, and what your
+  spec wants is one click back. `/gc weights only STA SPI` does the same.
+- WoW: Forever: HERO, with stats you picked, keeps the weapon you fight with until one that hits about as
+  hard turns up. Pick Damage Per Second as well to weigh it against the rest.
+- WoW: Forever: HERO, with stat weights of your own: gains are now in points of your weights, and a
+  slot's choices are in that order. They were written as DPS, so the best Stamina helmet could read
+  "-1.2 DPS". What the set does to your DPS is still on the plate, and a loss is written as one.
+- WoW: Forever: HERO, with stats you picked or weights of your own: a piece's card lists every stat it
+  changes, not only the ones that count, so you see what you give up. The Upgrade line in an item's
+  tooltip starts with the stats you picked.
+
 ## 0.62.1 (2026-12-21)
 
 - SELL lists only what is in your bags, on the auction house or still on its way to you. NOT ON HAND is

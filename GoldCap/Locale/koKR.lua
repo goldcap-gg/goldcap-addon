@@ -1944,8 +1944,8 @@ GC.Locales.koKR = {
   ["Mount at 40"] = "40레벨 탈것",
   ["GoldCap's pick: part of the strongest mix your gold pays for"] = "GoldCap 추천: 보유 골드로 살 수 있는 가장 강한 조합의 일부",
   ["How HERO works"] = "HERO 사용법",
-  ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
-    "BUY를 열어 경매장에서 목록을 구매하세요. 능력치 가중치에서 직업에 중요한 능력치를 정할 수 있습니다.",
+  ["Open BUY and buy the list there, at the auction house. Choose stats sets what HERO looks for."] =
+    "BUY를 열어 경매장에서 목록을 구매하세요. 능력치 선택에서 HERO가 찾을 능력치를 정할 수 있습니다.",
   ["HERO: gear upgrades for your character from the auction house"] =
     "HERO: 경매장에서 찾는 내 캐릭터의 장비 업그레이드",
   ["Open BUY"] = "BUY 열기",
@@ -1974,7 +1974,7 @@ GC.Locales.koKR = {
   ["Share in chat"] = "대화창에 공유",
   ["Upgrades"] = "업그레이드",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
-  ["Stat weights"] = "능력치 가중치",
+  ["Choose stats"] = "능력치 선택",
   ["TOOLTIPS"] = "툴팁",
   ["Disenchant value"] = "마력 추출 가치",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "아이템 툴팁의 장비 아래: 스캔 가격 기준으로 마력 추출 한 번의 평균 가치입니다.",
@@ -2557,7 +2557,7 @@ GC.Locales.koKR = {
   ["You cannot change gear in combat."] = "전투 중에는 장비를 바꿀 수 없습니다.",
   ["%d points"] = "%d점",
   ["1 point"] = "1점",
-  ["Weights from"] = "가중치 출처",
+  ["HERO looks for"] = "HERO가 찾는 것",
   -- HERO: the label over what you wear, beside a hovered piece.
   ["You wear"] = "착용",
   -- HERO's card for a hovered piece.
@@ -2691,4 +2691,22 @@ GC.Locales.koKR = {
     "이 구매 비용은 %s입니다. 내 %s 설정: %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d개가 %s 또는 %s 설정으로 숨겨졌습니다. 보려면 설정에서 바꾸세요.",
+  -- HERO: the stats the player picks (Core/ForeverUpgrades.lua's Picks), and what they gain.
+  ["Your stats: %s"] = "내 능력치: %s",
+  ["Your DPS %s → %s (-%d%%)"] = "내 DPS %s → %s (-%d%%)",
+  ["What my spec wants"] = "내 전문화에 맞는 능력치",
+  ["Stats I pick"] = "내가 고른 능력치",
+  ["HERO spends your gold on the most of the stats you pick. Nothing else counts."] =
+    "HERO가 고른 능력치를 가장 많이 얻도록 골드를 씁니다. 다른 능력치는 계산하지 않습니다.",
+  ["More stats"] = "능력치 더 보기",
+  ["Fewer stats"] = "능력치 간단히 보기",
+  ["Pick at least one. Until then HERO looks for what your spec wants."] =
+    "하나 이상 고르세요. 그전까지 HERO는 전문화에 맞는 능력치를 찾습니다.",
+  ["Your weapon gives way only to one that hits about as hard."] = "무기는 비슷한 위력의 무기로만 바뀝니다.",
+  ["How much a point of each counts"] = "각 능력치 1점의 가치",
+  ["The list changes as you click"] = "클릭하는 대로 목록이 바뀝니다",
+  ["Not an upgrade: none of the stats you picked"] = "업그레이드가 아님: 고른 능력치가 없습니다",
+  ["Your DPS"] = "내 DPS",
+  ["HERO now looks for: %s"] = "이제 HERO가 찾는 능력치: %s",
+  ["Name the stats you want, for example /gc weights only STA SPI"] = "원하는 능력치를 입력하세요. 예: /gc weights only STA SPI",
 }

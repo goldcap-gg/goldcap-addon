@@ -1908,8 +1908,8 @@ GC.Locales.zhTW = {
   ["Mount at 40"] = "40 級坐騎",
   ["GoldCap's pick: part of the strongest mix your gold pays for"] = "GoldCap 推薦：你的金幣買得起的最強組合中的一件",
   ["How HERO works"] = "HERO 使用說明",
-  ["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."] =
-    "打開 BUY，在拍賣場裡買下清單。「屬性權重」決定哪些屬性對你的職業重要。",
+  ["Open BUY and buy the list there, at the auction house. Choose stats sets what HERO looks for."] =
+    "打開 BUY，在拍賣場裡買下清單。「選擇屬性」決定 HERO 尋找什麼。",
   ["HERO: gear upgrades for your character from the auction house"] = "HERO：在拍賣場為你的角色找裝備升級",
   ["Open BUY"] = "打開 BUY",
   ["Nothing on the auction house fits the gold you carry yet."] =
@@ -1937,7 +1937,7 @@ GC.Locales.zhTW = {
   ["Share in chat"] = "分享到聊天",
   ["Upgrades"] = "裝備升級",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
-  ["Stat weights"] = "屬性權重",
+  ["Choose stats"] = "選擇屬性",
   ["TOOLTIPS"] = "滑鼠提示",
   ["Disenchant value"] = "分解價值",
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "裝備的物品提示下方：依你掃描的價格，分解一次平均值多少。",
@@ -2516,7 +2516,7 @@ GC.Locales.zhTW = {
   ["You cannot change gear in combat."] = "戰鬥中無法更換裝備。",
   ["%d points"] = "%d 點",
   ["1 point"] = "1 點",
-  ["Weights from"] = "權重來源",
+  ["HERO looks for"] = "HERO 尋找",
   -- HERO: the label over what you wear, beside a hovered piece.
   ["You wear"] = "目前裝備",
   -- HERO's card for a hovered piece.
@@ -2650,4 +2650,21 @@ GC.Locales.zhTW = {
     "這次購買花費 %s。你的「%s」：%s。",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "有 %d 筆被你的「%s」或「%s」隱藏。在設定中修改即可看到。",
+  -- HERO: the stats the player picks (Core/ForeverUpgrades.lua's Picks), and what they gain.
+  ["Your stats: %s"] = "你的屬性：%s",
+  ["Your DPS %s → %s (-%d%%)"] = "你的 DPS %s → %s（-%d%%）",
+  ["What my spec wants"] = "我的專精需要的",
+  ["Stats I pick"] = "我自己選的屬性",
+  ["HERO spends your gold on the most of the stats you pick. Nothing else counts."] =
+    "HERO 會用你的金幣盡量多地換取你選的屬性，其他一概不計。",
+  ["More stats"] = "更多屬性",
+  ["Fewer stats"] = "更少屬性",
+  ["Pick at least one. Until then HERO looks for what your spec wants."] = "至少選一項。在此之前，HERO 按你的專精需要來找。",
+  ["Your weapon gives way only to one that hits about as hard."] = "只有威力相近的武器才會替換你的武器。",
+  ["How much a point of each counts"] = "每項屬性一點值多少",
+  ["The list changes as you click"] = "清單隨點擊即時變化",
+  ["Not an upgrade: none of the stats you picked"] = "不是升級：沒有你選的屬性",
+  ["Your DPS"] = "你的 DPS",
+  ["HERO now looks for: %s"] = "HERO 現在尋找：%s",
+  ["Name the stats you want, for example /gc weights only STA SPI"] = "請寫出你想要的屬性，例如 /gc weights only STA SPI",
 }

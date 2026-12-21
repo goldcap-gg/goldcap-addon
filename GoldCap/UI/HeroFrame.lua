@@ -57,6 +57,8 @@ local HD = {
   EQUIP_H = 24, STALE_ICON = 22,
   -- The panels over the tab's right side.
   PANEL_W = 340, PANEL_W_NARROW = 318, PANEL_PAD = 12, PANEL_HEAD_H = 58, PANEL_FOOT_H = 48, PANEL_GUTTER = 22,
+  -- The stats to pick: a chip's least height, its icon and tick, the room round its words.
+  PICK_H = 28, PICK_ICON = 18, PICK_CHECK = 11, PICK_PAD = 7, PICK_GAP = 6,
   BOX_W = 62, COST_W = 92, PANEL_ICON = 26, LINE_ICON = 22, BTN_H = 26, TREE_ICON = 24, TREE_H = 58,
   GUIDE_ICON = 30, GUIDE_COL = 44, GUIDE_PAD = 8, GUIDE_GLYPH = 22,
   -- The container at the default window (720 x 600) until the client has laid it out: 720 less
@@ -857,7 +859,7 @@ local function paintCard(c, row)
   end
   rule(1)
   local kind = ((state.vm or {}).figure or {}).kind
-  put(c.big, GC.HeroView.FigureText(row.figure or 0))
+  put(c.big, GC.HeroView.FigureText(row.figure or 0, kind))
   put(c.unit, GC.HeroView.FigureUnit(kind))
   local rightW = 0
   local priceH, chipH = 0, 0
@@ -926,9 +928,13 @@ local function paintCard(c, row)
   -- The stats: what is worn and what it brings, where something is worn and the client's numbers add
   -- up to the change (a pair of rings, both hands, a suffix the link does not carry: the engine's
   -- diff is the truth). Over an empty slot the change says it all.
+  -- With weights of the player's own, the stats that count first and then all the rest it changes.
   local newStats, wornStats = itemStats(link), row.worn and itemStats(row.worn) or nil
   local list = {}
-  for i, part in ipairs(statsInOrder(o.diffs)) do
+  local client = GC.HeroClient
+  local parts = GC.HeroView.CardStats(row, (state.vm or {}).figure, client and client.Driver and client.Driver() or nil)
+    or statsInOrder(o.diffs)
+  for i, part in ipairs(parts) do
     local was, now = wornStats and tonumber(wornStats[part.key]), newStats and tonumber(newStats[part.key])
     local both = newStats ~= nil and wornStats ~= nil and (was ~= nil or now ~= nil)
       and math.abs((now or 0) - (was or 0) - (tonumber(part.value) or 0)) < 0.05
@@ -1309,7 +1315,7 @@ end
 -- The header ------------------------------------------------------------------------------------
 
 -- Who looks (the class's icon in its colour's frame, its name and level, its spec and the points
--- per tree, "Stat weights" and "?"), and at the right the gold toward a mount, a chip that opens its
+-- per tree, "Choose stats" and "?"), and at the right the gold toward a mount, a chip that opens its
 -- panel, and the budget: the share of the gold the set may spend, and what that comes to.
 local function createTop(container)
   local t = {}
@@ -1322,7 +1328,8 @@ local function createTop(container)
   setColor(t.name, Theme.color.fgMuted)
   t.spec = Theme.Label(container, 12)
   setColor(t.spec, Theme.color.fgMuted)
-  -- "Stat weights" with the kit's caret after it: a quiet plate the whole words click.
+  -- "Choose stats", or the stats the player picked, with the kit's caret after it: a quiet plate the
+  -- whole words click.
   t.weights = KP.plate(container, nil, "badge")
   t.weights.text = Theme.Label(t.weights, 12)
   t.weights.text:SetPoint("LEFT", t.weights, "LEFT", 0, 0)
@@ -1425,6 +1432,27 @@ local function paintBudget(vm)
   return math.max(trackW, uptoW), trackH + HD.TINY + heightOf(t.upto), trackW, uptoW
 end
 
+-- Where the character's weights and picks are kept (GC.ForeverUpgrades.WeightsCtx), whoever weighed the
+-- answer on screen: Forever Leveling BiS's carries the spec, not the context.
+local function weightsCtx()
+  local r = state.r or {}
+  return r.weightsCtx or GC.ForeverUpgrades.WeightsCtx(r.heroSpec)
+end
+
+-- The words that open the weights panel: "Choose stats", or while the player's picks are in force
+-- how many they are, or (`names`) which.
+local function linkWords(names)
+  local U = GC.ForeverUpgrades
+  local picks = U.PicksInForce(prefs(), weightsCtx())
+  local words = GC.L["Choose stats"]
+  if picks then
+    local n = 0
+    for _ in pairs(picks) do n = n + 1 end
+    words = GC.L["Your stats: %s"]:format(names and U.StatNames(picks) or n)
+  end
+  return words .. " " .. glyph("caretRight", HD.CARET, Theme.color.goldHi), picks ~= nil
+end
+
 -- The header at `width`. Its right side keeps the budget and the mount chip; the left side what is
 -- left: on one line each while they fit, the chip's silver and the points per tree dropped where
 -- they do not (measured, in the player's language), the words wrapping after that. Answers its
@@ -1443,7 +1471,8 @@ local function layoutTop(vm, r, width)
   local level = levelOf()
   local who = className and GC.Util.Colored(colour, className) or ""
   put(t.name, level and GC.L["%s · level %d"]:format(who, level) or who)
-  put(t.weights.text, GC.L["Stat weights"] .. " " .. glyph("caretRight", HD.CARET, Theme.color.goldHi))
+  local words, picked = linkWords(false)
+  put(t.weights.text, words)
   label(t.help, "?", 0)
   t.help:SetSize(HD.HELP, HD.HELP)
   t.help:SetVariant(state.guide and "active" or "ghost")
@@ -1461,10 +1490,17 @@ local function layoutTop(vm, r, width)
   if short then _, chipW, chipH = need(true) end
   t.short = short
   local room = math.max(1, width - budgetW - HD.GAP - chipW - HD.GAP - textX)
-  -- The words: the name, then the spec, "Stat weights" and "?" on one line while they fit.
+  -- The words: the name, then the spec, "Choose stats" and "?" on one line while they fit. The picked
+  -- stats by name where the line has the room, else by their number.
   local nameW, nameH = fitTo(t.name, room)
   local specW, specH = 0, 0
   if t.spec:IsShown() then specW, specH = fitTo(t.spec, room) end
+  if picked then
+    put(t.weights.text, (linkWords(true)))
+    if (specW > 0 and specW + HD.SMALL or 0) + hug(t.weights.text) + HD.SMALL + HD.HELP > room then
+      put(t.weights.text, words)
+    end
+  end
   local linkW, linkH = hug(t.weights.text), heightOf(t.weights.text)
   t.weights:SetSize(linkW, math.max(linkH, HD.HELP))
   local beside = specW == 0 or specW + HD.SMALL + linkW + HD.SMALL + HD.HELP <= room
@@ -1552,10 +1588,14 @@ end
 -- What the set changes in all (`stats`, GC.HeroView.SetStats), under the plate's columns at `top`
 -- of the plate, `y` its place in the tab: each stat that moves after its own icon, as many to a line
 -- as fit `inner`, none broken, a loss in red. CHANGE_LINES lines at most, then how many more there
--- are: the plate's hover has them all. Answers the room it took, 0 with nothing to say.
-local function layoutChanges(p, stats, inner, y, top)
+-- are: the plate's hover has them all. picks: the stats the plate's figure says already
+-- (GC.HeroView.PlatePicks), not said twice. Answers the room it took, 0 with nothing to say.
+local function layoutChanges(p, stats, inner, y, top, picks)
   local diffs = {}
   for _, s in ipairs(stats or {}) do diffs[s.key] = s.change ~= 0 and s.change or nil end
+  for _, pick in ipairs(picks or {}) do
+    if pick.key then diffs[pick.key] = nil end
+  end
   local parts = GC.ForeverUpgrades.DiffParts(diffs)
   local gap, spots, x, line = HD.CHANGE_GAP, {}, 0, 1
   for i, part in ipairs(parts) do
@@ -1603,10 +1643,24 @@ local function layoutChanges(p, stats, inner, y, top)
   return 2 * HD.SMALL + 1 + lines * lineH + (lines - 1) * HD.CHANGE_LINE_GAP
 end
 
+-- What the set adds, the plate's figure: with picked stats those stats themselves ("+27 Stamina, +24
+-- Spirit", one the set loses in red), else its points or DPS. The heading face draws the client's own
+-- words only where it has them (as an open slot's head does): the points stand in where it does not.
+local function gainWords(kind, pl)
+  if not pl.picks or (Theme.FONT_LABEL == nil and not Theme.ClientFonts()) then
+    return GC.HeroView.FigureWords(kind, pl.gain)
+  end
+  local out = {}
+  for i, pick in ipairs(pl.picks) do
+    out[i] = pick.loss and GC.Util.Colored(Theme.color.red, pick.text) or pick.text
+  end
+  return table.concat(out, ", "), true
+end
+
 -- The plate at `y`, `width` wide: three columns, the words in the first two wrapping where the tab
 -- is narrow, what the set changes and the notes under them across the width. Answers its height.
 local function layoutPlate(vm, width, y)
-  local p, f, V = view.plate, view.plate.frame, GC.HeroView
+  local p, f = view.plate, view.plate.frame
   local pl = vm.plate
   put(p.label, GC.Util.Upper(pl.yours and GC.L["Your set"] or GC.L["Best set for your gold"]))
   local inner = width - 2 * HD.PLATE_PX
@@ -1634,15 +1688,21 @@ local function layoutPlate(vm, width, y)
   local btnH = (p.add:IsShown() and HD.PRIMARY_H + HD.SMALL or 0) + HD.SECOND_H
   -- The first column: the label, the gain, the DPS before and after.
   local kind = vm.figure.kind
+  local saidPicks = false
   if pl.nothing then
     p.big:Hide()
     local share = vm.share or shareOf()
     put(p.your, share < 100 and GC.L["Nothing on the auction house fits %d%% of your gold yet."]:format(share)
       or GC.L["Nothing on the auction house fits the gold you carry yet."])
   else
-    put(p.big, V.FigureWords(kind, pl.gain))
+    local gain, picks = gainWords(kind, pl)
+    saidPicks = picks == true
+    put(p.big, gain)
     if pl.now and pl.pct then
-      put(p.your, GC.L["Your DPS %s → %s (+%d%%)"]:format(("%.1f"):format(pl.now), ("%.1f"):format(pl.after), pl.pct))
+      local now, after = ("%.1f"):format(pl.now), ("%.1f"):format(pl.after)
+      -- Weights of the player's own may cost DPS: the set says so.
+      put(p.your, pl.pct < 0 and GC.L["Your DPS %s → %s (-%d%%)"]:format(now, after, -pl.pct)
+        or GC.L["Your DPS %s → %s (+%d%%)"]:format(now, after, pl.pct))
     else
       p.your:Hide()
     end
@@ -1651,7 +1711,17 @@ local function layoutPlate(vm, width, y)
   local leftMax = inner - btnW - HD.PLATE_GAP - (mid and (2 * HD.PLATE_GAP + 1 + HD.MID_MIN) or 0)
   local labelW, labelH = fitTo(p.label, leftMax)
   local bigW, bigH = 0, 0
-  if p.big:IsShown() then bigW, bigH = fitTo(p.big, leftMax) end
+  if p.big:IsShown() then
+    hug(p.big)
+    local line = heightOf(p.big)
+    bigW, bigH = fitTo(p.big, leftMax)
+    -- The picked stats by name take two lines at most: past that the points, and the names under them.
+    if saidPicks and bigH > 2 * line + 1 then
+      saidPicks = false
+      put(p.big, GC.HeroView.FigureWords(kind, pl.gain))
+      bigW, bigH = fitTo(p.big, leftMax)
+    end
+  end
   local yourW, yourH = 0, 0
   if p.your:IsShown() then yourW, yourH = fitTo(p.your, leftMax) end
   local leftW = math.max(labelW, bigW, yourW)
@@ -1698,7 +1768,7 @@ local function layoutPlate(vm, width, y)
     p.note:Hide()
   end
   local bodyH = math.max(leftH, midH, btnH)
-  local changesH = layoutChanges(p, pl.stats, inner, y, HD.PLATE_PY + bodyH)
+  local changesH = layoutChanges(p, pl.stats, inner, y, HD.PLATE_PY + bodyH, saidPicks and pl.picks or nil)
   local h = 2 * HD.PLATE_PY + bodyH + changesH + noteH
   at(f, view.container, 0, y, width, h)
   record("plate", 0, y, width, h)
@@ -2292,8 +2362,8 @@ local function wornText(link)
 end
 
 -- A row's words and marks for `data` (a row of the view), before it is laid out: a slot's row (an
--- offer, a bag piece, a skeleton), or an open group's head, option or foot.
-local function paintRow(row, data)
+-- offer, a bag piece, a skeleton), or an open group's head, option or foot. unit: the figure's kind.
+local function paintRow(row, data, unit)
   row.data = data
   local kind = data.kind
   local skel = kind == "skeleton"
@@ -2400,7 +2470,7 @@ local function paintRow(row, data)
     diffs = GC.Util.Colored(Theme.color.goldHi, GC.L["In your bags:"]) .. (diffs ~= "" and " " .. diffs or "")
   end
   if diffs ~= "" then put(row.diffs, diffs) end
-  put(row.gain, GC.HeroView.FigureText(data.figure))
+  put(row.gain, GC.HeroView.FigureText(data.figure, unit))
   setColor(row.gain, (kind == "bag" or option or data.ticked or data.star) and Theme.color.green or Theme.color.fgMuted)
   if kind == "bag" then
     label(row.equip, GC.L["Equip"], 0)
@@ -2560,7 +2630,7 @@ end
 
 -- @localised-keys: the list's heading over the gain, by the figure's kind (Core/HeroView.lua).
 local UNIT_HEAD = {
-  dps = "DPS", flbis = "Score", points = "Points",
+  dps = "DPS", flbis = "Score", points = "Points", picks = "Points",
 }
 
 -- The columns of the list at `width`: the slot and price columns narrower in a narrow tab, the
@@ -2608,7 +2678,7 @@ local function layoutList(vm, width, y, bottom)
   local n = #vm.rows
   for i = #l.rows + 1, n do l.rows[i] = newRow(content) end
   for i, data in ipairs(vm.rows) do
-    paintRow(l.rows[i], data)
+    paintRow(l.rows[i], data, vm.figure.kind)
     l.rows[i]:Show()
   end
   for i = n + 1, #l.rows do
@@ -2947,7 +3017,7 @@ end
 -- the weights the model sets (never a number the player typed): a stat's weight there is K times
 -- what a point adds. nil for a stat the model does not set, and without the DPS model.
 local function worthHint(token, model, modelWeights, inForce)
-  if not (GC.HeroView.FigureKind(state.r) == "dps" and type(model) == "table" and tonumber(model.K)) then return nil end
+  if (state.r or {}).source == "flbis" or not (GC.ForeverUpgrades.IsDpsModel(model) and tonumber(model.K)) then return nil end
   local computed = GC.ForeverUpgrades.Computed(model)
   local w = modelWeights[token]
   if not (computed[token] and type(w) == "number") then return nil end
@@ -2963,7 +3033,8 @@ end
 -- A weight typed in its box: read as /gc weights reads one (GC.ForeverUpgrades.ApplyWeights, a comma
 -- taken for the decimal point), into a copy of the weights in force (EditWeights: those from the
 -- character as the boxes show them), so a stat with no box here keeps its own; 0 takes the stat off.
--- What cannot be read turns the box red and changes nothing.
+-- What cannot be read turns the box red and changes nothing. A picked stat's box takes no 0: "0" is
+-- how "0.5" starts, and its chip takes the stat off.
 local function onWeight(token, text)
   local p, class = prefs(), select(2, classOf())
   local well = view.panels.weights.boxes[token]
@@ -2971,11 +3042,11 @@ local function onWeight(token, text)
   text = trim(text)
   if text == "" then well:SetBad(false) return end
   local U = GC.ForeverUpgrades
-  local r = state.r or {}
-  local new = U.ApplyWeights(U.EditWeights(p, class, r.model, r.weightsCtx), token .. " " .. text:gsub(",", "."))
-  if not new then well:SetBad(true) return end
+  local r, ctx = state.r or {}, weightsCtx()
+  local new = U.ApplyWeights(U.EditWeights(p, class, r.model, ctx), token .. " " .. text:gsub(",", "."))
+  if not new or (U.PicksInForce(p, ctx) and (new[token] or 0) <= 0) then well:SetBad(true) return end
   well:SetBad(false)
-  U.SetWeights(p, class, r.weightsCtx, new)
+  U.SetWeights(p, class, ctx, new)
   rebuildSoon()
 end
 
@@ -3012,13 +3083,121 @@ local function setStyle(style)
   Hero.RefreshIfShown(true, "style")
 end
 
--- Where the weights come from, while Forever Leveling BiS is there (GC.ForeverUpgrades.WeightSource,
--- prefs.heroWeights): the two halves of a switch in the weights panel. Choosing weighs again.
+-- What HERO looks for, the switch at the top of the weights panel: what the spec wants, by GoldCap or
+-- while it is there by Forever Leveling BiS (GC.ForeverUpgrades.WeightSource, prefs.heroWeights), or
+-- the stats the player picks for the character (GC.ForeverUpgrades.Picks). Choosing weighs again; the
+-- picks are kept while something else weighs.
 local function chooseSource(source)
   local p = prefs()
   if not p then return end
-  GC.ForeverUpgrades.SetWeightSource(p, source)
+  local U, ctx = GC.ForeverUpgrades, weightsCtx()
+  local w, on = U.Picks(p, ctx)
+  if source == "picks" then
+    U.SetPicks(p, ctx, w, true)
+  else
+    if on then U.SetPicks(p, ctx, w, false) end
+    if (state.r or {}).flbSpec then U.SetWeightSource(p, source) end
+  end
   Hero.RefreshIfShown(true, "source")
+end
+
+-- The stats to pick: chips in two columns, a click on and a second off, and what they mean.
+local Pick = {}
+
+-- A chip: a stat's icon and the client's name for it, lit gold with a tick while it is picked.
+function Pick.chip(p, token)
+  local b = p.chips[token]
+  if b then return b end
+  b = CreateFrame("Button", nil, p.body)
+  b:RegisterForClicks("LeftButtonUp")
+  b:EnableMouse(true)
+  b.fill = Theme.ShapeTexture(b, "BACKGROUND", "control", GC.Kit.Tokens.ink(0.04))
+  b.fill:SetAllPoints()
+  b.ring = Theme.ShapeTexture(b, "BORDER", "control", GC.Kit.Tokens.ink(0.14), true)
+  b.ring:SetAllPoints()
+  local hc = Theme.color.hover
+  b.hover = b:CreateTexture(nil, "HIGHLIGHT")
+  Theme.SetShape(b.hover, "control")
+  b.hover:SetAllPoints()
+  b.hover:SetVertexColor(hc[1], hc[2], hc[3], hc[4] or 0.16)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetSize(HD.PICK_ICON, HD.PICK_ICON)
+  b.icon:SetPoint("LEFT", b, "LEFT", HD.PICK_PAD, 0)
+  b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  b.icon:SetTexture(STAT_ICON[token])
+  b.name = Theme.Label(b, 12)
+  b.name:SetJustifyH("LEFT")
+  b.check = b:CreateTexture(nil, "OVERLAY")
+  b.check:SetSize(HD.PICK_CHECK, HD.PICK_CHECK)
+  b.check:SetPoint("RIGHT", b, "RIGHT", -HD.PICK_PAD, 0)
+  Theme.SetIcon(b.check, "check", Theme.color.goldHi)
+  b:SetScript("OnClick", function()
+    if not GC.ForeverUpgrades.PickStat(prefs(), weightsCtx(), token) then return end
+    -- Lit at once; the list weighs again when the clicking stops, as with a number typed.
+    paint()
+    rebuildSoon()
+  end)
+  b.token = token
+  p.chips[token] = b
+  return b
+end
+
+function Pick.hide(p)
+  for _, b in pairs(p.chips) do b:Hide() end
+  for _, part in ipairs({ p.pickText, p.pickNone, p.pickCap, p.pickWeapon, p.pickMore }) do part:Hide() end
+end
+
+-- The chips and their words from `y` down, `inner` wide, w the stats picked. Answers where the boxes
+-- of the picked stats start.
+function Pick.paint(p, class, w, inner, y)
+  local U, gold, ink = GC.ForeverUpgrades, Theme.color.gold, GC.Kit.Tokens.ink
+  Pick.hide(p)
+  local function words(fs, text, gap)
+    put(fs, text)
+    local h = wrapTo(fs, inner)
+    at(fs, p.body, HD.PANEL_PAD, y)
+    y = y + h + gap
+  end
+  words(p.pickText, GC.L["HERO spends your gold on the most of the stats you pick. Nothing else counts."], 8)
+  local cellW = math.floor((inner - HD.PICK_GAP) / 2)
+  local cells = {}
+  for _, token in ipairs(U.PickTokens(class, w, state.allStats)) do
+    local b, on = Pick.chip(p, token), w[token] ~= nil
+    b.on = on
+    b.fill:SetVertexColor(unpack(on and { gold[1], gold[2], gold[3], 0.14 } or ink(0.04)))
+    b.ring:SetVertexColor(unpack(on and { gold[1], gold[2], gold[3], 0.7 } or ink(0.14)))
+    b.check:SetShown(on)
+    put(b.name, _G[U.TokenKey(token)] or token)
+    setColor(b.name, on and Theme.color.goldHi or Theme.color.fgMuted)
+    local nameX = HD.PICK_PAD + HD.PICK_ICON + HD.PICK_GAP
+    local nameH = wrapTo(b.name, cellW - nameX - HD.PICK_PAD - HD.PICK_CHECK - HD.TINY)
+    b.name:ClearAllPoints()
+    b.name:SetPoint("LEFT", b, "LEFT", nameX, 0)
+    cells[#cells + 1] = { frame = b, h = math.max(HD.PICK_H, nameH + 10) }
+  end
+  label(p.pickMore, state.allStats and GC.L["Fewer stats"] or GC.L["More stats"], 0)
+  cells[#cells + 1] = { frame = p.pickMore, h = HD.PICK_H }
+  for i = 1, #cells, 2 do
+    local a, b = cells[i], cells[i + 1]
+    local h = math.max(a.h, b and b.h or 0)
+    at(a.frame, p.body, HD.PANEL_PAD, y, cellW, h)
+    a.frame:Show()
+    if b then
+      at(b.frame, p.body, HD.PANEL_PAD + cellW + HD.PICK_GAP, y, cellW, h)
+      b.frame:Show()
+    end
+    y = y + h + HD.PICK_GAP
+  end
+  y = y + 4
+  local n = 0
+  for _ in pairs(w) do n = n + 1 end
+  if n == 0 then
+    words(p.pickNone, GC.L["Pick at least one. Until then HERO looks for what your spec wants."], 6)
+  elseif not w.DPS and U.FightsWithWeapon(class) then
+    words(p.pickWeapon, GC.L["Your weapon gives way only to one that hits about as hard."], 6)
+  end
+  if n > 1 then words(p.pickCap, GC.Util.Upper(GC.L["How much a point of each counts"]), 2) end
+  return y, n > 1
 end
 
 -- A talent tree as a small tab: its icon, its name and the points in it.
@@ -3039,15 +3218,15 @@ local function newWeights()
   local p = newPanel()
   p.rows, p.pool, p.boxes = {}, {}, {}
   p.trees = { newTree(p.body), newTree(p.body), newTree(p.body) }
-  -- With Forever Leveling BiS there: where the weights come from, as a switch, and while it weighs,
-  -- the line that stands in for the stats.
+  -- What HERO looks for, as a switch (chooseSource), and while Forever Leveling BiS weighs, the line
+  -- that stands in for the stats.
   p.fromCap = Theme.Num(p.body, 9, true)
   p.fromCap:SetJustifyH("LEFT")
   setColor(p.fromCap, Theme.color.fgDim)
   p.source = CreateFrame("Frame", nil, p.body)
   KP.sunkenTrack(p.source)
   p.sources = {}
-  for i, id in ipairs({ "goldcap", "flbis" }) do
+  for i, id in ipairs({ "goldcap", "flbis", "picks" }) do
     local b = Theme.Button(p.source, "segment", "badge")
     if b.SetGlow then b:SetGlow(false) end
     b:SetHeight(22)
@@ -3057,6 +3236,21 @@ local function newWeights()
   end
   p.flb = Theme.Label(p.body, 11)
   setColor(p.flb, Theme.color.fg)
+  -- The stats the player picks (Pick): what they do, the chips, and the words under them.
+  p.chips = {}
+  p.pickText, p.pickNone, p.pickWeapon = Theme.Label(p.body, 11), Theme.Label(p.body, 11), Theme.Label(p.body, 10)
+  setColor(p.pickText, Theme.color.fgMuted)
+  setColor(p.pickNone, Theme.color.amber)
+  setColor(p.pickWeapon, Theme.color.fgDim)
+  p.pickCap = Theme.Num(p.body, 9, true)
+  p.pickCap:SetJustifyH("LEFT")
+  setColor(p.pickCap, Theme.color.fgDim)
+  p.pickMore = Theme.Button(p.body, "ghost", "badge")
+  p.pickMore:SetHeight(HD.PICK_H)
+  p.pickMore:SetScript("OnClick", function()
+    state.allStats = not state.allStats
+    paint()
+  end)
   -- A rogue's main hand: the two ways it is used, in the sunken track of a two-way switch
   -- (Theme.Parts.sunkenTrack), the one in force filled gold.
   p.style = { cap = Theme.Num(p.body, 9, true), hint = Theme.Label(p.body, 10) }
@@ -3077,7 +3271,7 @@ local function newWeights()
   p.secondary:SetScript("OnClick", function()
     local prefsNow, class = prefs(), select(2, classOf())
     if not (prefsNow and class) then return end
-    GC.ForeverUpgrades.SetWeights(prefsNow, class, (state.r or {}).weightsCtx, nil)
+    GC.ForeverUpgrades.SetWeights(prefsNow, class, weightsCtx(), nil)
     prefsNow.heroStyle = nil
     for _, well in pairs(p.boxes) do
       well.box:ClearFocus()
@@ -3126,27 +3320,35 @@ local function paintTrees(p, inner, y)
   return h
 end
 
--- The source switch, while Forever Leveling BiS can weigh: its heading, and GoldCap's weights or
--- Forever Leveling BiS's, the one in force filled gold. Answers its height.
-local function paintSource(p, inner, y, chosen)
-  put(p.fromCap, GC.Util.Upper(GC.L["Weights from"]))
+-- The switch of what HERO looks for: its heading, then what the spec wants by GoldCap, by Forever
+-- Leveling BiS while it can weigh (`flb`), and the stats the player picks (`picks`: the client names the
+-- character, so they can be kept), the one in force (`chosen`) filled gold. Side by side while their
+-- words fit, else one under the other. Answers its height.
+local function paintSource(p, inner, y, chosen, flb, picks)
+  put(p.fromCap, GC.Util.Upper(GC.L["HERO looks for"]))
   local capH = heightOf(p.fromCap)
   at(p.fromCap, p.body, HD.PANEL_PAD, y)
-  local half = math.floor((inner - 2 * HD.SEG_PAD - HD.SEG_GAP) / 2)
-  local words = { goldcap = "GoldCap", flbis = GC.ForeverUpgrades.FLB_NAME }
-  local beside = true
+  local words = { goldcap = flb and "GoldCap" or GC.L["What my spec wants"], flbis = flb and GC.ForeverUpgrades.FLB_NAME or nil,
+    picks = picks and GC.L["Stats I pick"] or nil }
+  local on = {}
   for _, b in ipairs(p.sources) do
+    b:SetShown(words[b.id] ~= nil)
+    if words[b.id] then on[#on + 1] = b end
+  end
+  local part = math.floor((inner - 2 * HD.SEG_PAD - (#on - 1) * HD.SEG_GAP) / #on)
+  local beside = true
+  for _, b in ipairs(on) do
     label(b, words[b.id], 0)
-    if (b:GetWidth() or 0) > half then beside = false end
+    if (b:GetWidth() or 0) > part then beside = false end
   end
   local x, sy = HD.SEG_PAD, HD.SEG_PAD
-  for _, b in ipairs(p.sources) do
-    b:SetVariant(((chosen and "flbis") or "goldcap") == b.id and "primary" or "segment")
-    b:SetWidth(beside and half or inner - 2 * HD.SEG_PAD)
+  for _, b in ipairs(on) do
+    b:SetVariant(chosen == b.id and "primary" or "segment")
+    b:SetWidth(beside and part or inner - 2 * HD.SEG_PAD)
     at(b, p.source, x, sy)
-    if beside then x = x + half + HD.SEG_GAP else sy = sy + 22 + HD.SEG_GAP end
+    if beside then x = x + part + HD.SEG_GAP else sy = sy + 22 + HD.SEG_GAP end
   end
-  local trackH = beside and 22 + 2 * HD.SEG_PAD or 2 * 22 + HD.SEG_GAP + 2 * HD.SEG_PAD
+  local trackH = 2 * HD.SEG_PAD + (beside and 22 or #on * 22 + (#on - 1) * HD.SEG_GAP)
   at(p.source, p.body, HD.PANEL_PAD, y + capH + 4, inner, trackH)
   p.fromCap:Show()
   p.source:Show()
@@ -3156,33 +3358,43 @@ end
 panelPaint.weights = function(p, width)
   local className, class = classOf()
   local colour = classColour(class)
+  local U, ctx = GC.ForeverUpgrades, weightsCtx()
+  -- The stats the player picks, once they are what HERO looks for (picking), picked yet or not.
+  local canPick = ctx ~= nil and ctx.char ~= nil and prefs() ~= nil
+  local picked, picking = U.Picks(prefs(), ctx)
+  picking = canPick and picking
   -- The class's own icon, as the header draws it; the strength icon where the client has no such atlas.
   local bodyW = paintHead(p, width, {
     atlas = classAtlas(class), file = STAT_ICON.STR, edge = colour, titleColor = colour,
     title = GC.L["What counts for a %s"]:format(className or ""),
-    sub = (state.r or {}).source ~= "flbis" and GC.L["The list changes as you type"] or "" })
-  local U = GC.ForeverUpgrades
+    sub = picking and GC.L["The list changes as you click"]
+      or (state.r or {}).source ~= "flbis" and GC.L["The list changes as you type"] or "" })
   local inner = bodyW - 2 * HD.PANEL_PAD
   -- The weights in force: with no table of the player's own, those the character's DPS model sets
   -- (derived), shown to two decimals.
   local weights, derived = {}, nil
   if class then
-    weights, derived = U.WeightsFor(prefs() or {}, class, state.r and state.r.model, state.r and state.r.weightsCtx)
+    weights, derived = U.WeightsFor(prefs() or {}, class, state.r and state.r.model, ctx)
   end
   local y = 4
-  local th = paintTrees(p, inner, y)
-  if th > 0 then y = y + th + 10 end
-  -- Forever Leveling BiS there: its switch; while it weighs, its line and no stats. Chosen but no
-  -- score came back (Current's fallback): the line says so above GoldCap's weights, which are the
-  -- ones in force.
+  -- What HERO looks for, the switch. While Forever Leveling BiS weighs, its line and no stats. Chosen
+  -- but no score came back (Current's fallback): the line says so above GoldCap's weights, which are
+  -- the ones in force.
   local r = state.r or {}
-  local flb = r.source == "flbis" and r.flbSpec ~= nil
-  local chosen = r.flbSpec ~= nil and (U.WeightSource(prefs())) == "flbis"
-  if r.flbSpec then
-    y = y + paintSource(p, inner, y, chosen) + 8
+  local flb = not picking and r.source == "flbis" and r.flbSpec ~= nil
+  local chosen = not picking and r.flbSpec ~= nil and (U.WeightSource(prefs(), ctx)) == "flbis"
+  if r.flbSpec or canPick then
+    y = y + paintSource(p, inner, y, picking and "picks" or chosen and "flbis" or "goldcap", r.flbSpec ~= nil, canPick) + 10
   else
     p.fromCap:Hide()
     p.source:Hide()
+  end
+  -- The talent trees say whose weights the spec's are; picked stats are no spec's.
+  if picking then
+    for _, t in ipairs(p.trees) do t.frame:Hide() end
+  else
+    local th = paintTrees(p, inner, y)
+    if th > 0 then y = y + th + 10 end
   end
   p.flb:SetShown(chosen)
   if chosen then
@@ -3202,7 +3414,18 @@ panelPaint.weights = function(p, width)
   local byRole = derived and roleWeights ~= nil
   local computed = derived and U.Computed(model) or {}
   local modelWeights = class and model and (U.WeightsFor(nil, class, model, nil)) or {}
-  for i, entry in ipairs(flb and {} or weightTokens(class, weights, roleWeights)) do
+  local entries = {}
+  if picking then
+    local boxes
+    y, boxes = Pick.paint(p, class, picked, inner, y)
+    for _, token in ipairs(boxes and U.PickTokens(class, picked, false) or {}) do
+      if picked[token] then entries[#entries + 1] = { token = token } end
+    end
+  else
+    Pick.hide(p)
+    if not flb then entries = weightTokens(class, weights, roleWeights) end
+  end
+  for i, entry in ipairs(entries) do
     local row = p.pool[entry.token] or newWeightRow(p, entry.token)
     p.pool[entry.token] = row
     p.rows[i] = row
@@ -3244,7 +3467,7 @@ panelPaint.weights = function(p, width)
     row.frame:Show()
     y = y + h
   end
-  if derived and not flb then
+  if derived and not flb and not picking then
     y = y + 8
     -- A role's model says which spec and role it weighs for, in the client's own name for the tree.
     local spec = (state.r or {}).heroSpec
@@ -3606,7 +3829,7 @@ local function paintGuide(p, width)
     GC.L["The strip shows what you wear in every slot. A figure under a slot: the auction house has something better for it. Hover a slot to see why it has none."],
     GC.L["Tick a row to put it on your Upgrades list, untick it to take it off. The star is GoldCap's pick."],
     GC.L["Add to BUY list puts the strongest mix your budget pays for on the list. The percent at the top sets how much of your gold it may spend."],
-    GC.L["Open BUY and buy the list there, at the auction house. Stat weights sets what counts for your class."],
+    GC.L["Open BUY and buy the list there, at the auction house. Choose stats sets what HERO looks for."],
   }
   local inner = bodyW - 2 * HD.PANEL_PAD
   local textX = HD.GUIDE_COL + HD.GAP
