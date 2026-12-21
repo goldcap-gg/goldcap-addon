@@ -274,12 +274,14 @@ describe("BuyView", function()
       { "a quote for part of the line is an estimate", { buy = 10, floor = 5 }, { qty = 6, total = 30 }, 50, true },
       { "no quote: the floor", { buy = 10, floor = 5, usual = 9 }, nil, 50, true },
       { "no floor: the market", { buy = 10, usual = 9 }, nil, 90, true },
+      { "a read still on screen, before the floor and the market", { buy = 10, floor = 5, usual = 9 }, nil, 30, true, 3 },
+      { "the quote, before the read it came from", { buy = 10 }, { qty = 10, total = 70 }, 70, false, 3 },
       { "nothing known", { buy = 10 }, nil, nil, nil },
       { "nothing left to buy", { buy = 0, floor = 5 }, nil, nil, nil },
     }
     for _, case in ipairs(cases) do
       it(case[1], function()
-        local cost, estimated = V.CostOf(case[2], case[3])
+        local cost, estimated = V.CostOf(case[2], case[3], case[6])
         assert.equal(case[4], cost)
         assert.equal(case[5], estimated)
       end)

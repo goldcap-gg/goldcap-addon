@@ -33,6 +33,9 @@
   noticeably faster from one piece to the next.
 - WoW: Forever: BUY shows what a suffixed piece itself goes for in your last scan. A Rigid Tunic of
   Agility listed for 3g 85s used to say "market price" 19s 25c, which is the plain tunic's.
+- BUY: COST goes by the price its row shows. A few seconds after a look at the auction house it went back
+  to the market price, so an item at 97c could say it cost 2s 70c. The COST over the list now counts gear
+  too, which it left out.
 
 ## 0.62.1 (2026-12-21)
 

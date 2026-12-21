@@ -99,14 +99,15 @@ function GC.BuyView.Progress(lines)
 end
 
 -- What the rest of a line costs: a quote's own total when it covers the whole remaining quantity,
--- else the remaining units at the best price known -- an estimate, and said to be one. nil when
--- nothing is known or nothing is left to buy.
-function GC.BuyView.CostOf(line, quote)
+-- else the remaining units at the best price known -- an estimate, and said to be one: `seen`, the
+-- cheapest unit of a read still on screen, then the floor, then the market. nil when nothing is known
+-- or nothing is left to buy.
+function GC.BuyView.CostOf(line, quote, seen)
   if (line.buy or 0) <= 0 then return nil, nil end
   if quote and quote.total and quote.total > 0 and quote.qty == line.buy then
     return quote.total, false
   end
-  local unit = line.floor or line.usual
+  local unit = seen or line.floor or line.usual
   if not unit then return nil, nil end
   return line.buy * unit, true
 end

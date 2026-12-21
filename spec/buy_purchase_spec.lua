@@ -11,7 +11,7 @@ local ThemeShape = require("spec.support.theme_shape")
 -- one purchase in flight addon-wide, one acquisition batch per purchase, and no second batch
 -- from the passive capture hooks. Only the client itself is faked.
 describe("BUY purchase", function()
-  local GC, searches, started, confirmed, cancels, timers, book, now, bags, sniperCalls
+  local GC, searches, started, confirmed, cancels, timers, book, now, bags, sniperCalls, geo
   -- Whether the fake Sniper is holding a stranded confirm of its own (GC.Sniper.HasStrandedConfirmed).
   local sniperStranded
 
@@ -317,8 +317,8 @@ describe("BUY purchase", function()
       _set = function(list) runs = list end,
     }
 
-    GC.Buy.Attach(region("Frame"), { panelLeft = 88, panelRightInset = 32, top = -100,
-                                     bottom = 34, rowWidth = 600, rowHeight = 28 })
+    geo = { panelLeft = 88, panelRightInset = 32, top = -100, bottom = 34, rowWidth = 600, rowHeight = 28 }
+    GC.Buy.Attach(region("Frame"), geo)
     setBook(101, { { unitPrice = 900, quantity = 6 }, { unitPrice = 1200, quantity = 10 } })
     setBook(103, { { unitPrice = 2500, quantity = 20 } })
     setBook(105, { { unitPrice = 400, quantity = 20 } })
@@ -2762,6 +2762,43 @@ describe("BUY purchase", function()
       local row = rowWithText("Dark Leather Boots")
       assert.equal("900c", row.cells.price:GetText())
       assert.equal("900c", row.cells.cost:GetText())
+    end)
+
+    -- The owner's recording of 22.12: ten seconds after a page was read, its row still said 97c each
+    -- and its COST 2s 70c, the market's, while the heading left every gear line out of its sum.
+    it("costs a gear line by the price its row shows, and counts it in the heading", function()
+      GC.Data.GetItemValue = function(id) return id == 201 and { mv = 2700 } or { mv = 1000 } end
+      geo.rowWidth = 700 -- a window wide enough for the dock's own COST
+      gearRun()
+      local function heading()
+        for _, row in ipairs(GC.Buy._view.rows) do
+          if row:IsShown() and row.sectionKey == "buy" then return plain(row.headRight:GetText()) end
+        end
+      end
+      local row = function() return rowWithText("Dark Leather Boots").cells end
+      assert.equal("~2700c", row().cost:GetText())
+      assert.equal("COST  ~1g 27s", heading()) -- with ten Alpha Herb at 1000c
+      readBoots()
+      now = now + 30 -- the quote is long gone, the read still on screen
+      GC.Buy._attempt = nil
+      GC.Buy.RefreshIfShown()
+      assert.equal("900c", row().price:GetText())
+      assert.equal("~900c", row().cost:GetText())
+      assert.equal("~900c", dock().cost:GetText())
+      assert.equal("COST  ~1g 9s", heading())
+      now = now + 60 -- and that read too: the market again, in both
+      GC.Buy.RefreshIfShown()
+      assert.equal("2700c", row().price:GetText())
+      assert.equal("~2700c", row().cost:GetText())
+    end)
+
+    it("names one price over the cap on the dock, not every one", function()
+      LOTS[4] = lot(14, 2500, 1)
+      readBoots()
+      assert.equal("900c · 4 lots   1000c · 2 lots   1900c · over your cap", dock().sub:GetText())
+      gearRun({ i = 201, q = 1, cc = 950 })
+      readBoots()
+      assert.equal("900c · 4 lots   1000c · over your cap", dock().sub:GetText())
     end)
 
     it("says how to set a cap on a gear line that has none", function()

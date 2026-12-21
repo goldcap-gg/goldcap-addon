@@ -2626,6 +2626,14 @@ local function readOf(line)
   return nil
 end
 
+-- The cheapest unit that read found, which PRICE EACH shows for as long as the read is on screen:
+-- COST goes by it too (GC.BuyView.CostOf). It fell back to the market price with the quote, and a page
+-- at 97c said it cost 2s 70c (owner's recording, 22.12).
+function GC.Buy._SeenUnit(line)
+  local read = readOf(line)
+  return read and read.ladder and read.ladder[1] and read.ladder[1].unit or nil
+end
+
 -- A gear line's lots as its last read saw them (the dock's price groups, the tooltip): its own
 -- attempt's, returned with the attempt, else a recent read's. nil for a line nobody has read whole.
 local function lotsOf(line)
@@ -3046,8 +3054,7 @@ local function paintLine(row, line)
 
   local status = lineStatus(line)
   local price, cost = row.cells.price, row.cells.cost
-  local read = readOf(line)
-  local seen = read and read.ladder and read.ladder[1] and read.ladder[1].unit or nil
+  local seen = GC.Buy._SeenUnit(line)
   if status == "ready" or status == "unpriced" or status == "lots" then
     -- PRICE EACH: the cheapest unit the last read of the book found, else the cheapest seen (NOW),
     -- else the market price -- dimmed, because nobody has looked at the book for it yet. Under it,
@@ -3070,7 +3077,7 @@ local function paintLine(row, line)
     local quotedTotal = attempt and attempt.itemID == line.itemID and not attempt.lots
       and (attempt.stage == "quoted" or inFlight(attempt)) and (attempt.serverTotal or attempt.total) or nil
     local total, estimated = GC.BuyView.CostOf(line,
-      (quotedTotal and quotedTotal > 0) and { qty = offered(line), total = quotedTotal } or recentQuote(line))
+      (quotedTotal and quotedTotal > 0) and { qty = offered(line), total = quotedTotal } or recentQuote(line), seen)
     cost:SetText(total and ((estimated and "~" or "") .. formatAmount(total)) or DASH)
     setColor(cost, (attempt and attempt.itemID == line.itemID and attempt.stage == "confirm")
       and Theme.color.goldHi or (estimated and Theme.color.fgDim or Theme.color.fg))
@@ -3120,8 +3127,8 @@ local function paintLine(row, line)
 end
 
 -- A group's heading: its name and how many lines are in it (the count lit), and on the right what
--- it comes to -- for TO BUY, the cost of every line ready to buy (an estimate, marked, while any
--- part is one); for BOUGHT, what was spent. BOUGHT folds and unfolds on a click.
+-- it comes to -- for TO BUY, the cost of every line ready to buy, gear included, as each row says it
+-- (an estimate, marked, while any part is one); for BOUGHT, what was spent. BOUGHT folds and unfolds on a click.
 local function paintSection(row, entry)
   row.card:Hide()
   row.cardRing:Hide()
@@ -3148,8 +3155,9 @@ local function paintSection(row, entry)
   if key == "buy" then
     local sum, estimated, any = 0, false, false
     for _, line in ipairs(entry.lines) do
-      if lineStatus(line) == "ready" then
-        local total, est = GC.BuyView.CostOf(line, recentQuote(line))
+      local status = lineStatus(line)
+      if status == "ready" or status == "lots" then
+        local total, est = GC.BuyView.CostOf(line, recentQuote(line), GC.Buy._SeenUnit(line))
         if total then sum, estimated, any = sum + total, estimated or est, true end
       end
     end
@@ -4641,7 +4649,8 @@ local function dockSubText(sub)
     args[i] = money[i] and formatAmount(value) or value
   end
   if sub.key == "total" or sub.key == "error" then return args[1] end
-  -- A gear line's lots by price: "9s · 4 lots   10s · 2 lots   19s · over your cap".
+  -- A gear line's lots by price: "9s · 4 lots   10s · 2 lots   19s · over your cap". The first price
+  -- over the cap says it for the rest, which only pushed the line onto a second one.
   if sub.key == "lots" then
     local parts = {}
     for _, g in ipairs(sub.groups) do
@@ -4649,6 +4658,7 @@ local function dockSubText(sub)
       parts[#parts + 1] = (g.over and (GC.L["%s · over your cap"]):format(price))
         or (g.count == 1 and (GC.L["%s · 1 lot"]):format(price))
         or (GC.L["%s · %d lots"]):format(price, g.count)
+      if g.over then break end
     end
     return table.concat(parts, "   ")
   end
@@ -4777,7 +4787,8 @@ local function paintDock()
     local quotedTotal = attempt and attempt.itemID == line.itemID and not attempt.lots
       and (attempt.stage == "quoted" or inFlight(attempt)) and (attempt.serverTotal or attempt.total) or nil
     local total, estimated = GC.BuyView.CostOf(line,
-      (quotedTotal and quotedTotal > 0) and { qty = offered(line), total = quotedTotal } or recentQuote(line))
+      (quotedTotal and quotedTotal > 0) and { qty = offered(line), total = quotedTotal } or recentQuote(line),
+      GC.Buy._SeenUnit(line))
     if total then spend = (estimated and "~" or "") .. formatAmount(total) end
     setColor(dock.cost, confirming and Theme.color.goldHi or (estimated and Theme.color.fgDim or Theme.color.fg))
   end
