@@ -47,6 +47,14 @@ GC.SniperDecision.DUMP_TREND_PCT = 30
 -- US's. A day's sales were read there as the last 24 hours, where DemandCap reads the typical day.
 GC.SniperDecision.MAX_DAILY_DEMAND_SHARE = 0.05
 
+-- The largest "Max wallet per buy %" (maxCapitalShare) a player may set, and the share past which
+-- SETTINGS warns that one buy is a big risk. 0.20 was the most until 0.63.0. A player with 2,000g
+-- asked for 30 or 40% (Discord, 2026-12-14), and on WoW: Forever nothing from 5% to 20% changed a
+-- market row at all, which gets a quarter of the wallet there (GC.ForeverDeals.BuyLimits). Half is
+-- as much as a buy a vendor pays for is given; a dearer one is still the player's "Buy anyway".
+GC.SniperDecision.MAX_CAPITAL_SHARE = 0.50
+GC.SniperDecision.RISKY_CAPITAL_SHARE = 0.20
+
 -- The fewest units a day an item must sell to be bought for resale. 10, where it was 3: over the
 -- same three weeks an item selling 3-9 a day reached its exit within a day 36-44% of the time,
 -- one selling 10-49 a day 89-92%.
@@ -184,7 +192,7 @@ local function normalizeConfig(config)
   local dump = config.dumpTrendPct
   if dump ~= nil and not isFinite(dump) then return nil end
   return {
-    maxCapitalShare = clamp(capital, 0.01, 0.20),
+    maxCapitalShare = clamp(capital, 0.01, GC.SniperDecision.MAX_CAPITAL_SHARE),
     maxDailyDemandShare = clamp(demand, 0, GC.SniperDecision.MAX_DAILY_DEMAND_SHARE),
     maxQuantity = clamp(quantity, 1, GC.SniperDecision.MAX_QUANTITY_CEILING),
     minimumProfitCopper = math.max(profit, 10000),

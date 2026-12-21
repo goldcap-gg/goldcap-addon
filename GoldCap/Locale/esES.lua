@@ -2771,4 +2771,11 @@ GC.Locales.esES = {
     "Esta compra cuesta %s. Tu %s es %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d ocultas por tu %s o tu %s. Cámbialos en Ajustes para verlas.",
+  ["%d sold"] = "vendido %d",
+  ["%d unsold"] = "sin vender %d",
+  ["%d up now"] = "ahora en venta %d",
+  ["Listed once: %s."] = "Puesto en venta una vez: %s.",
+  ["Listed %d times: %s."] = "Puesto en venta %d veces: %s.",
+  ["Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck."] =
+    "Riesgo alto: una compra puede llevarse hasta el %d%% de tu oro. Si no se vende, ese oro se queda atascado.",
 }

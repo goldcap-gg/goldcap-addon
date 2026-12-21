@@ -2772,4 +2772,11 @@ GC.Locales.frFR = {
     "Cet achat coûte %s. Ton %s est de %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d masquées par ton %s ou ton %s. Change-les dans les Réglages pour les voir.",
+  ["%d sold"] = "vendu %d",
+  ["%d unsold"] = "invendu %d",
+  ["%d up now"] = "en vente %d",
+  ["Listed once: %s."] = "Mis en vente une fois : %s.",
+  ["Listed %d times: %s."] = "Mis en vente %d fois : %s.",
+  ["Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck."] =
+    "Gros risque : un seul achat peut prendre jusqu'à %d%% de ton or. S'il ne se revend pas, cet or reste bloqué.",
 }

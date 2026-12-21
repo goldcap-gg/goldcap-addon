@@ -334,6 +334,20 @@ describe("SELL's pace view on WoW: Forever", function()
       assert.is_truthy(hover():find("No sales here in the last day", 1, true))
     end)
 
+    -- Core/ForeverListings.lua's count (a player on Discord, 2026-12-18): each ending only when there was one.
+    it("the panel and the row tooltip say how often the item was listed and how it ended", function()
+      local n
+      GC.ForeverListings = { Of = function(p) return p.itemID == 10 and n or nil end }
+      ready(12000)
+      assert.is_nil((container.paceLines.text or ""):find("Listed", 1, true))
+      n = { listed = 6, sold = 2, unsold = 3, up = 1 }
+      GC.SellUI.List.RenderRows()
+      assert.is_truthy(container.paceLines.text:find("Listed 6 times: 2 sold, 3 unsold, 1 up now.", 1, true))
+      assert.is_truthy(hover():find("Listed 6 times: 2 sold, 3 unsold, 1 up now.", 1, true))
+      n = { listed = 1, sold = 0, unsold = 1, up = 0 }
+      assert.is_truthy(hover():find("Listed once: 1 unsold.", 1, true))
+    end)
+
     -- A player on Discord, 2026-12-20: items nobody else had up stayed held back, "needs a fresh
     -- price", however often REFRESH asked.
     it("an item the auction house says nobody has up joins the queue, and the dock says so", function()

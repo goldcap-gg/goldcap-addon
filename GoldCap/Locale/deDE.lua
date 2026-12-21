@@ -2771,4 +2771,11 @@ GC.Locales.deDE = {
     "Dieser Kauf kostet %s. Dein %s ist %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d ausgeblendet durch dein %s oder %s. Ändere sie in den Einstellungen, um sie zu sehen.",
+  ["%d sold"] = "%d verkauft",
+  ["%d unsold"] = "%d unverkauft",
+  ["%d up now"] = "%d jetzt eingestellt",
+  ["Listed once: %s."] = "Einmal eingestellt: %s.",
+  ["Listed %d times: %s."] = "%d-mal eingestellt: %s.",
+  ["Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck."] =
+    "Hohes Risiko: Ein Kauf darf bis zu %d%% deines Goldes kosten. Verkauft er sich nicht, steckt dieses Gold fest.",
 }

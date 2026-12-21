@@ -2832,4 +2832,11 @@ GC.Locales.ruRU = {
     "Эта покупка стоит %s. Ваш «%s»: %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "Скрыто %d из-за ваших настроек «%s» и «%s». Измените их в настройках, чтобы увидеть.",
+  ["%d sold"] = "продано %d",
+  ["%d unsold"] = "не продано %d",
+  ["%d up now"] = "сейчас на аукционе %d",
+  ["Listed once: %s."] = "Выставлялось один раз: %s.",
+  ["Listed %d times: %s."] = "Выставлялось раз: %d. Из них %s.",
+  ["Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck."] =
+    "Большой риск: одна покупка может занять до %d%% вашего золота. Если она не продастся, это золото застрянет.",
 }

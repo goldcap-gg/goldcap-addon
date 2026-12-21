@@ -144,7 +144,8 @@ describe("Settings controls", function()
       RAIL_W = 76,
       color = { bg = { 0.05, 0.05, 0.07 }, panel = { 0.08, 0.09, 0.11 }, panelHi = { 0.10, 0.11, 0.14 },
                 border = { 1, 1, 1, 0.06 }, gold = { 0.83, 0.64, 0.22 }, goldHi = { 0.91, 0.76, 0.35 },
-                fg = { 0.92, 0.91, 0.89 }, fgDim = { 0.55, 0.54, 0.52 } },
+                fg = { 0.92, 0.91, 0.89 }, fgDim = { 0.55, 0.54, 0.52 },
+                amber = { 0.96, 0.77, 0.41 } },
       pad = { xs = 4, s = 8, m = 12, l = 16 },
       Scale = function() return 1 end,
       SetScale = function() end,
@@ -1066,6 +1067,60 @@ describe("Settings controls", function()
     local resetBtn = buttonIn(whatCounts, "DEFAULTS")
     resetBtn.scripts.OnClick(resetBtn)
     assert.equal(2, settingsChangedCalls)
+  end)
+
+  -- A player with 2,000g, 2026-12-14, asked for 30 or 40% with a warning that it is a big risk.
+  describe("Max wallet per buy % past 20", function()
+    local whatCounts, box
+    local function warning()
+      for _, row in ipairs(whatCounts.rows) do
+        local text = row.label.textValue
+        if text and text:find("Big risk", 1, true) then return row, text end
+      end
+    end
+    local function type_(text)
+      box.editBox:SetText(text)
+      box.editBox.scripts.OnEditFocusLost(box.editBox)
+    end
+    before_each(function()
+      GC.SettingsUI.Toggle()
+      whatCounts = cardByTitle(_G.GoldCapSniperFrame, "WHAT COUNTS AS A DEAL")
+      box = fieldOf(whatCounts, "Max wallet per buy %")
+    end)
+
+    it("takes up to 50, the engine's own most", function()
+      type_("40")
+      assert.equal(0.40, GC.db.settings.sniper.maxCapitalShare)
+      type_("90")
+      assert.equal("50", box.editBox:GetText())
+      assert.equal(GC.SniperDecision.MAX_CAPITAL_SHARE, GC.db.settings.sniper.maxCapitalShare)
+    end)
+
+    it("warns under the field while it is past 20, and takes no room before", function()
+      assert.is_nil(warning())
+      type_("20")
+      assert.is_nil(warning())
+      local height = whatCounts:GetHeight()
+      type_("40")
+      local row, text = warning()
+      assert.is_false(row.hidden)
+      assert.is_true(row.label:IsShown())
+      assert.equal("Big risk: one purchase may take up to 40% of your gold. If it does not sell, that gold is stuck.", text)
+      assert.is_true(whatCounts:GetHeight() > height)
+      type_("15")
+      assert.is_true(row.hidden)
+      assert.is_false(row.label:IsShown())
+      assert.equal(height, whatCounts:GetHeight())
+    end)
+
+    it("DEFAULTS takes the warning away with the share", function()
+      type_("50")
+      local row = warning()
+      local resetBtn = buttonIn(whatCounts, "DEFAULTS")
+      resetBtn.scripts.OnClick(resetBtn)
+      assert.equal("5", box.editBox:GetText())
+      assert.is_true(row.hidden)
+    end)
   end)
 
   -- Grey junk is the game's own Sell All Junk button's, so the card has no toggle for it.

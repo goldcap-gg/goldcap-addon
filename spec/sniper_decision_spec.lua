@@ -872,7 +872,17 @@ describe("SniperDecision", function()
         minimumProfitCopper = 1000000, minimumRoi = 0.10 }
       local limits = GC.SniperDecision.BuyLimits(wide, 1000000)
       assert.equal(GC.SniperDecision.MAX_QUANTITY_CEILING, limits.maxQuantity)
-      assert.equal(200000, limits.budget) -- 20%, the most one buy may spend
+      assert.equal(500000, limits.budget) -- 50%, the most one buy may spend
+    end)
+
+    -- A player with 2,000g, 2026-12-14: 20% was the most, and 30 or 40% was asked for.
+    it("lets a player go to 30 and 40%", function()
+      for share, budget in pairs({ [0.20] = 4000000, [0.30] = 6000000, [0.40] = 8000000 }) do
+        local own = {}
+        for k, v in pairs(config) do own[k] = v end
+        own.maxCapitalShare = share
+        assert.equal(budget, GC.SniperDecision.BuyLimits(own, 20000000).budget)
+      end
     end)
 
     it("bites exactly where Evaluate's own wallet gate bites", function()

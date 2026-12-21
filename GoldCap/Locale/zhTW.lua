@@ -2650,4 +2650,11 @@ GC.Locales.zhTW = {
     "這次購買花費 %s。你的「%s」：%s。",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "有 %d 筆被你的「%s」或「%s」隱藏。在設定中修改即可看到。",
+  ["%d sold"] = "售出 %d",
+  ["%d unsold"] = "未售出 %d",
+  ["%d up now"] = "上架中 %d",
+  ["Listed once: %s."] = "上架 1 次：%s。",
+  ["Listed %d times: %s."] = "上架 %d 次：%s。",
+  ["Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck."] =
+    "高風險：一次購買最多會用掉你 %d%% 的金幣。如果賣不出去，這筆金幣就會被套住。",
 }

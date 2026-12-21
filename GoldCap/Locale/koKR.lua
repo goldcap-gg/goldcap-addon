@@ -2691,4 +2691,11 @@ GC.Locales.koKR = {
     "이 구매 비용은 %s입니다. 내 %s 설정: %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d개가 %s 또는 %s 설정으로 숨겨졌습니다. 보려면 설정에서 바꾸세요.",
+  ["%d sold"] = "판매 %d",
+  ["%d unsold"] = "미판매 %d",
+  ["%d up now"] = "현재 등록 %d",
+  ["Listed once: %s."] = "1번 등록: %s.",
+  ["Listed %d times: %s."] = "%d번 등록: %s.",
+  ["Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck."] =
+    "큰 위험: 한 번의 구매에 보유 골드의 최대 %d%%까지 쓸 수 있습니다. 팔리지 않으면 그 골드가 묶입니다.",
 }

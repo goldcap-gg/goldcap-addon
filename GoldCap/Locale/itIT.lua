@@ -2765,4 +2765,11 @@ GC.Locales.itIT = {
     "Questo acquisto costa %s. Il tuo %s è %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d nascosti dal tuo %s o dal tuo %s. Cambiali nelle Impostazioni per vederli.",
+  ["%d sold"] = "venduto %d",
+  ["%d unsold"] = "invenduto %d",
+  ["%d up now"] = "ora in vendita %d",
+  ["Listed once: %s."] = "Messo in vendita una volta: %s.",
+  ["Listed %d times: %s."] = "Messo in vendita %d volte: %s.",
+  ["Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck."] =
+    "Rischio alto: un solo acquisto può prendere fino al %d%% del tuo oro. Se non si rivende, quell'oro resta bloccato.",
 }

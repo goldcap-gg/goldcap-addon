@@ -2756,4 +2756,11 @@ GC.Locales.enUS = {
     "This buy costs %s. Your %s is %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "%d hidden by your %s or %s. Change them in Settings to see them.",
+  ["%d sold"] = "%d sold",
+  ["%d unsold"] = "%d unsold",
+  ["%d up now"] = "%d up now",
+  ["Listed once: %s."] = "Listed once: %s.",
+  ["Listed %d times: %s."] = "Listed %d times: %s.",
+  ["Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck."] =
+    "Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck.",
 }

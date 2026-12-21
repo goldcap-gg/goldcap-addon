@@ -1230,7 +1230,7 @@ describe("ForeverDeals", function()
     it("gives a vendor row half the wallet when the player raised the share", function()
       assert.same({ maxQuantity = 200, budget = 5000, share = 0.50 }, D.BuyLimits(config(0.10), 10000, "vendor"))
       assert.same({ maxQuantity = 200, budget = 5000, share = 0.50 }, D.BuyLimits(config(0.20), 10000, "vendor"))
-      -- Above the 20% the settings allow, the share is clamped first, as everywhere else.
+      -- Above the 50% the settings allow, the share is clamped first, as everywhere else.
       assert.same({ maxQuantity = 200, budget = 5000, share = 0.50 }, D.BuyLimits(config(0.90), 10000, "vendor"))
     end)
 
@@ -1249,6 +1249,12 @@ describe("ForeverDeals", function()
     it("gives a market row a quarter of the wallet when the player raised the share", function()
       assert.same({ maxQuantity = 200, budget = 2500, share = 0.25 }, D.BuyLimits(config(0.10), 10000, "market"))
       assert.same({ maxQuantity = 200, budget = 2500, share = 0.25 }, D.BuyLimits(config(0.20), 10000, "market"))
+    end)
+
+    -- A player with 2,000g, 2026-12-14: from 5% to 20%, the most there was, a market row got the same quarter.
+    it("gives a market row the player's own share once it is over a quarter", function()
+      assert.same({ maxQuantity = 200, budget = 4000, share = 0.40 }, D.BuyLimits(config(0.40), 10000, "market"))
+      assert.same({ maxQuantity = 200, budget = 5000, share = 0.50 }, D.BuyLimits(config(0.90), 10000, "market"))
     end)
 
     it("leaves a market row the share a player lowered", function()

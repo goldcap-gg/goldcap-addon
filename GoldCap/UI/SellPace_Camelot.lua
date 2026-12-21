@@ -3,7 +3,7 @@ local _, GC = ...
 -- WoW: Forever only: GoldCap_Camelot.toc loads this file and GoldCap.toc does not. What SELL shows
 -- of the sale pace (Core/ForeverPace.lua): the duration buttons and the pace lines in the dock's
 -- post panel, a "24 h" mark on a slow seller's stock line, and the pace and the returns on its
--- row's tooltip. And on a gear flip's stock line (Core/ForeverGearFlips.lua), the days it has been
+-- row's tooltip, with how often the item was listed and how it ended (Core/ForeverListings.lua). And on a gear flip's stock line (Core/ForeverGearFlips.lua), the days it has been
 -- held, and past its hold that it goes at market. UI/Sell/PostPanel.lua, Row.lua and Tooltips.lua each look for the hook below
 -- and skip it when it is nil, which is every hook on retail.
 --
@@ -50,6 +50,21 @@ local function returnsSentence(position)
   if type(rounds) ~= "number" or rounds < 1 then return nil end
   if rounds == 1 then return GC.L["Came back unsold once since its last sale."] end
   return (GC.L["Came back unsold %d times since its last sale."]):format(rounds)
+end
+
+-- How often the item was put up and how each time ended (Core/ForeverListings.lua), each ending only
+-- when there was one; nil without a lot that ended.
+local function listingsSentence(position)
+  local n = GC.ForeverListings and GC.ForeverListings.Of(position)
+  if not n then return nil end
+  local parts = {}
+  local function add(count, text) if count > 0 then parts[#parts + 1] = text:format(count) end end
+  add(n.sold, GC.L["%d sold"])
+  add(n.unsold, GC.L["%d unsold"])
+  add(n.up, GC.L["%d up now"])
+  local endings = table.concat(parts, ", ")
+  if n.listed == 1 then return (GC.L["Listed once: %s."]):format(endings) end
+  return (GC.L["Listed %d times: %s."]):format(n.listed, endings)
 end
 
 -- The duration a Settings choice stands for: the one the 24 h mark replaced.
@@ -141,6 +156,7 @@ local function lines(p, qty, why, duration, durationWhy)
         UI.fmt.cell(slowQuote), UI.fmt.cell(settingQuote)))
     end
   end
+  add(listingsSentence(p))
   add(returnsSentence(p))
   return out
 end
@@ -209,7 +225,7 @@ end
 function UI.fmt.paceTooltip(position)
   if not GameTooltip then return end
   local body = GC.Kit.Tokens.blizzard.tipBody -- the game's tooltip, so the game's colours in every skin
-  for _, text in ipairs({ paceSentence(position) or "", returnsSentence(position) or "" }) do
+  for _, text in ipairs({ paceSentence(position) or "", listingsSentence(position) or "", returnsSentence(position) or "" }) do
     if text ~= "" then GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(text)), body[1], body[2], body[3], true) end
   end
 end

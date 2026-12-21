@@ -2835,4 +2835,11 @@ GC.Locales.ukUA = {
     "Ця купівля коштує %s. Ваш «%s»: %s.",
   ["%d hidden by your %s or %s. Change them in Settings to see them."] =
     "Приховано %d через ваші налаштування «%s» і «%s». Змініть їх у налаштуваннях, щоб побачити.",
+  ["%d sold"] = "продано %d",
+  ["%d unsold"] = "не продано %d",
+  ["%d up now"] = "зараз на аукціоні %d",
+  ["Listed once: %s."] = "Виставлялося один раз: %s.",
+  ["Listed %d times: %s."] = "Виставлялося разів: %d. З них %s.",
+  ["Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck."] =
+    "Великий ризик: одна купівля може забрати до %d%% вашого золота. Якщо вона не продасться, це золото застрягне.",
 }

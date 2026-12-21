@@ -133,6 +133,7 @@ Core/Caps.lua
 Core/GroupRules.lua
 Core/SellRounds.lua
 Core/ForeverPace.lua
+Core/ForeverListings.lua
 Core/Holdings.lua
 Core/BoardRows.lua
 Core/BoardNew.lua

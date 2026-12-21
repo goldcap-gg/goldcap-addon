@@ -194,6 +194,8 @@ end
 -- stored value -- never left showing something that was silently rejected without visual
 -- feedback.
 --
+-- `onDisplay(stored)`, when given, follows every painting of the box: a saved change, DEFAULTS, a show.
+--
 -- A saved change tells the sniper (settingsChanged): the verdicts it holds were reached under
 -- the value that was there before.
 local function settingsChanged()
@@ -222,6 +224,7 @@ local function bindNumberField(box, key, opts)
     end
     -- opts.format: an amount shows as the player types it ("4s 50c"), not as a bare count.
     eb:SetText(opts.format and opts.format(stored) or string.format("%.0f", toUI(stored)))
+    if opts.onDisplay then opts.onDisplay(stored) end
   end
 
   -- Escape means "forget what I typed", and it did the opposite: makeEditBox's OnEscapePressed
@@ -962,7 +965,24 @@ local function build(sniperFrame)
   -- the UI before). `unit` picks defaultLine's suffix above -- "g" for gold, "%" for percent.
   local ROI = { min = 10, max = 200,
     toUI = function(v) return v * 100 end, toStorage = function(v) return v / 100 end, unit = "%" }
-  local WALLET_PCT = { min = 1, max = 20,
+  -- Past RISKY_CAPITAL_SHARE a warning stands under the field, for as long as the share does
+  -- (GC.SniperDecision.MAX_CAPITAL_SHARE says why the field goes that far).
+  local riskNote, riskRow
+  local function paintRisk(share)
+    if not riskRow then return end
+    local risky = type(share) == "number" and share > GC.SniperDecision.RISKY_CAPITAL_SHARE + 1e-9
+    if risky then
+      riskNote:SetText((GC.L["Big risk: one purchase may take up to %d%% of your gold. If it does not sell, that gold is stuck."])
+        :format(math.floor(share * 100 + 0.5)))
+      riskNote:Show()
+    else
+      riskNote:Hide()
+    end
+    riskRow.hidden = not risky
+    flowCard(whatCounts)
+    fitContent()
+  end
+  local WALLET_PCT = { min = 1, max = GC.SniperDecision.MAX_CAPITAL_SHARE * 100, onDisplay = paintRisk,
     toUI = function(v) return v * 100 end, toStorage = function(v) return v / 100 end, unit = "%" }
   local GOLD = { min = 1, max = 100000,
     toUI = function(v) return v / 10000 end,
@@ -997,6 +1017,13 @@ local function build(sniperFrame)
     GC.L["Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount."])
   fieldRow(whatCounts, 4, GC.L["Max wallet per buy %"], "maxCapitalShare", WALLET_PCT,
     GC.L["Never spend more than this share of your gold on one purchase."])
+  riskNote = Theme.Num(whatCounts, 9)
+  riskNote:SetPoint("TOPLEFT", Theme.pad.m, whatCounts.rowY(5))
+  riskNote:SetJustifyH("LEFT")
+  riskNote:SetTextColor(Theme.color.amber[1], Theme.color.amber[2], Theme.color.amber[3])
+  addRow(whatCounts, riskNote)
+  riskRow = whatCounts.rows[#whatCounts.rows]
+  paintRisk(cfg() and cfg().maxCapitalShare)
   fieldRow(whatCounts, 5, GC.L["Max gold per buy"], "maxBuyCopper", { min = 0, max = 1000000,
     toUI = function(v) return v / 10000 end, toStorage = function(v) return v * 10000 end, unit = "g" },
     GC.L["Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit."])

@@ -1,5 +1,14 @@
 # GoldCap
 
+## 0.63.0 (unreleased)
+
+- SETTINGS, "Max wallet per buy %" goes up to 50. It used to stop at 20. Past 20 a warning stands under
+  it: one purchase that does not sell can tie up that much of your gold. On WoW: Forever a deal under the
+  market already gets a quarter of your gold, so there a higher limit starts to count above 25.
+- WoW: Forever: SELL says how often you listed an item and how it ended, such as "Listed 6 times: 2 sold,
+  3 unsold, 1 up now", in the bottom panel and in the item's tooltip. Gear with a suffix, like "of the
+  Tiger", is counted on its own. Your past auctions count too, and the ones you cancelled do not.
+
 ## 0.62.1 (2026-12-21)
 
 - SELL lists only what is in your bags, on the auction house or still on its way to you. NOT ON HAND is
