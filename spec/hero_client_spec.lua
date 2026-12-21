@@ -184,6 +184,18 @@ describe("HERO's live service", function()
     INFO[3901], INFO[3902] = nil, nil
   end)
 
+  -- The client answers a chance in combat rating while its tooltip says percents (GC.ForeverUpgrades.InPercent):
+  -- Fletcher's Gloves, 14 and -15, "by 1.0%" each (22.12).
+  it("reads an item's chances as the percents its tooltip says, the client's own answer left alone", function()
+    local said = { ITEM_MOD_CRIT_RATING_SHORT = 14, ITEM_MOD_PARRY_RATING_SHORT = -15, RESISTANCE0_NAME = 53 }
+    INFO[3903] = { loc = "INVTYPE_HAND", class = 4, sub = 2, stats = said }
+    assert.same({ ITEM_MOD_CRIT_RATING_SHORT = 1, ITEM_MOD_PARRY_RATING_SHORT = -1, RESISTANCE0_NAME = 53 },
+      HC.Driver().stats("item:3903"))
+    assert.equal(14, said.ITEM_MOD_CRIT_RATING_SHORT)
+    assert.equal(1, HC.Driver().stats("item:3903").ITEM_MOD_CRIT_RATING_SHORT)      -- kept, never turned twice
+    INFO[3903] = nil
+  end)
+
   it("listens for the bags only while the tab is up, and tells the tab when they change", function()
     local f = assert(HC._events)
     assert.is_nil(f.events.BAG_UPDATE_DELAYED)

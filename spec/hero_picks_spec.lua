@@ -89,6 +89,59 @@ describe("HERO's picked stats", function()
   end)
   after_each(function() for _, k in ipairs(NAMES) do _G[k] = saved[k] end end)
 
+  -- The owner's rogue, 22.12: gloves with 14 crit rating, 1% on their tooltip, were "+14 Critical Strike",
+  -- 45.6 points, and beat every other piece on the auction house.
+  describe("with a chance among them", function()
+    local GLOVES = { "INVTYPE_HAND", 4, 2 }
+    local function gloves(str, agi, crit, parry)
+      return U.InPercent({ ITEM_MOD_STRENGTH_SHORT = str, ITEM_MOD_AGILITY_SHORT = agi,
+        ITEM_MOD_CRIT_RATING_SHORT = crit, ITEM_MOD_PARRY_RATING_SHORT = parry })
+    end
+
+    it("count and say 1% for the rating that gives it", function()
+      wear(10, 910, GLOVES, gloves(3, 2))
+      lot(301, GLOVES, gloves(nil, nil, 14, -15), 749)
+      lot(302, GLOVES, gloves(nil, 4), 580)
+      local prefs = { weightsV = 4 }
+      U.PickStat(prefs, CTX, "AGI")
+      U.PickStat(prefs, CTX, "CRIT")
+      local ov, r = result(prefs)
+      local gains = {}
+      for _, s in ipairs(r.slots) do
+        if s.group == "HANDS" then
+          gains[s.best.itemID] = s.best.gain
+          for _, o in ipairs(s.alts) do gains[o.itemID] = o.gain end
+          assert.equal(302, s.best.itemID)
+        end
+      end
+      assert.near(2, gains[302], 0.001)
+      assert.near(U.PICK_WEIGHTS.CRIT - 2, gains[301], 0.001)
+      for _, s in ipairs(ov.slots) do
+        if s.slot == 10 then assert.equal(302, s.offer.itemID) end
+      end
+    end)
+
+    it("read as percents, defense and the rest as they are, a table with none handed back", function()
+      _G.ITEM_MOD_CRIT_RATING_SHORT = "Critical Strike"
+      local parts = U.DiffParts(U.InPercent({ ITEM_MOD_CRIT_RATING_SHORT = 14, ITEM_MOD_BLOCK_RATING_SHORT = -5,
+        ITEM_MOD_HIT_RATING_SHORT = 5, ITEM_MOD_DODGE_RATING_SHORT = 12, ITEM_MOD_HIT_SPELL_RATING_SHORT = 20,
+        ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 5, ITEM_MOD_STAMINA_SHORT = 3 }))
+      _G.ITEM_MOD_CRIT_RATING_SHORT = nil
+      local said = {}
+      for i, part in ipairs(parts) do said[i] = part.text end
+      assert.same({ "+3 Stamina", "+1% Critical Strike", "+0.5% HIT", "+2% SPELLHIT", "+5 DEF", "+1% DODGE", "-1% BLOCK" },
+        said)
+      local plain = stats(3, 4)
+      assert.equal(plain, U.InPercent(plain))
+    end)
+
+    it("add up exactly over a set of gear, in any order", function()
+      local function crit(n) return U.InPercent({ ITEM_MOD_CRIT_RATING_SHORT = n }).ITEM_MOD_CRIT_RATING_SHORT end
+      assert.equal(crit(3) + crit(5) + crit(11), crit(11) + crit(3) + crit(5))
+      assert.equal(0, crit(3) + crit(5) - crit(5) - crit(3))
+    end)
+  end)
+
   describe("kept", function()
     it("per character, a click on, a second click off, whatever the spec, the spec's own weights untouched", function()
       local prefs = { weightsV = 4 }
@@ -107,6 +160,18 @@ describe("HERO's picked stats", function()
       U.SetPicks(prefs, CTX, U.Picks(prefs, CTX), false)
       assert.same({ STR = 3 }, U.WeightsFor(prefs, "SHAMAN", model(), CTX))
       assert.same({ SPI = 1 }, (U.Picks(prefs, CTX)))
+    end)
+
+    it("at the share the player gives it, a click on the stat still taking it off", function()
+      local prefs = pickBoth()
+      assert.is_true(U.PickStat(prefs, CTX, "STA", 2))
+      assert.same({ STA = 2, SPI = 1 }, (U.Picks(prefs, CTX)))
+      U.PickStat(prefs, CTX, "CRIT", 0.5)
+      assert.equal(U.PICK_WEIGHTS.CRIT / 2, (U.Picks(prefs, CTX)).CRIT)
+      U.PickStat(prefs, CTX, "STA", 1)
+      assert.equal(1, (U.Picks(prefs, CTX)).STA)
+      U.PickStat(prefs, CTX, "STA")
+      assert.is_nil((U.Picks(prefs, CTX)).STA)
     end)
 
     it("weighs for the spec until the first stat is picked", function()

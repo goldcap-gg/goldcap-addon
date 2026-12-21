@@ -280,6 +280,7 @@ local function newDriver()
       -- Nothing at all from an item the client has not loaded is no answer yet, not an item without
       -- stats: kept, it would leave the piece out of every sum for the session.
       if next(t) == nil and d.info(s) == nil then return nil end
+      t = GC.ForeverUpgrades.InPercent(t)
       keptStats[key] = t
       return t
     end,

@@ -2785,7 +2785,9 @@ GC.Locales.frFR = {
     "Choisis-en au moins une. D'ici là, HERO cherche ce que veut ta spécialisation.",
   ["Your weapon gives way only to one that hits about as hard."] =
     "Ton arme ne cède la place qu'à une arme qui frappe à peu près aussi fort.",
-  ["How much a point of each counts"] = "Ce que vaut un point de chacune",
+  ["What matters more"] = "Ce qui compte le plus",
+  ["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."] =
+    "À ×1, tes stats comptent autant l'une que l'autre. À ×2, une stat compte double pour HERO.",
   ["The list changes as you click"] = "La liste change à chaque clic",
   ["Not an upgrade: none of the stats you picked"] = "Pas une amélioration : aucune des stats que tu as choisies",
   ["Your DPS"] = "Ton DPS",

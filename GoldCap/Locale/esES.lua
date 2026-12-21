@@ -2784,7 +2784,9 @@ GC.Locales.esES = {
     "Elige al menos una. Hasta entonces HERO busca lo que pide tu especialización.",
   ["Your weapon gives way only to one that hits about as hard."] =
     "Tu arma solo cede el sitio a una que pegue más o menos igual de fuerte.",
-  ["How much a point of each counts"] = "Cuánto cuenta un punto de cada una",
+  ["What matters more"] = "Qué importa más",
+  ["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."] =
+    "Con ×1 todas cuentan igual. Con ×2, HERO cuenta esa estadística el doble.",
   ["The list changes as you click"] = "La lista cambia con cada clic",
   ["Not an upgrade: none of the stats you picked"] =
     "No es una mejora: no tiene ninguna de las estadísticas que elegiste",

@@ -2845,7 +2845,9 @@ GC.Locales.ruRU = {
     "Выберите хотя бы один. До этого HERO ищет то, что нужно вашему спеку.",
   ["Your weapon gives way only to one that hits about as hard."] =
     "Ваше оружие уступит место только тому, которое бьёт примерно так же сильно.",
-  ["How much a point of each counts"] = "Сколько стоит единица каждого",
+  ["What matters more"] = "Что важнее",
+  ["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."] =
+    "При ×1 выбранные статы важны одинаково. При ×2 стат для HERO вдвое важнее.",
   ["The list changes as you click"] = "Список меняется с каждым щелчком",
   ["Not an upgrade: none of the stats you picked"] = "Не улучшение: нет ни одного из выбранных вами статов",
   ["Your DPS"] = "Ваш DPS",

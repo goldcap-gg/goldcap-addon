@@ -2703,7 +2703,9 @@ GC.Locales.koKR = {
   ["Pick at least one. Until then HERO looks for what your spec wants."] =
     "하나 이상 고르세요. 그전까지 HERO는 전문화에 맞는 능력치를 찾습니다.",
   ["Your weapon gives way only to one that hits about as hard."] = "무기는 비슷한 위력의 무기로만 바뀝니다.",
-  ["How much a point of each counts"] = "각 능력치 1점의 가치",
+  ["What matters more"] = "더 중요한 능력치",
+  ["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."] =
+    "×1이면 고른 능력치를 똑같이 봅니다. ×2면 HERO가 그 능력치를 두 배로 칩니다.",
   ["The list changes as you click"] = "클릭하는 대로 목록이 바뀝니다",
   ["Not an upgrade: none of the stats you picked"] = "업그레이드가 아님: 고른 능력치가 없습니다",
   ["Your DPS"] = "내 DPS",

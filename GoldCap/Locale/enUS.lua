@@ -2769,7 +2769,9 @@ GC.Locales.enUS = {
     "Pick at least one. Until then HERO looks for what your spec wants.",
   ["Your weapon gives way only to one that hits about as hard."] =
     "Your weapon gives way only to one that hits about as hard.",
-  ["How much a point of each counts"] = "How much a point of each counts",
+  ["What matters more"] = "What matters more",
+  ["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."] =
+    "At ×1 your picks count alike. At ×2 HERO counts a stat twice as much.",
   ["The list changes as you click"] = "The list changes as you click",
   ["Not an upgrade: none of the stats you picked"] = "Not an upgrade: none of the stats you picked",
   ["Your DPS"] = "Your DPS",

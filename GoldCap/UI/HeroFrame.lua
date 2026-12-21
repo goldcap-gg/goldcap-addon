@@ -58,7 +58,7 @@ local HD = {
   -- The panels over the tab's right side.
   PANEL_W = 340, PANEL_W_NARROW = 318, PANEL_PAD = 12, PANEL_HEAD_H = 58, PANEL_FOOT_H = 48, PANEL_GUTTER = 22,
   -- The stats to pick: a chip's least height, its icon and tick, the room round its words.
-  PICK_H = 28, PICK_ICON = 18, PICK_CHECK = 11, PICK_PAD = 7, PICK_GAP = 6,
+  PICK_H = 28, PICK_ICON = 18, PICK_CHECK = 11, PICK_PAD = 7, PICK_GAP = 6, PICK_SEG = 32,
   BOX_W = 62, COST_W = 92, PANEL_ICON = 26, LINE_ICON = 22, BTN_H = 26, TREE_ICON = 24, TREE_H = 58,
   GUIDE_ICON = 30, GUIDE_COL = 44, GUIDE_PAD = 8, GUIDE_GLYPH = 22,
   -- The container at the default window (720 x 600) until the client has laid it out: 720 less
@@ -613,20 +613,21 @@ local function statLine(c, i)
   return s
 end
 
--- A number as a stat line writes it: whole where it is, else one decimal.
-local function statNumber(v)
+-- A number as a stat line writes it: whole where it is, else one decimal; a chance with its percent.
+local function statNumber(v, percent)
   v = math.abs(tonumber(v) or 0)
-  if math.abs(v - math.floor(v + 0.5)) < 0.05 then return tostring(math.floor(v + 0.5)) end
-  return ("%.1f"):format(v)
+  local unit = percent and "%" or ""
+  if math.abs(v - math.floor(v + 0.5)) < 0.05 then return tostring(math.floor(v + 0.5)) .. unit end
+  return ("%.1f"):format(v) .. unit
 end
 
--- An item's stats as the client gives them (C_Item.GetItemStats), or nil.
+-- An item's stats as the client gives them (C_Item.GetItemStats), its chances in percent, or nil.
 local function itemStats(link)
   local item = _G.C_Item
   local get = (item and item.GetItemStats) or _G.GetItemStats
   if type(get) ~= "function" or type(link) ~= "string" then return nil end
   local ok, stats = pcall(get, link)
-  return ok and type(stats) == "table" and stats or nil
+  return ok and type(stats) == "table" and GC.ForeverUpgrades.InPercent(stats) or nil
 end
 
 -- The stats a piece changes over what is worn (GC.ForeverUpgrades.DiffParts: the client's names),
@@ -644,7 +645,7 @@ local function statsInOrder(diffs)
 end
 
 -- The stat lines of a card `c` from `y` down, placed by `place`, one for each of `list`: { name,
--- change (nil: the stat stays as it is), loss, was, now }. In columns: the name on the left; what is
+-- change (nil: the stat stays as it is), loss, was, now, percent }. In columns: the name on the left; what is
 -- worn, the caret and what it brings, each number right-aligned in its own column; the arrow, and
 -- the change right-aligned at the edge. A stat that stays has its one number, dim. Every line
 -- centred on its first line's height, a little apart. Answers where the next part starts.
@@ -660,7 +661,7 @@ local function paintStats(c, list, y, place)
     setColor(s.now, e.change and B.fgMuted or B.fgDim)
     if e.change then
       local colour = e.loss and B.red or B.green
-      put(s.change, statNumber(e.change))
+      put(s.change, statNumber(e.change, e.percent))
       setColor(s.change, colour)
       Theme.SetIcon(s.arrow, e.loss and "arrowDown" or "arrowUp", colour)
       s.arrow:Show()
@@ -671,14 +672,14 @@ local function paintStats(c, list, y, place)
       s.arrow:Hide()
     end
     if e.was then
-      put(s.was, statNumber(e.was))
+      put(s.was, statNumber(e.was, e.percent))
       l.was = hug(s.was)
       wasCol = math.max(wasCol, l.was)
     else
       s.was:Hide()
     end
     if e.now then
-      put(s.now, statNumber(e.now))
+      put(s.now, statNumber(e.now, e.percent))
       l.now = hug(s.now)
       nowCol = math.max(nowCol, l.now)
     else
@@ -774,7 +775,7 @@ local function paintSetCard(c, stats)
   for i, s in ipairs(stats) do
     local moved = s.change ~= 0
     list[i] = { name = statIcon(s.token, HD.CHANGE_ICON) .. (s.name or ""), change = moved and s.change or nil,
-      loss = s.loss, was = moved and s.now or nil, now = s.after }
+      loss = s.loss, was = moved and s.now or nil, now = s.after, percent = s.percent }
   end
   y = paintStats(c, list, y, place)
   rule(2)
@@ -939,7 +940,7 @@ local function paintCard(c, row)
     local both = newStats ~= nil and wornStats ~= nil and (was ~= nil or now ~= nil)
       and math.abs((now or 0) - (was or 0) - (tonumber(part.value) or 0)) < 0.05
     list[i] = { name = part.name, change = part.value, loss = part.loss, was = both and (was or 0) or nil,
-      now = both and (now or 0) or nil }
+      now = both and (now or 0) or nil, percent = part.percent }
   end
   y = paintStats(c, list, y, place)
 
@@ -2356,7 +2357,7 @@ local function wornText(link)
   local parts = {}
   for _, part in ipairs(GC.ForeverUpgrades.DiffParts(itemStats(link))) do
     local plain = part.token == "ARMOR" or part.token == "DPS"
-    parts[#parts + 1] = ("%s%s %s"):format(plain and "" or "+", statNumber(part.value), part.name or "")
+    parts[#parts + 1] = ("%s%s %s"):format(plain and "" or "+", statNumber(part.value, part.percent), part.name or "")
   end
   return table.concat(parts, ", ")
 end
@@ -3033,8 +3034,7 @@ end
 -- A weight typed in its box: read as /gc weights reads one (GC.ForeverUpgrades.ApplyWeights, a comma
 -- taken for the decimal point), into a copy of the weights in force (EditWeights: those from the
 -- character as the boxes show them), so a stat with no box here keeps its own; 0 takes the stat off.
--- What cannot be read turns the box red and changes nothing. A picked stat's box takes no 0: "0" is
--- how "0.5" starts, and its chip takes the stat off.
+-- What cannot be read turns the box red and changes nothing.
 local function onWeight(token, text)
   local p, class = prefs(), select(2, classOf())
   local well = view.panels.weights.boxes[token]
@@ -3044,7 +3044,7 @@ local function onWeight(token, text)
   local U = GC.ForeverUpgrades
   local r, ctx = state.r or {}, weightsCtx()
   local new = U.ApplyWeights(U.EditWeights(p, class, r.model, ctx), token .. " " .. text:gsub(",", "."))
-  if not new or (U.PicksInForce(p, ctx) and (new[token] or 0) <= 0) then well:SetBad(true) return end
+  if not new then well:SetBad(true) return end
   well:SetBad(false)
   U.SetWeights(p, class, ctx, new)
   rebuildSoon()
@@ -3101,7 +3101,8 @@ local function chooseSource(source)
   Hero.RefreshIfShown(true, "source")
 end
 
--- The stats to pick: chips in two columns, a click on and a second off, and what they mean.
+-- The stats to pick: chips in two columns, a click on and a second off; with two or more picked, how
+-- much each matters beside the others.
 local Pick = {}
 
 -- A chip: a stat's icon and the client's name for it, lit gold with a tick while it is picked.
@@ -3142,13 +3143,44 @@ function Pick.chip(p, token)
   return b
 end
 
-function Pick.hide(p)
-  for _, b in pairs(p.chips) do b:Hide() end
-  for _, part in ipairs({ p.pickText, p.pickNone, p.pickCap, p.pickWeapon, p.pickMore }) do part:Hide() end
+-- A picked stat's line: its name, and how much it matters beside the others as a switch, a segment for
+-- each of PICK_SHARES ("×2").
+function Pick.share(p, token)
+  local row = p.shares[token]
+  if row then return row end
+  row = { frame = CreateFrame("Frame", nil, p.body), segs = {} }
+  row.name = Theme.Label(row.frame, 12)
+  row.name:SetJustifyH("LEFT")
+  setColor(row.name, Theme.color.fg)
+  row.track = CreateFrame("Frame", nil, row.frame)
+  KP.sunkenTrack(row.track)
+  local shares = GC.ForeverUpgrades.PICK_SHARES
+  for i, share in ipairs(shares) do
+    local b = Theme.Button(row.track, "segment", "badge")
+    if b.SetGlow then b:SetGlow(false) end
+    b:SetHeight(22)
+    b:SetPoint("TOPLEFT", row.track, "TOPLEFT", HD.SEG_PAD + (i - 1) * (HD.PICK_SEG + HD.SEG_GAP), -HD.SEG_PAD)
+    b:SetScript("OnClick", function()
+      if not GC.ForeverUpgrades.PickStat(prefs(), weightsCtx(), token, share) then return end
+      paint()
+      rebuildSoon()
+    end)
+    row.segs[i] = b
+  end
+  row.track:SetSize(#shares * (HD.PICK_SEG + HD.SEG_GAP) - HD.SEG_GAP + 2 * HD.SEG_PAD, 22 + 2 * HD.SEG_PAD)
+  row.track:SetPoint("RIGHT", row.frame, "RIGHT", 0, 0)
+  p.shares[token] = row
+  return row
 end
 
--- The chips and their words from `y` down, `inner` wide, w the stats picked. Answers where the boxes
--- of the picked stats start.
+function Pick.hide(p)
+  for _, b in pairs(p.chips) do b:Hide() end
+  for _, row in pairs(p.shares) do row.frame:Hide() end
+  for _, part in ipairs({ p.pickText, p.pickNone, p.pickCap, p.pickHint, p.pickWeapon, p.pickMore }) do part:Hide() end
+end
+
+-- The chips, their words and the picked stats' lines from `y` down, `inner` wide, w the stats picked.
+-- Answers where the next part starts.
 function Pick.paint(p, class, w, inner, y)
   local U, gold, ink = GC.ForeverUpgrades, Theme.color.gold, GC.Kit.Tokens.ink
   Pick.hide(p)
@@ -3196,8 +3228,32 @@ function Pick.paint(p, class, w, inner, y)
   elseif not w.DPS and U.FightsWithWeapon(class) then
     words(p.pickWeapon, GC.L["Your weapon gives way only to one that hits about as hard."], 6)
   end
-  if n > 1 then words(p.pickCap, GC.Util.Upper(GC.L["How much a point of each counts"]), 2) end
-  return y, n > 1
+  if n < 2 then return y end
+  y = y + 4
+  words(p.pickCap, GC.Util.Upper(GC.L["What matters more"]), 3)
+  words(p.pickHint, GC.L["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."], 6)
+  for _, token in ipairs(U.PickTokens(class, w, false)) do
+    if w[token] then
+      local row = Pick.share(p, token)
+      for i, share in ipairs(U.PICK_SHARES) do
+        -- A number of the player's own (/gc weights) between two of them lights none.
+        local on = math.abs(w[token] / U.PICK_WEIGHTS[token] - share) < 0.001
+        label(row.segs[i], ("×%g"):format(share), 0)
+        row.segs[i]:SetWidth(HD.PICK_SEG)
+        row.segs[i]:SetVariant(on and "primary" or "segment")
+        row.segs[i].on = on
+      end
+      put(row.name, _G[U.TokenKey(token)] or token)
+      local nameH = wrapTo(row.name, inner - (row.track:GetWidth() or 0) - HD.SMALL)
+      row.name:ClearAllPoints()
+      row.name:SetPoint("LEFT", row.frame, "LEFT", 0, 0)
+      local h = math.max(row.track:GetHeight() or 0, nameH) + 6
+      at(row.frame, p.body, HD.PANEL_PAD, y, inner, h)
+      row.frame:Show()
+      y = y + h
+    end
+  end
+  return y
 end
 
 -- A talent tree as a small tab: its icon, its name and the points in it.
@@ -3237,8 +3293,10 @@ local function newWeights()
   p.flb = Theme.Label(p.body, 11)
   setColor(p.flb, Theme.color.fg)
   -- The stats the player picks (Pick): what they do, the chips, and the words under them.
-  p.chips = {}
+  p.chips, p.shares = {}, {}
   p.pickText, p.pickNone, p.pickWeapon = Theme.Label(p.body, 11), Theme.Label(p.body, 11), Theme.Label(p.body, 10)
+  p.pickHint = Theme.Label(p.body, 11)
+  setColor(p.pickHint, Theme.color.fgMuted)
   setColor(p.pickText, Theme.color.fgMuted)
   setColor(p.pickNone, Theme.color.amber)
   setColor(p.pickWeapon, Theme.color.fgDim)
@@ -3416,11 +3474,7 @@ panelPaint.weights = function(p, width)
   local modelWeights = class and model and (U.WeightsFor(nil, class, model, nil)) or {}
   local entries = {}
   if picking then
-    local boxes
-    y, boxes = Pick.paint(p, class, picked, inner, y)
-    for _, token in ipairs(boxes and U.PickTokens(class, picked, false) or {}) do
-      if picked[token] then entries[#entries + 1] = { token = token } end
-    end
+    y = Pick.paint(p, class, picked, inner, y)
   else
     Pick.hide(p)
     if not flb then entries = weightTokens(class, weights, roleWeights) end

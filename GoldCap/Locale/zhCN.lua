@@ -2660,7 +2660,9 @@ GC.Locales.zhCN = {
   ["Fewer stats"] = "更少属性",
   ["Pick at least one. Until then HERO looks for what your spec wants."] = "至少选一项。在此之前，HERO 按你的专精需要来找。",
   ["Your weapon gives way only to one that hits about as hard."] = "只有威力相近的武器才会替换你的武器。",
-  ["How much a point of each counts"] = "每项属性一点值多少",
+  ["What matters more"] = "哪项更重要",
+  ["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."] =
+    "×1 时所选属性同等重要；×2 时 HERO 把该属性按两倍计算。",
   ["The list changes as you click"] = "列表随点击即时变化",
   ["Not an upgrade: none of the stats you picked"] = "不是升级：没有你选的属性",
   ["Your DPS"] = "你的 DPS",

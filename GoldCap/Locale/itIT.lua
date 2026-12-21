@@ -2778,7 +2778,9 @@ GC.Locales.itIT = {
     "Scegline almeno una. Fino ad allora HERO cerca ciò che serve alla tua specializzazione.",
   ["Your weapon gives way only to one that hits about as hard."] =
     "La tua arma lascia il posto solo a una che colpisce più o meno altrettanto forte.",
-  ["How much a point of each counts"] = "Quanto conta un punto di ognuna",
+  ["What matters more"] = "Cosa conta di più",
+  ["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."] =
+    "Con ×1 contano tutte allo stesso modo. Con ×2 HERO conta quella statistica il doppio.",
   ["The list changes as you click"] = "La lista cambia a ogni clic",
   ["Not an upgrade: none of the stats you picked"] =
     "Non è un miglioramento: nessuna delle statistiche che hai scelto",

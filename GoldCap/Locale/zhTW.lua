@@ -2661,7 +2661,9 @@ GC.Locales.zhTW = {
   ["Fewer stats"] = "更少屬性",
   ["Pick at least one. Until then HERO looks for what your spec wants."] = "至少選一項。在此之前，HERO 按你的專精需要來找。",
   ["Your weapon gives way only to one that hits about as hard."] = "只有威力相近的武器才會替換你的武器。",
-  ["How much a point of each counts"] = "每項屬性一點值多少",
+  ["What matters more"] = "哪項更重要",
+  ["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."] =
+    "×1 時所選屬性同等重要；×2 時 HERO 把該屬性按兩倍計算。",
   ["The list changes as you click"] = "清單隨點擊即時變化",
   ["Not an upgrade: none of the stats you picked"] = "不是升級：沒有你選的屬性",
   ["Your DPS"] = "你的 DPS",

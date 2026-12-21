@@ -74,9 +74,8 @@ GC.ForeverUpgrades.C = C
 --   Seen in a real GetItemStats answer on WoW: Forever (the owner's save, HERO probe 13.11): the five
 --   primaries, armour, weapon DPS, ITEM_MOD_SPELL_POWER_SHORT ("of Magic"),
 --   ITEM_MOD_SPELL_DAMAGE_DONE_SHORT and ITEM_MOD_SPELL_HEALING_DONE_SHORT ("of Healing": 9 healing
---   and 3 damage). Every other key below is a name the client's strings have, never yet seen in an
---   answer: whether the client lists an Equip line's hit, crit, mp5, defense, dodge, parry, block
---   or block value as such a stat is what the dev build's probe asks (GoldCap/Dev/HeroProf.lua).
+--   and 3 damage), ITEM_MOD_DEFENSE_SKILL_RATING_SHORT, and an Equip line's crit and parry (22.12). Every
+--   other key below is a name the client's strings have, never yet seen in an answer.
 -- Spell power raises damage and healing alike, so it counts for both: an item's score adds each
 -- weighted stat it counts for, and its parts list the key once (Score).
 GC.ForeverUpgrades.STAT_KEYS = {
@@ -100,10 +99,6 @@ GC.ForeverUpgrades.STAT_KEYS = {
   { "ITEM_MOD_NATURE_DAMAGE_DONE_SHORT", "NATURE" }, { "ITEM_MOD_FROST_DAMAGE_DONE_SHORT", "FROST" },
   { "ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT", "SHADOW" }, { "ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT", "ARCANE" },
 }
--- A chance (crit, hit, dodge, parry, block) is taken as one point per 1%, as WoW: Forever's own
--- strings read ("Increases your hit by %s.", ITEM_MOD_HIT_RATING). Not yet seen in an answer: the
--- probe's census settles it. Should it be a rating, the models need a conversion
--- (GetCombatRatingBonusForCombatRatingValue), which is not built.
 -- The stats in the order the window and /gc weights list them.
 GC.ForeverUpgrades.TOKEN_ORDER = { "STR", "AGI", "STA", "INT", "SPI", "ARMOR", "DPS", "AP", "SP", "HEAL", "RAP",
   "FERALAP", "CRIT", "HIT", "SPELLCRIT", "SPELLHIT", "MP5", "DEF", "DODGE", "PARRY", "BLOCK", "BLOCKVALUE", "HOLY",
@@ -118,16 +113,47 @@ for _, row in ipairs(GC.ForeverUpgrades.STAT_KEYS) do
     GC.ForeverUpgrades.TOKENS[row[i]] = keys
   end
 end
+-- GetItemStats answers a chance (crit, hit, dodge, parry, block) in combat rating, while the item's
+-- tooltip, the character sheet and every weight here speak of percents: Fletcher's Gloves answer 14
+-- crit and -15 parry, and their tooltip says "critical strike by 1.0%" and "Parry an attack by 1.0%"
+-- (level 20, 22.12). The rating 1% takes, from WoW: Forever's own gametables/combatratings.txt
+-- (1.60.1.71346), the same at every level. Defense is there too, one rating a point: nothing to do.
+GC.ForeverUpgrades.RATING_PER_PERCENT = { CRIT = 14, SPELLCRIT = 14, HIT = 10, SPELLHIT = 10, DODGE = 12,
+  PARRY = 15, BLOCK = 5 }
+
+-- An item's stats as the client answers them, its chances in percent: what every read of
+-- GetItemStats goes through before it is weighed or shown. A new table when it has any, the
+-- client's own left as it was. To 1/1024 of a percent, so sums over a set of gear come out exact and
+-- a stat that comes off one piece and on another leaves nothing behind.
+function GC.ForeverUpgrades.InPercent(stats)
+  local out = nil
+  for token, per in pairs(GC.ForeverUpgrades.RATING_PER_PERCENT) do
+    for _, key in ipairs(GC.ForeverUpgrades.TOKENS[token]) do
+      local v = stats[key]
+      if type(v) == "number" then
+        if not out then
+          out = {}
+          for k, n in pairs(stats) do out[k] = n end
+        end
+        out[key] = math.floor(v / per * 1024 + 0.5) / 1024
+      end
+    end
+  end
+  return out or stats
+end
+
 -- What a point of each stat is worth beside the others when the player picks the stats (Picks): a
 -- point of every primary the same, so "stamina and spirit" buys the most points of the two together.
 -- Attack power is half a point of strength and weapon damage 14 attack power, as everywhere here;
--- armour, crit, hit, mana regen and the defensive chances are what Core/HeroModels.lua's roles make
--- of them at its typical character. Spell power is worth intellect, as in DEFAULT_WEIGHTS, and
--- healing half of it. The panel shows each number and takes another.
+-- armour, crit, hit, mana regen and the defensive chances (1% of each) are what Core/HeroModels.lua's
+-- roles make of them at its typical character. Spell power is worth intellect, as in DEFAULT_WEIGHTS,
+-- and healing half of it. The panel offers each at PICK_SHARES of its number, never the number itself:
+-- "7" beside damage per second told a player nothing (owner, 22.12). /gc weights takes any number.
 GC.ForeverUpgrades.PICK_WEIGHTS = { STR = 1, AGI = 1, STA = 1, INT = 1, SPI = 1, ARMOR = 0.035, DPS = 7, AP = 0.5,
   SP = 1, HEAL = 0.5, RAP = 0.5, FERALAP = 0.5, CRIT = 3.4, HIT = 3.8, SPELLCRIT = 0.9, SPELLHIT = 1.9, MP5 = 0.6,
   DEF = 0.3, DODGE = 2.3, PARRY = 2.3, BLOCK = 0.7, BLOCKVALUE = 0.15, HOLY = 1, FIRE = 1, NATURE = 1, FROST = 1,
   SHADOW = 1, ARCANE = 1 }
+GC.ForeverUpgrades.PICK_SHARES = { 0.5, 1, 2, 3 }
 local NAME_KEY = { HEAL = "ITEM_MOD_SPELL_HEALING_DONE_SHORT" }
 function GC.ForeverUpgrades.TokenKey(token)
   local keys = GC.ForeverUpgrades.TOKENS[token]
@@ -358,13 +384,15 @@ function GC.ForeverUpgrades.Diff(parts, base)
   return out
 end
 
-local function signed(v)
-  if v == math.floor(v) then return ("%+d"):format(v) end
-  return ("%+.1f"):format(v)
+local function signed(v, percent)
+  local unit = percent and "%" or ""
+  if v == math.floor(v) then return ("%+d"):format(v) .. unit end
+  return ("%+.1f"):format(v) .. unit
 end
 
 -- A diff in words, part by part in TOKEN_ORDER: { text = "+3 Strength", loss = the stat goes down,
--- token, key (the stat's client key), value (the change), name (the client's word for it) }, for a
+-- token, key (the stat's client key), value (the change), name (the client's word for it), percent
+-- (the value is one: InPercent) }, for a
 -- caller that colours a loss, leaves some tokens out or lays the parts out itself (the HERO tab and
 -- its card, the tooltip).
 -- A key two stats count (spell power) is said once, under the first.
@@ -375,8 +403,9 @@ function GC.ForeverUpgrades.DiffParts(diffs)
       local v = (diffs or {})[key]
       if v and not said[key] then
         said[key] = true
-        parts[#parts + 1] = { text = ("%s %s"):format(signed(v), _G[key] or token), loss = v < 0, token = token,
-          key = key, value = v, name = _G[key] or token }
+        local percent = GC.ForeverUpgrades.RATING_PER_PERCENT[token] ~= nil
+        parts[#parts + 1] = { text = ("%s %s"):format(signed(v, percent), _G[key] or token), loss = v < 0,
+          token = token, key = key, value = v, name = _G[key] or token, percent = percent or nil }
       end
     end
   end
@@ -1304,11 +1333,15 @@ function GC.ForeverUpgrades.SetPicks(prefs, ctx, w, on)
   return true
 end
 
--- A click on a stat: picked at its PICK_WEIGHTS number, or no longer; the picks in force either way.
-function GC.ForeverUpgrades.PickStat(prefs, ctx, token)
-  local w = {}
-  for k, v in pairs((GC.ForeverUpgrades.Picks(prefs, ctx))) do w[k] = v end
-  if w[token] then w[token] = nil else w[token] = GC.ForeverUpgrades.PICK_WEIGHTS[token] end
+-- A click on a stat: picked at its PICK_WEIGHTS number, or no longer; with `share`, picked at that
+-- many times the number (PICK_SHARES). The picks in force either way.
+function GC.ForeverUpgrades.PickStat(prefs, ctx, token, share)
+  local w = copyOf((GC.ForeverUpgrades.Picks(prefs, ctx)))
+  if w[token] and not share then
+    w[token] = nil
+  else
+    w[token] = GC.ForeverUpgrades.PICK_WEIGHTS[token] * (share or 1)
+  end
   return GC.ForeverUpgrades.SetPicks(prefs, ctx, w, true)
 end
 

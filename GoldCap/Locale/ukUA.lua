@@ -2848,7 +2848,9 @@ GC.Locales.ukUA = {
     "Виберіть хоча б один. До того HERO шукає те, що потрібно вашому спеку.",
   ["Your weapon gives way only to one that hits about as hard."] =
     "Ваша зброя поступиться місцем лише тій, що б'є приблизно так само сильно.",
-  ["How much a point of each counts"] = "Скільки важить одиниця кожного",
+  ["What matters more"] = "Що важливіше",
+  ["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."] =
+    "При ×1 вибрані стати важать однаково. При ×2 стат для HERO удвічі важливіший.",
   ["The list changes as you click"] = "Список змінюється з кожним клацанням",
   ["Not an upgrade: none of the stats you picked"] = "Не покращення: немає жодного з вибраних вами статів",
   ["Your DPS"] = "Ваш DPS",

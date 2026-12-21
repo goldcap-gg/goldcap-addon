@@ -2775,7 +2775,9 @@ GC.Locales.ptBR = {
     "Escolha pelo menos um. Até lá o HERO procura o que sua especialização pede.",
   ["Your weapon gives way only to one that hits about as hard."] =
     "Sua arma só dá lugar a uma que bata mais ou menos com a mesma força.",
-  ["How much a point of each counts"] = "Quanto vale um ponto de cada um",
+  ["What matters more"] = "O que importa mais",
+  ["At ×1 your picks count alike. At ×2 HERO counts a stat twice as much."] =
+    "Em ×1 todos contam igual. Em ×2 o HERO conta o atributo em dobro.",
   ["The list changes as you click"] = "A lista muda a cada clique",
   ["Not an upgrade: none of the stats you picked"] = "Não é melhoria: nenhum dos atributos que você escolheu",
   ["Your DPS"] = "Seu DPS",

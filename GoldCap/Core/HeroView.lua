@@ -328,7 +328,7 @@ function V.SetStats(gear, on)
     if part.token ~= "DPS" then
       local was, is = now[part.key] or 0, after[part.key] or 0
       out[#out + 1] = { token = part.token, key = part.key, name = part.name, now = was, after = is, change = is - was,
-        loss = is < was }
+        loss = is < was, percent = part.percent }
     end
   end
   return out

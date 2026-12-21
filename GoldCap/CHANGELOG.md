@@ -7,8 +7,14 @@
   a tank that is leveling. HERO then spends your gold on the most of them, and the plate says what the
   whole set brings: "+27 Stamina, +24 Spirit". The picks are kept for each character, and what your
   spec wants is one click back. `/gc weights only STA SPI` does the same.
+- WoW: Forever: HERO, with two or more stats picked, asks which matters more: ×0.5, ×1, ×2 or ×3 beside
+  each. Leave them at ×1 and your picks count alike.
 - WoW: Forever: HERO, with stats you picked, keeps the weapon you fight with until one that hits about as
   hard turns up. Pick Damage Per Second as well to weigh it against the rest.
+- WoW: Forever: HERO counts critical strike, hit, dodge, parry and block on gear at what they really give.
+  The game hands an addon their rating, 14 for 1% critical strike, and HERO took it for 14%. For hunters,
+  casters, healers, tanks and cats, a cheap piece with 1% crit or hit could come out far ahead of better
+  ones. HERO now says "+1% Critical Strike", as the item's own tooltip does.
 - WoW: Forever: HERO, with stat weights of your own: gains are now in points of your weights, and a
   slot's choices are in that order. They were written as DPS, so the best Stamina helmet could read
   "-1.2 DPS". What the set does to your DPS is still on the plate, and a loss is written as one.

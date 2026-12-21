@@ -1040,6 +1040,21 @@ describe("HERO tab", function()
       DPS[9016] = 10
     end)
 
+    it("says a chance in percent, what is worn, what it brings and the change", function()
+      H.Show()
+      local stats = { [9016] = { ITEM_MOD_AGILITY_SHORT = 2, ITEM_MOD_CRIT_RATING_SHORT = 7 },
+        [201] = { ITEM_MOD_AGILITY_SHORT = 4, ITEM_MOD_CRIT_RATING_SHORT = 21 } }
+      _G.C_Item.GetItemStats = function(link) return stats[tonumber(tostring(link):match("item:(%d+)"))] end
+      ov.slots[13].worn = "|cff1eff00|Hitem:9016::::|h[Old Dagger]|h|r"
+      ov.slots[13].offer = offer(201, "Assassin's Blade", 2200, 6, "budget", { diffs = {
+        ITEM_MOD_AGILITY_SHORT = 2, ITEM_MOD_CRIT_RATING_SHORT = 1 } })
+      H.Render(result, NOW)
+      enter(rowOf("Assassin's Blade"))
+      local s = H._view.card.stats
+      assert.same({ "4", "2" }, { textOf(s[1].now), textOf(s[1].change) })
+      assert.same({ "0.5%", "1.5%", "1%" }, { textOf(s[2].was), textOf(s[2].now), textOf(s[2].change) })
+    end)
+
     it("lays the stat lines out in columns, every number under its own kind, the lines a little apart", function()
       H.Show()
       local stats = { [9016] = { ITEM_MOD_AGILITY_SHORT = 1, ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10 },
@@ -2417,6 +2432,19 @@ describe("HERO tab", function()
         press(top().weights)
         p = panel("weights")
       end
+      -- The picked stats' lines, each with the share lit on its switch ("STA ×1").
+      local function shares()
+        local out = {}
+        for _, token in ipairs(U.TOKEN_ORDER) do
+          local row = p.shares[token]
+          if row and shown(row.frame) then
+            local lit = "none"
+            for _, b in ipairs(row.segs) do if b.on then lit = textOf(b.text) end end
+            out[#out + 1] = token .. " " .. lit
+          end
+        end
+        return out
+      end
       before_each(function() shaman() end)
 
       it("offers it beside what the spec wants, and lights a stat at the click, the list a moment after", function()
@@ -2443,20 +2471,31 @@ describe("HERO tab", function()
         assert.equal(1, builds)                                     -- two clicks, one weighing
         assert.is_false(shown(p.pickNone))
         assert.equal("Your weapon gives way only to one that hits about as hard.", textOf(p.pickWeapon))
-        -- Two picks: how much each counts, a box a pick.
-        assert.same({ "STA", "SPI" }, statsShown(p))
-        typeInto(p.boxes.STA.box, "2")
+        -- Two picks: which matters more, a switch a pick and no number to work out.
+        assert.same({}, statsShown(p))
+        assert.same({ "STA ×1", "SPI ×1" }, shares())
+        assert.equal("WHAT MATTERS MORE", textOf(p.pickCap))
+        local offered = {}
+        for i, b in ipairs(p.shares.STA.segs) do offered[i] = textOf(b.text) end
+        assert.same({ "×0.5", "×1", "×2", "×3" }, offered)
+        press(p.shares.STA.segs[3])
         assert.same({ STA = 2, SPI = 1 }, (U.Picks(prefs, ctx())))
-        -- "0" is how "0.5" starts: the pick stays, the box red until the number is whole.
-        typeInto(p.boxes.STA.box, "0")
-        assert.is_true(p.boxes.STA.bad)
-        assert.same({ STA = 2, SPI = 1 }, (U.Picks(prefs, ctx())))
-        typeInto(p.boxes.STA.box, "0.5")
-        assert.is_nil(p.boxes.STA.bad)
-        assert.same({ STA = 0.5, SPI = 1 }, (U.Picks(prefs, ctx())))
+        assert.same({ "STA ×2", "SPI ×1" }, shares())
+        assert.equal(1, builds)                                     -- lit at once, weighed a moment after
+        runTimers()
+        assert.equal(2, builds)
         press(p.chips.STA)
         assert.same({ SPI = 1 }, (U.Picks(prefs, ctx())))
-        assert.same({}, statsShown(p))
+        assert.same({}, shares())
+        assert.is_false(shown(p.pickCap) or shown(p.pickHint))
+      end)
+
+      it("lights the share of the stat's own number, and none for a number typed between two", function()
+        U.SetPicks(prefs, ctx(), { AGI = 1, DPS = 14, CRIT = U.PICK_WEIGHTS.CRIT * 1.5 }, true)
+        open()
+        assert.same({ "AGI ×1", "DPS ×2", "CRIT none" }, shares())
+        press(p.sources[1])
+        assert.same({}, shares())
       end)
 
       it("shows every stat the class has a use for on More stats, and only the short list again", function()
@@ -2544,6 +2583,14 @@ describe("HERO tab", function()
               press(p.sources[3])
               if not (U.Picks(prefs, ctx())).STA then press(p.chips.STA) end
               if not H._state.allStats then press(p.pickMore) end
+              if not (U.Picks(prefs, ctx())).DEF then press(p.chips.DEF) end
+              for _, token in ipairs({ "STA", "DEF" }) do
+                local row = p.shares[token]
+                for _, b in ipairs(row.segs) do
+                  assert.is_true(b.text:GetStringWidth() + 4 <= W.state(b).width, code .. ": " .. textOf(b.text))
+                end
+                assert.is_true(row.name:GetStringHeight() <= W.state(row.frame).height, code .. " " .. token)
+              end
               local inner = W.state(p.body).width - 2 * H.C.PANEL_PAD
               local cell = math.floor((inner - H.C.PICK_GAP) / 2)
               for token, b in pairs(p.chips) do
