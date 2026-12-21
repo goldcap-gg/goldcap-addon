@@ -1868,6 +1868,19 @@ GC.Locales.zhCN = {
     "卖给了商人、用掉了或送人了：GoldCap 不再把这些物品算作库存。你付出的成本仍保留在它们的记录里。",
   ["Click again to stop counting these units as stock. There is no undo."] =
     "再点一次，就不再把这些物品算作库存。此操作无法撤销。",
+  -- SELL: Sold/used all on the NOT ON HAND fold (UI/Sell/CostDialog.lua), 2026-12-21.
+  ["Sold/used all"] =
+    "全部已售/已用",
+  ["Sold/used all?"] =
+    "全部已售/已用？",
+  ["Disenchanted, used up, sold to a merchant: GoldCap stops counting everything under NOT ON HAND as stock. What you paid stays in their history."] =
+    "分解了、用掉了或卖给了商人：GoldCap 不再把“不在手边”里的任何物品算作库存。你付出的成本仍保留在它们的记录里。",
+  ["Leaves out what GoldCap last saw in your bank or mailbox, on another character or in a guild bank. Asks for a second click to confirm."] =
+    "GoldCap 最后一次在你的银行、邮箱、其他角色或公会银行里看到的物品不受影响。需要再点一次确认。",
+  ["Click again to stop counting these items as stock. There is no undo."] =
+    "再点一次，就不再把这些物品算作库存。此操作无法撤销。",
+  ["Click again to stop counting %d items as stock. There is no undo."] =
+    "再点一次，就不再把这 %d 件物品算作库存。此操作无法撤销。",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "已上架足够",
   -- SELL: holds and the raise offer on WoW: Forever.

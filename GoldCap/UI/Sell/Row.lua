@@ -506,7 +506,9 @@ function Row.PaintPosition(row, entry, ctx)
   -- mail/bank/alt claim below would be a fabrication about a position that is really
   -- "GoldCap doesn't know what this is yet". Mirrors the STATUS branch's own
   -- `not p.unresolved` guard further down.
-  local notOnHand = not p.unresolved and (p.bagQty or 0) == 0 and (p.listedQty or 0) == 0
+  -- An unassigned purchase with none of its item on hand is the one unresolved row that is
+  -- stock, and it says so like the rest of NOT ON HAND (ROW.notOnHand).
+  local notOnHand = ROW.notOnHand(p)
   row.notOnHand = notOnHand
   row.cells.item:SetText(named .. ROW.variantSuffix(p))
   -- What is off about this row, if anything -- see rowTag.
@@ -791,7 +793,7 @@ function Row.PaintHeading(row, entry)
     row.sectionLabel:SetText((entry.open and "- " or "+ ")
       .. (GC.L["NOT ON HAND %d"]):format(entry.count)
       .. "  " .. dimHex() .. GC.L["in the mail, the bank or on another character"] .. "|r")
-    row.action:Hide()
+    UI.CostDialog.PaintFoldAction(row, entry) -- Sold/used all
   elseif entry.kind == "section" then
     row.sectionLabel:SetText(ROW.sectionText(entry.section))
     row.groupHint = entry.section.id == "selling" and UI.Dock.HeldBackHint() or nil -- the hover's facts
@@ -929,6 +931,12 @@ function Row.Style(row, entry)
     row.sectionRule:ClearAllPoints()
     row.sectionRule:SetPoint("LEFT", row.sectionLabel, "RIGHT", Theme.pad.s, 0)
     row.sectionRule:SetPoint("RIGHT", row, "RIGHT", -Theme.pad.s, 0)
+    -- The fold's rule stops short of its Sold/used all.
+    if entry.kind == "fold" and row.action:IsShown() then
+      row.sectionRule:ClearAllPoints()
+      row.sectionRule:SetPoint("LEFT", row.sectionLabel, "RIGHT", Theme.pad.s, 0)
+      row.sectionRule:SetPoint("RIGHT", row.action, "LEFT", -Theme.pad.s, 0)
+    end
     -- The fold is a control and wears gold; a section is a caption and stays quiet.
     local fgc = entry.kind == "fold" and Theme.color.gold or Theme.color.fgMuted
     row.sectionRule:SetColorTexture(fgc[1], fgc[2], fgc[3], entry.kind == "fold" and 0.25 or 0.12)

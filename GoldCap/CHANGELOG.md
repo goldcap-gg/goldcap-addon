@@ -1,5 +1,14 @@
 # GoldCap
 
+## 0.62.1 (unreleased)
+
+- SELL: items you bought in another addon or in Blizzard's auction window and no longer have (disenchanted
+  or used up) no longer sit in NOT SELLING. They wait under NOT ON HAND, where Sold/used takes them too.
+- SELL: NOT ON HAND has a Sold/used all button. It stops counting everything there as stock, after a second
+  click to confirm, and leaves alone what GoldCap last saw in your bank or mailbox, on another character or
+  in a guild bank. What you paid stays in each item's history.
+- Logging in and /reload are much faster when you have many auction house purchases on record.
+
 ## 0.62.0 (2026-12-21)
 
 - WoW: Forever: DEALS shows what an item sold for on each of the last 7 days, as a chart under the price

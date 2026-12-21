@@ -1978,6 +1978,19 @@ GC.Locales.esMX = {
     "Vendido a un comerciante, usado o regalado: GoldCap deja de contar estas unidades como inventario. Lo que pagaste queda en su historial.",
   ["Click again to stop counting these units as stock. There is no undo."] =
     "Pulsa otra vez para dejar de contar estas unidades como inventario. No se puede deshacer.",
+  -- SELL: Sold/used all on the NOT ON HAND fold (UI/Sell/CostDialog.lua), 2026-12-21.
+  ["Sold/used all"] =
+    "Todo agotado",
+  ["Sold/used all?"] =
+    "¿Todo agotado?",
+  ["Disenchanted, used up, sold to a merchant: GoldCap stops counting everything under NOT ON HAND as stock. What you paid stays in their history."] =
+    "Desencantado, usado, vendido a un comerciante: GoldCap deja de contar como inventario todo lo que hay en NO A MANO. Lo que pagaste queda en su historial.",
+  ["Leaves out what GoldCap last saw in your bank or mailbox, on another character or in a guild bank. Asks for a second click to confirm."] =
+    "Deja fuera lo que GoldCap vio por última vez en tu banco o tu correo, en otro personaje o en un banco de hermandad. Pide un segundo clic para confirmar.",
+  ["Click again to stop counting these items as stock. There is no undo."] =
+    "Pulsa otra vez para dejar de contar estos objetos como inventario. No se puede deshacer.",
+  ["Click again to stop counting %d items as stock. There is no undo."] =
+    "Pulsa otra vez para dejar de contar %d objetos como inventario. No se puede deshacer.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "Ya hay bastantes",
   -- SELL: holds and the raise offer on WoW: Forever.

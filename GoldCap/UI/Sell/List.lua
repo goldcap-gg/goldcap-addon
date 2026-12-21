@@ -248,6 +248,18 @@ function ROW.bySection(filtered)
   return ordered, sectionOf
 end
 
+-- NOT ON HAND: none of it in the bags or listed, so POST has nothing of it to list. A purchase
+-- GoldCap cannot tell the form of (an unassigned acquisition: bought outside GoldCap, of an item
+-- with several forms) counts only when the bags and the auctions hold the item in no form at all
+-- (Core/SellPositions.lua's facts.notOnHand). Every other unresolved row is no stock of its own.
+function ROW.notOnHand(position)
+  if position.unresolved then
+    return position.unresolvedKind == "unassigned_acquisition"
+      and type(position.facts) == "table" and position.facts.notOnHand == true
+  end
+  return (position.bagQty or 0) == 0 and (position.listedQty or 0) == 0
+end
+
 -- TO POST, once the player keeps a selling list (GC.Sell.IsSelling): what POST lists, then what
 -- only its own row's Post does, each in the order it came. Stock not on hand belongs to neither:
 -- it keeps its place at the end, where renderRows folds it.
@@ -256,7 +268,7 @@ function ROW.bySelling(filtered)
   local notSelling = { id = "notSelling", positions = {} }
   local away = {}
   for _, position in ipairs(filtered) do
-    if not position.unresolved and (position.bagQty or 0) == 0 and (position.listedQty or 0) == 0 then
+    if ROW.notOnHand(position) then
       away[#away + 1] = position
     else
       -- A row whose identity is not settled is never POST's to list, whatever was bought.
@@ -753,8 +765,7 @@ local function renderRows()
     end
   end
   for _, position in ipairs(filtered) do
-    local notOnHand = S.filterMode == "post" and not position.unresolved
-      and (position.bagQty or 0) == 0 and (position.listedQty or 0) == 0
+    local notOnHand = S.filterMode == "post" and ROW.notOnHand(position)
     -- The search narrows what is DRAWN, after the ledger has been summed: the dock's totals
     -- are the deck's, and would otherwise jump about under every keystroke. Plain substring,
     -- lower-cased -- which folds ASCII only, so a Cyrillic name matches in the case it is
@@ -779,7 +790,9 @@ local function renderRows()
     for _, position in ipairs(folded) do pushPosition(position) end
   elseif #folded > 0 then
     local open = UI.showNotOnHand or UI.chips.nocost
-    entries[#entries + 1] = { kind = "fold", position = folded[1], count = #folded, open = open }
+    -- `positions`: what the fold's own "Sold/used all" weighs (UI/Sell/CostDialog.lua, RetireAll).
+    entries[#entries + 1] = { kind = "fold", position = folded[1], count = #folded, open = open,
+      positions = folded }
     if open then
       for _, position in ipairs(folded) do pushPosition(position) end
     end

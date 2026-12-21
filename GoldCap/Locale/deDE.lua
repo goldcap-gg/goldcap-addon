@@ -1974,6 +1974,19 @@ GC.Locales.deDE = {
     "An einen Händler verkauft, verbraucht oder verschenkt: GoldCap zählt diese Einheiten nicht mehr als Bestand. Was du bezahlt hast, bleibt in ihrem Verlauf.",
   ["Click again to stop counting these units as stock. There is no undo."] =
     "Klicke noch einmal, damit GoldCap diese Einheiten nicht mehr als Bestand zählt. Das lässt sich nicht rückgängig machen.",
+  -- SELL: Sold/used all on the NOT ON HAND fold (UI/Sell/CostDialog.lua), 2026-12-21.
+  ["Sold/used all"] =
+    "Alle ausbuchen",
+  ["Sold/used all?"] =
+    "Alle ausbuchen?",
+  ["Disenchanted, used up, sold to a merchant: GoldCap stops counting everything under NOT ON HAND as stock. What you paid stays in their history."] =
+    "Entzaubert, verbraucht, an einen Händler verkauft: GoldCap zählt nichts unter NICHT ZUR HAND mehr als Bestand. Was du bezahlt hast, bleibt in ihrem Verlauf.",
+  ["Leaves out what GoldCap last saw in your bank or mailbox, on another character or in a guild bank. Asks for a second click to confirm."] =
+    "Ausgenommen ist, was GoldCap zuletzt in deiner Bank oder deinem Briefkasten, auf einem anderen Charakter oder in einer Gildenbank gesehen hat. Fragt vor dem Bestätigen ein zweites Mal.",
+  ["Click again to stop counting these items as stock. There is no undo."] =
+    "Klicke noch einmal, damit GoldCap diese Gegenstände nicht mehr als Bestand zählt. Das lässt sich nicht rückgängig machen.",
+  ["Click again to stop counting %d items as stock. There is no undo."] =
+    "Klicke noch einmal, damit GoldCap %d Gegenstände nicht mehr als Bestand zählt. Das lässt sich nicht rückgängig machen.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "Genug eingestellt",
   -- SELL: holds and the raise offer on WoW: Forever.

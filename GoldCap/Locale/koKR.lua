@@ -1903,6 +1903,19 @@ GC.Locales.koKR = {
     "상인에게 팔았거나, 다 썼거나, 남에게 준 경우: GoldCap이 이 물량을 더 이상 재고로 세지 않습니다. 지불한 금액은 기록에 남습니다.",
   ["Click again to stop counting these units as stock. There is no undo."] =
     "한 번 더 누르면 이 물량을 더 이상 재고로 세지 않습니다. 되돌릴 수 없습니다.",
+  -- SELL: Sold/used all on the NOT ON HAND fold (UI/Sell/CostDialog.lua), 2026-12-21.
+  ["Sold/used all"] =
+    "모두 소진 처리",
+  ["Sold/used all?"] =
+    "모두 소진 처리?",
+  ["Disenchanted, used up, sold to a merchant: GoldCap stops counting everything under NOT ON HAND as stock. What you paid stays in their history."] =
+    "마력 추출했거나, 다 썼거나, 상인에게 판 경우: GoldCap이 수중에 없음의 모든 항목을 더 이상 재고로 세지 않습니다. 지불한 금액은 기록에 남습니다.",
+  ["Leaves out what GoldCap last saw in your bank or mailbox, on another character or in a guild bank. Asks for a second click to confirm."] =
+    "GoldCap이 마지막으로 은행이나 우편함, 다른 캐릭터, 길드 은행에서 본 것은 제외합니다. 확인하려면 한 번 더 눌러야 합니다.",
+  ["Click again to stop counting these items as stock. There is no undo."] =
+    "한 번 더 누르면 이 아이템들을 더 이상 재고로 세지 않습니다. 되돌릴 수 없습니다.",
+  ["Click again to stop counting %d items as stock. There is no undo."] =
+    "한 번 더 누르면 아이템 %d개를 더 이상 재고로 세지 않습니다. 되돌릴 수 없습니다.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "충분히 올림",
   -- SELL: holds and the raise offer on WoW: Forever.

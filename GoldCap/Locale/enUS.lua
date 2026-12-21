@@ -1963,6 +1963,19 @@ GC.Locales.enUS = {
     "Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history.",
   ["Click again to stop counting these units as stock. There is no undo."] =
     "Click again to stop counting these units as stock. There is no undo.",
+  -- SELL: Sold/used all on the NOT ON HAND fold (UI/Sell/CostDialog.lua), 2026-12-21.
+  ["Sold/used all"] =
+    "Sold/used all",
+  ["Sold/used all?"] =
+    "Sold/used all?",
+  ["Disenchanted, used up, sold to a merchant: GoldCap stops counting everything under NOT ON HAND as stock. What you paid stays in their history."] =
+    "Disenchanted, used up, sold to a merchant: GoldCap stops counting everything under NOT ON HAND as stock. What you paid stays in their history.",
+  ["Leaves out what GoldCap last saw in your bank or mailbox, on another character or in a guild bank. Asks for a second click to confirm."] =
+    "Leaves out what GoldCap last saw in your bank or mailbox, on another character or in a guild bank. Asks for a second click to confirm.",
+  ["Click again to stop counting these items as stock. There is no undo."] =
+    "Click again to stop counting these items as stock. There is no undo.",
+  ["Click again to stop counting %d items as stock. There is no undo."] =
+    "Click again to stop counting %d items as stock. There is no undo.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "Enough listed",
   -- SELL: holds and the raise offer on WoW: Forever.

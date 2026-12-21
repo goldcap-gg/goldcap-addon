@@ -86,6 +86,43 @@ describe("the holdings record", function()
     end)
   end)
 
+  -- What SELL's "Sold/used all" leaves alone (UI/Sell/CostDialog.lua): an item the last readings
+  -- put anywhere the character could still have it, besides its own bags and auctions.
+  describe("ElsewhereItems", function()
+    local me, alt = "Bob-Argent Dawn", "Ann-Argent Dawn"
+
+    it("is empty when nothing was ever read", function()
+      assert.same({}, HR.ElsewhereItems(me, "eu"))
+      assert.is_false(HR.HeldElsewhere(7001, me, "eu"))
+    end)
+
+    it("counts this character's bank and mailbox, not its bags or auctions", function()
+      HR.Record(me, "eu", "bags", { [1] = 1 }, true, NOW)
+      HR.Record(me, "eu", "auctions", { [2] = 1 }, true, NOW)
+      HR.Record(me, "eu", "bank", { [3] = 1 }, true, NOW)
+      HR.Record(me, "eu", "mail", { [4] = 1 }, true, NOW)
+      assert.same({ [3] = true, [4] = true }, HR.ElsewhereItems(me, "eu"))
+    end)
+
+    it("counts every place of another character of the region, and none of another region", function()
+      HR.Record(alt, "eu", "bags", { [1] = 1 }, true, NOW)
+      HR.Record(alt, "eu", "auctions", { [2] = 1 }, true, NOW)
+      HR.Record("Cid-Stormrage", "us", "bags", { [5] = 1 }, true, NOW)
+      assert.same({ [1] = true, [2] = true }, HR.ElsewhereItems(me, "eu"))
+    end)
+
+    it("counts the region's warband bank, its guild banks and what this character mailed", function()
+      HR.RecordWarband("eu", { [6] = 2 }, true, NOW)
+      HR.RecordWarband("us", { [9] = 2 }, true, NOW)
+      HR.RecordGuildTab("Guild-Argent Dawn", "eu", 1, { [7] = 1 }, NOW)
+      GC.db.holdings.sends = { { from = me, to = alt, region = "eu", at = NOW, items = { [8] = 1 } },
+        { from = alt, to = me, region = "eu", at = NOW, items = { [10] = 1 } } }
+      assert.same({ [6] = true, [7] = true, [8] = true }, HR.ElsewhereItems(me, "eu"))
+      assert.is_true(HR.HeldElsewhere(8, me, "eu"))
+      assert.is_false(HR.HeldElsewhere(10, me, "eu"))
+    end)
+  end)
+
   describe("Prune", function()
     it("prune keeps 50 characters and drops 91-day-old ones", function()
       HR.Record("Old-Realm", "eu", "bags", { [1] = 1 }, true, NOW - 91 * DAY)

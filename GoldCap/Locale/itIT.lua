@@ -1970,6 +1970,19 @@ GC.Locales.itIT = {
     "Venduto a un mercante, consumato o regalato: GoldCap smette di contare queste unità come scorte. Quello che hai pagato resta nella loro cronologia.",
   ["Click again to stop counting these units as stock. There is no undo."] =
     "Clicca di nuovo per non contare più queste unità come scorte. Non si può annullare.",
+  -- SELL: Sold/used all on the NOT ON HAND fold (UI/Sell/CostDialog.lua), 2026-12-21.
+  ["Sold/used all"] =
+    "Tutto esaurito",
+  ["Sold/used all?"] =
+    "Tutto esaurito?",
+  ["Disenchanted, used up, sold to a merchant: GoldCap stops counting everything under NOT ON HAND as stock. What you paid stays in their history."] =
+    "Disincantato, consumato, venduto a un mercante: GoldCap smette di contare come scorte tutto ciò che è in NON A PORTATA. Quello che hai pagato resta nella loro cronologia.",
+  ["Leaves out what GoldCap last saw in your bank or mailbox, on another character or in a guild bank. Asks for a second click to confirm."] =
+    "Lascia fuori ciò che GoldCap ha visto per ultimo nella tua banca o nella posta, su un altro personaggio o in una banca di gilda. Chiede un secondo clic per confermare.",
+  ["Click again to stop counting these items as stock. There is no undo."] =
+    "Clicca di nuovo per non contare più questi oggetti come scorte. Non si può annullare.",
+  ["Click again to stop counting %d items as stock. There is no undo."] =
+    "Clicca di nuovo per non contare più %d oggetti come scorte. Non si può annullare.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "Già abbastanza in vendita",
   -- SELL: holds and the raise offer on WoW: Forever.

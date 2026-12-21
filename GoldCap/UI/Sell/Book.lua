@@ -488,7 +488,7 @@ function Book.Paint(row, p, d)
   -- The walls around the price last: the two lines may cut a wall -- the ladder still shows it,
   -- in red -- but not the pace every time on this panel is measured by (review M2).
   for _, words in ipairs(book and wallWords(book) or {}) do facts[#facts + 1] = words end
-  local notPriced = (p.bagQty or 0) == 0 and (p.listedQty or 0) == 0 and not p.unresolved
+  local notPriced = UI.ROW.notOnHand(p)
   row.drawerFacts:SetText(#facts > 0 and table.concat(facts, " · ")
     or ((quote or GC.Sell._AnsweredEmpty(p)) and ""
       or (notPriced and GC.L["not priced: nothing on hand to sell"] or GC.L["no live quote yet, pricing…"])))

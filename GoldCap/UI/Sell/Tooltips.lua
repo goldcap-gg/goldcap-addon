@@ -57,6 +57,9 @@ local ACTION_HELP = {
   -- A NOT ON HAND row whose units the books still count (UI/Sell/CostDialog.lua, CostDialog.Retire).
   ["Sold/used"] = { "Sold/used", { "Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history.", "Asks for a second click to confirm." } },
   ["Sold/used?"] = { "Sold/used?", { "Click again to stop counting these units as stock. There is no undo." } },
+  -- The NOT ON HAND fold's own button (UI/Sell/CostDialog.lua, CostDialog.RetireAll).
+  ["Sold/used all"] = { "Sold/used all", { "Disenchanted, used up, sold to a merchant: GoldCap stops counting everything under NOT ON HAND as stock. What you paid stays in their history.", "Leaves out what GoldCap last saw in your bank or mailbox, on another character or in a guild bank. Asks for a second click to confirm." } },
+  ["Sold/used all?"] = { "Sold/used all?", { "Click again to stop counting these items as stock. There is no undo." } },
 }
 Row.ACTION_HELP = ACTION_HELP
 

@@ -170,11 +170,28 @@ end
 -- player's own auctions: until then a listed lot is in no bag and on no auction as far as SELL knows.
 local RETIRE_SECONDS = 8
 local retireToken = 0
+-- The question "Sold/used all?" is kept under this key, which no position key can be.
+local ALL_KEY = "\0all"
+
+-- A purchase GoldCap cannot tell the form of (Core/SellPositions.lua's unassigned acquisition: bought
+-- outside GoldCap, of an item with several forms) has no position key, so it is scoped by the
+-- character and region its row was built for, which must be the one at the keyboard.
+local function retireScope(position)
+  if not position.unresolved then return activeScope(position) end
+  local scope = GC.SellUtil.context and GC.SellUtil.context() or nil
+  if type(scope) == "table" and scope.char == position.character and scope.region == position.region then
+    return scope
+  end
+  return nil
+end
+
+local function retireKey(position)
+  return position.positionKey or position.unresolvedKey
+end
 
 function CostDialog.CanRetire(position)
-  if not GC.SellState.ownedRead
-      or type(position) ~= "table" or position.unresolved or type(position.positionKey) ~= "string"
-      or (position.bagQty or 0) > 0 or (position.listedQty or 0) > 0
+  if not GC.SellState.ownedRead or type(position) ~= "table" or not UI.ROW.notOnHand(position)
+      or (not position.unresolved and type(position.positionKey) ~= "string")
       or (type(position.facts) == "table" and position.facts.soldPending) then
     return false
   end
@@ -185,7 +202,32 @@ function CostDialog.CanRetire(position)
 end
 
 function CostDialog.RetireAsked(position)
-  return UI.retiring ~= nil and type(position) == "table" and UI.retiring.key == position.positionKey
+  return UI.retiring ~= nil and type(position) == "table" and UI.retiring.key == retireKey(position)
+end
+
+-- The first click of a retire: the button asks, the dock says what the second click does, and the
+-- question lapses after RETIRE_SECONDS.
+local function ask(row, key, label, status)
+  retireToken = retireToken + 1
+  local token = retireToken
+  UI.retiring = { key = key, token = token }
+  UI.Row.ShowRowAction(row, label)
+  UI.Dock.SetStatus(status)
+  if C_Timer and C_Timer.After then
+    C_Timer.After(RETIRE_SECONDS, function()
+      if UI.retiring and UI.retiring.token == token then
+        UI.retiring = nil
+        UI.List.RenderRows()
+      end
+    end)
+  end
+end
+
+local function batchIDs(position, ids)
+  for _, batch in ipairs(position.batches or {}) do
+    if type(batch.id) == "string" then ids[#ids + 1] = batch.id end
+  end
+  return ids
 end
 
 function CostDialog.Retire(row)
@@ -196,30 +238,83 @@ function CostDialog.Retire(row)
     return
   end
   if not CostDialog.RetireAsked(position) then
-    retireToken = retireToken + 1
-    local token = retireToken
-    UI.retiring = { key = position.positionKey, token = token }
-    UI.Row.ShowRowAction(row, "Sold/used?")
-    UI.Dock.SetStatus(GC.L["Click again to stop counting these units as stock. There is no undo."])
-    if C_Timer and C_Timer.After then
-      C_Timer.After(RETIRE_SECONDS, function()
-        if UI.retiring and UI.retiring.token == token then
-          UI.retiring = nil
-          UI.List.RenderRows()
-        end
-      end)
-    end
+    ask(row, retireKey(position), "Sold/used?",
+      GC.L["Click again to stop counting these units as stock. There is no undo."])
     return
   end
   UI.retiring = nil
-  local scope = activeScope(position)
+  local scope = retireScope(position)
   if not scope or not (GC.Acquisitions and GC.Acquisitions.Retire) then return end
-  local ids = {}
-  for _, batch in ipairs(position.batches) do
-    if type(batch.id) == "string" then ids[#ids + 1] = batch.id end
-  end
-  GC.Acquisitions.Retire(ids, time(), scope)
+  GC.Acquisitions.Retire(batchIDs(position, {}), time(), scope)
   -- What the books hold changed, nothing else: the rows again from the store, the walk left alone.
+  GC.SellCompose.Positions()
+  UI.List.RenderRows()
+end
+
+-- "Sold/used all", on the NOT ON HAND fold: every row of it the row's own Sold/used would take,
+-- at once (siny24, 2026-12-21: a player who buys for disenchanting in another addon had 1,221 rows
+-- and one button per row). Left out: an item the last readings put in this character's bank or
+-- mailbox, on another character, in the warband or a guild bank, or in a mail it sent
+-- (GC.HoldingsRecord.HeldElsewhere): stock that only moved keeps its cost. Those rows keep their own
+-- button.
+function CostDialog.RetireAllFor(positions)
+  local list = {}
+  local elsewhere = GC.HoldingsRecord and GC.HoldingsRecord.ElsewhereItems
+  local sets = {}
+  for _, position in ipairs(positions or {}) do
+    if CostDialog.CanRetire(position) then
+      local scope = retireScope(position)
+      if scope then
+        local key = scope.region .. "\1" .. scope.char
+        sets[key] = sets[key] or (elsewhere and elsewhere(scope.char, scope.region) or {})
+        if not sets[key][position.itemID] then list[#list + 1] = position end
+      end
+    end
+  end
+  return list
+end
+
+function CostDialog.RetireAllAsked()
+  return UI.retiring ~= nil and UI.retiring.key == ALL_KEY
+end
+
+-- The fold's button, open or shut, while one of its rows would take Sold/used.
+function CostDialog.PaintFoldAction(row, entry)
+  if #CostDialog.RetireAllFor(entry.positions) > 0 then
+    UI.Row.ShowRowAction(row, CostDialog.RetireAllAsked() and "Sold/used all?" or "Sold/used all",
+      function() CostDialog.RetireAll(row, entry.positions) end)
+  else
+    row.action:Hide()
+  end
+end
+
+function CostDialog.RetireAll(row, positions)
+  local list = CostDialog.RetireAllFor(positions)
+  if #list == 0 then return end
+  if GC.SellState.postingRow or GC.SellState.repostingRow then
+    UI.Dock.SetStatus(GC.L["Finish the pending post or repost first"])
+    return
+  end
+  if not CostDialog.RetireAllAsked() then
+    ask(row, ALL_KEY, "Sold/used all?",
+      (GC.L["Click again to stop counting %d items as stock. There is no undo."]):format(#list))
+    return
+  end
+  UI.retiring = nil
+  if not (GC.Acquisitions and GC.Acquisitions.Retire) then return end
+  -- One Retire per character and region: SELL builds its rows for the one at the keyboard, so it is
+  -- one call in practice.
+  local byScope = {}
+  for _, position in ipairs(list) do
+    local scope = retireScope(position)
+    if scope then
+      local key = scope.region .. "\1" .. scope.char
+      byScope[key] = byScope[key] or { scope = scope, ids = {} }
+      batchIDs(position, byScope[key].ids)
+    end
+  end
+  local at = time()
+  for _, group in pairs(byScope) do GC.Acquisitions.Retire(group.ids, at, group.scope) end
   GC.SellCompose.Positions()
   UI.List.RenderRows()
 end

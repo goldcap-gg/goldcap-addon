@@ -2042,6 +2042,19 @@ GC.Locales.ukUA = {
     "Продано торговцю, витрачено або віддано: GoldCap більше не рахує ці одиниці запасом. Те, що ви заплатили, лишається в їхній історії.",
   ["Click again to stop counting these units as stock. There is no undo."] =
     "Натисніть ще раз, щоб більше не рахувати ці одиниці запасом. Скасувати це не можна.",
+  -- SELL: Sold/used all on the NOT ON HAND fold (UI/Sell/CostDialog.lua), 2026-12-21.
+  ["Sold/used all"] =
+    "Списати все",
+  ["Sold/used all?"] =
+    "Списати все?",
+  ["Disenchanted, used up, sold to a merchant: GoldCap stops counting everything under NOT ON HAND as stock. What you paid stays in their history."] =
+    "Розпилено, витрачено, продано торговцю: GoldCap більше не рахує запасом нічого з НЕМАЄ НА РУКАХ. Те, що ви заплатили, лишається в їхній історії.",
+  ["Leaves out what GoldCap last saw in your bank or mailbox, on another character or in a guild bank. Asks for a second click to confirm."] =
+    "Крім того, що GoldCap востаннє бачив у вашому банку чи пошті, на іншому персонажі або в банку гільдії. Просить натиснути вдруге для підтвердження.",
+  ["Click again to stop counting these items as stock. There is no undo."] =
+    "Натисніть ще раз, щоб більше не рахувати ці предмети запасом. Скасувати це не можна.",
+  ["Click again to stop counting %d items as stock. There is no undo."] =
+    "Натисніть ще раз, щоб більше не рахувати запасом предмети (%d). Скасувати це не можна.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "Виставлено досить",
   -- SELL: holds and the raise offer on WoW: Forever.
