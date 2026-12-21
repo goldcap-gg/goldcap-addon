@@ -2673,7 +2673,12 @@ local function lineStatus(line)
   local read = readOf(line)
   local verdict = nil
   if read and read.ladder ~= nil then
-    verdict = (read.qty or 0) > 0 and "fits" or (read.capped and "over" or nil)
+    -- Over the cap the line has now, not the one it was read against: a cap just raised to the cheapest
+    -- lot read "the cheapest is 25s, your cap is 25s", with no button, until the next answer (owner's
+    -- recording, 22.12).
+    local seen = GC.Buy._SeenUnit(line)
+    local over = read.capped and not (seen and line.cap and seen <= line.cap)
+    verdict = (read.qty or 0) > 0 and "fits" or (over and "over" or nil)
   end
   local byHand = not line.vendor and line.kind ~= "craft" and (line.exactKey ~= nil or not askableItem(line.itemID))
   return GC.BuyView.Status(line, { skipped = isSkipped(line), stranded = strandedFor(line) ~= nil,

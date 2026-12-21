@@ -40,6 +40,8 @@
 - BUY: COST goes by the price its row shows. A few seconds after a look at the auction house it went back
   to the market price, so an item at 97c could say it cost 2s 70c. The COST over the list now counts gear
   too, which it left out.
+- BUY: after RAISE CAP the button goes straight to "...". For a moment it was gone, and the line said "the
+  cheapest is 25s, your cap is 25s".
 - WoW: Forever: SELL, POST on an item you already have enough of on the auction house: the item comes to
   the bottom panel, which says so, and a second press lists yours anyway. It used to do nothing, however
   often you pressed it, and say why under another item's name.

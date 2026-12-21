@@ -2889,6 +2889,19 @@ describe("BUY purchase", function()
       assert.equal("~2700c", row().cost:GetText())
     end)
 
+    it("offers the line again the moment its cap is raised, before the next answer", function()
+      gearRun({ i = 201, q = 1, cc = 500 })
+      readBoots()
+      assert.equal("RAISE CAP TO 900c", dock().buy.label)
+      now = now + 30 -- the quote is stale by now: raising the cap asks again
+      _G.C_AuctionHouse.IsThrottledMessageSystemReady = function() return false end
+      press()
+      assert.equal(900, runLine(201).cap)
+      assert.is_true(dock().buy:IsShown())
+      assert.equal("...", dock().buy.label)
+      assert.is_nil(dock().sub:GetText():find("the cheapest is", 1, true))
+    end)
+
     it("names one price over the cap on the dock, not every one", function()
       LOTS[4] = lot(14, 2500, 1)
       readBoots()
