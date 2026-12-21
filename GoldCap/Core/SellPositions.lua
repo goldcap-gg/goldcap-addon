@@ -1165,8 +1165,8 @@ function GC.SellPositions.Build(args)
           listedValue = 0, coverage = "UNKNOWN", projectedNet = nil, profit = nil,
           -- `notOnHand`: none of the item is in the bags or listed, in any form. A purchase made
           -- outside GoldCap and then disenchanted or used is exactly this, and there is nothing to
-          -- post: SELL folds it under NOT ON HAND with the others (siny24, 2026-12-21: 1,158 of them
-          -- in NOT SELLING, no way to clear one).
+          -- post (2026-12-21: a player had 1,158 of them in NOT SELLING, no way to clear one): SELL
+          -- shows it no more than the rest of what is not on hand (Services/Sell/Compose.lua's onHand).
           status = "REPAIR_IDENTITY",
           facts = { unassignedAcquisition = true, notOnHand = not onHand[batch.itemID] },
         }

@@ -377,6 +377,9 @@ frame:RegisterEvent("PLAYER_LOGOUT")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 -- Seconds after the first loading screen of a load before the Companion's chat line (UI/WelcomeFrame.lua).
 local LOGIN_LINE_DELAY = 5
+-- Seconds after the first loading screen before Core/GoneStock.lua judges the purchases: by then the
+-- client has brought the bags, and a reading cut short only makes it wait.
+local GONE_STOCK_DELAY = 20
 frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 -- Craft capture (Core/CraftCapture.lua). UNIT_SPELLCAST_SENT, not _SUCCEEDED: the materials
 -- leave the bags during the craft, so the snapshot this opens a session with has to be taken
@@ -936,6 +939,13 @@ frame:SetScript("OnEvent", function(_, event, ...)
           :format(named, matched))
       end
     end
+    -- Housekeeping, once every repair above has read what it needs: the mail occurrences no mail
+    -- answers to any more, then the purchase records nothing can ask about (GC.Ledger.PruneOccurrences,
+    -- GC.Acquisitions.Prune). Without it a thousand purchases a night stayed in the save for good.
+    if GC.Ledger and GC.Ledger.PruneOccurrences then pcall(GC.Ledger.PruneOccurrences, time()) end
+    if GC.Acquisitions and acquisitionsInitialized and GC.Acquisitions.Prune then
+      pcall(GC.Acquisitions.Prune, GC.Ledger and GC.Ledger.GetEntries() or {}, time())
+    end
     if GC.PurchaseCapture and GC.PurchaseCapture.Init and hooksecurefunc and C_AuctionHouse then
       GC.PurchaseCapture.Init({
         hooksecurefunc = hooksecurefunc,
@@ -1280,6 +1290,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if GC.MailStock then GC.MailStock.Closed() end
     -- A mail still waiting for the server's answer can no longer be told from one that failed.
     if GC.HoldingsRecord then pcall(GC.HoldingsRecord.SendDropped) end
+    -- The mailbox has just been read whole: what no place holds any more stops counting as stock.
+    if GC.GoneStock then pcall(GC.GoneStock.Run, time()) end
   elseif event == "MAIL_SEND_SUCCESS" then
     -- The mail SendMail's hook kept went: its recipient now holds what it carried (both games), and
     -- the cost of what it carried leaves this character's books for the one it was addressed to.
@@ -1424,6 +1436,11 @@ frame:SetScript("OnEvent", function(_, event, ...)
     -- What the bags hold, for goldcap.gg's holdings: not full at login while the client has no
     -- bags yet, and read again on the BAG_UPDATE_DELAYED that brings them. Both games.
     if GC.HoldingsRecord then pcall(GC.HoldingsRecord.OnBags, time()) end
+    -- Once a load, after the bags have come in: what no place holds any more stops counting as stock.
+    if not GC._goneStockRun and GC.GoneStock and C_Timer and C_Timer.After then
+      GC._goneStockRun = true
+      C_Timer.After(GONE_STOCK_DELAY, function() pcall(GC.GoneStock.Run, time()) end)
+    end
   elseif event == "GET_ITEM_INFO_RECEIVED" then
     local itemID, success = ...
     -- ...and for an item whose vendor price, quality or deposit a build could not read.

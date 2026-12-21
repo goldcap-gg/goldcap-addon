@@ -176,20 +176,27 @@ local function addItems(set, p)
   end
 end
 
---- Every item the last readings put anywhere `char` could still have it besides its own bags and
---- auctions, as { [itemID] = true }: its bank or mailbox, another character of `region` (bags, bank,
---- mailbox, auctions), the region's warband bank, a guild bank of the region, or a mail `char` sent
---- with it. SELL reads it once before "Sold/used all" writes off what is not on hand
---- (UI/Sell/CostDialog.lua): stock that only moved keeps its cost. Empty when nothing was read.
+--- `char`'s last reading of each place, as { bags = P, bank = P, mail = P, auctions = P } (a place
+--- never read is absent), or nil when nothing of it was read. Read-only: the store's own tables.
+function HR.Places(char)
+  local s = store(false)
+  local c = s and isKey(char) and s.chars[char] or nil
+  if type(c) ~= "table" then return nil end
+  local places = {}
+  for place in pairs(C.PLACES) do
+    if type(c[place]) == "table" then places[place] = c[place] end
+  end
+  return places
+end
+
+--- Every item the last readings put somewhere other than `char`'s own places, as
+--- { [itemID] = true }: another character of `region` (bags, bank, mailbox, auctions), the region's
+--- warband bank, a guild bank of the region, or a mail `char` sent with it. Core/GoneStock.lua
+--- judges no item found here: stock that only moved keeps its cost. Empty when nothing was read.
 function HR.ElsewhereItems(char, region)
   local set = {}
   local s = store(false)
   if not s or not isKey(char) then return set end
-  local own = s.chars[char]
-  if type(own) == "table" then
-    addItems(set, own.bank)
-    addItems(set, own.mail)
-  end
   for key, c in pairs(s.chars) do
     if key ~= char and type(c) == "table" and c.region == region then
       for place in pairs(C.PLACES) do addItems(set, c[place]) end
@@ -205,11 +212,6 @@ function HR.ElsewhereItems(char, region)
     if type(send) == "table" and send.from == char then addItems(set, send) end
   end
   return set
-end
-
---- Whether ElsewhereItems(char, region) holds `itemID`.
-function HR.HeldElsewhere(itemID, char, region)
-  return HR.ElsewhereItems(char, region)[itemID] == true
 end
 
 --- Every item in `bags` (container ids) with its count, as { [itemID] = count }, and whether the

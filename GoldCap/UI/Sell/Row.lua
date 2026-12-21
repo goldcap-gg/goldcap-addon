@@ -1,5 +1,5 @@
--- A row of the Sell list: one pooled frame that can be a position, a heading (a section, the NOT ON
--- HAND fold, the stock waiting for the auction house) or, re-parented into the inspector, one of the
+-- A row of the Sell list: one pooled frame that can be a position, a heading (a section, the stock
+-- waiting for the auction house) or, re-parented into the inspector, one of the
 -- panel's lines. Row.CreateRow builds every widget any kind needs (the book by UI.Book.Decorate, the
 -- price control by UI.Inspector.Decorate); Row.PaintPosition, Row.PaintHeading and Row.Style paint it
 -- for the entry it holds this render. Moved from UI/SellFrame.lua as it was.
@@ -53,7 +53,7 @@ local ROW_TAG_TONE = { no_fresh_price = "wait" }
 -- and busted does not: WoW runs Lua 5.1, which caps a function at 60 upvalues, and renderRows
 -- sat close enough to that cap, when it lived in UI/SellFrame.lua, that three more tables put
 -- the whole file out of action.
-rowTag = function(position, reason, notOnHand)
+rowTag = function(position, reason)
   local tag, tone
   if position.facts and position.facts.underpriced then
     tag, tone = GC.L["far below market"], "alarm"
@@ -65,7 +65,7 @@ rowTag = function(position, reason, notOnHand)
   -- measured against (Core/SellPositions.lua's heldQty). Against the listed units alone, 1 in the
   -- bags and 5 listed with a cost on 2 read "no cost for 3" (owner's client, 2026-11-10).
   local uncosted = math.max(0, (position.heldQty or position.exposureQty or 0) - (position.knownQty or 0))
-  if not tag and position.coverage ~= "COMPLETE" and not notOnHand and uncosted > 0 then
+  if not tag and position.coverage ~= "COMPLETE" and uncosted > 0 then
     tag = (GC.L["no cost for %d"]):format(uncosted)
   end
   if not tag then return "" end
@@ -96,8 +96,9 @@ function ROW.paintMark(row, selling, done)
   if lit then row.mark.coin:Show() else row.mark.coin:Hide() end
 end
 
--- Whether any of a position is in the bags or listed. One with neither (NOT ON HAND) wears no
--- selling mark: POST has nothing of it to list, whatever Deals bought (UI.List.RenderRows).
+-- Whether any of a position is in the bags or listed. One with neither (a purchase still being
+-- settled, the only such row SELL shows) wears no selling mark: POST has nothing of it to list,
+-- whatever Deals bought (UI.List.RenderRows).
 function ROW.onHand(position)
   return (position.bagQty or 0) > 0 or (position.listedQty or 0) > 0
 end
@@ -411,10 +412,7 @@ local function createRow(parent)
     row.action:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   end
   row:SetScript("OnClick", function(self)
-    if self.kind == "fold" then
-      UI.showNotOnHand = not UI.showNotOnHand
-      UI.List.RenderRows()
-    elseif self.kind == "position" and type(self.position.positionKey) == "string" then
+    if self.kind == "position" and type(self.position.positionKey) == "string" then
       Post.WalkAway() -- an armed post or cancel is a question; this click answers it "no"
       local key = self.position.positionKey
       -- One open position at a time. Two open panels are two hundred pixels of detail each,
@@ -488,28 +486,14 @@ function Row.PaintPosition(row, entry, ctx)
   -- majority of items, which have no quality tier at all.
   local named = Theme.WithQuality and Theme.WithQuality(p.itemName or "Item", p.itemID)
     or (p.itemName or "Item")
-  -- Nothing in the bags and nothing listed means the stock this row tracks is real cost
-  -- history sitting somewhere else -- the mail, the bank, another character -- not a
-  -- position that vanished. The dim "· not on hand" suffix goes AFTER the qty suffix (or
-  -- its SourceText fallback, when there is no qty to show), same idiom as SniperFrame's
-  -- "· watching" suffix in setRowDeal, and its own color code so it never inherits
-  -- whatever color the line before it painted.
+  -- A row with nothing in the bags and nothing listed is a purchase or a sale still being
+  -- settled (Services/Sell/Compose.lua's onHand lets no other through).
   --
   -- Deliberately not queued into the pricing walk: Walk.Queue (Services/Sell/Walk.lua) only picks
   -- up a position with `inBags or listed`, so this row keeps whatever quote it already
   -- has (or none) and stays ranked last -- there is nothing actionable to price a quote
   -- for, and spending one of the walk's throttled requests on it would starve a row a
   -- player can actually act on right now.
-  -- I2 (fix wave, sell honesty): an unresolved position (unassigned_acquisition/
-  -- pending_purchase/paid_sale/ambiguous_sale, see Core/SellPositions.lua ~:579-616) has
-  -- no batch or lot backing it at all -- there is no stock to be "elsewhere", so the
-  -- mail/bank/alt claim below would be a fabrication about a position that is really
-  -- "GoldCap doesn't know what this is yet". Mirrors the STATUS branch's own
-  -- `not p.unresolved` guard further down.
-  -- An unassigned purchase with none of its item on hand is the one unresolved row that is
-  -- stock, and it says so like the rest of NOT ON HAND (ROW.notOnHand).
-  local notOnHand = ROW.notOnHand(p)
-  row.notOnHand = notOnHand
   row.cells.item:SetText(named .. ROW.variantSuffix(p))
   -- What is off about this row, if anything -- see rowTag.
   -- How often one listing of it sells follows, when goldcap.gg has a figure; the line wraps to hold it.
@@ -517,8 +501,7 @@ function Row.PaintPosition(row, entry, ctx)
   row.itemStock:SetText((#stockParts > 0 and table.concat(stockParts, " · ")
     or GC.SellViewModel.SourceText(p))
     .. (chance and (" · " .. chance) or "")
-    .. (notOnHand and (dimHex() .. " · not on hand|r") or "")
-    .. rowTag(p, heldBackReason[p.positionKey], notOnHand)
+    .. rowTag(p, heldBackReason[p.positionKey])
     .. (ROW.foreverMark and ROW.foreverMark(p) or "") -- then a followed group's name, in gold:
     .. (p.rule and p.rule.name and ("  " .. GC.Sell._InlineColor(Theme.color.gold, p.rule.name)) or ""))
   -- Cost per unit, not the position total: it is the number that compares against the
@@ -662,12 +645,6 @@ function Row.PaintPosition(row, entry, ctx)
       row.cells.status:SetText(GC.L["Waiting for a live price"])
     end
     setColor(row.cells.status, Theme.color.fgDim)
-  elseif not p.unresolved and (p.listedQty or 0) == 0 then
-    -- Nothing in the bags AND nothing listed: the stock this row tracks is in the
-    -- mail, the bank, or on another character. Cost coverage is a real question too,
-    -- but "where is my ore?" is the one the player is actually asking here.
-    row.cells.status:SetText(GC.L["Not in your bags or listed. Mail or bank?"])
-    setColor(row.cells.status, Theme.color.fgDim)
   elseif p.coverage ~= "COMPLETE" then
     row.cells.status:SetText((GC.L["Cost unknown for %d of %d"]):format(
       math.max(0, exposureQty - knownQty), exposureQty))
@@ -776,25 +753,14 @@ function Row.PaintPosition(row, entry, ctx)
     if GC.SellWalk.Pricing(p) then row.action:SetLabel(GC.L["Pricing…"]) end
   elseif UI.CostDialog.CanSetCost(p) then
     showRowAction(row, GC.L["Set cost"], function() UI.CostDialog.OpenCostDialog(p) end)
-  elseif UI.CostDialog.CanRetire(p) then
-    -- NOT ON HAND: the player says where the units went, with a second click (UI/Sell/CostDialog.lua).
-    showRowAction(row, UI.CostDialog.RetireAsked(p) and "Sold/used?" or "Sold/used",
-      function() UI.CostDialog.Retire(row) end)
   else
     row.action:Hide()
   end
 end
 
--- A heading in the list's own column: the NOT ON HAND fold, a MY LOTS section, the waiting stock.
+-- A heading in the list's own column: a MY LOTS section, the waiting stock.
 function Row.PaintHeading(row, entry)
-  if entry.kind == "fold" then
-    -- "+" and "-" rather than an arrow: only in-game-proven punctuation goes on screen (the
-    -- bundled face drew tofu for the arrows the design used).
-    row.sectionLabel:SetText((entry.open and "- " or "+ ")
-      .. (GC.L["NOT ON HAND %d"]):format(entry.count)
-      .. "  " .. dimHex() .. GC.L["in the mail, the bank or on another character"] .. "|r")
-    UI.CostDialog.PaintFoldAction(row, entry) -- Sold/used all
-  elseif entry.kind == "section" then
+  if entry.kind == "section" then
     row.sectionLabel:SetText(ROW.sectionText(entry.section))
     row.groupHint = entry.section.id == "selling" and UI.Dock.HeldBackHint() or nil -- the hover's facts
     row.action:Hide()
@@ -919,8 +885,7 @@ function Row.Style(row, entry)
     if icon then row.icon:SetTexture(icon); row.icon:Show() else row.icon:Hide() end
   elseif UI.Sold.KINDS[entry.kind] then
     UI.Sold.Style(row, entry)
-  elseif entry.kind == "fold" or entry.kind == "section" or entry.kind == "waitHead"
-      or entry.kind == "waitItem" then
+  elseif entry.kind == "section" or entry.kind == "waitHead" or entry.kind == "waitItem" then
     -- A heading in the list's own column, not a child of the row above it: no spine, no
     -- well, and the label starts where the item names do.
     row.itemInset = 2
@@ -931,15 +896,9 @@ function Row.Style(row, entry)
     row.sectionRule:ClearAllPoints()
     row.sectionRule:SetPoint("LEFT", row.sectionLabel, "RIGHT", Theme.pad.s, 0)
     row.sectionRule:SetPoint("RIGHT", row, "RIGHT", -Theme.pad.s, 0)
-    -- The fold's rule stops short of its Sold/used all.
-    if entry.kind == "fold" and row.action:IsShown() then
-      row.sectionRule:ClearAllPoints()
-      row.sectionRule:SetPoint("LEFT", row.sectionLabel, "RIGHT", Theme.pad.s, 0)
-      row.sectionRule:SetPoint("RIGHT", row.action, "LEFT", -Theme.pad.s, 0)
-    end
-    -- The fold is a control and wears gold; a section is a caption and stays quiet.
-    local fgc = entry.kind == "fold" and Theme.color.gold or Theme.color.fgMuted
-    row.sectionRule:SetColorTexture(fgc[1], fgc[2], fgc[3], entry.kind == "fold" and 0.25 or 0.12)
+    -- A section is a caption and stays quiet.
+    local fgc = Theme.color.fgMuted
+    row.sectionRule:SetColorTexture(fgc[1], fgc[2], fgc[3], 0.12)
     setColor(row.sectionLabel, fgc)
     -- An item waiting for its key is a line under that heading, not a heading of its own.
     if entry.kind == "waitItem" then row.sectionRule:Hide() end

@@ -159,7 +159,7 @@ function List.Bind(row, entry, i, y)
   -- number this row is showing. Reset for every kind, not just "position": rows are pooled
   -- and rebound, so a flag left set from an earlier position would otherwise ride along onto
   -- an unrelated expansion sub-row.
-  row.marketFallback, row.notOnHand, row.groupHint = false, false, nil
+  row.marketFallback, row.groupHint = false, nil
   local p = entry.position
   local lotID = entry.lot and entry.lot.auctionID or 0
   row.renderEntryID = table.concat({ List.generation, i, entry.kind, p.scopeKey or "", p.positionKey or "", lotID }, ":")
@@ -168,8 +168,7 @@ function List.Bind(row, entry, i, y)
     UI.Row.PaintPosition(row, entry, List.ctx)
   elseif entry.kind == "drawer" then
     INSP.paintHead(row, p, entry.detail)
-  elseif entry.kind == "fold" or entry.kind == "section" or entry.kind == "waitHead"
-      or entry.kind == "waitItem" then
+  elseif entry.kind == "section" or entry.kind == "waitHead" or entry.kind == "waitItem" then
     UI.Row.PaintHeading(row, entry)
   elseif UI.Sold.KINDS[entry.kind] then
     UI.Sold.Paint(row, entry)

@@ -148,6 +148,7 @@ Core/CraftQueue.lua
 Core/ForeverVendorPrices.lua
 Core/ForeverSources.lua
 Core/HoldingsRecord.lua
+Core/GoneStock.lua
 Services/Sell/State.lua
 Services/Sell/Quotes.lua
 Services/Sell/Bags.lua

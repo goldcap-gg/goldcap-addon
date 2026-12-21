@@ -111,6 +111,22 @@ local function inputsKey()
   return tostring(S.ownedLots) .. "|" .. tostring(S.bagStock) .. "|" .. bought .. "|" .. pending
 end
 
+-- Whether SELL shows `position` at all: something of it is in the bags or listed, or it is a
+-- purchase still being settled (waiting for its mail, a sale waiting for its money, a version
+-- not known yet). A purchase whose version is not known counts only while the bags or the
+-- auctions hold its item in some version (facts.notOnHand). Stock in no bag and on no auction
+-- has nothing to post or to watch: it was a NOT ON HAND fold under POST, and a player who buys to
+-- disenchant had 1,221 rows there and in NOT SELLING (2026-12-21). Its units leave the
+-- books once no place holds them (Core/GoneStock.lua), and it is back, Set cost and all, as soon
+-- as it is in the bags again.
+local function onHand(position)
+  if type(position) ~= "table" then return false end
+  if (position.bagQty or 0) > 0 or (position.listedQty or 0) > 0 then return true end
+  if not position.unresolved then return false end
+  local facts = type(position.facts) == "table" and position.facts or {}
+  return not (position.unresolvedKind == "unassigned_acquisition" and facts.notOnHand == true)
+end
+
 function Compose.Positions(skipPaint)
   if not S.quotesSeeded then Quotes.Seed() end
   local scope = context()
@@ -258,6 +274,13 @@ function Compose.Positions(skipPaint)
       roundsFor = GC.SellRounds and GC.SellRounds.Rounds or function() return 0 end } or nil,
     quoteMaxAge = SELL_QUOTE_ACTION_AGE }
   S.positions, S.composeBasis = GC.SellPositions.Build(args)
+  -- Only what is on hand or still being settled (onHand): stock in no bag and on no auction is on
+  -- neither deck, in no queue, priced by no walk and in no total.
+  local shown = {}
+  for _, position in ipairs(S.positions) do
+    if onHand(position) then shown[#shown + 1] = position end
+  end
+  S.positions = shown
   local paceCtx = paceContext(scope, time())
   for _, position in ipairs(S.positions) do finishPosition(position, paceCtx) end
   -- What a price answer prices again from (Compose.Reprice), and what it checks has not moved.

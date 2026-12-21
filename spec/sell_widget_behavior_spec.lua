@@ -214,20 +214,6 @@ describe("Sell widget geometry and manual cost", function()
     assert.equal(container:IsShown(), GC.SellView.isShown())
   end)
 
-  -- A tracked position with nothing in the bags AND nothing listed is stock sitting in the
-  -- mail, the bank, or on another character. Its status used to talk about cost coverage,
-  -- which answered a question nobody asked while the real one -- "where is my ore?" -- went
-  -- unanswered.
-  it("says where the stock is not, for a position with no bags and no listings", function()
-    local GC = load(620, { calls = {} })
-    local rows = topRows(GC, {
-      { itemID = 42, itemName = "Ore", positionKey = "commodity:42", coverage = "PARTIAL",
-        exposureQty = 5, knownQty = 3, knownCost = 10, listedValue = 0,
-        bagQty = 0, listedQty = 0, sources = {} },
-    })
-    assert.equal("Not in your bags or listed. Mail or bank?", rows[1].cells.status.text)
-  end)
-
   -- How often one listing sells (GC.Data.SellChance) follows what the line already said, which
   -- for a position with nothing on hand is where its cost came from.
   it("keeps the stock line's own words before the sell chance", function()
@@ -240,29 +226,6 @@ describe("Sell widget geometry and manual cost", function()
         bagQty = 0, listedQty = 0, sources = {} },
     })
     assert.matches("GC ×1 · Sells from 0% of listings", rows[1].itemStock.text, 1, true)
-  end)
-
-  -- Same shape, checking the ITEM cell and the row's own tooltip rather than STATUS: the row is
-  -- real cost history, not a broken one, and the item name says so wherever the player is
-  -- actually looking, not only in the one column that happened to have room.
-  it("appends '· not on hand' to the item cell and its tooltip for a bag 0 / listed 0 position", function()
-    local GC = load(620, { calls = {} })
-    local rows = topRows(GC, {
-      { itemID = 42, itemName = "Ore", positionKey = "commodity:42", coverage = "PARTIAL",
-        exposureQty = 5, knownQty = 3, knownCost = 10, listedValue = 0,
-        bagQty = 0, listedQty = 0, sources = {} },
-    })
-    assert.matches("· not on hand", rows[1].itemStock.text, 1, true)
-    assert.is_true(rows[1].notOnHand)
-    local tooltipLines = {}
-    _G.GameTooltip = {
-      SetOwner = function() end, Show = function() end, Hide = function() end,
-      AddLine = function(_, text) tooltipLines[#tooltipLines + 1] = text end,
-    }
-    rows[1].scripts.OnEnter(rows[1])
-    local joined = table.concat(tooltipLines, " ")
-    assert.matches("Not on hand", joined, 1, true)
-    _G.GameTooltip = nil
   end)
 
   -- The action button lives in the far-right column, and its help (four paragraphs for Post)
@@ -291,20 +254,6 @@ describe("Sell widget geometry and manual cost", function()
     _G.GameTooltip = nil
   end)
 
-  -- The row's own OnEnter only reads self.itemID via self.position -- give it one, since the
-  -- fixture above never set it, and OnEnter guards on `self.position.itemID` before it does
-  -- anything at all.
-  it("clears the not-on-hand flag for a position with bag stock", function()
-    local GC = load(620, { calls = {} })
-    local rows = topRows(GC, {
-      { itemID = 42, itemName = "Ore", positionKey = "commodity:42", coverage = "COMPLETE",
-        exposureQty = 1, knownQty = 1, knownCost = 100, listedValue = 0, bagQty = 1,
-        listedQty = 0, sources = {}, status = "UNLISTED" },
-    })
-    assert.not_matches("· not on hand", rows[1].itemStock.text, 1, true)
-    assert.is_false(rows[1].notOnHand)
-  end)
-
   -- Item 4 (addon polish batch): row.itemInset used to be set to 26 unconditionally, before the
   -- icon lookup even ran -- a position with no resolvable icon (no _G.C_Item stub, the default
   -- in every fixture in this file) showed the item name indented into a blank gap.
@@ -331,31 +280,6 @@ describe("Sell widget geometry and manual cost", function()
     -- after_each (top of this describe block) already clears it unconditionally, even if an
     -- assertion above this point had failed. A cleanup line living only on this test's last
     -- line ran only when nothing above it failed first.
-  end)
-
-  -- I2 (fix wave, sell honesty): an unresolved position (unassigned_acquisition/
-  -- pending_purchase/paid_sale/ambiguous_sale, see Core/SellPositions.lua) has no stock to be
-  -- "elsewhere" -- there IS no batch/lot backing it yet, so the mail/bank/alt claim above would
-  -- be a fabrication about a position that is really "GoldCap doesn't know what this is",
-  -- mirroring the STATUS branch's own `not p.unresolved` guard a few lines down.
-  it("does not claim 'not on hand' for an unresolved position with bag 0 / listed 0", function()
-    local GC = load(620, { calls = {} })
-    local rows = topRows(GC, {
-      { itemID = 42, itemName = "Ore", positionKey = "commodity:42", coverage = "UNKNOWN",
-        exposureQty = 5, knownQty = 5, knownCost = 500, listedValue = 0,
-        bagQty = 0, listedQty = 0, sources = {}, unresolved = true },
-    })
-    assert.not_matches("· not on hand", rows[1].itemStock.text, 1, true)
-    assert.is_false(rows[1].notOnHand)
-    local tooltipLines = {}
-    _G.GameTooltip = {
-      SetOwner = function() end, Show = function() end, Hide = function() end,
-      AddLine = function(_, text) tooltipLines[#tooltipLines + 1] = text end,
-    }
-    rows[1].scripts.OnEnter(rows[1])
-    local joined = table.concat(tooltipLines, " ")
-    assert.not_matches("Not on hand", joined, 1, true)
-    _G.GameTooltip = nil
   end)
 
   -- "-" in MARKET is ambiguous: it reads as "not asked yet" even when the auction house
@@ -637,17 +561,6 @@ describe("Sell widget geometry and manual cost", function()
   -- was a promise the addon could not keep. GC.SellViewModel.Expansion is stubbed to an empty
   -- table by this file's own `load()`, so `#facts == 0` on every case below regardless.
   describe("detail row copy for the empty-facts fallback", function()
-    it("says 'not priced' for a not-on-hand position's expanded detail row", function()
-      local GC = load(620, { calls = {} })
-      GC.SellUI.expanded = { ["commodity:42"] = true }
-      local rows = topRows(GC, {
-        { itemID = 42, itemName = "Ore", positionKey = "commodity:42", coverage = "PARTIAL",
-          exposureQty = 5, knownQty = 3, knownCost = 10, listedValue = 0,
-          bagQty = 0, listedQty = 0, sources = {} },
-      })
-      assert.equal("not priced: nothing on hand to sell", rows[2].drawerFacts.text)
-      assert.same({ .5, .5, .5, 1 }, rows[2].drawerFacts.color)
-    end)
 
     it("keeps 'no live quote yet -- pricing...' for a bag-stock position awaiting a quote", function()
       local GC = load(620, { calls = {} })
@@ -1775,14 +1688,9 @@ describe("Sell widget geometry and manual cost", function()
 
     it("says the empty foot in the panel's language", function()
       local GC = load(620, { calls = {} })
-      local german = { ["not priced: nothing on hand to sell"] = "kein Preis — nichts zum Verkaufen vorrätig",
-        ["no live quote yet, pricing…"] = "noch kein Live-Kurs — Preis wird ermittelt…" }
+      local german = { ["no live quote yet, pricing…"] = "noch kein Live-Kurs — Preis wird ermittelt…" }
       GC.L = setmetatable({}, { __index = function(_, key) return german[key] or key end })
       GC.SellUI.expanded = { ["commodity:42"] = true }
-      local empty = nth(topRows(GC, { { itemID = 42, itemName = "Ore", positionKey = "commodity:42",
-        coverage = "PARTIAL", exposureQty = 5, knownQty = 3, knownCost = 10, listedValue = 0,
-        bagQty = 0, listedQty = 0, sources = {} } }), "drawer")
-      assert.equal("kein Preis — nichts zum Verkaufen vorrätig", empty.drawerFacts.text)
       local pricing = nth(topRows(GC, { { itemID = 42, itemName = "Ore", positionKey = "commodity:42",
         coverage = "PARTIAL", exposureQty = 5, knownQty = 3, knownCost = 10, listedValue = 0,
         bagQty = 3, listedQty = 0, sources = {} } }), "drawer")
@@ -2865,6 +2773,11 @@ describe("Sell widget geometry and manual cost", function()
       itemName = "Listed", quantity = 1, total = 100, acquiredAt = 1,
       evidenceKey = "buy:43", character = "A-R", region = "eu" })
 
+    -- The one Unlisted is in the bags: SELL shows no stock that is in no bag and on no auction.
+    GC.SellBags.Scan = function()
+      GC.SellState.bagStock = { { positionKey = "commodity:42", itemID = 42, itemName = "Unlisted", quantity = 1,
+        isCommodity = true } }
+    end
     local render = GC.SellUI.List.RenderRows
     local compose = GC.SellCompose.Positions
     local owned = GC.SellState.ownedLots
@@ -2875,8 +2788,7 @@ describe("Sell widget geometry and manual cost", function()
     compose()
     render()
 
-    -- Ghost rows (no bags, no listings -- item 42 here) sink below listed ones now, so the
-    -- row under test is found by item, not assumed to be first.
+    -- The row under test is found by item, not assumed to be first.
     local function positionRow(itemID)
       for _, row in ipairs(GC.SellUI.rows) do
         if row.kind == "position" and row.position.itemID == itemID then return row end
@@ -3486,74 +3398,6 @@ describe("Sell widget geometry and manual cost", function()
     local gold = GC.Theme.color.goldHi or GC.Theme.color.gold
     assert.equal("TO POST " .. GC.Sell._InlineColor(gold, "2"), container.deckButtons.post.label)
     assert.equal("MY LOTS 2", helper.plain(container.deckButtons.listed.label))
-  end)
-
-  describe("the not-on-hand fold", function()
-    local function onHand()
-      return { itemID = 42, itemName = "Ore", positionKey = "commodity:42", coverage = "COMPLETE",
-        exposureQty = 5, knownQty = 5, knownCost = 50, bagQty = 5, listedQty = 0, sources = {} }
-    end
-    local function ghost(id)
-      return { itemID = id, itemName = "Gone", positionKey = "commodity:" .. id, coverage = "COMPLETE",
-        exposureQty = 5, knownQty = 5, knownCost = 50, bagQty = 0, listedQty = 0, sources = {} }
-    end
-    local function kinds(rows)
-      local out = {}
-      for _, row in ipairs(rows) do if row.shown then out[#out + 1] = row.kind end end
-      return out
-    end
-
-    it("folds a tail of not-on-hand positions under one counted heading", function()
-      local GC = load(620, { calls = {} })
-      local rows = topRows(GC, { onHand(), ghost(43), ghost(44) })
-      assert.same({ "position", "fold" }, kinds(rows))
-      assert.matches("^%+ NOT ON HAND 2", rows[2].sectionLabel.text)
-    end)
-
-    it("opens and shuts on a click, and stays as the player left it across renders", function()
-      local GC = load(620, { calls = {} })
-      local rows = topRows(GC, { onHand(), ghost(43), ghost(44) })
-      rows[2].scripts.OnClick(rows[2])
-      assert.same({ "position", "fold", "position", "position" }, kinds(rows))
-      assert.matches("^%- NOT ON HAND 2", rows[2].sectionLabel.text)
-      GC.SellUI.List.RenderRows()
-      assert.same({ "position", "fold", "position", "position" }, kinds(rows))
-      rows[2].scripts.OnClick(rows[2])
-      assert.same({ "position", "fold" }, kinds(rows))
-    end)
-
-    -- The fold and the open position are GC.SellUI's fields, and a row's click reads them when it
-    -- runs. A row that kept the table or the flag it was built with would open nothing, or fold
-    -- the wrong way, once anything else put a new value there.
-    it("reads the fold and the open position from GC.SellUI when clicked, not from what it was built with", function()
-      local GC = load(620, { calls = {} })
-      local rows = topRows(GC, { onHand(), ghost(43), ghost(44) })
-      GC.SellUI.showNotOnHand = true
-      GC.SellUI.List.RenderRows()
-      assert.same({ "position", "fold", "position", "position" }, kinds(rows))
-      rows[2].scripts.OnClick(rows[2])
-      assert.is_false(GC.SellUI.showNotOnHand)
-      assert.same({ "position", "fold" }, kinds(rows))
-      local key = rows[1].position.positionKey
-      GC.SellUI.expanded = {}
-      rows[1].scripts.OnClick(rows[1])
-      assert.is_true(GC.SellUI.expanded[key])
-    end)
-
-    it("does not fold when nothing on the deck is on hand", function()
-      local GC = load(620, { calls = {} })
-      local rows = topRows(GC, { ghost(43), ghost(44) })
-      assert.same({ "position", "position" }, kinds(rows))
-    end)
-
-    it("opens by itself under NO COST, where Set cost for those positions lives", function()
-      local GC = load(620, { calls = {} })
-      local noCost = ghost(43); noCost.coverage = "UNKNOWN"
-      local partial = onHand(); partial.coverage = "PARTIAL"
-      GC.SellUI.chips.nocost = true
-      local rows = topRows(GC, { partial, noCost })
-      assert.same({ "position", "fold", "position" }, kinds(rows))
-    end)
   end)
 
   it("keeps one position open at a time", function()

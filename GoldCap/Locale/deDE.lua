@@ -383,7 +383,6 @@ GC.Locales.deDE = {
   ["Missing cost"] = "Kosten fehlen",
   ["NO LIVE PRICE YET"] = "NOCH KEIN LIVE-PREIS",
   ["YOUR LISTS"] = "DEINE LISTEN",
-  ["NOT ON HAND %d"] = "NICHT ZUR HAND %d",
   ["NOTHING TO CANCEL"] = "NICHTS ABZUBRECHEN",
   ["Needs a live price check before it can be bought."] =
     "Braucht eine Live-Preisprüfung, bevor es gekauft werden kann.",
@@ -410,10 +409,6 @@ GC.Locales.deDE = {
   ["Not enough gold for these finds. Your bags fetch %s on the auction house: post them on SELL."] = "Zu wenig Gold für diese Funde. Deine Taschen bringen %s im Auktionshaus: stell sie unter SELL ein.",
   ["Not enough units on the Auction House to fill that quantity."] =
     "Im Auktionshaus liegen nicht genug Einheiten für diese Menge.",
-  ["Not in your bags or listed. Mail or bank?"] =
-    "Weder in den Taschen noch eingestellt. Post oder Bank?",
-  ["Not on hand: the stock is in the mail, the bank, or on another character"] =
-    "Nicht greifbar: der Bestand liegt in der Post, der Bank oder auf einem anderen Charakter",
   ["The deposit outweighs the gain and is lost if unsold"] = "Die Gebühr übersteigt den Gewinn und verfällt ohne Verkauf",
   ["Nothing is being held back."] = "Es wird nichts zurückgehalten.",
   ["Nothing left to sell against after this buy, so there is no exit price."] =
@@ -835,8 +830,6 @@ GC.Locales.deDE = {
   ["imported %d items for %s (%s). Prices are live now."] =
     "%d Gegenstände für %s (%s) importiert. Die Preise sind jetzt aktiv.",
   ["in the mail"] = "in der Post",
-  ["in the mail, the bank or on another character"] =
-    "in der Post, auf der Bank oder bei einem anderen Charakter",
   ["is what this market absorbs. Past that you are buying stock you will sit on"] =
     "nimmt dieser Markt auf. Darüber hinaus kaufst du Ware, auf der du sitzen bleibst",
   ["item %d"] = "Gegenstand %d",
@@ -894,7 +887,6 @@ GC.Locales.deDE = {
   ["not enough gold on this character: you need %s"] = "nicht genug Gold auf diesem Charakter: du brauchst %s",
   ["not enough units left for that quantity, re-checking what remains..."] =
     "nicht genug Einheiten für diese Menge übrig, prüfe erneut, was noch da ist...",
-  ["not priced: nothing on hand to sell"] = "kein Preis: nichts zum Verkaufen vorrätig",
   ["not ready to cancel"] = "noch nicht bereit zum Abbrechen",
   ["not ready to post"] = "noch nicht bereit zum Einstellen",
   ["nothing listed"] = "nichts eingestellt",
@@ -943,6 +935,8 @@ GC.Locales.deDE = {
     "jetzt neu einzustellen würde einen Verlust oder Stillstand festschreiben. Halten",
   ["removed %d duplicate purchase records left by a mail-scan bug"] =
     "%d doppelte Kaufeinträge entfernt, die ein Fehler beim Postscan hinterlassen hat",
+  ["stopped counting %d units as stock: no character of yours holds them any more"] =
+    "%d Einheiten zählen nicht mehr als Bestand: keiner deiner Charaktere hat sie noch",
   ["removed %d duplicate sale records left by a mail-scan bug"] =
     "%d doppelte Verkaufseinträge entfernt, die ein Fehler beim Postscan hinterlassen hat",
   ["took out purchases a mail-scan bug had filed under the wrong item"] =
@@ -1967,26 +1961,6 @@ GC.Locales.deDE = {
     "Ein Auktionshauspreis braucht mindestens %d angebotene Stück.",
   ["Sell for at least %s each to break even."] =
     "Verkaufe für mindestens %s pro Stück, um kostendeckend zu sein.",
-  -- SELL: Sold/used on a NOT ON HAND row (UI/Sell/CostDialog.lua).
-  ["Sold/used"] = "Ausbuchen",
-  ["Sold/used?"] = "Ausbuchen?",
-  ["Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history."] =
-    "An einen Händler verkauft, verbraucht oder verschenkt: GoldCap zählt diese Einheiten nicht mehr als Bestand. Was du bezahlt hast, bleibt in ihrem Verlauf.",
-  ["Click again to stop counting these units as stock. There is no undo."] =
-    "Klicke noch einmal, damit GoldCap diese Einheiten nicht mehr als Bestand zählt. Das lässt sich nicht rückgängig machen.",
-  -- SELL: Sold/used all on the NOT ON HAND fold (UI/Sell/CostDialog.lua), 2026-12-21.
-  ["Sold/used all"] =
-    "Alle ausbuchen",
-  ["Sold/used all?"] =
-    "Alle ausbuchen?",
-  ["Disenchanted, used up, sold to a merchant: GoldCap stops counting everything under NOT ON HAND as stock. What you paid stays in their history."] =
-    "Entzaubert, verbraucht, an einen Händler verkauft: GoldCap zählt nichts unter NICHT ZUR HAND mehr als Bestand. Was du bezahlt hast, bleibt in ihrem Verlauf.",
-  ["Leaves out what GoldCap last saw in your bank or mailbox, on another character or in a guild bank. Asks for a second click to confirm."] =
-    "Ausgenommen ist, was GoldCap zuletzt in deiner Bank oder deinem Briefkasten, auf einem anderen Charakter oder in einer Gildenbank gesehen hat. Fragt vor dem Bestätigen ein zweites Mal.",
-  ["Click again to stop counting these items as stock. There is no undo."] =
-    "Klicke noch einmal, damit GoldCap diese Gegenstände nicht mehr als Bestand zählt. Das lässt sich nicht rückgängig machen.",
-  ["Click again to stop counting %d items as stock. There is no undo."] =
-    "Klicke noch einmal, damit GoldCap %d Gegenstände nicht mehr als Bestand zählt. Das lässt sich nicht rückgängig machen.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "Genug eingestellt",
   -- SELL: holds and the raise offer on WoW: Forever.

@@ -567,32 +567,33 @@ function GC.Acquisitions.RemoveManual(id)
   return false
 end
 
--- SELL's "Sold/used" on a NOT ON HAND row (UI/Sell/CostDialog.lua): the player says the units these
--- lots still hold are gone (sold to a merchant, used, given away) where nothing else could see it.
--- Each lot's remaining units are spent through Consume under a `retired` key of its own, so the
--- lot and its purchase evidence stay, unlike RemoveManual, which deletes and only a hand-entered
--- lot. No realized row: nothing says what the units fetched. Only this character's and region's
--- lots that still hold units, so a lot retired once retires nothing the next time. Returns how
--- many units were retired.
-function GC.Acquisitions.Retire(batchIDs, at, context)
-  if not db or type(batchIDs) ~= "table" or not isExactInteger(at) or not validContext(context) then return 0 end
-  local wanted = {}
-  for _, id in ipairs(batchIDs) do
-    if isNonEmptyString(id) then wanted[id] = true end
+--- Stops counting `quantity` units of `itemID` as `context`'s stock, the oldest first, whatever
+--- version each batch is filed under (Core/GoneStock.lua: no place holds them any more). All or
+--- nothing; returns the units written off. Each batch keeps its purchase, its evidence and what was
+--- paid; only what it still holds is spent, under a `gone` key, with no realized row (nothing says
+--- what the units fetched). The key makes the same write-off at the same second book nothing twice.
+--- SELL's Sold/used button, in a build before 0.62.1, wrote `retired` keys the same way.
+--- `active`, optional: GetActive(context) as the caller already has it. A thousand write-offs in one
+--- judgement each sorting every batch again took fifteen seconds; each write-off touches only its own
+--- item's batches, so one list serves them all.
+function GC.Acquisitions.WriteOff(itemID, quantity, at, context, active)
+  if not db or not isPositiveInteger(itemID) or not isPositiveInteger(quantity) or not isExactInteger(at)
+      or not validContext(context) then
+    return 0
   end
-  local retired = 0
-  for _, batch in ipairs(GC.Acquisitions.GetActive(context)) do
-    if wanted[batch.id] then
-      local quantity = batch.remainingQty
-      local plan = allocationFor({ batch }, quantity)
-      local key = table.concat({ "retired", batch.id, ("%d"):format(at) }, "\1")
-      if plan and plan.coverage == "COMPLETE" and GC.Acquisitions.Consume(batch.positionKey, quantity, key, at,
-          context, plan, { ids = { [batch.id] = true } }) then
-        retired = retired + quantity
-      end
+  local lots, ids = {}, {}
+  for _, batch in ipairs(type(active) == "table" and active or GC.Acquisitions.GetActive(context)) do
+    if batch.itemID == itemID and batch.character == context.char and batch.region == context.region
+        and isPositiveInteger(batch.remainingQty) and isExactInteger(batch.remainingTotal) then
+      lots[#lots + 1] = batch
+      ids[batch.id] = true
     end
   end
-  return retired
+  local plan = allocationFor(lots, quantity)
+  if not plan or plan.coverage ~= "COMPLETE" then return 0 end
+  local key = table.concat({ "gone", context.region, context.char, ("%d"):format(itemID), ("%d"):format(at) }, "\1")
+  return GC.Acquisitions.Consume(nil, quantity, key, at, context, plan, { ids = ids, pool = lots })
+    and quantity or 0
 end
 
 local function pendingByID(id)
@@ -2042,6 +2043,101 @@ function GC.Acquisitions.MigrateLegacy(flips, ledger)
   if importingFlips then db.acquisitionVersion = 1 end
 end
 
+-- How old a finished batch is at least before Prune may drop it, whatever else it says.
+local PRUNE_AFTER = 2 * 86400
+
+--- Drops what nothing can ask about any more, once a login after the repairs (Core/Init.lua): a
+--- player who buys a thousand items a night added as many batches a night for good, and every login,
+--- every mail and every SELL render walked them all.
+---   * A batch with nothing left (sold, used or written off), two days old, none of whose keys a
+---     ledger row or a mail still in the inbox (`mailOccurrences`, after GC.Ledger.PruneOccurrences)
+---     carries: the bought key, or a sale's, which the Sold tab's sources read (SourcesIndex). A
+---     ledger row it left behind would book it again at the next login (MigrateLegacy). Kept: the
+---     newest finished batch of each version a character bought, which tells the version of what it
+---     buys elsewhere (GetIdentityEvidence), and every batch of a repair or a transfer.
+---   * The write-off keys ("retired", "gone") only the dropped batches carried.
+---   * A sale's realized row no ledger row has the key of: the Sold tab joins them on it and shows
+---     no other. A merchant sale's (`vendor_sale`) has no ledger row and stays.
+--- Returns the batches and the realized rows dropped.
+function GC.Acquisitions.Prune(ledger, now)
+  if not db or type(ledger) ~= "table" or not isExactInteger(now)
+      or not validAcquisitionStoreShape(db.acquisitions) then
+    return 0, 0
+  end
+  local held = {}
+  for _, entry in ipairs(ledger) do
+    if type(entry) == "table" and type(entry.key) == "string" then held[entry.key] = true end
+  end
+  for _, occurrence in ipairs(type(db.mailOccurrences) == "table" and db.mailOccurrences or {}) do
+    if type(occurrence) == "table" and occurrence.present ~= false and type(occurrence.key) == "string" then
+      held[occurrence.key] = true
+    end
+  end
+  local function asked(batch)
+    if held[batch.mailEvidenceKey] or held[batch.sniperEvidenceKey] then return true end
+    for _, keys in ipairs({ batch.evidenceKeys, batch.consumedEvidenceKeys }) do
+      for key, present in pairs(type(keys) == "table" and keys or {}) do
+        if present and held[key] then return true end
+      end
+    end
+    return false
+  end
+  -- The newest finished batch of each character's version.
+  local exemplar = {}
+  for _, batch in ipairs(db.acquisitions) do
+    if type(batch.positionKey) == "string" and batch.remainingQty == 0 then
+      local k = tostring(batch.region) .. "\1" .. tostring(batch.character) .. "\1" .. batch.positionKey
+      local seen = exemplar[k]
+      if not seen or lessByFIFO(seen, batch) then exemplar[k] = batch end
+    end
+  end
+  local kept, dropped, droppedKeys = {}, 0, {}
+  for _, batch in ipairs(db.acquisitions) do
+    local finished = batch.remainingQty == 0 and isExactInteger(batch.acquiredAt)
+      and now - batch.acquiredAt >= PRUNE_AFTER
+    local protected = batch.repairedPendingID ~= nil or batch.repairEvidenceKey ~= nil
+      or batch.transferKey ~= nil or batch.siteLot == true
+    local isExemplar = type(batch.positionKey) == "string"
+      and exemplar[tostring(batch.region) .. "\1" .. tostring(batch.character) .. "\1" .. batch.positionKey] == batch
+    if finished and not protected and not isExemplar and not asked(batch) then
+      dropped = dropped + 1
+      for key, present in pairs(type(batch.consumedEvidenceKeys) == "table" and batch.consumedEvidenceKeys or {}) do
+        if present and type(key) == "string" and (key:find("^retired\1") or key:find("^gone\1")) then
+          droppedKeys[key] = true
+        end
+      end
+    else
+      kept[#kept + 1] = batch
+    end
+  end
+  local realizedDropped = 0
+  if type(db.acquisitionRealized) == "table" then
+    local rows = db.acquisitionRealized
+    for index = 1, #rows do
+      local row = rows[index]
+      rows[index] = nil
+      if type(row) == "table" and row.source ~= "vendor_sale" and type(row.evidenceKey) == "string"
+          and not held[row.evidenceKey] then
+        realizedDropped = realizedDropped + 1
+      else
+        rows[index - realizedDropped] = row
+      end
+    end
+  end
+  if dropped == 0 then return 0, realizedDropped end
+  for _, batch in ipairs(kept) do
+    for key in pairs(type(batch.consumedEvidenceKeys) == "table" and batch.consumedEvidenceKeys or {}) do
+      droppedKeys[key] = nil
+    end
+  end
+  wrote()
+  local list = db.acquisitions
+  for index = #list, 1, -1 do list[index] = nil end
+  for index, batch in ipairs(kept) do list[index] = batch end
+  for key in pairs(droppedKeys) do db.acquisitionConsumptionEvidence[key] = nil end
+  return dropped, realizedDropped
+end
+
 -- One-shot repair for the 2026-08-17 phantom-buy incident. Incomplete inbox scans used to
 -- Append a mail under a freshly-invented occurrence key without committing the occurrence, so
 -- ONE purchase mail became several ledger buys and several phantom cost batches (see
@@ -2611,8 +2707,10 @@ function GC.Acquisitions.Consume(positionKey, quantity, evidenceKey, at, context
     return nil
   end
   local eligible, byID = {}, {}
-  local pool = (type(opts) == "table" and opts.crossChar)
-    and GC.Acquisitions.GetActiveAccount(context) or GC.Acquisitions.GetActive(context)
+  -- `opts.pool`: the batches to draw on, already GetActive's, with `ids` (WriteOff above).
+  local pool = (ids and type(opts.pool) == "table") and opts.pool
+    or (type(opts) == "table" and opts.crossChar) and GC.Acquisitions.GetActiveAccount(context)
+    or GC.Acquisitions.GetActive(context)
   for _, batch in ipairs(pool) do
     if (ids and ids[batch.id]) or (not ids and batch.positionKey == positionKey) then
       eligible[#eligible + 1] = batch

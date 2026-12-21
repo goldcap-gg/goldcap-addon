@@ -42,7 +42,7 @@ end
 
 local MODULES = { "Toolbar", "List", "Row", "Inspector", "Book", "Dock", "CostDialog" }
 local STATE = { "container", "content", "detailContent", "window", "rowWidth", "rowHeight", "rows", "expanded",
-  "showNotOnHand", "chips" }
+  "chips" }
 
 describe("UI/Sell", function()
   it("loads as one block in helper.SELL_UI_FILES order, between UI/SellViewModel.lua and UI/SoldFrame.lua", function()

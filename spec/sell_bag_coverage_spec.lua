@@ -1039,7 +1039,7 @@ describe("Sell tab, every tradeable bag item gets a row", function()
       assert.equal(1, builds)
       assert.equal(counted, GC.Sell.SellableCount())
       assert.is_truthy(positionOf("commodity:2589"))
-      assert.is_truthy(positionOf("commodity:4306")) -- a row, with nothing in the bags
+      assert.is_nil(positionOf("commodity:4306")) -- bought, in no bag and on no auction: no row
     end)
 
     it("composes on the visit as before while the tab is on screen", function()

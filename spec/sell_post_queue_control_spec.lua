@@ -1316,26 +1316,19 @@ describe("Sell tab, the posting queue control", function()
     end)
   end)
 
-  -- The owner's NOT ON HAND rows (WoW: Forever, 2026-11-09): stock sold to a merchant that the books
-  -- still counted. Moss Agate was bought on DEALS and is in no bag and on no auction.
-  describe("a row with nothing on hand", function()
+  -- Stock in no bag and on no auction (the owner's, WoW: Forever, 2026-11-09; a player's 1,221 rows
+  -- of purchases he had disenchanted, 2026-12-21) draws no row on POST: there is nothing of it to post,
+  -- and its units leave the books on their own (Core/GoneStock.lua). Moss Agate was bought on DEALS.
+  describe("a purchase with nothing on hand", function()
     before_each(function()
       GC.db = { sellMarks = {} }
       GC.Sell.OnOwnedAuctions() -- this session's read of the player's auctions: none listed
     end)
 
-    local function ghostRow()
+    local function shownRow(positionKey)
       for _, row in ipairs(GC.SellUI.rows) do
-        if row.shown and row.kind == "position" and row.position.positionKey == "commodity:1206" then return row end
+        if row.shown and row.kind == "position" and row.position.positionKey == positionKey then return row end
       end
-    end
-
-    local function folds()
-      local n = 0
-      for _, row in ipairs(GC.SellUI.rows) do
-        if row.shown and row.kind == "fold" then n = n + 1 end
-      end
-      return n
     end
 
     local function bought()
@@ -1344,176 +1337,25 @@ describe("Sell tab, the posting queue control", function()
         character = "Owner-Dentarg", region = "eu" }))
     end
 
-    local function openFold()
-      GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
-      ready()
-      assert.equal(1, folds())
-      GC.SellUI.showNotOnHand = true
-      render()
-    end
-
-    it("offers Sold/used, asks once, and the second click takes the row out of NOT ON HAND", function()
-      local lot = bought()
-      openFold()
-      local row = ghostRow()
-      assert.is_true(row.action.shown)
-      assert.equal("Sold/used", row.action.helpKey)
-      row.action.scripts.OnClick(row.action)
-      assert.equal("Sold/used?", ghostRow().action.helpKey)
-      assert.equal(4, lot.remainingQty)
-      render() -- a render between the two clicks still asks on the same row
-      row = ghostRow()
-      assert.equal("Sold/used?", row.action.helpKey)
-      row.action.scripts.OnClick(row.action)
-      assert.equal(0, lot.remainingQty)
-      assert.equal(4, lot.originalQty) -- the purchase stays in the history
-      assert.is_nil(ghostRow())
-      assert.equal(0, folds())
-    end)
-
-    it("puts the question away when the second click does not come, and spends nothing", function()
-      local timers = {}
-      local saved = _G.C_Timer
-      _G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
-      local lot = bought()
-      openFold()
-      ghostRow().action.scripts.OnClick(ghostRow().action)
-      assert.equal("Sold/used?", ghostRow().action.helpKey)
-      timers[#timers]()
-      assert.equal("Sold/used", ghostRow().action.helpKey)
-      ghostRow().action.scripts.OnClick(ghostRow().action) -- asks again
-      assert.equal(4, lot.remainingQty)
-      _G.C_Timer = saved
-    end)
-
-    -- The tick said POST would list it, with nothing there to list (the owner's save, 2026-11-09:
-    -- three NOT ON HAND rows bought on DEALS wore it).
-    it("draws no selling mark on a folded row, even one bought on DEALS, and keeps its name in line", function()
+    it("draws no row and no heading for it, and leaves what is in the bags", function()
       bought()
-      openFold()
-      local row = ghostRow()
-      assert.is_false(row.mark.shown)
-      assert.is_nil(row.markSelling)
-      local onHand
-      for _, other in ipairs(GC.SellUI.rows) do
-        if other.shown and other.kind == "position" and other.position.positionKey == "commodity:23427" then onHand = other end
-      end
-      assert.is_true(onHand.mark.shown)
-      assert.equal(onHand.itemInset, row.itemInset)
-    end)
-
-    -- Until the auctions are read, a lot on the auction house is in no bag and on no auction as far
-    -- as SELL knows, and spending it would leave its sale uncosted.
-    it("offers no Sold/used before this session has read the player's auctions", function()
-      GC.SellState.ownedRead = false
-      local lot = bought()
-      openFold()
-      local row = ghostRow()
-      assert.is_not.equal("Sold/used", row.action.helpKey)
-      assert.equal(4, lot.remainingQty)
-      GC.Sell.OnOwnedAuctions()
-      render()
-      assert.equal("Sold/used", ghostRow().action.helpKey)
-    end)
-
-    -- siny24 (Discord, 2026-12-21) buys gear for disenchanting in another addon: each "Auction won"
-    -- mail books a purchase GoldCap cannot tell the form of, and with the item gone each sat in NOT
-    -- SELLING as a row of its own, with no button (1,158 of them).
-    local function boughtElsewhere(itemID, name)
-      return (GC.Acquisitions.Record({ source = "auction_house", itemID = itemID, itemName = name,
-        quantity = 1, total = 2500, acquiredAt = 950, evidenceKey = "mail:" .. itemID,
-        character = "Owner-Dentarg", region = "eu" }))
-    end
-
-    local function outsideRow()
+      GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
+      ready()
+      assert.is_nil(shownRow("commodity:1206"))
+      assert.truthy(shownRow("commodity:23427"))
       for _, row in ipairs(GC.SellUI.rows) do
-        if row.shown and row.kind == "position" and row.position.unresolvedKind == "unassigned_acquisition" then
-          return row
-        end
+        if row.shown then assert.is_not.equal("fold", row.kind) end
       end
-    end
-
-    local function foldRow()
-      for _, row in ipairs(GC.SellUI.rows) do
-        if row.shown and row.kind == "fold" then return row end
-      end
-    end
-
-    it("folds a purchase made elsewhere, none of it on hand, under NOT ON HAND, where Sold/used takes it", function()
-      local lot = boughtElsewhere(7001, "Bright Bracers")
-      GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
-      ready()
-      assert.equal(1, folds())
-      assert.is_nil(outsideRow()) -- folded, not in NOT SELLING
-      GC.SellUI.showNotOnHand = true
-      render()
-      local row = outsideRow()
-      assert.equal("Sold/used", row.action.helpKey)
-      row.action.scripts.OnClick(row.action)
-      assert.equal("Sold/used?", outsideRow().action.helpKey)
-      outsideRow().action.scripts.OnClick(outsideRow().action)
-      assert.equal(0, lot.remainingQty)
-      assert.equal(1, lot.originalQty)
-      assert.is_nil(outsideRow())
-      assert.equal(0, folds())
     end)
 
-    it("the fold's Sold/used all takes every row in it, with a second click", function()
-      local mossAgate = bought()
-      local bracers = boughtElsewhere(7001, "Bright Bracers")
-      local belt = boughtElsewhere(7002, "Bright Belt")
+    it("draws it again, with Set cost or Post, once it is back in the bags", function()
+      bought()
+      local slots = BAGS[0]
+      slots[#slots + 1] = { itemID = 1206, stackCount = 4, itemName = "Moss Agate" }
       GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
       ready()
-      local fold = foldRow()
-      assert.equal("Sold/used all", fold.action.helpKey)
-      assert.is_true(fold.action.shown)
-      fold.action.scripts.OnClick(fold.action)
-      assert.equal("Sold/used all?", foldRow().action.helpKey)
-      assert.equal(4, mossAgate.remainingQty) -- the first click only asks
-      render() -- a render between the two clicks still asks
-      foldRow().action.scripts.OnClick(foldRow().action)
-      assert.equal(0, mossAgate.remainingQty)
-      assert.equal(0, bracers.remainingQty)
-      assert.equal(0, belt.remainingQty)
-      assert.equal(0, folds())
-    end)
-
-    it("Sold/used all leaves what GoldCap last saw in the bank, which keeps its own button", function()
-      helper.loadModule("Core/HoldingsRecord.lua", GC)
-      GC.db.holdings = { v = 1, chars = { ["Owner-Dentarg"] = { region = "eu",
-        bank = { at = 900, full = true, items = { [1206] = 4 } } } }, warband = {}, guilds = {}, sends = {} }
-      local mossAgate = bought()
-      local bracers = boughtElsewhere(7001, "Bright Bracers")
-      GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
-      ready()
-      foldRow().action.scripts.OnClick(foldRow().action)
-      foldRow().action.scripts.OnClick(foldRow().action)
-      assert.equal(0, bracers.remainingQty)
-      assert.equal(4, mossAgate.remainingQty)
-      assert.equal(1, folds())
-      -- Only the banked row is left, and nothing more for the fold's button to take.
-      assert.is_false(foldRow().action.shown)
-      GC.SellUI.showNotOnHand = true
-      render()
-      assert.equal("Sold/used", ghostRow().action.helpKey)
-    end)
-
-    it("offers no Sold/used all before this session has read the player's auctions", function()
-      GC.SellState.ownedRead = false
-      boughtElsewhere(7001, "Bright Bracers")
-      GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
-      ready()
-      assert.is_false(foldRow().action.shown)
-    end)
-
-    it("offers no Sold/used while the stock is in the bags", function()
-      GC.Acquisitions.Record({ source = "goldcap", itemID = 99001, positionKey = "commodity:99001",
-        itemName = "Widget", quantity = 5, total = 500, acquiredAt = 900, evidenceKey = "deal:99001",
-        character = "Owner-Dentarg", region = "eu" })
-      ready()
-      for _, row in ipairs(GC.SellUI.rows) do
-        if row.shown and row.kind == "position" then assert.is_not.equal("Sold/used", row.action.helpKey) end
-      end
+      slots[#slots] = nil
+      assert.truthy(shownRow("commodity:1206"))
     end)
   end)
 end)

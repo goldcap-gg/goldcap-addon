@@ -2,8 +2,8 @@ local _, GC = ...
 
 -- Sales to a merchant, on WoW: Forever. Until this file nothing in the addon learned that a stack
 -- left the bags for a merchant, so a purchase sold to one (what DEALS' "Below vendor" buys exists
--- for, and what SELL holds back as `below_vendor`) kept its lot for good, and SELL listed it under
--- NOT ON HAND from then on. Loaded by GoldCap_Camelot.toc only, right after Core/VendorBuys.lua
+-- for, and what SELL holds back as `below_vendor`) kept its lot for good, and SELL counted it as
+-- stock from then on. Loaded by GoldCap_Camelot.toc only, right after Core/VendorBuys.lua
 -- (the purchases it mirrors); retail never has GC.VendorSales.
 --
 -- The evidence is the merchant's buyback list. Every way a stack is sold lands there (a right

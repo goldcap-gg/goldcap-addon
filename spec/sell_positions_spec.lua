@@ -802,8 +802,9 @@ describe("Sell positions", function()
   end)
 
   -- A purchase made outside GoldCap of an item with several forms has no form of its own. With none
-  -- of the item in the bags or listed, in any form, it is not on hand: disenchanted or used (siny24,
-  -- 2026-12-21), and SELL folds it under NOT ON HAND. With some of it there, it stays as it was.
+  -- of the item in the bags or listed, in any form, it is not on hand: disenchanted or used
+  -- (2026-12-21), and SELL shows it no more than other stock in no bag and on no auction
+  -- (Services/Sell/Compose.lua's onHand). With some of it there, it stays as it was.
   describe("an unassigned purchase's notOnHand", function()
     local function unassigned()
       local b = batch("acq:outside", "auction_house", 1, 2500, 1, nil, nil, 77)

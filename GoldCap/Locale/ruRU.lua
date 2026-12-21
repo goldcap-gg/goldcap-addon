@@ -371,7 +371,6 @@ GC.Locales.ruRU = {
   ["Missing cost"] = "Нет себестоимости",
   ["NO LIVE PRICE YET"] = "ПОКА НЕТ ЖИВОЙ ЦЕНЫ",
   ["YOUR LISTS"] = "ВАШИ СПИСКИ",
-  ["NOT ON HAND %d"] = "НЕТ НА РУКАХ %d",
   ["NOTHING TO CANCEL"] = "НЕЧЕГО ОТМЕНЯТЬ",
   ["Needs a live price check before it can be bought."] =
     "Перед покупкой нужна живая проверка цены.",
@@ -397,10 +396,6 @@ GC.Locales.ruRU = {
   ["Not enough gold for these finds. Your bags fetch %s on the auction house: post them on SELL."] = "Не хватает золота на находки. Вещи в сумках стоят %s на аукционе: выставьте их в SELL.",
   ["Not enough units on the Auction House to fill that quantity."] =
     "На аукционе не хватает единиц, чтобы набрать это количество.",
-  ["Not in your bags or listed. Mail or bank?"] =
-    "Нет в сумках и не выставлено. Почта или банк?",
-  ["Not on hand: the stock is in the mail, the bank, or on another character"] =
-    "Нет под рукой: запас в почте, банке или на другом персонаже",
   ["The deposit outweighs the gain and is lost if unsold"] = "Залог больше выгоды и пропадёт, если не купят",
   ["Nothing is being held back."] = "Ничего не придержано.",
   ["Nothing left to sell against after this buy, so there is no exit price."] =
@@ -806,7 +801,6 @@ GC.Locales.ruRU = {
   ["imported %d items for %s (%s). Prices are live now."] =
     "импортировано %d предметов для %s (%s). Цены теперь живые.",
   ["in the mail"] = "в почте",
-  ["in the mail, the bank or on another character"] = "в почте, в банке или на другом персонаже",
   ["is what this market absorbs. Past that you are buying stock you will sit on"] =
     "столько этот рынок переваривает. Сверх того вы покупаете товар, который зависнет",
   ["item %d"] = "предмет %d",
@@ -861,7 +855,6 @@ GC.Locales.ruRU = {
   ["not enough gold on this character: you need %s"] = "не хватает золота на этом персонаже: нужно %s",
   ["not enough units left for that quantity, re-checking what remains..."] =
     "для такого количества единиц уже не хватает, перепроверяем, что осталось...",
-  ["not priced: nothing on hand to sell"] = "без цены: продавать нечего",
   ["not ready to cancel"] = "не готово к отмене",
   ["not ready to post"] = "не готово к выставлению",
   ["nothing listed"] = "ничего не выставлено",
@@ -910,6 +903,8 @@ GC.Locales.ruRU = {
     "перевыставление сейчас зафиксирует убыток или застой. Придержите",
   ["removed %d duplicate purchase records left by a mail-scan bug"] =
     "удалено %d дублирующих записей покупки, оставленных ошибкой сканирования почты",
+  ["stopped counting %d units as stock: no character of yours holds them any more"] =
+    "%d шт. больше не считаются запасом: их нет ни у одного из ваших персонажей",
   ["removed %d duplicate sale records left by a mail-scan bug"] =
     "удалено %d дублирующих записей продажи, оставленных ошибкой сканирования почты",
   ["took out purchases a mail-scan bug had filed under the wrong item"] =
@@ -2034,26 +2029,6 @@ GC.Locales.ruRU = {
     "Для цены аукциона нужно не меньше %d шт. в продаже.",
   ["Sell for at least %s each to break even."] =
     "Продавайте не дешевле %s за шт., чтобы выйти в ноль.",
-  -- SELL: Sold/used on a NOT ON HAND row (UI/Sell/CostDialog.lua).
-  ["Sold/used"] = "Списать",
-  ["Sold/used?"] = "Списать?",
-  ["Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history."] =
-    "Продано торговцу, израсходовано или отдано: GoldCap больше не считает эти единицы запасом. То, что вы заплатили, остаётся в их истории.",
-  ["Click again to stop counting these units as stock. There is no undo."] =
-    "Нажмите ещё раз, чтобы больше не считать эти единицы запасом. Отменить это нельзя.",
-  -- SELL: Sold/used all on the NOT ON HAND fold (UI/Sell/CostDialog.lua), 2026-12-21.
-  ["Sold/used all"] =
-    "Списать все",
-  ["Sold/used all?"] =
-    "Списать все?",
-  ["Disenchanted, used up, sold to a merchant: GoldCap stops counting everything under NOT ON HAND as stock. What you paid stays in their history."] =
-    "Распылено, израсходовано, продано торговцу: GoldCap больше не считает запасом ничего из НЕТ НА РУКАХ. То, что вы заплатили, остаётся в их истории.",
-  ["Leaves out what GoldCap last saw in your bank or mailbox, on another character or in a guild bank. Asks for a second click to confirm."] =
-    "Кроме того, что GoldCap последний раз видел в вашем банке или почте, на другом персонаже или в банке гильдии. Просит нажать второй раз для подтверждения.",
-  ["Click again to stop counting these items as stock. There is no undo."] =
-    "Нажмите ещё раз, чтобы больше не считать эти предметы запасом. Отменить это нельзя.",
-  ["Click again to stop counting %d items as stock. There is no undo."] =
-    "Нажмите ещё раз, чтобы больше не считать запасом предметы (%d). Отменить это нельзя.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "Хватает выставленных",
   -- SELL: holds and the raise offer on WoW: Forever.

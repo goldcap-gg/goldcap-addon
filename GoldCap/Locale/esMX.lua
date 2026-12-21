@@ -387,7 +387,6 @@ GC.Locales.esMX = {
   ["Missing cost"] = "Falta el costo",
   ["NO LIVE PRICE YET"] = "AÚN SIN PRECIO EN VIVO",
   ["YOUR LISTS"] = "TUS LISTAS",
-  ["NOT ON HAND %d"] = "NO A MANO %d",
   ["NOTHING TO CANCEL"] = "NADA QUE CANCELAR",
   ["Needs a live price check before it can be bought."] =
     "Necesita una verificación de precio en vivo antes de poder comprarse.",
@@ -414,10 +413,6 @@ GC.Locales.esMX = {
   ["Not enough gold for these finds. Your bags fetch %s on the auction house: post them on SELL."] = "Falta oro para estas ofertas. Tus bolsas valen %s en la casa de subastas: publícalas en SELL.",
   ["Not enough units on the Auction House to fill that quantity."] =
     "No hay unidades suficientes en la casa de subastas para esa cantidad.",
-  ["Not in your bags or listed. Mail or bank?"] =
-    "Ni en tus bolsas ni publicado. ¿Correo o banco?",
-  ["Not on hand: the stock is in the mail, the bank, or on another character"] =
-    "No disponible: las existencias están en el correo, el banco u otro personaje",
   ["The deposit outweighs the gain and is lost if unsold"] = "El depósito supera la ganancia y se pierde si no se vende",
   ["Nothing is being held back."] = "No se está reteniendo nada.",
   ["Nothing left to sell against after this buy, so there is no exit price."] =
@@ -838,7 +833,6 @@ GC.Locales.esMX = {
   ["imported %d items for %s (%s). Prices are live now."] =
     "importados %d objetos para %s (%s). Los precios ya están activos.",
   ["in the mail"] = "en el correo",
-  ["in the mail, the bank or on another character"] = "en el correo, el banco o en otro personaje",
   ["is what this market absorbs. Past that you are buying stock you will sit on"] =
     "es lo que absorbe este mercado. Más allá compras existencias que se te van a quedar",
   ["item %d"] = "objeto %d",
@@ -897,7 +891,6 @@ GC.Locales.esMX = {
   ["not enough gold on this character: you need %s"] = "no hay oro suficiente en este personaje: necesitas %s",
   ["not enough units left for that quantity, re-checking what remains..."] =
     "no quedan suficientes unidades para esa cantidad, revisando de nuevo lo que queda...",
-  ["not priced: nothing on hand to sell"] = "sin precio: nada a mano para vender",
   ["not ready to cancel"] = "aún no se puede cancelar",
   ["not ready to post"] = "aún no se puede publicar",
   ["nothing listed"] = "nada publicado",
@@ -945,6 +938,8 @@ GC.Locales.esMX = {
     "republicar ahora fijaría una pérdida o un estancamiento. Espera",
   ["removed %d duplicate purchase records left by a mail-scan bug"] =
     "borrados %d registros de compra duplicados que dejó un fallo al leer el correo",
+  ["stopped counting %d units as stock: no character of yours holds them any more"] =
+    "%d unidades ya no cuentan como inventario: ninguno de tus personajes las tiene",
   ["removed %d duplicate sale records left by a mail-scan bug"] =
     "borrados %d registros de venta duplicados que dejó un fallo al leer el correo",
   ["took out purchases a mail-scan bug had filed under the wrong item"] =
@@ -1971,26 +1966,6 @@ GC.Locales.esMX = {
     "Un precio de la casa de subastas necesita al menos %d unidades en venta.",
   ["Sell for at least %s each to break even."] =
     "Vende a %s cada uno como mínimo para no perder.",
-  -- SELL: Sold/used on a NOT ON HAND row (UI/Sell/CostDialog.lua).
-  ["Sold/used"] = "Agotado",
-  ["Sold/used?"] = "¿Agotado?",
-  ["Sold to a merchant, used up or given away: GoldCap stops counting these units as stock. What you paid stays in their history."] =
-    "Vendido a un comerciante, usado o regalado: GoldCap deja de contar estas unidades como inventario. Lo que pagaste queda en su historial.",
-  ["Click again to stop counting these units as stock. There is no undo."] =
-    "Pulsa otra vez para dejar de contar estas unidades como inventario. No se puede deshacer.",
-  -- SELL: Sold/used all on the NOT ON HAND fold (UI/Sell/CostDialog.lua), 2026-12-21.
-  ["Sold/used all"] =
-    "Todo agotado",
-  ["Sold/used all?"] =
-    "¿Todo agotado?",
-  ["Disenchanted, used up, sold to a merchant: GoldCap stops counting everything under NOT ON HAND as stock. What you paid stays in their history."] =
-    "Desencantado, usado, vendido a un comerciante: GoldCap deja de contar como inventario todo lo que hay en NO A MANO. Lo que pagaste queda en su historial.",
-  ["Leaves out what GoldCap last saw in your bank or mailbox, on another character or in a guild bank. Asks for a second click to confirm."] =
-    "Deja fuera lo que GoldCap vio por última vez en tu banco o tu correo, en otro personaje o en un banco de hermandad. Pide un segundo clic para confirmar.",
-  ["Click again to stop counting these items as stock. There is no undo."] =
-    "Pulsa otra vez para dejar de contar estos objetos como inventario. No se puede deshacer.",
-  ["Click again to stop counting %d items as stock. There is no undo."] =
-    "Pulsa otra vez para dejar de contar %d objetos como inventario. No se puede deshacer.",
   -- SELL: a post held because what is already up covers the sale pace (WoW: Forever).
   ["Enough listed"] = "Ya hay bastantes",
   -- SELL: holds and the raise offer on WoW: Forever.

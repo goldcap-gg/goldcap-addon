@@ -86,22 +86,32 @@ describe("the holdings record", function()
     end)
   end)
 
-  -- What SELL's "Sold/used all" leaves alone (UI/Sell/CostDialog.lua): an item the last readings
-  -- put anywhere the character could still have it, besides its own bags and auctions.
-  describe("ElsewhereItems", function()
+  -- What Core/GoneStock.lua reads: one character's own places, and the items the last readings put
+  -- anywhere else it could have sent them, which it never judges.
+  describe("Places and ElsewhereItems", function()
     local me, alt = "Bob-Argent Dawn", "Ann-Argent Dawn"
 
-    it("is empty when nothing was ever read", function()
+    it("are empty when nothing was ever read", function()
+      assert.is_nil(HR.Places(me))
       assert.same({}, HR.ElsewhereItems(me, "eu"))
-      assert.is_false(HR.HeldElsewhere(7001, me, "eu"))
     end)
 
-    it("counts this character's bank and mailbox, not its bags or auctions", function()
+    it("Places gives this character's last reading of each place read", function()
+      HR.Record(me, "eu", "bags", { [1] = 1 }, true, NOW)
+      HR.Record(me, "eu", "mail", { [4] = 2 }, false, NOW - 5)
+      local places = HR.Places(me)
+      assert.same({ [1] = 1 }, places.bags.items)
+      assert.same({ at = NOW - 5, full = false, items = { [4] = 2 } }, places.mail)
+      assert.is_nil(places.bank)
+      assert.is_nil(places.auctions)
+    end)
+
+    it("ElsewhereItems leaves out every place of this character's own", function()
       HR.Record(me, "eu", "bags", { [1] = 1 }, true, NOW)
       HR.Record(me, "eu", "auctions", { [2] = 1 }, true, NOW)
       HR.Record(me, "eu", "bank", { [3] = 1 }, true, NOW)
       HR.Record(me, "eu", "mail", { [4] = 1 }, true, NOW)
-      assert.same({ [3] = true, [4] = true }, HR.ElsewhereItems(me, "eu"))
+      assert.same({}, HR.ElsewhereItems(me, "eu"))
     end)
 
     it("counts every place of another character of the region, and none of another region", function()
@@ -118,8 +128,6 @@ describe("the holdings record", function()
       GC.db.holdings.sends = { { from = me, to = alt, region = "eu", at = NOW, items = { [8] = 1 } },
         { from = alt, to = me, region = "eu", at = NOW, items = { [10] = 1 } } }
       assert.same({ [6] = true, [7] = true, [8] = true }, HR.ElsewhereItems(me, "eu"))
-      assert.is_true(HR.HeldElsewhere(8, me, "eu"))
-      assert.is_false(HR.HeldElsewhere(10, me, "eu"))
     end)
   end)
 

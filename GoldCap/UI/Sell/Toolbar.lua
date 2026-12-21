@@ -82,9 +82,10 @@ function Toolbar.PaintFilterChips()
   end
 end
 
--- What can be POSTED, not everything the deck holds. The deck also lists stock that is neither in
--- the bags nor listed -- folded away under NOT ON HAND, or a purchase not yet identified -- and
--- counting those read "TO POST 17" over three rows with a Post button (seen in game). The rows
+-- What can be POSTED, not everything the deck holds. The deck also lists a purchase still being
+-- settled (one not yet identified, one waiting for its mail), and counting those (and, once, the
+-- stock neither in the bags nor listed) read "TO POST 17" over three rows with a Post button (seen
+-- in game). The rows
 -- stay where they were; only the number says what it names. Nor what went up whole a moment ago
 -- while the bags still count it (UI/Sell/List.lua's List.DropPostedOut): its row has gone, and the
 -- number goes with it. TO POST and the GROUPS row's chips count by this.
