@@ -2669,8 +2669,13 @@ describe("BuyFrame", function()
     GC.AppRuns._set({ run(), second })
     goWide()
     local b = GC.Buy._view.lists.entries[2].button
+    local asked = {}
+    local ask = GC.Buy._AskFocus
+    GC.Buy._AskFocus = function() asked[#asked + 1] = GC.Buy._focus; return ask() end
     b.scripts.OnClick(b)
     assert.equal("run-2", GC.Buy.CurrentRun():Code())
+    -- Its first line's price is asked for there and then, not at the next second's tick.
+    assert.same({ 103 }, asked)
   end)
 
   it("counts an alert group's hits in the column", function()

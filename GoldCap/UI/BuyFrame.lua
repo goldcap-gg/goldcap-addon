@@ -897,6 +897,7 @@ openRunMenu = function(owner)
       root:CreateButton(menuText(runMenuLabel(run)), function()
         GC.Buy.SelectRun(code)
         GC.Buy.RefreshIfShown()
+        GC.Buy._AskFocus()
       end)
     end
     root:CreateDivider()
@@ -2397,6 +2398,7 @@ function GC.Buy.OnCommodityPurchaseSucceeded()
     GC.Buy._stranded[attempt.itemID] = nil
     settlePurchase(attempt.itemID, attempt.qty, attempt.serverTotal or attempt.total,
       attempt.runCode)
+    GC.Buy._AskFocus()
     return true
   end
 
@@ -2849,6 +2851,7 @@ local function onDockSecondaryClick(button)
   setSkipped(line.itemID, true)
   if GC.Buy._focus == line.itemID then GC.Buy._focus = nextOpenAfter(line.itemID) end
   GC.Buy.RefreshIfShown()
+  GC.Buy._AskFocus()
 end
 
 -- The groups a list is shown in, top to bottom: what is left to buy here, what the player crafts,
@@ -4310,6 +4313,7 @@ local function listEntry(lists, i)
     end
     GC.Buy.SelectRun(self.code)
     GC.Buy.RefreshIfShown()
+    GC.Buy._AskFocus()
   end)
   local icon = button:CreateTexture(nil, "ARTWORK")
   icon:SetSize(24, 24)
@@ -4976,8 +4980,9 @@ function GC.Buy.Show()
   renderRows()
   -- Ask for prices the moment the tab is up, rather than waiting for the ticker's next second:
   -- the board draws em dashes until an answer lands, and a second of them is a second of a
-  -- shopping list that looks like it does not know anything.
+  -- shopping list that looks like it does not know anything. The dock's line right behind it.
   GC.Buy.TrySendRefresh()
+  GC.Buy._AskFocus()
 end
 
 function GC.Buy.Hide()
@@ -5149,7 +5154,6 @@ function GC.Buy.OnPurchaseCompleted(auctionID)
       GC.Buy.RefreshIfShown()
       if attempt.refreshed then GC.Buy.OnItemResults(attempt.key) end
     else
-      -- The next line is asked about now, not at the next second's tick.
       GC.Buy._AskFocus()
     end
     return true
@@ -5312,7 +5316,9 @@ end
 
 -- The dock's line is asked for its price once each time the dock moves onto it (a pick, a purchase
 -- moving it on, the first line of a run), so its first press can buy: two presses a line, as
--- Blizzard's own buy page. Marked done only once the ask is on the wire or owed.
+-- Blizzard's own buy page. Marked done only once the ask is on the wire or owed. Called wherever the
+-- player moves the dock, not on the tick alone: a list picked showed "BUY 1" for half a second or more
+-- before it asked (owner's recording, 22.12).
 function GC.Buy._AskFocus()
   local focus = GC.Buy._focus
   if focus and focus ~= GC.Buy._quotedFocus and container and container:IsShown() then

@@ -322,7 +322,12 @@ describe("BUY purchase", function()
     setBook(101, { { unitPrice = 900, quantity = 6 }, { unitPrice = 1200, quantity = 10 } })
     setBook(103, { { unitPrice = 2500, quantity = 20 } })
     setBook(105, { { unitPrice = 400, quantity = 20 } })
+    -- Every test starts from a tab that has asked about no line yet: opening it asks about the first
+    -- (its own test below), which these would only have to undo.
+    local ask = GC.Buy._AskFocus
+    GC.Buy._AskFocus = function() end
     GC.Buy.Show()
+    GC.Buy._AskFocus = ask
   end)
 
   after_each(function()
@@ -339,6 +344,17 @@ describe("BUY purchase", function()
   end)
 
   -- Step 1: the quote.
+
+  -- The owner's recording of 22.12: a list picked, or the tab opened, read "BUY 1" for half a second
+  -- and more before the tick asked the first line's price, and so did the line after a purchase.
+  it("asks about the dock's line the moment the tab opens", function()
+    GC.Buy.Hide()
+    GC.Buy.Show()
+    assert.same({ 101 }, searches)
+    assert.equal("...", dock().buy.label)
+    GC.Buy.Tick()
+    assert.same({ 101 }, searches)
+  end)
 
   it("asks the auction house once when the cursor lands on a buyable line", function()
     hover(rowWithText("Alpha Herb"))
@@ -829,9 +845,12 @@ describe("BUY purchase", function()
     assert.equal("Tester-Realm", batches[1].character)
 
     assert.is_nil(GC.PurchaseSlot.Owner())
-    assert.is_nil(GC.Buy._attempt)
-    -- Focus moves to the next line that still has something to buy, so Enter carries on.
+    -- Focus moves to the next line that still has something to buy, so Enter carries on, and its
+    -- price is asked for at once.
     assert.equal(103, GC.Buy._focus)
+    assert.equal(103, GC.Buy._attempt.itemID)
+    assert.equal("quoting", GC.Buy._attempt.stage)
+    assert.same({ 101, 103 }, searches)
   end)
 
   -- Spec rule 4: the site's ledger is where a run's real spend is reported, so a BUY purchase
@@ -2957,6 +2976,7 @@ describe("BUY purchase", function()
     deliver(101, 10)
     GC.Buy.OnCommodityPurchaseSucceeded()
     assert.equal(103, dock().lineItemID)
+    GC.Buy.OnCommodityResults(103)
     assert.is_true(buttonFor(rowWithText("Charlie Dust")):IsEnabled())
   end)
 
