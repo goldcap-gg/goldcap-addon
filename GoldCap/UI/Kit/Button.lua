@@ -10,6 +10,7 @@ local HOVER_WASH = K.hoverWash
 -- A square button's edge, and the shade the engine lays over any button while it is held.
 local SQUARE_EDGE = GC.Kit.Tokens.alpha("ink", 0.11)
 local PRESSED = { 0, 0, 0, 0.28 } -- untinted
+local CLEAR = { 0, 0, 0, 0 } -- untinted
 -- A disabled button draws its fill and ring at this share of their own alpha.
 local DIM = 0.45
 -- A game icon before a label (b:SetLeadIcon): its size, how far in it sits, the gap to the label.
@@ -187,6 +188,11 @@ function T.Button(parent, variant, rounded)
   end
   b.pressedTexture:SetAllPoints()
   b:SetPushedTexture(b.pressedTexture)
+  -- The client takes the held shade off by swapping it for the next state's own texture. With none for
+  -- it, a button that disables itself in its click kept the shade for good: BUY's, from the first
+  -- purchase on (owner's recording, 2026-12-22). Clear ones: the face is `b.bg`'s.
+  b:SetNormalTexture(T.Solid(b, "ARTWORK", CLEAR))
+  b:SetDisabledTexture(T.Solid(b, "ARTWORK", CLEAR))
   if tab then
     -- A flat gradient with a 1px edge, its bottom darker; the hover and the held shade are flat too.
     b.bg:SetTexture(nil)
@@ -546,11 +552,11 @@ function T.Button(parent, variant, rounded)
   -- I3: Theme.Button has no template-driven disabled look (unlike UIPanelButtonTemplate) --
   -- without this, Disable() (loud-requote arm window, buy/requery timeouts, ...) left a
   -- button looking exactly as live/clickable as ever. Dims the background and switches text
-  -- to fgDim; OnEnable restores the variant's own colors. Purely visual -- every call site's
+  -- to fgDim; Enable() restores the variant's own colors. Purely visual -- every call site's
   -- Enable()/Disable() logic is unchanged, and a caller that sets a custom text color right
   -- after Enable() (e.g. the red "Buy anyway" requote state) still wins, since that call
   -- happens synchronously afterward in the same Lua step, before the next render.
-  b:SetScript("OnDisable", function()
+  local function dimLook()
     b.dimmed = true
     paintFill()
     if plate then b.ring:SetVertexColor(1, 1, 1, DIM) end -- untinted
@@ -566,8 +572,8 @@ function T.Button(parent, variant, rounded)
     b.highlightTexture:Hide()
     if b.caret then b.caret:SetVertexColor(K.text3[1], K.text3[2], K.text3[3], 1) end
     paintGlow()
-  end)
-  b:SetScript("OnEnable", function()
+  end
+  local function liveLook()
     b.dimmed = nil
     paintFill()
     if plate then b.ring:SetVertexColor(1, 1, 1, 1) end -- untinted
@@ -580,7 +586,19 @@ function T.Button(parent, variant, rounded)
     b.highlightTexture:Show()
     if b.caret then b.caret:SetVertexColor(c[1], c[2], c[3], c[4] or 1) end
     paintGlow()
-  end)
+  end
+  -- Painted as the button is put in the state, on a change alone, and not from OnEnable and OnDisable:
+  -- a button enabled and disabled again in one frame was left in the live look for as long as it stayed
+  -- disabled (BUY's "..." after every purchase, the same recording). SetEnabled is not used here.
+  local enable, disable = b.Enable, b.Disable
+  function b:Enable()
+    enable(self)
+    if b.dimmed then liveLook() end
+  end
+  function b:Disable()
+    disable(self)
+    if not b.dimmed then dimLook() end
+  end
 
   -- Opt-in, nil on every button that never asks (owner, 2026-11-23: DEALS' toolbar, variant B).
   -- A game icon before the label: the label starts after it, and FitLabels counts it.

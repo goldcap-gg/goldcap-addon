@@ -323,6 +323,8 @@ describe("Theme: a FontString in a client face", function()
     function f:SetAllPoints(rel) self.allPoints = rel end
     function f:SetAlpha(a) self.alpha = a end
     function f:SetPushedTexture(t) self.pushedTexture = t end
+    function f:SetNormalTexture(t) self.normalTexture = t end
+    function f:SetDisabledTexture(t) self.disabledTexture = t end
     function f:SetTexCoord(...) self.texCoord = { ... } end
     function f:SetDrawLayer(l) self.layer = l end
     function f:Show() self.shown = true end

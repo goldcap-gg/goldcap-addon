@@ -95,6 +95,8 @@ describe("TOC load order", function()
         GetFont = function() return "Fonts\\FRIZQT__.TTF", 12, "" end,
         RegisterForClicks = function() end,
         SetPushedTexture = function() end,
+        SetNormalTexture = function() end,
+        SetDisabledTexture = function() end,
         -- Sniper v3 (SniperFrame.lua T5 chrome rebuild): the purchase dialog now floats via
         -- its own strata, and persistWindowGeometry reads GetWidth alongside the pre-existing
         -- GetHeight now that the window is width-resizable too.

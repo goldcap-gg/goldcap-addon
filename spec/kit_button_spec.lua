@@ -34,6 +34,36 @@ describe("kit button", function()
     assert.is_nil(W.state(b).scripts.OnMouseDown)
   end)
 
+  -- The owner's recording of 22.12: BUY's button disables itself in its own click, and the held
+  -- shade stood on it from the first purchase to the end. The client swaps a state's texture for the
+  -- next state's, and these two states had none.
+  it("gives the engine a clear texture to swap the held shade for, live and disabled", function()
+    for _, b in ipairs({ button("primary", "plaque"), button("ghost") }) do
+      for _, state in ipairs({ "normal", "disabled" }) do
+        local t = W.state(b)[state]
+        assert.is_not_nil(t, state)
+        assert.equal(0, W.state(t).color[4])
+      end
+      assert.not_equal(W.state(b).normal, W.state(b).disabled)
+    end
+  end)
+
+  -- The same recording: after a purchase the next item's "..." stood a second in the look of a live
+  -- button. It had been enabled and disabled in one frame, and wore what OnEnable painted.
+  it("wears the look of the state it was last put in, whichever script the client runs", function()
+    local K = GC.Kit.Tokens.color
+    local b = button("primary", "plaque")
+    b:Disable()
+    b:SetScript("OnDisable", nil)
+    b:Enable()
+    b:Disable()
+    assert.same({ K.text3[1], K.text3[2], K.text3[3], 1 }, W.state(b.text).color)
+    assert.is_true(math.abs(W.state(b.bg).vertex[4] - 0.45) < 1e-9)
+    b:SetScript("OnEnable", nil)
+    b:Enable()
+    assert.equal(1, W.state(b.bg).vertex[4])
+  end)
+
   it("labels in the condensed heading face: 10 rounded, 12 square", function()
     local rounded, square = button("ghost", "badge"), button("ghost")
     assert.same({ GC.Theme.FONT_HEAD, 10 }, { W.state(rounded.text).font[1], W.state(rounded.text).font[2] })

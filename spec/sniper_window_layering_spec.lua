@@ -91,6 +91,8 @@ describe("Sniper window layering", function()
       GetFont = function() return "Fonts\\FRIZQT__.TTF", 12, "" end,
       RegisterForClicks = function() end,
       SetPushedTexture = function() end,
+      SetNormalTexture = function() end,
+      SetDisabledTexture = function() end,
       -- Recorded, not discarded: layering IS this spec's subject.
       SetFrameStrata = function(self, strata) self.strata = strata end,
       GetFrameStrata = function(self) return self.strata or "MEDIUM" end,

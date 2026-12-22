@@ -53,6 +53,8 @@ describe("SoldFrame", function()
     function r:EnableMouse() end
     function r:RegisterForClicks() end
     function r:SetPushedTexture(t) self.pushedTexture = t end
+    function r:SetNormalTexture(t) self.normalTexture = t end
+    function r:SetDisabledTexture(t) self.disabledTexture = t end
     function r:Enable() end
     function r:Disable() end
     function r:SetScrollChild() end

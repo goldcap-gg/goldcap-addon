@@ -45,6 +45,8 @@ describe("Theme.Button real-widget label contract", function()
     function f:SetAllPoints(rel) self.allPoints = rel end
     function f:SetAlpha(a) self.alpha = a end
     function f:SetPushedTexture(t) self.pushedTexture = t end
+    function f:SetNormalTexture(t) self.normalTexture = t end
+    function f:SetDisabledTexture(t) self.disabledTexture = t end
     function f:SetTexCoord(...) self.texCoord = { ... } end
     function f:Show() self.shown = true end
     function f:Hide() self.shown = false end

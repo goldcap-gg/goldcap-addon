@@ -375,6 +375,8 @@ function W.CreateFrame(kind, _, parent)
     function f:RegisterForClicks(...) s.clicks = { ... } end
     function f:SetPushedTexture(t) s.pushed = t end
     function f:GetPushedTexture() return s.pushed end
+    function f:SetNormalTexture(t) s.normal = t end
+    function f:SetDisabledTexture(t) s.disabled = t end
     function f:SetHighlightTexture(t) s.highlight = t end
     function f:LockHighlight() s.highlightLocked = true end
     function f:UnlockHighlight() s.highlightLocked = false end
