@@ -49,7 +49,7 @@ local ACTION_HELP = {
   ["Set cost"] = { "Set cost", { "Tell GoldCap what you actually paid for these units.", "It will not invent a cost from the market price, so profit stays unknown until you enter one." } },
   -- Two short paragraphs each, never more (sell_action_help_spec locks the length): the
   -- tooltip opens beside a button inside the list, so every extra line is a row it covers.
-  ["Post"] = { "Post", { "Lists this item at the price on its row: the whole bag for a commodity, one stack for a regular item, or the number under HOW MANY.", "The price is the last quote, up to 45 seconds old. If it moves before you confirm, the post is dropped rather than sent at the old price." } },
+  ["Post"] = { "Post", { "Lists this item at the price on its row: the whole bag for a commodity, one stack for a regular item, or the number under HOW MANY.", "The price is the last quote, up to two minutes old. If it moves before you confirm, the post is dropped rather than sent at the old price." } },
   ["Cancel lot"] = { "Cancel lot", { "Cancels this live auction. It does NOT relist it. The deposit is forfeit and the items come back by mail; list them again from this row once they arrive.", "Asks for a second click to confirm." } },
   ["Cancel lot?"] = { "Confirm the cancel", { "Clicking again cancels the live auction. It does not relist it: the deposit is forfeit, and the items return by mail rather than straight into your bags.", "The button waits a moment before it can be pressed, so this is never an accidental double-click." } },
   ["Remove"] = { "Remove this cost", { "Deletes a hand-entered cost you typed into Set cost, never a purchase GoldCap itself captured or matched to your mail.", "There is no undo. Clicking asks for a second click to confirm." } },
@@ -127,7 +127,10 @@ function ROW.actionTooltip(button, row)
   local queued = button.helpKey == "Cancel lot" and row and row.kind == "position" and ROW.cancelLot(row.position)
   for i, line in ipairs(help[2]) do
     if not queued or i == 1 then
-      GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L[line])), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)
+      -- Broken once: the client wraps a line narrower than WrapText does, and both at once left
+      -- "the whole bag for a / commodity, one stack". Text with no spaces is the client's to wrap.
+      local text = GC.Util.WrapText(GC.Util.ClientText(GC.L[line]))
+      GameTooltip:AddLine(text, B.tipBody[1], B.tipBody[2], B.tipBody[3], not text:find("\n", 1, true))
     end
   end
   local forfeit = queued and GC.Sell.LotForfeit(queued)

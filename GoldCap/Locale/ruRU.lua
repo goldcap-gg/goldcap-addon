@@ -620,8 +620,8 @@ GC.Locales.ruRU = {
     "Цена проверена. Скорость продажи нигде не измеряется, так что судить вам.",
   ["The price is falling; buying into it is how you get stuck."] =
     "Цена падает: купив сейчас, вы рискуете застрять с товаром.",
-  ["The price is the last quote, up to 45 seconds old. If it moves before you confirm, the post is dropped rather than sent at the old price."] =
-    "Цена взята из последней котировки, ей не больше 45 секунд. Если она изменится до подтверждения, выставление отменяется, а не уходит по старой цене.",
+  ["The price is the last quote, up to two minutes old. If it moves before you confirm, the post is dropped rather than sent at the old price."] =
+    "Цена взята из последней котировки, ей не больше двух минут. Если она изменится до подтверждения, выставление отменяется, а не уходит по старой цене.",
   ["The price moved: part of this quote may be above your price"] =
     "Цена сдвинулась: часть этого предложения может быть выше вашей цены",
   ["The price moved and the trade is no longer safe."] =

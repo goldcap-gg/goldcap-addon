@@ -634,8 +634,8 @@ GC.Locales.deDE = {
     "Der Preis ist geprüft. Wie schnell sich das verkauft, misst niemand. Das musst du selbst einschätzen.",
   ["The price is falling; buying into it is how you get stuck."] =
     "Der Preis fällt; da einzusteigen ist genau, wie man festsitzt.",
-  ["The price is the last quote, up to 45 seconds old. If it moves before you confirm, the post is dropped rather than sent at the old price."] =
-    "Der Preis ist der zuletzt geholte, höchstens 45 Sekunden alt. Ändert er sich vor dem Bestätigen, wird das Einstellen abgebrochen statt zum alten Preis abgeschickt.",
+  ["The price is the last quote, up to two minutes old. If it moves before you confirm, the post is dropped rather than sent at the old price."] =
+    "Der Preis ist der zuletzt geholte, höchstens zwei Minuten alt. Ändert er sich vor dem Bestätigen, wird das Einstellen abgebrochen statt zum alten Preis abgeschickt.",
   ["The price moved: part of this quote may be above your price"] =
     "Der Preis hat sich bewegt: ein Teil dieses Angebots liegt womöglich über deinem Preis",
   ["The price moved and the trade is no longer safe."] =

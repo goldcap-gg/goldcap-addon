@@ -48,6 +48,33 @@ describe("Sell action help text", function()
     end
   end)
 
+  it("says how old a price Post goes by, as the code has it", function()
+    assert.equal(120, GC.Sell.SELL_QUOTE_ACTION_AGE)
+    assert.matches("up to two minutes old", helpBody("Post"), 1, true)
+  end)
+
+  -- The owner's recording of 22.12: the lines were broken at 60 characters, then the client broke each
+  -- again at its own narrower width, and the box read "the whole bag for a / commodity, one stack".
+  it("breaks each line once: by its own breaks, or by the client where it has none", function()
+    local added = {}
+    _G.GameTooltip = { SetOwner = function() end, Show = function() end,
+      AddLine = function(_, text, _, _, _, wrap) added[#added + 1] = { text = text, wrap = wrap } end }
+    GC = { Sell = {}, Theme = { TooltipAnchor = function() return "ANCHOR_LEFT" end } }
+    helper.loadSell(GC)
+    GC.SellUI.ROW.actionTooltip({ helpKey = "Post" })
+    assert.equal(3, #added)
+    for i = 2, 3 do
+      assert.is_truthy(added[i].text:find("\n", 1, true))
+      assert.is_falsy(added[i].wrap)
+    end
+    -- Chinese has no spaces to break at: that line is still the client's to wrap.
+    GC.Util.WrapText = function() return "\228\187\183" end
+    added = {}
+    GC.SellUI.ROW.actionTooltip({ helpKey = "Post" })
+    assert.is_true(added[2].wrap)
+    _G.GameTooltip = nil
+  end)
+
   -- Every other tooltip string audited against the code it describes (onPostClick, decoratePosition's
   -- market/profit fields, the 5% AH cut in Flips.lua's breakeven math): all matched. This is not
   -- exhaustive proof, just a sentinel that the two most load-bearing numeric claims stay intact.

@@ -633,8 +633,8 @@ GC.Locales.frFR = {
     "Le prix est vérifié. La vitesse de vente n'est mesurée nulle part : c'est à toi d'en juger.",
   ["The price is falling; buying into it is how you get stuck."] =
     "Le prix baisse ; y entrer, c'est exactement comme on se retrouve coincé.",
-  ["The price is the last quote, up to 45 seconds old. If it moves before you confirm, the post is dropped rather than sent at the old price."] =
-    "Le prix est la dernière cotation, vieille de 45 secondes au plus. S'il change avant la confirmation, la mise en vente est abandonnée plutôt qu'envoyée à l'ancien prix.",
+  ["The price is the last quote, up to two minutes old. If it moves before you confirm, the post is dropped rather than sent at the old price."] =
+    "Le prix est la dernière cotation, vieille de deux minutes au plus. S'il change avant la confirmation, la mise en vente est abandonnée plutôt qu'envoyée à l'ancien prix.",
   ["The price moved: part of this quote may be above your price"] =
     "Le prix a bougé : une partie de cette offre peut dépasser ton prix",
   ["The price moved and the trade is no longer safe."] =

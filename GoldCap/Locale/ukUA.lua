@@ -629,8 +629,8 @@ GC.Locales.ukUA = {
     "Ціну перевірено. Швидкість продажу ніде не вимірюється, тож судити вам.",
   ["The price is falling; buying into it is how you get stuck."] =
     "Ціна падає: купивши зараз, ви ризикуєте застрягти з товаром.",
-  ["The price is the last quote, up to 45 seconds old. If it moves before you confirm, the post is dropped rather than sent at the old price."] =
-    "Ціну взято з останнього котирування, їй не більше 45 секунд. Якщо вона зміниться до підтвердження, виставлення скасовується, а не йде за старою ціною.",
+  ["The price is the last quote, up to two minutes old. If it moves before you confirm, the post is dropped rather than sent at the old price."] =
+    "Ціну взято з останнього котирування, їй не більше двох хвилин. Якщо вона зміниться до підтвердження, виставлення скасовується, а не йде за старою ціною.",
   ["The price moved: part of this quote may be above your price"] =
     "Ціна зрушила: частина цього котирування може бути вищою за вашу ціну",
   ["The price moved and the trade is no longer safe."] =
