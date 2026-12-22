@@ -32,6 +32,10 @@
   reads "...": it used to read "BUY 1" and do nothing when pressed.
 - WoW: Forever: BUY looks plain gear up once before you buy it, not twice, so an Upgrades list goes
   noticeably faster from one piece to the next.
+- WoW: Forever: BUY skips a question it knows has no answer for gear with a suffix, like "of the Bear",
+  so its price comes sooner, most of all when you buy several of one piece.
+- Buttons: one that has nothing to do yet looks it. After a purchase BUY's "..." was as bright as a button
+  you can press, and from the first purchase on its button stayed as dark as while you hold it.
 - WoW: Forever: BUY shows what a suffixed piece itself goes for in your last scan. A Rigid Tunic of
   Agility listed for 3g 85s used to say "market price" 19s 25c, which is the plain tunic's.
 - BUY: when you buy several of one piece of gear, each press takes the cheapest one left. After the first

@@ -38,6 +38,21 @@ function GC.Buy._ReadByName()
   return GC.Sniper ~= nil and GC.Sniper._SendNaming ~= nil
 end
 
+-- The items known to be filed that way are browsed by name at once (GC.Buy._ReadFirstByName): by what a
+-- browse of this session named, else by the player's own scan. The scan keeps a lot's bonus IDs, and a
+-- random suffix is one: the six items the owner's journal of 22.12 named variants of had a bonus on
+-- every lot, and none of the scan's 4056 items had both a plain lot and one with a bonus.
+function GC.Buy._NameFirst(line)
+  if not GC.Buy._ReadByName() then return false end
+  local learnt = GC.Buy._bySuffix[line.itemID]
+  if learnt ~= nil then return learnt end
+  local gear = GC.ForeverScan and GC.ForeverScan.Gear and GC.ForeverScan.Gear() or nil
+  for _, lot in ipairs(gear and GC.ForeverGear.Decode(gear.items[line.itemID]) or {}) do
+    if lot.bonus and lot.bonus ~= "0" then return true end
+  end
+  return false
+end
+
 -- A browse variant's version, for a line that names its versions (GC.Buy._StepByName): the bonus
 -- key of the key's sample link. The HERO probe (P3, 13.11) read GetItemKeySampleLink for every one
 -- of 53 variants right after the browse, each a key made with MakeItemKey from the variant's level

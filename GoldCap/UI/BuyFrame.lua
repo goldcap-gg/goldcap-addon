@@ -2071,6 +2071,20 @@ end
 -- asked anew.
 function GC.Buy._ReadByName() return false end
 
+-- Whether a gear line is read by the item's name from the start, its bare key known to answer none of
+-- its lots: that search was a throttle turn spent on nothing before every suffixed piece (owner's
+-- recording, 22.12). Never on retail; WoW: Forever's is in UI/BuyFrame_Camelot.lua. What a browse by
+-- the name said of an item, true for variants filed by suffix, is kept in `_bySuffix` for the session.
+function GC.Buy._NameFirst() return false end
+GC.Buy._bySuffix = GC.Buy._bySuffix or {}
+
+function GC.Buy._LearnFiling(itemID, entry)
+  if not entry then return end -- nothing up says nothing
+  local suffixed = false
+  for _, v in ipairs(entry.variants) do suffixed = suffixed or (v.itemSuffix or 0) ~= 0 end
+  GC.Buy._bySuffix[itemID] = suffixed
+end
+
 -- The version of a browse variant (a lot GC.BuyLots.FromVariants made, `lot`) of item `itemID`, a
 -- bonus key, or nil when it is not known: a line that names its versions arms only variants of
 -- them (Core/BuyLots.lua). Nil here; WoW: Forever's, the one game that reads by name, is in
@@ -2143,6 +2157,7 @@ function GC.Buy._StepByName(attempt)
   waitNote("quote", "by name", ("item=%s variants=%s known=%s"):format(id, entry and #entry.variants or 0,
     known and #known or "-"))
   attempt.named = entry
+  GC.Buy._LearnFiling(id, entry)
   local lots = known or GC.BuyLots.FromVariants(entry and entry.variants)
   -- A line that names its versions knows each variant's right after the browse (HERO probe P3,
   -- 13.11: the key's sample link answered for all 53 variants then, and was sometimes gone after
@@ -2152,6 +2167,22 @@ function GC.Buy._StepByName(attempt)
   end
   GC.Buy._SettleRead(attempt, line, lots, attempt.key)
   return false
+end
+
+-- A gear line's read begun at its second step, where the first would answer nothing (_NameFirst).
+-- Returns whether it was.
+function GC.Buy._ReadFirstByName(line)
+  if line.exactKey or askableItem(line.itemID) or not GC.Buy._NameFirst(line) then return false end
+  attemptSeq = attemptSeq + 1
+  local attempt = { itemID = line.itemID, stage = "quoting", token = attemptSeq, askedAt = time(),
+    runCode = current and current:Code() or nil, lots = true, phase = "all", byName = true,
+    key = C_AuctionHouse.MakeItemKey(line.itemID) }
+  GC.Buy._attempt = attempt
+  waitNote("quote", "armed", ("item=%s by name at once"):format(line.itemID))
+  logAttempt(line)
+  -- One that settled at once, off a browse still fresh, has painted itself.
+  if GC.Buy._StepByName(attempt) then GC.Buy.RefreshIfShown() end
+  return true
 end
 
 -- Whether the whole-item read was already the armed one: a buy search (GC.Buy._SendLotRead's answer,
@@ -2236,6 +2267,7 @@ local function quote(line, clicked)
     GC.Buy._OweQuote(line, clicked)
     return
   end
+  if GC.Buy._ReadFirstByName(line) then return end
   -- Claimed as "buy-quote", not "buy": the NOW batch (TrySendRefresh) already claims "buy", and
   -- under a stuck throttle flag GC.Util paces one forced send per consumer -- sharing a name
   -- would have the board's refresh and the player's own hover taking turns in one window.

@@ -2286,10 +2286,9 @@ describe("BUY purchase", function()
           before = #sent
         end)
 
-        it("does not go back to a variant it bought out", function()
+        it("does not go back to a variant it bought out, nor to the key that answers nothing", function()
           pick(rowWithText("Dark Leather Boots"))
-          GC.Buy.OnItemResults(AT20)
-          assert.equal(before + 2, #sent)
+          assert.equal(before + 1, #sent)
           assert.same(EAGLE, sent[#sent].key)
           GC.Buy.OnItemResults(EAGLE)
           assert.equal(21, GC.Buy._attempt.lot.auctionID)
@@ -2298,7 +2297,6 @@ describe("BUY purchase", function()
 
         it("reads the variant's own key before it offers a lot it remembers", function()
           pick(rowWithText("Dark Leather Boots"))
-          GC.Buy.OnItemResults(AT20)
           assert.is_nil(GC.Buy._attempt.lot)
           press()
           assert.equal(1, #placed)
@@ -2306,14 +2304,12 @@ describe("BUY purchase", function()
 
         it("browses again once every variant it named is sold out", function()
           pick(rowWithText("Dark Leather Boots"))
-          GC.Buy.OnItemResults(AT20)
           LOTS = {}
           rowsFor[keyOf(EAGLE)] = {}
           GC.Buy.OnItemResults(EAGLE)
           assert.is_nil(GC.Buy._attempt.lot)
           GC.Buy._attempt, GC.Buy._quotedFocus = nil, nil
           GC.Buy._AskFocus()
-          GC.Buy.OnItemResults(AT20)
           assert.same({ 201 }, browsed)
           LOTS = { { auctionID = 23, buyoutAmount = 600, quantity = 1, containsOwnerItem = false, itemKey = BEAR } }
           named = { entry = { itemID = 201, variants = {
@@ -2322,6 +2318,84 @@ describe("BUY purchase", function()
           assert.same(BEAR, sent[#sent].key)
           GC.Buy.OnItemResults(BEAR)
           assert.equal(23, GC.Buy._attempt.lot.auctionID)
+        end)
+      end)
+
+      -- The owner's recording of 22.12: about three seconds from one suffixed piece to the next, one of
+      -- them spent on the bare key, which answers no lots of such a piece. The six the journal of that day
+      -- named variants of were all kept by the scan with a bonus on every lot, and none of its 4056
+      -- items had both a plain version and a suffixed one.
+      describe("the player's scan holds by suffix alone", function()
+        local scanned, ready
+        before_each(function()
+          helper.loadModule("Core/ForeverGear.lua", GC)
+          ready = true
+          _G.C_AuctionHouse.IsThrottledMessageSystemReady = function() return ready end
+          scanned = "500:0:0:12720 700:0:0:12718"
+          GC.ForeverScan = { Gear = function() return { items = { [201] = scanned } } end }
+        end)
+        after_each(function() GC.ForeverScan = nil end)
+
+        it("is browsed by its name at once, with no search on its bare key", function()
+          pick(rowWithText("Dark Leather Boots"))
+          assert.equal(0, #sent)
+          assert.same({ 201 }, browsed)
+          assert.equal("quoting", GC.Buy._attempt.stage)
+          assert.equal("...", dock().buy.label)
+          named = { entry = { itemID = 201, variants = {
+            { itemLevel = 20, itemSuffix = 14300, battlePetSpeciesID = 0, floor = 700 },
+            { itemLevel = 20, itemSuffix = 14301, battlePetSpeciesID = 0, floor = 500 },
+          } } }
+          GC.Buy.OnThrottleReady()
+          assert.equal(1, #sent)
+          assert.same(BEAR, sent[1].key)
+          GC.Buy.OnItemResults(BEAR)
+          press()
+          assert.same({ { auctionID = 22, amount = 500 } }, placed)
+        end)
+
+        it("waits for the auction house to take a message, as any question does", function()
+          ready = false
+          pick(rowWithText("Dark Leather Boots"))
+          assert.same({}, browsed)
+          assert.equal("...", dock().buy.label)
+          ready = true
+          GC.Buy.OnThrottleReady()
+          assert.same({ 201 }, browsed)
+          assert.equal(0, #sent)
+        end)
+
+        it("is passed at once when a browse a moment ago named none of it", function()
+          named = { entry = nil }
+          GC.Buy._attempt, GC.Buy._picked, GC.Buy._quotedFocus = nil, nil, nil
+          GC.Buy._focus = 201
+          GC.Buy._AskFocus()
+          assert.equal(101, GC.Buy._focus)
+          assert.equal(101, GC.Buy._quotedFocus)
+          assert.equal(101, GC.Buy._attempt.itemID)
+          assert.equal(101, sent[#sent].key.itemID)
+        end)
+
+        it("is searched on its own key when the scan holds the plain piece", function()
+          scanned = "500:0:0:0"
+          pick(rowWithText("Dark Leather Boots"))
+          assert.same({}, browsed)
+          assert.equal(1, #sent)
+          assert.same(AT20, sent[1].key)
+        end)
+
+        it("is searched on its own key once a browse named no suffix of it", function()
+          named = { entry = { itemID = 201, variants = {
+            { itemLevel = 20, itemSuffix = 0, battlePetSpeciesID = 0, floor = 500 } } } }
+          pick(rowWithText("Dark Leather Boots"))
+          GC.Buy._attempt, GC.Buy._quotedFocus = nil, nil
+          local before = #sent
+          named = nil
+          GC.Buy._AskFocus()
+          assert.same({}, browsed)
+          assert.equal(before + 1, #sent)
+          assert.same(AT20, sent[#sent].key)
+          assert.equal("all", GC.Buy._attempt.phase)
         end)
       end)
 
