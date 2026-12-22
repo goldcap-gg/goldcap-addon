@@ -1619,7 +1619,14 @@ GC.Locales.deDE = {
   ["about %s a day"] = "etwa %s am Tag",
   ["Add one craft to the queue"] = "Eine Herstellung zur Warteschlange hinzufügen",
   ["Hide this panel"] = "Dieses Panel ausblenden",
-  ["The GoldCap button at the window's edge brings it back."] = "Der GoldCap-Knopf am Fensterrand holt es zurück.",
+  ["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."] =
+    "Der GoldCap-Knopf am Fensterrand holt es zurück. EINSTELLUNGEN, ANZEIGE schaltet beides aus.",
+  ["Profession window panel"] = "Panel am Berufsfenster",
+  ["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."] =
+    "GoldCap neben dem Berufsfenster: was sich herzustellen lohnt, deine Herstellungs-Warteschlange und der Knopf, der beides zurückholt. Wenn aus, zeigt GoldCap dort nichts.",
+  ["Note at vendors"] = "Hinweis beim Händler",
+  ["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."] =
+    "Neben dem Händlerfenster: wie viele Gegenstände in deinen Taschen im Auktionshaus mehr einbringen und wie viel mehr.",
   ["Show the GoldCap panel: Worth crafting and your craft queue."] = "GoldCap-Panel anzeigen: Lohnt sich herzustellen und die Herstellungs-Warteschlange.",
   ["1 more recipe makes no profit now."] = "1 weiteres Rezept bringt gerade keinen Gewinn.",
   ["%d more recipes make no profit now."] = "%d weitere Rezepte bringen gerade keinen Gewinn.",
@@ -2056,6 +2063,10 @@ GC.Locales.deDE = {
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Unter Ausrüstung im Gegenstandstooltip: was eine Entzauberung im Schnitt wert ist, zu den Preisen deines Scans.",
   ["Disenchant materials"] = "Entzauberungsmaterialien",
   ["Under the disenchant value: each material with how many, its price and its chance."] = "Unter dem Entzauberungswert: jedes Material mit Anzahl, Preis und Chance.",
+  ["%d-day median price"] = "%d-Tage-Medianpreis",
+  ["Last 7 days' sales"] = "Verkäufe der letzten 7 Tage",
+  ["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."] =
+    "Im Tooltip eines Gegenstands: der Medianpreis, zu dem er in deinem Auktionshaus in den letzten 7 Tagen verkauft wurde, und wie viele sich pro Tag verkaufen. Benötigt den GoldCap Companion.",
   ["Gear upgrades"] = "Ausrüstungs-Upgrades",
   ["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."] = "Unter Ausrüstung im Gegenstands-Tooltip: ob sie besser ist als das, was du trägst, nach den Wertgewichten im HERO-Tab, und was sie ändert.",
   ["%d min ago"] = "vor %d Min.",

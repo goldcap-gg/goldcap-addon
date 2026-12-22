@@ -1559,7 +1559,14 @@ GC.Locales.koKR = {
   ["about %s a day"] = "하루 약 %s개",
   ["Add one craft to the queue"] = "대기열에 제작 1회 추가",
   ["Hide this panel"] = "이 패널 숨기기",
-  ["The GoldCap button at the window's edge brings it back."] = "창 가장자리의 GoldCap 버튼을 누르면 다시 표시됩니다.",
+  ["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."] =
+    "창 가장자리의 GoldCap 버튼을 누르면 다시 표시됩니다. 설정의 표시에서 둘 다 끌 수 있습니다.",
+  ["Profession window panel"] = "전문 기술 창 패널",
+  ["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."] =
+    "전문 기술 창 옆의 GoldCap: 제작할 만한 것, 제작 대기열, 그리고 이를 다시 여는 버튼. 끄면 GoldCap은 그곳에 아무것도 표시하지 않습니다.",
+  ["Note at vendors"] = "상인 창 알림",
+  ["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."] =
+    "상인 창 옆에 표시: 가방 속 아이템 중 경매장에서 더 비싼 것이 몇 개인지, 얼마나 더 비싼지.",
   ["Show the GoldCap panel: Worth crafting and your craft queue."] = "GoldCap 패널 표시: 제작할 만한 것과 제작 대기열.",
   ["1 more recipe makes no profit now."] = "지금 수익이 없는 레시피가 1개 더 있습니다.",
   ["%d more recipes make no profit now."] = "지금 수익이 없는 레시피가 %d개 더 있습니다.",
@@ -1983,6 +1990,10 @@ GC.Locales.koKR = {
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "아이템 툴팁의 장비 아래: 스캔 가격 기준으로 마력 추출 한 번의 평균 가치입니다.",
   ["Disenchant materials"] = "마력 추출 재료",
   ["Under the disenchant value: each material with how many, its price and its chance."] = "마력 추출 가치 아래: 재료별 개수, 가격, 확률입니다.",
+  ["%d-day median price"] = "%d일 중간값",
+  ["Last 7 days' sales"] = "최근 7일 판매",
+  ["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."] =
+    "아이템 툴팁에 표시: 최근 7일 동안 내 경매장에서 팔린 가격의 중간값과 하루 판매량. GoldCap Companion이 필요합니다.",
   ["Gear upgrades"] = "장비 업그레이드",
   ["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."] = "아이템 툴팁의 장비 아래: HERO 탭의 능력치 가중치로 착용 중인 장비보다 나은지, 무엇이 바뀌는지 보여 줍니다.",
   ["%d min ago"] = "%d분 전",

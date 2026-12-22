@@ -163,6 +163,26 @@ local function craftedLines(c)
   return out
 end
 
+-- WoW: Forever: what the item sold for in this auction house over the site's last days of sales, and
+-- how many a day (opts.forever.week, weekSales' answer): the middle price, then units a day under the
+-- words retail's line has. An item listed here that nobody bought all week says that. Marked `week`: a
+-- DEALS row's card leaves them out (GC.DealCard.Facts), its Check says the week in rows of its own.
+-- `priced`: the item has a price here; without one, a week with no sales says nothing.
+local function weekLines(week, priced)
+  if type(week) ~= "table" then return {} end
+  local days = math.max(1, math.floor((tonumber(week.hours) or 0) / 24 + 0.5))
+  if (tonumber(week.sales) or 0) < 1 or type(week.median) ~= "number" or week.median <= 0 then
+    if not priced or days < 7 then return {} end
+    return { { kind = "text", left = GC.L["No sales this week"], right = "", week = true } }
+  end
+  local lines = { { kind = "money", label = GC.L["%d-day median price"]:format(days), copper = week.median,
+    week = true } }
+  if type(week.perDay) == "number" then
+    lines[2] = { kind = "text", left = GC.L["Sold per day"], right = GC.Util.PerDay(week.perDay), week = true }
+  end
+  return lines
+end
+
 -- opts (optional): { unitCost = <copper per unit still held>, region = <"eu"|"kr"|...>,
 -- origin = <GC.Data.OriginState()>, live = <see liveLine>, crafted = <see craftedLines> }. They come
 -- from the caller rather than from `v` because none belongs to the market value: the player's own
@@ -179,12 +199,14 @@ function GC.Tooltip.BuildLines(v, now, opts)
   -- it is shown on every path, a realm item's and an unpriced item's too. Nothing without a figure.
   local chance = GC.Util.SellChanceText(opts.sellChance)
   local chanceLine = chance and { kind = "text", left = chance, right = "" } or nil
-  -- What an item GoldCap has no price for still gets: what its version sold for, the live floor and
-  -- the sell chance, or nil.
+  local week = weekLines(type(opts.forever) == "table" and opts.forever.week or nil, v ~= nil)
+  -- What an item GoldCap has no price for still gets: what its version sold for, the live floor, the
+  -- week's sales and the sell chance, or nil.
   local function unpriced()
     local out = {}
     for _, ln in ipairs(crafted or {}) do out[#out + 1] = ln end
     out[#out + 1] = live
+    for _, ln in ipairs(week) do out[#out + 1] = ln end
     out[#out + 1] = chanceLine
     return withUpgrade(#out > 0 and out or nil, opts)
   end
@@ -275,6 +297,7 @@ function GC.Tooltip.BuildLines(v, now, opts)
         lines[#lines + 1] = { kind = "text", left = GC.L["Sold in the last 24h"], right = GC.Util.PerDay(v.sold) }
       end
     end
+    for _, ln in ipairs(week) do lines[#lines + 1] = ln end
     lines[#lines + 1] = chanceLine
     -- Depth. `currentQty` (units on the region's shelf) and `listings` (auctions holding them)
     -- ride the import string's verification token -- so this is an imported-commodity line by
@@ -402,6 +425,25 @@ function GC.Tooltip._ForeverDisenchant(item, itemID)
   }, { value = prefs.tipDisenchant, mats = prefs.tipDisenchantMats })
 end
 
+-- WoW: Forever: the sales the tooltip's week lines read (GC.Data.ForeverSales, the site's S). A piece
+-- whose versions the site tells apart: its own version's, found by the link's bonus IDs as SELL finds
+-- it (Services/Sell/Compose.lua), and nothing without a link or for a version that did not sell, never
+-- every version's together. nil for sales over a day old: the line would call an older week this one.
+local function weekSales(itemID, link, now)
+  local D = GC.Data
+  if not D.ForeverSales then return nil end
+  local sales
+  if D.ForeverHasVersions and D.ForeverHasVersions(itemID) then
+    local version = link and GC.ForeverGear and GC.ForeverGear.BonusKey(link) or nil
+    sales = version and D.ForeverVersionSales(itemID, version) or nil
+    if not sales or (sales.sales or 0) < 1 then return nil end
+  else
+    sales = D.ForeverSales(itemID)
+  end
+  if type(sales) ~= "table" or type(sales.at) ~= "number" or now - sales.at > STALE_RED_SECONDS then return nil end
+  return sales
+end
+
 -- Enum.ItemClass.Recipe, the same on both games; a literal, as in Core/ForeverScan.lua's class checks.
 local CLASS_RECIPE = 9
 
@@ -424,6 +466,8 @@ function GC.Tooltip.ItemLines(itemID, now, link)
     -- it off (Settings > TOOLTIPS), and then not worked out at all.
     local prefs = GC.db and GC.db.settings and GC.db.settings.sniper or {}
     local upgrades = prefs.tipUpgrade ~= false and GC.ForeverUpgrades or nil
+    -- ...and what it sold for over the week and how many a day, on until the player turns it off too.
+    forever.week = prefs.tipSales ~= false and weekSales(itemID, link, now) or nil
     forever.upgrade = link and upgrades and upgrades.TooltipVerdict and upgrades.TooltipVerdict(link) or nil
     forever.disenchant = GC.Tooltip._ForeverDisenchant(link or itemID, itemID)
   end

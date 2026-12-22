@@ -9,6 +9,7 @@ local _, GC = ...
 -- no note. Read-only: it sells nothing. Where the Sell to vendor card loads (UI/VendorSellCard.lua,
 -- retail's TOC alone) the note stays quiet: that card never lists what the note would keep, and
 -- the column holds GoldCap cards with something to do. ValueFor below serves both games.
+-- SETTINGS > DISPLAY turns the note off (a player's ask, 2026-12-22).
 GC.MerchantNote = GC.MerchantNote or {}
 local N = GC.MerchantNote
 
@@ -56,9 +57,19 @@ local function build(host)
   return f
 end
 
+-- Whether the player keeps the note: on until SETTINGS turns it off.
+function N.On()
+  local prefs = GC.db and GC.db.settings and GC.db.settings.sniper
+  return not (type(prefs) == "table" and prefs.vendorNote == false)
+end
+
 -- Counts the bags again and shows the note, or hides it.
 function N.Refresh()
   if not N._open or GC.VendorSellCard then return end
+  if not N.On() then
+    if N._frame then N._frame:Hide() end
+    return
+  end
   local host = _G.MerchantFrame
   if type(host) ~= "table" then return end
   local text = N.Text(GC.ForeverValue.RealBagTotals(N.ValueFor))

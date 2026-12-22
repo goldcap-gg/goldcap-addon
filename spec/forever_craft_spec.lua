@@ -69,6 +69,23 @@ describe("Forever craft panel", function()
     if restore then restore() end
   end)
 
+  it("goes from the profession window, its button with it, while its switch in SETTINGS is off", function()
+    load()
+    prices()
+    local f = show()
+    assert.is_true(f:IsShown())
+    GC.db.settings = { sniper = { craftWindow = false } }
+    P.ApplySwitch()
+    TS.runTimers()
+    assert.is_false(f:IsShown())
+    assert.is_false(P._tab:IsShown())
+    GC.db.settings.sniper.craftWindow = true
+    P.ApplySwitch()
+    TS.runTimers()
+    assert.is_true(f:IsShown())
+    assert.is_nil(GC.CraftStrip._frame) -- Forever has no strip, switched on or not
+  end)
+
   it("draws without any of the Hoard's files, which Forever does not load", function()
     load()
     prices()

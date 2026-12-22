@@ -1528,7 +1528,14 @@ GC.Locales.zhTW = {
   ["about %s a day"] = "每天約售出 %s 個",
   ["Add one craft to the queue"] = "向佇列加入一次製作",
   ["Hide this panel"] = "隱藏此面板",
-  ["The GoldCap button at the window's edge brings it back."] = "視窗邊緣的 GoldCap 按鈕可將其重新顯示。",
+  ["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."] =
+    "視窗邊緣的 GoldCap 按鈕可將其重新顯示。在「設定」的「顯示」中可將兩者都關閉。",
+  ["Profession window panel"] = "專業視窗面板",
+  ["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."] =
+    "專業視窗旁的 GoldCap：值得製作的物品、你的製作佇列，以及重新開啟它們的按鈕。關閉後，GoldCap 不在那裡顯示任何內容。",
+  ["Note at vendors"] = "商人視窗提示",
+  ["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."] =
+    "在商人視窗旁：背包中有多少件物品在拍賣場更值錢，以及多值多少。",
   ["Show the GoldCap panel: Worth crafting and your craft queue."] = "顯示 GoldCap 面板：值得製作與製作佇列。",
   ["1 more recipe makes no profit now."] = "還有 1 個配方現在沒有利潤。",
   ["%d more recipes make no profit now."] = "還有 %d 個配方現在沒有利潤。",
@@ -1946,6 +1953,10 @@ GC.Locales.zhTW = {
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "裝備的物品提示下方：依你掃描的價格，分解一次平均值多少。",
   ["Disenchant materials"] = "分解材料",
   ["Under the disenchant value: each material with how many, its price and its chance."] = "分解價值下方：每種材料的數量、價格與機率。",
+  ["%d-day median price"] = "%d天中位價",
+  ["Last 7 days' sales"] = "最近7天銷售",
+  ["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."] =
+    "在物品提示中：最近7天它在你的拍賣場成交的中位價，以及每天售出多少。需要 GoldCap Companion。",
   ["Gear upgrades"] = "裝備升級",
   ["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."] = "物品提示中的裝備下方：按 HERO 標籤頁的屬性權重，是否優於你身上的裝備，以及有哪些變化。",
   ["%d min ago"] = "%d 分鐘前",

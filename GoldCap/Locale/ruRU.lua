@@ -1688,7 +1688,14 @@ GC.Locales.ruRU = {
   ["about %s a day"] = "около %s в день",
   ["Add one craft to the queue"] = "Добавить один крафт в очередь",
   ["Hide this panel"] = "Скрыть эту панель",
-  ["The GoldCap button at the window's edge brings it back."] = "Кнопка GoldCap у края окна вернёт её.",
+  ["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."] =
+    "Кнопка GoldCap у края окна вернёт её. В НАСТРОЙКАХ, ОТОБРАЖЕНИЕ, отключается и то и другое.",
+  ["Profession window panel"] = "Панель у окна профессии",
+  ["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."] =
+    "GoldCap рядом с окном профессии: что выгодно крафтить, ваша очередь крафта и кнопка, которая их возвращает. Если выключить, GoldCap ничего там не показывает.",
+  ["Note at vendors"] = "Заметка у торговца",
+  ["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."] =
+    "Рядом с окном торговца: сколько предметов в ваших сумках на аукционе стоят больше и на сколько.",
   ["Show the GoldCap panel: Worth crafting and your craft queue."] = "Показать панель GoldCap: Выгодно крафтить и очередь крафта.",
   ["1 more recipe makes no profit now."] = "Ещё 1 рецепт сейчас не приносит прибыли.",
   ["%d more recipes make no profit now."] = "Ещё рецептов без прибыли сейчас: %d.",
@@ -2121,6 +2128,10 @@ GC.Locales.ruRU = {
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Под снаряжением в подсказке предмета: сколько в среднем даёт одно распыление по ценам вашего скана.",
   ["Disenchant materials"] = "Материалы распыления",
   ["Under the disenchant value: each material with how many, its price and its chance."] = "Под ценой распыления: каждый материал, его количество, цена и шанс.",
+  ["%d-day median price"] = "Медианная цена за %d дн.",
+  ["Last 7 days' sales"] = "Продажи за 7 дней",
+  ["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."] =
+    "В подсказке предмета: медианная цена, по которой он продавался на вашем аукционе за последние 7 дней, и сколько продаётся в день. Нужен GoldCap Companion.",
   ["Gear upgrades"] = "Улучшения экипировки",
   ["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."] = "Под экипировкой в подсказке предмета: лучше ли она того, что на вас надето, по весам характеристик вкладки HERO, и что изменится.",
   ["%d min ago"] = "%d мин назад",

@@ -180,5 +180,26 @@ describe("vendor note", function()
       assert.equal(reads, bagReads)
       assert.is_false(note():IsShown())
     end)
+
+    -- A player's ask (2026-12-22): SETTINGS > DISPLAY, "Note at vendors".
+    it("stays away while its switch is off, reads no bags, and comes and goes with the switch at an open vendor", function()
+      BAGS[0] = { stack(36, 1) }
+      VALUES[36], VENDOR[36] = commodity(1000), 10
+      GC.db = { settings = { sniper = { vendorNote = false } } }
+      N.OnMerchantShow()
+      N.OnBagsChanged()
+      assert.is_nil(note())
+      assert.equal(0, bagReads)
+      GC.db.settings.sniper.vendorNote = true
+      N.Refresh()
+      assert.is_true(note():IsShown())
+      GC.db.settings.sniper.vendorNote = false
+      N.Refresh()
+      assert.is_false(note():IsShown())
+      -- A save that never saw the switch keeps the note.
+      GC.db.settings.sniper.vendorNote = nil
+      N.Refresh()
+      assert.is_true(note():IsShown())
+    end)
   end)
 end)

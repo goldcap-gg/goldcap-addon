@@ -620,6 +620,13 @@ end
 -- list) plus an NPC's crafting and runeforging: none of these is the character's own to craft from.
 local EXTERNAL = { "IsTradeSkillGuild", "IsTradeSkillGuildMember", "IsTradeSkillLinked", "IsNPCCrafting", "IsRuneforging" }
 
+--- Whether the player keeps GoldCap in the profession window (the panel, the button a closed one
+--- leaves, retail's strip): on until SETTINGS > DISPLAY turns it off.
+function CC.WindowOn()
+  local prefs = type(GC.db) == "table" and GC.db.settings and GC.db.settings.sniper
+  return not (type(prefs) == "table" and prefs.craftWindow == false)
+end
+
 --- True when the window lists the character's own recipes. A function the client lacks counts
 --- as not external.
 function CC.IsOwnList()
