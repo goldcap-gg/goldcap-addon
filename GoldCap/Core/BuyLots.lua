@@ -71,6 +71,35 @@ function GC.BuyLots.Replace(all, fresh, key)
   return lots
 end
 
+-- The lots a line's reads left it with, to choose a key from again: as the variants of a browse are,
+-- never bid on (auctionID 0) until their own key is read.
+function GC.BuyLots.Known(lots)
+  local known = {}
+  for _, lot in ipairs(lots or {}) do
+    local copy = {}
+    for field, value in pairs(lot) do copy[field] = value end
+    copy.auctionID = 0
+    known[#known + 1] = copy
+  end
+  return known
+end
+
+-- The lots less the one just bought: a row is N auctions alike, and one of them is gone.
+function GC.BuyLots.Without(lots, auctionID)
+  local left = {}
+  for _, lot in ipairs(lots or {}) do
+    if lot.auctionID ~= auctionID then
+      left[#left + 1] = lot
+    elseif lot.count > 1 then
+      local copy = {}
+      for field, value in pairs(lot) do copy[field] = value end
+      copy.count = lot.count - 1
+      left[#left + 1] = copy
+    end
+  end
+  return left
+end
+
 -- A lot the line may take: at or above its item level, and of a version it buys. `version` is the
 -- line's set of bonus keys (Core/BuyRun.lua), nil for a line that takes any version. With one, a
 -- lot whose version is known must be one of them; a lot whose version is not known is taken only

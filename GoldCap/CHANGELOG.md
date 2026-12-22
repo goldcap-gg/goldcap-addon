@@ -40,6 +40,11 @@
 - BUY: COST goes by the price its row shows. A few seconds after a look at the auction house it went back
   to the market price, so an item at 97c could say it cost 2s 70c. The COST over the list now counts gear
   too, which it left out.
+- BUY: when an item turns out to have nothing on offer, the bottom panel goes on to the next one by itself,
+  and after a purchase it no longer comes back to that item first. The item's row says "nothing on offer",
+  where it said "market price". Click the row to stay on it.
+- WoW: Forever: BUY remembers what it just bought of a suffixed piece, so picking the same item again within
+  a minute no longer looks up the lots that are gone, about a second each.
 - BUY: after RAISE CAP the button goes straight to "...". For a moment it was gone, and the line said "the
   cheapest is 25s, your cap is 25s".
 - WoW: Forever: SELL, POST on an item you already have enough of on the auction house: the item comes to

@@ -1938,6 +1938,61 @@ describe("BUY purchase", function()
     assert.equal("nothing on offer", buttonFor(rowWithText("Echo Salt")).label)
   end)
 
+  -- The owner's recording of 22.12: Pale Leggings, "nothing on offer" half a minute before, took the
+  -- dock after every purchase, and Feral Leggings under it had to be picked by hand each time.
+  describe("a line with nothing on offer", function()
+    local function bookOf(id, levels)
+      setBook(id, levels)
+      GC.Buy.OnCommodityResults(id)
+    end
+
+    it("lets the dock go on by itself, to a line that may have something", function()
+      GC.Buy.Hide()
+      GC.Buy.Show()
+      assert.equal(101, GC.Buy._focus)
+      bookOf(101, {})
+      assert.equal(103, GC.Buy._focus)
+      assert.same({ 101, 103 }, searches)
+      -- Its row says why the dock left it.
+      assert.equal("nothing on offer", rowWithText("Alpha Herb").notes.price:GetText())
+    end)
+
+    it("keeps the dock when the player picked it", function()
+      pick(rowWithText("Alpha Herb"))
+      bookOf(101, {})
+      assert.equal(101, GC.Buy._focus)
+      assert.equal("nothing on offer", dock().buy.label)
+    end)
+
+    it("keeps the dock on the last one asked when no line has anything", function()
+      GC.Buy.Hide()
+      GC.Buy.Show()
+      bookOf(101, {})
+      bookOf(103, {})
+      bookOf(105, {})
+      assert.equal(105, GC.Buy._focus)
+      assert.same({ 101, 103, 105 }, searches)
+      GC.Buy.Tick()
+      assert.same({ 101, 103, 105 }, searches)
+      assert.equal("nothing on offer", dock().buy.label)
+    end)
+
+    it("is passed over by the dock after a purchase, for as long as its row says so", function()
+      pick(rowWithText("Charlie Dust"))
+      bookOf(103, {})
+      pick(rowWithText("Alpha Herb"))
+      bookOf(101, { { unitPrice = 100, quantity = 50 } })
+      press()
+      GC.Buy.OnCommodityPriceUpdated(100, 1000)
+      press()
+      GC.Buy.OnCommodityPurchaseSucceeded()
+      assert.equal(105, GC.Buy._focus)
+      now = now + 61
+      GC.Buy.RefreshIfShown()
+      assert.equal("market price", rowWithText("Charlie Dust").notes.price:GetText())
+    end)
+  end)
+
   -- The client's GameTooltip, as far as a line's tooltip uses it: every line it was handed, in
   -- order, the double ones as "left | right". The game's own lines for an item are the client's to
   -- draw: SetItemByID and SetHyperlink stand for them as one line naming what was asked for.
@@ -2207,6 +2262,67 @@ describe("BUY purchase", function()
         GC.Buy.OnItemResults(BEAR)
         assert.equal("quoted", GC.Buy._attempt.stage)
         assert.equal(22, GC.Buy._attempt.lot.auctionID)
+      end)
+
+      -- The owner's recording of 22.12: two Ranger Leggings bought at 85s, then a third. The browse, kept
+      -- a minute, still named both sold variants, and each was searched again before the live one: the
+      -- dock counted 3, 2 and 1 lots over three seconds before the button came.
+      describe("asked again while the browse stands", function()
+        local before
+        before_each(function()
+          gearRun({ i = 201, q = 1, cc = 1170 })
+          named = { entry = { itemID = 201, variants = {
+            { itemLevel = 20, itemSuffix = 14300, battlePetSpeciesID = 0, floor = 700 },
+            { itemLevel = 20, itemSuffix = 14301, battlePetSpeciesID = 0, floor = 500 },
+          } } }
+          pick(rowWithText("Dark Leather Boots"))
+          GC.Buy.OnItemResults(AT20)
+          GC.Buy.OnItemResults(BEAR)
+          assert.equal(22, GC.Buy._attempt.lot.auctionID)
+          press()
+          table.remove(LOTS, 2)
+          GC.Buy.OnPurchaseCompleted(22)
+          gearRun({ i = 201, q = 2, cc = 1170 })
+          before = #sent
+        end)
+
+        it("does not go back to a variant it bought out", function()
+          pick(rowWithText("Dark Leather Boots"))
+          GC.Buy.OnItemResults(AT20)
+          assert.equal(before + 2, #sent)
+          assert.same(EAGLE, sent[#sent].key)
+          GC.Buy.OnItemResults(EAGLE)
+          assert.equal(21, GC.Buy._attempt.lot.auctionID)
+          assert.same({}, browsed)
+        end)
+
+        it("reads the variant's own key before it offers a lot it remembers", function()
+          pick(rowWithText("Dark Leather Boots"))
+          GC.Buy.OnItemResults(AT20)
+          assert.is_nil(GC.Buy._attempt.lot)
+          press()
+          assert.equal(1, #placed)
+        end)
+
+        it("browses again once every variant it named is sold out", function()
+          pick(rowWithText("Dark Leather Boots"))
+          GC.Buy.OnItemResults(AT20)
+          LOTS = {}
+          rowsFor[keyOf(EAGLE)] = {}
+          GC.Buy.OnItemResults(EAGLE)
+          assert.is_nil(GC.Buy._attempt.lot)
+          GC.Buy._attempt, GC.Buy._quotedFocus = nil, nil
+          GC.Buy._AskFocus()
+          GC.Buy.OnItemResults(AT20)
+          assert.same({ 201 }, browsed)
+          LOTS = { { auctionID = 23, buyoutAmount = 600, quantity = 1, containsOwnerItem = false, itemKey = BEAR } }
+          named = { entry = { itemID = 201, variants = {
+            { itemLevel = 20, itemSuffix = 14301, battlePetSpeciesID = 0, floor = 600 } } } }
+          GC.Buy.OnThrottleReady()
+          assert.same(BEAR, sent[#sent].key)
+          GC.Buy.OnItemResults(BEAR)
+          assert.equal(23, GC.Buy._attempt.lot.auctionID)
+        end)
       end)
 
       it("says no lots when the browse names none of the item's", function()

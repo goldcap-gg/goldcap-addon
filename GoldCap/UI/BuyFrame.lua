@@ -711,7 +711,7 @@ function GC.Buy.SelectRun(code)
   -- its attempt -- its terminal event still has to land somewhere, and OnCommodityPurchaseSucceeded
   -- checks the run code before it credits anything to a line.
   if not inFlight(GC.Buy._attempt) then
-    GC.Buy._attempt, GC.Buy._focus, GC.Buy._quotedFocus = nil, nil, nil
+    GC.Buy._attempt, GC.Buy._focus, GC.Buy._quotedFocus, GC.Buy._picked = nil, nil, nil, nil
   end
   if not run then
     current, currentUpdatedAt = nil, nil
@@ -1734,8 +1734,16 @@ local function recordLedgerBuy(itemID, name, qty, total, at, runCode, mv)
   })
 end
 
+-- Whether the line's last read found nothing on offer, for as long as that read is worth drawing.
+function GC.Buy._NoneUp(line)
+  local seen = quotes[line.itemID]
+  return seen ~= nil and seen.ladder == false and (time() - (seen.at or 0)) <= BD.LADDER_SECONDS
+end
+
 -- The next line still worth buying, starting after `itemID` and wrapping -- so finishing the
--- last line of a run lands on the first one that is still open rather than on nothing.
+-- last line of a run lands on the first one that is still open rather than on nothing. A line just
+-- found with nothing on offer waits for the rest: the dock came back to one after every purchase, and
+-- the next had to be picked by hand (owner's recording, 22.12).
 local function nextOpenAfter(itemID)
   if not current then return nil end
   local lines = current:Lines()
@@ -1744,11 +1752,30 @@ local function nextOpenAfter(itemID)
   for i, line in ipairs(lines) do
     if line.itemID == itemID then from = i break end
   end
+  local empty = nil
   for offset = 1, #lines do
     local line = lines[(from + offset - 1) % #lines + 1]
-    if buyable(line) then return line.itemID end
+    if buyable(line) then
+      if not GC.Buy._NoneUp(line) then return line.itemID end
+      empty = empty or line.itemID
+    end
   end
-  return nil
+  return empty
+end
+
+-- A read of the dock's line found nothing on offer: the dock goes on to the next line that may have
+-- something, as it does after a purchase. Not off a line the player picked: that one says so.
+function GC.Buy._CarryOn(attempt)
+  local line = lineFor(attempt.itemID)
+  if GC.Buy._attempt ~= attempt or attempt.stage ~= "quoted" or not line or not GC.Buy._NoneUp(line)
+      or GC.Buy._focus ~= line.itemID or GC.Buy._picked == line.itemID then
+    return
+  end
+  local onward = lineFor(nextOpenAfter(line.itemID))
+  if not onward or GC.Buy._NoneUp(onward) then return end
+  GC.Buy._focus = onward.itemID
+  GC.Buy.RefreshIfShown()
+  GC.Buy._AskFocus()
 end
 
 -- Books one commodity purchase that really happened: against the run it was bought for, as cost
@@ -1792,7 +1819,7 @@ local function settlePurchase(itemID, qty, total, runCode, itemKey)
   -- the next line that still needs something takes the focus, so Enter carries on down the run
   -- without reaching for the mouse.
   scanBags()
-  GC.Buy._focus = nextOpenAfter(itemID)
+  GC.Buy._focus, GC.Buy._picked = nextOpenAfter(itemID), nil
   -- The dock's line -- the next one, or this same gear line with more to buy -- is read again.
   GC.Buy._quotedFocus = nil
   GC.Buy._listMeta = {}
@@ -1911,7 +1938,7 @@ local function noteLots(line, attempt, lot)
   local levels = GC.BuyLots.AsLevels(attempt.lotList, line.minIlvl, line.version)
   quotes[line.itemID] = { qty = lot and offered(line) or 0, total = lot and lot.buyout * offered(line) or 0,
     at = time(), capped = attempt.lotWhy == "over", ladder = #levels > 0 and levels or false,
-    lots = attempt.lotList }
+    lots = attempt.lotList, named = attempt.named }
 end
 
 -- ITEM_SEARCH_RESULTS_UPDATED, routed by Core/Init.lua: the answer to a gear line's read, or the
@@ -2026,6 +2053,7 @@ function GC.Buy._SettleRead(attempt, line, lots, sent)
   end
   logAttempt(line)
   GC.Buy.RefreshIfShown()
+  GC.Buy._CarryOn(attempt)
 end
 
 -- A gear line whose bare key answered no rows, read on by the item's name where the game files an
@@ -2034,7 +2062,10 @@ end
 -- by name is GC.Sniper's, the one DEALS' Check sends (GC.Sniper._SendNaming), its answer kept a
 -- minute; each variant it names is one lot at its cheapest price (GC.BuyLots.FromVariants), and the
 -- read goes on as a whole-item read does: the cheapest variant under the cap is armed, and its own
--- key's search reads its lots.
+-- key's search reads its lots. What those searches and purchases have shown since stands over the
+-- kept browse, which goes on naming a variant sold out: each was searched again, a second apiece,
+-- before the one still up (owner's recording, 22.12). With every variant it named gone, the browse is
+-- asked anew.
 function GC.Buy._ReadByName() return false end
 
 -- The version of a browse variant (a lot GC.BuyLots.FromVariants made, `lot`) of item `itemID`, a
@@ -2081,7 +2112,10 @@ function GC.Buy._StepByName(attempt)
     return false
   end
   local id = attempt.itemID
-  local fresh = GC.Sniper._NamedFresh(id)
+  local fresh, seen = GC.Sniper._NamedFresh(id), quotes[id]
+  local entry = fresh and GC.Sniper._NamedEntry(id) or nil
+  local known = entry and seen and seen.named == entry and GC.BuyLots.Known(seen.lots) or nil
+  if known and #known == 0 then fresh, entry, known = false, nil, nil end
   if not fresh and time() - (attempt.askedAt or 0) < BD.QUOTE_SECONDS and GC.Sniper._SendNaming(id) then
     return true
   end
@@ -2091,14 +2125,15 @@ function GC.Buy._StepByName(attempt)
     GC.Buy._attempt = nil
     return false
   end
-  local entry = fresh and GC.Sniper._NamedEntry(id) or nil
-  waitNote("quote", "by name", ("item=%s variants=%s"):format(id, entry and #entry.variants or 0))
-  local lots = GC.BuyLots.FromVariants(entry and entry.variants)
+  waitNote("quote", "by name", ("item=%s variants=%s known=%s"):format(id, entry and #entry.variants or 0,
+    known and #known or "-"))
+  attempt.named = entry
+  local lots = known or GC.BuyLots.FromVariants(entry and entry.variants)
   -- A line that names its versions knows each variant's right after the browse (HERO probe P3,
   -- 13.11: the key's sample link answered for all 53 variants then, and was sometimes gone after
   -- the key's own search): one of another version is never armed.
   if line.version then
-    for _, lot in ipairs(lots) do lot.ver = GC.Buy._VersionOfKey(id, lot) end
+    for _, lot in ipairs(lots) do lot.ver = lot.ver or GC.Buy._VersionOfKey(id, lot) end
   end
   GC.Buy._SettleRead(attempt, line, lots, attempt.key)
   return false
@@ -2327,6 +2362,7 @@ function GC.Buy.OnCommodityResults(itemID)
   end
   logAttempt(line, text)
   GC.Buy.RefreshIfShown()
+  GC.Buy._CarryOn(attempt)
 end
 
 -- COMMODITY_PRICE_UPDATED: the server's answer to StartCommoditiesPurchase, and the first price
@@ -2854,7 +2890,7 @@ end
 -- to that line. Any line may be picked, a vendor or craft line included: the dock explains it.
 local function selectLine(line)
   if not line or inFlight(GC.Buy._attempt) then return end
-  GC.Buy._focus = line.itemID
+  GC.Buy._focus, GC.Buy._picked = line.itemID, line.itemID
   if buyable(line) then quote(line) end
   GC.Buy.RefreshIfShown()
 end
@@ -3082,12 +3118,12 @@ local function paintLine(row, line)
   if status == "ready" or status == "unpriced" or status == "lots" then
     -- PRICE EACH: the cheapest unit the last read of the book found, else the cheapest seen (NOW),
     -- else the market price -- dimmed, because nobody has looked at the book for it yet. Under it,
-    -- how far under the cap one unit is, or that it is only the market's price.
+    -- how far under the cap one unit is, that it is only the market's price, or that none is up.
     local each = seen or line.floor or line.usual
     price:SetText(formatAmount(each))
     setColor(price, (seen or line.floor) and Theme.color.fg or Theme.color.fgDim)
-    if each and not (seen or line.floor) then
-      row.notes.price:SetText(GC.L["market price"])
+    if each and (GC.Buy._NoneUp(line) or not (seen or line.floor)) then
+      row.notes.price:SetText(GC.Buy._NoneUp(line) and GC.L["nothing on offer"] or GC.L["market price"])
       setColor(row.notes.price, Theme.color.fgDim)
     elseif each and line.cap and each <= line.cap then
       row.notes.price:SetText(each < line.cap and (GC.L["%s under your cap"]):format(formatAmount(line.cap - each))
@@ -5158,6 +5194,8 @@ function GC.Buy.OnPurchaseCompleted(auctionID)
   local attempt = GC.Buy._attempt
   if attempt and attempt.stage == "bidding" and attempt.auctionID == auctionID then
     GC.Buy._attempt = nil
+    local seen = quotes[attempt.itemID]
+    if seen and seen.lots then seen.lots = GC.BuyLots.Without(seen.lots, auctionID) end
     settlePurchase(attempt.itemID, 1, attempt.total, attempt.runCode, attempt.itemKey)
     local line = lineFor(attempt.itemID)
     -- One lot per press: the dock stays on a gear line until the line is bought.
@@ -5166,7 +5204,7 @@ function GC.Buy.OnPurchaseCompleted(auctionID)
       attemptSeq = attemptSeq + 1
       GC.Buy._attempt = { itemID = line.itemID, stage = "quoting", token = attemptSeq, askedAt = time(),
         runCode = attempt.runCode, lots = true, phase = "arm", key = attempt.key, armSeq = attempt.armSeq,
-        lotList = attempt.lotList, afterBuy = true }
+        lotList = attempt.lotList, named = attempt.named, afterBuy = true }
       GC.Buy._quotedFocus = line.itemID
       -- The dock shows the line it stays on, and Enter acts on it.
       GC.Buy.RefreshIfShown()

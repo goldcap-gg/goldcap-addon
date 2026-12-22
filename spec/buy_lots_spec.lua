@@ -187,4 +187,21 @@ describe("BuyLots", function()
       assert.equal(3, #L.AsLevels(lots))
     end)
   end)
+
+  -- What a line's reads left it with, for a second look at the same item (GC.Buy._StepByName).
+  it("takes the bought auction out of its row, and the row with its last one", function()
+    local lots = { { auctionID = 1, buyout = 85, count = 2 }, { auctionID = 2, buyout = 88, count = 1 } }
+    local left = L.Without(lots, 1)
+    assert.same({ { auctionID = 1, buyout = 85, count = 1 }, { auctionID = 2, buyout = 88, count = 1 } }, left)
+    assert.equal(2, lots[1].count) -- the read itself is not touched
+    assert.same({ { auctionID = 2, buyout = 88, count = 1 } }, L.Without(left, 1))
+    assert.same({}, L.Without(nil, 1))
+  end)
+
+  it("hands lots known from before back as variants to read, never as ones to bid on", function()
+    local lots = { { auctionID = 7, buyout = 85, count = 2, itemLevel = 11, itemSuffix = 14300, species = 0, ver = "12718" } }
+    assert.same({ { auctionID = 0, buyout = 85, count = 2, itemLevel = 11, itemSuffix = 14300, species = 0, ver = "12718" } },
+      L.Known(lots))
+    assert.equal(7, lots[1].auctionID)
+  end)
 end)
