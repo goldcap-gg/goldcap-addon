@@ -525,6 +525,13 @@ function GC.ForeverScan.New(driver)
     local answer = driver.startBrowse(kind)
     note("browse pass", kind, tostring(answer))
     if answer ~= "started" and answer ~= "running" then return false end
+    -- A pass already out over a list read to the end is the one its first stage asked for, in the
+    -- list's place: it is ended, and the list saved now. Waited for, it kept a whole list, read two
+    -- minutes in, unsaved for BROWSE_WAIT_SECONDS more (owner's journal, 2026-12-22).
+    if answer == "running" and not acc.partial then
+      endBrowse()
+      return false
+    end
     state = "browsing"
     token = token + 1
     local t = token

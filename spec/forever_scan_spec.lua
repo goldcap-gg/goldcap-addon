@@ -400,7 +400,7 @@ describe("ForeverScan", function()
       store.fold = { source = "replicate+browse", region = 90, realm = "Forever", faction = "Horde",
         at = now - 1800, rows = 9000, itemCount = 2, rev = 4,
         items = { [1000] = "999,40,4,;0x40", [9999] = "70,40,4,;5x10 5x30" } }
-      d.browseAnswer = ending == "the watchdog" and "running" or "started"
+      d.browseAnswer = "started"
       local s = GC.ForeverScan.New(driver())
       s:OnAuctionHouseShow()
       rows = dump(500, 1000)                     -- the whole book: item 1000 at 100-106c
@@ -631,7 +631,7 @@ describe("ForeverScan", function()
   end)
 
   it("saves a whole dump whole when the browse pass never finishes", function()
-    d.browseAnswer = "running"
+    d.browseAnswer = "started"
     local s = GC.ForeverScan.New(driver())
     s:OnAuctionHouseShow()
     rows = { { 2589, 20, 1340, true } }
@@ -699,7 +699,7 @@ describe("ForeverScan", function()
     end)
 
     it("saves what it has when no pass was left to give up", function()
-      d.browseAnswer = "running"
+      d.browseAnswer = "started"
       local stopped = 0
       local s = GC.ForeverScan.New(driver({ stopBrowse = function() stopped = stopped + 1 end }))
       s:OnAuctionHouseShow()
@@ -787,7 +787,6 @@ describe("ForeverScan", function()
     s:OnReplicateUpdate()                        -- the same stage again: nothing new
     assert.equal("browsing", s:State())
     rows = dump(5000)
-    d.browseAnswer = "running"                   -- the wide pass the first stage started still pages
     s:OnReplicateUpdate()
     assert.equal("reading", s:State())
     runRead(s)
@@ -797,6 +796,33 @@ describe("ForeverScan", function()
     assert.equal(5000, fold.rows)
     assert.is_nil(fold.partial)
     assert.equal(50, fold.itemCount)
+  end)
+
+  -- Owner's journal, 2026-12-22: the whole list, 371,952 rows, was read two minutes in, and was saved
+  -- three minutes after that: the wide pass of the first 1024 rows was still paging, and the scan
+  -- waited BROWSE_WAIT_SECONDS for its end. That pass stood in for the list, and the list is here.
+  it("saves a list read to the end at once, over the pass its first stage still has out", function()
+    d.browseAnswer = "started"
+    local stopped = 0
+    local s
+    s = GC.ForeverScan.New(driver({ stopBrowse = function()
+      stopped = stopped + 1
+      s:OnBrowsePassAbandoned({ [2589] = { floor = 1, qty = 1 } }) -- as the pass's own Abort says so
+    end }))
+    s:OnAuctionHouseShow()
+    rows = dump(GC.ForeverScan.C.SUSPECT_CAP)
+    runRead(s)
+    assert.equal("browsing", s:State())
+    rows = dump(5000)
+    d.browseAnswer = "running"
+    s:OnReplicateUpdate()
+    runRead(s)
+    assert.equal(1, stopped)
+    assert.is_false(s:IsBusy())
+    assert.equal(5000, store.fold.rows)
+    assert.equal("replicate", store.fold.source)
+    assert.is_nil(store.fold.partial)
+    assert.is_nil(noted("done")[2].givenUp)
   end)
 
   -- The first stage was read, its browse pass was given up (Auto switched on, the player's own
