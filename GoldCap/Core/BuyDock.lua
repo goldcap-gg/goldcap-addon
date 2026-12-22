@@ -64,9 +64,13 @@ function GC.BuyDock.View(d)
       or { key = "craft", args = { d.craft.unit } } }
   end
   -- A gear line (BUY 2.0 week 2): its lots by price, cheapest first, the ones over the cap marked;
-  -- with no cap, how to set one, since nothing is ever bid without it.
+  -- with no cap, since nothing is ever bid without one, the button sets it to the cheapest lot's price
+  -- (`raiseTo`), or the line says how to set one.
   if status == "lots" then
     local lots = d.lots
+    if d.raiseTo and lots and lots.groups and #lots.groups > 0 then
+      return { mode = "lots", primary = "raise", raiseTo = d.raiseTo, sub = { key = "lots", groups = lots.groups } }
+    end
     if lots and lots.why == "nocap" then
       return { mode = "lots", primary = "purchase", sub = { key = "nocap" } }
     end

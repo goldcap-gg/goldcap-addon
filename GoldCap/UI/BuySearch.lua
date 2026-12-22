@@ -13,7 +13,8 @@ local B = GC.Kit.Tokens.blizzard
 -- nothing else -- this file names no purchase call. What it buys is booked as BUY's purchases are,
 -- on no list. The line's cap is BUY's default: the item's market price times the player's BUY cap
 -- percent; the dock's RAISE CAP TO and a typed cap (the result's right-click) hold for this session.
--- No market price, no cap: gear is never bid on without one.
+-- Gear with no market price is capped at the price its row shows: the player clicked it seeing that
+-- figure, and gear is never bid on without a cap.
 --
 -- The request itself is Core/BuySearchModel.lua's, under the addon's request rules; this file is
 -- its driver and the drawing. The browse answer is offered here by UI/SniperFrame.lua's
@@ -28,7 +29,8 @@ local S = GC.BuySearch
 -- and the companion leaves it off what it uploads anyway.
 S.CODE = "buy search"
 -- The player's own price per item for a result, for this session (UI/BuyFrame.lua's lineCapsFor),
--- and what the opened result has bought (its run's progress). Never in SavedVariables.
+-- and what the opened result has bought (its run's progress), both by the line's key (lineKey).
+-- Never in SavedVariables.
 S._caps = {}
 S._progress = {}
 
@@ -99,6 +101,12 @@ local function rowById(id)
   end
   return nil
 end
+
+-- Gear is bought by its own item key, so its line, its cap and its read are the row's own and not the
+-- item's: "of Power" opened after "of Defense" showed Defense's lots for half a second and held to
+-- Defense's cap (owner's recording, 22.12). Anything else is the item.
+local function isGear(row) return row.known and row.commodity == false end
+local function lineKey(row) return isGear(row) and row.id or row.itemID end
 
 -- The browse sorts Blizzard's own Buy list sends: cheapest first, then by name.
 local function browseSorts()
@@ -173,14 +181,34 @@ function S.Open(id, qty)
   if not row or GC.Buy._InFlight() then return false end
   qty = qty or (opened == id and openedQty) or (request.query and request.query.qty) or 1
   if opened ~= id then S._progress = {} end
-  local line = { i = row.itemID, q = qty, n = row.name,
-    key = (row.known and row.commodity == false) and row.itemKey or nil }
+  local gear = isGear(row)
+  local line = { i = row.itemID, q = qty, n = row.name, id = gear and row.id or nil,
+    key = gear and row.itemKey or nil, sp = gear and row.minPrice or nil }
   if not GC.Buy._OpenSearchRun({ code = S.CODE, name = row.name, lines = { line } }) then return false end
   opened, openedQty = id, qty
   GC.Buy.RefreshIfShown()
   -- The dock asks for its line's price at once, as a click on a list's line does.
   GC.Buy.Tick()
   return true
+end
+
+--- A click on a result opens it. On the one already open, with everything it asked for bought, it
+--- starts over: the same item once more.
+function S.Pick(id)
+  if id == opened and not GC.Buy._InFlight() then
+    local row = rowById(id)
+    local line = row and GC.Buy._SearchRun() and GC.Buy._LineFor(lineKey(row)) or nil
+    if line and line.done then S._progress = {} end
+  end
+  return S.Open(id)
+end
+
+--- `qty` of the opened result was bought (UI/BuyFrame.lua's settlePurchase): its row counts that many
+--- fewer. The browse answer is from before the purchase, and the row went on offering the lot just
+--- bought (owner's recording, 22.12).
+function S.OnBought(qty)
+  local row = opened and rowById(opened) or nil
+  if row then row.available = math.max(0, (row.available or 0) - (qty or 0)) end
 end
 
 --- The opened result asks for `qty` now (the box under the results); what it bought stays.
@@ -224,7 +252,9 @@ local function rowVersion(row)
 end
 
 --- Adds `qty` of the row's item to the list `code`, or to a new list with nil, and says so under the
---- results. A row of a random suffix adds a line that buys that suffix alone (rowVersion). That list
+--- results. A row of a random suffix adds a line that buys that suffix alone (rowVersion), beside any
+--- other suffix the list has. Its cap goes with it: the one typed here, else the price in the row
+--- while the item has no market price (`sp`, Core/BuyRun.lua). That list
 --- is the one the search adds to from now on (GC.Buy._SwapAside), and the one "Back" brings up. The
 --- search stays on screen. Answers whether it added.
 function S.AddToList(id, code, qty)
@@ -236,9 +266,12 @@ function S.AddToList(id, code, qty)
     code = made and made.code
   end
   local ver = rowVersion(row)
-  local before = code and GC.AppRuns.LineVer(code, row.itemID)
-  if not (code and GC.AppRuns.AddLines(code, { { i = row.itemID, q = qty,
-      h = GC.Buy.HaveOf and GC.Buy.HaveOf(row.itemID) or nil, ver = ver } })) then return false end
+  if not code then return false end
+  local run, _, keys = GC.AppRuns.AddLines(code, { { i = row.itemID, q = qty,
+    h = GC.Buy.HaveOf and GC.Buy.HaveOf(row.itemID) or nil, ver = ver, sp = isGear(row) and row.minPrice or nil } })
+  if not run then return false end
+  local cap = S._caps[lineKey(row)]
+  if cap and keys and keys[1] then GC.Buy._SetLineCap(code, keys[1], cap) end
   if type(GC.db) == "table" then
     GC.db.buyRecents = GC.BuyRecents.Push(GC.db.buyRecents,
       { i = row.itemID, q = qty, n = row.name, v = ver })
@@ -247,11 +280,6 @@ function S.AddToList(id, code, qty)
   local label = GC.AppRuns.Label(GC.AppRuns.Get(code))
   note = (made and GC.L["Added %d× %s to a new list, %s."] or GC.L["Added %d× %s to %s."])
     :format(qty, nameOf(row), label)
-  -- A suffix added to a line that buys any version, or the item to one that bought suffixes, leaves
-  -- the line buying any version (GC.AppRuns.AddLines): said, since the note named the suffix.
-  if (ver or type(before) == "string") and GC.AppRuns.LineVer(code, row.itemID) == false then
-    note = note .. " " .. (GC.L["The list buys any version of %s."]):format(itemName(row.itemID) or nameOf(row))
-  end
   GC.Buy._listMeta = {}
   GC.Buy.RefreshIfShown()
   return true
@@ -306,12 +334,12 @@ function S.OpenMenu(owner, id)
       root:CreateButton(menuText(GC.BuyLists.Title(run)), function() add(id, code, qty) end)
     end
     root:CreateButton(menuText(GC.L["New list"]), function() add(id, nil, qty) end)
-    local line = opened == id and GC.Buy._SearchRun() and GC.Buy._LineFor(row.itemID) or nil
+    local line = opened == id and GC.Buy._SearchRun() and GC.Buy._LineFor(lineKey(row)) or nil
     if line and not GC.Buy._InFlight() then
       root:CreateDivider()
-      root:CreateButton(menuText(GC.L["Change the cap…"]), function() GC.Buy._EditLineCap(owner, row.itemID) end)
+      root:CreateButton(menuText(GC.L["Change the cap…"]), function() GC.Buy._EditLineCap(owner, line.id) end)
       if line.capFrom == "yours" then
-        root:CreateButton(menuText(GC.L["Use the default cap"]), function() GC.Buy._EditLineCap(nil, row.itemID) end)
+        root:CreateButton(menuText(GC.L["Use the default cap"]), function() GC.Buy._EditLineCap(nil, line.id) end)
       end
     end
   end)
@@ -547,7 +575,7 @@ local function rowAt(i)
   row:SetScript("OnMouseUp", function(self, button)
     if not self.id then return end
     if button == "RightButton" then S.OpenMenu(self, self.id) return end
-    if button == "LeftButton" then S.Open(self.id) end
+    if button == "LeftButton" then S.Pick(self.id) end
   end)
   row:SetScript("OnEnter", function(self) S._ShowTip(self) end)
   row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -555,20 +583,38 @@ local function rowAt(i)
   return row
 end
 
--- The game's own tooltip for the item, beside the window, with what a click does under it. A gear
--- variant's level is its own key's, which the item's base tooltip would contradict: it is named by
--- itself instead.
+-- The tooltip of the row's own item key, as Blizzard's own browse rows show it
+-- (Blizzard_AuctionHouseUtil.lua, both games): this suffix at this level, with its stats. The item's
+-- base tooltip has neither, and the row used to show no more than its name and level ("doesn't show
+-- what the item gives", owner, 22.12). Answers whether the client drew one; a pet has another tooltip.
+local function keyTooltip(row)
+  local key = row.itemKey
+  if not GameTooltip.SetItemKey or (key.battlePetSpeciesID or 0) ~= 0 then return false end
+  local required
+  if C_AuctionHouse.GetItemKeyRequiredLevel then
+    local ok, level = pcall(C_AuctionHouse.GetItemKeyRequiredLevel, key)
+    required = ok and level or nil
+  end
+  local ok = pcall(GameTooltip.SetItemKey, GameTooltip, key.itemID, key.itemLevel or 0, key.itemSuffix or 0, required)
+  return ok and (GameTooltip.NumLines == nil or GameTooltip:NumLines() > 0)
+end
+
+-- The game's own tooltip for the row, beside the window, with what a click does under it. A gear
+-- variant the client draws no tooltip for is named with its level instead: the item's base tooltip
+-- would contradict it.
 function S._ShowTip(owner)
   local row = rowById(owner.id)
   if not (row and GameTooltip) then return end
   local tip = GC.Util.ClientText
   local dim = B.text3
   GC.Theme.ItemTooltipOutside(owner, GC.Buy._view.container:GetParent())
-  if row.known and row.commodity == false and row.itemLevel > 0 then
-    GameTooltip:SetText(tip(GC.Theme.WithQuality(nameOf(row), row.itemID, nil, true)))
-    GameTooltip:AddLine(tip((GC.L["ilvl %d"]):format(row.itemLevel)), B.tipWhite[1], B.tipWhite[2], B.tipWhite[3])
-  else
+  if not isGear(row) then
     GameTooltip:SetItemByID(row.itemID)
+  elseif not keyTooltip(row) then
+    GameTooltip:SetText(tip(GC.Theme.WithQuality(nameOf(row), row.itemID, nil, true)))
+    if row.itemLevel > 0 then
+      GameTooltip:AddLine(tip((GC.L["ilvl %d"]):format(row.itemLevel)), B.tipWhite[1], B.tipWhite[2], B.tipWhite[3])
+    end
   end
   GameTooltip:AddLine(" ")
   GameTooltip:AddLine(GC.Util.WrapText(tip(GC.L["Click to buy it here. Right-click to add it to a list."])), dim[1], dim[2], dim[3], true)
@@ -624,7 +670,7 @@ local function paintRow(row, r)
     row.iconEdge:Hide()
   end
   local label = r.known and Theme.WithQuality(nameOf(r), r.itemID, 12) or nameOf(r)
-  if r.known and r.commodity == false and r.itemLevel > 0 then
+  if isGear(r) and r.itemLevel > 0 then
     label = ("%s · %s"):format(label, (GC.L["ilvl %d"]):format(r.itemLevel))
   end
   -- Cleared first: SetText with the text a string already holds does not draw it again, and a row
@@ -636,8 +682,10 @@ local function paintRow(row, r)
   row.price:SetText(r.minPrice and GC.Util.Money(r.minPrice) or "")
   row.avail:SetText("")
   row.avail:SetText(GC.Util.IntText(r.available or 0))
-  setColor(row.price, Theme.color.fg)
-  setColor(row.avail, Theme.color.fgMuted)
+  -- The last one was bought here: its price is of a lot that is gone.
+  local gone = (r.available or 0) == 0
+  setColor(row.price, gone and Theme.color.fgDim or Theme.color.fg)
+  setColor(row.avail, gone and Theme.color.fgDim or Theme.color.fgMuted)
   row:Show()
 end
 

@@ -187,7 +187,7 @@ describe("row button labels fit the button", function()
       keys = { "BUY ONE · %s" } },
     -- Its raise: the words before the price, which is up to about eight characters of its own.
     { what = "the BUY dock button's raise, before its price", budget = 17, strip = "%%s",
-      keys = { "RAISE CAP TO %s" } },
+      keys = { "RAISE CAP TO %s", "SET CAP TO %s" } },
     { what = "the BUY dock's second button", budget = 12, keys = { "Cancel", "Skip" } },
     -- UI/BuyVendorPanel.lua: the vendor panel's button is as wide as its label, up to the 200px the
     -- panel's column leaves it -- 25 at 1.3 -- and the price takes about eight of those.

@@ -362,7 +362,7 @@ describe("locale layer", function()
       "a vendor sells it for %s each · the auction house asks %s", "a vendor sells it",
       "craft it for %s each", "craft it for %s each · %s here", "craft it yourself",
       "already in your bags and bank", "the cheapest is %s, your cap is %s",
-      "nothing at or under your cap of %s", "RAISE CAP TO %s", "Skip",
+      "nothing at or under your cap of %s", "RAISE CAP TO %s", "SET CAP TO %s", "Skip",
       "PRICE EACH", "%s under your cap", "at a vendor · %s each", "at a vendor", "craft it · %s each",
       "bought", "skipped for now",
       "%d of %d done", "no cap", "cap %s",
@@ -440,9 +440,11 @@ describe("locale layer", function()
   -- The owner plays in Russian: the words the dock and the rows say most, pinned as they read.
   it("says the BUY dock's words naturally in Russian and Ukrainian", function()
     local expected = {
-      ruRU = { ["BUY %d"] = "КУПИТЬ %d", ["RAISE CAP TO %s"] = "ПОДНЯТЬ ДО %s", ["Skip"] = "Пропустить",
+      ruRU = { ["BUY %d"] = "КУПИТЬ %d", ["RAISE CAP TO %s"] = "ПОДНЯТЬ ДО %s",
+               ["SET CAP TO %s"] = "ПОТОЛОК %s", ["Skip"] = "Пропустить",
                ["Your cap"] = "Ваш потолок", ["no cap"] = "без потолка" },
-      ukUA = { ["BUY %d"] = "КУПИТИ %d", ["RAISE CAP TO %s"] = "ПІДНЯТИ ДО %s", ["Skip"] = "Пропустити",
+      ukUA = { ["BUY %d"] = "КУПИТИ %d", ["RAISE CAP TO %s"] = "ПІДНЯТИ ДО %s",
+               ["SET CAP TO %s"] = "СТЕЛЯ %s", ["Skip"] = "Пропустити",
                ["Your cap"] = "Ваша стеля", ["no cap"] = "без стелі" },
     }
     for code, strings in pairs(expected) do

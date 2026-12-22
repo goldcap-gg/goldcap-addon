@@ -769,4 +769,27 @@ describe("BuyRun: a line the route crafts itself", function()
     assert.equal(30, line.buy)
     assert.equal(30 * 160, obj:Totals().left)
   end)
+
+  -- Core/AppRuns.lua's AddLines: another suffix of an item is a line of its own, with its own key.
+  it("keeps two lines of one item apart: their caps, what each bought, and what is left to buy", function()
+    local progress = {}
+    local obj = GC.BuyRun.New({ code = "game-1", name = "Knives", updatedAt = 1, lines = {
+      { i = 70, q = 1, ver = "12721", sp = 15030 }, { id = "70/12718", i = 70, q = 2, ver = "12718", sp = 21000 },
+    } }, { now = function() return 1000 end, haveOf = function() return 0 end, usualUnit = function() end,
+           capPct = function() return 130 end, progress = function() return progress end,
+           lineCaps = function() return { ["70/12718"] = 25000 } end })
+    obj:Refresh()
+    local first, second = obj:Lines()[1], obj:Lines()[2]
+    assert.same({ 70, "70/12718" }, { first.id, second.id })
+    -- With no market price the cap is the price seen when it was picked, until the player types one.
+    assert.same({ 15030, "seen", 25000, "yours" }, { first.cap, first.capFrom, second.cap, second.capFrom })
+    obj:RecordPurchase("70/12718", 2, 42000, 1001)
+    obj:Refresh()
+    local byId = {}
+    for _, l in ipairs(obj:Lines()) do byId[l.id] = l end
+    assert.is_true(byId["70/12718"].done)
+    assert.same({ 0, 1 }, { byId[70].bought, byId[70].buy })
+    assert.equal(2, progress["70/12718"].bought)
+    assert.is_nil(progress[70])
+  end)
 end)

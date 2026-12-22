@@ -61,6 +61,21 @@
 - SELL: when POST on a row cannot go, the answer in the bottom panel names that row's item.
 - SELL: posting from the bottom of the list up takes one press an item, as going down does. GoldCap now
   prices the rows above the one you post too, not only those under it.
+- WoW: Forever: BUY, each suffix you add to a list is a line of its own, with its own cap and count. Jagged
+  Knives of Power and of Defense, added one after the other, made one line, "(2 versions) ×2", which two
+  of either filled. Lines already joined stay joined: remove such a line and add the suffixes again.
+- BUY search: gear with no market price is bought right away, up to the price its row shows. It said "set
+  a cap first" until you typed one. In a list, SET CAP TO sets the cap to the cheapest one's price.
+- BUY search: hovering over a piece of gear shows the game's full tooltip, with the stats of that suffix.
+  It showed the name and the item level only.
+- BUY search: each suffix keeps its own cap and prices. Opening another one showed the last one's for a
+  moment. A cap you typed there goes with the item when you add it to a list.
+- BUY search: after a purchase the row counts what is left, and the bottom panel says what you bought and
+  for how much. Click the row to buy it again.
+- BUY: two prices that differ only in copper are written in full. It said "the cheapest is 1g 50s, your cap
+  is 1g 50s". A cap typed as the price you see now covers its copper too.
+- BUY: COST of several pieces of gear adds up what each one is listed for. It took the first one's price
+  for all of them.
 
 ## 0.62.1 (2026-12-21)
 

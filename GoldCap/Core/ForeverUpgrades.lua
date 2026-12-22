@@ -1851,9 +1851,11 @@ end
 -- with a version counts only what it bought, never what the bags hold (Core/BuyRun.lua). Each
 -- answer is a new list; the lines handed in are left as they are.
 
+-- The item's own line: one added beside it in BUY (another suffix, `id`, Core/AppRuns.lua's AddLines)
+-- has its own count and cap there, and is left alone here.
 local function lineOf(lines, itemID)
   for i, line in ipairs(lines or {}) do
-    if line.i == itemID then return line, i end
+    if line.i == itemID and not line.id then return line, i end
   end
   return nil, nil
 end

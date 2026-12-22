@@ -2984,13 +2984,20 @@ describe("BUY purchase", function()
       assert.equal(1, runLine(201).bought)
     end)
 
-    it("never bids without a cap", function()
+    -- Owner's recording, 22.12: the button read "set a cap first", and the price had to be typed. It
+    -- sets the cap itself now, to the cheapest lot it found, and bids nothing on that press.
+    it("never bids without a cap, and sets it to the cheapest lot's price in one press", function()
       gearRun({ i = 201, q = 1 })
       readBoots()
-      assert.equal("set a cap first", dock().buy.label)
-      assert.is_false(dock().buy.enabled)
+      assert.equal("SET CAP TO 900c", dock().buy.label)
+      assert.is_true(dock().buy.enabled)
       press()
       assert.equal(0, #placed)
+      assert.equal(900, runLine(201).cap)
+      if dock().buy.label == "..." then readBoots() end
+      assert.equal("BUY ONE · 900c", dock().buy.label)
+      press()
+      assert.equal(1, #placed)
     end)
 
     it("reads the line again once a cap is typed for it", function()
@@ -3137,10 +3144,32 @@ describe("BUY purchase", function()
       assert.equal("900c · 4 lots   1000c · over your cap", dock().sub:GetText())
     end)
 
-    it("says how to set a cap on a gear line that has none", function()
+    -- Owner's recording, 22.12: "the cheapest is 1g 50s, your cap is 1g 50s", with 30 copper between them.
+    it("writes two prices whole when they read the same without their copper", function()
+      assert.equal(GC.Util.CoinText(15030), GC.Buy._Apart(15030, 15000))
+      assert.equal(GC.Buy._Apart(15000, 15000), GC.Buy._Apart(15000, 900))
+      assert.is_nil(GC.Buy._Apart(15000, 15000):find("0c", 1, true))
+      assert.is_truthy(GC.Buy._Apart(15000, 15030) ~= GC.Buy._Apart(15030, 15000))
+    end)
+
+    it("takes a cap typed as the price on screen for the whole price, its copper too", function()
+      LOTS = { lot(11, 15030, 1) }
+      gearRun({ i = 201, q = 1, cc = 9000 })
+      readBoots()
+      local commit
+      GC.BuyCapEditor = { Open = function(_, opts) commit = opts.onCommit end }
+      GC.Buy._EditLineCap({}, 201)
+      commit(15000)
+      assert.equal(15030, runLine(201).cap)
+      -- Any other figure is what was typed.
+      commit(14000)
+      assert.equal(14000, runLine(201).cap)
+    end)
+
+    it("shows the lots of a gear line that has no cap beside the button that sets one", function()
       gearRun({ i = 201, q = 1 })
       readBoots()
-      assert.equal("no cap for this item. Right-click the line to set one", dock().sub:GetText())
+      assert.equal("900c · 4 lots   1000c · 2 lots   1900c · 1 lot", dock().sub:GetText())
     end)
 
     it("says the floor on a gear line that has one", function()

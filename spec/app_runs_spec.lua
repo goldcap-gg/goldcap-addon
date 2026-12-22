@@ -706,6 +706,25 @@ describe("AppRuns", function()
       assert.is_nil(run.lines[3].h)
     end)
 
+    -- Owner's recording, 22.12: Defense, Fire Protection and Power added one after the other read
+    -- "Jagged Knives (3 versions) ×3", one cap and one count for the three.
+    it("adds another version of an item as a line of its own, and more of the same version to its line", function()
+      local run = GC.AppRuns.NewList(nil, { { i = 15210, q = 1, ver = "12721" } })
+      local _, n, keys = GC.AppRuns.AddLines(run.code, { { i = 15210, q = 1, ver = "12718", sp = 15030 },
+        { i = 2589, q = 5 }, { i = 15210, q = 2, ver = "12721" }, { i = 15210, q = 1 } })
+      assert.equal(4, n)
+      assert.same({ "15210/12718", 2589, 15210, "15210/any" }, keys)
+      local shown = {}
+      for i, line in ipairs(run.lines) do shown[i] = { GC.AppRuns.LineId(line), line.q, line.ver or "-", line.sp or 0 } end
+      assert.same({ { 15210, 3, "12721", 0 }, { "15210/12718", 1, "12718", 15030 }, { 2589, 5, "-", 0 },
+        { "15210/any", 1, "-", 0 } }, shown)
+      -- One line goes without the others, and a key is never given twice.
+      assert.is_truthy(GC.AppRuns.RemoveLine(run.code, 15210))
+      _, _, keys = GC.AppRuns.AddLines(run.code, { { i = 15210, q = 1, ver = "12721" }, { i = 15210, q = 1, ver = "12718" } })
+      assert.same({ "15210/12721", "15210/12718" }, keys)
+      assert.equal(2, run.lines[1].q)
+    end)
+
     it("keeps a line's versions and joins them when one item is merged twice", function()
       local run = GC.AppRuns.NewList(nil, { { i = 15210, q = 1, ver = "12721" }, { i = 15210, q = 1, ver = "12718" },
         { i = 15211, q = 1, ver = "12729" }, { i = 15211, q = 1 } })
@@ -713,14 +732,6 @@ describe("AppRuns", function()
       assert.same({ 15210, 2, "12718,12721" }, { run.lines[1].i, run.lines[1].q, run.lines[1].ver })
       assert.same({ 15211, 2 }, { run.lines[2].i, run.lines[2].q })
       assert.is_nil(run.lines[2].ver)                               -- one of them buys any version
-      -- Added to, the same rule: a pinned addition widens the pin, one with none drops it.
-      GC.AppRuns.AddLines(run.code, { { i = 15210, q = 1, ver = "12718" }, { i = 2589, q = 5 } })
-      assert.same({ 3, "12718,12721" }, { run.lines[1].q, run.lines[1].ver })
-      assert.is_nil(run.lines[3].ver)
-      GC.AppRuns.AddLines(run.code, { { i = 15210, q = 1, ver = "0" } })
-      assert.equal("0,12718,12721", run.lines[1].ver)
-      GC.AppRuns.AddLines(run.code, { { i = 15210, q = 1 } })
-      assert.is_nil(run.lines[1].ver)
       -- What is not a version is none; a union too long keeps the first line's and what fits.
       local long = {}
       for n = 1, 25 do long[n] = tostring(12700 + n) end            -- 149 characters: room for one more

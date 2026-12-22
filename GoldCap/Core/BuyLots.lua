@@ -151,6 +151,21 @@ function GC.BuyLots.Next(lots, cap, minIlvl, money, version)
   return nil, "none"
 end
 
+-- What `count` lots come to, cheapest first: each lot at its own price, and any more than are up at the
+-- last one's. A line of three with two at 1g 50s and one at 2g 10s said 4g 50s (owner's recording, 22.12).
+-- Nil with no lot the line may take.
+function GC.BuyLots.Cost(lots, count, minIlvl, version)
+  local left, total, last = count, 0, nil
+  for _, lot in ipairs(lots or {}) do
+    if left <= 0 then break end
+    if eligible(lot, minIlvl, version) then
+      local take = math.min(lot.count, left)
+      left, total, last = left - take, total + take * lot.buyout, lot.buyout
+    end
+  end
+  return last and total + left * last or nil
+end
+
 -- The same lots as the price ladder every other BUY line has, so the tooltip, the row status and the
 -- cap raise read a lot line exactly as they read a commodity.
 function GC.BuyLots.AsLevels(lots, minIlvl, version)

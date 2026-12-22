@@ -57,13 +57,18 @@ local function capFor(src, usual, capPct, own)
   local absolute = num(src.cc)
   if absolute and absolute > 0 then return math.floor(absolute), "target" end
   if usual then return math.floor(usual * capPct / 100), "default" end
+  -- No market price: what the player saw one go for when they picked it (the BUY search).
+  local seen = num(src.sp)
+  if seen and seen > 0 then return math.floor(seen), "seen" end
   return nil, nil
 end
 
 function GC.BuyRun.New(run, driver)
   local obj = {}
   local lines = {}    -- rebuilt by Refresh(), in display order
-  local perItem = {}  -- itemID -> { bought, spent, floor, floorAt, boughtAt }; survives Refresh()
+  -- line id -> { bought, spent, floor, floorAt, boughtAt }; survives Refresh(). A line's id is its item
+  -- id, unless its list has the item on another line too (Core/AppRuns.lua's AddLines).
+  local perItem = {}
   -- What this character has already bought for this run, kept by the driver across sessions
   -- (driver.progress(code) hands back a table the driver persists; nil when it keeps none).
   -- Floors stay in memory -- a price from a previous session is not a quote -- but bought and
@@ -73,14 +78,14 @@ function GC.BuyRun.New(run, driver)
   -- Bought and spent are read from the saved score on every call, not once: the craft queue's
   -- list lowers it in place when a craft used units (GC.AppRuns.SetLines), also while this run is
   -- on screen with a purchase in the client's hands, and RecordPurchase must add to that.
-  local function stateFor(itemID)
-    local state = perItem[itemID]
+  local function stateFor(id)
+    local state = perItem[id]
     if not state then
       state = { bought = 0, spent = 0 }
-      perItem[itemID] = state
+      perItem[id] = state
     end
     if progress then
-      local saved = type(progress[itemID]) == "table" and progress[itemID] or nil
+      local saved = type(progress[id]) == "table" and progress[id] or nil
       state.bought = saved and tonumber(saved.bought) or 0
       state.spent = saved and tonumber(saved.spent) or 0
       state.boughtAt = saved and saved.boughtAt or nil
@@ -88,9 +93,9 @@ function GC.BuyRun.New(run, driver)
     return state
   end
 
-  local function findLine(itemID)
+  local function findLine(id)
     for i = 1, #lines do
-      if lines[i].itemID == itemID then return lines[i] end
+      if lines[i].id == id then return lines[i] end
     end
     return nil
   end
@@ -106,10 +111,11 @@ function GC.BuyRun.New(run, driver)
   local function baseEntries()
     local entries, byItem = {}, {}
     for _, src in ipairs(run.lines or {}) do
-      local state = stateFor(src.i)
+      local id = src.id or src.i
+      local state = stateFor(id)
       local version = versionSet(src.ver)
       local entry = {
-        itemID = src.i, name = src.n, need = src.q or 0,
+        id = id, itemID = src.i, name = src.n, need = src.q or 0,
         -- A line pinned to versions (the HERO tab's, Core/ForeverUpgrades.lua's ListAdd) counts
         -- only what it bought: the bags, the bank and the mail can hold another version of the
         -- item, or the very piece the tab weighed the line against, and either read as done a line
@@ -124,7 +130,7 @@ function GC.BuyRun.New(run, driver)
         -- untouched: whether the client can convert an hour into realm time, and whether the
         -- number is worth saying at all, is the caller's question (UI/BuyFrame.lua).
         cheapHour = num(src.ch), cheapPct = num(src.cp),
-        capCopper = num(src.cc),
+        capCopper = num(src.cc), seenUnit = num(src.sp),
         realmName = src.rl and src.rl.n or nil, realmID = src.rl and src.rl.id or nil,
         -- The item level an alert group's gear member asks for (Core/AppRuns.lua's copyLine):
         -- UI/BuyFrame.lua says it on the line and narrows the search it opens to it.
@@ -148,7 +154,7 @@ function GC.BuyRun.New(run, driver)
       entries[#entries + 1] = entry
       -- Core/AppRuns.lua already merges duplicate item ids; the `or` is for a run handed
       -- straight to New() that did not go through it. The FIRST entry keeps the item.
-      byItem[entry.itemID] = byItem[entry.itemID] or entry
+      if entry.id == entry.itemID then byItem[entry.itemID] = byItem[entry.itemID] or entry end
     end
     return entries, byItem
   end
@@ -171,7 +177,7 @@ function GC.BuyRun.New(run, driver)
     while index <= #entries do
       local parent = entries[index]
       local at = index
-      if parent.craft and not parent.parent and not parent.make and splits[parent.itemID] then
+      if parent.craft and not parent.parent and not parent.make and splits[parent.id] then
         parent.kind = "craft"
         parent.crafts = math.ceil(
           math.max(0, parent.need - math.max(parent.have, parent.bought)) / parent.craft.craftedQty)
@@ -184,13 +190,13 @@ function GC.BuyRun.New(run, driver)
             if seen then
               seen.need = seen.need + add
               seen.forCraft = seen.forCraft or {}
-              seen.forCraft[parent.itemID] = (seen.forCraft[parent.itemID] or 0) + add
+              seen.forCraft[parent.id] = (seen.forCraft[parent.id] or 0) + add
             else
               at = at + 1
               local state = stateFor(reagent.itemID)
               local child = {
-                itemID = reagent.itemID, name = reagent.name, need = add,
-                parent = parent.itemID, vendor = reagent.vendor,
+                id = reagent.itemID, itemID = reagent.itemID, name = reagent.name, need = add,
+                parent = parent.id, vendor = reagent.vendor,
                 lineUsual = reagent.usual, vendorUnit = reagent.vendorUnit,
                 have = driver.haveOf(reagent.itemID), bought = state.bought, spent = state.spent,
                 floor = state.floor, floorAt = state.floorAt,
@@ -231,9 +237,9 @@ function GC.BuyRun.New(run, driver)
       -- or an alert group's own target price -- numbers the player chose, which a percentage of
       -- the site's reference price has nothing to say about: it would either buy above them or
       -- refuse the very lots they let through. Everything else is capped as it always was.
-      -- `capFrom` says whose ceiling it is ("yours" / "target" / "default"), for the words.
-      entry.cap, entry.capFrom = capFor({ cc = entry.capCopper }, entry.usual, capPct,
-        lineCaps and lineCaps[entry.itemID])
+      -- `capFrom` says whose ceiling it is ("yours" / "target" / "default" / "seen"), for the words.
+      entry.cap, entry.capFrom = capFor({ cc = entry.capCopper, sp = entry.seenUnit }, entry.usual,
+        capPct, lineCaps and lineCaps[entry.id])
       -- A line pinned to versions says what those go for. The cap above stays off the item's own price.
       if entry.version and driver.versionUnit then
         local unit = driver.versionUnit(entry.itemID, entry.version, entry.usual)
@@ -275,7 +281,7 @@ function GC.BuyRun.New(run, driver)
       end
       bucket[#bucket + 1] = entry
       index = index + 1
-      while index <= #entries and entries[index].parent == entry.itemID do
+      while index <= #entries and entries[index].parent == entry.id do
         bucket[#bucket + 1] = entries[index]
         index = index + 1
       end
@@ -316,11 +322,11 @@ function GC.BuyRun.New(run, driver)
 
   -- A floor learned from a keys batch or a manual search: the best price actually seen for
   -- this item, which Totals() prefers over the usual price the moment it exists.
-  function obj:SetFloor(itemID, unitCopper, at)
-    local state = stateFor(itemID)
+  function obj:SetFloor(id, unitCopper, at)
+    local state = stateFor(id)
     state.floor = unitCopper
     state.floorAt = at
-    local line = findLine(itemID)
+    local line = findLine(id)
     if line then
       line.floor = unitCopper
       line.floorAt = at
@@ -331,8 +337,8 @@ function GC.BuyRun.New(run, driver)
   -- need is met or the next level's unit price exceeds the cap -- a line with no usual
   -- price has no cap and simply buys the whole need. This only estimates; it records
   -- nothing, so the caller commits with RecordPurchase once the real purchase succeeds.
-  function obj:PurchaseQuantity(itemID, ladder)
-    local line = findLine(itemID)
+  function obj:PurchaseQuantity(id, ladder)
+    local line = findLine(id)
     -- A craft line is not bought: its units come out of the reagents under it, which are lines
     -- of their own. Refused here as well as in the caller's own `buyable` check -- this is the
     -- function that says how much gold a click may spend.
@@ -355,15 +361,15 @@ function GC.BuyRun.New(run, driver)
   -- Commits a purchase. `bought` accumulates across the whole run (a partial buy today,
   -- more tomorrow), so `buy` is recomputed from it with the same formula Refresh() uses --
   -- max(have, bought), see there -- rather than decremented: the two must never drift apart.
-  function obj:RecordPurchase(itemID, qty, totalCopper, at)
-    local state = stateFor(itemID)
+  function obj:RecordPurchase(id, qty, totalCopper, at)
+    local state = stateFor(id)
     state.bought = state.bought + qty
     state.spent = state.spent + totalCopper
     state.boughtAt = at
     if progress then
-      progress[itemID] = { bought = state.bought, spent = state.spent, boughtAt = at }
+      progress[id] = { bought = state.bought, spent = state.spent, boughtAt = at }
     end
-    local line = findLine(itemID)
+    local line = findLine(id)
     if line then
       line.bought = state.bought
       line.spent = state.spent

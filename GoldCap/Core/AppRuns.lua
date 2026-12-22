@@ -159,12 +159,22 @@ local function copyLine(raw)
     mk = raw.mk == true or nil,
     -- The versions of the item the line buys (joinVer above); absent, any.
     ver = copyVer(raw.ver),
+    -- What the line is called apart from its item, on a list that has the item twice (AddLines): its
+    -- progress and its cap are kept under it (lineId). Absent, the item id is.
+    id = (type(raw.id) == "string" and raw.id ~= "") and raw.id or nil,
+    -- The unit price the player saw in the BUY search when they added the line: its cap while the item
+    -- has no market price (Core/BuyRun.lua).
+    sp = (num(raw.sp) and raw.sp > 0) and math.floor(raw.sp) or nil,
     -- What the character held of the item when the player added the line by hand (the BUY box,
     -- the auction house search): the line asks for `q` MORE than that. Absent on every list that
     -- is a shopping list for something (the site's, a craft queue's), where what is held counts.
     h = (num(raw.h) and raw.h >= 0) and math.floor(raw.h) or nil,
   }
 end
+
+-- A line's own key: its item id, unless it was added beside another line of the same item (AddLines).
+local function lineId(line) return line.id or line.i end
+GC.AppRuns.LineId = lineId
 
 -- One line per item id, quantities summed. A run is allowed to name the same reagent twice --
 -- two recipes on one shopping list do it constantly -- but Core/BuyRun.lua keys its purchase
@@ -178,7 +188,7 @@ local function mergeLines(rawLines)
   for _, rawLine in ipairs(rawLines) do
     local line = copyLine(rawLine)
     if line then
-      local seen = byItem[line.i]
+      local seen = byItem[lineId(line)]
       if seen then
         seen.q = seen.q + line.q
         seen.ver = joinVer(seen.ver, line.ver)
@@ -187,7 +197,7 @@ local function mergeLines(rawLines)
           seen.minIlvl = line.minIlvl
         end
       else
-        byItem[line.i] = line
+        byItem[lineId(line)] = line
         lines[#lines + 1] = line
       end
     end
@@ -738,44 +748,50 @@ function GC.AppRuns.Move(code, delta)
   return true
 end
 
---- Adds lines ({ i, q, ver? }) to one of the player's own lists: an item it already has grows by the
---- quantity, and buys the versions of both (joinVer), a new one goes at the end. Returns the run
---- and how many items were given, or nil.
+--- Adds lines ({ i, q, ver?, sp? }) to one of the player's own lists: the line that buys the same
+--- versions of the item grows by the quantity, anything else goes at the end as a line of its own, so
+--- "of Power" and "of Defense" added one after the other are one of each, each with its own cap and its
+--- own count. They were one line, "(2 versions) ×2", which two of either filled (owner's recording,
+--- 22.12). Returns the run, how many lines were given and each one's key (lineId), or nil.
 function GC.AppRuns.AddLines(code, lines)
   local run = GC.AppRuns.Get(code)
   if not GC.AppRuns.IsLocal(run) then return nil end
-  local added = mergeLines(lines or {})
-  local byItem = {}
-  for _, line in ipairs(run.lines) do byItem[line.i] = line end
-  for _, line in ipairs(added) do
-    local have = byItem[line.i]
-    if have then
-      -- More of a line that never said what was held: what covered it until now still does, and
-      -- the rest of what is held is the player's own stock, which the units added are not for.
-      if line.h and not have.h then have.h = math.max(line.h - have.q, 0) end
-      have.q = have.q + line.q
-      have.ver = joinVer(have.ver, line.ver)
-    else
-      run.lines[#run.lines + 1] = line
-      byItem[line.i] = line
+  local keys = {}
+  for _, raw in ipairs(lines or {}) do
+    local line = copyLine(raw)
+    if line then
+      local have, used, twin = nil, {}, false
+      for _, l in ipairs(run.lines) do
+        used[lineId(l)] = true
+        if l.i == line.i then
+          twin = true
+          if l.ver == line.ver then have = have or l end
+        end
+      end
+      if have then
+        -- More of a line that never said what was held: what covered it until now still does, and
+        -- the rest of what is held is the player's own stock, which the units added are not for.
+        if line.h and not have.h then have.h = math.max(line.h - have.q, 0) end
+        have.q = have.q + line.q
+        if line.minIlvl and (not have.minIlvl or line.minIlvl > have.minIlvl) then have.minIlvl = line.minIlvl end
+        if line.sp and (not have.sp or line.sp > have.sp) then have.sp = line.sp end
+      else
+        line.id = nil
+        if twin then
+          local id = ("%d/%s"):format(line.i, line.ver or "any")
+          while used[id] do id = id .. "+" end
+          line.id = id
+        end
+        run.lines[#run.lines + 1] = line
+      end
+      keys[#keys + 1] = lineId(have or line)
     end
   end
-  if #added > 0 then run.updatedAt = time() end
+  if #keys > 0 then run.updatedAt = time() end
   -- Added to, it is the player's list now: never left in the Archived section unseen.
   local db = GC.db
   if type(db.runsArchived) == "table" then db.runsArchived[code] = nil end
-  return run, #added
-end
-
---- What the list `code` buys of `itemID`: its line's versions (`ver`), false for a line that buys
---- any version, nil for no line. An add that names a version can still leave the item's line buying
---- any (AddLines: the item itself takes any), and the item box and BUY search say so with it.
-function GC.AppRuns.LineVer(code, itemID)
-  local run = GC.AppRuns.Get(code)
-  for _, line in ipairs(type(run) == "table" and type(run.lines) == "table" and run.lines or {}) do
-    if line.i == itemID then return line.ver or false end
-  end
-  return nil
+  return run, #keys, keys
 end
 
 function GC.AppRuns.AddLine(code, itemID, qty)
@@ -784,13 +800,13 @@ function GC.AppRuns.AddLine(code, itemID, qty)
   return (GC.AppRuns.AddLines(code, { { i = itemID, q = qty } }))
 end
 
---- Takes one item off one of the player's own lists. The list stays, empty or not: the player made
---- it, and Delete is how it goes.
-function GC.AppRuns.RemoveLine(code, itemID)
+--- Takes one line (its key, lineId) off one of the player's own lists. The list stays, empty or not:
+--- the player made it, and Delete is how it goes.
+function GC.AppRuns.RemoveLine(code, id)
   local run = GC.AppRuns.Get(code)
   if not GC.AppRuns.IsLocal(run) then return false end
   for i, line in ipairs(run.lines) do
-    if line.i == itemID then
+    if lineId(line) == id then
       table.remove(run.lines, i)
       run.updatedAt = time()
       return true
@@ -799,7 +815,7 @@ function GC.AppRuns.RemoveLine(code, itemID)
   return false
 end
 
--- What every character's BUY progress counts as bought for `itemID` on list `code` goes down by
+-- What every character's BUY progress counts as bought for the line `itemID` (its key) of `code` goes down by
 -- `by`, and what it cost with it, in proportion; nothing left is no entry.
 local function lowerBought(db, code, itemID, by)
   if type(db.buyProgress) ~= "table" then return end
@@ -834,11 +850,11 @@ function GC.AppRuns.SetLines(code, lines, keepBought)
   if not (type(run) == "table" and run.origin == "game") then return nil end
   local fresh = mergeLines(lines or {})
   local old, asked = {}, {}
-  for _, line in ipairs(type(run.lines) == "table" and run.lines or {}) do old[line.i] = line end
+  for _, line in ipairs(type(run.lines) == "table" and run.lines or {}) do old[lineId(line)] = line end
   local changed = #fresh ~= #(run.lines or {})
   for _, line in ipairs(fresh) do
-    local was = old[line.i]
-    asked[line.i] = line.q
+    local was = old[lineId(line)]
+    asked[lineId(line)] = line.q
     if not (was and was.q == line.q and was.v == line.v and was.vu == line.vu and was.ver == line.ver
         and was.cc == line.cc and was.minIlvl == line.minIlvl) then
       changed = true

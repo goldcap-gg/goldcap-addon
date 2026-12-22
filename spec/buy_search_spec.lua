@@ -445,7 +445,13 @@ describe("BUY search", function()
       assert.is_nil(GC.db.runCaps)
       -- And the list it put aside never heard of it.
       assert.equal(0, GC.Buy.CurrentRun():Lines()[1].bought)
-      assert.equal("Everything here is bought", dock().title:GetText())
+      assert.equal("Linen Cloth ×20", (dock().title:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+      assert.equal("bought 20 for 2275c", dock().sub:GetText())
+      -- The row counts what is left, and a click on it buys as many again.
+      assert.equal("380", resultRow("Linen Cloth").avail:GetText())
+      open("Linen Cloth")
+      GC.Buy.OnCommodityResults(2589)
+      assert.equal("BUY 20", dock().buy.label)
     end)
 
     it("buys the quantity typed under the results", function()
@@ -547,10 +553,49 @@ describe("BUY search", function()
       GC.Buy.OnItemResults(key(4310, 22))
     end)
 
-    it("is never bid on without a cap", function()
-      assert.equal("set a cap first", dock().buy.label)
+    -- Owner's recording, 22.12: a result read "set a cap first" until a price was typed for it.
+    it("is bought at the price its row shows, and never above it without a press that raises the cap", function()
+      assert.equal(4000, GC.Buy._SearchRun():Lines()[1].cap)
+      assert.equal("BUY ONE · 4000c", dock().buy.label)
+      lots = { lot(32, 4100, 4310, 22) }
+      GC.Buy.OnItemResults(key(4310, 22))
+      assert.equal("RAISE CAP TO 4100c", dock().buy.label)
       press()
       assert.same({}, placed)
+      GC.Buy.OnItemResults(key(4310, 22))
+      assert.equal("BUY ONE · 4100c", dock().buy.label)
+    end)
+
+    it("counts one fewer once bought, stays in the dock, and is bought again after a click on its row", function()
+      lots = { lot(31, 4000, 4310, 22), lot(33, 4000, 4310, 22) }
+      GC.Buy.OnItemResults(key(4310, 22))
+      press()
+      assert.is_true(GC.Buy.OnPurchaseCompleted(31))
+      assert.equal("0", resultRow("Heavy Linen Gloves").avail:GetText())
+      assert.is_truthy(dock().title:GetText():find("Heavy Linen Gloves", 1, true))
+      assert.equal("bought 1 for 4000c", dock().sub:GetText())
+      assert.is_false(dock().buy:IsShown())
+      lots = { lot(33, 4000, 4310, 22) }
+      open("Heavy Linen Gloves")
+      GC.Buy.OnItemResults(key(4310, 22))
+      assert.equal("BUY ONE · 4000c", dock().buy.label)
+      press()
+      assert.same({ { 31, 4000 }, { 33, 4000 } }, placed)
+    end)
+
+    it("shows the tooltip of the row's own item key, its suffix's stats and all, and names it when there is none", function()
+      local asked, texts, drawn = nil, {}, 5
+      _G.C_AuctionHouse.GetItemKeyRequiredLevel = function() return 17 end
+      _G.GameTooltip = { SetText = function(_, text) texts[#texts + 1] = text end,
+        AddLine = function(_, text) texts[#texts + 1] = text end, NumLines = function() return drawn end,
+        SetItemKey = function(_, ...) asked = { ... } end, Show = function() end }
+      GC.BuySearch._ShowTip(resultRow("Heavy Linen Gloves"))
+      assert.same({ 4310, 22, 0, 17 }, asked)
+      assert.is_nil(table.concat(texts, "\n"):find("Heavy Linen Gloves", 1, true))
+      texts, drawn = {}, 0
+      GC.BuySearch._ShowTip(resultRow("Heavy Linen Gloves"))
+      assert.is_truthy(table.concat(texts, "\n"):find("Heavy Linen Gloves", 1, true))
+      assert.is_truthy(table.concat(texts, "\n"):find("ilvl 22", 1, true))
     end)
 
     it("takes a cap typed for it, for this session only", function()
@@ -562,7 +607,7 @@ describe("BUY search", function()
       local editor = GC.BuyCapEditor._frame
       editor.box:SetText("50")
       editor.set.scripts.OnClick(editor.set)
-      assert.equal(500000, GC.BuySearch._caps[4310])
+      assert.equal(500000, GC.BuySearch._caps["4310:22:0:0"])
       assert.is_nil(GC.db.runLineCaps)
       GC.Buy.Tick()
       GC.Buy.OnItemResults(key(4310, 22))
@@ -612,25 +657,43 @@ describe("BUY search", function()
       assert.is_nil(GC.db.buyRecents[1].v)
     end)
 
-    -- Added to a list whose line of the item buys any version, the suffix leaves it so, and the note
-    -- that names the suffix says so (owner, 07.12).
-    it("says when the list's line of the item buys any version after a suffix is added", function()
+    -- Owner's recording, 22.12: the suffixes of one item, added one after the other, made one line.
+    it("adds a suffix beside the item's other lines, with the cap it had in the search", function()
       helper.loadModule("Core/ForeverGear.lua", GC)
       helper.loadModule("UI/BuyFrame_Camelot.lua", GC)
-      enter("soldier's shield x2")
+      enter("soldier's shield")
       answer(shields())
       GC.AppRuns.AddLines("game-1", { { i = 10164, q = 1 } })
+      open("of the Bear")
+      local line = GC.Buy._SearchRun():Lines()[1]
+      assert.equal(5000, line.cap)
+      GC.Buy._SetLineCap(GC.BuySearch.CODE, line.id, 6000)
       find(openMenuOf(resultRow("of the Bear")), "List 1").fn()
-      local bear = GC.db.runs["game-1"].lines[2]
-      assert.same({ 10164, 3 }, { bear.i, bear.q })
-      assert.is_nil(bear.ver)
-      local said = panel().status:GetText()
-      assert.is_truthy(said:find("Added 2× Soldier's Shield of the Bear to List 1.", 1, true))
-      assert.is_truthy(said:find("The list buys any version of ", 1, true))
-      -- A suffix added where the line buys that suffix says nothing more.
-      GC.AppRuns.RemoveLine("game-1", 10164)
-      find(openMenuOf(resultRow("of the Bear")), "List 1").fn()
-      assert.is_nil(panel().status:GetText():find("any version", 1, true))
+      find(openMenuOf(resultRow("Shield Plain")), "List 1").fn()
+      GC.BuySearch.Close()
+      local shown = {}
+      for i, l in ipairs(GC.Buy.CurrentRun():Lines()) do shown[i] = { l.itemID, l.need, l.cap or "none" } end
+      assert.same({ 10164, 1, "none" }, shown[2])
+      assert.same({ 10164, 1, 6000 }, shown[3])
+      -- With no market price and nothing typed, the price in the row is the cap.
+      assert.same({ 10165, 1, 4000 }, shown[4])
+    end)
+
+    -- "of Power" opened after "of Defense" showed Defense's lots and held to Defense's cap.
+    it("keeps each suffix's cap and prices to itself while the search is up", function()
+      local rows = shields()
+      rows[2].itemKey = { itemID = 10164, itemLevel = 20, itemSuffix = 14315, battlePetSpeciesID = 0 }
+      enter("soldier's shield")
+      answer(rows)
+      GC.BuySearch.Open("10164:20:14302:0")
+      GC.Buy._SetLineCap(GC.BuySearch.CODE, GC.Buy._SearchRun():Lines()[1].id, 7000)
+      lots = { { auctionID = 41, buyoutAmount = 5000, quantity = 1, containsOwnerItem = false, itemKey = rows[1].itemKey } }
+      GC.Buy.OnItemResults(rows[1].itemKey)
+      GC.BuySearch.Open("10164:20:14315:0")
+      local line = GC.Buy._SearchRun():Lines()[1]
+      assert.equal(4000, line.cap)
+      assert.is_nil(GC.Buy._SeenUnit(line))
+      assert.is_nil(dock().sub:GetText():find("5000c", 1, true))
     end)
 
     it("buys the item, any suffix, on retail", function()

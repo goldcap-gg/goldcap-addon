@@ -236,6 +236,7 @@ GC.Locales.deDE = {
   ["Play a little longer for an estimate of your pace."] =
     "Spiel noch etwas weiter, dann gibt es eine Schätzung deines Tempos.",
   ["RAISE CAP TO %s"] = "DECKEL AUF %s",
+  ["SET CAP TO %s"] = "DECKEL: %s",
   ["RISK CHECKS"] = "RISIKOPRÜFUNG",
   ["ROAD TO 40"] = "WEG ZU STUFE 40",
   ["Raise cap to %s"] = "Deckel auf %s anheben",
@@ -1272,7 +1273,6 @@ GC.Locales.deDE = {
   ["Add to favourites"] = "Zu Favoriten hinzufügen",
   ["Added %d items to %s."] = "%d Gegenstände zu %s hinzugefügt.",
   ["%s (%d versions)"] = "%s (%d Versionen)",
-  ["The list buys any version of %s."] = "Die Liste kauft jede Version von %s.",
   ["Added %d× %s to %s."] = "%d× %s zu %s hinzugefügt.",
   ["Added %d× %s to a new list, %s."] = "%d× %s zu einer neuen Liste hinzugefügt: %s.",
   ["Copy as a TSM item list"] = "Als TSM-Itemliste kopieren",

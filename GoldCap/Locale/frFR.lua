@@ -236,6 +236,7 @@ GC.Locales.frFR = {
   ["Play a little longer for an estimate of your pace."] =
     "Jouez encore un peu pour une estimation de votre rythme.",
   ["RAISE CAP TO %s"] = "PLAFOND À %s",
+  ["SET CAP TO %s"] = "PLAFOND : %s",
   ["RISK CHECKS"] = "CONTRÔLE DES RISQUES",
   ["ROAD TO 40"] = "EN ROUTE VERS LE NIVEAU 40",
   ["Raise cap to %s"] = "Monter le plafond à %s",
@@ -1273,7 +1274,6 @@ GC.Locales.frFR = {
   ["Add to favourites"] = "Ajouter aux favoris",
   ["Added %d items to %s."] = "%d objets ajoutés à %s.",
   ["%s (%d versions)"] = "%s (%d versions)",
-  ["The list buys any version of %s."] = "La liste achète n'importe quelle version de %s.",
   ["Added %d× %s to %s."] = "%d× %s ajouté à %s.",
   ["Added %d× %s to a new list, %s."] = "%d× %s ajouté à une nouvelle liste, %s.",
   ["Copy as a TSM item list"] = "Copier comme liste d'objets TSM",

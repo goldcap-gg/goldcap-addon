@@ -1244,21 +1244,16 @@ describe("BuyFrame", function()
       assert.same({ 2, "12753" }, { GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
       assert.is_truthy(add.note:GetText():find("Added 1× Soldier's Shield of the Bear to ", 1, true))
       assert.is_nil(add.note:GetText():find("any version", 1, true))
+      -- Another suffix, and the item itself, are lines of their own: one of the Bear stays one of the
+      -- Bear whatever is added beside it (owner's recording, 22.12: three suffixes made one line).
       enter(OWL .. ", " .. BEAR)
-      assert.same({ 4, "12722,12753" }, { GC.db.runs[code].lines[1].q, GC.db.runs[code].lines[1].ver })
-      assert.is_truthy(add.note:GetText():find("Added 2× Soldier's Shield (2 versions) to ", 1, true))
       enter("10164")
-      assert.equal(5, GC.db.runs[code].lines[1].q)
-      assert.is_nil(GC.db.runs[code].lines[1].ver)
-      -- The item itself took the line to any version, and the note says so; a suffix added to that
-      -- line leaves it buying any (owner, 07.12: "Added 1× Ranger Leggings of the Monkey" to a line
-      -- of any Ranger Leggings), and says so too.
-      assert.is_truthy(add.note:GetText():find("The list buys any version of Soldier's Shield.", 1, true))
       enter(BEAR)
-      assert.same({ 6 }, { GC.db.runs[code].lines[1].q })
-      assert.is_nil(GC.db.runs[code].lines[1].ver)
+      local shown = {}
+      for i, line in ipairs(GC.db.runs[code].lines) do shown[i] = { line.i, line.q, line.ver or "any" } end
+      assert.same({ { 10164, 4, "12753" }, { 10164, 1, "12722" }, { 10164, 1, "any" } }, shown)
+      assert.equal(3, #GC.Buy.CurrentRun():Lines())
       assert.is_truthy(add.note:GetText():find("Added 1× Soldier's Shield of the Bear to ", 1, true))
-      assert.is_truthy(add.note:GetText():find("The list buys any version of Soldier's Shield.", 1, true))
       NAMES[10164] = nil
     end)
 

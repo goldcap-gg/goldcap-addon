@@ -624,6 +624,16 @@ describe("ForeverUpgrades", function()
     end
     local A, B = pick(15210, 2700, "12718"), pick(15210, 2400, "12721")
 
+    -- Another suffix of the piece added in BUY is a line of its own there (Core/AppRuns.lua's AddLines).
+    it("leaves a line BUY added beside the item's own alone", function()
+      local beside = { i = 200, q = 1, ver = "999", id = "200/999" }
+      local a = { itemID = 200, version = "111", unit = 90 }
+      local lines = U.ListAdd({ beside }, {}, a)
+      assert.same({ beside, { i = 200, q = 1, ver = "111" } }, lines)
+      assert.equal("listed", U.ListState(lines, {}, a))
+      assert.same({ beside }, U.ListRemove(lines, {}, a))
+    end)
+
     it("adds a piece as one more than was bought, of its version", function()
       local lines, joined = U.ListAdd({}, {}, A)
       assert.same({ { i = 15210, q = 1, ver = "12718" } }, lines)

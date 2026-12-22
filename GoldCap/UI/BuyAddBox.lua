@@ -147,14 +147,13 @@ local function resolve(bar, entries)
       local ok, isKnown = pcall(C_Item.GetItemInfoInstant, id)
       if not (ok and isKnown) then id = nil end
     end
-    if id and byItem[id] then
-      byItem[id].qty = byItem[id].qty + (entry.qty or 1)
-      -- Two versions of one item are one line that buys either; the item itself buys any.
-      local had = byItem[id]
-      had.ver = (had.ver and entry.ver) and GC.AppRuns.JoinVer(had.ver, entry.ver) or nil
+    -- The same item and the same version twice is one line; another suffix of it is a line of its own.
+    local key = id and (id .. "/" .. (entry.ver or "")) or nil
+    if key and byItem[key] then
+      byItem[key].qty = byItem[key].qty + (entry.qty or 1)
     elseif id then
-      byItem[id] = { itemID = id, qty = entry.qty or 1, text = entry.text, ver = entry.ver }
-      items[#items + 1] = byItem[id]
+      byItem[key] = { itemID = id, qty = entry.qty or 1, text = entry.text, ver = entry.ver }
+      items[#items + 1] = byItem[key]
     else
       missed[#missed + 1] = plainText(entry.text)
     end
@@ -494,11 +493,10 @@ function GC.BuyAddBox.AddItems(bar, items, missed)
   local own = type(stored) == "table" and (stored.origin == "game" or stored.origin == "paste")
   local made = not own and GC.AppRuns.NewList() or nil
   local code = own and stored.code or (made and made.code)
-  local lines, before = {}, {}
+  local lines = {}
   for i, item in ipairs(items) do
     lines[i] = { i = item.itemID, q = item.qty or 1, h = GC.Buy.HaveOf and GC.Buy.HaveOf(item.itemID) or nil,
       ver = item.ver }
-    before[item.itemID] = code and GC.AppRuns.LineVer(code, item.itemID)
   end
   if not (code and GC.AppRuns.AddLines(code, lines)) then return false end
   for _, item in ipairs(items) do
@@ -512,13 +510,6 @@ function GC.BuyAddBox.AddItems(bar, items, missed)
       :format(items[1].qty or 1, shownName(items[1]), label)
   else
     said = (made and GC.L["Added %d items to a new list, %s."] or GC.L["Added %d items to %s."]):format(#items, label)
-  end
-  -- A version added to a line that buys any, or the item added to a line that bought versions, leaves
-  -- the line buying any version (AddLines), whatever the note named.
-  for _, item in ipairs(items) do
-    if (item.ver or type(before[item.itemID]) == "string") and GC.AppRuns.LineVer(code, item.itemID) == false then
-      said = said .. " " .. (GC.L["The list buys any version of %s."]):format(nameOf(item))
-    end
   end
   if #missed > 0 then said = said .. " " .. (GC.L["Could not read: %s."]):format(table.concat(missed, ", ")) end
   say(bar, said)
