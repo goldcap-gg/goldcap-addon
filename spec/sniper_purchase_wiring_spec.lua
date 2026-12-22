@@ -275,9 +275,11 @@ describe("Sniper purchase wiring", function()
           planDialogPrimaryClick = { "local function planDialogPrimaryClick()",
             "GC.PurchaseCall.Click(planDialogPrimaryClick)" },
           -- WoW: Forever's BUY in the DEALS list bidding at once (GC.Sniper._OneClick): the row's
-          -- own button, inside its click, and the plan it hands GC.PurchaseCall.Click.
+          -- own button, inside its click, or the DEALS key's press (GC.Sniper.StepKey), and the plan
+          -- it hands GC.PurchaseCall.Click.
           _RowBuyBid = { "function GC.Sniper._RowBuyBid(row)",
-            'btn:SetScript("OnClick", function() if not GC.Sniper._RowBuyBid(row) then onBuyClick(row) end end)' },
+            "if not GC.Sniper._RowBuyBid(row) and not GC.Sniper._RowBuyWaits(row) then onBuyClick(row) end",
+            'return GC.Sniper._RowBuyBid(target) and "bid" or nil' },
           _PlanRowBuy = { "function GC.Sniper._PlanRowBuy(row)", "GC.PurchaseCall.Click(GC.Sniper._PlanRowBuy, row)" },
         },
         buy = {
@@ -334,7 +336,11 @@ describe("Sniper purchase wiring", function()
       local buy = blankComments(read("GoldCap/UI/BuyFrame.lua"))
       assert.equal(3, #namedAt(sniper, "onDialogPrimaryClick"))
       assert.equal(2, #namedAt(sniper, "planDialogPrimaryClick"))
-      assert.equal(2, #namedAt(sniper, "_RowBuyBid"))
+      assert.equal(3, #namedAt(sniper, "_RowBuyBid"))
+      -- The button's, in its own OnClick, and the key's, in StepKey: nowhere else.
+      assert.is_truthy(sniper:find('btn:SetScript%("OnClick", function%(%)\n      GC%.Sniper%._keyAim = nil%s*\n      if not GC%.Sniper%._RowBuyBid%(row%)'))
+      local stepKey = helper.functionBody(sniper, "function GC.Sniper.StepKey()")
+      assert.is_truthy(stepKey:find("GC.Sniper._RowBuyBid(target)", 1, true))
       assert.equal(2, #namedAt(sniper, "_PlanRowBuy"))
       assert.equal(2, #clickCalls(sniper))
       assert.equal(3, #namedAt(buy, "planBuyClick"))

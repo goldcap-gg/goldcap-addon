@@ -579,8 +579,9 @@ GC.Locales.ruRU = {
   ["DEALS: hide deal"] = "DEALS: скрыть сделку",
   ["Mouse wheel on the buy window"] = "Колесо мыши в окне покупки",
   ["Buy from the list in one click"] = "Покупка из списка в один клик",
-  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row, and the buy window opens to show it. Without the mark, or when off, BUY opens the buy window, and you buy there."] =
-    "Если включено, КУПИТЬ в списке DEALS покупает сразу, пока на кнопке значок молнии (он появляется через мгновение после того, как курсор встал на строку), а окно покупки открывается и показывает покупку. Без значка или если выключено, КУПИТЬ открывает окно покупки, и покупка делается там.",
+  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row. If you press sooner, the button reads “...” until the mark comes up: press again to buy. The buy window opens only if something changed. When off, BUY always opens the buy window."] =
+    "Если включено, КУПИТЬ в списке DEALS покупает сразу, пока на кнопке значок молнии (он появляется через мгновение после того, как курсор встал на строку). Если нажать раньше, на кнопке стоит «...», пока молния не появится: нажмите ещё раз, чтобы купить. Окно покупки открывается, только если что-то изменилось. Если выключено, КУПИТЬ всегда открывает окно покупки.",
+  ["Buying"] = "Покупаю",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Каждый щелчок колеса мыши над окном покупки нажимает его главную кнопку: Проверка, Купить или Подтвердить, один шаг за щелчок. Чтобы нажимать клавишей, назначьте «DEALS: следующий шаг» в разделе GoldCap в назначении клавиш.",
   ["Stress exit unit"] = "Цена стресс-выхода",

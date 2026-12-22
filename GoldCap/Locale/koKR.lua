@@ -569,8 +569,9 @@ GC.Locales.koKR = {
   ["DEALS: hide deal"] = "DEALS: 거래 숨기기",
   ["Mouse wheel on the buy window"] = "구매 창에서 마우스 휠 사용",
   ["Buy from the list in one click"] = "목록에서 한 번 클릭으로 구매",
-  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row, and the buy window opens to show it. Without the mark, or when off, BUY opens the buy window, and you buy there."] =
-    "켜면 DEALS 목록의 구매 버튼에 번개 표시가 있는 동안 바로 구매하고, 구매 창이 열려 구매 내용을 보여 줍니다. 표시는 마우스 포인터를 줄에 올리고 잠시 뒤에 나타납니다. 표시가 없거나 끄면 구매 버튼이 구매 창을 열고, 거기서 구매합니다.",
+  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row. If you press sooner, the button reads “...” until the mark comes up: press again to buy. The buy window opens only if something changed. When off, BUY always opens the buy window."] =
+    "켜면 DEALS 목록의 구매 버튼에 번개 표시가 있는 동안 바로 구매합니다. 표시는 마우스 포인터를 줄에 올리고 잠시 뒤에 나타납니다. 그 전에 누르면 표시가 나타날 때까지 버튼에 “...”이 보이고, 다시 누르면 구매합니다. 구매 창은 무언가 바뀌었을 때만 열립니다. 끄면 구매 버튼은 항상 구매 창을 엽니다.",
+  ["Buying"] = "구매 중",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "구매 창 위에서 마우스 휠을 한 칸 돌릴 때마다 주 버튼을 누릅니다: 확인, 구매 또는 확인, 한 칸에 한 단계. 키를 쓰려면 단축키 설정의 GoldCap에서 “DEALS: 다음 단계”를 지정하세요.",
   ["Stress exit unit"] = "스트레스 청산 단가",

@@ -293,8 +293,8 @@ describe("Forever lots the auction house refused as gone", function()
     refuse(ITEM_NOT_FOUND)
     local frame = { IsVisible = function() return true end, status = { SetText = function() end } }
     setUpvalue(GC.Sniper.StepKey, "frame", frame)
-    setUpvalue(GC.Sniper.StepKey, "view", "deals")
-    setUpvalue(GC.Sniper.StepKey, "rows", {})
+    setUpvalue(GC.Sniper._StepTarget, "view", "deals")
+    setUpvalue(GC.Sniper._StepTarget, "rows", {})
     GC.Sniper.MovePick(1)
     assert.is_false(d.shown)
     d.shown = true

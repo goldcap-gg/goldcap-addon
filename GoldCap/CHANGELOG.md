@@ -76,6 +76,19 @@
   is 1g 50s". A cap typed as the price you see now covers its copper too.
 - BUY: COST of several pieces of gear adds up what each one is listed for. It took the first one's price
   for all of them.
+- DEALS: BUY pressed before the price is checked no longer makes you check it twice. The buy window waits
+  for the check already on its way.
+- WoW: Forever: DEALS, BUY in the list buys without opening the buy window. The row says "Buying" for the
+  moment it takes, the list stays where it is, and the next deal moves up under your pointer. The window
+  opens only when there is something to say: the price changed, the lot is gone, you are short of gold.
+- WoW: Forever: DEALS, BUY pressed before the lightning mark is up no longer opens the buy window. The button
+  reads "..." until the mark comes up, and the next press buys. You can press the next deal while the last
+  one is still being bought.
+- WoW: Forever: the "DEALS: next step" key buys a deal in one press once its lightning mark is up, and moves
+  on to the next one by itself, so you can go down the list without the mouse. Your buying limits still
+  apply.
+- WoW: Forever: DEALS, the lightning mark comes up sooner when you buy one deal after another, and stays up
+  while the list is being refreshed. It no longer fails to come up while your pointer rests on BUY.
 
 ## 0.62.1 (2026-12-21)
 

@@ -109,12 +109,12 @@ describe("Sniper step key", function()
   end
 
   local function board(list, view, ahOpen)
-    set(GC.Sniper.StepKey, "rows", list)
-    set(GC.Sniper.StepKey, "view", view or "deals")
-    set(GC.Sniper.StepKey, "ahOpen", ahOpen ~= false)
+    set(GC.Sniper._StepTarget, "rows", list)
+    set(GC.Sniper._StepTarget, "view", view or "deals")
+    set(GC.Sniper._StepTarget, "ahOpen", ahOpen ~= false)
   end
 
-  local function hover(r) set(GC.Sniper.StepKey, "hoveredRow", r) end
+  local function hover(r) set(GC.Sniper._PointerRow, "hoveredRow", r) end
 
   before_each(load)
 
