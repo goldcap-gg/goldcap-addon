@@ -182,6 +182,18 @@ describe("DealCard", function()
       }, DC.Facts(lines, true))
     end)
 
+    -- The Check says the week in rows of its own (Core/DealWeek.lua).
+    it("leaves out the week's sales, with the scale or without", function()
+      local week = {
+        { kind = "money", label = "7-day median price", copper = 65, week = true },
+        { kind = "text", left = "Sold per day", right = "98", week = true },
+        { kind = "text", left = "Source", right = "your scan, 3m ago" },
+      }
+      for _, scaled in ipairs({ true, false }) do
+        assert.same({ { left = "Source", right = "your scan, 3m ago" } }, DC.Facts(week, scaled))
+      end
+    end)
+
     it("keeps the prices when there is no scale", function()
       local facts = DC.Facts(lines, false)
       assert.equal(6, #facts)

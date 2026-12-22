@@ -32,7 +32,8 @@ local _, GC = ...
 -- The player can close it: the cross in its header puts it away, in the save, and leaves a small
 -- GoldCap button where it stood, at the window's edge, that brings it back (a player's request,
 -- 2026-12-09: beside the window it took half of their screen). While it is closed nothing of it is
--- read or painted.
+-- read or painted. SETTINGS > DISPLAY takes away the button too, with everything else GoldCap shows in
+-- the profession window (GC.CraftClient.WindowOn; a player's ask, 2026-12-22): never built then.
 GC.CraftPanel = GC.CraftPanel or {}
 local P = GC.CraftPanel
 local U = GC.Theme.Parts
@@ -993,6 +994,18 @@ function P.SetHidden(hidden)
   P.Refresh()
 end
 
+--- SETTINGS turned GoldCap in the profession window on or off (GC.CraftClient.WindowOn): drawn as it
+--- now is, the window open or not. Turned on, the panel itself is back, not only the button a closed
+--- one leaves.
+function P.ApplySwitch()
+  if GC.CraftClient.WindowOn() then
+    if type(GC.db) == "table" then GC.db.craftPanelHidden = nil end
+    P.Attach()
+  end
+  P.Refresh()
+  if GC.CraftStrip then GC.CraftStrip.Attach() end
+end
+
 -- The tooltip of the cross and of the GoldCap button: what a click does, in the game tooltip's own
 -- colours.
 local function hintTip(owner, title, line)
@@ -1069,7 +1082,7 @@ local function buildHeader(f)
   T.CloseIcon(close, K.text3)
   close:SetScript("OnClick", function() P.SetHidden(true) end)
   close:SetScript("OnEnter", function(self)
-    hintTip(self, GC.L["Hide this panel"], GC.L["The GoldCap button at the window's edge brings it back."])
+    hintTip(self, GC.L["Hide this panel"], GC.L["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."])
   end)
   close:SetScript("OnLeave", hideTip)
   f.close = close
@@ -1214,9 +1227,15 @@ function P.Refresh()
   local f = P._frame
   local frame = window()
   if not (f and frame) then return end
+  local tab = P._tab
+  -- Whether the page is on screen or not, so the window never opens with either still drawn.
+  if not GC.CraftClient.WindowOn() then
+    f:Hide()
+    tab:Hide()
+    return
+  end
   local page = frame.CraftingPage
   if not (type(page) == "table" and page:IsVisible()) then return end
-  local tab = P._tab
   if not GC.CraftClient.IsOwnList() then
     f:Hide()
     tab:Hide()
@@ -1264,6 +1283,7 @@ function P.Attach()
     P.Queue()
     return
   end
+  if not GC.CraftClient.WindowOn() then return end
   local frame = window()
   if not (frame and type(frame.CraftingPage) == "table") then return end
   P._frame = build(frame)

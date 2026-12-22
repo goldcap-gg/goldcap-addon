@@ -474,6 +474,7 @@ GC.Locales.enUS = {
   ["Last result: %ds ago"] = "Last result: %ds ago",
   ["Last result: none yet this visit"] = "Last result: none yet this visit",
   ["Listed"] = "Listed",
+  ["Listed, all versions"] = "Listed, all versions",
   ["Listed at %s, far below market. Repost."] = "Listed at %s, far below market. Repost.",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =
     "Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge.",
@@ -1613,7 +1614,14 @@ GC.Locales.enUS = {
   ["about %s a day"] = "about %s a day",
   ["Add one craft to the queue"] = "Add one craft to the queue",
   ["Hide this panel"] = "Hide this panel",
-  ["The GoldCap button at the window's edge brings it back."] = "The GoldCap button at the window's edge brings it back.",
+  ["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."] =
+    "The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off.",
+  ["Profession window panel"] = "Profession window panel",
+  ["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."] =
+    "GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there.",
+  ["Note at vendors"] = "Note at vendors",
+  ["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."] =
+    "Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more.",
   ["Show the GoldCap panel: Worth crafting and your craft queue."] = "Show the GoldCap panel: Worth crafting and your craft queue.",
   ["1 more recipe makes no profit now."] = "1 more recipe makes no profit now.",
   ["%d more recipes make no profit now."] = "%d more recipes make no profit now.",
@@ -2046,6 +2054,10 @@ GC.Locales.enUS = {
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices.",
   ["Disenchant materials"] = "Disenchant materials",
   ["Under the disenchant value: each material with how many, its price and its chance."] = "Under the disenchant value: each material with how many, its price and its chance.",
+  ["%d-day median price"] = "%d-day median price",
+  ["Last 7 days' sales"] = "Last 7 days' sales",
+  ["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."] =
+    "In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion.",
   ["Gear upgrades"] = "Gear upgrades",
   ["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."] = "Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes.",
   ["%d min ago"] = "%d min ago",

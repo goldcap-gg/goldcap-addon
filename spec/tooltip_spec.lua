@@ -593,6 +593,14 @@ describe("Tooltip.BuildLines in WoW: Forever", function()
     assert.equal("AH, cheapest version", GC.Tooltip.BuildLines(gear, 1000, { forever = {} })[1].label)
   end)
 
+  -- Its week is one version's sales (owner, 2026-12-23: 1.3 a day over "Listed 21", of which 2 were it).
+  it("says gear's listed count is every version's", function()
+    local gear = { mv = 5000, currentQty = 21, ts = 1000, source = "scan", kind = "own_scan", gear = true }
+    local lines = GC.Tooltip.BuildLines(gear, 1000, { forever = {} })
+    assert.truthy(find(lines, function(l) return l.left == "Listed, all versions" and l.right == "21" end))
+    assert.is_nil(find(lines, function(l) return l.left == "Listed" end))
+  end)
+
   it("says the deposit outweighs the gain of a slow seller the Sell queue would hold back", function()
     helper.loadModule("Core/PostQueue.lua", GC)
     local function verdict(forever)
@@ -707,6 +715,106 @@ describe("Tooltip.BuildLines in WoW: Forever", function()
       assert.is_false(any(sales({ vendorUnit = 2000, depositUnit = 1 })))
       assert.is_false(any(sales({ vendorUnit = 900, depositUnit = 60 })))
     end)
+  end)
+end)
+
+-- A player's ask (2026-12-22): the median price of the last days and how many sell, in the tooltip.
+describe("Tooltip's week of sales in WoW: Forever", function()
+  local GC, SALES, VERSIONS, VALUE
+  local NOW = 1000000
+  local LINK = "|cff1eff00|Hitem:15211::::::::17:1488:::1:12729::::::|h[Militant Shortsword of the Monkey]|h|r"
+
+  before_each(function()
+    GC = helper.loadModule("Core/Util.lua")
+    helper.loadModule("Core/Trigger.lua", GC)
+    helper.loadModule("Core/Flips.lua", GC)
+    helper.loadModule("Core/ForeverValue.lua", GC)
+    helper.loadModule("Core/ForeverGear.lua", GC)
+    helper.loadModule("UI/Tooltip.lua", GC)
+    VALUE = { mv = 1000, min = 990, ts = NOW - 60, source = "scan", kind = "own_scan" }
+    SALES = { units = 700, sales = 140, median = 1100, perDay = 100, hours = 168, at = NOW - 3600 }
+    VERSIONS = nil
+    GC.db = { settings = { tooltip = true, sniper = {} } }
+    GC.ForeverScan = { Enabled = function() return true end }
+    GC.ForeverValue.VendorUnit = function() return 10 end
+    GC.ForeverValue.DepositUnit = function() return 1 end
+    GC.Data = {
+      GetItemValue = function() return VALUE end,
+      ForeverSales = function() return SALES end,
+      ForeverHasVersions = function() return VERSIONS ~= nil end,
+      ForeverVersionSales = function(_, version)
+        return VERSIONS[version] or { units = 0, sales = 0, perDay = 0, hours = 168, at = NOW - 3600 }
+      end,
+    }
+  end)
+
+  -- The lines marked as the week's, as "left = right" with money as its copper.
+  local function week(link)
+    local out = {}
+    for _, ln in ipairs(GC.Tooltip.ItemLines(1, NOW, link) or {}) do
+      if ln.week then out[#out + 1] = (ln.label or ln.left) .. " = " .. tostring(ln.copper or ln.right) end
+    end
+    return out
+  end
+
+  it("says the median price and how many sell a day, under the price and over the share that sells", function()
+    GC.Data.SellChance = function() return 40 end
+    local order = {}
+    for _, ln in ipairs(GC.Tooltip.ItemLines(1, NOW)) do order[#order + 1] = ln.label or ln.left or ln.text end
+    assert.same({ "Cheapest", "7-day median price", "Sold per day", "Sells from 40% of listings", "Sell it on the AH" },
+      { order[1], order[2], order[3], order[4], order[5] })
+    assert.same({ "7-day median price = 1100", "Sold per day = 100" }, week())
+  end)
+
+  it("names the days the site has, when they are fewer", function()
+    SALES.hours = 49
+    assert.equal("2-day median price = 1100", week()[1])
+  end)
+
+  it("says an item listed here did not sell all week, and not when the week is not whole or nothing is listed", function()
+    SALES = { units = 0, sales = 0, perDay = 0, hours = 168, at = NOW - 3600 }
+    assert.same({ "No sales this week = " }, week())
+    SALES.hours = 72
+    assert.same({}, week())
+    SALES.hours, VALUE = 168, nil
+    assert.is_nil(GC.Tooltip.ItemLines(1, NOW))
+  end)
+
+  it("says what an item sold for with none of it listed now", function()
+    VALUE = nil
+    assert.same({ "7-day median price = 1100", "Sold per day = 100" }, week())
+  end)
+
+  it("reads the version under the cursor, and nothing for one that did not sell or has no link", function()
+    VERSIONS = { ["12729"] = { units = 14, sales = 14, median = 5000, perDay = 2, hours = 168, at = NOW - 3600 } }
+    assert.same({ "7-day median price = 5000", "Sold per day = 2.0" }, week(LINK))
+    assert.same({}, week())
+    VERSIONS = { ["999"] = VERSIONS["12729"] }
+    assert.same({}, week(LINK))
+  end)
+
+  it("says nothing from sales over a day old, with no sales data, on retail, or with its switch off", function()
+    SALES.at = NOW - 24 * 3600
+    assert.equal(2, #week())
+    SALES.at = NOW - 24 * 3600 - 1
+    assert.same({}, week())
+    SALES.at = NOW
+    GC.db.settings.sniper.tipSales = false
+    assert.same({}, week())
+    GC.db.settings.sniper.tipSales = true
+    assert.equal(2, #week())
+    GC.ForeverScan.Enabled = function() return false end
+    assert.same({}, week())
+    GC.ForeverScan.Enabled = function() return true end
+    SALES = nil
+    assert.same({}, week())
+  end)
+
+  it("prices a held-Shift stack's median too, and leaves the count a day as it is", function()
+    local lines = GC.Tooltip.ForStack(GC.Tooltip.ItemLines(1, NOW), 20)
+    assert.equal("7-day median price x20", lines[2].label)
+    assert.equal(22000, lines[2].copper)
+    assert.equal("100", lines[3].right)
   end)
 end)
 

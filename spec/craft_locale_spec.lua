@@ -9,7 +9,7 @@ local KEYS = {
   "Reagents cost %s", "One craft sells for %s after the auction house cut", "Profit %s",
   "No GoldCap price for %s",
   -- The panel's cross and the GoldCap button a closed panel leaves.
-  "Hide this panel", "The GoldCap button at the window's edge brings it back.",
+  "Hide this panel", "The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off.",
   "Show the GoldCap panel: Worth crafting and your craft queue.",
   -- The panel's Worth crafting list.
   "Worth crafting", "Best profit a craft", "reagents at their cheapest quality", "Costs %s, sells for %s",

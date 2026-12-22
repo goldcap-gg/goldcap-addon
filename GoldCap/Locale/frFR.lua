@@ -343,6 +343,7 @@ GC.Locales.frFR = {
   ["Last result: %ds ago"] = "Dernier résultat : il y a %ds",
   ["Last result: none yet this visit"] = "Dernier résultat : aucun pour cette visite",
   ["Listed"] = "En vente",
+  ["Listed, all versions"] = "En vente, toutes versions",
   ["Listed at %s, far below market. Repost."] =
     "En vente à %s, bien sous le marché. Remets en vente.",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =
@@ -1620,7 +1621,14 @@ GC.Locales.frFR = {
   ["about %s a day"] = "environ %s par jour",
   ["Add one craft to the queue"] = "Ajouter une fabrication à la file",
   ["Hide this panel"] = "Masquer ce panneau",
-  ["The GoldCap button at the window's edge brings it back."] = "Le bouton GoldCap au bord de la fenêtre le fait revenir.",
+  ["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."] =
+    "Le bouton GoldCap au bord de la fenêtre le fait revenir. RÉGLAGES, AFFICHAGE désactive les deux.",
+  ["Profession window panel"] = "Panneau près du métier",
+  ["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."] =
+    "GoldCap à côté de la fenêtre de métier : ce qui vaut la peine d'être fabriqué, ta file de fabrication et le bouton qui les fait revenir. Désactivé, GoldCap n'y affiche rien.",
+  ["Note at vendors"] = "Note chez les marchands",
+  ["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."] =
+    "À côté de la fenêtre d'un marchand : combien d'objets de tes sacs valent plus à l'hôtel des ventes, et combien de plus.",
   ["Show the GoldCap panel: Worth crafting and your craft queue."] = "Afficher le panneau GoldCap : Rentable à fabriquer et la file de fabrication.",
   ["1 more recipe makes no profit now."] = "1 autre recette ne rapporte aucun profit pour l'instant.",
   ["%d more recipes make no profit now."] = "%d autres recettes ne rapportent aucun profit pour l'instant.",
@@ -2057,6 +2065,10 @@ GC.Locales.frFR = {
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Sous l'équipement, dans l'infobulle de l'objet : ce que vaut en moyenne un désenchantement aux prix de ton scan.",
   ["Disenchant materials"] = "Matériaux du désenchantement",
   ["Under the disenchant value: each material with how many, its price and its chance."] = "Sous la valeur au désenchantement : chaque matériau avec sa quantité, son prix et sa chance.",
+  ["%d-day median price"] = "Prix médian sur %d jours",
+  ["Last 7 days' sales"] = "Ventes des 7 derniers jours",
+  ["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."] =
+    "Dans l'infobulle d'un objet : le prix médian auquel il s'est vendu à ton hôtel des ventes ces 7 derniers jours, et combien s'en vendent par jour. Nécessite GoldCap Companion.",
   ["Gear upgrades"] = "Améliorations d'équipement",
   ["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."] = "Sous l'équipement, dans l'infobulle de l'objet : s'il surpasse ce que tu portes, selon les pondérations de l'onglet HERO, et ce qu'il change.",
   ["%d min ago"] = "il y a %d min",

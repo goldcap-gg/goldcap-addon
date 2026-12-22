@@ -337,6 +337,7 @@ GC.Locales.ukUA = {
   ["Last result: %ds ago"] = "Останній результат: %dс тому",
   ["Last result: none yet this visit"] = "Останній результат: ще не було цього візиту",
   ["Listed"] = "Виставлено",
+  ["Listed, all versions"] = "Виставлено, усі версії",
   ["Listed at %s, far below market. Repost."] =
     "Виставлено за %s, значно нижче ринку. Перевиставте.",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =
@@ -1688,7 +1689,14 @@ GC.Locales.ukUA = {
   ["about %s a day"] = "близько %s на день",
   ["Add one craft to the queue"] = "Додати один крафт до черги",
   ["Hide this panel"] = "Сховати цю панель",
-  ["The GoldCap button at the window's edge brings it back."] = "Кнопка GoldCap біля краю вікна поверне її.",
+  ["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."] =
+    "Кнопка GoldCap біля краю вікна поверне її. У НАЛАШТУВАННЯХ, ВІДОБРАЖЕННЯ, вимикається і те, і те.",
+  ["Profession window panel"] = "Панель біля вікна професії",
+  ["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."] =
+    "GoldCap поруч із вікном професії: що вигідно крафтити, ваша черга крафту та кнопка, яка їх повертає. Якщо вимкнути, GoldCap нічого там не показує.",
+  ["Note at vendors"] = "Нотатка у торговця",
+  ["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."] =
+    "Поруч із вікном торговця: скільки предметів у ваших сумках на аукціоні коштують більше і на скільки.",
   ["Show the GoldCap panel: Worth crafting and your craft queue."] = "Показати панель GoldCap: Вигідно крафтити та черга крафту.",
   ["1 more recipe makes no profit now."] = "Ще 1 рецепт зараз не приносить прибутку.",
   ["%d more recipes make no profit now."] = "Ще рецептів без прибутку зараз: %d.",
@@ -2124,6 +2132,10 @@ GC.Locales.ukUA = {
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Під спорядженням у підказці предмета: скільки в середньому дає одне розпилення за цінами вашого скану.",
   ["Disenchant materials"] = "Матеріали розпилення",
   ["Under the disenchant value: each material with how many, its price and its chance."] = "Під ціною розпилення: кожен матеріал, його кількість, ціна та шанс.",
+  ["%d-day median price"] = "Медіанна ціна за %d дн.",
+  ["Last 7 days' sales"] = "Продажі за 7 днів",
+  ["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."] =
+    "У підказці предмета: медіанна ціна, за якою він продавався на вашому аукціоні за останні 7 днів, і скільки продається на день. Потрібен GoldCap Companion.",
   ["Gear upgrades"] = "Покращення спорядження",
   ["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."] = "Під спорядженням у підказці предмета: чи краще воно за те, що на вас надягнуто, за вагами характеристик вкладки HERO, і що зміниться.",
   ["%d min ago"] = "%d хв тому",

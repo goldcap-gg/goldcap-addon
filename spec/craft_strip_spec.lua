@@ -52,6 +52,22 @@ describe("craft strip", function()
     _G.AuctionatorCraftingInfoProfessionsFrame = nil
   end)
 
+  it("is not there while SETTINGS keeps GoldCap out of the profession window", function()
+    load({ recipes = { [7] = potion() },
+      open = { recipeID = 7, allocations = { [1] = { { itemID = 103, q = 3 } } } } })
+    VALUES[101], VALUES[103], VALUES[900] = commodity(500), commodity(400), commodity(10000)
+    GC.db = { settings = { sniper = { craftWindow = false } } }
+    assert.is_nil(show())
+    GC.db.settings.sniper.craftWindow = true
+    S.Attach()
+    TS.runTimers()
+    assert.is_true(S._frame:IsShown())
+    GC.db.settings.sniper.craftWindow = false
+    S.Attach()
+    TS.runTimers()
+    assert.is_false(S._frame:IsShown())
+  end)
+
   it("shows what the reagents cost, what one craft sells for after the cut, and the profit", function()
     load({ recipes = { [7] = potion() },
       open = { recipeID = 7, allocations = { [1] = { { itemID = 103, q = 3 } } } } })

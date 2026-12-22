@@ -710,6 +710,27 @@ describe("Settings controls", function()
         end
       end)
 
+      it("the week's sales have their switch under TOOLTIPS, on until the player turns it off", function()
+        GC.SettingsUI.Toggle()
+        local t = toggleOf(cardByTitle(_G.GoldCapSniperFrame, "TOOLTIPS"), "Last 7 days' sales")
+        assert.is_true(t.checkButton:GetChecked())
+        t.checkButton.scripts.OnClick(t.checkButton)
+        assert.is_false(GC.db.settings.sniper.tipSales)
+        t.checkButton.scripts.OnClick(t.checkButton)
+        assert.is_true(GC.db.settings.sniper.tipSales)
+      end)
+
+      it("the vendor note has its switch under DISPLAY, which draws the note again as it is clicked", function()
+        local seen = {}
+        GC.MerchantNote = { Refresh = function() seen[#seen + 1] = GC.db.settings.sniper.vendorNote end }
+        GC.SettingsUI.Toggle()
+        local t = toggleOf(cardByTitle(_G.GoldCapSniperFrame, "DISPLAY"), "Note at vendors")
+        assert.is_true(t.checkButton:GetChecked())
+        t.checkButton.scripts.OnClick(t.checkButton)
+        t.checkButton.scripts.OnClick(t.checkButton)
+        assert.same({ false, true }, seen)
+      end)
+
       it("the gear upgrade line has its switch under TOOLTIPS, on until the player turns it off", function()
         GC.db.settings.sniper.tipUpgrade = nil
         GC.SettingsUI.Toggle()
@@ -721,6 +742,19 @@ describe("Settings controls", function()
         assert.is_true(GC.db.settings.sniper.tipUpgrade)
       end)
     end)
+  end)
+
+  -- Players' asks (2026-12-22). The vendor note is WoW: Forever's: retail has the Sell to vendor card.
+  it("the profession window panel has its switch under DISPLAY, and retail has none for the vendor note", function()
+    local seen = {}
+    GC.CraftPanel = { ApplySwitch = function() seen[#seen + 1] = GC.db.settings.sniper.craftWindow end }
+    GC.SettingsUI.Toggle()
+    local t = toggleOf(cardByTitle(_G.GoldCapSniperFrame, "DISPLAY"), "Profession window panel")
+    assert.is_true(t.checkButton:GetChecked())
+    t.checkButton.scripts.OnClick(t.checkButton)
+    t.checkButton.scripts.OnClick(t.checkButton)
+    assert.same({ false, true }, seen)
+    assert.is_nil(cardTitles(_G.GoldCapSniperFrame)["Note at vendors"])
   end)
 
   it("toggle knob follows the checked state and a click flips the setting", function()
@@ -1199,7 +1233,7 @@ describe("Settings controls", function()
       ["AUTOMATION & ALERTS"] = { "Sound on SAFE deal", "Deal sound", "Even with sound effects off",
         "Auto-scan on next AH visit", "Post above the cheapest",
         "Stop and open the buy window on your price", "Mouse wheel on the buy window" },
-      ["DISPLAY"] = { "Font scale", "Window position & size", "Language", "Skin" },
+      ["DISPLAY"] = { "Font scale", "Window position & size", "Language", "Skin", "Profession window panel" },
     }
 
     local function labelIn(card, text)
@@ -1262,7 +1296,7 @@ describe("Settings controls", function()
       assert.equal(-(24 + 34), top(labelIn(display, "Window position & size")))
       assert.equal(-(24 + 34) + 3, top(buttonIn(display, "RESET WINDOW"), "TOPRIGHT"))
       assert.equal(-(24 + 34 + 34), top(labelIn(display, "Language")))
-      assert.equal(24 + 34 + 34 + 26 + 26 + 6, display.height)
+      assert.equal(24 + 34 + 34 + 26 + 26 + 26 + 6, display.height)
 
       -- M7: the cancel threshold's label wraps inside POSTING, which grows for it. Default price
       -- takes its label's line and a line of buttons under it (24 + 26), and its rule three lines

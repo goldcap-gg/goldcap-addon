@@ -332,6 +332,7 @@ GC.Locales.zhCN = {
   ["Last result: %ds ago"] = "上次结果：%d 秒前",
   ["Last result: none yet this visit"] = "上次结果：本次还没有",
   ["Listed"] = "在售数量",
+  ["Listed, all versions"] = "在售数量，所有版本",
   ["Listed at %s, far below market. Repost."] = "以 %s 上架，远低于市场价。请重新上架。",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =
     "挂单价不高于你在 goldcap.gg 设定的价格。能否转手卖出，要你自己判断。",
@@ -1527,7 +1528,14 @@ GC.Locales.zhCN = {
   ["about %s a day"] = "每天约售出 %s 个",
   ["Add one craft to the queue"] = "向队列加入一次制作",
   ["Hide this panel"] = "隐藏此面板",
-  ["The GoldCap button at the window's edge brings it back."] = "窗口边缘的 GoldCap 按钮可将其重新显示。",
+  ["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."] =
+    "窗口边缘的 GoldCap 按钮可将其重新显示。在“设置”的“显示”中可将两者都关闭。",
+  ["Profession window panel"] = "专业窗口面板",
+  ["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."] =
+    "专业窗口旁的 GoldCap：值得制作的物品、你的制作队列，以及重新打开它们的按钮。关闭后，GoldCap 不在那里显示任何内容。",
+  ["Note at vendors"] = "商人窗口提示",
+  ["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."] =
+    "在商人窗口旁：背包中有多少件物品在拍卖行更值钱，以及多值多少。",
   ["Show the GoldCap panel: Worth crafting and your craft queue."] = "显示 GoldCap 面板：值得制作与制作队列。",
   ["1 more recipe makes no profit now."] = "还有 1 个配方现在没有利润。",
   ["%d more recipes make no profit now."] = "还有 %d 个配方现在没有利润。",
@@ -1945,6 +1953,10 @@ GC.Locales.zhCN = {
   ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "装备的物品提示下方：按你扫描的价格，分解一次平均值多少。",
   ["Disenchant materials"] = "分解材料",
   ["Under the disenchant value: each material with how many, its price and its chance."] = "分解价值下方：每种材料的数量、价格和几率。",
+  ["%d-day median price"] = "%d天中位价",
+  ["Last 7 days' sales"] = "最近7天销售",
+  ["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."] =
+    "在物品提示中：最近7天它在你的拍卖行成交的中位价，以及每天售出多少。需要 GoldCap Companion。",
   ["Gear upgrades"] = "装备升级",
   ["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."] = "物品提示中的装备下方：按 HERO 标签页的属性权重，是否优于你身上的装备，以及有哪些变化。",
   ["%d min ago"] = "%d 分钟前",

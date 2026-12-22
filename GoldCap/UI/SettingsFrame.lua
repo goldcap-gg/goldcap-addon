@@ -768,12 +768,13 @@ local function build(sniperFrame)
   end
 
   -- TOOLTIP (WoW: Forever): what GoldCap adds under an item that is no part of Deals, Sell or
-  -- Buy: the disenchant value and its materials (Core/ForeverDisenchant.lua), and whether the piece
-  -- beats what the character wears (Core/ForeverUpgrades.lua), a switch each (owner, 2026-11-16;
-  -- the last one a player's ask, 2026-12-20). Under WHAT COUNTS, the left column's only other card there.
+  -- Buy: the week's sales (UI/Tooltip.lua's weekLines), the disenchant value and its materials
+  -- (Core/ForeverDisenchant.lua), and whether the piece beats what the character wears
+  -- (Core/ForeverUpgrades.lua), a switch each (owner, 2026-11-16; the last one a player's ask,
+  -- 2026-12-20, and the first, 2026-12-22). Under WHAT COUNTS, the left column's only other card there.
   local tooltipCard
   if isForeverClient() then
-    tooltipCard = card(content, GC.L["TOOLTIPS"], 3)
+    tooltipCard = card(content, GC.L["TOOLTIPS"], 4)
     tooltipCard:SetPoint("TOPLEFT", whatCounts, "BOTTOMLEFT", 0, -12)
     tooltipCard:SetPoint("RIGHT", content, "CENTER", -7, 0)
     columns.left[#columns.left + 1] = tooltipCard
@@ -808,7 +809,7 @@ local function build(sniperFrame)
   automation:SetPoint("LEFT", content, "CENTER", 7, 0)
   columns.right[#columns.right + 1] = automation
 
-  local display = card(content, GC.L["DISPLAY"], 4)
+  local display = card(content, GC.L["DISPLAY"], isForeverClient() and 6 or 5)
   display:SetPoint("TOPRIGHT", automation, "BOTTOMRIGHT", 0, -12)
   display:SetPoint("LEFT", content, "CENTER", 7, 0)
   columns.right[#columns.right + 1] = display
@@ -1218,11 +1219,13 @@ local function build(sniperFrame)
   end
 
   if tooltipCard then
-    toggleRow(tooltipCard, 1, GC.L["Disenchant value"], "tipDisenchant",
+    toggleRow(tooltipCard, 1, GC.L["Last 7 days' sales"], "tipSales",
+      GC.L["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."], true)
+    toggleRow(tooltipCard, 2, GC.L["Disenchant value"], "tipDisenchant",
       GC.L["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."], true)
-    toggleRow(tooltipCard, 2, GC.L["Disenchant materials"], "tipDisenchantMats",
+    toggleRow(tooltipCard, 3, GC.L["Disenchant materials"], "tipDisenchantMats",
       GC.L["Under the disenchant value: each material with how many, its price and its chance."], true)
-    toggleRow(tooltipCard, 3, GC.L["Gear upgrades"], "tipUpgrade",
+    toggleRow(tooltipCard, 4, GC.L["Gear upgrades"], "tipUpgrade",
       GC.L["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."], true)
   end
 
@@ -1638,6 +1641,18 @@ local function build(sniperFrame)
   end)
 
   refreshers[#refreshers + 1] = displaySkin
+
+  -- What GoldCap draws beside the game's own windows, a switch each, on until turned off (players' asks,
+  -- 2026-12-22: neither could be turned off). The vendor note is WoW: Forever's alone: retail has the
+  -- Sell to vendor card in its place (UI/MerchantNote.lua).
+  toggleRow(display, 5, GC.L["Profession window panel"], "craftWindow",
+    GC.L["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."],
+    true, function() if GC.CraftPanel then GC.CraftPanel.ApplySwitch() end end)
+  if isForeverClient() then
+    toggleRow(display, 6, GC.L["Note at vendors"], "vendorNote",
+      GC.L["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."],
+      true, function() if GC.MerchantNote then GC.MerchantNote.Refresh() end end)
+  end
 
   -- Every card flows its rows again whenever its width changes, and every card on a font scale
   -- change (the kit re-fonts before it calls this, so the labels measure at the new size); the

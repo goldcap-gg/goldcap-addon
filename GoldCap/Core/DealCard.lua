@@ -229,19 +229,20 @@ end
 --- GoldCap's own item lines (GC.Tooltip.BuildLines) as the card's small facts, each { left, right
 -- or copper, tone }: what the scale above already shows (the cheapest lot, the AH value, the live
 -- floor) is left out while it is drawn, and so is the Companion nudge, which is about the prices
--- as a whole and not about this deal. A verdict line ("Sell it on the AH") keeps its tone.
+-- as a whole and not about this deal, and the week's sales, which the Check has rows of its own for
+-- (Core/DealWeek.lua). A verdict line ("Sell it on the AH") keeps its tone.
 function DC.Facts(lines, scaled)
   local out = {}
   if type(lines) ~= "table" then return out end
   local shown = { [GC.L["Cheapest"]] = true, [GC.L["AH value"]] = true, [GC.L["AH, cheapest version"]] = true }
   for _, ln in ipairs(lines) do
     if ln.kind == "money" then
-      if not (scaled and shown[ln.label]) then out[#out + 1] = { left = ln.label, copper = ln.copper } end
+      if not (ln.week or scaled and shown[ln.label]) then out[#out + 1] = { left = ln.label, copper = ln.copper } end
     elseif ln.kind == "live" then
       if not scaled then out[#out + 1] = { left = ln.left, copper = ln.copper, right = ln.detail } end
     elseif ln.kind == "verdict" then
       out[#out + 1] = { left = ln.text, tone = ln.tone }
-    elseif ln.kind ~= "hint" and ln.left then
+    elseif ln.kind ~= "hint" and ln.left and not ln.week then
       out[#out + 1] = { left = ln.left, right = ln.right }
     end
   end

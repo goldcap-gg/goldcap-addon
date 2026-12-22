@@ -174,6 +174,10 @@ function S.Refresh()
   S._pending = false
   local f = S._frame
   if not f then return end
+  if not GC.CraftClient.WindowOn() then
+    f:Hide()
+    return
+  end
   local open = GC.CraftClient.OpenRecipe()
   local recipe = open and GC.CraftClient.Snapshot(open.recipeID) or nil
   if not recipe then
@@ -211,6 +215,7 @@ function S.Attach()
     S.Queue()
     return
   end
+  if not GC.CraftClient.WindowOn() then return end
   local form = GC.CraftClient.Form()
   if not form then return end
   S._frame = build(form)
