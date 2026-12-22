@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.63.0 (unreleased)
+## 0.63.0 (2026-12-22)
 
 - SETTINGS, "Max wallet per buy %" goes up to 50. It used to stop at 20. Past 20 a warning stands under
   it: one purchase that does not sell can tie up that much of your gold. On WoW: Forever a deal under the
