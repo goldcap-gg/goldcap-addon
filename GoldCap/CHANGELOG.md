@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.64.0 (unreleased)
+## 0.64.0 (2026-12-23)
 
 - WoW: Forever: an item's tooltip says what it sold for on your auction house over the last 7 days, as the
   median price, and how many sell a day. Gear with a suffix, like "of the Bear", shows the sales of that
