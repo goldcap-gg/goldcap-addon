@@ -345,6 +345,7 @@ GC.Locales.esES = {
   ["Last result: %ds ago"] = "Último resultado: hace %ds",
   ["Last result: none yet this visit"] = "Último resultado: ninguno en esta visita",
   ["Listed"] = "Publicados",
+  ["Listed, all versions"] = "Publicados, todas las versiones",
   ["Listed at %s, far below market. Repost."] =
     "Publicado a %s, muy por debajo del mercado. Vuelve a publicarlo.",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =

@@ -332,6 +332,7 @@ GC.Locales.ruRU = {
   ["Last result: %ds ago"] = "Последний результат: %dс назад",
   ["Last result: none yet this visit"] = "Последний результат: пока не было в этот визит",
   ["Listed"] = "Выставлено",
+  ["Listed, all versions"] = "Выставлено, все версии",
   ["Listed at %s, far below market. Repost."] =
     "Выставлено за %s, намного ниже рынка. Перевыставьте.",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =

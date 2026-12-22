@@ -335,6 +335,7 @@ GC.Locales.koKR = {
   ["Last result: %ds ago"] = "마지막 결과: %d초 전",
   ["Last result: none yet this visit"] = "마지막 결과: 이번 방문에는 아직 없음",
   ["Listed"] = "등록 수량",
+  ["Listed, all versions"] = "등록 수량, 모든 버전",
   ["Listed at %s, far below market. Repost."] = "%s에 등록됨. 시세보다 훨씬 낮습니다. 다시 등록하세요.",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =
     "goldcap.gg에서 정한 내 가격 이하로 등록되어 있습니다. 되팔 수 있을지는 직접 판단하세요.",

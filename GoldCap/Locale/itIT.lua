@@ -343,6 +343,7 @@ GC.Locales.itIT = {
   ["Last result: %ds ago"] = "Ultimo risultato: %ds fa",
   ["Last result: none yet this visit"] = "Ultimo risultato: nessuno in questa visita",
   ["Listed"] = "In vendita",
+  ["Listed, all versions"] = "In vendita, tutte le versioni",
   ["Listed at %s, far below market. Repost."] =
     "In vendita a %s, molto sotto mercato. Rimettilo in vendita.",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =

@@ -310,7 +310,9 @@ function GC.Tooltip.BuildLines(v, now, opts)
       local right = wholeCount(v.currentQty)
       local supply = GC.Util.FormatSupplyDays(v.currentQty, v.sold)
       if supply then right = right .. " · " .. supply end
-      lines[#lines + 1] = { kind = "text", left = GC.L["Listed"], right = right }
+      -- Gear's count holds every version of it, as its value line does; the week above is one version's.
+      lines[#lines + 1] = { kind = "text", right = right,
+        left = scan and v.gear and GC.L["Listed, all versions"] or GC.L["Listed"] }
     elseif v.listings and not v.sold and not (scan and live) then
       -- `not v.sold` keeps the exclusivity these two lines had when they were one if/elseif:
       -- no item has ever shown a sales rate and an auction count together.

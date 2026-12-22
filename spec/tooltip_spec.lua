@@ -593,6 +593,14 @@ describe("Tooltip.BuildLines in WoW: Forever", function()
     assert.equal("AH, cheapest version", GC.Tooltip.BuildLines(gear, 1000, { forever = {} })[1].label)
   end)
 
+  -- Its week is one version's sales (owner, 2026-12-23: 1.3 a day over "Listed 21", of which 2 were it).
+  it("says gear's listed count is every version's", function()
+    local gear = { mv = 5000, currentQty = 21, ts = 1000, source = "scan", kind = "own_scan", gear = true }
+    local lines = GC.Tooltip.BuildLines(gear, 1000, { forever = {} })
+    assert.truthy(find(lines, function(l) return l.left == "Listed, all versions" and l.right == "21" end))
+    assert.is_nil(find(lines, function(l) return l.left == "Listed" end))
+  end)
+
   it("says the deposit outweighs the gain of a slow seller the Sell queue would hold back", function()
     helper.loadModule("Core/PostQueue.lua", GC)
     local function verdict(forever)

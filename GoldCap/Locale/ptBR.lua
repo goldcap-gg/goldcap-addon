@@ -343,6 +343,7 @@ GC.Locales.ptBR = {
   ["Last result: %ds ago"] = "Último resultado: há %ds",
   ["Last result: none yet this visit"] = "Último resultado: nenhum nesta visita",
   ["Listed"] = "Anunciados",
+  ["Listed, all versions"] = "Anunciados, todas as versões",
   ["Listed at %s, far below market. Repost."] =
     "Anunciado a %s, bem abaixo do mercado. Reanuncie.",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =

@@ -332,6 +332,7 @@ GC.Locales.zhCN = {
   ["Last result: %ds ago"] = "上次结果：%d 秒前",
   ["Last result: none yet this visit"] = "上次结果：本次还没有",
   ["Listed"] = "在售数量",
+  ["Listed, all versions"] = "在售数量，所有版本",
   ["Listed at %s, far below market. Repost."] = "以 %s 上架，远低于市场价。请重新上架。",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =
     "挂单价不高于你在 goldcap.gg 设定的价格。能否转手卖出，要你自己判断。",

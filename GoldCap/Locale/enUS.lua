@@ -474,6 +474,7 @@ GC.Locales.enUS = {
   ["Last result: %ds ago"] = "Last result: %ds ago",
   ["Last result: none yet this visit"] = "Last result: none yet this visit",
   ["Listed"] = "Listed",
+  ["Listed, all versions"] = "Listed, all versions",
   ["Listed at %s, far below market. Repost."] = "Listed at %s, far below market. Repost.",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =
     "Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge.",

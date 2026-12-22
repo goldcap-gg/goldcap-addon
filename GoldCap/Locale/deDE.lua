@@ -343,6 +343,7 @@ GC.Locales.deDE = {
   ["Last result: %ds ago"] = "Letztes Ergebnis: vor %ds",
   ["Last result: none yet this visit"] = "Letztes Ergebnis: bei diesem Besuch noch keins",
   ["Listed"] = "Eingestellt",
+  ["Listed, all versions"] = "Eingestellt, alle Versionen",
   ["Listed at %s, far below market. Repost."] =
     "Eingestellt zu %s, weit unter Markt. Neu einstellen.",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =

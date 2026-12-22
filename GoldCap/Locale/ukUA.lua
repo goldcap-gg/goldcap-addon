@@ -337,6 +337,7 @@ GC.Locales.ukUA = {
   ["Last result: %ds ago"] = "Останній результат: %dс тому",
   ["Last result: none yet this visit"] = "Останній результат: ще не було цього візиту",
   ["Listed"] = "Виставлено",
+  ["Listed, all versions"] = "Виставлено, усі версії",
   ["Listed at %s, far below market. Repost."] =
     "Виставлено за %s, значно нижче ринку. Перевиставте.",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =

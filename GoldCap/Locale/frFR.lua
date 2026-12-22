@@ -343,6 +343,7 @@ GC.Locales.frFR = {
   ["Last result: %ds ago"] = "Dernier résultat : il y a %ds",
   ["Last result: none yet this visit"] = "Dernier résultat : aucun pour cette visite",
   ["Listed"] = "En vente",
+  ["Listed, all versions"] = "En vente, toutes versions",
   ["Listed at %s, far below market. Repost."] =
     "En vente à %s, bien sous le marché. Remets en vente.",
   ["Listed at or under the price you set on goldcap.gg. Whether it resells is yours to judge."] =

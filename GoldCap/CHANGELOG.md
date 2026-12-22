@@ -5,6 +5,8 @@
 - WoW: Forever: an item's tooltip says what it sold for on your auction house over the last 7 days, as the
   median price, and how many sell a day. Gear with a suffix, like "of the Bear", shows the sales of that
   suffix. It needs the GoldCap Companion. SETTINGS, TOOLTIPS, "Last 7 days' sales" turns it off.
+- WoW: Forever: the tooltip of gear says "Listed, all versions" where it said "Listed": the number counts
+  every suffix of the item.
 - The panel beside the profession window can be turned off for good, the small GoldCap button with it:
   SETTINGS, DISPLAY, "Profession window panel".
 - WoW: Forever: the note beside a vendor's window, about items that fetch more on the auction house, can be
