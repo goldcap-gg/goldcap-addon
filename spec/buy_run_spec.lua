@@ -112,10 +112,10 @@ describe("BuyRun", function()
     local driver = { now = function() return 1000 end, haveOf = function() return 0 end,
       usualUnit = function() return 1925 end, usualRef = function() return ref end,
       capPct = function() return 130 end,
-      versionUnit = function(itemID, version, usual)
+      versionUnit = function(itemID, version, itemUsual)
         asked[#asked + 1] = itemID
         assert.is_true(version["12718"])
-        assert.equal(1925, usual)
+        assert.equal(1925, itemUsual)
         return unit
       end }
     run = GC.BuyRun.New({ code = "hero0002", name = "Upgrades", updatedAt = 1, lines = {

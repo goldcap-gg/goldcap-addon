@@ -586,7 +586,7 @@ describe("SELL's pace view on WoW: Forever", function()
 
       it("has the rows beside it priced meanwhile, as any other press does", function()
         local asked
-        GC.SellWalk.Ahead = function(position) asked = position.positionKey end
+        GC.SellWalk.Ahead = function(from) asked = from.positionKey end
         pressRow("commodity:10")
         assert.equal(0, #posted)
         assert.equal("commodity:10", asked)
