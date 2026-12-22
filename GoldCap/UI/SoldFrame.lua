@@ -47,7 +47,15 @@ local state = { period = "7d", query = "", open = nil, searchOpen = false }
 -- The whole history lives on goldcap.gg. WoW cannot open a URL from an addon, so the link shows in
 -- a box in the header, where the search box sits, selected whole for the copy keys (the welcome
 -- window does the same, GoldCap/UI/WelcomeFrame.lua). No StaticPopup: GoldCap keeps out of them.
+-- The site keeps a ledger for each game: `/ledger` is Retail's, WoW: Forever's is its region's
+-- (GetCurrentRegion's ids). A region the site has no Forever ledger for gets the plain link.
 local SITE_URL = "https://goldcap.gg/ledger"
+local FOREVER_REGIONS = { "us", "kr", "eu", "tw" }
+local function siteUrl()
+  local passport = GC.Game and GC.Game.Passport and GC.Game.Passport()
+  local region = passport and GC.Game.IsForever(passport) and FOREVER_REGIONS[passport.regionId or 0]
+  return region and ("https://goldcap.gg/forever/%s/ledger"):format(region) or SITE_URL
+end
 local render
 local function showSiteLink()
   state.siteOpen = not state.siteOpen
@@ -1278,12 +1286,13 @@ local function createHead(parent)
     siteBox:SetTextColor(Theme.color.goldHi[1], Theme.color.goldHi[2], Theme.color.goldHi[3], 1)
     if Theme.OnRescale then Theme.OnRescale(function(scale) siteBox:SetFont(Theme.FONT_UI, 11 * scale, "") end) end
   end
-  siteBox:SetText(SITE_URL)
+  local url = siteUrl()
+  siteBox:SetText(url)
   siteBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
   siteBox:SetScript("OnMouseUp", function(self) self:SetFocus() self:HighlightText() end)
   siteBox:SetScript("OnTextChanged", function(self)
-    if self:GetText() ~= SITE_URL then
-      self:SetText(SITE_URL)
+    if self:GetText() ~= url then
+      self:SetText(url)
       self:HighlightText()
     end
   end)
@@ -1294,7 +1303,7 @@ local function createHead(parent)
   end)
   -- What the siteBox's text needs, measured on a plain string (an EditBox has no string width).
   siteBox.measure = Theme.Num(h.siteWell, 11)
-  siteBox.measure:SetText(SITE_URL)
+  siteBox.measure:SetText(url)
   siteBox.measure:Hide()
   h.siteBox = siteBox
   h.siteClose = Theme.Button(h.siteWell, "ghost", "badge")

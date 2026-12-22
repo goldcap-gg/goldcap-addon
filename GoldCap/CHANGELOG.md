@@ -1,5 +1,10 @@
 # GoldCap
 
+## 0.63.1 (unreleased)
+
+- WoW: Forever: ALL ON GOLDCAP.GG in the SOLD tab links your WoW: Forever ledger. It used to give the
+  Retail one, which is empty if you only play Forever.
+
 ## 0.63.0 (2026-12-22)
 
 - SETTINGS, "Max wallet per buy %" goes up to 50. It used to stop at 20. Past 20 a warning stands under
