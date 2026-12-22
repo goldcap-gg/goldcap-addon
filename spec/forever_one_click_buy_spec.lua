@@ -633,10 +633,10 @@ describe("Forever one-click buy from the DEALS list", function()
       -- What createRow's OnEnter does that matters here: the row is held, and its lot asked for.
       function row:GetScript(name)
         assert(name == "OnEnter")
-        return function(self)
-          self.entered = self.entered + 1
-          setUpvalue(GC.Sniper._PointerRow, "hoveredRow", self)
-          GC.Sniper._HoverPrewarm(self)
+        return function(on)
+          on.entered = on.entered + 1
+          setUpvalue(GC.Sniper._PointerRow, "hoveredRow", on)
+          GC.Sniper._HoverPrewarm(on)
         end
       end
       return row
