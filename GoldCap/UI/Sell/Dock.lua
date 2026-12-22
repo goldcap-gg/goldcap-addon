@@ -312,6 +312,7 @@ local function onPostClick(row)
       -- Quoted now for the press that lists them all: a post's pin copies its deposit, and cannot ask.
       local _, most = GC.SellUtil.postQuantity(position)
       GC.SellBags.Deposit(position, most)
+      GC.SellWalk.Ahead(position)
     elseif said and S.pressNote ~= "other-post-out" and position and position.itemName and shown
         and shown.positionKey ~= position.positionKey then
       said = position.itemName .. ": " .. said

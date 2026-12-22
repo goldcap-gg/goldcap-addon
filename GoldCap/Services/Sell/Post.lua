@@ -301,7 +301,7 @@ function Post.PreparePost(row)
       return
     end
     Walk.RefreshFor(position, "click")
-    -- The rows under it are where the next presses land.
+    -- The rows beside it are where the next presses land.
     Walk.Ahead(position)
     return
   end
@@ -494,7 +494,7 @@ function Post.Sent(pin)
   -- A run of posts holds the throttle flag false, and is not a stuck client: nothing goes out forced
   -- over this post (GC.Util.RestartThrottleClock).
   if GC.Util and GC.Util.RestartThrottleClock then GC.Util.RestartThrottleClock("post sent") end
-  -- The rows under the one just posted are where the next presses land: asked about now, they
+  -- The rows beside the one just posted are where the next presses land: asked about now, they
   -- have a price by the time a press does (Walk.Ahead). Called after the protected call -- this
   -- whole function is (UI/Sell/Dock.lua's onPostClick) -- and it only queues: the throttle the post
   -- has just taken holds the search until the next ready event.

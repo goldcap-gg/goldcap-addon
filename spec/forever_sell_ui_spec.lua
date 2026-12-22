@@ -584,6 +584,14 @@ describe("SELL's pace view on WoW: Forever", function()
         assert.equal(90, GC.SellState.postingPin.deposit)
       end)
 
+      it("has the rows beside it priced meanwhile, as any other press does", function()
+        local asked
+        GC.SellWalk.Ahead = function(position) asked = position.positionKey end
+        pressRow("commodity:10")
+        assert.equal(0, #posted)
+        assert.equal("commodity:10", asked)
+      end)
+
       it("lists it from the dock's POST as well", function()
         pressRow("commodity:10")
         clock = clock + 2

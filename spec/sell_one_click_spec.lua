@@ -56,6 +56,21 @@ describe("Sell: one press of POST", function()
     assert.same({ 2, 4 }, S.refresh.priority)
   end)
 
+  -- The owner's recording of 22.12: eleven items posted from the bottom of the list up. Only the rows
+  -- under a posted one were asked about, so four of them took a press more for want of a price.
+  it("asks about the rows above as well, nearest first: a list is posted from the bottom up too", function()
+    S.positions, S.drawnPlaces = {}, {}
+    for n = 1, 8 do
+      S.positions[n] = position(n)
+      S.drawnPlaces["item:" .. n] = n
+    end
+    Walk.Ahead(S.positions[8])
+    assert.same({ 7, 6, 5 }, S.refresh.priority)
+    S.refresh.priority = {}
+    Walk.Ahead(S.positions[4])
+    assert.same({ 5, 3, 6, 2, 7, 1 }, S.refresh.priority)
+  end)
+
   it("does not ask again a row of the pass that a press has had checked since", function()
     S.refresh.pending, S.refresh.phase = nil, "pricing"
     S.refresh.queue, S.refresh.index = { 7, 8 }, 0

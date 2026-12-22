@@ -46,6 +46,8 @@
   the bottom panel, which says so, and a second press lists yours anyway. It used to do nothing, however
   often you pressed it, and say why under another item's name.
 - SELL: when POST on a row cannot go, the answer in the bottom panel names that row's item.
+- SELL: posting from the bottom of the list up takes one press an item, as going down does. GoldCap now
+  prices the rows above the one you post too, not only those under it.
 
 ## 0.62.1 (2026-12-21)
 

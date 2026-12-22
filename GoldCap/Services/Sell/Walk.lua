@@ -954,22 +954,22 @@ function Walk.Prefetch(position, why, lots)
   return true
 end
 
--- The rows drawn below one the player pressed, this many of them: where the next presses land.
--- The walk goes top to bottom at about 0.65 s a row, and a player skipping rows outruns it.
+-- The rows drawn beside a pressed one, this many each way, nearest first: where the next presses land.
+-- The walk goes top to bottom, 0.65 s a row: skipping rows or posting bottom up (22.12) outruns it.
 local AHEAD_ROWS = 3
 function Walk.Ahead(position)
   local places = S.drawnPlaces or S.rowPlaces
   local from = type(position) == "table" and places and places[position.positionKey]
   if type(from) ~= "number" then return end
-  local below = {}
+  local beside = {}
   for _, other in ipairs(S.positions) do
-    local at = places[other.positionKey]
-    if type(at) == "number" and at > from and S.refresh.onDeck(other) then
-      below[#below + 1] = { at = at, position = other }
+    local off = type(places[other.positionKey]) == "number" and places[other.positionKey] - from or 0
+    if off ~= 0 and math.abs(off) <= AHEAD_ROWS and S.refresh.onDeck(other) then
+      beside[#beside + 1] = { order = 2 * math.abs(off) - (off > 0 and 1 or 0), position = other }
     end
   end
-  table.sort(below, function(left, right) return left.at < right.at end)
-  for i = 1, math.min(AHEAD_ROWS, #below) do Walk.Prefetch(below[i].position, "ahead") end
+  table.sort(beside, function(left, right) return left.order < right.order end)
+  for _, entry in ipairs(beside) do Walk.Prefetch(entry.position, "ahead") end
 end
 
 -- The pointer on a row's POST: its row is asked about, ahead of the asks made ahead of presses, one
