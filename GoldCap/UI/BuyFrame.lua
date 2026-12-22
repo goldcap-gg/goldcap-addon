@@ -895,9 +895,7 @@ openRunMenu = function(owner)
         root:CreateTitle(menuText(GC.L["Alerts"]))
       end
       root:CreateButton(menuText(runMenuLabel(run)), function()
-        GC.Buy.SelectRun(code)
-        GC.Buy.RefreshIfShown()
-        GC.Buy._AskFocus()
+        GC.Buy._ShowRun(code)
       end)
     end
     root:CreateDivider()
@@ -954,8 +952,7 @@ openRunMenu = function(owner)
         local label = GC.AppRuns.Label and GC.AppRuns.Label(archivedRun) or archivedRun.name or code
         root:CreateButton(menuText((GC.L["Restore %s"]):format(label)), function()
           if GC.AppRuns.SetArchived then GC.AppRuns.SetArchived(code, false) end
-          GC.Buy.SelectRun(code)
-          GC.Buy.RefreshIfShown()
+          GC.Buy._ShowRun(code)
         end)
       end
     end
@@ -3404,8 +3401,7 @@ local function openRowMenu(owner, line)
       root:CreateButton(menuText(GC.L["Remove from the list"]), function()
         if inFlight(GC.Buy._attempt) then return end
         GC.AppRuns.RemoveLine(code, itemID)
-        GC.Buy.SelectRun(code)
-        GC.Buy.RefreshIfShown()
+        GC.Buy._ShowRun(code)
       end)
     end
     root:CreateButton(menuText(skipped and GC.L["Don't skip"] or GC.L["Skip for now"]), function()
@@ -4335,9 +4331,7 @@ local function listEntry(lists, i)
       GC.BuyLists.OpenMenu(self, self.code)
       return
     end
-    GC.Buy.SelectRun(self.code)
-    GC.Buy.RefreshIfShown()
-    GC.Buy._AskFocus()
+    GC.Buy._ShowRun(self.code)
   end)
   local icon = button:CreateTexture(nil, "ARTWORK")
   icon:SetSize(24, 24)
@@ -5335,6 +5329,13 @@ function GC.Buy.OnThrottleReady()
   if not (container and container:IsShown()) then return end
   GC.Buy._StepRead()
   GC.Buy._ReleaseOwed()
+  GC.Buy._AskFocus()
+end
+
+-- A list the player picked or changed, on screen with its first price already asked for.
+function GC.Buy._ShowRun(code)
+  GC.Buy.SelectRun(code)
+  GC.Buy.RefreshIfShown()
   GC.Buy._AskFocus()
 end
 

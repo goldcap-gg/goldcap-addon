@@ -34,9 +34,8 @@ local function importLists(f, text, perSubgroup)
     -- tab was already on screen sat in the list unseen until the player left the tab and came
     -- back -- which reads as an import that did nothing. Guarded because this file loads
     -- before UI/BuyFrame.lua and specs load it on its own.
-    if result.code and GC.Buy and GC.Buy.SelectRun then
-      GC.Buy.SelectRun(result.code)
-      GC.Buy.RefreshIfShown()
+    if result.code and GC.Buy and GC.Buy._ShowRun then
+      GC.Buy._ShowRun(result.code)
     end
     f.edit:SetText("")
     -- What was left out stays on screen until the player has read it.

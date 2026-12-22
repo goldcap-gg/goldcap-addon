@@ -28,8 +28,8 @@
   changes, not only the ones that count, so you see what you give up. The Upgrade line in an item's
   tooltip starts with the stats you picked.
 - BUY asks for the next item's price as soon as the auction house takes the question, not up to a second
-  later, and for the first one as you open the tab or pick a list. Until then the button reads "...": it
-  used to read "BUY 1" and do nothing when pressed.
+  later, and for the first one as you open the tab, pick a list or add an item. Until then the button
+  reads "...": it used to read "BUY 1" and do nothing when pressed.
 - WoW: Forever: BUY looks plain gear up once before you buy it, not twice, so an Upgrades list goes
   noticeably faster from one piece to the next.
 - WoW: Forever: BUY shows what a suffixed piece itself goes for in your last scan. A Rigid Tunic of

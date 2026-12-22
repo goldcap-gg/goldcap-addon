@@ -1141,6 +1141,16 @@ describe("BuyFrame", function()
       assert.equal("List 1 ▼", bandOf().picker.label)
     end)
 
+    -- The owner's recording of 22.12: an item added read "BUY 1" for most of a second before its
+    -- price was asked for.
+    it("asks for the price of what was added there and then", function()
+      local asked = {}
+      local ask = GC.Buy._AskFocus
+      GC.Buy._AskFocus = function() asked[#asked + 1] = GC.Buy._focus; return ask() end
+      enter("20 " .. LINEN)
+      assert.same({ 2589 }, asked)
+    end)
+
     it("adds an item by its id, with an x count", function()
       enter("2592 x3")
       assert.equal(2592, GC.Buy.CurrentRun():Lines()[1].itemID)

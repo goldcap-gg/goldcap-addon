@@ -526,8 +526,7 @@ function GC.BuyAddBox.AddItems(bar, items, missed)
   bar.box:SetText("")
   bar.box:ClearFocus()
   read(bar)
-  GC.Buy.SelectRun(code)
-  GC.Buy.RefreshIfShown()
+  GC.Buy._ShowRun(code)
   return true
 end
 

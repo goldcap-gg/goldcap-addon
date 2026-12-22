@@ -93,8 +93,7 @@ describe("ImportDialog", function()
     GC.ImportString = { Parse = function(text) pricesParsed = text; return nil, "bad_header" end }
     GC.Data = { DescribeImportError = function(err) return tostring(err) end }
     GC.Buy = {
-      SelectRun = function(code) selectedRun = code end,
-      RefreshIfShown = function() refreshed = true end,
+      _ShowRun = function(code) selectedRun, refreshed = code, true end,
     }
     helper.loadModule("UI/Theme.lua", GC)
     helper.loadModule("UI/ImportDialog.lua", GC)
