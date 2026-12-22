@@ -2337,6 +2337,42 @@ describe("BUY purchase", function()
         assert.same({}, GC.Buy._attempt.lotList)
       end)
 
+      -- Owner's journal, 2026-12-22: with the full scan paging the browse list, every suffixed piece on
+      -- the list waited ten seconds and read "nothing on offer", one after another; two minutes later the
+      -- same pieces had 8, 16 and 20 variants up. The scan held the browse, and the read held the scan.
+      describe("while the scan pages the browse list", function()
+        local stopped
+        before_each(function()
+          answer, stopped = "wait", 0
+          GC.Sniper.StopBrowsePass = function() stopped = stopped + 1 end
+          pick(rowWithText("Dark Leather Boots"))
+          GC.Buy._picked, GC.Buy._quotedFocus = nil, 201 -- the dock came here by itself, and asked
+          GC.Buy.OnItemResults(AT20)
+        end)
+        after_each(function() GC.Sniper.StopBrowsePass = nil end)
+
+        it("has the scan's pass give way, and browses the name on the next turn", function()
+          assert.equal(1, stopped)
+          assert.equal("quoting", GC.Buy._attempt.stage)
+          answer = "sent"
+          GC.Buy.OnThrottleReady()
+          assert.same({ 201, 201 }, browsed)
+          assert.equal(1, stopped)
+        end)
+
+        it("does not take a question nobody answered for nothing on offer", function()
+          now = now + 11
+          GC.Buy.Tick()
+          assert.equal(201, GC.Buy._focus)
+          assert.equal("BUY 1", dock().buy.label)
+          assert.is_true(dock().buy.enabled)
+          assert.not_equal("nothing on offer", rowWithText("Dark Leather Boots").notes.price:GetText())
+          local before = #sent
+          press() -- asks again
+          assert.equal(before + 1, #sent)
+        end)
+      end)
+
       it("goes on with the key's own answer when no browse can go", function()
         answer = nil -- no name the client knows, or the player's own search holds the list
         pick(rowWithText("Dark Leather Boots"))

@@ -1936,8 +1936,11 @@ end
 -- the lot the next press buys.
 local function noteLots(line, attempt, lot)
   local levels = GC.BuyLots.AsLevels(attempt.lotList, line.minIlvl, line.version)
+  -- `false` is a book read and found empty; one that could not be read by its name says nothing.
+  local ladder = #levels > 0 and levels
+  if not ladder and attempt.unsure then ladder = nil end
   quotes[line.itemID] = { qty = lot and offered(line) or 0, total = lot and lot.buyout * offered(line) or 0,
-    at = time(), capped = attempt.lotWhy == "over", ladder = #levels > 0 and levels or false,
+    at = time(), capped = attempt.lotWhy == "over", ladder = ladder,
     lots = attempt.lotList, named = attempt.named }
 end
 
@@ -2104,8 +2107,8 @@ function GC.Buy._KnownVersion(itemID, lot)
 end
 
 -- One step of that wait, from GC.Buy.Tick: the read goes on once the browse has answered (lots or
--- none), waits while it cannot go yet, and goes on with no lots when none will go, or once the
--- wait outlived BD.QUOTE_SECONDS. Returns whether it is still waiting.
+-- none), waits while it cannot go yet, goes on with no lots when none will go, and is let go of once
+-- the wait outlived BD.QUOTE_SECONDS. Returns whether it is still waiting.
 function GC.Buy._StepByName(attempt)
   if GC.Buy._attempt ~= attempt or attempt.stage ~= "quoting" or attempt.phase ~= "all" then
     attempt.byName = nil
@@ -2116,8 +2119,20 @@ function GC.Buy._StepByName(attempt)
   local entry = fresh and GC.Sniper._NamedEntry(id) or nil
   local known = entry and seen and seen.named == entry and GC.BuyLots.Known(seen.lots) or nil
   if known and #known == 0 then fresh, entry, known = false, nil, nil end
-  if not fresh and time() - (attempt.askedAt or 0) < BD.QUOTE_SECONDS and GC.Sniper._SendNaming(id) then
-    return true
+  if not fresh then
+    -- Nobody answered in time: that is not "nothing on offer", and the next press asks again.
+    if time() - (attempt.askedAt or 0) >= BD.QUOTE_SECONDS then
+      attempt.byName = nil
+      GC.Buy.RefreshIfShown()
+      return false
+    end
+    local out = GC.Sniper._SendNaming(id)
+    -- The full scan's own pages hold the browse list, and this read holds the pages: each suffixed
+    -- piece sat its ten seconds out, and nothing could be bought while a scan ran (owner, 22.12). The
+    -- player's purchase goes first; the full list the scan waits for comes all the same.
+    if out == "wait" and GC.Sniper.StopBrowsePass then GC.Sniper.StopBrowsePass() end
+    if out then return true end
+    attempt.unsure = true
   end
   attempt.byName = nil
   local line = lineFor(id)
