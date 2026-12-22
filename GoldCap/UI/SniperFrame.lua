@@ -240,6 +240,11 @@ LIM.RING_FLOOR_SECONDS = 30
 -- round, 2026-11-28), before anyone could read the price. Half a second is enough to see the
 -- window, and a deliberate press is slower than that anyway.
 LIM.STEP_SETTLE_SECONDS = 0.5
+-- WoW: Forever: the same for a mouse click on BUY in the list, on the row it has just bought from
+-- (GC.Sniper._PlanRowBuy): the next lot comes up there under a pointer that has not moved, and the second
+-- half of a double click must not buy it. Nobody answers a mark that fast, so a click that means the next
+-- lot loses nothing.
+LIM.NEXT_SETTLE_SECONDS = 0.2
 -- Caps fixes 3e: how long a "your price" ring waits for its row to come on screen (the player
 -- on another board or tab, the window closed) before it is dropped. A ring is news; ten minutes
 -- on, the row -- still on the board if the cap still holds -- is what says it, and a later
@@ -1472,6 +1477,8 @@ local function setRowDeal(row, deal)
   -- and sorted by is on its card and in its panel (Core/DealCard.lua Targets, 2026-11-21).
   local targets = not deal.pinPlaceholder and GC.DealCard and GC.DealCard.Targets(deal, verdict) or nil
   if targets and targets.upside > 0 then profit = targets.upside end
+  -- WoW: Forever: BUY in the list has bid on the row's lot, or waits for its answer.
+  local busy = GC.Sniper._RowBusy(row, deal)
 
   -- refreshRows runs on every browse page while a full scan streams, on every watch-loop
   -- observation, on every verdict stamp, and off the 0.25s ticker -- with up to WIN.ROW_CAP
@@ -1511,6 +1518,8 @@ local function setRowDeal(row, deal)
     notes,
     -- NEW comes off a row whose deal did not move.
     newMark,
+    -- A bid from the list, and a press waiting for the lot's answer, come and go the same way.
+    tostring(busy),
   }, "|")
   if row._dealSig == sig and row:IsShown() then
     return
@@ -1560,6 +1569,10 @@ local function setRowDeal(row, deal)
       row.buy:SetLabel(deal.action or GC.L["Check"])
       row.buy:SetVariant("ghost")
     end
+    if busy then
+      row.buy:SetLabel("...")
+      if busy == "bid" then row.buy:Disable() end
+    end
   end
   -- The left rail is the row's state edge, and "the watch loop is polling this" is a state that
   -- has to be readable while you are looking somewhere else. Without it, right-clicking a row
@@ -1606,7 +1619,11 @@ local function setRowDeal(row, deal)
     chip = deal.capFollowed and GC.L["GROUP"] or GC.Sniper._ForeverLabel(deal.forever)
     verdictColor = (deal.forever == "market" or deal.forever == "gearflip") and Theme.color.gold or Theme.color.green
   end
-  row.tierChip:SetLabel(chip, verdictColor)
+  if busy == "bid" then
+    row.tierChip:SetLabel(GC.L["Buying"], Theme.color.gold)
+  else
+    row.tierChip:SetLabel(chip, verdictColor)
+  end
 
   -- A pin placeholder is not a deal -- there is nothing to discount against, so this cell says
   -- nothing rather than the "0%" renderList's placeholder table (discount = 0, kept for callers
@@ -1736,6 +1753,26 @@ local function setRowDeal(row, deal)
   GC.Sniper._StampItem(row, deal, stampName)
 
   row:Show()
+end
+
+-- What BUY in the list is doing with `row` (WoW: Forever; always nil on retail): "bid" while its bid
+-- is out (GC.Sniper._ShowRowBid), "wait" while a press waits for the lot's answer
+-- (GC.Sniper._RowBuyWaits), else nil.
+function GC.Sniper._RowBusy(row, deal)
+  if GC.Sniper._ListBid(row) then return "bid" end
+  local wait = GC.Sniper._rowWait
+  return wait and wait.row == row and wait.key == GC.Sniper._RowKey(deal) and "wait" or nil
+end
+
+-- Draws one row again where it stands, the one under the cursor included, which refreshRows leaves.
+function GC.Sniper._RepaintRow(row)
+  if row.deal then setRowDeal(row, row.deal) end
+end
+
+-- Whether the row's button reads Buy: its last live Check found a buy (setRowDeal's own test).
+function GC.Sniper._ReadsBuy(deal)
+  local verdict = verdictFor(deal)
+  return verdict ~= nil and (verdict.buyable or GC.BoardRows.Bucket(verdict) == "BUY") or false
 end
 
 -- The item cell's name and icon, for a board row: from the cache once the item has loaded, else a
@@ -2247,6 +2284,17 @@ end
 local function refreshRows()
   if not frame then return end
   local list = renderList()
+  -- The row an open buy window belongs to is held too: openDialog's NotifyDialogOpened aborts a running
+  -- browse pass, a WoW: Forever scan commits, the board rebuilds, and before the Check pinned the
+  -- row it got a new deal table, so the Check's answer matched no attempt and the window sat on
+  -- "checking..." until Cancel (review 2026-11-06).
+  local function held(row)
+    return row.purchaseStage ~= nil or row == hoveredRow or (dialog ~= nil and dialog.row == row)
+  end
+  -- WoW: Forever: the deal BUY in the list would buy keeps its answer, and its row under the pointer:
+  -- that row, and the deal's place in the list.
+  local keptRow, keptAt
+  if GC.Sniper._KeepAim then keptRow, keptAt = GC.Sniper._KeepAim(list, held) end
   -- The Items board draws its sections over the deals (GC.Sniper._ItemsDisplay): headers, Rare
   -- finds rows, the collection filter. Each section holds its own cap, so the list is drawn whole.
   -- Everything else that reads the board -- the gold line, the verify walk -- keeps the deals.
@@ -2260,11 +2308,10 @@ local function refreshRows()
   local li = 1
   for i = 1, #rows do
     local row = rows[i]
-    -- The row an open buy window belongs to, too: openDialog's NotifyDialogOpened aborts a running
-    -- browse pass, a WoW: Forever scan commits, the board rebuilds, and before the Check pinned the
-    -- row it got a new deal table, so the Check's answer matched no attempt and the window sat on
-    -- "checking..." until Cancel (review 2026-11-06).
-    if not row.purchaseStage and row ~= hoveredRow and not (dialog and dialog.row == row) then
+    if row == keptRow then
+      setRowDeal(row, list[keptAt])
+    elseif not held(row) then
+      if li == keptAt then li = li + 1 end
       local deal = (li <= shown) and display[li] or nil
       if deal then
         setRowDeal(row, deal)
@@ -7022,8 +7069,19 @@ resolvePurchase = function(row, success, note, purchase, purchaseDeal)
     dialog.row = nil
     dialog:Hide()
   end
+  -- WoW: Forever: a buy from the list by the DEALS key, with the cursor at rest on its row: the row
+  -- is let go, or it would show the bought deal until the cursor moved, and the cursor comes onto
+  -- whatever deal is drawn there next.
+  local fromList = GC.Sniper._listBid ~= nil and GC.Sniper._listBid.row == row
+  local under = fromList and hoveredRow == row
+  if fromList then GC.Sniper._listBid = nil end
+  if under then clearHover() end
   if frame and note then frame.status:SetText(note) end
   refreshRows()
+  if under and row.deal and row:IsShown() and row:IsMouseOver() then row:GetScript("OnEnter")(row) end
+  -- The deal that came up in its place is asked for now, not on the mark's next tick: AUTO, let go by
+  -- the same purchase, took the auction house's next turn in between (owner's recording, 2026-12-22).
+  if fromList and GC.Sniper._TickOneClick then GC.Sniper._TickOneClick() end
   if settled then GC.Sniper._HandOffSettled() end
 end
 
@@ -8104,7 +8162,8 @@ end
 -- stage is under the same stall as "confirm" and "requote" (GC.Sniper._ArmStall), for
 -- LIM.START_STALL_SECONDS rather than this timeout's eight (fix round 4): handed back, Refresh
 -- offered, inside the claim's life. A realm bid keeps the freeze -- PlaceBid claims no slot, and
--- its completion may still land.
+-- its completion may still land. A bid from the list opens the window here to say so
+-- (GC.Sniper._RevealBid).
 local function scheduleBuyTimeout(row, deal, token)
   local pending = commodityPurchase
   if deal.isCommodity and pending and pending.row == row and pending.token == token then
@@ -8112,6 +8171,7 @@ local function scheduleBuyTimeout(row, deal, token)
     return
   end
   C_Timer.After(LIM.BUY_TIMEOUT_SECONDS, function()
+    if row.purchaseToken == token then GC.Sniper._RevealBid(row) end
     if row.purchaseStage == "buying" and row.purchaseDeal == deal and row.purchaseToken == token
         and (not deal.isCommodity or (commodityPurchase and commodityPurchase.row == row
           and commodityPurchase.token == token))
@@ -8385,7 +8445,9 @@ end
 -- attempt's token -- the requote tombstone below does -- has to be able to tell the two apart:
 -- a fence stamped with a token no attempt carries is never consumed, and the tombstone then
 -- refused every commodity Buy for its full drain window even after a fresh Check had answered.
-local function startRequery(row, deal)
+-- `warming`: the search a hover sent for this very row and not yet answered (GC.Sniper._TakeWarm).
+-- It is this Check's search then, and nothing more is sent.
+local function startRequery(row, deal, warming)
   local itemID = deal.itemID
   local draining = GC.Sniper._DrainFence(itemID)
   if draining or awaitingRequery[itemID] then
@@ -8446,6 +8508,13 @@ local function startRequery(row, deal)
 
   awaitingRequery[itemID] = attempt
   scheduleRequeryTimeout(attempt)
+  if warming then
+    attempt.sent, attempt.overBatch = true, warming.overBatch
+    -- It went out before any tombstone now down: a hover sends nothing over one. Its answer says
+    -- nothing about the purchase cancelled since, whose late quote may still be on its way.
+    attempt.afterTombstone = nil
+    return attempt
+  end
 
   -- Guard against the item key not being cached: GetItemKeyInfo (via driver.getKeyInfo) can
   -- return nil for an itemID nothing has queried yet this session. When it does, wait for
@@ -8511,7 +8580,10 @@ local function maybeStartPrewarm(deal, auto, find)
   -- Caps fixes 4a, round 1: never over an unanswered keys batch -- see canDrillNow. Here as well
   -- as there because this is the one sender the drill, the verify walk and a hover all reach.
   if GC.Sniper._KeysOutstanding() then return end
-  if not driver.isReady() then return end -- never parks -- see comment above
+  -- WoW: Forever, for the player's own next deal alone: right after a buy the search goes in place of
+  -- the message the client holds back for itself (UI/SniperFrame_Camelot.lua's _refreshHeld).
+  local ahead = not auto and GC.Sniper._refreshHeld or nil
+  if not ahead and not driver.isReady() then return end -- never parks -- see comment above
 
   local itemID = deal.itemID
   if GC.Sniper._DrainFence(itemID) then return end -- an old untagged result must drain first
@@ -8524,19 +8596,23 @@ local function maybeStartPrewarm(deal, auto, find)
   -- throttle flag that has stopped changing, this is the addon's forced send for the window,
   -- and the Sell tab's pricing walk gets its own. Asked HERE rather than beside the isReady
   -- read above so a decline further up (a cached warm, an uncached key) never spends it.
-  if driver.claimSend and not driver.claimSend() then return end
+  if not ahead and driver.claimSend and not driver.claimSend() then return end
   -- The item's variant keys first, where they are owed (GC.Sniper._VariantsOwed): this turn is the
   -- browse by its name, and the next one searches the variant it names. Searched on its bare key,
   -- an item filed under one key per suffix comes back with no lots, and the row reads "gone".
   if not GC.Sniper._VersionKeyed(deal) and GC.Sniper._VariantsOwed(itemID) then
+    if ahead then return end -- a browse waits for a turn of its own
     return GC.Sniper._SendNaming(itemID) == "sent"
   end
 
   prewarmToken = prewarmToken + 1
   -- `find`: the check of something AUTO found (a drill, the gear loop's), counted when it answers.
   -- `auto`: a background Check (the verify walk's, the gear loop's), never a hover.
-  local attempt = { itemID = itemID, token = prewarmToken, deal = deal, sent = true, find = find, auto = auto }
+  -- `overBatch`: as a Check's own (issueRequerySearch), for a click that takes this search over.
+  local attempt = { itemID = itemID, token = prewarmToken, deal = deal, sent = true, find = find, auto = auto,
+    overBatch = GC.Sniper._OrphanLive(), ahead = ahead }
   prewarmAttempt = attempt
+  if ahead then GC.Sniper._refreshHeld = false end
   driver.sendSearch(itemID, deal)
   -- Which of the client's searches was this one (WoW: Forever counts them; nil on retail).
   attempt.seq = GC.Sniper._searchSeq
@@ -8556,17 +8632,34 @@ end
 -- purchase call. Whether a query went out. (WoW: Forever's gear loop, UI/SniperGearLoop_Camelot.lua.)
 function GC.Sniper._CheckNow(deal) return maybeStartPrewarm(deal, true, true) == true end
 
+-- The auction house is free again and a search sent ahead (maybeStartPrewarm's `ahead`) has no
+-- answer: it was the one thrown away, and is asked again, in its turn. WoW: Forever's.
+function GC.Sniper._AheadLost()
+  local lost = prewarmAttempt
+  if not (lost and lost.ahead) then return end
+  prewarmAttempt = nil
+  local row = GC.Sniper._AimRow()
+  if row and row.deal and GC.Sniper._RowKey(row.deal) == GC.Sniper._RowKey(lost.deal) then GC.Sniper._HoverPrewarm(row) end
+end
+
+-- Whether a search for the row `deal` is on has gone out and is not answered yet.
+function GC.Sniper._Warming(deal)
+  return prewarmAttempt ~= nil and GC.Sniper._RowKey(prewarmAttempt.deal) == GC.Sniper._RowKey(deal)
+    and GC.Sniper._VersionKeyed(prewarmAttempt.deal) == GC.Sniper._VersionKeyed(deal)
+end
+
 -- A row's hover pre-warm (its OnEnter). Caps fixes 4a, round 2: one refused only because a keys
 -- batch was out is owed, and asked again on the first arbiter turn after the batch is gone
 -- (GC.Sniper.OnThrottleReady calls this with no row) -- if the pointer is still on that row.
 -- OnEnter fires once; without this the warm was simply lost, and the first click paid for it.
 -- Returns whether a query went out.
 function GC.Sniper._HoverPrewarm(row)
+  GC.Sniper._AwaitTurn(nil) -- its own search is not held back by the hold it asks for
   if row == nil then
     row = GC.Sniper._hoverOwed
     if not row or GC.Sniper._KeysOutstanding() then return false end
     GC.Sniper._hoverOwed = nil
-    if GC.Sniper._PointerRow() ~= row or not row.deal or not (row.IsVisible and row:IsVisible()) then return false end
+    if GC.Sniper._AimRow() ~= row or not row.deal or not (row.IsVisible and row:IsVisible()) then return false end
   elseif GC.Sniper._oneClickRows then
     GC.Sniper._warmRow = row -- GC.Sniper._PointerRow
     GC.Sniper._warmItem = row.deal and GC.Sniper._RowKey(row.deal) -- GC.Sniper._TickOneClick
@@ -8578,6 +8671,7 @@ function GC.Sniper._HoverPrewarm(row)
   end
   if GC.Sniper._KeysOutstanding() then
     GC.Sniper._hoverOwed = row
+    GC.Sniper._AwaitTurn(row)
   elseif GC.Sniper._oneClickRows and GC.Sniper._OneClickOn() then
     -- WoW: Forever: BUY in the list bids at once on a lot a hover has just checked
     -- (GC.Sniper._OneClick), so a hover refused for any reason -- the throttle, another Check in
@@ -8589,6 +8683,8 @@ function GC.Sniper._HoverPrewarm(row)
     if not (warm and GetTime() - warm.at <= LIM.PREWARM_TTL_SECONDS and GC.Sniper._PrewarmLatest(warm))
         and (GC.Sniper._VersionKeyed(row.deal) or not GC.Sniper._VariantsOwed(row.deal.itemID)) then
       GC.Sniper._hoverOwed = row
+      -- Refused with the auction house free, it is not a turn it lacks, and nobody waits for it.
+      if prewarmAttempt or not driver.isReady() then GC.Sniper._AwaitTurn(row) end
     end
   end
   return false
@@ -8795,13 +8891,25 @@ local function resolvePrewarm(itemID, data)
   end
   if not deal then return end
   deal.prewarm = { data = data, at = GetTime(), token = attempt.token, seq = attempt.seq }
+  -- WoW: Forever: a press on BUY in the list that waits for this answer has it before the verdict
+  -- redraws the board: a lot that is gone is said in the buy window, not by its row leaving.
+  local opened = GC.Sniper._AimAnswered and GC.Sniper._AimAnswered(deal)
   -- Final review I1: a cap decision has already filed its own verdict, against the deal the cap
   -- BUILT (evaluateLiveItemDeal/evaluateLiveCommodityDeal). `deal` here is whatever the drill
   -- was started from -- for a queued cap hit, a bare { itemID, unitPrice = hit.floor } stand-in
   -- at the browse floor -- so stamping it again would overwrite the row's verdict with one
   -- filed under a price nothing on the board is asking. The pre-warm cache above is still set:
   -- that is keyed by the attempt, not by price.
-  if not (data and data.decision and data.decision.cap) then stampVerdict(deal, data) end
+  if not opened and not (data and data.decision and data.decision.cap) then stampVerdict(deal, data) end
+  -- The render above leaves the row under the cursor as it was, and BUY in the list, or the DEALS key,
+  -- would buy at a price the row does not show.
+  local under = GC.Sniper._oneClickRows and hoveredRow or nil
+  if under and under.deal and GC.Sniper._RowKey(under.deal) == GC.Sniper._RowKey(deal) then
+    GC.Sniper._RepaintRow(under)
+  end
+  -- The lightning mark comes up with the answer, not on its own next tick; and where the answer took
+  -- the row off the board, the deal that came up under the pointer is next in line at once.
+  if GC.Sniper._TickOneClick then GC.Sniper._TickOneClick() end
   if counted and data and GC.AutoReadout and GC.BoardRows.IsBuy(verdicts[GC.Sniper._RowKey(deal)]) then
     GC.AutoReadout.Note("deals")
   end
@@ -9341,6 +9449,11 @@ end
 -- NOT fenced into requeryDraining either: a message that never reached the server cannot
 -- produce the late untagged result that fence exists for.
 function GC.Sniper.OnThrottledMessageDropped()
+  -- The first drop after a search sent ahead is the client's own message, pushed out by it.
+  if prewarmAttempt and prewarmAttempt.ahead == true then
+    prewarmAttempt.ahead = "alone"
+    return
+  end
   if GC.Sniper._keysAwaiting then GC.Sniper._WriteOffKeys("dropped") end
   prewarmAttempt = nil
   GC.Sniper._DropNaming()
@@ -9803,6 +9916,8 @@ function GC.Sniper.OnThrottleReady()
   -- WoW: Forever's gear loop goes first while only the buy window holds it, a page of the class it
   -- reads and nothing else (UI/SniperGearLoop_Camelot.lua's GC.Sniper._GearWindowPage says why that
   -- leaves the window's bid alone). A no-op on retail.
+  -- WoW: Forever: ahead of that page too, the lot the player's next press is for (GC.Sniper._AimOwed).
+  if GC.Sniper._AimOwed() and GC.Sniper._HoverPrewarm() then return end
   if GC.Sniper._GearWindowPage() then return end
   if GC.Sniper.IsPurchaseQuiet() then return end
 
@@ -10177,6 +10292,7 @@ function GC.Sniper._PrewarmLatest() return true end
 function GC.Sniper._LotBid() end
 function GC.Sniper._LotsAnswered() end
 function GC.Sniper._LotRefused() return nil end
+function GC.Sniper._LotBought() end
 function GC.Sniper._LotDead() return false end
 
 -- The window armed on a realm lot, on a client that bids only on a lot its search still holds: the
@@ -10191,12 +10307,21 @@ function GC.Sniper._HoldsLotSearch()
   if row then
     return row.purchaseStage == "ready" and row.deal ~= nil and not row.deal.isCommodity or false
   end
-  -- The same hold for the lot under the pointer that BUY in the list would bid on at once
-  -- (GC.Sniper._OneClick): its search stays the client's last until the click, the pointer leaves
+  -- The same hold for the lot that BUY in the list, or the DEALS key, would bid on at once
+  -- (GC.Sniper._OneClick): its search stays the client's last until the press, the pointer leaves
   -- or the answer grows old. A page of AUTO's gear browse still goes (GC.Sniper._GearWindowPage).
-  local pointer = GC.Sniper._PointerRow()
-  return pointer ~= nil and GC.Sniper._OneClick(pointer) ~= nil
+  -- And while that lot's search is still out: one sent behind it makes its answer old before it lands.
+  -- And while it waits for its turn to be sent (GC.Sniper._AimOwed).
+  local aim = GC.Sniper._AimRow()
+  if not aim or not aim.deal then return false end
+  return GC.Sniper._OneClick(aim) ~= nil
+    or (GC.Sniper._OneClickOn() and (GC.Sniper._Warming(aim.deal) or GC.Sniper._AimOwed()))
 end
+
+-- Whether the search of the row the next press is for waits for a turn at the auction house, and
+-- the row it waits for (or nil, none). WoW: Forever's (UI/SniperFrame_Camelot.lua).
+function GC.Sniper._AimOwed() return false end
+function GC.Sniper._AwaitTurn() end
 
 -- The row the pointer is on: the hovered one, or -- on WoW: Forever, for BUY in the list -- the row a
 -- hover last warmed while the pointer is still within it. Its BUY button takes the mouse from the row
@@ -10204,8 +10329,17 @@ end
 function GC.Sniper._PointerRow()
   if hoveredRow then return hoveredRow end
   local row = GC.Sniper._warmRow
-  if row and row.IsShown and row:IsShown() and row.IsMouseOver and row:IsMouseOver() then return row end
+  if row and row.IsVisible and row:IsVisible() and row.IsMouseOver and row:IsMouseOver() then return row end
   return nil
+end
+
+-- The row the next press buys from: the one the pointer is on, or -- for as long after a press of
+-- the DEALS key as a hover's answer stands -- the one the key is on (GC.Sniper._StepTarget). Its lot is
+-- asked for ahead of the press, and its button carries the lightning mark.
+function GC.Sniper._AimRow()
+  local aim = GC.Sniper._keyAim
+  if aim and GetTime() - aim.at <= LIM.PREWARM_TTL_SECONDS then return GC.Sniper._StepTarget() end
+  return GC.Sniper._PointerRow()
 end
 
 -- Whether the lot a Buy click would bid on has left the client's item results all the same: a
@@ -10385,6 +10519,26 @@ local function evaluateLiveItemDeal(itemID, deal)
   return { isCommodity = false, decision = evaluateLive(itemID, nil) }
 end
 
+-- WoW: Forever: the client reads the bid's own search again by itself once the bid is through, a
+-- moment later and with no search sent (measured 2026-12-22), so the next lot of the row just bought
+-- from is known without asking: its row is checked on that answer, as on a hover's. Only while no
+-- other search has gone since the bid, and never on the lot just bought, should the list still
+-- hold it.
+function GC.Sniper._NextLot(itemID)
+  local bought = GC.Sniper._boughtLot
+  if not bought or bought.itemID ~= itemID or bought.seq ~= GC.Sniper._searchSeq then return end
+  local row = GC.Sniper._AimRow()
+  local deal = row and row.deal
+  if not deal or row.purchaseStage or GC.Sniper._RowKey(deal) ~= bought.key then return end
+  local data = evaluateLiveItemDeal(itemID, deal)
+  local candidate = data and data.decision and data.decision.candidate
+  if not candidate or data.decision.cap then return end
+  GC.Sniper._boughtLot = nil
+  deal.prewarm = { data = data, at = GetTime(), seq = GC.Sniper._searchSeq }
+  stampVerdict(deal, data)
+  if hoveredRow == row then GC.Sniper._RepaintRow(row) end
+end
+
 -- The old search a Check waited out (startRequery's drain case) has answered. The Check of a row the
 -- gear loop keeps (`live`, WoW: Forever alone) goes out now, if its window still shows that row
 -- waiting: the loop Checks its finds by itself, and the versions of an item stand side by side, so a
@@ -10425,7 +10579,10 @@ function GC.Sniper.OnItemSearchResults(itemID, itemKey)
   end
   local attempt = awaitingRequery[itemID]
   local isPrewarm = prewarmAttempt and prewarmAttempt.itemID == itemID
-  if not attempt and not isPrewarm then return end -- neither a Task-3 dialog requery nor a Task 8 pre-warm for this item (e.g. the watchlist scanner's own search)
+  if not attempt and not isPrewarm then -- neither a Task-3 dialog requery nor a Task 8 pre-warm for this item (e.g. the watchlist scanner's own search)
+    GC.Sniper._NextLot(itemID)
+    return
+  end
   if attempt and not isCurrentRequeryAttempt(attempt) then
     -- A newer Check advanced the row token. Do not even inspect this old result: it belongs
     -- to no current attempt and must not stamp a live decision/cache by coincidence.
@@ -10470,6 +10627,8 @@ function GC.Sniper.OnCommoditySearchResults(itemID)
 end
 
 function GC.Sniper.OnPurchaseCompleted(auctionID)
+  -- Before anything reads a list again: the client's own can still hold the lot for a moment.
+  GC.Sniper._LotBought(auctionID)
   local row = pendingAuction[auctionID]
   if not row then return end
   local deal = row.purchaseDeal
@@ -10487,6 +10646,9 @@ function GC.Sniper.OnPurchaseCompleted(auctionID)
     decision = decision,
   }) or nil
   if deal and not facts then GC.Sniper._MailedUnpriced(deal.itemID, candidate and candidate.quantity or deal.qty) end
+  if deal and GC.Sniper._oneClickRows then
+    GC.Sniper._boughtLot = { itemID = deal.itemID, key = GC.Sniper._RowKey(deal), seq = GC.Sniper._searchSeq }
+  end
   resolvePurchase(row, true,
     deal and (GC.L["sniped for "] .. GC.Util.CoinText(deal.unitPrice * deal.qty)) or GC.L["purchase complete"],
     facts)
@@ -11057,6 +11219,8 @@ function GC.Sniper.OnAuctionHouseError(errorCode)
   -- An item auction's bid (PlaceBid) in the buy window: no purchase slot and no quote, so nothing
   -- above settles it, and its completion may still land. The window says the error at once instead
   -- of waiting out its timeout, and leaves Cancel (and the keys) as the way out; nothing is resolved.
+  -- A bid from the list has no window yet: it opens to say this.
+  GC.Sniper._RevealBid()
   local open = dialog and dialog.row
   if open and open.purchaseStage == "buying" and open.purchaseDeal and not open.purchaseDeal.isCommodity then
     local lot = open.purchaseDeal.auctionID
@@ -12800,6 +12964,20 @@ function GC.Sniper._ApplySavedDetails(d)
   d.detailsQuiet = nil
 end
 
+-- The pre-warm openDialog has just fenced (`warming`), let back through its fence as the Check of
+-- `deal`, or nil when it asked about something else, another version of the item. Its answer,
+-- landing a moment before the click, arms the window (openDialog's cached pre-warm), and landing a
+-- moment after it is worth no less. Waited out instead, a click quicker than the auction house threw
+-- that answer away and then needed a second Check (Discord #bug-reports, 2026-12-22). A field, not a
+-- local: this chunk sits near Lua's 200-local ceiling.
+function GC.Sniper._TakeWarm(warming, deal)
+  if not warming or requeryDraining[deal.itemID] ~= warming or awaitingRequery[deal.itemID] then return nil end
+  if GC.Sniper._RowKey(warming.deal) ~= GC.Sniper._RowKey(deal)
+      or GC.Sniper._VersionKeyed(warming.deal) ~= GC.Sniper._VersionKeyed(deal) then return nil end
+  requeryDraining[deal.itemID] = nil
+  return warming
+end
+
 -- Opens the dialog for `row`/`deal`: this is the row Buy button's entire OnClick job now, for
 -- BOTH item and commodity deals, stale or not. Numbers are populated from the snapshot deal
 -- immediately; a `.stale` full-scan deal then either consumes a fresh Task 8 pre-warm cache
@@ -12812,10 +12990,12 @@ local function openDialog(row, deal, bidOn)
   -- still in flight for the SAME item is now moot -- release the "one in flight globally" slot
   -- rather than let it linger and (harmlessly, but pointlessly) resolve into a deal.prewarm
   -- cache nobody will ever read. A pre-warm in flight for a DIFFERENT item is untouched.
-  if prewarmAttempt and prewarmAttempt.itemID == deal.itemID then
+  local warming = prewarmAttempt and prewarmAttempt.itemID == deal.itemID and prewarmAttempt or nil
+  if warming then
     -- Its response is untagged. Retire the warm behind the same drain fence a cancelled Check
-    -- uses before this dialog can issue an authoritative query for the same item.
-    if prewarmAttempt.sent then GC.Sniper._FenceDrain(deal.itemID, prewarmAttempt) end
+    -- uses before this dialog can issue an authoritative query for the same item -- unless this
+    -- dialog's Check is that very query (GC.Sniper._TakeWarm, below).
+    if warming.sent then GC.Sniper._FenceDrain(deal.itemID, warming) end
     prewarmAttempt = nil
   end
 
@@ -12923,7 +13103,7 @@ local function openDialog(row, deal, bidOn)
     end
     if GC.SniperInspector then GC.SniperInspector.Pending(dialog) end
     setDialogStatus(GC.L["checking live safety..."])
-    startRequery(row, deal) -- pins the row ("requerying"); only a SAFE commodity decision arms Buy
+    startRequery(row, deal, GC.Sniper._TakeWarm(warming, deal)) -- pins the row ("requerying"); only a SAFE commodity decision arms Buy
   end
 end
 
@@ -12931,6 +13111,11 @@ local function onBuyClick(row)
   local deal = row.deal
   -- An Items board entry (a header, a Rare finds row) is never a purchase: no drill, no window.
   if not deal or deal.kind then return end
+  -- A bid from the list is out, with no window of its own: the same refusal as below.
+  if GC.Sniper._ListBid() then
+    setStatus(GC.L["finish the pending buy first"])
+    return
+  end
 
   if dialog and dialog.row == row then
     -- Already this row's dialog (e.g. it got buried); nothing else to do.
@@ -12957,6 +13142,8 @@ local function onBuyClick(row)
 
   openDialog(row, deal)
 end
+-- For a press on BUY in the list that waited and has only the window to show (WoW: Forever).
+GC.Sniper._OpenRow = onBuyClick
 
 -- Whether BUY in the list may bid on the row's lot at once (WoW: Forever, GC.Sniper._oneClickRows,
 -- the player's switch GC.Sniper._OneClickOn): the lot a hover has just checked (deal.prewarm, at most
@@ -12996,13 +13183,23 @@ function GC.Sniper._OneClick(row)
   return data
 end
 
+-- Whether the lightning mark has stood on `row` for `seconds`, for the answer the row carries now
+-- (`_lit`, GC.Sniper._PaintOneClickMark). Reads only.
+function GC.Sniper._MarkStands(row, seconds)
+  local lit = GC.Sniper._lit
+  return lit ~= nil and lit.row == row and lit.warm == row.deal.prewarm and GetTime() - lit.at >= seconds
+end
+
 -- What BUY in the list does when GC.Sniper._OneClick allows: everything but the bid itself, inside
 -- GC.PurchaseCall.Click (Core/PurchaseCall.lua), as planDialogPrimaryClick is for the window's Buy.
 -- Before the bid only data is written -- the purchase's identity, the row's stage (the double-click
--- guard) -- and nothing on screen: the window opens after it (GC.Sniper._ShowRowBid).
+-- guard) -- and nothing on screen: the row says so after it (GC.Sniper._ShowRowBid).
+-- Only under the lightning mark, standing for the very answer the bid is made on: the lot may have come
+-- up since the player last looked (GC.Sniper._MarkStands).
 function GC.Sniper._PlanRowBuy(row)
   local data = GC.Sniper._OneClick(row)
   if not data then return end
+  if not GC.Sniper._MarkStands(row, row == GC.Sniper._boughtRow and LIM.NEXT_SETTLE_SECONDS or 0) then return end
   local deal, decision = row.deal, data.decision
   local candidate = decision.candidate
   row.quoteSnapshot = nil
@@ -13013,28 +13210,62 @@ function GC.Sniper._PlanRowBuy(row)
   activeItemID[deal.itemID] = true
   deal.prewarm = nil
   local purchaseDeal = GC.Sniper._LotPurchaseDeal(row, deal, candidate)
-  GC.Sniper._rowBid = row
+  GC.Sniper._rowBid, GC.Sniper._boughtRow = row, row
+  -- This bid's own quiet zone: with buys back to back and no window up, the clock of the first ran on
+  -- until GC.Sniper._ReleaseQuietZone let go of a bid just made.
+  GC.Sniper._quietSince = nil
   return "bid", candidate.auctionID, candidate.buyout, function()
     GC.Sniper._ShowRowBid(row, deal, data, purchaseDeal, token)
   end
 end
 
--- After BUY in the list has bid: the buy window opens on the lot (openDialog's `bidOn`) and waits on
--- the answer as the window's own Buy does. Not when the client already answered inside the call and
--- gave the row back.
+-- After BUY in the list has bid: the row itself says it is being bought (setRowDeal), and no window
+-- opens. The window came for the second a bid takes, moved the list under the player's pointer and
+-- had to go before the next deal could be bought (owner, 2026-12-22). It opens when there is something
+-- to say (GC.Sniper._RevealBid). Not when the client already answered inside the call and gave the
+-- row back.
 function GC.Sniper._ShowRowBid(row, deal, data, purchaseDeal, token)
   if row.purchaseStage ~= "buying" or row.purchaseToken ~= token then return end
-  openDialog(row, deal, data)
-  dialog.primaryBtn:Disable()
-  if refreshQtyRow then refreshQtyRow() end
-  setDialogStatus(GC.L["placing bid..."])
+  GC.Sniper._listBid = { row = row, token = token, deal = deal, data = data }
+  -- A window left on "Gone", with no row of its own: the player has moved on from it.
+  if dialog and dialog:IsShown() and not dialog.row then dialog.close() end
+  GC.Sniper._RepaintRow(row)
   if frame then frame.status:SetText(GC.L["placing bid..."]) end
   scheduleBuyTimeout(row, purchaseDeal, token)
 end
 
+-- The bid BUY in the list has out with no window up, `row`'s alone when given, or nil.
+function GC.Sniper._ListBid(row)
+  local bid = GC.Sniper._listBid
+  if not bid or (row and bid.row ~= row) then return nil end
+  if bid.row.purchaseStage ~= "buying" or bid.row.purchaseToken ~= bid.token then return nil end
+  return bid
+end
+
+-- The buy window for a bid made from the list (openDialog's `bidOn`), waiting on the answer as after
+-- the window's own Buy: the auction house has answered with an error, or not at all. With the player on
+-- another tab, or the GoldCap window hidden, there is nowhere to open it: the bid is let go of, as
+-- leaving DEALS lets go of an open window's.
+function GC.Sniper._RevealBid(row)
+  local bid = GC.Sniper._ListBid(row)
+  if not bid then return end
+  if view ~= "deals" or not (frame and frame:IsVisible()) then
+    abortRowPurchase(bid.row, GC.L["no answer from the auction house"])
+    return
+  end
+  GC.Sniper._listBid = nil
+  openDialog(bid.row, bid.deal, bid.data)
+  dialog.primaryBtn:Disable()
+  if refreshQtyRow then refreshQtyRow() end
+  setDialogStatus(GC.L["placing bid..."])
+  GC.Sniper._RepaintRow(bid.row)
+end
+
 -- The list's BUY button, first: on WoW: Forever it bids at once where GC.Sniper._OneClick allows,
--- the bid made by GC.PurchaseCall.Click inside this click. Whether it bid; when it did not, the
--- button opens the buy window (onBuyClick), as it always has, and as it does on retail.
+-- the bid made by GC.PurchaseCall.Click inside this click. The DEALS key's press comes through here
+-- too (GC.Sniper.StepKey). Whether it bid; when it did not, the press waits for the lot's answer
+-- (GC.Sniper._RowBuyWaits) or opens the buy window (onBuyClick), as it always has, and as it does on
+-- retail.
 function GC.Sniper._RowBuyBid(row)
   GC.Sniper._rowBid = nil
   if GC.Sniper._oneClickRows then
@@ -13047,6 +13278,10 @@ function GC.Sniper._RowBuyBid(row)
   if bid then GC.Sniper._warmItem = nil end
   return bid
 end
+
+-- Whether a press on BUY in the list that did not bid waits in the row for the lot's answer instead of
+-- opening the buy window. Never here: WoW: Forever's own is in UI/SniperFrame_Camelot.lua.
+function GC.Sniper._RowBuyWaits() return false end
 
 -- Whether the player can actually see `row` on the board. IsVisible alone says only that the row
 -- and every parent up to the screen are shown -- and the board is a real ScrollFrame
@@ -13417,6 +13652,7 @@ function GC.Sniper.HideKey()
   local list = GC.Sniper._DealRows()
   if not deal then
     local row = GC.Sniper._PickedRow(list) or hoveredRow
+    if row and GC.Sniper._ListBid(row) then return nil end
     deal = row and row.deal
   end
   if not (deal and deal.itemID and not deal.kind) then return nil end
@@ -13433,16 +13669,44 @@ function GC.Sniper.HideKey()
   return deal.itemID
 end
 
+-- The deal a press of the DEALS key is for with no buy window up: the pick (nothing when it cannot
+-- open), else the row under the cursor, else the deal the key was last on, else the top deal the
+-- player can see. The pick comes first because it is always the newer choice: the cursor entering a
+-- row clears it (createRow's OnEnter), and the keys start it from that row.
+function GC.Sniper._StepTarget()
+  if view ~= "deals" or not ahOpen or not (frame and frame:IsVisible()) then return nil end
+  if GC.Sniper._pick then
+    local row = GC.Sniper._PickedRow()
+    return row and GC.Sniper._RowOpens(row) and row or nil
+  end
+  local under = GC.Sniper._PointerRow()
+  if under and GC.Sniper._RowOpens(under) and GC.Sniper._RowOnScreen(under) then return under end
+  local key, top = GC.Sniper._keyAim and GC.Sniper._keyAim.key, nil
+  for i = 1, #rows do
+    local row = rows[i]
+    if GC.Sniper._RowOpens(row) and GC.Sniper._RowOnScreen(row) then
+      if key == nil or GC.Sniper._RowKey(row.deal) == key then return row end
+      top = top or row
+    end
+  end
+  return top
+end
+
 -- The DEALS key (Bindings.xml's GOLDCAP_SNIPER_STEP, published on the window as
 -- GoldCapSniperStep). With the buy window up, one press is its main button (_PressPrimary above).
--- With none up, it opens a deal through the row's own click path and its gate (_RowOpens): the
--- pick (scrolled into view; nothing when it cannot open), else the row under the cursor, else the
--- top deal the player can see. The pick comes first because it is always the newer choice: the
--- cursor entering a row clears it (createRow's OnEnter), and the keys start it from that row. That press does nothing more: the next one is the window's. Only
--- with the auction house open: a window opened with nothing to check would only be in the way.
--- A buy window with nothing left for the key to press (GC.Sniper._DeadEnd) is closed by the press
--- instead, so the key never goes dead on a deal that is gone. Answers "primary", "open", "close"
--- or nil.
+-- With none up, it opens a deal (GC.Sniper._StepTarget) through the row's own click path and its gate
+-- (_RowOpens), the pick scrolled into view. That press does nothing more: the next one is the
+-- window's. Only with the auction house open: a window opened with nothing to check would only be in
+-- the way. A buy window with nothing left for the key to press (GC.Sniper._DeadEnd) is closed by the
+-- press instead, so the key never goes dead on a deal that is gone.
+--
+-- WoW: Forever: a press buys the deal at once where a click on its BUY would (GC.Sniper._OneClick),
+-- once the lightning mark has stood on it for LIM.STEP_SETTLE_SECONDS: a wheel bound to the key must
+-- not buy what nobody has read (LIM.STEP_SETTLE_SECONDS says what happened). Until then the press asks
+-- for the lot, as a click does, and for LIM.PREWARM_TTL_SECONDS after it the deal the key is on has its
+-- lot asked for by itself (GC.Sniper._AimRow): one press a deal down the list. While a bid is out a
+-- press does nothing.
+-- Answers "primary", "bid", "wait", "open", "close" or nil.
 function GC.Sniper.StepKey()
   if not (frame and frame:IsVisible()) then return nil end
   if dialog and dialog:IsVisible() then
@@ -13450,24 +13714,25 @@ function GC.Sniper.StepKey()
     if GC.Sniper._DeadEnd() then return GC.Sniper._LeaveDeadEnd() end
     return GC.Sniper._PressPrimary()
   end
-  if view ~= "deals" or not ahOpen then return nil end
-  local target
-  if GC.Sniper._pick then
-    local row = GC.Sniper._PickedRow()
-    if not (row and GC.Sniper._RowOpens(row)) then return nil end
-    GC.Sniper._ScrollToRow(row)
-    target = row
-  elseif hoveredRow and GC.Sniper._RowOpens(hoveredRow) and GC.Sniper._RowOnScreen(hoveredRow) then
-    target = hoveredRow
-  else
-    for i = 1, #rows do
-      if GC.Sniper._RowOpens(rows[i]) and GC.Sniper._RowOnScreen(rows[i]) then
-        target = rows[i]
-        break
+  if GC.Sniper._ListBid() then return nil end
+  local target = GC.Sniper._StepTarget()
+  if not target then return nil end
+  if GC.Sniper._oneClickRows and GC.Sniper._OneClickOn() then
+    GC.Sniper._keyAim = { key = GC.Sniper._RowKey(target.deal), at = GetTime() }
+    if GC.Sniper._OneClick(target) then
+      local seen = GC.Sniper._RowOnScreen(target)
+      if seen and GC.Sniper._MarkStands(target, LIM.STEP_SETTLE_SECONDS) then
+        return GC.Sniper._RowBuyBid(target) and "bid" or nil
       end
+      -- A mark lit out of sight has not been read: its half second starts as it comes into view.
+      if not seen then GC.Sniper._lit = nil end
+      if GC.Sniper._pick then GC.Sniper._ScrollToRow(target) end
+      GC.Sniper._PaintOneClickMark()
+      return "wait"
     end
   end
-  if not target then return nil end
+  if GC.Sniper._pick then GC.Sniper._ScrollToRow(target) end
+  if GC.Sniper._RowBuyWaits(target) then return "wait" end
   -- The pick's tooltip gives way to the window's own panel; the next render draws it again on
   -- whatever deal stands in the pick's place once the window has gone.
   if GC.Sniper._pickTip then GameTooltip:Hide() end
@@ -13685,6 +13950,9 @@ local function resetAllPurchases()
   -- again. The keys' pick goes with it, for the same reason.
   clearHover()
   GC.Sniper.ClearPick()
+  -- BUY in the list's own (WoW: Forever): a bid out, a press waiting, the key's deal, the lot bought last.
+  GC.Sniper._listBid, GC.Sniper._rowWait, GC.Sniper._keyAim, GC.Sniper._boughtLot = nil, nil, nil, nil
+  GC.Sniper._boughtRow = nil
   if dialog then
     dialog.row = nil
     requoteArmToken = requoteArmToken + 1 -- invalidate any countdown still in flight
@@ -13716,7 +13984,10 @@ local function buildRowCell(row, col)
     -- ("AVOID") calls below are untouched, and row.buy.label still reads back the exact string.
     btn:SetUppercase(true)
     btn:SetLabel(GC.L["Check"])
-    btn:SetScript("OnClick", function() if not GC.Sniper._RowBuyBid(row) then onBuyClick(row) end end)
+    btn:SetScript("OnClick", function()
+      GC.Sniper._keyAim = nil -- the mouse has the list again (GC.Sniper._AimRow)
+      if not GC.Sniper._RowBuyBid(row) and not GC.Sniper._RowBuyWaits(row) then onBuyClick(row) end
+    end)
     row.buy = btn
     return btn
   else

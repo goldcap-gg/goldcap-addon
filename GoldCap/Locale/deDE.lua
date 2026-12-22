@@ -592,8 +592,9 @@ GC.Locales.deDE = {
   ["DEALS: hide deal"] = "DEALS: Angebot ausblenden",
   ["Mouse wheel on the buy window"] = "Mausrad im Kauffenster",
   ["Buy from the list in one click"] = "Mit einem Klick aus der Liste kaufen",
-  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row, and the buy window opens to show it. Without the mark, or when off, BUY opens the buy window, and you buy there."] =
-    "An: KAUFEN in der DEALS-Liste kauft sofort, solange es ein Blitzzeichen trägt, einen Moment nachdem dein Mauszeiger auf die Zeile kommt, und das Kauffenster zeigt den Kauf. Ohne das Zeichen oder wenn aus: KAUFEN öffnet das Kauffenster, und du kaufst dort.",
+  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row. If you press sooner, the button reads “...” until the mark comes up: press again to buy. The buy window opens only if something changed. When off, BUY always opens the buy window."] =
+    "An: KAUFEN in der DEALS-Liste kauft sofort, solange es ein Blitzzeichen trägt, einen Moment nachdem dein Mauszeiger auf die Zeile kommt. Drückst du früher, zeigt die Schaltfläche „...“, bis das Zeichen erscheint: Drück dann noch einmal, um zu kaufen. Das Kauffenster öffnet sich nur, wenn sich etwas geändert hat. Wenn aus: KAUFEN öffnet immer das Kauffenster.",
+  ["Buying"] = "Kauf läuft",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Jede Drehung des Mausrads über dem Kauffenster drückt dessen Hauptknopf: Prüfen, Kaufen oder Bestätigen, ein Schritt pro Drehung. Für eine Taste stattdessen belege „DEALS: nächster Schritt“ unter GoldCap in der Tastaturbelegung.",
   ["Stress exit unit"] = "Stress-Ausstiegspreis",

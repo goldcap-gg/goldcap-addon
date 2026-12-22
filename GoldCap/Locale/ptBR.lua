@@ -590,8 +590,9 @@ GC.Locales.ptBR = {
   ["DEALS: hide deal"] = "DEALS: ocultar oferta",
   ["Mouse wheel on the buy window"] = "Roda do mouse na janela de compra",
   ["Buy from the list in one click"] = "Comprar da lista com um clique",
-  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row, and the buy window opens to show it. Without the mark, or when off, BUY opens the buy window, and you buy there."] =
-    "Ligado: COMPRAR na lista DEALS compra na hora enquanto mostra um raio, um instante depois que o seu ponteiro chega à linha, e a janela de compra se abre para mostrá-lo. Sem o raio, ou desligado: COMPRAR abre a janela de compra, e você compra lá.",
+  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row. If you press sooner, the button reads “...” until the mark comes up: press again to buy. The buy window opens only if something changed. When off, BUY always opens the buy window."] =
+    "Ligado: COMPRAR na lista DEALS compra na hora enquanto mostra um raio, um instante depois que o seu ponteiro chega à linha. Se você apertar antes, o botão mostra “...” até o raio aparecer: aperte de novo para comprar. A janela de compra só se abre se algo mudou. Desligado: COMPRAR sempre abre a janela de compra.",
+  ["Buying"] = "Comprando",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Cada giro da roda do mouse sobre a janela de compra aperta o botão principal dela: Checar, Comprar ou Confirmar, um passo por giro. Para usar uma tecla, defina “DEALS: próximo passo” em GoldCap, nas Teclas de Atalho.",
   ["Stress exit unit"] = "Preço de saída sob pressão",

@@ -591,8 +591,9 @@ GC.Locales.frFR = {
   ["DEALS: hide deal"] = "DEALS : masquer",
   ["Mouse wheel on the buy window"] = "Molette de la souris sur la fenêtre d'achat",
   ["Buy from the list in one click"] = "Acheter depuis la liste en un clic",
-  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row, and the buy window opens to show it. Without the mark, or when off, BUY opens the buy window, and you buy there."] =
-    "Activé : ACHETER dans la liste DEALS achète tout de suite tant qu'il porte un éclair, un instant après que ton pointeur arrive sur la ligne, et la fenêtre d'achat s'ouvre pour le montrer. Sans l'éclair, ou désactivé : ACHETER ouvre la fenêtre d'achat, et tu achètes là.",
+  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row. If you press sooner, the button reads “...” until the mark comes up: press again to buy. The buy window opens only if something changed. When off, BUY always opens the buy window."] =
+    "Activé : ACHETER dans la liste DEALS achète tout de suite tant qu'il porte un éclair, un instant après que ton pointeur arrive sur la ligne. Si tu appuies plus tôt, le bouton affiche « ... » jusqu'à ce que l'éclair apparaisse : appuie encore une fois pour acheter. La fenêtre d'achat ne s'ouvre que si quelque chose a changé. Désactivé : ACHETER ouvre toujours la fenêtre d'achat.",
+  ["Buying"] = "En achat",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Chaque cran de la molette sur la fenêtre d'achat appuie sur son bouton principal : Vérifier, Acheter ou Confirmer, une étape par cran. Pour utiliser une touche à la place, attribue « DEALS : étape suivante » sous GoldCap dans les Raccourcis.",
   ["Stress exit unit"] = "Prix de sortie sous stress",

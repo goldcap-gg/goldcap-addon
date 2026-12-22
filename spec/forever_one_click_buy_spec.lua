@@ -77,7 +77,7 @@ describe("Forever one-click buy from the DEALS list", function()
       goodProfit = 100000, hotMinSold = 3, goodMinSold = 1, dumpTrendPct = 10, watchPins = {} } } } }
     for _, m in ipairs({ "Core/Book.lua", "Core/SniperDecision.lua", "Core/DealMath.lua", "Core/Trigger.lua",
       "Core/FullScan.lua", "Core/BookPass.lua", "Core/DrillQueue.lua", "Core/KeyPoll.lua", "Core/WatchSet.lua",
-      "Core/AutoScan.lua", "Core/Caps.lua", "Core/PurchaseCall.lua" }) do
+      "Core/AutoScan.lua", "Core/BoardRows.lua", "Core/Caps.lua", "Core/PurchaseCall.lua" }) do
       helper.loadModule(m, GC)
     end
     GC.Theme = { ROW_H = 20, RAIL_W = 76, pad = { m = 8, s = 4, xs = 2 },
@@ -94,8 +94,25 @@ describe("Forever one-click buy from the DEALS list", function()
     GC.Acquisitions = { LotItemKey = function(itemID, lot)
       return key(itemID, lot.itemLevel, lot.itemSuffix)
     end }
+    if forever then
+      helper.loadModule("Core/DeadLots.lua", GC)
+      helper.loadModule("Core/ForeverGearLoop.lua", GC)
+    end
     helper.loadModule("UI/SniperFrame.lua", GC)
-    if forever then helper.loadModule("UI/SniperFrame_Camelot.lua", GC) end
+    if forever then
+      -- The frame the module listens on: GC.fire(event) is the client's word to it.
+      local created, listening = _G.CreateFrame, {}
+      _G.CreateFrame = function()
+        local f = { RegisterEvent = function(_, event) listening[event] = true end }
+        function f:SetScript(_, handler) f.handler = handler end
+        GC.fire = function(event) if listening[event] then f.handler(f, event) end end
+        return f
+      end
+      helper.loadModule("UI/SniperFrame_Camelot.lua", GC)
+      _G.CreateFrame = created
+      -- Core/PurchaseCapture.lua's word on every bid.
+      _G.hooksecurefunc(_G.C_AuctionHouse, "PlaceBid", function(auctionID) GC.Sniper._LotBid(auctionID) end)
+    end
     return GC
   end
 
@@ -117,7 +134,9 @@ describe("Forever one-click buy from the DEALS list", function()
     for k, v in pairs(over or {}) do decision[k] = v end
     local deal = { itemID = 10383, unitPrice = 25900, stale = true, forever = "vendor" }
     deal.prewarm = { data = { decision = decision, isCommodity = false }, at = clock, seq = GC.Sniper._searchSeq }
-    return { deal = deal }
+    local row = { deal = deal }
+    GC.Sniper._lit = { row = row, warm = deal.prewarm, at = clock }
+    return row
   end
 
   it("bids on a lot a hover has just checked, inside the click, and opens the window after the bid", function()
@@ -213,7 +232,7 @@ describe("Forever one-click buy from the DEALS list", function()
     local GC = loadSniper(true)
     local row = checkedRow(GC)
     local over = true
-    function row:IsShown() return true end
+    function row:IsVisible() return true end
     function row:IsMouseOver() return over end
     GC.Sniper._warmRow = row                  -- the hover's (GC.Sniper._HoverPrewarm)
     setUpvalue(GC.Sniper._PointerRow, "hoveredRow", nil)
@@ -320,7 +339,7 @@ describe("Forever one-click buy from the DEALS list", function()
     local row = checkedRow(GC)
     row.buy = fakeButton()
     local over = true
-    function row:IsShown() return true end
+    function row:IsVisible() return true end
     function row:IsMouseOver() return over end
     GC.Sniper._warmRow = row
     setUpvalue(GC.Sniper._PointerRow, "hoveredRow", nil) -- BUY took the mouse from the row
@@ -349,7 +368,7 @@ describe("Forever one-click buy from the DEALS list", function()
     GC.Sniper._ShowRowBid = function() end
     local row = checkedRow(GC)
     row.buy = fakeButton()
-    function row:IsShown() return true end
+    function row:IsVisible() return true end
     function row:IsMouseOver() return true end
     setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
     GC.Sniper._HoverPrewarm(row)                       -- the pointer came onto the row
@@ -388,6 +407,8 @@ describe("Forever one-click buy from the DEALS list", function()
     GC.Sniper._HoverPrewarm(row)                       -- the pointer came onto this item's row
     assert.equal(10383, GC.Sniper._warmItem)
     local asked = #searched
+    GC.Sniper._PaintOneClickMark()
+    clock = clock + 0.3                                -- the mark has stood there to be seen
     assert.is_true(GC.Sniper._RowBuyBid(row))
     landed()
     row.deal = { itemID = 10383, unitPrice = 25900, stale = true, forever = "vendor" }
@@ -402,6 +423,932 @@ describe("Forever one-click buy from the DEALS list", function()
     asked = #searched
     GC.Sniper._TickOneClick()
     assert.equal(asked, #searched)
+  end)
+
+  -- The buy window opened by a click that came before the hover's answer (Discord #bug-reports,
+  -- 2026-12-22: "if you do it too fast"). The real onBuyClick and Check, with the window's drawing
+  -- left out.
+  local function earlyClick(GC, row)
+    local clearDeals = upvalue(GC.Sniper.OnAuctionHouseClosed, "clearDeals")
+    local createRow = upvalue(upvalue(clearDeals, "refreshRows"), "createRow")
+    local onBuyClick = upvalue(upvalue(createRow, "buildRowCell"), "onBuyClick")
+    local openDialog = upvalue(onBuyClick, "openDialog")
+    local said, label = {}, nil
+    local function nothing() end
+    for _, name in ipairs({ "hideRequoteBanner", "setDialogHeader", "stampDialogFromDecision" }) do
+      setUpvalue(openDialog, name, nothing)
+    end
+    setUpvalue(openDialog, "setPrimaryLabel", function(text) label = text end)
+    setUpvalue(openDialog, "setDialogStatus", function(text) said[#said + 1] = text end)
+    GC.Sniper._ApplySavedDetails, GC.Sniper._PaintKeyHint = nothing, nothing
+    local d = { shown = false, enabled = false }
+    d.Show, d.Hide = function() d.shown = true end, function() d.shown = false end
+    d.IsShown, d.IsVisible = function() return d.shown end, function() return d.shown end
+    d.primaryBtn = { Disable = function() d.enabled = false end, Enable = function() d.enabled = true end }
+    d.cancelBtn = { Enable = nothing, Disable = nothing, SetLabel = nothing }
+    setUpvalue(openDialog, "dialog", d)
+    onBuyClick(row)
+    return d, said, function() return label end
+  end
+
+  -- A row the pointer has just come onto: its search is out, its answer is not in.
+  local function warmingRow(GC)
+    setUpvalue(upvalue(GC.Sniper._HoverPrewarm, "maybeStartPrewarm"), "ahOpen", true)
+    GC.Sniper._named[10383] = { at = clock, entry = { itemID = 10383,
+      variants = { { itemLevel = 61, itemSuffix = 14333, battlePetSpeciesID = 0, floor = 25900 } } } }
+    GC.ForeverDeals.CeilingFor = function()
+      return { ceilingUnit = 30000, kind = "vendor", exitUnit = 40000, minimumProfit = 20 }
+    end
+    local row = { deal = { itemID = 10383, unitPrice = 25900, stale = true, forever = "vendor" } }
+    assert.is_true(GC.Sniper._HoverPrewarm(row))
+    assert.equal(1, #searched)
+    return row
+  end
+  local function hoverAnswers(GC)
+    results = { { auctionID = LOT.auctionID, buyoutAmount = LOT.buyout, quantity = 1,
+      itemKey = key(10383, 61, 14333) } }
+    GC.Sniper.OnItemSearchResults(10383, key(10383, 61, 14333))
+  end
+
+  it("a click before the hover's answer waits for that answer: no second search, no second Check", function()
+    local GC = loadSniper(true)
+    local row = warmingRow(GC)
+    local d, said, label = earlyClick(GC, row)
+    assert.is_true(d.shown)
+    assert.equal("requerying", row.purchaseStage)       -- the window waits; it does not ask for a Check
+    for _, text in ipairs(said) do
+      assert.are_not.equal("waiting for previous search result to settle", text)
+    end
+    hoverAnswers(GC)
+    assert.equal(1, #searched)                          -- the hover's own search answered the window
+    assert.equal("ready", row.purchaseStage)
+    assert.equal(LOT.auctionID, row.decisionSnapshot.candidate.auctionID)
+    assert.equal("Buy", label())
+    assert.is_true(d.enabled)
+    assert.equal(0, #bids)                              -- the purchase is still the player's own click
+  end)
+
+  it("a click over an answer still fresh arms on it, and the search out behind it arms nothing", function()
+    local GC = loadSniper(true)
+    local row = warmingRow(GC)
+    row.deal.prewarm = checkedRow(GC).deal.prewarm
+    local sent = #searched
+    earlyClick(GC, row)
+    assert.equal("ready", row.purchaseStage)
+    local armed = row.decisionSnapshot
+    hoverAnswers(GC)
+    assert.equal(armed, row.decisionSnapshot)
+    assert.equal("ready", row.purchaseStage)
+    assert.equal(sent, #searched)
+  end)
+
+  it("a search out for another version of the item is waited out, never taken for this row's", function()
+    local GC = loadSniper(true)
+    local row = warmingRow(GC)
+    local other = { deal = { itemID = 10383, unitPrice = 25900, stale = true, forever = "vendor",
+      slot = "10383:14299", keyLevel = 61, keySuffix = 14299 } }
+    earlyClick(GC, other)
+    assert.equal("check", other.purchaseStage)
+    results = { { auctionID = LOT.auctionID, buyoutAmount = LOT.buyout, quantity = 1 } }
+    GC.Sniper.OnItemSearchResults(10383, key(10383, 61, 14333))
+    assert.is_nil(other.decisionSnapshot)               -- nothing armed on the first version's lots
+    assert.equal("requerying", other.purchaseStage)     -- its own search goes once that one is in
+    assert.equal(2, #searched)
+    assert.equal(14299, searched[2].itemSuffix)
+    assert.is_nil(row.purchaseStage)
+  end)
+
+  it("retail: a click before the hover's answer waits for that answer too, a commodity's as well", function()
+    local GC = loadSniper(false)
+    _G.C_AuctionHouse.GetItemKeyInfo = function() return { isCommodity = true, itemName = "Linen Cloth" } end
+    setUpvalue(upvalue(GC.Sniper._HoverPrewarm, "maybeStartPrewarm"), "ahOpen", true)
+    local row = { deal = { itemID = 2589, unitPrice = 100, stale = true, isCommodity = true } }
+    assert.is_true(GC.Sniper._HoverPrewarm(row))
+    earlyClick(GC, row)
+    assert.equal("requerying", row.purchaseStage)
+    local answered
+    setUpvalue(GC.Sniper.OnCommoditySearchResults, "finishRequery", function(attempt) answered = attempt end)
+    GC.Sniper.OnCommoditySearchResults(2589)
+    assert.equal(row, answered.row)
+    assert.equal(1, #searched)
+  end)
+
+  it("a hover's search taken over says nothing about a purchase cancelled since it went out", function()
+    for _, forever in ipairs({ true, false }) do
+      local GC = loadSniper(forever)
+      local row
+      if forever then
+        row = warmingRow(GC)
+      else
+        setUpvalue(upvalue(GC.Sniper._HoverPrewarm, "maybeStartPrewarm"), "ahOpen", true)
+        row = { deal = { itemID = 10383, unitPrice = 25900, stale = true } }
+        assert.is_true(GC.Sniper._HoverPrewarm(row))
+      end
+      local tombstone = { itemID = 2589, cancelRequested = true }
+      setUpvalue(GC.Sniper._RetireFencedTombstone, "commodityDraining", tombstone)
+      earlyClick(GC, row)
+      assert.equal("requerying", row.purchaseStage)
+      GC.Sniper.OnItemSearchResults(10383, searched[1])
+      assert.equal(tombstone, upvalue(GC.Sniper._RetireFencedTombstone, "commodityDraining"))
+    end
+  end)
+
+  it("a hover a purchase or the throttle held back is asked for within the mark's own tick", function()
+    local GC = loadSniper(true)
+    withKit(GC)
+    setUpvalue(upvalue(GC.Sniper._HoverPrewarm, "maybeStartPrewarm"), "ahOpen", true)
+    GC.Sniper._named[10383] = { at = clock, entry = { itemID = 10383,
+      variants = { { itemLevel = 61, itemSuffix = 14333, battlePetSpeciesID = 0, floor = 25900 } } } }
+    local row = { deal = { itemID = 10383, unitPrice = 25900, stale = true, forever = "vendor" },
+      buy = fakeButton(), IsVisible = function() return true end }
+    setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
+    local quiet, ready = true, true
+    local isQuiet = GC.Sniper.IsPurchaseQuiet
+    GC.Sniper.IsPurchaseQuiet = function() return quiet or isQuiet() end
+    _G.C_AuctionHouse.IsThrottledMessageSystemReady = function() return ready end
+    assert.is_false(GC.Sniper._HoverPrewarm(row))       -- the last buy is still on its way
+    GC.Sniper._TickOneClick()
+    assert.equal(0, #searched)
+    quiet, ready = false, false                         -- it landed; the throttle is not ready yet
+    GC.Sniper._TickOneClick()
+    assert.equal(0, #searched)
+    ready = true                                        -- and no ready event is due to say so
+    GC.Sniper._TickOneClick()
+    assert.equal(1, #searched)
+    assert.equal(10383, searched[1].itemID)
+    GC.Sniper._TickOneClick()
+    assert.equal(1, #searched)                          -- once
+  end)
+
+  it("a hover held back is forgotten once the pointer has left the row", function()
+    local GC = loadSniper(true)
+    withKit(GC)
+    setUpvalue(upvalue(GC.Sniper._HoverPrewarm, "maybeStartPrewarm"), "ahOpen", true)
+    GC.Sniper._named[10383] = { at = clock, entry = { itemID = 10383,
+      variants = { { itemLevel = 61, itemSuffix = 14333, battlePetSpeciesID = 0, floor = 25900 } } } }
+    local row = { deal = { itemID = 10383, unitPrice = 25900, stale = true, forever = "vendor" },
+      buy = fakeButton(), IsVisible = function() return true end }
+    setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
+    local ready = false
+    _G.C_AuctionHouse.IsThrottledMessageSystemReady = function() return ready end
+    assert.is_false(GC.Sniper._HoverPrewarm(row))
+    setUpvalue(GC.Sniper._PointerRow, "hoveredRow", nil)
+    ready = true
+    GC.Sniper._TickOneClick()
+    assert.equal(0, #searched)
+  end)
+
+  -- Buying from the list with no window (owner, 2026-12-22): the board drawn by the real refreshRows
+  -- and setRowDeal on bare rows, the buy window alone replaced.
+  describe("with the list left in place", function()
+    local GC, store, rows, opened, dlg, status, timers, refresh
+
+    local function widget()
+      local w = { shown = true, enabled = true }
+      function w:Show() self.shown = true end
+      function w:Hide() self.shown = false end
+      function w:IsShown() return self.shown end
+      function w:IsVisible() return self.shown end
+      function w:Enable() self.enabled = true end
+      function w:Disable() self.enabled = false end
+      function w:IsEnabled() return self.enabled end
+      function w:SetLabel(text) self.label = text end
+      function w:SetText(text) self.text = text end
+      for _, m in ipairs({ "SetTextColor", "SetVariant", "SetColorTexture", "SetVertexColor", "SetAlpha",
+          "SetSize", "SetPoint", "SetTexCoord", "Stop" }) do w[m] = function() end end
+      function w:SetTexture(t) self.texture = t end
+      function w:CreateTexture() return widget() end
+      return w
+    end
+
+    -- A pooled row at place `i`; `over`: the pointer is somewhere within it.
+    local function pooledRow(i)
+      local row = widget()
+      for _, name in ipairs({ "buy", "tierChip", "icon", "nameText", "discountText", "unitText", "priceText",
+          "profitText", "trendText", "sellsText", "highlight", "rail", "pinBg" }) do row[name] = widget() end
+      row.shown, row.entered = false, 0
+      function row:IsMouseOver() return self.over == true end
+      function row:GetTop() return 500 - 32 * (i - 1) end
+      function row:GetBottom() return 500 - 32 * i end
+      -- What createRow's OnEnter does that matters here: the row is held, and its lot asked for.
+      function row:GetScript(name)
+        assert(name == "OnEnter")
+        return function(self)
+          self.entered = self.entered + 1
+          setUpvalue(GC.Sniper._PointerRow, "hoveredRow", self)
+          GC.Sniper._HoverPrewarm(self)
+        end
+      end
+      return row
+    end
+
+    -- A row of the ITEMS board. Every item has its lots under one key, already named.
+    local function lead(itemID, unitPrice)
+      GC.Sniper._named[itemID] = { at = 100, entry = { itemID = itemID,
+        variants = { { itemLevel = 61, itemSuffix = 0, battlePetSpeciesID = 0, floor = unitPrice } } } }
+      return { itemID = itemID, board = "items", forever = "vendor", unitPrice = unitPrice, qty = 1, profit = 5000,
+        estProfit = 5000, discount = 0.3, stale = true, action = "Check" }
+    end
+
+    -- The row's last background Check found a buy: its button reads Buy.
+    local function readsBuy(deal)
+      local verdictFor = upvalue(GC.Sniper._ReadsBuy, "verdictFor")
+      upvalue(verdictFor, "verdicts")[deal.itemID] = { unitPrice = deal.unitPrice, at = clock, status = "WATCH",
+        unverified = true, forever = "vendor", stressProfit = 5000 }
+      return deal
+    end
+
+    -- The client's answer to a search for `itemID`: these lots.
+    local function answers(itemID, lots)
+      results = {}
+      for i, lot in ipairs(lots) do
+        results[i] = { auctionID = lot[1], buyoutAmount = lot[2], quantity = 1, itemKey = key(itemID, 61, 0) }
+      end
+      GC.Sniper.OnItemSearchResults(itemID, key(itemID, 61, 0))
+    end
+
+    -- The pointer over a row: on the row itself, or on its BUY button, which takes the mouse from it.
+    local function pointAt(row, onBuy)
+      for _, r in ipairs(rows) do r.over = r == row end
+      if not row then
+        setUpvalue(GC.Sniper._PointerRow, "hoveredRow", nil)
+        return
+      end
+      row:GetScript("OnEnter")(row)
+      if onBuy then
+        setUpvalue(GC.Sniper._PointerRow, "hoveredRow", nil)
+        refresh()
+      end
+    end
+    -- The list's BUY button, its OnClick in createRow's own order.
+    local function click(row)
+      if not row.buy.enabled then return end
+      GC.Sniper._keyAim = nil
+      if not GC.Sniper._RowBuyBid(row) and not GC.Sniper._RowBuyWaits(row) then GC.Sniper._OpenRow(row) end
+    end
+    local function lit(row)
+      local mark = row.buy.oneClickMark
+      return mark ~= nil and mark.shown
+    end
+    local function tick(seconds)
+      clock = clock + (seconds or 0.1)
+      GC.Sniper._TickOneClick()
+    end
+    local function item(row) return row.deal and row.deal.itemID end
+
+    local savedTooltip = _G.GameTooltip
+    after_each(function() _G.GameTooltip = savedTooltip end)
+    before_each(function()
+      GC = loadSniper(true)
+      withKit(GC)
+      helper.loadModule("Core/Util.lua", GC)
+      _G.GameTooltip = { Hide = function() end }
+      timers = {}
+      _G.C_Timer.After = function(seconds, fn) timers[#timers + 1] = { at = clock + seconds, fn = fn } end
+      store, opened, status = {}, {}, nil
+      GC.ForeverScan = { Enabled = function() return true end }
+      GC.ForeverDeals.Rows = function() return store end
+      GC.ForeverDeals.CeilingFor = function()
+        return { ceilingUnit = 30000, kind = "vendor", exitUnit = 40000, minimumProfit = 20 }
+      end
+      GC.ForeverDeals.Drop = function(itemID)
+        for i = #store, 1, -1 do if store[i].itemID == itemID then table.remove(store, i) end end
+      end
+      GC.ForeverDeals.Bought = GC.ForeverDeals.Drop
+      GC.Sniper._FitRowHeights, GC.Sniper._UpdateEmptyState = function() end, function() end
+      GC.Sniper._SellsCell, GC.Sniper._RowNotes = function() return nil end, function() return "" end
+      setUpvalue(upvalue(GC.Sniper._HoverPrewarm, "maybeStartPrewarm"), "ahOpen", true)
+      local clearDeals = upvalue(GC.Sniper.OnAuctionHouseClosed, "clearDeals")
+      refresh = upvalue(clearDeals, "refreshRows")
+      rows = { pooledRow(1), pooledRow(2), pooledRow(3) }
+      setUpvalue(refresh, "rows", rows)
+      setUpvalue(refresh, "frame", { status = { SetText = function(_, text) status = text end },
+        IsVisible = function() return true end, IsShown = function() return true end,
+        scroll = { GetTop = function() return 500 end, GetBottom = function() return 100 end } })
+      -- What the bought lot is booked as is other specs' (the ledger is not loaded here).
+      setUpvalue(GC.Sniper.OnPurchaseCompleted, "purchaseFacts", function() return nil end)
+      -- The buy window: which row it opened on, and whether on a bid already made.
+      dlg = nil
+      setUpvalue(GC.Sniper._RevealBid, "openDialog", function(row, _, bidOn)
+        dlg = dlg or { primaryBtn = widget(), cancelBtn = widget(), status = widget(), IsShown = function() return true end,
+          IsVisible = function() return true end, Hide = function() end, close = function() end }
+        dlg.row = row
+        setUpvalue(GC.Sniper._RevealBid, "dialog", dlg)
+        opened[#opened + 1] = { item(row), bidOn ~= nil }
+        if not bidOn then row.purchaseStage, row.deal.prewarm = "requerying", nil end
+      end)
+      setUpvalue(GC.Sniper._RevealBid, "setDialogStatus", function(text) if dlg then dlg.said = text end end)
+      setUpvalue(GC.Sniper._RevealBid, "refreshQtyRow", nil)
+    end)
+
+    -- Two deals, the pointer on the first one's BUY, its lot checked and the mark up.
+    local function twoDeals()
+      store = { readsBuy(lead(10383, 25900)), readsBuy(lead(9966, 20000)) }
+      refresh()
+      assert.same({ 10383, 9966 }, { item(rows[1]), item(rows[2]) })
+      pointAt(rows[1], true)
+      answers(10383, { { 501, 25900 } })
+      tick()
+      assert.is_true(lit(rows[1]))
+    end
+
+    it("buys with no window: the row says so, and the next deal moves up under the pointer and lights", function()
+      twoDeals()
+      click(rows[1])
+      assert.same({ { 501, 25900 } }, bids)
+      assert.same({}, opened)
+      assert.same({ "...", false, "Buying" }, { rows[1].buy.label, rows[1].buy.enabled, rows[1].tierChip.label })
+      assert.equal("placing bid...", status)
+      refresh()                                          -- the board goes on rendering under the bid
+      assert.same({ 10383, "..." }, { item(rows[1]), rows[1].buy.label })
+      tick()
+      assert.is_false(lit(rows[1]))
+      GC.Sniper.OnPurchaseCompleted(501)
+      assert.same({ 9966, "Buy", true }, { item(rows[1]), rows[1].buy.label, rows[1].buy.enabled })
+      assert.are_not.equal("Buying", rows[1].tierChip.label)
+      tick()
+      assert.equal(9966, searched[#searched].itemID)     -- asked for with the pointer at rest
+      answers(9966, { { 601, 20000 } })
+      tick()
+      assert.is_true(lit(rows[1]))
+      tick(0.25)
+      click(rows[1])
+      assert.same({ { 501, 25900 }, { 601, 20000 } }, bids)
+      assert.same({}, opened)
+    end)
+
+    it("opens the window on the bid when the auction house answers with an error, or not at all", function()
+      twoDeals()
+      click(rows[1])
+      GC.Sniper.OnAuctionHouseError(0)
+      assert.same({ { 10383, true } }, opened)
+      assert.equal("buying", rows[1].purchaseStage)
+      assert.is_nil(GC.Sniper._ListBid())
+      assert.equal("Buy", rows[1].buy.label)
+      -- The window has the purchase now: nothing opens a second one when the time runs out.
+      clock = clock + 9
+      for _, t in ipairs(timers) do if t.at <= clock then t.fn() end end
+      assert.equal(1, #opened)
+    end)
+
+    it("opens the window on a bid nothing has answered in eight seconds, and says so", function()
+      twoDeals()
+      click(rows[1])
+      clock = clock + 9
+      for _, t in ipairs(timers) do if t.at <= clock then t.fn() end end
+      assert.same({ { 10383, true } }, opened)
+      assert.equal("no purchase confirmation received. Cancel and retry", dlg.said)
+    end)
+
+    it("an early press waits in the row, and the next one buys", function()
+      store = { readsBuy(lead(10383, 25900)) }
+      refresh()
+      pointAt(rows[1], true)
+      click(rows[1])
+      assert.same({ {}, {} }, { opened, bids })
+      assert.same({ "...", true }, { rows[1].buy.label, rows[1].buy.enabled })
+      click(rows[1])                                     -- pressing on changes nothing
+      assert.same({ {}, {}, 1 }, { opened, bids, #searched })
+      answers(10383, { { 501, 25900 } })
+      tick()
+      assert.equal("Buy", rows[1].buy.label)
+      assert.is_true(lit(rows[1]))
+      assert.equal(0, #bids)                             -- the wait itself never buys
+      click(rows[1])
+      assert.same({ { 501, 25900 } }, bids)
+      assert.same({}, opened)
+    end)
+
+    it("an early press opens the window once the answer is no plain Buy, before the row can leave", function()
+      for _, case in ipairs({ { {} }, { { { 501, 31000 } } } }) do -- gone; up past the row's ceiling
+        opened = {}
+        store = { readsBuy(lead(10383, 25900)) }
+        rows[1].purchaseStage = nil
+        dlg = nil
+        setUpvalue(GC.Sniper._RevealBid, "dialog", nil)
+        GC.Sniper._warmItem = nil
+        refresh()
+        pointAt(rows[1], true)
+        click(rows[1])
+        assert.same({}, opened)
+        answers(10383, case[1])
+        assert.same({ { 10383, false } }, opened)
+        assert.is_nil(GC.Sniper._rowWait)
+      end
+      assert.equal(0, #bids)
+    end)
+
+    it("an early press no answer comes to opens the window after eight seconds", function()
+      store = { readsBuy(lead(10383, 25900)) }
+      refresh()
+      pointAt(rows[1], true)
+      click(rows[1])
+      tick(7)
+      assert.same({}, opened)
+      tick(1.1)
+      assert.same({ { 10383, false } }, opened)
+    end)
+
+    it("a row whose button does not read Buy opens the window, and so does the switch off", function()
+      store = { lead(10383, 25900) }
+      refresh()
+      assert.equal("Check", rows[1].buy.label)
+      pointAt(rows[1], true)
+      click(rows[1])
+      assert.same({ { 10383, false } }, opened)
+      rows[1].purchaseStage = nil
+      setUpvalue(GC.Sniper._RevealBid, "dialog", nil)
+      readsBuy(store[1])
+      GC.db.settings.sniper.oneClickBuy = false
+      click(rows[1])
+      assert.equal(2, #opened)
+    end)
+
+    it("a waiting press is let go once the pointer leaves, and the button says Buy again", function()
+      store = { readsBuy(lead(10383, 25900)) }
+      refresh()
+      pointAt(rows[1], true)
+      click(rows[1])
+      assert.equal("...", rows[1].buy.label)
+      pointAt(nil)
+      tick()
+      assert.equal("Buy", rows[1].buy.label)
+      answers(10383, {})
+      assert.same({}, opened)
+    end)
+
+    it("waits on a BUY the list was scrolled to under a resting pointer, right after the key too", function()
+      store = { readsBuy(lead(10383, 25900)), readsBuy(lead(9966, 20000)) }
+      refresh()
+      GC.Sniper.StepKey()                                -- the key is on the top deal
+      rows[2].over = true                                -- no OnEnter: the button came to the pointer
+      GC.Sniper._warmRow = nil
+      click(rows[2])
+      assert.same({ "Buy", "..." }, { rows[1].buy.label, rows[2].buy.label })
+      tick()
+      assert.equal("...", rows[2].buy.label)
+      answers(10383, { { 501, 25900 } })                 -- the key's own search comes back first
+      tick()
+      answers(9966, { { 601, 20000 } })
+      tick()
+      assert.is_true(lit(rows[2]))
+      assert.same({}, opened)
+      assert.equal(0, #bids)
+    end)
+
+    it("the next deal can be pressed while a buy is still on its way", function()
+      twoDeals()
+      click(rows[1])
+      pointAt(rows[2], true)
+      click(rows[2])
+      assert.equal("...", rows[2].buy.label)
+      assert.same({}, opened)
+      GC.Sniper.OnPurchaseCompleted(501)
+      -- Its row stays where the pointer is, though nothing is left to draw above it.
+      assert.is_nil(item(rows[1]))
+      assert.same({ 9966, "..." }, { item(rows[2]), rows[2].buy.label })
+      tick()
+      answers(9966, { { 601, 20000 } })
+      tick()
+      assert.is_true(lit(rows[2]))
+      click(rows[2])
+      assert.same({ 601, 20000 }, bids[2])
+      assert.same({}, opened)
+    end)
+
+    it("keeps the row under a pointer on its BUY in place while its deal is on the board", function()
+      twoDeals()
+      store = { readsBuy(lead(7777, 1000)), store[1], store[2] }
+      store[1].profit, store[1].estProfit = 900000, 900000
+      refresh()
+      assert.equal(10383, item(rows[1]))
+      assert.is_true(lit(rows[1]))
+      pointAt(nil)
+      refresh()
+      assert.equal(7777, item(rows[1]))
+    end)
+
+    it("keeps the answer through a rebuild of the board, and asks again at another price", function()
+      twoDeals()
+      local sent = #searched
+      store = { readsBuy(lead(10383, 25900)), store[2] }
+      refresh()
+      tick()
+      assert.equal(store[1], rows[1].deal)
+      assert.is_true(lit(rows[1]))
+      assert.equal(sent, #searched)
+      store = { readsBuy(lead(10383, 24000)), store[2] }
+      refresh()
+      tick()
+      assert.is_false(lit(rows[1]))
+      assert.equal(sent + 1, #searched)
+    end)
+
+    it("an answer that lands after a rebuild is the new row's too", function()
+      store = { readsBuy(lead(10383, 25900)) }
+      refresh()
+      pointAt(rows[1], true)
+      click(rows[1])
+      store = { readsBuy(lead(10383, 25900)) }
+      refresh()
+      assert.equal("...", rows[1].buy.label)
+      answers(10383, { { 501, 25900 } })
+      tick()
+      assert.is_true(lit(rows[1]))
+      assert.equal(1, #searched)
+    end)
+
+    it("takes the item's next lot from the list the client reads again after a buy, and never the lot just bought", function()
+      twoDeals()
+      GC.ForeverDeals.Bought = function() end            -- the row found more than one
+      click(rows[1])
+      GC.Sniper.OnPurchaseCompleted(501)
+      local sent = #searched
+      answers(10383, { { 501, 25900 }, { 502, 26000 } }) -- the bought lot still listed
+      assert.is_true(lit(rows[1]))
+      assert.equal("2g60s", rows[1].priceText.text)     -- what the press will pay
+      tick(0.25)
+      click(rows[1])
+      assert.same({ 502, 26000 }, bids[2])
+      assert.is_true(#searched <= sent + 1)
+    end)
+
+    it("a second click right behind a buy never takes the next lot, however soon its price comes up", function()
+      twoDeals()
+      GC.ForeverDeals.Bought = function() end            -- the row found more than one
+      click(rows[1])
+      GC.Sniper.OnPurchaseCompleted(501)
+      answers(10383, { { 502, 29900 } })
+      click(rows[1])                                     -- before the mark is drawn: it comes up now
+      assert.equal(1, #bids)
+      assert.is_true(lit(rows[1]))
+      tick(0.1)
+      click(rows[1])                                     -- as the mark comes up
+      assert.equal(1, #bids)
+      tick(0.15)
+      click(rows[1])
+      assert.same({ 502, 29900 }, bids[2])
+      assert.same({}, opened)
+    end)
+
+    it("asks for the next deal as the buy lands, ahead of anybody else's turn", function()
+      twoDeals()
+      click(rows[1])
+      local sent = #searched
+      GC.Sniper.OnPurchaseCompleted(501)
+      assert.equal(sent + 1, #searched)                  -- no tick in between
+      assert.equal(9966, searched[#searched].itemID)
+      answers(9966, { { 601, 20000 } })
+      assert.is_true(lit(rows[1]))                       -- and the mark comes up with the answer
+    end)
+
+    -- The auction house busy or free: a turn, as the client gives them.
+    local function busy(on) _G.C_AuctionHouse.IsThrottledMessageSystemReady = function() return not on end end
+
+    it("keeps the next turn for the deal under the pointer: nobody sends ahead of it as the auction house comes free", function()
+      twoDeals()
+      local other = readsBuy(lead(7777, 9000))
+      click(rows[1])
+      busy(true)
+      GC.Sniper.OnPurchaseCompleted(501)
+      local sent = #searched
+      assert.is_true(GC.Sniper.IsPurchaseQuiet())
+      busy(false)                                        -- free, and AUTO looks before the ready event
+      assert.is_false(GC.Sniper._CheckNow(other))
+      assert.is_true(GC.Sniper.IsPurchaseQuiet())
+      assert.equal(sent, #searched)
+      GC.Sniper._GearWindowPage = function() error("a page went ahead of the player's deal") end
+      GC.Sniper.OnThrottleReady()
+      assert.equal(sent + 1, #searched)
+      assert.equal(9966, searched[#searched].itemID)
+      GC.Sniper._GearWindowPage = function() return false end
+      answers(9966, { { 601, 20000 } })
+      assert.is_true(lit(rows[1]))
+      pointAt(nil)                                       -- the pointer gone, AUTO has its turns again
+      assert.is_false(GC.Sniper.IsPurchaseQuiet())
+      assert.is_true(GC.Sniper._CheckNow(other))
+    end)
+
+    -- The client's words around a bid, as recorded 2026-12-22: the bid is answered, and in the same
+    -- frame the client holds back a message of its own.
+    local MESSAGE = "AUCTION_HOUSE_THROTTLED_MESSAGE_"
+    local function bidAnswered()
+      GC.fire(MESSAGE .. "RESPONSE_RECEIVED")
+      GC.fire(MESSAGE .. "QUEUED")
+    end
+    -- What Core/Init.lua does with a drop, and the module's own frame.
+    local function dropped()
+      GC.Sniper.OnThrottledMessageDropped()
+      GC.fire(MESSAGE .. "DROPPED")
+    end
+
+    for _, buyFirst in ipairs({ true, false }) do
+      it("asks for the next deal in place of the message the client holds back after a buy, the buy done "
+          .. (buyFirst and "before" or "after") .. " the bid is answered", function()
+        twoDeals()
+        click(rows[1])
+        busy(true)
+        local sent = #searched
+        if buyFirst then GC.Sniper.OnPurchaseCompleted(501) else bidAnswered() end
+        assert.equal(sent, #searched)                    -- nothing held yet; or the buy still on its way
+        if buyFirst then bidAnswered() else GC.Sniper.OnPurchaseCompleted(501) end
+        assert.equal(sent + 1, #searched)
+        assert.equal(9966, searched[#searched].itemID)
+        dropped()                                        -- the client's own, pushed out
+        GC.fire(MESSAGE .. "QUEUED")
+        tick()
+        assert.equal(sent + 1, #searched)
+        GC.fire(MESSAGE .. "SENT")
+        answers(9966, { { 601, 20000 } })
+        assert.is_true(lit(rows[1]))
+        GC.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+        assert.equal(sent + 1, #searched)
+      end)
+    end
+
+    it("asks again in its turn when it was the search that was thrown away", function()
+      twoDeals()
+      click(rows[1])
+      busy(true)
+      GC.Sniper.OnPurchaseCompleted(501)
+      bidAnswered()
+      dropped()
+      GC.fire(MESSAGE .. "SENT")                         -- the client's message went after all
+      local sent = #searched
+      busy(false)
+      GC.Sniper.OnThrottleReady()
+      GC.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+      assert.equal(sent + 1, #searched)
+      assert.equal(9966, searched[#searched].itemID)
+      answers(9966, { { 601, 20000 } })
+      assert.is_true(lit(rows[1]))
+    end)
+
+    it("sends nothing ahead of a message that is not the client's own after a bid", function()
+      twoDeals()
+      tick(11)
+      busy(true)
+      local sent = #searched
+      pointAt(rows[2], true)
+      bidAnswered()                                      -- no bid was made
+      tick()
+      assert.equal(sent, #searched)
+      pointAt(rows[1], true)
+      busy(false)
+      GC.Sniper.OnThrottleReady()
+      answers(10383, { { 501, 25900 } })
+      tick()
+      click(rows[1])
+      assert.equal(1, #bids)
+      busy(true)
+      sent = #searched
+      GC.fire(MESSAGE .. "RESPONSE_RECEIVED")            -- an older message's answer
+      clock = clock + 0.3
+      GC.fire(MESSAGE .. "QUEUED")                       -- held in another frame: whose, nothing says
+      GC.Sniper.OnPurchaseCompleted(501)
+      tick()
+      assert.equal(sent, #searched)
+      -- And AUTO never goes ahead of the client's message.
+      GC.Sniper._refreshHeld = true
+      pointAt(nil)
+      assert.is_false(GC.Sniper._CheckNow(readsBuy(lead(7777, 9000))))
+      assert.equal(sent, #searched)
+    end)
+
+    it("lets the others by when the auction house is free and the row has nothing it can send", function()
+      store = { readsBuy(lead(10383, 25900)) }
+      refresh()
+      busy(true)
+      pointAt(rows[1], true)
+      assert.is_true(GC.Sniper.IsPurchaseQuiet())
+      busy(false)
+      local info = _G.C_AuctionHouse.GetItemKeyInfo
+      _G.C_AuctionHouse.GetItemKeyInfo = function() return nil end -- the client does not know the item yet
+      tick()
+      assert.is_false(GC.Sniper.IsPurchaseQuiet())
+      _G.C_AuctionHouse.GetItemKeyInfo = info
+      assert.is_true(GC.Sniper._CheckNow(readsBuy(lead(7777, 9000))))
+    end)
+
+    it("puts the next deal in line as an answer takes a row off the board", function()
+      twoDeals()
+      tick(11)                                           -- the answer is old
+      pointAt(rows[1], true)
+      busy(true)
+      local sent = #searched
+      answers(10383, {})                                 -- gone, and with it the row
+      if item(rows[1]) == 9966 then
+        assert.is_true(GC.Sniper.IsPurchaseQuiet())
+        busy(false)
+        GC.Sniper.OnThrottleReady()
+        assert.equal(sent + 1, #searched)
+        assert.equal(9966, searched[#searched].itemID)
+      else
+        error("the row did not leave the board: " .. tostring(item(rows[1])))
+      end
+    end)
+
+    it("never lights for the lot just bought, whichever list still holds it", function()
+      twoDeals()
+      GC.ForeverDeals.Bought = function() end            -- the row found more than one
+      click(rows[1])
+      GC.Sniper.OnPurchaseCompleted(501)
+      answers(10383, { { 501, 25900 } })                 -- the old list, ahead of the search's answer
+      tick(0.25)
+      if item(rows[1]) == 10383 then assert.is_false(lit(rows[1])) end
+      click(rows[1])
+      assert.equal(1, #bids)
+    end)
+
+    it("holds every other search while the row's own is out, and no longer", function()
+      store = { readsBuy(lead(10383, 25900)) }
+      refresh()
+      assert.is_false(GC.Sniper.IsPurchaseQuiet())
+      pointAt(rows[1], true)
+      assert.is_true(GC.Sniper.IsPurchaseQuiet())
+      answers(10383, {})                                 -- gone: nothing to hold the search for
+      assert.is_false(GC.Sniper.IsPurchaseQuiet())
+      GC.db.settings.sniper.oneClickBuy = false
+      store = { readsBuy(lead(9966, 20000)) }
+      pointAt(nil)
+      refresh()
+      pointAt(rows[1], true)
+      assert.is_false(GC.Sniper.IsPurchaseQuiet())
+    end)
+
+    it("asks again under a resting pointer when another search has made the answer old, three times at most", function()
+      twoDeals()
+      local other = function() _G.C_AuctionHouse.SendSearchQuery(key(7777, 45, 0)) end
+      for i = 1, 5 do
+        other()
+        local sent = #searched
+        tick()
+        if i <= 3 then
+          assert.equal(sent + 1, #searched)
+          assert.equal(10383, searched[#searched].itemID)
+          answers(10383, { { 501, 25900 } })
+          assert.is_true(lit(rows[1]))
+        else
+          assert.equal(sent, #searched)
+          assert.is_false(lit(rows[1]))
+        end
+      end
+      -- An answer that has simply grown old is left alone.
+      pointAt(rows[2], true)
+      answers(9966, { { 601, 20000 } })
+      local sent = #searched
+      tick(11)
+      tick()
+      assert.equal(sent, #searched)
+    end)
+
+    it("a click on an answer AUTO has brought shows the mark first, and the next one buys", function()
+      store = { readsBuy(lead(10383, 25900)) }
+      refresh()
+      answers(10383, {})
+      results = { { auctionID = 501, buyoutAmount = 25900, quantity = 1, itemKey = key(10383, 61, 0) } }
+      store[1].prewarm = { at = clock, seq = GC.Sniper._searchSeq, data = { isCommodity = false, decision = {
+        status = "WATCH", forever = "vendor", ceiling = 30000,
+        candidate = { auctionID = 501, buyout = 25900, quantity = 1, itemLevel = 61, itemSuffix = 0 } } } }
+      rows[1].over = true                                -- straight onto its BUY, no row entered
+      click(rows[1])
+      assert.same({ {}, {}, true }, { bids, opened, lit(rows[1]) })
+      click(rows[1])
+      assert.same({ { 501, 25900 } }, bids)
+    end)
+
+    it("a bid with no answer while the player is on another tab is let go of, with no window over that tab", function()
+      twoDeals()
+      click(rows[1])
+      setUpvalue(GC.Sniper._RevealBid, "view", "sell")
+      GC.Sniper.OnAuctionHouseError(0)
+      setUpvalue(GC.Sniper._RevealBid, "view", "deals")
+      assert.same({}, opened)
+      assert.is_nil(rows[1].purchaseStage)
+      assert.is_false(GC.Sniper.BidOut())
+      assert.same({ 10383, "Buy", true }, { item(rows[1]), rows[1].buy.label, rows[1].buy.enabled })
+    end)
+
+    it("buying back to back for longer than a quiet zone lasts never lets go of the bid just made", function()
+      twoDeals()
+      GC.Sniper.IsPurchaseQuiet()
+      GC.Sniper._quietSince = clock - 31                 -- the first buy's clock, never stopped between them
+      click(rows[1])
+      assert.is_true(GC.Sniper.IsPurchaseQuiet())
+      assert.equal("buying", rows[1].purchaseStage)
+      assert.is_truthy(GC.Sniper._ListBid())
+    end)
+
+    describe("by the DEALS key", function()
+      it("starts the mark's half second again on a deal it has to scroll to", function()
+        store = { readsBuy(lead(10383, 25900)) }
+        refresh()
+        GC.Sniper.StepKey()
+        answers(10383, { { 501, 25900 } })
+        tick()
+        tick(1)
+        assert.is_true(lit(rows[1]))
+        local seen = false
+        GC.Sniper._RowOnScreen = function() return seen end
+        GC.Sniper._pick = { key = 10383, slot = 1 }
+        GC.Sniper._ScrollToRow = function() seen = true end
+        assert.equal("wait", GC.Sniper.StepKey())
+        clock = clock + 0.02
+        assert.equal("wait", GC.Sniper.StepKey())
+        assert.equal(0, #bids)
+        clock = clock + 0.5
+        assert.equal("bid", GC.Sniper.StepKey())
+      end)
+
+      it("asks for the top deal, buys it once the mark has stood half a second, and goes on down", function()
+        store = { readsBuy(lead(10383, 25900)), readsBuy(lead(9966, 20000)) }
+        refresh()
+        assert.equal("wait", GC.Sniper.StepKey())
+        assert.equal("...", rows[1].buy.label)
+        answers(10383, { { 501, 25900 } })
+        tick()
+        assert.is_true(lit(rows[1]))
+        assert.equal("wait", GC.Sniper.StepKey())        -- lit this moment: nobody has read it yet
+        assert.equal(0, #bids)
+        tick(0.5)
+        assert.equal("bid", GC.Sniper.StepKey())
+        assert.same({ { 501, 25900 } }, bids)
+        assert.is_nil(GC.Sniper.StepKey())               -- a bid out: the press does nothing
+        assert.equal(1, #bids)
+        GC.Sniper.OnPurchaseCompleted(501)
+        assert.equal(9966, item(rows[1]))
+        tick()
+        answers(9966, { { 601, 20000 } })                -- the next one was asked for by itself
+        tick()
+        assert.is_true(lit(rows[1]))
+        tick(0.5)
+        assert.equal("bid", GC.Sniper.StepKey())
+        assert.same({ 601, 20000 }, bids[2])
+        assert.same({}, opened)
+      end)
+
+      it("lets the list go ten seconds after the last press", function()
+        store = { readsBuy(lead(10383, 25900)) }
+        refresh()
+        GC.Sniper.StepKey()
+        answers(10383, { { 501, 25900 } })
+        tick()
+        assert.is_true(GC.Sniper._HoldsLotSearch())
+        tick(10)
+        assert.is_false(GC.Sniper._HoldsLotSearch())
+        assert.is_false(lit(rows[1]))
+        assert.is_nil(GC.Sniper._AimRow())
+      end)
+
+      it("buys the row under a resting cursor, which then comes onto the next deal", function()
+        store = { readsBuy(lead(9966, 20000)), readsBuy(lead(10383, 25900)), readsBuy(lead(8888, 21000)) }
+        refresh()
+        local under, itemID = rows[2], item(rows[2])
+        pointAt(under)
+        answers(itemID, { { 501, 20000 } })
+        tick()
+        tick(0.5)
+        assert.equal("bid", GC.Sniper.StepKey())
+        assert.equal("Buying", under.tierChip.label)
+        GC.Sniper.OnPurchaseCompleted(501)
+        assert.are_not.equal(itemID, item(under))
+        assert.are_not.equal("Buying", under.tierChip.label)
+        assert.equal(2, under.entered)                   -- the cursor came onto the deal drawn there now
+        assert.equal(under, GC.Sniper._AimRow())
+      end)
+
+      it("buys nothing past the player's limits: the window opens to say so", function()
+        store = { readsBuy(lead(10383, 25900)) }
+        refresh()
+        limits.budget = 100
+        assert.equal("wait", GC.Sniper.StepKey())
+        answers(10383, { { 501, 25900 } })
+        assert.same({ { 10383, false } }, opened)
+        assert.equal(0, #bids)
+      end)
+
+      it("opens the window as before with the switch off, or on a row not checked yet", function()
+        store = { lead(10383, 25900) }
+        refresh()
+        assert.equal("open", GC.Sniper.StepKey())
+        rows[1].purchaseStage, dlg = nil, nil
+        setUpvalue(GC.Sniper._RevealBid, "dialog", nil)
+        readsBuy(store[1])
+        GC.db.settings.sniper.oneClickBuy = false
+        assert.equal("open", GC.Sniper.StepKey())
+        assert.equal(2, #opened)
+        assert.equal(0, #bids)
+      end)
+    end)
+
+    it("lets it all go when the auction house closes", function()
+      twoDeals()
+      click(rows[1])
+      upvalue(GC.Sniper.OnAuctionHouseClosed, "resetAllPurchases")()
+      assert.is_nil(GC.Sniper._ListBid())
+      refresh()
+      assert.same({ "Buy", true }, { rows[1].buy.label, rows[1].buy.enabled })
+    end)
   end)
 
   it("leaves retail's BUY as it was: it opens the buy window", function()

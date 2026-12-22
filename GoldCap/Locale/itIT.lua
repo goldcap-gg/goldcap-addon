@@ -591,8 +591,9 @@ GC.Locales.itIT = {
   ["DEALS: hide deal"] = "DEALS: nascondi offerta",
   ["Mouse wheel on the buy window"] = "Rotellina del mouse sulla finestra d'acquisto",
   ["Buy from the list in one click"] = "Compra dalla lista con un clic",
-  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row, and the buy window opens to show it. Without the mark, or when off, BUY opens the buy window, and you buy there."] =
-    "Attivato: COMPRA nella lista DEALS compra subito finché mostra un fulmine, un attimo dopo che il puntatore arriva sulla riga, e la finestra d'acquisto si apre per mostrarlo. Senza il fulmine, o disattivato: COMPRA apre la finestra d'acquisto, e compri lì.",
+  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row. If you press sooner, the button reads “...” until the mark comes up: press again to buy. The buy window opens only if something changed. When off, BUY always opens the buy window."] =
+    "Attivato: COMPRA nella lista DEALS compra subito finché mostra un fulmine, un attimo dopo che il puntatore arriva sulla riga. Se premi prima, il pulsante mostra \"...\" finché non compare il fulmine: premi di nuovo per comprare. La finestra d'acquisto si apre solo se qualcosa è cambiato. Disattivato: COMPRA apre sempre la finestra d'acquisto.",
+  ["Buying"] = "In acquisto",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "Ogni scatto della rotellina sulla finestra d'acquisto preme il suo pulsante principale: Verifica, Compra o Conferma, un passo per scatto. Per usare un tasto, assegna «DEALS: passo successivo» sotto GoldCap in Assegnazione tasti.",
   ["Stress exit unit"] = "Prezzo d'uscita sotto stress",

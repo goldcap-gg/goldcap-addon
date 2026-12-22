@@ -563,8 +563,9 @@ GC.Locales.zhTW = {
   ["DEALS: hide deal"] = "DEALS：隱藏此項",
   ["Mouse wheel on the buy window"] = "在購買視窗上使用滑鼠滾輪",
   ["Buy from the list in one click"] = "在清單中一鍵購買",
-  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row, and the buy window opens to show it. Without the mark, or when off, BUY opens the buy window, and you buy there."] =
-    "開啟後，DEALS 清單中的購買按鈕帶有閃電標記時會立即購買，並開啟購買視窗顯示這次購買。滑鼠指標移到該列片刻後，標記就會出現。沒有標記或關閉時，購買按鈕會開啟購買視窗，在那裡購買。",
+  ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row. If you press sooner, the button reads “...” until the mark comes up: press again to buy. The buy window opens only if something changed. When off, BUY always opens the buy window."] =
+    "開啟後，DEALS 清單中的購買按鈕帶有閃電標記時會立即購買。滑鼠指標移到該列片刻後，標記就會出現。如果提前點擊，按鈕會顯示「...」，直到標記出現：再點一次即可購買。只有情況發生變化時才會開啟購買視窗。關閉時，購買按鈕總是開啟購買視窗。",
+  ["Buying"] = "購買中",
   ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
     "在購買視窗上每滾動一格滑鼠滾輪，就按一次它的主按鈕：檢查、購買或確認，每格一步。想改用按鍵，請在按鍵設定的 GoldCap 下設定「DEALS：下一步」。",
   ["Stress exit unit"] = "壓力出場單價",

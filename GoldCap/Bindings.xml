@@ -30,7 +30,8 @@
   DEALS' next step works the same way as the posting queue's: it calls GoldCapSniperStep, which
   UI/SniperFrame.lua puts on the window and which calls GC.Sniper.StepKey. One press is one step:
   with the buy window up, its main button (Check, Buy or Confirm) when a click could land on it;
-  with none up, the deal the player has chosen (or the top one) opens. DEALS' next deal, previous
+  with none up, the deal the player has chosen (or the top one) opens, or on WoW: Forever is bought
+  once its lightning mark is up. DEALS' next deal, previous
   deal and hide deal choose that deal the same way: GoldCapDealsNext, GoldCapDealsPrev and
   GoldCapDealsHide call GC.Sniper.MovePick and GC.Sniper.HideKey. None of the three buys.
 

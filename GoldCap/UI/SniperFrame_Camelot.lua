@@ -49,34 +49,215 @@ if type(hooksecurefunc) == "function" and C_AuctionHouse then
   end
 end
 
+-- The row whose search waits for a turn at the auction house (GC.Sniper._HoverPrewarm): while the
+-- pointer, or the key, stays on it, the next turn is its own. AUTO does not only send on the readiness
+-- event, where a hover goes first: the board's walk looks at the clock four times a second and sent as
+-- soon as the auction house was free, ahead of the event, and a player buying one deal after another
+-- waited a turn (0.6 s) or two for the lightning mark (owner's recording, 2026-12-22). Held in the one
+-- place all of them ask, GC.Sniper.IsPurchaseQuiet. It holds only turns nobody could take: the moment
+-- one is free the row's search goes, or, having nothing to send, lets the others by.
+local awaiting
+function GC.Sniper._AwaitTurn(row) awaiting = row end
+function GC.Sniper._AimOwed()
+  return awaiting ~= nil and GC.Sniper._hoverOwed == awaiting and GC.Sniper._AimRow() == awaiting
+end
+
+-- After every buy the client asks the auction house something of its own: it holds the message back
+-- for half a second as the bid is answered, and its answer takes 0.15 to 1.1 s more, with the next
+-- deal's search waiting behind it all (recorded on the owner's client, 2026-12-22: 10 buys of 10, the
+-- mark 0.9 to 2.2 s after a buy). The client holds one message back and lets it go for a newer one
+-- (GC.Sell.OnThrottleDropped), so the search of the deal under the pointer goes in its place
+-- (`_refreshHeld`, read by UI/SniperFrame.lua's maybeStartPrewarm) and is sent as soon as the auction
+-- house takes anything. Only the message held in the very frame a bid is answered in: a bid held back
+-- itself is never pushed out, for nothing is asked while a purchase is on its way.
+GC.Sniper._refreshHeld = false
+local bid = false -- made, and its answer not yet seen (GC.Sniper._LotBid, below)
+if type(CreateFrame) == "function" then
+  local answeredAt
+  local events = CreateFrame("Frame")
+  for _, name in ipairs({ "RESPONSE_RECEIVED", "QUEUED", "SENT", "DROPPED" }) do
+    pcall(events.RegisterEvent, events, "AUCTION_HOUSE_THROTTLED_MESSAGE_" .. name)
+  end
+  pcall(events.RegisterEvent, events, "AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+  pcall(events.RegisterEvent, events, "AUCTION_HOUSE_CLOSED")
+  events:SetScript("OnEvent", function(_, event)
+    if event == "AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED" then
+      answeredAt = GetTime()
+    elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED" then
+      if bid and answeredAt == GetTime() then
+        bid, GC.Sniper._refreshHeld = false, true
+        if GC.Sniper._AimOwed() then GC.Sniper._HoverPrewarm() end
+      end
+    else
+      GC.Sniper._refreshHeld = false
+      if event == "AUCTION_HOUSE_CLOSED" then bid = false end
+      if event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then GC.Sniper._AheadLost() end
+    end
+  end)
+end
+
 -- BUY in the list says when one click buys (owner, 2026-12-02: a click after resting on a row bought
 -- at once, a quick one opened the window, and nothing on screen told the two apart). The lot is
 -- asked for when the pointer comes onto the row and the answer takes a moment; until it lands, and
--- again once it is old or another search has gone, BUY opens the window. A lightning mark at the
--- button's corner says GC.Sniper._OneClick allows, asked again on a clock of its own (SniperFrame.lua
--- starts it with the auction house): the answer's age, a search, a window opening and a purchase on
--- its way each end it without repainting the row. Only the row under the pointer is bought at once,
--- so one button carries it, and at the corner it stays clear of the label in every language.
+-- again once it is old or another search has gone, a press waits for it (GC.Sniper._RowBuyWaits). A
+-- lightning mark at the button's corner says GC.Sniper._OneClick allows, asked again on a clock of its
+-- own (SniperFrame.lua starts it with the auction house): the answer's age, a search, a window opening
+-- and a purchase on its way each end it without repainting the row. Only the row the next press is for
+-- (GC.Sniper._AimRow) is bought at once, so one button carries it, and at the corner it stays clear of
+-- the label in every language.
 -- A buy takes its row off the board and the next moves up under a pointer that has not moved, or
 -- the same item's next lot takes the bought one's place: no OnEnter fires, nothing asks for the lot
 -- now under the pointer, and BUY opened the window however long the player waited (owner,
 -- 2026-12-02). Asked here once, as a hover asks (GC.Sniper._HoverPrewarm): for an item the hover has
 -- not asked about, or after a buy from the list (GC.Sniper._RowBuyBid), and only when a fresh answer
 -- is all the click lacks -- never while a purchase or a window is on its way. Then the mark.
+-- Asked again, ASK_AGAIN times at most, when another search has made the answer old before anyone could
+-- press: the mark went, or never came up, and nothing asked for the row again under a pointer at rest.
+-- An answer that has simply grown old is left: the pointer has been there for ten seconds.
+-- First, a hover still owed (GC.Sniper._HoverPrewarm): what held it back can end with no ready event
+-- to follow. One that comes while a purchase is still on its way is let go by (the quiet zone), so a
+-- player buying one lot after another waited for somebody else's turn on the next one (Discord
+-- #bug-reports, 2026-12-22). Then a press that waits.
+local ASK_AGAIN = 3
 function GC.Sniper._TickOneClick()
-  local row = GC.Sniper._PointerRow()
+  if GC.Sniper._hoverOwed then GC.Sniper._HoverPrewarm() end
+  GC.Sniper._ServeRowWait()
+  local row = GC.Sniper._AimRow()
   local deal = row and row.deal
-  if deal and GC.Sniper._RowKey(deal) ~= GC.Sniper._warmItem and row.buy and row.buy:IsShown() then
+  if deal and row.buy and row.buy:IsShown() then
     local _, why = GC.Sniper._OneClick(row)
-    if why == "unchecked" or why == "searched since" then GC.Sniper._HoverPrewarm(row) end
+    if GC.Sniper._RowKey(deal) ~= GC.Sniper._warmItem then
+      if why == "unchecked" or why == "searched since" then
+        GC.Sniper._askedAgain = 0
+        GC.Sniper._HoverPrewarm(row)
+      end
+    elseif why == "searched since" and not GC.Sniper._Warming(deal) and GC.Sniper._hoverOwed ~= row
+        and (GC.Sniper._askedAgain or 0) < ASK_AGAIN then
+      GC.Sniper._askedAgain = (GC.Sniper._askedAgain or 0) + 1
+      GC.Sniper._HoverPrewarm(row)
+    end
   end
   GC.Sniper._PaintOneClickMark()
 end
 
+-- A press on BUY in the list, or of the DEALS key, that comes before the lot's answer, or while the
+-- last buy is still on its way: the button says "..." and the lightning mark comes up on it, for the
+-- press after this one to buy (Discord #bug-reports, 2026-12-22: "if you do it too fast it brings up the
+-- Price Confirmed tab"). Only where the button reads Buy: a row not checked yet, or refused, has its
+-- say in the buy window, as before. One press waits at a time, and never makes a bid itself.
+local WAITS = { unchecked = true, ["searched since"] = true, buying = true }
+-- The buy window's own patience with an unanswered search (UI/SniperFrame.lua's
+-- LIM.REQUERY_TIMEOUT_SECONDS): after it the window opens and Checks.
+local WAIT_SECONDS = 8
+
+-- Whether the answer the row's press lacks is on its way: its search is out, or owed, or goes now. An
+-- item whose variants are still to be named has a browse to wait for first, and the window does that.
+local function answerDue(row)
+  local deal = row.deal
+  if GC.Sniper._Warming(deal) or GC.Sniper._hoverOwed == row then return true end
+  if not GC.Sniper._VersionKeyed(deal) and GC.Sniper._VariantsOwed(deal.itemID) then return false end
+  return GC.Sniper._HoverPrewarm(row) or GC.Sniper._hoverOwed == row
+end
+
+local function endWait()
+  local row = GC.Sniper._rowWait.row
+  GC.Sniper._rowWait = nil
+  GC.Sniper._RepaintRow(row)
+end
+
+function GC.Sniper._RowBuyWaits(row)
+  local wait, key = GC.Sniper._rowWait, row.deal and GC.Sniper._RowKey(row.deal)
+  local data, why = GC.Sniper._OneClick(row)
+  -- The lot can be bought, but its mark is not up yet, or came up under this very press: it comes up
+  -- now, for the next one (GC.Sniper._PlanRowBuy).
+  if data then
+    GC.Sniper._warmRow = row
+    GC.Sniper._PaintOneClickMark()
+    return GC.Sniper._MarkStands(row, 0)
+  end
+  if not WAITS[why] or not GC.Sniper._ReadsBuy(row.deal) then return false end
+  if wait and wait.row == row and wait.key == key then return true end
+  if why ~= "buying" and not answerDue(row) then return false end
+  if wait then endWait() end
+  -- The list scrolled under a pointer resting on the BUY column brings a button with no row entered.
+  GC.Sniper._warmRow = row
+  GC.Sniper._rowWait = { row = row, key = key, at = GetTime() }
+  GC.Sniper._RepaintRow(row)
+  return true
+end
+
+-- The waiting press, looked at on the mark's clock and as an answer lands: over once the player has
+-- gone to another row, or the lot can be bought (the mark says so); one that no answer is coming for,
+-- or whose answer is no plain Buy -- the lot gone, the price up, too little gold -- has the buy window
+-- opened on it, which says why. Whether it opened the window.
+function GC.Sniper._ServeRowWait()
+  local wait = GC.Sniper._rowWait
+  if not wait then return false end
+  local row = wait.row
+  if GC.Sniper._AimRow() ~= row or not row.deal or GC.Sniper._RowKey(row.deal) ~= wait.key then
+    endWait()
+    return false
+  end
+  local data, why = GC.Sniper._OneClick(row)
+  if WAITS[why] and GetTime() - wait.at < WAIT_SECONDS and (why == "buying" or answerDue(row)) then return false end
+  endWait()
+  if data or why == "off" or why == "kind" or why == "stage" or why == "window" or why == "buying" then return false end
+  GC.Sniper._OpenRow(row)
+  return true
+end
+
+-- A search's answer has landed on `deal` (UI/SniperFrame.lua's resolvePrewarm). The board may have been
+-- built again since the search went, and the row under the pointer then carries another table for the
+-- same deal: the answer is that one's too. Then the waiting press. Whether it opened the buy window.
+function GC.Sniper._AimAnswered(deal)
+  local row = GC.Sniper._AimRow()
+  local on = row and row.deal
+  if on and on ~= deal and GC.Sniper._RowKey(on) == GC.Sniper._RowKey(deal) and on.unitPrice == deal.unitPrice then
+    on.prewarm = deal.prewarm
+  end
+  return GC.Sniper._ServeRowWait()
+end
+
+-- A render of the board (UI/SniperFrame.lua's refreshRows), before `list` is drawn; `held(row)`: whether
+-- the render leaves the row as it is. The deal the next press buys may come back as a new table: at the
+-- same price it keeps its answer, at another it is asked for again (GC.Sniper._TickOneClick). And
+-- with the pointer on its BUY, which takes the mouse from the row (GC.Sniper._PointerRow), it keeps its
+-- row for as long as it is on the board, as a row under the cursor does: AUTO finding a dearer deal
+-- must not slide another under a click that buys at once. Bought or gone, it leaves, and the next deal
+-- moves up under the pointer. Answers the row to keep and its deal's place in `list`, or nil.
+function GC.Sniper._KeepAim(list, held)
+  local row = GC.Sniper._AimRow()
+  local was = row and row.deal
+  if not was or was.kind or held(row) then return nil end
+  for at = 1, #list do
+    local deal = list[at]
+    if GC.Sniper._RowKey(deal) == GC.Sniper._RowKey(was) then
+      if deal ~= was then
+        if deal.unitPrice == was.unitPrice then
+          deal.prewarm = deal.prewarm or was.prewarm
+        else
+          GC.Sniper._warmItem = nil
+        end
+      end
+      if GC.Sniper._PointerRow() == row then return row, at end
+      return nil
+    end
+  end
+  return nil
+end
+
+-- The mark, and since when it has stood on the row for the answer it stands for (`_lit`): a press buys
+-- only what the mark has been up for (GC.Sniper._MarkStands).
 function GC.Sniper._PaintOneClickMark()
-  local row = GC.Sniper._PointerRow()
+  local row = GC.Sniper._AimRow()
   local btn = row and row.buy
   if btn and not (btn:IsShown() and GC.Sniper._OneClick(row)) then btn = nil end
+  local warm = btn and row.deal.prewarm
+  if not warm then
+    GC.Sniper._lit = nil
+  elseif not (GC.Sniper._lit and GC.Sniper._lit.warm == warm and GC.Sniper._lit.row == row) then
+    GC.Sniper._lit = { row = row, warm = warm, at = GetTime() }
+  end
   local was = GC.Sniper._markedBuy
   if was == btn then return end
   if was then
@@ -144,7 +325,14 @@ if Dead and Loop then
 
   -- After the call, in the click that made it.
   function GC.Sniper._LotBid(auctionID)
+    bid, GC.Sniper._refreshHeld = true, false
     lots:Bid(auctionID, GetTime(), lotOf(auctionID))
+  end
+
+  -- A lot bought is as gone as one refused. A search that goes out as the purchase completes can have
+  -- the client's old list land ahead of its answer, the lot still in it.
+  function GC.Sniper._LotBought(auctionID)
+    lots:Mark(auctionID)
   end
 
   function GC.Sniper._LotDead(auctionID)

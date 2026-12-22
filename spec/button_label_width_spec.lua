@@ -379,6 +379,10 @@ describe("row button labels fit the button", function()
       local needs = assert(translations["needs %s"], code .. " is missing needs %s"):gsub("%%s", "9999g")
       assert.is_true(displayWidth(needs) <= holds(69, 10, 1.0), ("%s: %q is %d wide"):format(
         code, needs, displayWidth(needs)))
+      -- A bid from the list, in the same cell while it is on its way (WoW: Forever).
+      local buying = assert(translations["Buying"], code .. " is missing Buying")
+      assert.is_true(displayWidth(buying) <= holds(69, 10, 1.0), ("%s: %q is %d wide"):format(
+        code, buying, displayWidth(buying)))
       local key = "Not enough gold on this character to buy what GoldCap finds"
       local line = assert(translations[key], code .. " is missing " .. key)
       assert.is_true(displayWidth(line) <= holds(356, 10, 1.0), ("%s: %q is %d wide"):format(
