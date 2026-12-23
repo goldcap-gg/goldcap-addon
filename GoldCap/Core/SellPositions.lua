@@ -402,7 +402,7 @@ local function dearUnit(position, salesFor, now)
 end
 
 local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAge, chosenUnits, scanProjects, rules,
-    defaultPrice, cancelForfeit, oneLevelPerItem, salesFor, relistDeposit, gearFlipFor)
+    defaultPrice, cancelForfeit, oneLevelPerItem, salesFor, relistDeposit, gearFlipFor, loweredFor)
   table.sort(position.ownedLots, stableLotOrder)
   -- The lot's kind, for every price below that lands on the auction house's grid.
   local commodity = GC.SellPositions.IsCommodity(position)
@@ -777,6 +777,30 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
     end
   end
 
+  -- WoW: Forever (`loweredFor`, Core/ForeverLowered.lua's ForPosition, which only
+  -- GoldCap_Camelot.toc loads): a suffixed piece that keeps coming back, asked far over what players
+  -- were really paid for it, goes up cheaper. Mode "lowered", which BuildPostPlan lists at as it
+  -- stands, under the cheapest ask. A dear version, a gear flip and a followed group's item keep the
+  -- price they were bought or followed for, and a price the seller typed still wins (below).
+  -- `position.lowered` is what SELL marks the price by: only a piece POST would list at it has one.
+  -- `standsLowered`: the player's own lots are up at what players were paid or over it, where such a
+  -- price would put them again, so no lot of theirs is far too cheap (below).
+  local loweredRec = position.postRecommendation
+  local standsLowered = false
+  if loweredFor and position.variantKind == "level" and not (dear or flip or position.rule) then
+    local rec = loweredRec
+    if type(rec) ~= "table" then rec = GC.Flips.RecommendPost(paidUnit, fresh, fallbackValue, postOpts) end
+    local lowered = type(rec) == "table" and positive(rec.unit) and loweredFor(position, rec.unit, rec.breakeven) or nil
+    if lowered then
+      standsLowered = cheapestListedUnit ~= nil and cheapestListedUnit >= lowered.real
+      if type(loweredRec) == "table" then
+        loweredRec.unit, loweredRec.mode, loweredRec.defaultId = lowered.unit, "lowered", nil
+        loweredRec.belowCost = false
+        position.lowered = lowered
+      end
+    end
+  end
+
   -- A price the seller typed replaces the recommendation EVERYWHERE it is read, not only at
   -- the moment of posting: the row's PROFIT column, the posting queue's own label and the plan
   -- all have to be one number. This file has carried that defect twice already (see the
@@ -791,6 +815,7 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
     -- Not "queue" any more: the queue-at-exit raise in BuildPostPlan keys off that mode, and a
     -- raise applied on top of a chosen price would silently undo the choice.
     position.postRecommendation.mode = "chosen"
+    position.lowered = nil
   end
 
   -- WoW: Forever (`cancelForfeit`, Services/Sell/Cancel.lua's GC.Sell.LotForfeit: what a cancel
@@ -884,8 +909,9 @@ local function decoratePosition(position, quotes, statsByItemID, now, quoteMaxAg
   -- player's own ask, no reason to cancel.
   -- Neither is for a dear version bought on ITEMS: its price falls by the day, so under dearer lots it
   -- would be pulled and go up at the same price again, a deposit lost every round.
-  if dear then position.facts.underpriced, position.underpricedUnit = false, nil end
-  if type(cancelForfeit) == "function" and fresh and not flip and not dear then
+  -- Nor for a lot standing at a lowered price (`standsLowered`), for the same reason.
+  if dear or standsLowered then position.facts.underpriced, position.underpricedUnit = false, nil end
+  if type(cancelForfeit) == "function" and fresh and not flip and not dear and not standsLowered then
     local top = GC.Flips.SilverDown(weighedUnit, commodity)
     local raiseTop = GC.Flips.SilverDown(fresh, commodity)
     for _, ownedLot in ipairs(position.ownedLots) do
@@ -1022,7 +1048,8 @@ local function decorateWith(position, args)
     args.quoteMaxAge, args.chosenUnits, args.scanProjects, args.rules, args.defaultPrice, args.cancelForfeit,
     args.oneLevelPerItem == true, type(args.salesFor) == "function" and args.salesFor or nil,
     type(args.relistDeposit) == "function" and args.relistDeposit or nil,
-    type(args.gearFlipFor) == "function" and args.gearFlipFor or nil)
+    type(args.gearFlipFor) == "function" and args.gearFlipFor or nil,
+    type(args.loweredFor) == "function" and args.loweredFor or nil)
 end
 
 -- What Build answers as its second value, for GC.SellPositions.Reprice, by position key: each
@@ -1554,13 +1581,14 @@ function GC.SellPositions.BuildPostPlan(position, bagState, freshQuote, opts)
   if chosen then
     unit = chosen
   elseif type(ruleRec) == "table" and (ruleRec.mode == "rule" or ruleRec.mode == "default"
-      or ruleRec.mode == "gearflip") and positive(ruleRec.unit) then
+      or ruleRec.mode == "gearflip" or ruleRec.mode == "lowered") and positive(ruleRec.unit) then
     -- A followed group's step down ("the post plan lists at the rule price under the cheapest
     -- ask"): the price decoratePosition stepped to, already at or over the composed floor. No
     -- raise above it: the step is the rule's own decision to go under the market. The seller's
     -- default price the same way: decoratePosition filled it and held it to the floor, and the
     -- seller chose it in Settings. A gear flip's too (WoW: Forever): the strategy's post, or past
-    -- its hold the market's, under GoldCap's floor if need be.
+    -- its hold the market's, under GoldCap's floor if need be. And the lowered price of gear that
+    -- keeps coming back (WoW: Forever), under the cheapest ask on purpose.
     unit = ruleRec.unit
   else
     -- The displayed recommendation and the price Post actually used were two

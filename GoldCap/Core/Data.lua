@@ -727,6 +727,24 @@ function GC.Data.ForeverVersionSales(itemID, version)
     perDay = s.units * 24 / hours, hours = hours, at = at }
 end
 
+-- How old the payload may be before what players were paid says nothing of today: as old as
+-- GC.SellPositions.TAPE_STALE_HOURS lets the sales tape be.
+GC.Data.FOREVER_REAL_STALE_HOURS = 72
+
+-- The most players were really paid for one version of the item (GCF1's Q), whole copper a piece:
+-- `version` is the bonus key (GC.ForeverGear.BonusKey), and the site names a version by the one of
+-- its IDs that is the suffix. nil where the site does not say, and for a payload too old.
+function GC.Data.ForeverRealSale(itemID, version)
+  local p = adoptedPayload()
+  local item = p and p.real and p.real[itemID]
+  if not item or type(version) ~= "string" then return nil end
+  if time() - p.ts > GC.Data.FOREVER_REAL_STALE_HOURS * 3600 then return nil end
+  for id in version:gmatch("%d+") do
+    if item[id] and item[id] > 0 then return item[id] end
+  end
+  return nil
+end
+
 -- The highest median of any of the item's versions: a browse key whose cheapest lot is not far
 -- under even that is no deal whichever version it is, and its version is never read.
 function GC.Data.ForeverVersionTop(itemID)
