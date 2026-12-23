@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.65.0 (unreleased)
+## 0.65.0 (2026-12-24)
 
 - WoW: Forever: gear with a suffix, like "of the Bear", that keeps coming back unsold at a price far over
   what players pay for it goes up cheaper by itself, and never under what it cost you. In SELL its price
