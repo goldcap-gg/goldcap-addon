@@ -6,6 +6,8 @@
   what players pay for it goes up cheaper by itself, and never under what it cost you. In SELL its price
   turns amber with a small arrow: hover it to see why. A price you type still wins. It needs the GoldCap
   Companion. SETTINGS, POSTING, "Lower the price of gear that keeps coming back" turns it off.
+- WoW: Forever: ALL ON GOLDCAP.GG in the SOLD tab links your WoW: Forever ledger. It used to give the
+  Retail one, which is empty if you only play Forever.
 
 ## 0.64.0 (2026-12-23)
 

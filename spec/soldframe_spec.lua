@@ -574,6 +574,24 @@ describe("SoldFrame", function()
       assert.is_false(head.siteWell:IsShown())
     end)
 
+    -- The site keeps a ledger for each game, WoW: Forever's by region: goldcap.gg/ledger is Retail's,
+    -- and a Forever player's is empty.
+    -- A client that names no region the site serves gets the page that sends the player on from there.
+    for regionId, url in pairs({ [0] = "https://goldcap.gg/ledger", "https://goldcap.gg/forever/us/ledger",
+      "https://goldcap.gg/forever/kr/ledger", "https://goldcap.gg/forever/eu/ledger",
+      "https://goldcap.gg/forever/tw/ledger", "https://goldcap.gg/ledger" }) do
+      it("on WoW: Forever links the Forever ledger of the client's region " .. regionId, function()
+        GC.Game = { IsForever = function() return true end, Passport = function() return { regionId = regionId } end }
+        show()
+        local head = view().head
+        head.site.scripts.OnClick(head.site)
+        assert.equal(url, head.siteBox:GetText())
+        head.siteBox:SetText("typed over")
+        head.siteBox.scripts.OnTextChanged(head.siteBox)
+        assert.equal(url, head.siteBox:GetText())   -- the link stays the link
+      end)
+    end
+
     it("keeps the search box hidden until the search button reveals it, and closing it clears it", function()
       show()
       local head = view().head
