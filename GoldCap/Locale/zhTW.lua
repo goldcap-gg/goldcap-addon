@@ -2691,4 +2691,13 @@ GC.Locales.zhTW = {
   ["Your DPS"] = "你的 DPS",
   ["HERO now looks for: %s"] = "HERO 現在尋找：%s",
   ["Name the stats you want, for example /gc weights only STA SPI"] = "請寫出你想要的屬性，例如 /gc weights only STA SPI",
+  -- SELL lowers the price of gear that keeps coming back (Core/ForeverLowered.lua): the mark, its
+  -- reason, and the switch.
+  ["Price lowered"] = "價格已下調",
+  ["It came back %d times in a row. Players paid up to %s for it this week, so POST lists it for %s instead of %s."] =
+    "已連續退回 %d 次。本週玩家最多為它付過 %s，因此上架價為 %s，而不是 %s。",
+  ["Type your own price to change it."] = "輸入你自己的價格即可更改。",
+  ["Lower the price of gear that keeps coming back"] = "降低反覆退回的裝備的價格",
+  ["When gear with a suffix, as in \"of the Bear\", keeps coming back unsold and is priced far over what players paid for it this week, POST lists it for less, never under what it cost you. Needs the GoldCap Companion."] =
+    "當帶有後綴（如「巨熊」）的裝備反覆未售出退回，且價格遠高於本週玩家為它付過的價格時，上架會降低價格，但不會低於你的成本。需要 GoldCap Companion。",
 }

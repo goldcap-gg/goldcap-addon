@@ -125,6 +125,8 @@ end
 local function lines(p, qty, why, duration, durationWhy)
   local out = {}
   local function add(text) if text then out[#out + 1] = text end end
+  local lowered = GC.SellUtil.loweredPrice(p)
+  if lowered then add(UI.fmt.loweredWords(lowered)) end
   if why == "enough" then
     local unit = GC.SellUtil.effectivePostUnit(p)
     add(GC.Sell.EnoughListedText(p, GC.SellPositions.ListedAtOrBelow(p, unit), duration))

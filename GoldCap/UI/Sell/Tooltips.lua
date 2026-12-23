@@ -35,6 +35,24 @@ function ROW.markTooltip(owner, row)
   GameTooltip:Show()
 end
 
+-- Why SELL lowered this price by itself, in words: the row's price on hover and the bottom panel
+-- (UI/SellPace_Camelot.lua). WoW: Forever only; `lowered` is GC.SellUtil.loweredPrice's.
+function UI.fmt.loweredWords(lowered)
+  return (GC.L["It came back %d times in a row. Players paid up to %s for it this week, so POST lists it for %s instead of %s."])
+    :format(lowered.returns, UI.fmt.cell(lowered.real), UI.fmt.cell(lowered.unit), UI.fmt.cell(lowered.normal))
+end
+
+-- The tooltip of a lowered price (Row.CreateRow's priceHover).
+function ROW.loweredTooltip(owner, row)
+  local lowered = row.kind == "position" and row.position and GC.SellUtil.loweredPrice(row.position) or nil
+  if not (GameTooltip and lowered) then return end
+  GameTooltip:SetOwner(owner, Theme.TooltipAnchor(owner))
+  GameTooltip:AddLine(GC.Util.ClientText(GC.L["Price lowered"]), B.tipTitle[1], B.tipTitle[2], B.tipTitle[3])
+  GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(UI.fmt.loweredWords(lowered))), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)
+  GameTooltip:AddLine(GC.Util.ClientText(GC.L["Type your own price to change it."]), B.tipNote[1], B.tipNote[2], B.tipNote[3])
+  GameTooltip:Show()
+end
+
 -- Keyed by the label the button currently carries. Every one of these either spends gold or
 -- destroys a deposit, so none of them should be a word a player has to guess at.
 --

@@ -226,15 +226,7 @@ local function coinsShort(copper, gold)
   return coins(math.floor(copper / unit) * unit)
 end
 
--- One of the kit's glyphs (UI/Kit/Icons.lua) inside a line of text, `size` high, in `c`.
-local function glyph(name, size, c)
-  local icons = GC.Kit.Icons
-  local l, r, t, b = Theme.IconCoords(name)
-  local n = icons.size
-  return ("|T%s:%d:%d:0:0:%d:%d:%d:%d:%d:%d:%d:%d:%d|t"):format(icons.file, size, size, n, n,
-    math.floor(l * n + 0.5), math.floor(r * n + 0.5), math.floor(t * n + 0.5), math.floor(b * n + 0.5),
-    math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
-end
+local function glyph(name, size, c) return Theme.IconText(name, size, c) end
 
 -- Where the last paint put something, from the container's top left: the layout spec reads it.
 local function record(name, x, y, w, h)

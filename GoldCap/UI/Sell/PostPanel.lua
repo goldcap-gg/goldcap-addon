@@ -530,12 +530,14 @@ function PostPanel.Paint(row, nextRow, hint)
   end
 
   -- The price: gold once it is the seller's own, red under cost or the floor, quiet while it is
-  -- GoldCap's -- the ring says whose it is before a word is read.
+  -- GoldCap's -- the ring says whose it is before a word is read. Amber while SELL lowered it by itself
+  -- (WoW: Forever), with the reason in the lines beside it.
   stamp(c.priceBox, key, unit and priceText(unit) or "")
   c.priceHead:SetText(GC.L["YOUR PRICE"])
   setColor(c.priceHead, chosen and Theme.color.gold or Theme.color.fgDim)
   local ringEdge = GC.Kit.Tokens.color.windowBorder
-  local ring = (risk.belowCost or risk.belowFloor) and Theme.color.red or chosen and Theme.color.gold or nil
+  local ring = (risk.belowCost or risk.belowFloor) and Theme.color.red or chosen and Theme.color.gold
+    or GC.SellUtil.loweredPrice(p) and Theme.color.lowered or nil
   if ring then c.priceBoxBg.ring:SetVertexColor(ring[1], ring[2], ring[3], 0.7)
   else c.priceBoxBg.ring:SetVertexColor(ringEdge[1], ringEdge[2], ringEdge[3], ringEdge[4]) end
   c.priceHead:Show(); c.priceBoxBg:Show()

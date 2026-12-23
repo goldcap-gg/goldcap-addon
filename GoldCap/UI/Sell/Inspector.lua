@@ -331,7 +331,7 @@ function INSP.paintHead(row, p, d)
     -- what is wrong with it in red -- the dock's own box says the same.
     row.priceFigure:SetText(unit and formatCell(unit) or "")
     setColor(row.priceFigure, (risk.belowCost or risk.belowFloor) and Theme.color.red
-      or chosen and Theme.color.gold or Theme.color.fg)
+      or chosen and Theme.color.gold or GC.SellUtil.loweredPrice(p) and Theme.color.lowered or Theme.color.fg)
     row.priceFigure:Show(); row.chipsBg:Show()
     local loss = UI.fmt.lossNote(risk, unit)
     if loss then

@@ -278,6 +278,14 @@ local function effectivePostUnit(position)
   return (GC.Flips.SilverUp and GC.Flips.SilverUp(unit, commodity)) or unit, chosen ~= nil
 end
 
+-- What SELL lowered this position's price from, and why (Core/ForeverLowered.lua's ForPosition), or
+-- nil. Read live, as effectivePostUnit is: a price typed since the last compose is the seller's own.
+local function loweredPrice(position)
+  local key = overrideKey(position)
+  if key and GC.SellState.priceOverrides[key] then return nil end
+  return type(position.lowered) == "table" and position.lowered or nil
+end
+
 -- How many units Post would list for this position right now, the most it could, whether the
 -- first is the seller's own number, and why (GC.SellPositions.PostQuantity's word). The most is
 -- what one click can list (the largest stack of a normal item, a commodity's whole pool:
@@ -332,7 +340,8 @@ local function itemName(itemID)
 end
 
 GC.SellUtil = { exact = exact, safeAdd = safeAdd, safeMultiply = safeMultiply, overrideKey = overrideKey,
-  effectivePostUnit = effectivePostUnit, postQuantity = postQuantity, validIndex = validIndex,
+  effectivePostUnit = effectivePostUnit, loweredPrice = loweredPrice, postQuantity = postQuantity,
+  validIndex = validIndex,
   context = context, activeScope = activeScope, exactRenderEntry = exactRenderEntry, itemName = itemName }
 
 -- The tab's journal, kept in the save (GoldCapDB.sellJournal, the last JOURNAL_KEEP lines): what
@@ -439,6 +448,14 @@ function GC.Sell.SlowSellersOn()
   local settings = type(GC.db) == "table" and GC.db.settings
   local sniper = type(settings) == "table" and settings.sniper
   return not (type(sniper) == "table" and sniper.foreverSlowSellers24h == false)
+end
+
+-- WoW: Forever's "Lower the price of gear that keeps coming back" (Settings): the same, on unless
+-- turned off.
+function GC.Sell.LowersReturned()
+  local settings = type(GC.db) == "table" and GC.db.settings
+  local sniper = type(settings) == "table" and settings.sniper
+  return not (type(sniper) == "table" and sniper.foreverLowerReturned == false)
 end
 
 -- The plan of one press of POST (GC.SellPositions.BuildPostPlan). An item held because enough are up

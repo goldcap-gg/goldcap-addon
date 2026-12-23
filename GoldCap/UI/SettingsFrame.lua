@@ -1125,6 +1125,16 @@ local function build(sniperFrame)
       GC.L["Default: %s"]:format(defaultHours .. " h"))
   end
 
+  -- The Sell tab prices by a changed setting at once, where it is built: every row, the dock and the
+  -- queue.
+  local function repriceSell()
+    if GC.SellView and GC.SellView.attached and GC.SellView.attached() and GC.SellCompose
+        and GC.SellCompose.Positions then
+      GC.SellCompose.Positions()
+      GC.SellView.render()
+    end
+  end
+
   -- The seller's default price (owner, 2026-10-25): what every item on the Sell tab opens at, the
   -- item panel's chips chosen once -- GOLDCAP, MATCH, UNDERCUT or MARKET, never COST, which is
   -- selling for nothing. GC.Sell.DefaultPrice reads it and Core/SellPositions.lua's
@@ -1155,12 +1165,7 @@ local function build(sniperFrame)
         if not c then return end
         c.defaultPrice = choice[1] ~= "goldcap" and choice[1] or nil
         paintChoice()
-        -- The Sell tab prices by it at once, where it is built: every row, the dock and the queue.
-        if GC.SellView and GC.SellView.attached and GC.SellView.attached() and GC.SellCompose
-            and GC.SellCompose.Positions then
-          GC.SellCompose.Positions()
-          GC.SellView.render()
-        end
+        repriceSell()
       end)
       buttons[i] = b
     end
@@ -1211,11 +1216,14 @@ local function build(sniperFrame)
     attachExplanation({ label, box }, labelText, sentence, boolDefaultLine(key, onWhenUnset))
   end
 
-  -- WoW: Forever's row 3 (retail has the cancel threshold): on until the player turns it off.
+  -- WoW: Forever's rows 3 and 4 (retail has the cancel threshold): on until the player turns them off.
   if isForeverClient() then
     toggleRow(posting, 3, GC.L["Post slow sellers for 24 h"], "foreverSlowSellers24h",
       GC.L["When you pick no duration and no group sets one, an item that sells under one per post, or came back unsold twice, goes up for 24 h."]
         .. " " .. GC.L["Weapons and armor with a suffix, as in \"of the Bear\", always do."], true)
+    toggleRow(posting, 4, GC.L["Lower the price of gear that keeps coming back"], "foreverLowerReturned",
+      GC.L["When gear with a suffix, as in \"of the Bear\", keeps coming back unsold and is priced far over what players paid for it this week, POST lists it for less, never under what it cost you. Needs the GoldCap Companion."],
+      true, repriceSell)
   end
 
   if tooltipCard then
