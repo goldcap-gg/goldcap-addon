@@ -48,7 +48,9 @@ function ROW.loweredTooltip(owner, row)
   if not (GameTooltip and lowered) then return end
   GameTooltip:SetOwner(owner, Theme.TooltipAnchor(owner))
   GameTooltip:AddLine(GC.Util.ClientText(GC.L["Price lowered"]), B.tipTitle[1], B.tipTitle[2], B.tipTitle[3])
-  GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(UI.fmt.loweredWords(lowered))), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)
+  -- Broken once, as the buttons' help below is.
+  local words = GC.Util.WrapText(GC.Util.ClientText(UI.fmt.loweredWords(lowered)))
+  GameTooltip:AddLine(words, B.tipBody[1], B.tipBody[2], B.tipBody[3], not words:find("\n", 1, true))
   GameTooltip:AddLine(GC.Util.ClientText(GC.L["Type your own price to change it."]), B.tipNote[1], B.tipNote[2], B.tipNote[3])
   GameTooltip:Show()
 end

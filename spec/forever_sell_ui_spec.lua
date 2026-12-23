@@ -9,7 +9,7 @@ local ThemeShape = require("spec.support.theme_shape")
 describe("SELL's pace view on WoW: Forever", function()
   local FOREVER = { interface = 16001 }
   local RETAIL = { interface = 120100 }
-  local GC, root, container, posted, timers, sales, BAGS, tooltip, deposits, week
+  local GC, root, container, posted, timers, sales, BAGS, tooltip, brokenTwice, deposits, week
 
   local function region(kind, parent)
     local v = { __frame = true, kind = kind, parent = parent, shown = true, points = {}, scripts = {}, children = {} }
@@ -81,7 +81,10 @@ describe("SELL's pace view on WoW: Forever", function()
     _G.ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
     _G.GameTooltip = {
       SetOwner = function(self) self.owner = true end, GetOwner = function() return nil end,
-      AddLine = function(_, text) tooltip[#tooltip + 1] = text end,
+      AddLine = function(_, text, _, _, _, wrap)
+        tooltip[#tooltip + 1] = text
+        if wrap and tostring(text):find("\n", 1, true) then brokenTwice[#brokenTwice + 1] = text end
+      end,
       Show = function() end, Hide = function() end, SetItemByID = function() end,
     }
     local forever = passport.interface >= 16000 and passport.interface <= 16999
@@ -189,7 +192,7 @@ describe("SELL's pace view on WoW: Forever", function()
   end
 
   local function hover()
-    tooltip = {}
+    tooltip, brokenTwice = {}, {}
     local row = herbRow()
     row.scripts.OnEnter(row)
     return table.concat(tooltip, "\n")
@@ -498,7 +501,7 @@ describe("SELL's pace view on WoW: Forever", function()
     end
 
     local function hoverPrice()
-      tooltip = {}
+      tooltip, brokenTwice = {}, {}
       local row = herbRow()
       row.priceHover.scripts.OnEnter(row.priceHover)
       return (table.concat(tooltip, "\n"):gsub("%s+", " ")) -- the client's tooltip is wrapped by hand
@@ -541,6 +544,7 @@ describe("SELL's pace view on WoW: Forever", function()
       assert.is_truthy(said:find(("It came back 3 times in a row. Players paid about %s for it this week, so POST lists it for %s instead of %s.")
         :format(GC.SellUI.fmt.cell(400), GC.SellUI.fmt.cell(15000), GC.SellUI.fmt.cell(30000)), 1, true))
       assert.is_truthy(said:find("Type your own price to change it.", 1, true))
+      assert.same({}, brokenTwice) -- by us and then by the client, which left "about 30s for / it this week"
       assert.is_nil(hover():find("Price lowered", 1, true))
     end)
 
