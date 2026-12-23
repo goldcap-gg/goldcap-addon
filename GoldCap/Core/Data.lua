@@ -731,7 +731,7 @@ end
 -- GC.SellPositions.TAPE_STALE_HOURS lets the sales tape be.
 GC.Data.FOREVER_REAL_STALE_HOURS = 72
 
--- The most players were really paid for one version of the item (GCF1's Q), whole copper a piece:
+-- What players were really paid for one version of the item (GCF1's Q), whole copper a piece:
 -- `version` is the bonus key (GC.ForeverGear.BonusKey), and the site names a version by the one of
 -- its IDs that is the suffix. nil where the site does not say, and for a payload too old.
 function GC.Data.ForeverRealSale(itemID, version)

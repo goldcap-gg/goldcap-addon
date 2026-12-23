@@ -2819,8 +2819,8 @@ GC.Locales.esES = {
   -- SELL lowers the price of gear that keeps coming back (Core/ForeverLowered.lua): the mark, its
   -- reason, and the switch.
   ["Price lowered"] = "Precio rebajado",
-  ["It came back %d times in a row. Players paid up to %s for it this week, so POST lists it for %s instead of %s."] =
-    "Volvió %d veces seguidas. Esta semana los jugadores pagaron como mucho %s por él, así que PUBLICAR lo pone a %s en vez de %s.",
+  ["It came back %d times in a row. Players paid about %s for it this week, so POST lists it for %s instead of %s."] =
+    "Volvió %d veces seguidas. Esta semana los jugadores pagaron unos %s por él, así que PUBLICAR lo pone a %s en vez de %s.",
   ["Type your own price to change it."] = "Escribe tu propio precio para cambiarlo.",
   ["Lower the price of gear that keeps coming back"] = "Bajar el precio del equipo que vuelve una y otra vez",
   ["When gear with a suffix, as in \"of the Bear\", keeps coming back unsold and is priced far over what players paid for it this week, POST lists it for less, never under what it cost you. Needs the GoldCap Companion."] =

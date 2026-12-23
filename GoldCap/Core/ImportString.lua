@@ -473,10 +473,11 @@ end
 --   W:<id>=<version>:<price>/<version>:<price>,...  the versions of V the house sold 3 to 6 times,
 --                       too few to say what they sell for: what they are worth with the other big
 --                       houses' sales of them, whole copper. Only on the houses it was measured on
---   Q:<id>=<suffix>:<price>/<suffix>:<price>,...  the most players were really paid for a version in
---                       the last 7 days, by their own sale mails, whole copper: only where the
---                       version's V median or its cheapest lot is well over it. <suffix> is the one
---                       of the version's bonus IDs that names its suffix
+--   Q:<id>=<suffix><price>/<suffix><price>,...  what players were really paid for a version in the
+--                       last 7 days, whole copper: only where the version's V median or its
+--                       cheapest lot is over twice it. Every number in base 36; <suffix>, three
+--                       characters, is the one of the version's bonus IDs that names its suffix. A
+--                       payload with little room left has the first of them only
 --   T:<day>,<id>=<low>=<high>=<ddddddd>,...  what an item sold for on each of the last 7 closed days:
 --                       the newest of them in days since 1970-01-01, then per item its cheapest and
 --                       dearest day's median sale in copper and a character a day, the oldest first:
@@ -597,16 +598,17 @@ function GC.ImportString.ParseForever(str)
       -- What players were really paid for a version (the grammar above). A bad one drops itself.
       result.real = result.real or {}
       for token in body:gmatch("[^,]+") do
-        local id, list = token:match("^(%d+)=(.+)$")
+        local id, list = token:match("^(%w+)=(.+)$")
         for part in (list or ""):gmatch("[^/]+") do
-          local suffix, price = part:match("^(%d+):(%d+)$")
+          local suffix, price = part:match("^(%w%w%w)(%w+)$")
           if suffix then
-            local item = result.real[tonumber(id)]
+            local itemID = tonumber(id, 36)
+            local item = result.real[itemID]
             if not item then
               item = {}
-              result.real[tonumber(id)] = item
+              result.real[itemID] = item
             end
-            item[suffix] = tonumber(price)
+            item[tostring(tonumber(suffix, 36))] = tonumber(price, 36)
           end
         end
       end

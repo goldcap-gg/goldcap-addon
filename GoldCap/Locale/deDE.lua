@@ -2818,8 +2818,8 @@ GC.Locales.deDE = {
   -- SELL lowers the price of gear that keeps coming back (Core/ForeverLowered.lua): the mark, its
   -- reason, and the switch.
   ["Price lowered"] = "Preis gesenkt",
-  ["It came back %d times in a row. Players paid up to %s for it this week, so POST lists it for %s instead of %s."] =
-    "Kam %d-mal in Folge zurück. Spieler zahlten diese Woche höchstens %s dafür, deshalb ist der Preis bei EINSTELLEN %s statt %s.",
+  ["It came back %d times in a row. Players paid about %s for it this week, so POST lists it for %s instead of %s."] =
+    "Kam %d-mal in Folge zurück. Spieler zahlten diese Woche etwa %s dafür, deshalb ist der Preis bei EINSTELLEN %s statt %s.",
   ["Type your own price to change it."] = "Gib deinen eigenen Preis ein, um das zu ändern.",
   ["Lower the price of gear that keeps coming back"] =
     "Preis von Ausrüstung senken, die immer wieder zurückkommt",

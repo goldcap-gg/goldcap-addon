@@ -16,14 +16,14 @@ local M = GC.ForeverLowered
 
 -- From this many returns in a row the price is halved, and halved again with each one after.
 M.RETURNS = 3
--- ...only when it stands over this many times the most players were really paid. A price nearer to it
+-- ...only when it stands over this many times what players were really paid. A price nearer to it
 -- than that is one the piece may well sell at, and halving it loses gold.
 M.OVER = 2
 
 local function positive(v) return type(v) == "number" and v > 0 and v < math.huge end
 
 --- What a piece that came back `o.returns` times in a row goes up at in place of `o.normal`: whole
---- silver, never under `o.real`, the most players were really paid for one, nor under `o.breakeven`
+--- silver, never under `o.real`, what players were really paid for one, nor under `o.breakeven`
 --- where its cost is known. nil when its price stands.
 function M.Unit(o)
   if not (positive(o.returns) and positive(o.normal) and positive(o.real)) then return nil end

@@ -241,7 +241,7 @@ describe("adopting the crowd payload", function()
   -- a piece joined by ".", and the site names it by the one of them that is its suffix.
   it("says what players really paid for a version, by any of its bonus IDs", function()
     load(16001)
-    local Q = ";H:48;Q:6267=12744:400/bad/12761:x,15210=12729:7500,nope;V:6267=12744=9=9=15020000=70000"
+    local Q = ";H:48;Q:4u3=9u0b4/bad/9uh-,bqi=9tl5sc,nope;V:6267=12744=9=9=15020000=70000"
     _G.GoldCap_AppData = { foreverString = body() .. Q }
     GC.Data.AdoptAppData()
     assert.equal(400, GC.Data.ForeverRealSale(6267, "12744"))
@@ -258,7 +258,7 @@ describe("adopting the crowd payload", function()
 
   it("says nothing of what players paid once the payload is three days old", function()
     load(16001)
-    _G.GoldCap_AppData = { foreverString = body() .. ";Q:6267=12744:400" }
+    _G.GoldCap_AppData = { foreverString = body() .. ";Q:4u3=9u0b4" }
     GC.Data.AdoptAppData()
     local at = GC.Data.ForeverPayload().ts
     _G.time = function() return at + 72 * 3600 end

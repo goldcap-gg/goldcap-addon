@@ -38,7 +38,7 @@ end
 -- Why SELL lowered this price by itself, in words: the row's price on hover and the bottom panel
 -- (UI/SellPace_Camelot.lua). WoW: Forever only; `lowered` is GC.SellUtil.loweredPrice's.
 function UI.fmt.loweredWords(lowered)
-  return (GC.L["It came back %d times in a row. Players paid up to %s for it this week, so POST lists it for %s instead of %s."])
+  return (GC.L["It came back %d times in a row. Players paid about %s for it this week, so POST lists it for %s instead of %s."])
     :format(lowered.returns, UI.fmt.cell(lowered.real), UI.fmt.cell(lowered.unit), UI.fmt.cell(lowered.normal))
 end
 
