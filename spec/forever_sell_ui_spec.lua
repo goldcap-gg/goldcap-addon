@@ -572,6 +572,21 @@ describe("SELL's pace view on WoW: Forever", function()
       assert.is_nil((container.paceLines.text or ""):find("in a row", 1, true))
     end)
 
+    -- Core/Acquisitions.lua ReturnWrittenOff: the pants were written off while they lay in the mailbox.
+    it("is never lowered under the cost of a piece that was written off as gone", function()
+      local scope = GC.Ledger.Context()
+      GC.Acquisitions.Record({ source = "goldcap", itemID = 10, positionKey = KEY, quantity = 1, total = 18000,
+        acquiredAt = 100, evidenceKey = "deal:1", character = scope.char, region = scope.region })
+      assert.equal(1, GC.Acquisitions.WriteOff(10, 1, 500, scope))
+      show()
+      assert.equal(15000, position().lowered.unit)
+      _G.C_AuctionHouse.GetOwnedAuctions = function() return {} end
+      GC.Sell.OnOwnedAuctions(true)
+      show()
+      assert.equal(18000, GC.Acquisitions.UnitCostFor(10, KEY))
+      assert.equal(19000, position().lowered.unit) -- 18000 and the auction house's 5%, up to a whole silver
+    end)
+
     it("marks nothing where no price was lowered", function()
       returned = 2
       show()
