@@ -123,16 +123,22 @@ local function asked(context)
   }
 end
 
---- The items `context`'s character has an open lot of from another computer, as { [itemID] = true },
---- held here or not.
-function SiteLots.Items(context)
+--- Which of `wanted` ({ [itemID] = true }) `context`'s character has an open lot of from another
+--- computer, as a set of the same shape, held here or not.
+function SiteLots.Items(context, wanted)
   local out = {}
   if #SiteLots.lots == 0 or type(context) ~= "table" or not (text(context.char) and text(context.region)) then
     return out
   end
+  -- Only these: whether a lot is this computer's own walks every batch, once a lot.
+  local lots = {}
+  for _, lot in ipairs(SiteLots.lots) do
+    if wanted[lot.itemID] then lots[#lots + 1] = lot end
+  end
+  if #lots == 0 then return out end
   local opts = asked(context)
   opts.keyOf = function() return "any" end
-  for _, batch in ipairs(SiteLots.Batches(SiteLots.lots, context, opts)) do out[batch.itemID] = true end
+  for _, batch in ipairs(SiteLots.Batches(lots, context, opts)) do out[batch.itemID] = true end
   return out
 end
 

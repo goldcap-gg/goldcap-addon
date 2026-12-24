@@ -1331,16 +1331,49 @@ local function wasListedBetween(activity, from, to)
   return false
 end
 
+-- Whether a sale on the ledger may be of `batch`'s version: the mail names the suffix, as the purchase's
+-- mail did; a batch with a bare name, or none, may be any version of its item.
+local function maySell(entry, batch)
+  if entry.itemID ~= nil and entry.itemID ~= batch.itemID then return false end
+  if isNonEmptyString(entry.itemName) and isNonEmptyString(batch.itemName) then
+    return entry.itemName:find(batch.itemName, 1, true) ~= nil
+  end
+  return entry.itemID == batch.itemID
+end
+
+-- The written-off pieces of `lost` that did not sell since: each sale of the version later than the
+-- write-off, that no purchase was found for or only one typed in by hand (`typed`, their sales' keys),
+-- sold the oldest of them. SELL let a piece go up again with "no cost".
+local function unsold(lost, typed, context)
+  table.sort(lost, function(left, right) return lessByFIFO(left.batch, right.batch) end)
+  for _, entry in ipairs(GC.Ledger and GC.Ledger.GetEntries and GC.Ledger.GetEntries() or {}) do
+    if entry.kind == "sale" and entry.char == context.char and entry.region == context.region
+        and isExactInteger(entry.at) and (typed[entry.key] or not db.acquisitionConsumptionEvidence[entry.key]) then
+      for _, row in ipairs(lost) do
+        if not row.sold and entry.at > row.writtenAt and maySell(entry, row.batch) then
+          row.sold = true
+          break
+        end
+      end
+    end
+  end
+  local kept = {}
+  for _, row in ipairs(lost) do
+    if not row.sold then kept[#kept + 1] = row end
+  end
+  return kept
+end
+
 --- Gives a piece of gear that was written off its purchase back once the player has it in hand again:
 --- otherwise SELL reads "no cost" for good, and may price it under what it cost. The Sold/used button
 --- took whatever was in no bag and not up for auction, pieces back in the mailbox with it (a lot that
 --- had expired on 19.12, written off on 21.12).
---- `seen` as RepairSuffixKeys has it. Only as many pieces of an exact key as no open purchase accounts
---- for, the newest purchase first, and none while the item has an open purchase that may be the piece:
---- one of an unknown version or price, or one made on another computer (Core/SiteLots.lua). The same
---- piece could also have dropped for the player since, so it must have been up for auction between the
---- purchase and the write-off: what is bought to use or disenchant never is. Returns the pieces given
---- back.
+--- `seen` as RepairSuffixKeys has it, its lots answered on this visit: one sold since is in no hand.
+--- Only as many pieces of an exact key as no open purchase accounts for, the newest purchase first, and
+--- none while the item has an open purchase that may be the piece: one of an unknown version or price,
+--- or one made on another computer (Core/SiteLots.lua). The same piece could also have dropped for the
+--- player since, so it must have been up for auction between the purchase and the write-off (what is
+--- bought to use or disenchant never is), and not sold after it (`unsold`). Returns the pieces given back.
 function GC.Acquisitions.ReturnWrittenOff(seen, context, now)
   if not db or type(seen) ~= "table" or not validContext(context) or not isExactInteger(now) then return 0 end
   local short = {}
@@ -1349,7 +1382,7 @@ function GC.Acquisitions.ReturnWrittenOff(seen, context, now)
     if type(key) == "string" and key:find("^item:") then short[key] = (short[key] or 0) + 1 end
   end
   if next(short) == nil then return 0 end
-  local unsure, lost = {}, {}
+  local unsure, written, typed = {}, {}, {}
   for _, pending in ipairs(GC.Acquisitions.GetPending(context)) do
     if pending.itemID then unsure[pending.itemID] = true end
   end
@@ -1362,23 +1395,38 @@ function GC.Acquisitions.ReturnWrittenOff(seen, context, now)
         elseif short[key] then
           short[key] = short[key] - batch.remainingQty
         end
-      elseif key and short[key] and batch.originalQty == 1 and isPositiveInteger(batch.originalTotal) then
+      elseif key and short[key] then
         for evidence, present in pairs(type(batch.consumedEvidenceKeys) == "table" and batch.consumedEvidenceKeys or {}) do
-          -- Both keys end in the second of the write-off.
-          local writtenAt = present and isWriteOffKey(evidence) and tonumber(evidence:match("\1(%d+)$"))
-          if writtenAt and wasListedBetween(db.acquisitionActivity[GC.Acquisitions.ScopeKey(key, context)],
-              batch.acquiredAt or now, writtenAt) then
-            lost[#lost + 1] = { batch = batch, evidence = evidence }
+          if present and not isWriteOffKey(evidence) then
+            if batch.source == "manual" then typed[evidence] = true end
+          elseif present and batch.originalQty == 1 and isPositiveInteger(batch.originalTotal) then
+            -- Both write-off keys end in the second of the write-off.
+            local writtenAt = tonumber(evidence:match("\1(%d+)$"))
+            if writtenAt and wasListedBetween(db.acquisitionActivity[GC.Acquisitions.ScopeKey(key, context)],
+                batch.acquiredAt or now, writtenAt) then
+              written[#written + 1] = { batch = batch, evidence = evidence, writtenAt = writtenAt }
+            end
           end
         end
       end
     end
   end
+  -- Few saves have a row here, and the questions below walk the ledger and the other computer's lots.
+  local lost, items = {}, {}
+  for _, row in ipairs(written) do
+    local itemID = row.batch.itemID
+    if short[row.batch.positionKey] > 0 and not unsure[itemID] then
+      lost[#lost + 1], items[itemID] = row, true
+    end
+  end
   if #lost == 0 then return 0 end
-  for itemID in pairs(GC.SiteLots and GC.SiteLots.Items and GC.SiteLots.Items(context) or {}) do unsure[itemID] = true end
-  table.sort(lost, function(left, right) return lessByFIFO(right.batch, left.batch) end)
+  for itemID in pairs(GC.SiteLots and GC.SiteLots.Items and GC.SiteLots.Items(context, items) or {}) do
+    unsure[itemID] = true
+  end
+  lost = unsold(lost, typed, context)
   local returned = 0
-  for _, row in ipairs(lost) do
+  for index = #lost, 1, -1 do -- the newest first
+    local row = lost[index]
     local batch = row.batch
     if short[batch.positionKey] > 0 and not unsure[batch.itemID] then
       wrote()

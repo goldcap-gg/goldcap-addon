@@ -355,11 +355,94 @@ describe("Acquisition store", function()
       db.acquisitionPending[1] = { id = "pending:1", itemID = 7433, character = context.char, region = context.region }
       assert.equal(0, back(HEALING))
       db.acquisitionPending[1] = nil
-      GC.SiteLots = { Items = function(ctx) assert.equal(context, ctx); return { [7433] = true } end }
+      GC.SiteLots = { Items = function(ctx, wanted)
+        assert.equal(context, ctx)
+        assert.same({ [7433] = true }, wanted)
+        return { [7433] = true }
+      end }
       assert.equal(0, back(HEALING)) -- bought on another computer
-      GC.SiteLots.Items = function() return { [42] = true } end
+      GC.SiteLots.Items = function() return {} end
       assert.equal(1, back(HEALING))
       assert.equal(1, lost.remainingQty)
+    end)
+
+    -- The other computer's lots are asked about only for a piece there is a cost to give back to.
+    it("asks nothing further while an open purchase accounts for the piece", function()
+      gloves(HEALING, "deal:1", 100)
+      listed(HEALING, 200)
+      assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 500, context))
+      gloves(HEALING, "deal:2", 600)
+      GC.SiteLots = { Items = function() error("asked") end }
+      GC.Ledger.GetEntries = function() error("asked") end
+      assert.equal(0, back(HEALING))
+    end)
+
+    -- Written off by mistake, put up again with "no cost" and sold: a pair that drops later is another.
+    describe("since sold", function()
+      local HEALING_NAME, SORCERER_NAME = "Twilight Gloves of Healing", "Twilight Gloves of the Sorcerer"
+      local ledger
+      before_each(function()
+        ledger = {}
+        GC.Ledger.GetEntries = function() return ledger end
+      end)
+      local function sale(name, at, key, over)
+        local entry = { kind = "sale", source = "mail", key = key or "sale:" .. at, itemName = name, itemID = 7433, qty = 1,
+          total = 4000, at = at, char = context.char, region = context.region }
+        for field, value in pairs(over or {}) do entry[field] = value end
+        ledger[#ledger + 1] = entry
+      end
+      local function writtenOff(name, evidence, at)
+        local batch = gloves(HEALING, evidence or "deal:1", at or 100)
+        batch.itemName = name
+        listed(HEALING, 200)
+        return batch
+      end
+
+      it("is not given back", function()
+        writtenOff(HEALING_NAME)
+        assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 500, context))
+        sale(HEALING_NAME, 600)
+        assert.equal(0, back(HEALING))
+      end)
+
+      it("is not given back when it sold at a cost typed in by hand", function()
+        writtenOff(HEALING_NAME)
+        assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 500, context))
+        assert.truthy(GC.Acquisitions.Record({ source = "manual", itemID = 7433, positionKey = HEALING, quantity = 1, total = 1800,
+          acquiredAt = 550, character = context.char, region = context.region }))
+        assert.truthy(GC.Acquisitions.Consume(HEALING, 1, "sale:600", 600, context))
+        sale(HEALING_NAME, 600)
+        assert.equal(0, back(HEALING))
+      end)
+
+      it("is given back past any other sale: of another suffix, character or purchase, or before the write-off", function()
+        writtenOff(HEALING_NAME)
+        assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 500, context))
+        sale(SORCERER_NAME, 600)
+        sale(HEALING_NAME, 601, nil, { char = "B-R" })
+        sale(HEALING_NAME, 602, nil, { itemID = 9 })
+        sale(HEALING_NAME, 499)
+        gloves(HEALING, "deal:2", 550)
+        assert.truthy(GC.Acquisitions.Consume(HEALING, 1, "sale:603", 603, context))
+        sale(HEALING_NAME, 603)
+        assert.equal(1, back(HEALING))
+      end)
+
+      it("takes one piece a sale, the oldest, and any sale of the item for a piece with a bare name", function()
+        local old, new = writtenOff(HEALING_NAME, "deal:1", 100), writtenOff(HEALING_NAME, "deal:2", 150)
+        assert.equal(2, GC.Acquisitions.WriteOff(7433, 2, 500, context))
+        sale(HEALING_NAME, 600)
+        assert.equal(1, back(HEALING, HEALING))
+        assert.same({ 0, 1 }, { old.remainingQty, new.remainingQty })
+        old.itemName = "Twilight Gloves"
+        ledger = {}
+        sale(SORCERER_NAME, 700)
+        assert.equal(0, back(HEALING, HEALING))
+        old.itemName = nil
+        assert.equal(0, back(HEALING, HEALING))
+        ledger = {}
+        assert.equal(1, back(HEALING, HEALING))
+      end)
     end)
 
     it("is only this character's and region's, and never a commodity", function()

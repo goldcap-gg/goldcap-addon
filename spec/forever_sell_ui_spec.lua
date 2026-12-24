@@ -588,6 +588,26 @@ describe("SELL's pace view on WoW: Forever", function()
       assert.equal(19000, position().lowered.unit) -- 18000 and the auction house's 5%, up to a whole silver
     end)
 
+    -- A lot of the visit before may have sold: until the auction house answers again it is in no hand.
+    it("gives a cost back only by lots answered on this visit", function()
+      local scope = GC.Ledger.Context()
+      GC.Acquisitions.Record({ source = "goldcap", itemID = 10, positionKey = KEY, quantity = 1, total = 18000,
+        acquiredAt = 100, evidenceKey = "deal:1", character = scope.char, region = scope.region })
+      GC.Acquisitions.RecordPost(KEY, 10, "Pants of Shadow Protection", scope.char, scope.region, 1, 200, 30000)
+      _G.C_AuctionHouse.GetOwnedAuctions = function() return {} end
+      GC.Sell.OnOwnedAuctions(true)
+      assert.equal(1, GC.Acquisitions.WriteOff(10, 1, 500, scope))
+      GC.Sell.Reset()
+      show()
+      assert.is_nil(GC.Acquisitions.UnitCostFor(10, KEY))
+      GC.Sell.OnOwnedAuctions()
+      show()
+      assert.is_nil(GC.Acquisitions.UnitCostFor(10, KEY)) -- a read of the client's cache answers nothing
+      GC.Sell.OnOwnedAuctions(true)
+      show()
+      assert.equal(18000, GC.Acquisitions.UnitCostFor(10, KEY))
+    end)
+
     it("marks nothing where no price was lowered", function()
       returned = 2
       show()

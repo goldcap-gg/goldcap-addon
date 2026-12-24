@@ -50,6 +50,8 @@ GC.SellState = {
   -- ...and whether one of those reads answered a query (not a re-read of the client's cache, which
   -- can miss a lot): what a listed piece is weighed against in GC.Acquisitions.RepairSuffixKeys.
   ownedAnswered = false,
+  -- The same since the auction house was last opened: the lots of the visit before may have sold.
+  ownedThisVisit = false,
   -- A copy of the rows the read that made the lots gave, those lots, and when (GetTime): a read with
   -- the same rows soon after keeps them (GC.Sell.OnOwnedAuctions).
   ownedRows = nil, ownedRowsLots = nil, ownedRowsAt = nil,
