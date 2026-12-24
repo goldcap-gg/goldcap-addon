@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.66.0 (unreleased)
+## 0.66.0 (2026-12-24)
 
 - SELL: gear you bought no longer reads "no cost" after it lay unsold in your mailbox or your bank. GoldCap
   could take it for sold or used and forget what you paid. Once the piece is in your bags or up for auction
