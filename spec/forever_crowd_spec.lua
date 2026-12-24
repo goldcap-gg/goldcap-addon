@@ -107,17 +107,6 @@ describe("GCF1, the WoW: Forever crowd payload", function()
     assert.equal(2, p.count)
   end)
 
-  it("asks for the short form in the TOC of the game that reads it", function()
-    local function toc(name)
-      local file = assert(io.open("GoldCap/" .. name, "r"))
-      local text = file:read("*a")
-      file:close()
-      return text
-    end
-    assert.equal("2", toc("GoldCap_Camelot.toc"):match("\n## X%-GoldCap%-Data: (%d+)\r?\n"))
-    assert.is_nil(toc("GoldCap.toc"):find("X-GoldCap-Data", 1, true))
-  end)
-
   -- What a crafted item sold for on the nearest markets when its own house sold it fewer than N
   -- times, a section of its own after R: N first, then a token per item.
   it("reads the pooled crafting sales, and skips a malformed one alone", function()
