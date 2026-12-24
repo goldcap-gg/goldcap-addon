@@ -511,9 +511,10 @@ describe("Settings controls", function()
       end)
       assert.is_nil(labels["Min. undercut to cancel (%)"])
       assert.is_nil(labels["Default price"])
-      -- Duration, the buy cap, and the slow-seller switch.
-      assert.equal(24 + 3 * 26 + 6, cardByTitle(_G.GoldCapSniperFrame, "POSTING").height)
+      -- Duration, the buy cap, the slow-seller switch, and the one that lowers a price.
+      assert.equal(24 + 4 * 26 + 6, cardByTitle(_G.GoldCapSniperFrame, "POSTING").height)
       assert.is_true(labels["Post slow sellers for 24 h"])
+      assert.is_true(labels["Lower the price of gear that keeps coming back"])
     end)
 
     -- Not in GC.DEFAULTS, so an unset save shows it on (as the code reads it) until it is turned off.
@@ -533,6 +534,19 @@ describe("Settings controls", function()
       assert.is_false(GC.db.settings.sniper.foreverSlowSellers24h)
       toggle.checkButton.scripts.OnClick(toggle.checkButton)
       assert.is_true(GC.db.settings.sniper.foreverSlowSellers24h)
+    end)
+
+    -- SELL's prices follow it at once, where the tab is built.
+    it("the switch that lowers a price is on until turned off, and SELL prices by it at once", function()
+      local composed, rendered = 0, 0
+      GC.SellCompose = { Positions = function() composed = composed + 1 end }
+      GC.SellView = { attached = function() return true end, render = function() rendered = rendered + 1 end }
+      GC.SettingsUI.Toggle()
+      local toggle = toggleOf(cardByTitle(_G.GoldCapSniperFrame, "POSTING"), "Lower the price of gear that keeps coming back")
+      assert.is_true(toggle.checkButton:GetChecked())
+      toggle.checkButton.scripts.OnClick(toggle.checkButton)
+      assert.is_false(GC.db.settings.sniper.foreverLowerReturned)
+      assert.same({ 1, 1 }, { composed, rendered })
     end)
 
     -- The note is a row of its own: three lines at the 640 minimum, and Max units per buy under
@@ -887,6 +901,7 @@ describe("Settings controls", function()
     assert.equal(24 + 5 * 26 + 6, posting.height)
     local labels = cardTitles(posting)
     assert.is_nil(labels["Post slow sellers for 24 h"])
+    assert.is_nil(labels["Lower the price of gear that keeps coming back"])
     local box = fieldOf(posting, "Min. undercut to cancel (%)")
     assert.equal("0", box.editBox:GetText())
     box.editBox:SetText("25")

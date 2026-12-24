@@ -254,6 +254,16 @@ function T.IconCoords(name)
   return col * step, (col + 1) * step, row * step, (row + 1) * step
 end
 
+--- Icon `name` as a piece of a line of text, `size` high, in `color`.
+function T.IconText(name, size, color)
+  local icons = GC.Kit.Icons
+  local l, r, t, b = T.IconCoords(name)
+  local n = icons.size
+  return ("|T%s:%d:%d:0:0:%d:%d:%d:%d:%d:%d:%d:%d:%d|t"):format(icons.file, size, size, n, n,
+    math.floor(l * n + 0.5), math.floor(r * n + 0.5), math.floor(t * n + 0.5), math.floor(b * n + 0.5),
+    math.floor(color[1] * 255 + 0.5), math.floor(color[2] * 255 + 0.5), math.floor(color[3] * 255 + 0.5))
+end
+
 --- Draws icon `name` on `texture`, tinted `color` when given.
 function T.SetIcon(texture, name, color)
   texture:SetTexture(GC.Kit.Icons.file)

@@ -30,6 +30,8 @@ local c = {
   gold = hex("E8B04B"), goldText = hex("F7CF5A"),
   profit = hex("6EE7A0"), loss = hex("FF8A8A"), lossFill = hex("E25A5E"),
   warn = hex("F5C469"), yours = hex("7CC0FF"),
+  -- A price SELL lowered by itself: a muted amber, to be found and not to alarm.
+  lowered = hex("D6B25E"),
   -- What a unit cost: a muted gold, so a price paid never competes with a price asked.
   cost = { 0.788, 0.663, 0.341, 1 },
   -- Lettering on a gold fill.

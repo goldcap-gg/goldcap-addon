@@ -357,6 +357,24 @@ local function createRow(parent)
   row.grossNote:SetWordWrap(false)
   row.grossNote:Hide()
 
+  -- Over the price while SELL lowered it (PaintPosition shows it): its own tooltip says why, and the
+  -- item's stays the row's. A click there is the row's own.
+  row.priceHover = CreateFrame("Button", nil, row)
+  row.priceHover:SetPoint("TOPLEFT", row.cells.price, "TOPLEFT", 0, 4)
+  row.priceHover:SetPoint("BOTTOMRIGHT", row.cells.price, "BOTTOMRIGHT", 0, -2)
+  row.priceHover:SetScript("OnEnter", function(self)
+    if UI.Dock.HoldsCursor() then return end
+    UI.Dock.ClearKeyed()
+    row.highlight:Show()
+    ROW.loweredTooltip(self, row)
+  end)
+  row.priceHover:SetScript("OnLeave", function()
+    if UI.Dock.HoldsCursor() then return end
+    row.highlight:Hide()
+    if GameTooltip then GameTooltip:Hide() end
+  end)
+  row.priceHover:Hide()
+
   UI.Book.Decorate(row)
 
   UI.Inspector.Decorate(row)
@@ -411,7 +429,7 @@ local function createRow(parent)
     end)
     row.action:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   end
-  row:SetScript("OnClick", function(self)
+  local function onClick(self)
     if self.kind == "position" and type(self.position.positionKey) == "string" then
       Post.WalkAway() -- an armed post or cancel is a question; this click answers it "no"
       local key = self.position.positionKey
@@ -428,7 +446,9 @@ local function createRow(parent)
       UI.expanded[key] = not wasOpen or nil
       UI.List.RenderRows()
     end
-  end)
+  end
+  row:SetScript("OnClick", onClick)
+  row.priceHover:SetScript("OnClick", function() onClick(row) end)
   return row
 end
 Row.CreateRow = createRow
@@ -675,12 +695,17 @@ function Row.PaintPosition(row, entry, ctx)
   else net = ROW.postNet(p) end
   row.cells.gross:SetText(net and formatCell(net) or "-")
   setColor(row.cells.gross, net and Theme.color.fg or Theme.color.fgDim)
-  row.cells.price:SetText(rowUnit and formatCell(rowUnit) or "-")
+  -- A price SELL lowered by itself (WoW: Forever, Core/ForeverLowered.lua): an arrow before it, both in
+  -- a muted amber, and the reason on hover.
+  local lowered = not onListedDeck and rowUnit and GC.SellUtil.loweredPrice(p) or nil
+  row.cells.price:SetText((lowered and Theme.IconText("arrowDown", 11, Theme.color.lowered) .. " " or "")
+    .. (rowUnit and formatCell(rowUnit) or "-"))
+  if lowered then row.priceHover:Show() else row.priceHover:Hide() end
   -- A lot the cancel queue calls urgent is priced far under the market: that figure is
   -- the problem, and it is the one on this row that goes red.
   local queuedLot = onListed and ROW.queuedLot(p) or nil
   setColor(row.cells.price, (queuedLot and queuedLot.urgent and Theme.color.red)
-    or (rowUnit and Theme.color.fg) or Theme.color.fgDim)
+    or lowered and Theme.color.lowered or (rowUnit and Theme.color.fg) or Theme.color.fgDim)
   local margin, marginTone = UI.fmt.margin(rowUnit, paidUnit)
   if margin then
     row.grossNote:SetText(margin)
@@ -842,6 +867,7 @@ function Row.Style(row, entry)
     UI.Book.PutAway(row)
   end
   -- The selling mark is a position's on the posting deck alone (renderRows sets entry.selling).
+  if entry.kind ~= "position" then row.priceHover:Hide() end
   if entry.kind ~= "position" or entry.selling == nil then
     row.markSelling = nil
     row.mark:Hide()

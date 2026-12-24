@@ -2816,4 +2816,14 @@ GC.Locales.frFR = {
   ["HERO now looks for: %s"] = "HERO cherche maintenant : %s",
   ["Name the stats you want, for example /gc weights only STA SPI"] =
     "Indique les stats voulues, par exemple /gc weights only STA SPI",
+  -- SELL lowers the price of gear that keeps coming back (Core/ForeverLowered.lua): the mark, its
+  -- reason, and the switch.
+  ["Price lowered"] = "Prix baissé",
+  ["It came back %d times in a row. Players paid about %s for it this week, so POST lists it for %s instead of %s."] =
+    "Revenu %d fois de suite. Cette semaine, les joueurs l'ont payé environ %s, donc VENDRE le met à %s au lieu de %s.",
+  ["Type your own price to change it."] = "Tape ton propre prix pour le changer.",
+  ["Lower the price of gear that keeps coming back"] =
+    "Baisser le prix de l'équipement qui revient sans cesse",
+  ["When gear with a suffix, as in \"of the Bear\", keeps coming back unsold and is priced far over what players paid for it this week, POST lists it for less, never under what it cost you. Needs the GoldCap Companion."] =
+    "Quand un équipement avec un suffixe, comme « de l'ours », revient sans cesse invendu et coûte bien plus que ce que les joueurs l'ont payé cette semaine, VENDRE le met moins cher, jamais sous ce qu'il t'a coûté. Nécessite GoldCap Companion.",
 }

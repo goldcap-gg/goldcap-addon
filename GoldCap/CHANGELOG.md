@@ -1,5 +1,14 @@
 # GoldCap
 
+## 0.65.0 (2026-12-24)
+
+- WoW: Forever: gear with a suffix, like "of the Bear", that keeps coming back unsold at a price far over
+  what players pay for it goes up cheaper by itself, and never under what it cost you. In SELL its price
+  turns amber with a small arrow: hover it to see why. A price you type still wins. It needs the GoldCap
+  Companion. SETTINGS, POSTING, "Lower the price of gear that keeps coming back" turns it off.
+- WoW: Forever: ALL ON GOLDCAP.GG in the SOLD tab links your WoW: Forever ledger. It used to give the
+  Retail one, which is empty if you only play Forever.
+
 ## 0.64.0 (2026-12-23)
 
 - WoW: Forever: an item's tooltip says what it sold for on your auction house over the last 7 days, as the

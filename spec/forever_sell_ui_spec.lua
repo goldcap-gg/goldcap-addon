@@ -9,7 +9,7 @@ local ThemeShape = require("spec.support.theme_shape")
 describe("SELL's pace view on WoW: Forever", function()
   local FOREVER = { interface = 16001 }
   local RETAIL = { interface = 120100 }
-  local GC, root, container, posted, timers, sales, BAGS, tooltip, deposits, week
+  local GC, root, container, posted, timers, sales, BAGS, tooltip, brokenTwice, deposits, week
 
   local function region(kind, parent)
     local v = { __frame = true, kind = kind, parent = parent, shown = true, points = {}, scripts = {}, children = {} }
@@ -81,7 +81,10 @@ describe("SELL's pace view on WoW: Forever", function()
     _G.ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
     _G.GameTooltip = {
       SetOwner = function(self) self.owner = true end, GetOwner = function() return nil end,
-      AddLine = function(_, text) tooltip[#tooltip + 1] = text end,
+      AddLine = function(_, text, _, _, _, wrap)
+        tooltip[#tooltip + 1] = text
+        if wrap and tostring(text):find("\n", 1, true) then brokenTwice[#brokenTwice + 1] = text end
+      end,
       Show = function() end, Hide = function() end, SetItemByID = function() end,
     }
     local forever = passport.interface >= 16000 and passport.interface <= 16999
@@ -90,7 +93,7 @@ describe("SELL's pace view on WoW: Forever", function()
       Theme = {
         color = { fg = { 1, 1, 1 }, fgDim = { .5, .5, .5 }, fgMuted = { .72, .71, .69 }, red = { 1, 0, 0 }, green = { 0, 1, 0 },
           zebra = { 1, 1, 1, 0.04 }, hover = { 1, 1, 1, 0.08 }, border = { 1, 1, 1, 0.06 },
-          gold = { 1, 1, 0 }, panel = { 0, 0, 0 }, panelHi = { 0.102, 0.114, 0.141 } },
+          gold = { 1, 1, 0 }, panel = { 0, 0, 0 }, panelHi = { 0.102, 0.114, 0.141 }, lowered = { .8, .6, .3 } },
         pad = { xs = 4, s = 8, m = 12, l = 16 },
         MEDIA = "",
         Label = function(p) return region("FontString", p) end,
@@ -104,6 +107,7 @@ describe("SELL's pace view on WoW: Forever", function()
         ShapeTexture = function(p, layer) local t = region("Texture", p); t.layer = layer; return t end,
         Shape = ThemeShape.Shape, SetShape = ThemeShape.SetShape,
         ItemTooltipOutside = function() end,
+        IconText = function(name) return "<" .. name .. ">" end,
         TooltipAnchor = function() return "ANCHOR_RIGHT" end,
       },
       Game = { Passport = function() return passport end,
@@ -188,7 +192,7 @@ describe("SELL's pace view on WoW: Forever", function()
   end
 
   local function hover()
-    tooltip = {}
+    tooltip, brokenTwice = {}, {}
     local row = herbRow()
     row.scripts.OnEnter(row)
     return table.concat(tooltip, "\n")
@@ -463,6 +467,127 @@ describe("SELL's pace view on WoW: Forever", function()
       GC.SellCompose.Positions()
       assert.equal(1, #GC.SellState.ownedLots)
       assert.equal(8, GC.SellState.ownedLots[1].auctionID)
+    end)
+  end)
+
+  -- Core/ForeverLowered.lua: a suffixed piece that keeps coming back goes up cheaper, and SELL says so
+  -- where the price stands: a mark a player finds, not an alarm.
+  describe("gear that keeps coming back", function()
+    local LINK = "|cff1eff00|Hitem:10::::::::60::::1:12744:::::|h[Pants of Shadow Protection]|h|r"
+    local KEY = "item:10:20:14299:0"
+    local real, returned
+
+    local function pants()
+      BAGS = { [0] = { { itemID = 10, stackCount = 1, itemName = "Pants of Shadow Protection", hyperlink = LINK } } }
+      _G.C_Container.GetContainerItemLink = function(bag, slot)
+        local stack = (BAGS[bag] or {})[slot]
+        return stack and stack.hyperlink
+      end
+      _G.C_AuctionHouse.GetItemKeyInfo = function() return { isCommodity = false } end
+      _G.C_AuctionHouse.GetItemKeyFromItem = function()
+        return { itemID = 10, itemLevel = 20, itemSuffix = 14299, battlePetSpeciesID = 0 }
+      end
+      _G.C_AuctionHouse.PostItem = function(_, duration, quantity, _, buyout)
+        posted[#posted + 1] = { duration = duration, quantity = quantity, buyout = buyout }
+        return false
+      end
+      GC.db.sellMarks = { [KEY] = true }
+    end
+
+    local function show(ask)
+      GC.QuoteCache.Set(GC.SellState.quotes, KEY, ask or 30000, time())
+      GC.SellCompose.Positions()
+      GC.SellUI.List.RenderRows()
+    end
+
+    local function hoverPrice()
+      tooltip, brokenTwice = {}, {}
+      local row = herbRow()
+      row.priceHover.scripts.OnEnter(row.priceHover)
+      return (table.concat(tooltip, "\n"):gsub("%s+", " ")) -- the client's tooltip is wrapped by hand
+    end
+
+    before_each(function()
+      setup(FOREVER)
+      real, returned = 400, 3
+      GC.Data.ForeverHasVersions = function() return false end
+      GC.Data.ForeverRealSale = function(itemID, version) return itemID == 10 and version == "12744" and real or nil end
+      GC.Ledger.GetEntries = function()
+        local rows = {}
+        for i = 1, returned do
+          rows[i] = { key = "r" .. i, kind = "expired", itemID = 10, itemName = "Pants of Shadow Protection", qty = 1,
+            char = "Owner-Dentarg", region = "eu", at = i * 100000 }
+        end
+        return rows
+      end
+      for _, m in ipairs({ "Core/ForeverGear.lua", "Core/ForeverItemMarket.lua", "Core/ForeverListings.lua",
+        "Core/ForeverLowered.lua" }) do
+        helper.loadModule(m, GC)
+      end
+      pants()
+    end)
+
+    it("goes up at the lowered price, marked by its colour and an arrow", function()
+      show()
+      local cell = herbRow().cells.price
+      assert.same({ 0.8, 0.6, 0.3 }, { cell.color[1], cell.color[2], cell.color[3] })
+      assert.equal("<arrowDown> " .. GC.SellUI.fmt.cell(15000), cell.text)
+      post()
+      assert.equal(15000, posted[1].buyout)
+    end)
+
+    it("says why on the price itself, and leaves the item's own tooltip to the rest of the row", function()
+      show()
+      assert.is_true(herbRow().priceHover:IsShown())
+      local said = hoverPrice()
+      assert.is_truthy(said:find("Price lowered", 1, true))
+      assert.is_truthy(said:find(("It came back 3 times in a row. Players paid about %s for it this week, so POST lists it for %s instead of %s.")
+        :format(GC.SellUI.fmt.cell(400), GC.SellUI.fmt.cell(15000), GC.SellUI.fmt.cell(30000)), 1, true))
+      assert.is_truthy(said:find("Type your own price to change it.", 1, true))
+      assert.same({}, brokenTwice) -- by us and then by the client, which left "about 30s for / it this week"
+      assert.is_nil(hover():find("Price lowered", 1, true))
+    end)
+
+    it("opens the row on a click there, as anywhere else on it", function()
+      show()
+      local row = herbRow()
+      row.priceHover.scripts.OnClick(row.priceHover)
+      assert.is_true(GC.SellUI.expanded[KEY])
+    end)
+
+    it("says it in the bottom panel too", function()
+      GC.SellState.dockKey = KEY
+      show()
+      assert.is_truthy(container.paceLines.text:find("It came back 3 times in a row.", 1, true))
+    end)
+
+    it("drops the mark at once when the seller types a price", function()
+      GC.SellState.dockKey = KEY
+      show()
+      GC.SellState.priceOverrides[KEY] = 28000
+      GC.SellUI.List.RenderRows()
+      local row = herbRow()
+      assert.equal(GC.SellUI.fmt.cell(28000), row.cells.price.text)
+      assert.is_false(row.priceHover:IsShown())
+      assert.is_nil((container.paceLines.text or ""):find("in a row", 1, true))
+    end)
+
+    it("marks nothing where no price was lowered", function()
+      returned = 2
+      show()
+      local row = herbRow()
+      assert.equal(GC.SellUI.fmt.cell(30000), row.cells.price.text)
+      assert.is_false(row.priceHover:IsShown())
+    end)
+
+    it("is off with its switch", function()
+      GC.db.settings.sniper.foreverLowerReturned = false
+      show()
+      assert.equal(GC.SellUI.fmt.cell(30000), herbRow().cells.price.text)
+      assert.is_nil(position().lowered)
+      GC.db.settings.sniper.foreverLowerReturned = true
+      show()
+      assert.equal(15000, position().lowered.unit)
     end)
   end)
 

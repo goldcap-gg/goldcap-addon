@@ -26,6 +26,10 @@ local M = GC.ForeverListings
 
 local ENDED = { sale = "sold", expired = "unsold" }
 
+-- Copies of an item that came back within this of the last return counted are one return: they were
+-- up together and are fetched in one visit to the mailbox (Core/SellRounds.lua's own gap).
+M.ROUND_GAP_SECONDS = 3600
+
 -- The ledger's rows summed by character, region, item and name, and the ledger they were read from.
 local sums, mark
 
@@ -55,27 +59,59 @@ local function read(entries)
       local key = keyOf(entry.char, entry.region, entry.itemID, entry.itemName)
       local sum = sums[key]
       if not sum then
-        sum = { sold = 0, unsold = 0 }
+        sum = { sold = 0, unsold = 0, soldAt = 0, returnedAt = {} }
         sums[key] = sum
       end
       sum[field] = sum[field] + (whole(entry.qty) and entry.qty or 1)
+      if type(entry.at) == "number" then
+        if field == "sold" then
+          sum.soldAt = math.max(sum.soldAt, entry.at)
+        else
+          sum.returnedAt[#sum.returnedAt + 1] = entry.at
+        end
+      end
     end
   end
   return sums
+end
+
+-- The ledger's sum for the item of `position` on its character. nil for a commodity, for an item with
+-- no name to tell its version by, and for one none of whose lots has sold or come back yet.
+local function sumOf(position)
+  if type(position) ~= "table" or not position.itemID or not named(position.itemName) then return nil end
+  if type(position.positionKey) == "string" and position.positionKey:find("^commodity:") then return nil end
+  if not (GC.Ledger and GC.Ledger.GetEntries) then return nil end
+  return read(GC.Ledger.GetEntries())[keyOf(position.character, position.region, position.itemID, position.itemName)]
 end
 
 --- How often the item of `position` (GC.SellPositions') was put up on its character, as { listed,
 --- sold, unsold, up }: `up` is the lots on the auction house now and `listed` the three together.
 --- nil for a commodity, and for an item none of whose lots has sold or come back yet.
 function M.Of(position)
-  if type(position) ~= "table" or not position.itemID or not named(position.itemName) then return nil end
-  if type(position.positionKey) == "string" and position.positionKey:find("^commodity:") then return nil end
-  if not (GC.Ledger and GC.Ledger.GetEntries) then return nil end
-  local sum = read(GC.Ledger.GetEntries())[keyOf(position.character, position.region, position.itemID, position.itemName)]
+  local sum = sumOf(position)
   if not sum then return nil end
   local up = 0
   for _, lot in ipairs(type(position.ownedLots) == "table" and position.ownedLots or {}) do
     up = up + (whole(lot.quantity) and lot.quantity or 1)
   end
   return { sold = sum.sold, unsold = sum.unsold, up = up, listed = sum.sold + sum.unsold + up }
+end
+
+--- How many times in a row the item of `position` came back unsold: since its last sale, copies that
+--- came back together counted once. 0 where M.Of says nothing, and for returns with no time.
+function M.Returns(position)
+  local sum = sumOf(position)
+  if not sum then return 0 end
+  if not sum.returns then
+    table.sort(sum.returnedAt)
+    local count, last = 0, nil
+    for _, at in ipairs(sum.returnedAt) do
+      -- One stamped in the same second as the sale is after it, as Core/SellRounds.lua counts.
+      if at >= sum.soldAt and not (last and at < last + M.ROUND_GAP_SECONDS) then
+        count, last = count + 1, at
+      end
+    end
+    sum.returns = count
+  end
+  return sum.returns
 end

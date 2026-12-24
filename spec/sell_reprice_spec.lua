@@ -106,6 +106,31 @@ describe("Sell positions priced again for one answer", function()
     GC.db = { settings = { sniper = {} } }
   end)
 
+  -- WoW: Forever's lowered price (Core/ForeverLowered.lua) stands while the market is far over what
+  -- players paid, and goes with the answer that brings the market down.
+  it("lowers a price, and lets it go, as a whole build would", function()
+    local KEY = "item:50:20:14299:0"
+    local function args(quotes, now)
+      return { context = context, now = now, quotes = quotes, quoteMaxAge = MAX_AGE, chosenUnits = {},
+        acquisitions = {}, ownedLots = {}, bagStock = { stock(50, KEY, 1, KEY) }, statsByItemID = {},
+        oneLevelPerItem = true,
+        loweredFor = function(_, unit)
+          return unit > 5000 and { unit = unit / 2, normal = unit, real = 400, returns = 3 } or nil
+        end }
+    end
+    local quotes = { [KEY] = { unit = 30000, at = 990 } }
+    local given = args(quotes, 1000)
+    local positions, basis = GC.SellPositions.Build(given)
+    assert.equal(15000, positions[1].lowered.unit)
+    for _, ask in ipairs({ 20000, 4000, 40000 }) do
+      given.now = given.now + 10
+      GC.QuoteCache.Set(quotes, KEY, ask, given.now)
+      positions = GC.SellPositions.Reprice(positions, basis, given)
+      assert.same(GC.SellPositions.Build(args(quotes, given.now)), positions)
+      assert.equal(ask > 5000 and ask / 2 or nil, positions[1].lowered and positions[1].lowered.unit)
+    end
+  end)
+
   it("answers what a whole build answers, over two answers and a quote going stale between them", function()
     local quotes, chosen = quotesAt(), { ["commodity:46"] = 777 }
     local args = inputs(quotes, 1000, chosen)

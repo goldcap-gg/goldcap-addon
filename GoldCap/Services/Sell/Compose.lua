@@ -267,6 +267,9 @@ function Compose.Positions(skipPaint)
       return GC.ForeverGearFlips.ForPosition(position, now,
         GC.SellWalk.RestedEmptyPostable(position.quoteKey or position.itemID, now))
     end or nil,
+    -- WoW: Forever only (Core/ForeverLowered.lua, which only GoldCap_Camelot.toc loads): a suffixed
+    -- piece that keeps coming back goes up cheaper, unless the player turned that off.
+    loweredFor = GC.ForeverLowered and GC.Sell.LowersReturned() and GC.ForeverLowered.ForPosition or nil,
     -- Followed groups: each item's selling rule and its unsold rounds (Core/GroupRules.lua,
     -- Core/SellRounds.lua), as functions so Core/SellPositions.lua stays pure. Both games load
     -- both; without SellRounds every position reads zero rounds.

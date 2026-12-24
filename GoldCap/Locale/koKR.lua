@@ -2733,4 +2733,13 @@ GC.Locales.koKR = {
   ["Your DPS"] = "내 DPS",
   ["HERO now looks for: %s"] = "이제 HERO가 찾는 능력치: %s",
   ["Name the stats you want, for example /gc weights only STA SPI"] = "원하는 능력치를 입력하세요. 예: /gc weights only STA SPI",
+  -- SELL lowers the price of gear that keeps coming back (Core/ForeverLowered.lua): the mark, its
+  -- reason, and the switch.
+  ["Price lowered"] = "가격을 낮췄습니다",
+  ["It came back %d times in a row. Players paid about %s for it this week, so POST lists it for %s instead of %s."] =
+    "%d번 연속으로 돌아왔습니다. 이번 주에 플레이어들이 낸 가격은 약 %s이므로, 등록은 %s에 올립니다. 원래 가격: %s.",
+  ["Type your own price to change it."] = "직접 가격을 입력하면 바뀝니다.",
+  ["Lower the price of gear that keeps coming back"] = "자꾸 돌아오는 장비의 가격 낮추기",
+  ["When gear with a suffix, as in \"of the Bear\", keeps coming back unsold and is priced far over what players paid for it this week, POST lists it for less, never under what it cost you. Needs the GoldCap Companion."] =
+    "“곰의”처럼 접미사가 붙은 장비가 자꾸 팔리지 않고 돌아오고, 가격이 이번 주에 플레이어들이 낸 가격보다 훨씬 높으면 등록이 더 싸게 올립니다. 구입한 가격 아래로는 내려가지 않습니다. GoldCap Companion이 필요합니다.",
 }

@@ -2876,4 +2876,13 @@ GC.Locales.ruRU = {
   ["HERO now looks for: %s"] = "Теперь HERO ищет: %s",
   ["Name the stats you want, for example /gc weights only STA SPI"] =
     "Назовите нужные статы, например /gc weights only STA SPI",
+  -- SELL lowers the price of gear that keeps coming back (Core/ForeverLowered.lua): the mark, its
+  -- reason, and the switch.
+  ["Price lowered"] = "Цена снижена",
+  ["It came back %d times in a row. Players paid about %s for it this week, so POST lists it for %s instead of %s."] =
+    "Возвратов без продажи подряд: %d. На этой неделе игроки платили за него около %s, поэтому ВЫСТАВИТЬ ставит %s вместо %s.",
+  ["Type your own price to change it."] = "Впишите свою цену, если хотите другую.",
+  ["Lower the price of gear that keeps coming back"] = "Снижать цену вещей, которые возвращаются",
+  ["When gear with a suffix, as in \"of the Bear\", keeps coming back unsold and is priced far over what players paid for it this week, POST lists it for less, never under what it cost you. Needs the GoldCap Companion."] =
+    "Когда вещь с припиской вроде «медведя» раз за разом возвращается без продажи, а стоит намного дороже, чем игроки платили за неё на этой неделе, ВЫСТАВИТЬ ставит цену ниже, но не меньше того, во что она вам обошлась. Нужен GoldCap Companion.",
 }

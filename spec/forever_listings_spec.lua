@@ -68,4 +68,56 @@ describe("how often an item was listed on WoW: Forever", function()
     row("sale", "Tundra Ring of the Wolf", { key = "new" })
     assert.same({ listed = 2, sold = 1, unsold = 1, up = 0 }, GC.ForeverListings.Of(position()))
   end)
+
+  -- How many times in a row it came back, what the lowered price goes by (Core/ForeverLowered.lua).
+  describe("in a row", function()
+    local HOUR = 3600
+
+    it("counts the returns since the last sale", function()
+      row("expired", "Tundra Ring of the Wolf", { at = 1 * HOUR })
+      row("sale", "Tundra Ring of the Wolf", { at = 10 * HOUR })
+      row("expired", "Tundra Ring of the Wolf", { at = 40 * HOUR })
+      row("expired", "Tundra Ring of the Wolf", { at = 70 * HOUR })
+      assert.equal(2, GC.ForeverListings.Returns(position()))
+      row("sale", "Tundra Ring of the Wolf", { at = 90 * HOUR })
+      assert.equal(0, GC.ForeverListings.Returns(position()))
+    end)
+
+    it("counts copies that came back in one visit to the mailbox once", function()
+      for i = 0, 2 do row("expired", "Tundra Ring of the Wolf", { at = 40 * HOUR + i }) end
+      assert.equal(1, GC.ForeverListings.Returns(position()))
+      row("expired", "Tundra Ring of the Wolf", { at = 41 * HOUR - 1 })
+      assert.equal(1, GC.ForeverListings.Returns(position()))
+      row("expired", "Tundra Ring of the Wolf", { at = 41 * HOUR })   -- an hour after the first
+      assert.equal(2, GC.ForeverListings.Returns(position()))
+    end)
+
+    it("reads the rows by their time, not by their order", function()
+      row("expired", "Tundra Ring of the Wolf", { at = 70 * HOUR })
+      row("expired", "Tundra Ring of the Wolf", { at = 40 * HOUR })
+      row("sale", "Tundra Ring of the Wolf", { at = 10 * HOUR })
+      assert.equal(2, GC.ForeverListings.Returns(position()))
+    end)
+
+    it("counts no other version, character or region, and no lot the player took down", function()
+      row("expired", "Tundra Ring of the Bandit", { at = 1 * HOUR })
+      row("expired", "Tundra Ring", { at = 5 * HOUR })
+      row("expired", "Tundra Ring of the Wolf", { at = 9 * HOUR, char = "Alt-1" })
+      row("expired", "Tundra Ring of the Wolf", { at = 13 * HOUR, region = "us" })
+      row("cancelled", "Tundra Ring of the Wolf", { at = 17 * HOUR })
+      assert.equal(0, GC.ForeverListings.Returns(position()))
+    end)
+
+    it("is none for a commodity, and none without a name or a time", function()
+      row("expired", "Linen Cloth", { itemID = 2589, at = 1 * HOUR })
+      assert.equal(0, GC.ForeverListings.Returns(position({ itemID = 2589, itemName = "Linen Cloth",
+        positionKey = "commodity:2589" })))
+      row("expired", "Tundra Ring of the Wolf")
+      assert.equal(0, GC.ForeverListings.Returns(position()))
+      local nameless = position()
+      nameless.itemName = nil
+      assert.equal(0, GC.ForeverListings.Returns(nameless))
+      assert.equal(0, GC.ForeverListings.Returns(nil))
+    end)
+  end)
 end)

@@ -29,6 +29,7 @@ T.color = {
   watch   = rgb("yours"),
   -- A lot standing behind cheaper ones on MY LOTS: worth a look, not an alarm.
   amber   = rgb("warn"),
+  lowered = rgb("lowered"),
 }
 
 T.tier = {

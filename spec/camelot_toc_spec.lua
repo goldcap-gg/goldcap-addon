@@ -144,6 +144,8 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     -- The sale pace SELL posts by, beside the unsold rounds it is read with.
     ["Core/ForeverPace.lua"] = "Core/SellRounds.lua",
     ["Core/ForeverListings.lua"] = "Core/ForeverPace.lua",
+    -- The price of gear that keeps coming back, beside the count of its returns.
+    ["Core/ForeverLowered.lua"] = "Core/ForeverListings.lua",
     -- The deposits lost to expired and cancelled lots, beside the returns log that feeds it.
     ["Core/ForeverDeposits.lua"] = "Core/MailReturns.lua",
     -- The lots the auction house answered "The item was not found." to: beside the capture whose
