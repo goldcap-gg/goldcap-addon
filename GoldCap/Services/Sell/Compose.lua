@@ -180,6 +180,10 @@ function Compose.Positions(skipPaint)
     end
     for _, waiting in ipairs(GC.Sell._waitingStock or {}) do seen[#seen + 1] = { itemID = waiting.itemID } end
     GC.Acquisitions.RepairSuffixKeys(seen, scope)
+    -- A piece written off as gone that is in hand after all takes its cost back, on this very pass.
+    if S.ownedThisVisit and GC.Acquisitions.ReturnWrittenOff then
+      GC.Acquisitions.ReturnWrittenOff(seen, scope, time())
+    end
   end
   -- `looked`: the items whose market figures were read, which a price answer reads again for its
   -- own item (Compose.Reprice).

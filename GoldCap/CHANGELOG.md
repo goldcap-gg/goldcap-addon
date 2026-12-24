@@ -1,5 +1,14 @@
 # GoldCap
 
+## 0.66.0 (2026-12-24)
+
+- SELL: gear you bought no longer reads "no cost" after it lay unsold in your mailbox or your bank. GoldCap
+  could take it for sold or used and forget what you paid. Once the piece is in your bags or up for auction
+  again, its cost is back, also for pieces that lost it before this update.
+- WoW: Forever: on the busiest auction houses the prices the GoldCap Companion brings had almost outgrown
+  what the addon can read, and the week chart was about to go. They now take a third less space, so
+  everything fits. It needs Companion 1.34.0 or newer.
+
 ## 0.65.0 (2026-12-24)
 
 - WoW: Forever: gear with a suffix, like "of the Bear", that keeps coming back unsold at a price far over

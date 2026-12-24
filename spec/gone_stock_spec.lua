@@ -233,6 +233,35 @@ describe("gone stock", function()
       assert.equal(1000, left[1].remainingTotal)
     end)
 
+    -- Two versions of a glove, the older one still in the bags: a reading counts them as one item, and
+    -- the bags themselves say which is which.
+    it("writes off the version that is gone, not the older one in the bags", function()
+      local BEAR, OWL = "item:7:37:14305:0", "item:7:37:14299:0"
+      local slots = { { itemID = 7, stackCount = 1, hyperlink = "bear" }, { itemID = 9, stackCount = 1, hyperlink = "x" } }
+      _G.C_Container = {
+        GetContainerNumSlots = function(bag) return bag == 0 and 2 or 0 end,
+        GetContainerItemInfo = function(_, slot) return slots[slot] end,
+      }
+      GC.Sell = { _SlotKey = function(itemID, link, bag, slot)
+        assert.same({ 7, "bear", 0, 1 }, { itemID, link, bag, slot })
+        return BEAR
+      end }
+      GC.HoldingsRecord.Record(context.char, "eu", "bank", {}, true, NOW - 40 * DAY)
+      local function glove(key, at, evidence)
+        return GC.Acquisitions.Record({ source = "goldcap", itemID = 7, positionKey = key, quantity = 1, total = 500,
+          acquiredAt = at, evidenceKey = evidence, character = context.char, region = context.region })
+      end
+      local bear, owl = glove(BEAR, NOW - 2 * DAY, "deal:1"), glove(OWL, NOW - DAY, "deal:2")
+      read({ [7] = 1 })
+      GC.GoneStock.Run(clock)
+      clock = NOW + 3 * DAY
+      read({ [7] = 1 })
+      assert.equal(1, GC.GoneStock.Run(clock))
+      _G.C_Container = nil
+      assert.equal(1, bear.remainingQty)
+      assert.equal(0, owl.remainingQty)
+    end)
+
     it("waits while the mailbox goes unread", function()
       GC.HoldingsRecord.Record(context.char, "eu", "bank", {}, true, NOW - 40 * DAY)
       buy(7, 1, 500, NOW - DAY, "mail:a")

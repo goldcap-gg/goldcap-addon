@@ -249,6 +249,17 @@ describe("cost of what another computer bought (GoldCap_AppData.openLots)", func
         assert.equal("UNKNOWN", ore().coverage)
       end)
 
+      it("names the items another computer's lots are of, held here or not, never this one's own", function()
+        setup({ openLots = { lot(), lot({ i = 77, k = { "other\1computer" } }), lot({ i = 78, c = "Somebody-Else", k = { "other\1two" } }) } })
+        local context = GC.Ledger.Context()
+        local wanted = { [ORE] = true, [77] = true, [78] = true, [79] = true }
+        assert.same({ [ORE] = true, [77] = true }, GC.SiteLots.Items(context, wanted))
+        assert.same({ [77] = true }, GC.SiteLots.Items(context, { [77] = true }))
+        bought(ORE, 20, 20 * 150, NOW - 86400, "sniper\1" .. ME .. "\1ore")
+        assert.same({ [77] = true }, GC.SiteLots.Items(context, wanted))
+        assert.same({}, GC.SiteLots.Items({}, wanted))
+      end)
+
       it("refuses a lot whose key is the buyer mail's key of a batch here", function()
         setup({ openLots = { lot({ k = { "buyrun\1x", "mail\1buyer" } }) } })
         local batch = bought(ORE, 5, 500, NOW - 3600, "goldcap-buy:1")

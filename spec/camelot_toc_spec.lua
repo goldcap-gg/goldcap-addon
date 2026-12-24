@@ -79,12 +79,19 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     assert.equal("GoldCap_AppData", retailD["OptionalDeps"])
   end)
 
+  -- The Companion reads the line to know which form of the site's Forever prices this build takes
+  -- (Core/ImportString.lua ParseForever, its K section); retail's prices have one form.
+  it("says which form of the Companion's prices it reads, on Forever only", function()
+    assert.equal("2", foreverD["X-GoldCap-Data"])
+    assert.is_nil(retailD["X-GoldCap-Data"])
+  end)
+
   it("carries every other directive of the retail TOC unchanged", function()
     for key, value in pairs(retailD) do
       if key ~= "Interface" and key ~= "OptionalDeps" then assert.equal(value, foreverD[key], key) end
     end
     for key in pairs(foreverD) do
-      assert.is_not_nil(retailD[key], "extra directive " .. key)
+      if key ~= "X-GoldCap-Data" then assert.is_not_nil(retailD[key], "extra directive " .. key) end
     end
   end)
 

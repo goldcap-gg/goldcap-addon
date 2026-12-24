@@ -470,6 +470,10 @@ end
 --   V:<id>=<version>=<units>=<sales>=<median>=<p25>,...  the same window per version of an item
 --                       with random suffixes: the version is its bonus IDs sorted and joined by
 --                       "." ("0" the plain one), the median the window's own
+--   K:<id>=<version><sales>.<median>[.<p25>]/...,...  what V says, in short: every number in base 36, the
+--                       version in exactly three characters ("000" the plain one), the units its sales,
+--                       and no p25 where it is the median. The Companion asks for it in V's place when
+--                       GoldCap_Camelot.toc says "X-GoldCap-Data: 2"; a version it cannot say is in V
 --   W:<id>=<version>:<price>/<version>:<price>,...  the versions of V the house sold 3 to 6 times,
 --                       too few to say what they sell for: what they are worth with the other big
 --                       houses' sales of them, whole copper. Only on the houses it was measured on
@@ -575,6 +579,26 @@ function GC.ImportString.ParseForever(str)
           end
           item[version] = { units = tonumber(units), sales = tonumber(count),
             median = tonumber(median), p25 = tonumber(p25) }
+        end
+      end
+    elseif kind == "K" then
+      -- V in short (the grammar above), into the same table. A bad version drops itself.
+      result.versions = result.versions or {}
+      for token in body:gmatch("[^,]+") do
+        local id, list = token:match("^(%w+)=(.+)$")
+        local itemID = id and tonumber(id, 36)
+        for part in (list or ""):gmatch("[^/]+") do
+          local version, count, median, p25 = part:match("^(%w%w%w)(%w+)%.(%w+)%.?(%w*)$")
+          if version then
+            local item = result.versions[itemID]
+            if not item then
+              item = {}
+              result.versions[itemID] = item
+            end
+            local sales, price = tonumber(count, 36), tonumber(median, 36)
+            item[tostring(tonumber(version, 36))] = { units = sales, sales = sales, median = price,
+              p25 = p25 ~= "" and tonumber(p25, 36) or price }
+          end
         end
       end
     elseif kind == "W" then

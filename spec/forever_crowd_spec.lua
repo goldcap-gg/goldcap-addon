@@ -89,6 +89,24 @@ describe("GCF1, the WoW: Forever crowd payload", function()
     assert.is_nil(GC.ImportString.ParseForever(BODY .. ";H:72;S:15210=9=9=5000=4000").versions)
   end)
 
+  -- V in short, which the Companion asks for once the TOC says this build reads it: every number in
+  -- base 36, one token an item. The site keeps in V what K cannot say, so both may come at once.
+  it("reads K as the V it stands for, and a V beside it", function()
+    local long = GC.ImportString.ParseForever(BODY .. ";H:72;V:6267=0=1=1=900=900,6267=12744=7=7=200=156,"
+      .. "15226=12744=196=196=99999999=1,6267=12744.12801=2=2=5=4")
+    local short = GC.ImportString.ParseForever(BODY .. ";H:72;K:4u3=0001.p0/9u07.5k.4c,bqy=9u05g.1njchr.1;V:6267=12744.12801=2=2=5=4")
+    assert.same(long.versions, short.versions)
+    assert.same({ units = 1, sales = 1, median = 900, p25 = 900 }, short.versions[6267]["0"])
+    assert.same({ units = 7, sales = 7, median = 200, p25 = 156 }, short.versions[6267]["12744"])
+    assert.same(long, short)
+  end)
+
+  it("skips a malformed version of K alone", function()
+    local p = GC.ImportString.ParseForever(BODY .. ";H:72;K:4u3=9u0/9u17.5k.4c/9u2-.1/9u33.a.b.c,oops,=9u01.1,bqy=")
+    assert.same({ [6267] = { ["12745"] = { units = 7, sales = 7, median = 200, p25 = 156 } } }, p.versions)
+    assert.equal(2, p.count)
+  end)
+
   -- What a crafted item sold for on the nearest markets when its own house sold it fewer than N
   -- times, a section of its own after R: N first, then a token per item.
   it("reads the pooled crafting sales, and skips a malformed one alone", function()

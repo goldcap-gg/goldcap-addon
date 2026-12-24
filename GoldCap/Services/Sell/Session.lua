@@ -138,6 +138,7 @@ function GC.Sell.Reset()
   S.refresh.waitingNoted = false
   Walk.ForgetRests(true)
   for key in pairs(S.ownedAwaitingKind) do S.ownedAwaitingKind[key] = nil end
+  S.ownedThisVisit = false
   -- Cached ItemLocations are a live session's own bag snapshot; the next visit's first paint
   -- rebuilds whatever it finds (cacheBagLocation), so nothing here is lost, only stopped from
   -- outliving the visit it was pinned to.

@@ -708,6 +708,25 @@ local function attachmentKey(itemID, link, count, api, used)
   return ok and type(key) == "string" and key or nil
 end
 
+--- The pieces of `itemID` in the bags now by the key SELL files each under (GC.Sell._SlotKey), as
+--- { [position key] = units }: a reading counts by item, which tells no suffix from another. A slot whose
+--- key the client does not say is left out.
+function HR.BagKeys(itemID)
+  local keys, api = {}, clientContainers()
+  if not api or not (GC.Sell and GC.Sell._SlotKey) then return keys end
+  for _, bag in ipairs(C.BAGS) do
+    local ok, slots = pcall(api.GetContainerNumSlots, bag)
+    for slot = 1, ok and tonumber(slots) or 0 do
+      local got, info = pcall(api.GetContainerItemInfo, bag, slot)
+      if got and type(info) == "table" and info.itemID == itemID and isCount(info.stackCount) then
+        local read, key = pcall(GC.Sell._SlotKey, itemID, info.hyperlink, bag, slot)
+        if read and type(key) == "string" then keys[key] = (keys[key] or 0) + info.stackCount end
+      end
+    end
+  end
+  return keys
+end
+
 --- The attachments of the Send Mail tab, read inside the SendMail hook (at MAIL_SEND_SUCCESS every
 --- send-mail call answers nothing): { { itemID, count, link, itemName, positionKey } }, in slot order
 --- with no gaps. `link` is GetSendMailItemLink's, `positionKey` attachmentKey's or nil.

@@ -106,6 +106,42 @@ local function ledgerFloor(entries)
   return floor
 end
 
+-- What Batches asks of the lots, for `context`'s character: all but `keyOf`.
+local function asked(context)
+  local entries = GC.Ledger.GetEntries()
+  local ledgerKeys
+  return {
+    sameChar = function(c) return sameCharacter(c, context) end,
+    floor = ledgerFloor(entries),
+    own = function(key)
+      if not ledgerKeys then
+        ledgerKeys = {}
+        for _, entry in ipairs(entries) do if entry.key ~= nil then ledgerKeys[entry.key] = true end end
+      end
+      return ledgerKeys[key] == true or GC.Acquisitions.HasEvidence(key)
+    end,
+  }
+end
+
+--- Which of `wanted` ({ [itemID] = true }) `context`'s character has an open lot of from another
+--- computer, as a set of the same shape, held here or not.
+function SiteLots.Items(context, wanted)
+  local out = {}
+  if #SiteLots.lots == 0 or type(context) ~= "table" or not (text(context.char) and text(context.region)) then
+    return out
+  end
+  -- Only these: whether a lot is this computer's own walks every batch, once a lot.
+  local lots = {}
+  for _, lot in ipairs(SiteLots.lots) do
+    if wanted[lot.itemID] then lots[#lots + 1] = lot end
+  end
+  if #lots == 0 then return out end
+  local opts = asked(context)
+  opts.keyOf = function() return "any" end
+  for _, batch in ipairs(SiteLots.Batches(lots, context, opts)) do out[batch.itemID] = true end
+  return out
+end
+
 --- The costing view of `context`'s character: its own active purchase batches
 --- (GC.Acquisitions.GetActive) and after them the site's lots of it that are not this computer's.
 --- `seen` is a list of lists of { itemID, positionKey } the character holds (bag stock, owned
@@ -132,20 +168,8 @@ function SiteLots.Costing(context, seen)
       if type(record) == "table" then note(record.itemID, record.positionKey) end
     end
   end
-  local entries = GC.Ledger.GetEntries()
-  local ledgerKeys
-  local site = SiteLots.Batches(SiteLots.lots, context, {
-    sameChar = function(c) return sameCharacter(c, context) end,
-    floor = ledgerFloor(entries),
-    keyOf = function(itemID) return held[itemID] and acq.OnlyKey(held[itemID], itemID) or nil end,
-    own = function(key)
-      if not ledgerKeys then
-        ledgerKeys = {}
-        for _, entry in ipairs(entries) do if entry.key ~= nil then ledgerKeys[entry.key] = true end end
-      end
-      return ledgerKeys[key] == true or acq.HasEvidence(key)
-    end,
-  })
-  for _, batch in ipairs(site) do batches[#batches + 1] = batch end
+  local opts = asked(context)
+  opts.keyOf = function(itemID) return held[itemID] and acq.OnlyKey(held[itemID], itemID) or nil end
+  for _, batch in ipairs(SiteLots.Batches(SiteLots.lots, context, opts)) do batches[#batches + 1] = batch end
   return batches
 end
