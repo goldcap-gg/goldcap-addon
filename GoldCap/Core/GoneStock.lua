@@ -11,7 +11,8 @@ local _, GC = ...
 -- fewer of them. Short is judged twice, at least three days apart, and the second time the bags and
 -- the mailbox have been read again at least an auction's length after the first: a lot that expires
 -- comes back by mail, and one that sells is reconciled from that same mailbox. Then the smaller of
--- the two shortfalls is written off, the oldest units first. Whenever it is unsure, it waits.
+-- the two shortfalls is written off, the oldest units first, those of a suffix in the bags last.
+-- Whenever it is unsure, it waits.
 --
 -- Where this differs from the site: the site sees only uploads, so it waits for every place to be
 -- read again after the purchase. This client is the witness itself. Nothing enters the bank while it
@@ -173,7 +174,8 @@ function G.Run(now)
     elseif d.verdict == "clear" then
       state[itemID] = nil
     elseif d.verdict == "write_off" then
-      written = written + A.WriteOff(itemID, d.amount, now, ctx, active)
+      local inHand = count(readings.bags, itemID) > 0 and HR.BagKeys and HR.BagKeys(itemID) or nil
+      written = written + A.WriteOff(itemID, d.amount, now, ctx, active, inHand)
       state[itemID] = nil
     end
   end

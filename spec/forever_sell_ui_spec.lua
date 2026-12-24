@@ -577,6 +577,7 @@ describe("SELL's pace view on WoW: Forever", function()
       local scope = GC.Ledger.Context()
       GC.Acquisitions.Record({ source = "goldcap", itemID = 10, positionKey = KEY, quantity = 1, total = 18000,
         acquiredAt = 100, evidenceKey = "deal:1", character = scope.char, region = scope.region })
+      GC.Acquisitions.RecordPost(KEY, 10, "Pants of Shadow Protection", scope.char, scope.region, 1, 200, 30000)
       assert.equal(1, GC.Acquisitions.WriteOff(10, 1, 500, scope))
       show()
       assert.equal(15000, position().lowered.unit)

@@ -268,6 +268,9 @@ describe("Acquisition store", function()
       return record({ itemID = 7433, positionKey = key, quantity = 1, total = total or 2000, acquiredAt = at,
         evidenceKey = evidence, itemName = "Twilight Gloves" })
     end
+    local function listed(key, at, price)
+      assert.truthy(GC.Acquisitions.RecordPost(key, 7433, "Twilight Gloves", context.char, context.region, 1, at, price or 3000))
+    end
     local function held(...)
       local seen = {}
       for i, key in ipairs({ ... }) do seen[i] = { itemID = 7433, positionKey = key, itemName = "Twilight Gloves" } end
@@ -277,7 +280,8 @@ describe("Acquisition store", function()
 
     it("takes its cost back, whichever write-off took it, once", function()
       local batch = gloves(HEALING, "deal:1", 100)
-      local retired = "retired\1" .. batch.id .. "\0011797880363"
+      listed(HEALING, 200)
+      local retired = table.concat({ "retired", batch.id, "500" }, "\1")
       assert.truthy(GC.Acquisitions.Consume(HEALING, 1, retired, 500, context))
       assert.is_nil(GC.Acquisitions.UnitCostFor(7433, HEALING))
       assert.equal(1, back(HEALING))
@@ -295,6 +299,8 @@ describe("Acquisition store", function()
       gloves(HEALING, "deal:1", 100, 1000)
       gloves(HEALING, "deal:2", 200, 3000)
       gloves(SORCERER, "deal:3", 300, 5000)
+      listed(HEALING, 400)
+      listed(SORCERER, 400)
       assert.equal(3, GC.Acquisitions.WriteOff(7433, 3, 500, context))
       assert.equal(0, back(PLAIN))
       assert.equal(1, back(HEALING)) -- the newest of the two
@@ -307,14 +313,39 @@ describe("Acquisition store", function()
 
     it("is not one that was sold", function()
       local batch = gloves(HEALING, "deal:1", 100)
+      listed(HEALING, 200)
       assert.truthy(GC.Acquisitions.Consume(HEALING, 1, "sale:1", 500, context))
       assert.equal(0, back(HEALING))
       assert.equal(0, batch.remainingQty)
       assert.is_true(batch.consumedEvidenceKeys["sale:1"])
     end)
 
+    -- Another of the same piece drops, or is made: what was bought to disenchant was never up, and the
+    -- new piece's own listing says nothing of the old one.
+    for name, key in pairs({ ["with no suffix"] = PLAIN, ["with a suffix"] = HEALING }) do
+      it(name .. " must have been up between the purchase and the write-off", function()
+        gloves(key, "deal:1", 100, 90000)
+        listed(key, 99) -- an earlier piece
+        assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 500, context))
+        assert.equal(0, back(key))
+        listed(key, 501) -- the new one
+        assert.equal(0, back(key))
+        assert.is_nil(GC.Acquisitions.UnitCostFor(7433, key))
+      end)
+    end
+
+    it("counts as up by any sight of it kept: at a price since changed, too", function()
+      gloves(PLAIN, "deal:1", 100)
+      listed(PLAIN, 50, 9000)
+      listed(PLAIN, 300, 5000)
+      assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 500, context))
+      listed(PLAIN, 700, 4000) -- before SELL drew it again
+      assert.equal(1, back(PLAIN))
+    end)
+
     it("waits while a purchase of an unknown version or price may be the piece", function()
       local lost = gloves(HEALING, "deal:1", 100)
+      listed(HEALING, 200)
       assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 500, context))
       local unknown = GC.Acquisitions.Record({ source = "auction_house", itemID = 7433, quantity = 1, total = 700,
         acquiredAt = 600, evidenceKey = "mail:1", character = context.char, region = context.region })
@@ -324,22 +355,16 @@ describe("Acquisition store", function()
       db.acquisitionPending[1] = { id = "pending:1", itemID = 7433, character = context.char, region = context.region }
       assert.equal(0, back(HEALING))
       db.acquisitionPending[1] = nil
+      GC.SiteLots = { Items = function(ctx) assert.equal(context, ctx); return { [7433] = true } end }
+      assert.equal(0, back(HEALING)) -- bought on another computer
+      GC.SiteLots.Items = function() return { [42] = true } end
       assert.equal(1, back(HEALING))
       assert.equal(1, lost.remainingQty)
     end)
 
-    it("without a suffix must have been up for auction since it was bought: another may have dropped", function()
-      gloves(PLAIN, "deal:1", 100)
-      assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 500, context))
-      assert.equal(0, back(PLAIN))
-      GC.Acquisitions.RecordPost(PLAIN, 7433, "Twilight Gloves", context.char, context.region, 1, 99, 3000)
-      assert.equal(0, back(PLAIN)) -- an earlier piece's
-      GC.Acquisitions.RecordPost(PLAIN, 7433, "Twilight Gloves", context.char, context.region, 1, 100, 3000)
-      assert.equal(1, back(PLAIN))
-    end)
-
     it("is only this character's and region's, and never a commodity", function()
       gloves(HEALING, "deal:1", 100)
+      listed(HEALING, 200)
       record({ evidenceKey = "deal:2", quantity = 1 })
       assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 500, context))
       assert.equal(1, GC.Acquisitions.WriteOff(42, 1, 500, context))
@@ -347,21 +372,37 @@ describe("Acquisition store", function()
       assert.equal(0, GC.Acquisitions.ReturnWrittenOff(held(HEALING), { char = "A-R", region = "us" }, 900))
       assert.equal(0, GC.Acquisitions.ReturnWrittenOff({ { itemID = 42, positionKey = "commodity:42" }, { itemID = 7433 } }, context, 900))
       assert.equal(0, GC.Acquisitions.ReturnWrittenOff(nil, context, 900))
+      assert.equal(1, back(HEALING))
     end)
 
-    -- One suffix in the bags, the other gone: the write-off counts by item and takes the older one.
-    it("is written off after the others the next time, so the one that is gone goes", function()
-      local healing = gloves(HEALING, "deal:1", 100)
-      local sorcerer = gloves(SORCERER, "deal:2", 200)
-      assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 500, context))
-      assert.equal(0, healing.remainingQty)
-      assert.equal(1, back(HEALING))
+    it("is written off after the others the next time, the one longest back first", function()
+      local healing, sorcerer = gloves(HEALING, "deal:1", 100), gloves(SORCERER, "deal:2", 200)
+      listed(HEALING, 300)
+      listed(SORCERER, 300)
+      assert.equal(2, GC.Acquisitions.WriteOff(7433, 2, 500, context))
+      assert.equal(2, back(HEALING, SORCERER))
+      -- The sorcerer's goes for good; the write-off, by item, takes the older healing's first.
       assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 1000, context))
+      assert.equal(0, healing.remainingQty)
+      assert.equal(1, GC.Acquisitions.ReturnWrittenOff(held(HEALING), context, 1100))
+      assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 1500, context))
       assert.equal(1, healing.remainingQty)
       assert.equal(0, sorcerer.remainingQty)
-      assert.equal(1, GC.Acquisitions.WriteOff(7433, 1, 2000, context)) -- gone too in the end
-      assert.equal(0, healing.remainingQty)
     end)
+  end)
+
+  it("writes off a version in the bags after the ones that are not, and takes it when no other is left", function()
+    local bear = record({ itemID = 7, positionKey = "item:7:20:1:0", quantity = 1, evidenceKey = "deal:1", acquiredAt = 1 })
+    local bearNew = record({ itemID = 7, positionKey = "item:7:20:1:0", quantity = 1, evidenceKey = "deal:2", acquiredAt = 2 })
+    local owl = record({ itemID = 7, positionKey = "item:7:20:2:0", quantity = 1, evidenceKey = "deal:3", acquiredAt = 3 })
+    local unknown = GC.Acquisitions.Record({ source = "auction_house", itemID = 7, quantity = 1, total = 5,
+      acquiredAt = 4, evidenceKey = "deal:4", character = context.char, region = context.region })
+    local bags = { ["item:7:20:1:0"] = 1 }
+    assert.equal(3, GC.Acquisitions.WriteOff(7, 3, 20, context, nil, bags))
+    assert.same({ 0, 1, 0, 0 }, { bear.remainingQty, bearNew.remainingQty, owl.remainingQty, unknown.remainingQty })
+    assert.same({ ["item:7:20:1:0"] = 1 }, bags)
+    assert.equal(1, GC.Acquisitions.WriteOff(7, 1, 21, context, nil, bags))
+    assert.equal(0, bearNew.remainingQty)
   end)
 
   it("rejects overspending and repeated sale evidence atomically", function()

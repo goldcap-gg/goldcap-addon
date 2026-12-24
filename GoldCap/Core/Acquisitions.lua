@@ -575,15 +575,15 @@ end
 
 --- Stops counting `quantity` units of `itemID` as `context`'s stock, the oldest first, whatever
 --- version each batch is filed under (Core/GoneStock.lua: no place holds them any more). It counts by
---- item, so with one suffix gone and another in the bags it can take the wrong one: ReturnWrittenOff
---- gives that one back, and a batch given back goes after all the others here. All or nothing;
---- returns the units written off. Each batch keeps its purchase, its evidence and what was
+--- item, and one suffix can be gone while another is held: the pieces of `inHand` ({ [position key] =
+--- units in the bags }, optional) go last, and before them the batches ReturnWrittenOff gave back, the
+--- one longest back first. All or nothing; returns the units written off. Each batch keeps its purchase, its evidence and what was
 --- paid; only what it still holds is spent, under a `gone` key, with no realized row (nothing says
 --- what the units fetched). The key makes the same write-off at the same second book nothing twice.
 --- `active`, optional: GetActive(context) as the caller already has it. A thousand write-offs in one
 --- judgement each sorting every batch again took fifteen seconds; each write-off touches only its own
 --- item's batches, so one list serves them all.
-function GC.Acquisitions.WriteOff(itemID, quantity, at, context, active)
+function GC.Acquisitions.WriteOff(itemID, quantity, at, context, active, inHand)
   if not db or not isPositiveInteger(itemID) or not isPositiveInteger(quantity) or not isExactInteger(at)
       or not validContext(context) then
     return 0
@@ -597,9 +597,24 @@ function GC.Acquisitions.WriteOff(itemID, quantity, at, context, active)
     end
   end
   table.sort(lots, function(left, right)
-    if (left.returnedAt ~= nil) ~= (right.returnedAt ~= nil) then return right.returnedAt ~= nil end
+    local leftBack, rightBack = left.returnedAt or 0, right.returnedAt or 0
+    if leftBack ~= rightBack then return leftBack < rightBack end
     return lessByFIFO(left, right)
   end)
+  if type(inHand) == "table" then
+    local first, last, taken = {}, {}, {}
+    for index = #lots, 1, -1 do
+      local key = lots[index].positionKey
+      if key and (inHand[key] or 0) > (taken[key] or 0) then
+        taken[key] = (taken[key] or 0) + lots[index].remainingQty
+        table.insert(last, 1, lots[index])
+      else
+        table.insert(first, 1, lots[index])
+      end
+    end
+    for _, batch in ipairs(last) do first[#first + 1] = batch end
+    lots = first
+  end
   local plan = allocationFor(lots, quantity, true)
   if not plan or plan.coverage ~= "COMPLETE" then return 0 end
   local key = table.concat({ "gone", context.region, context.char, ("%d"):format(itemID), ("%d"):format(at) }, "\1")
@@ -1304,15 +1319,28 @@ function GC.Acquisitions.RepairSuffixKeys(seen, context)
   return moved
 end
 
+-- Whether this exact piece was on the auction house at a moment from `from` to `to`, by what is kept of
+-- its activity: the first and the last sight of it, the last post, the last sight at each price.
+local function wasListedBetween(activity, from, to)
+  if type(activity) ~= "table" then return false end
+  local function within(at) return isExactInteger(at) and at >= from and at <= to end
+  if within(activity.firstSeenAt) or within(activity.lastSeenAt) or within(activity.lastPostedAt) then return true end
+  for _, at in pairs(type(activity.listedUnits) == "table" and activity.listedUnits or {}) do
+    if within(at) then return true end
+  end
+  return false
+end
+
 --- Gives a piece of gear that was written off its purchase back once the player has it in hand again:
 --- otherwise SELL reads "no cost" for good, and may price it under what it cost. The Sold/used button
 --- took whatever was in no bag and not up for auction, pieces back in the mailbox with it (a lot that
---- had expired on 19.12, written off on 21.12), and WriteOff counts by item, not by suffix.
+--- had expired on 19.12, written off on 21.12).
 --- `seen` as RepairSuffixKeys has it. Only as many pieces of an exact key as no open purchase accounts
---- for, the newest purchase first, and none while the item has an open purchase of an unknown version
---- or price, which may be the piece. A piece with no suffix could have dropped for the player since, so
---- it must also have been up for auction after it was bought: what is bought to use or disenchant never
---- is. Returns the pieces given back.
+--- for, the newest purchase first, and none while the item has an open purchase that may be the piece:
+--- one of an unknown version or price, or one made on another computer (Core/SiteLots.lua). The same
+--- piece could also have dropped for the player since, so it must have been up for auction between the
+--- purchase and the write-off: what is bought to use or disenchant never is. Returns the pieces given
+--- back.
 function GC.Acquisitions.ReturnWrittenOff(seen, context, now)
   if not db or type(seen) ~= "table" or not validContext(context) or not isExactInteger(now) then return 0 end
   local short = {}
@@ -1335,17 +1363,19 @@ function GC.Acquisitions.ReturnWrittenOff(seen, context, now)
           short[key] = short[key] - batch.remainingQty
         end
       elseif key and short[key] and batch.originalQty == 1 and isPositiveInteger(batch.originalTotal) then
-        local activity = db.acquisitionActivity[GC.Acquisitions.ScopeKey(key, context)]
-        local suffix = tonumber(key:match("^item:%d+:%-?%d+:(%-?%d+):")) or 0
-        if suffix ~= 0 or (type(activity) == "table" and isExactInteger(activity.lastSeenAt)
-            and activity.lastSeenAt >= (batch.acquiredAt or now)) then
-          for evidence, present in pairs(type(batch.consumedEvidenceKeys) == "table" and batch.consumedEvidenceKeys or {}) do
-            if present and isWriteOffKey(evidence) then lost[#lost + 1] = { batch = batch, evidence = evidence } end
+        for evidence, present in pairs(type(batch.consumedEvidenceKeys) == "table" and batch.consumedEvidenceKeys or {}) do
+          -- Both keys end in the second of the write-off.
+          local writtenAt = present and isWriteOffKey(evidence) and tonumber(evidence:match("\1(%d+)$"))
+          if writtenAt and wasListedBetween(db.acquisitionActivity[GC.Acquisitions.ScopeKey(key, context)],
+              batch.acquiredAt or now, writtenAt) then
+            lost[#lost + 1] = { batch = batch, evidence = evidence }
           end
         end
       end
     end
   end
+  if #lost == 0 then return 0 end
+  for itemID in pairs(GC.SiteLots and GC.SiteLots.Items and GC.SiteLots.Items(context) or {}) do unsure[itemID] = true end
   table.sort(lost, function(left, right) return lessByFIFO(right.batch, left.batch) end)
   local returned = 0
   for _, row in ipairs(lost) do
