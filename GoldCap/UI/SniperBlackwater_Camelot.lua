@@ -91,7 +91,8 @@ end
 
 -- Whether an item is a commodity, nil while nobody can say, and how many of it a bag slot holds. What the
 -- client said once is kept: it lets an item go within seconds (Core/ForeverValue.lua), and a press of ADD
--- would then write other counts than the rows show.
+-- would then write other counts than the rows show. A recipe, a piece of gear or a pet is no commodity
+-- whether or not the client holds it: ten a day sold, and the board said to buy two (owner, 2026-12-26).
 local stacks = {}
 local function stackOf(itemID)
   local stack = stacks[itemID] or (_G.C_Item and GC.Util.Ask(_G.C_Item.GetItemMaxStackSizeByID, itemID))
@@ -99,6 +100,7 @@ local function stackOf(itemID)
   stacks[itemID] = stack
   local commodity = (GC.db and GC.db.commodityByItem or {})[itemID]
   if commodity == nil and stack then commodity = stack > 1 end
+  if commodity == nil and GC.ForeverDeals.KindOf(itemID) ~= "other" then commodity = false end
   return commodity, stack
 end
 
@@ -947,6 +949,7 @@ local due, judge = false, false
 events:SetScript("OnEvent", function(_, _, itemID, loaded)
   if loaded == false or not (state.missing[itemID] or state.waits[itemID]) then return end
   judge = judge or state.waits[itemID] == true
+  if judge then stackOf(itemID) end   -- now: by the beat the client may have let it go
   if due then return end
   due = true
   C_Timer.After(0.3, function()

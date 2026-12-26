@@ -157,7 +157,8 @@ describe("Blackwater board", function()
     GC.db = { runs = {} }
     for _, module in ipairs({ "Core/Game.lua", "Core/ImportString.lua", "Core/Data.lua", "Core/ForeverFold.lua",
       "Core/ForeverWeek.lua", "Core/ForeverScan.lua", "Core/ForeverValue.lua", "Core/ForeverItemMarket.lua",
-      "Core/ForeverFlips.lua", "Core/ForeverNames.lua", "Core/AppRuns.lua", "Core/Acquisitions.lua",
+      "Core/ForeverFlips.lua", "Core/ForeverDeals.lua", "Core/ForeverGearLoop.lua", "Core/ForeverKinds.lua",
+      "Core/ForeverNames.lua", "Core/AppRuns.lua", "Core/Acquisitions.lua",
       "Core/GroupRules.lua", "Core/HoldingsRecord.lua", "Core/DealCard.lua", "UI/DealCard.lua" }) do
       helper.loadModule(module, GC)
     end
@@ -199,11 +200,13 @@ describe("Blackwater board", function()
   local function read(place, items, at)
     assert.is_true(GC.HoldingsRecord.Record(ME, "eu", place, items, true, at or clock))
   end
-  local function itemInfo(itemID)
+  -- `after`: what comes between the client's word and the board's next beat.
+  local function itemInfo(itemID, after)
     for _, f in ipairs(events) do
       local on = W.state(f).scripts and W.state(f).scripts.OnEvent
       if on then on(f, "GET_ITEM_INFO_RECEIVED", itemID, true) end
     end
+    if after then after() end
     for _, t in ipairs(timers) do if t.s == 0.3 then t.fn() end end
     timers = {}
   end
@@ -757,6 +760,31 @@ describe("Blackwater board", function()
     item.GetItemMaxStackSizeByID = says
     itemInfo(HERB)
     assert.equal("buy 3 of 3", textOf(rowOf(ELIXIR).bwQty))
+    assert.equal("buy 100 of 500", textOf(rowOf(HERB).bwQty))
+  end)
+
+  -- The owner's client, 2026-12-26: "buy 2 of 45" of a formula ten of which sell a day, as of a commodity.
+  it("takes a recipe for no commodity while the client says nothing of its stack", function()
+    local item = _G.C_Item
+    item.GetItemMaxStackSizeByID = function() return nil end
+    item.GetItemInfoInstant = function(id)
+      return id, "", "", "", 1, id == ELIXIR and 9 or 7, 0
+    end
+    attach()
+    open()
+    assert.equal("buy 3 of 3", textOf(rowOf(ELIXIR).bwQty))
+    for _, id in ipairs(loads) do assert.not_equal(ELIXIR, id) end
+  end)
+
+  -- It lets the item go again before the list is worked out anew.
+  it("reads the stack in the moment the client has the item", function()
+    local here
+    _G.C_Item.GetItemMaxStackSizeByID = function(id) return id == here and 20 or nil end
+    attach()
+    open()
+    assert.is_nil(rowOf(HERB))
+    here = HERB
+    itemInfo(HERB, function() here = nil end)
     assert.equal("buy 100 of 500", textOf(rowOf(HERB).bwQty))
   end)
 
