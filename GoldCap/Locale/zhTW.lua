@@ -2066,40 +2066,42 @@ GC.Locales.zhTW = {
     "已勾選 %d 樣",
   ["after the 5%% cut, at the price each item really sells for at home"] =
     "扣除 5%% 手續費後，按本陣營實際成交價計算",
-  ["Blackwater prices: %s. Press SCAN at its auctioneer to refresh them on the spot."] =
-    "黑水灣價格：%s。在黑水灣拍賣師處點擊掃描，可當場更新。",
+  ["Blackwater prices as of %s. /reload loads the newest."] =
+    "黑水灣價格更新於 %s。輸入 /reload 載入最新價格。",
   ["Your scan of Blackwater, %s ago."] =
     "你在 %s前掃描了黑水灣。",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "你在 %s前掃描了黑水灣：新增 %d 樣，賣光 %d 樣（自 %s 起）。",
   ["Home prices up to %s old"] =
     "本陣營價格最早為 %s前",
-  ["Blackwater has %d at a good price."] =
-    "黑水灣有 %d 件價格合適。",
-  ["Blackwater has %d at a good price. Buy %d: home buys about %s a day from all its sellers, so more would be slow to sell."] =
-    "黑水灣有 %d 件價格合適。買 %d 件就好：本陣營所有賣家每天合計約賣 %s 件，再多會賣得慢。",
-  ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
-    "黑水灣有 %d 件價格合適。買 %d 件就好：再多要占超過 %d 個背包格。",
-  ["Together they cost %s: some are dearer than the cheapest."] =
-    "合計 %s：其中一些比最低價貴。",
-  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
-    "本陣營賣出 %s 件（%d 天內）。以 %s 上架，一兩天就能賣掉。",
-  ["Listed at home now from %s."] =
-    "本陣營目前最低上架價 %s。",
-  ["Nobody at home lists one now."] =
-    "本陣營目前沒有人上架。",
+  ["for %d, after the 5%% cut"] =
+    "共 %d 件，扣除 5%% 手續費後",
+  ["Only %d: home buys about %s a day, and others sell there too."] =
+    "只買 %d 件：本陣營每天約賣 %s 件，而且還有別的賣家。",
+  ["Only %d: GoldCap stops at %d bag slots of one item."] =
+    "只買 %d 件：同一物品 GoldCap 最多占 %d 個背包格。",
+  ["AT BLACKWATER"] =
+    "在黑水灣",
+  ["Pay at most"] =
+    "買價不超過",
+  ["You spend"] =
+    "你花費",
+  ["AT HOME"] =
+    "在本陣營",
+  ["Cheapest now"] =
+    "目前最低價",
   ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
     "這個面板需要物品在本陣營的成交價。goldcap.gg 會透過 GoldCap Companion 送來。",
-  ["No Blackwater prices yet. Press SCAN at its auctioneer, or type /reload after the Companion's next sync."] =
-    "還沒有黑水灣的價格。在黑水灣拍賣師處點擊掃描，或在 Companion 下次同步後輸入 /reload。",
+  ["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."] =
+    "還沒有黑水灣的價格。Companion 會從 goldcap.gg 帶來：等它下次同步後輸入 /reload。",
   ["Nothing at Blackwater is worth carrying home right now."] =
     "目前黑水灣沒有值得帶回本陣營的東西。",
   ["This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."] =
     "這裡是中立的黑水灣拍賣場。GoldCap 會為「黑水灣」面板讀取這裡，並與你陣營的價格分開保存。",
   ["These prices are %s old. The Companion brings new ones from goldcap.gg."] =
     "這些價格已過去 %s。Companion 會從 goldcap.gg 帶來新價格。",
-  ["they cost %s"] =
-    "花費 %s",
+  ["to buy it all: %s"] =
+    "全部買下：%s",
   ["They go to BUY as the list %s"] =
     "以清單 %s 加入 BUY",
   ["YOU MAKE"] =

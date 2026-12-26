@@ -2246,44 +2246,46 @@ GC.Locales.ukUA = {
     "Позначено: %d",
   ["after the 5%% cut, at the price each item really sells for at home"] =
     "після 5%% комісії, за ціною, за яку кожен предмет удома справді купують",
-  ["Blackwater prices: %s. Press SCAN at its auctioneer to refresh them on the spot."] =
-    "Ціни Чорноводдя: %s. Натисніть СКАН біля його аукціоніста, щоб оновити їх на місці.",
+  ["Blackwater prices as of %s. /reload loads the newest."] =
+    "Ціни Чорноводдя на %s. Найновіші завантажить /reload.",
   ["Your scan of Blackwater, %s ago."] =
     "Ваш скан Чорноводдя, %s тому.",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "Ваш скан Чорноводдя, %s тому: нових %d, розкуплено %d з %s.",
   ["Home prices up to %s old"] =
     "Ціни вдома: до %s тому",
-  ["Blackwater has %d at a good price."] =
-    "У Чорноводді за доброю ціною: %d.",
-  ["Blackwater has %d at a good price. Buy %d: home buys about %s a day from all its sellers, so more would be slow to sell."] =
-    "У Чорноводді за доброю ціною: %d. Купіть %d: удома в усіх продавців разом купують близько %s на день, зайве продаватиметься довго.",
-  ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
-    "У Чорноводді за доброю ціною: %d. Купіть %d: більше займе понад %d комірок у сумках.",
-  ["Together they cost %s: some are dearer than the cheapest."] =
-    "Разом вони коштують %s: частина дорожча за найдешевший.",
-  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
-    "Продано вдома: %s шт. за %d дн. Виставте за %s, і куплять за день-два.",
-  ["Listed at home now from %s."] =
-    "Зараз удома виставлено від %s.",
-  ["Nobody at home lists one now."] =
-    "Зараз удома його ніхто не продає.",
+  ["for %d, after the 5%% cut"] =
+    "за %d шт., після 5%% комісії",
+  ["Only %d: home buys about %s a day, and others sell there too."] =
+    "Лише %d: удома купують близько %s на день, і продаєте не лише ви.",
+  ["Only %d: GoldCap stops at %d bag slots of one item."] =
+    "Лише %d: під один предмет GoldCap займає не більше %d комірок у сумках.",
+  ["AT BLACKWATER"] =
+    "У ЧОРНОВОДДІ",
+  ["Pay at most"] =
+    "Платіть не більше",
+  ["You spend"] =
+    "Ви витратите",
+  ["AT HOME"] =
+    "УДОМА",
+  ["Cheapest now"] =
+    "Зараз найдешевше",
   ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
     "Цій дошці потрібні ціни, за якими речі вдома справді продаються. Їх надсилає goldcap.gg через GoldCap Companion.",
-  ["No Blackwater prices yet. Press SCAN at its auctioneer, or type /reload after the Companion's next sync."] =
-    "Цін Чорноводдя ще немає. Натисніть СКАН біля його аукціоніста або введіть /reload після наступної синхронізації Companion.",
+  ["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."] =
+    "Цін Чорноводдя ще немає. Їх привезе Companion з goldcap.gg: введіть /reload після його наступної синхронізації.",
   ["Nothing at Blackwater is worth carrying home right now."] =
     "Зараз у Чорноводді немає нічого, що варто везти додому.",
   ["This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."] =
     "Це Чорноводдя, нейтральний аукціон. GoldCap читає його для дошки ЧОРНОВОДДЯ й тримає окремо від цін вашої фракції.",
   ["These prices are %s old. The Companion brings new ones from goldcap.gg."] =
     "Ціни отримано %s тому. Нові привезе Companion з goldcap.gg.",
-  ["they cost %s"] =
-    "коштують %s",
+  ["to buy it all: %s"] =
+    "купити все: %s",
   ["They go to BUY as the list %s"] =
     "Потраплять до BUY списком «%s»",
   ["YOU MAKE"] =
-    "ВИ ОТРИМАЄТЕ",
+    "ПРИБУТОК",
   ["YOU SPEND"] =
     "ВИ ВИТРАТИТЕ",
   ["Sells from %d%% of listings"] =

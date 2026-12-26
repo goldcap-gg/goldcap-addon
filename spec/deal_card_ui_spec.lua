@@ -124,6 +124,23 @@ describe("deal card", function()
     assert.is_true(third < first)
   end)
 
+  -- WoW: Forever's BLACKWATER board (UI/SniperBlackwater_Camelot.lua): no deal and no verdict, so the
+  -- model says what the pill reads, and its facts are in parts, each under a name of its own.
+  it("draws a pill of the model's own, and the facts in parts with a name over each", function()
+    GC.DealCardUI.Show(owner, { pill = { tone = "safe", text = "buy 2 of 2" }, facts = {
+      { left = "AT BLACKWATER", tone = "head" }, { left = "You spend", right = "14g 98s", tone = "plain" },
+      { left = "AT HOME", tone = "head" }, { left = "Post at", right = "9g 69s each", tone = "plain" } } }, window(100))
+    local card = GC.DealCardUI._Frame()
+    assert.equal("buy 2 of 2", card.pill.text:GetText())
+    local function y(i) return W.state(card.facts[i].left).points[1][5] end
+    assert.equal(y(1) - y(2), y(3) - y(4))
+    assert.is_true(y(2) - y(3) > y(1) - y(2))
+    local B = GC.Kit.Tokens.blizzard
+    assert.same(B.gold, W.state(card.facts[1].left).color)
+    assert.same(B.text2, W.state(card.facts[2].left).color)
+    assert.equal("", card.facts[1].right:GetText())
+  end)
+
   it("draws no scale and no number when the model has none", function()
     local m = model()
     m.scale, m.big = nil, nil

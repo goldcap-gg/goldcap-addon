@@ -4,7 +4,8 @@ local _, GC = ...
 -- nothing else; what GoldCap says about the deal is drawn here, on a frame of its own, docked flush
 -- under the tooltip (over it when the screen has no room below), as wide as the tooltip and never
 -- narrower than MIN_W. What it shows is decided in Core/DealCard.lua; the row builds the model
--- (GC.Sniper._CardModel) and this only draws it.
+-- (GC.Sniper._CardModel) and this only draws it. A row of WoW: Forever's BLACKWATER board hangs one
+-- too, with a pill of its own (`pill`), as it has no live verdict to name.
 --
 -- The card is a child of GameTooltip, so it hides with it, takes its scale and strata, and can
 -- never be left on screen behind it. It also hides the moment the tooltip is cleared for anything
@@ -20,7 +21,7 @@ local REFRESH_SECONDS = 0.5
 
 -- Tooltip-ground colours (Tokens.blizzard: the tooltip stays dark in every skin), per tone.
 local TONE = { safe = "profit", profit = "profit", good = "profit", warn = "warn", refuse = "loss",
-  loss = "loss", muted = "text3", dim = "text3" }
+  loss = "loss", muted = "text3", dim = "text3", plain = "text2", head = "gold" }
 local function colour(tone)
   local B = GC.Kit.Tokens.blizzard
   return B[TONE[tone] or "text2"] or B.text2
@@ -145,7 +146,8 @@ function UI.Layout()
   local edge = refused and B.text4 or B.gold
   f.edge:SetColorTexture(edge[1], edge[2], edge[3], 1)
 
-  local pill = DC.Pill(m.deal, m.verdict, m.verdict and m.verdict.at and m.now and (m.now() - m.verdict.at) or nil)
+  local pill = m.pill
+    or DC.Pill(m.deal, m.verdict, m.verdict and m.verdict.at and m.now and (m.now() - m.verdict.at) or nil)
   f.pill:SetLabel(pill.text, colour(pill.tone))
   f.pill:SetWidth(textWidth(f.pill.text, 60) + 14)
   -- As wide as the tooltip, never under MIN_W, and wider still when a language's pill beside the
@@ -265,6 +267,8 @@ function UI.Layout()
       right:SetJustifyH("RIGHT")
       return { left = left, right = right }
     end)
+    -- A fact with the tone `head` names the ones under it, and stands off those above.
+    if fact.tone == "head" and i > 1 then y = y - GAP end
     local value = fact.copper and GC.Util.CoinText(fact.copper) or fact.right or ""
     if fact.copper and fact.right then value = value .. " · " .. fact.right end
     paint(row.left, fact.tone and colour(fact.tone) or B.text3)

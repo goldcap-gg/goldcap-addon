@@ -2173,40 +2173,42 @@ GC.Locales.itIT = {
     "Spuntati: %d",
   ["after the 5%% cut, at the price each item really sells for at home"] =
     "dopo la commissione del 5%%, al prezzo a cui ogni oggetto si vende davvero a casa",
-  ["Blackwater prices: %s. Press SCAN at its auctioneer to refresh them on the spot."] =
-    "Prezzi di Acquanera: %s. Premi SCANSIONA dal suo banditore per aggiornarli sul posto.",
+  ["Blackwater prices as of %s. /reload loads the newest."] =
+    "Prezzi di Acquanera delle %s. /reload carica i più recenti.",
   ["Your scan of Blackwater, %s ago."] =
     "La tua scansione di Acquanera, %s fa.",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "La tua scansione di Acquanera, %s fa. Nuovi: %d, esauriti: %d dalle %s.",
   ["Home prices up to %s old"] =
     "Prezzi di casa vecchi al massimo di %s",
-  ["Blackwater has %d at a good price."] =
-    "Acquanera ne ha %d a buon prezzo.",
-  ["Blackwater has %d at a good price. Buy %d: home buys about %s a day from all its sellers, so more would be slow to sell."] =
-    "Acquanera ne ha %d a buon prezzo. Comprane %d: a casa se ne vendono circa %s al giorno tra tutti i venditori; se ne compri di più, si venderanno lentamente.",
-  ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
-    "Acquanera ne ha %d a buon prezzo. Comprane %d: per averne di più servirebbero oltre %d slot nelle borse.",
-  ["Together they cost %s: some are dearer than the cheapest."] =
-    "Insieme costano %s: alcuni sono più cari del più economico.",
-  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
-    "Venduti a casa: %s in %d giorni. Mettilo all'asta a %s per venderlo in un giorno o due.",
-  ["Listed at home now from %s."] =
-    "A casa ora in vendita da %s.",
-  ["Nobody at home lists one now."] =
-    "A casa ora nessuno lo vende.",
+  ["for %d, after the 5%% cut"] =
+    "per %d, dopo la commissione del 5%%",
+  ["Only %d: home buys about %s a day, and others sell there too."] =
+    "Solo %d: a casa se ne vendono circa %s al giorno, e li vendono anche altri.",
+  ["Only %d: GoldCap stops at %d bag slots of one item."] =
+    "Solo %d: GoldCap non occupa più di %d slot nelle borse con un solo oggetto.",
+  ["AT BLACKWATER"] =
+    "AD ACQUANERA",
+  ["Pay at most"] =
+    "Paga al massimo",
+  ["You spend"] =
+    "Spendi",
+  ["AT HOME"] =
+    "A CASA",
+  ["Cheapest now"] =
+    "Il più economico ora",
   ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
     "Questa lista ha bisogno dei prezzi a cui gli oggetti si vendono a casa. goldcap.gg li invia con il GoldCap Companion.",
-  ["No Blackwater prices yet. Press SCAN at its auctioneer, or type /reload after the Companion's next sync."] =
-    "Ancora nessun prezzo di Acquanera. Premi SCANSIONA dal suo banditore o scrivi /reload dopo la prossima sincronizzazione del Companion.",
+  ["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."] =
+    "Non ci sono ancora prezzi di Acquanera. Il Companion li porta da goldcap.gg: scrivi /reload dopo la sua prossima sincronizzazione.",
   ["Nothing at Blackwater is worth carrying home right now."] =
     "Al momento niente ad Acquanera vale la pena di essere portato a casa.",
   ["This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."] =
     "Questa è la casa d'aste di Acquanera, quella neutrale. GoldCap la legge per la lista ACQUANERA e la tiene separata dai prezzi della tua fazione.",
   ["These prices are %s old. The Companion brings new ones from goldcap.gg."] =
     "Questi prezzi hanno %s. Il Companion ne porta di nuovi da goldcap.gg.",
-  ["they cost %s"] =
-    "costano %s",
+  ["to buy it all: %s"] =
+    "comprare tutto: %s",
   ["They go to BUY as the list %s"] =
     "Finiscono in BUY come lista %s",
   ["YOU MAKE"] =

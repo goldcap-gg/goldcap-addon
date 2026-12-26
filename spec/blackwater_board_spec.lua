@@ -138,17 +138,22 @@ describe("Blackwater board", function()
       RequestLoadItemDataByID = function(id) loads[#loads + 1] = id end,
     }
     _G.ITEM_QUALITY_COLORS = { [2] = { r = 0.12, g = 1, b = 0, hex = "|cff1eff00" } }
-    _G.GameTooltip = { SetOwner = function() end, SetText = function(_, text) tip = { plain(text) } end,
-      -- A long line comes broken by GC.Util.WrapText.
-      AddLine = function(_, text) tip[#tip + 1] = (plain(text):gsub("\n", " ")) end,
-      Show = function() end, Hide = function() end }
+    -- The game's tooltip: a frame, for the row's card docks on it (the real UI/DealCard.lua).
+    _G.GameTooltip = W.CreateFrame("GameTooltip")
+    _G.GameTooltip:SetSize(240, 300)
+    function _G.GameTooltip.SetOwner() end
+    function _G.GameTooltip.GetBottom() return 400 end
+    function _G.GameTooltip.GetTop() return 700 end
+    function _G.GameTooltip.GetLeft() return 900 end
+    function _G.GameTooltip.SetText(_, text) tip = { plain(text) } end
+    function _G.GameTooltip.AddLine(_, text) tip[#tip + 1] = plain(text) end
 
     GC = helper.loadModule("UI/Theme.lua", {})
     GC.db = { runs = {} }
     for _, module in ipairs({ "Core/Game.lua", "Core/ImportString.lua", "Core/Data.lua", "Core/ForeverFold.lua",
       "Core/ForeverWeek.lua", "Core/ForeverScan.lua", "Core/ForeverValue.lua", "Core/ForeverItemMarket.lua",
       "Core/ForeverFlips.lua", "Core/ForeverNames.lua", "Core/AppRuns.lua", "Core/Acquisitions.lua",
-      "Core/GroupRules.lua", "Core/HoldingsRecord.lua" }) do
+      "Core/GroupRules.lua", "Core/HoldingsRecord.lua", "Core/DealCard.lua", "UI/DealCard.lua" }) do
       helper.loadModule(module, GC)
     end
     GC.Ledger = { Context = function() return { char = ME, region = "eu" } end }
@@ -224,7 +229,7 @@ describe("Blackwater board", function()
     -- 1405000 + 80500 + 60500 after the cut, for 2300000 + 100000 + 25000.
     assert.equal("+" .. money(1546000), textOf(ui().banner.big))
     assert.equal("after the 5% cut, at the price each item really sells for at home", textOf(ui().banner.what))
-    assert.equal("they cost " .. money(2425000), textOf(ui().banner.cost))
+    assert.equal("to buy it all: " .. money(2425000), textOf(ui().banner.cost))
     -- The other chips go dark under it, and come back as they were when it is let go.
     assert.equal("active", host.boardChips.blackwater.variant)
     assert.equal("ghost", host.boardChips.commodities.variant)
@@ -233,15 +238,15 @@ describe("Blackwater board", function()
   it("says of a row what a unit costs, how many to take, what it sells for and what they all make", function()
     open()
     local cells = {
-      -- Three at 50g and 90g each, 130g by its sales, listed at home from 150g.
-      { ELIXIR, "Recipe: Greater Arcane Elixir", money(500000), "buy 3 of 3", money(1300000), "now from 150g",
-        "+" .. money(1405000), "+61%", "home buys about 6 a day" },
+      -- One at 50g and two at 90g: 76g each, and so the row adds up. 130g by its sales, listed at home from 150g.
+      { ELIXIR, "Recipe: Greater Arcane Elixir", money(766666), "buy 3 of 3", money(1300000), "now from 150g",
+        "+" .. money(1405000), "for 3 · +61%", "home buys about 6 a day" },
       -- A quarter of a day is 150 of it, five bag slots 100.
-      { HERB, "Gromsblood", money(1000), "buy 100 of 500", money(1900), "now from 19s 1c", "+" .. money(80500), "+80%",
-        "home buys about 600 a day" },
+      { HERB, "Gromsblood", money(1000), "buy 100 of 500", money(1900), "now from 19s 1c", "+" .. money(80500),
+        "for 100 · +80%", "home buys about 600 a day" },
       -- 14 a week: ten percent under its median, and one at a time.
       { WRAPS, "Forgotten Wraps", money(25000), "buy 1 of 3", money(90000), "none listed now", "+" .. money(60500),
-        "+242%", "home buys about 2 a day" },
+        "for 1 · +242%", "home buys about 2 a day" },
     }
     for _, c in ipairs(cells) do
       local row = rowOf(c[1])
@@ -251,37 +256,57 @@ describe("Blackwater board", function()
     end
   end)
 
-  it("says in a row's tooltip why that many, what to post it at and what is listed at home", function()
-    open()
-    local function hover(itemID)
-      local row = rowOf(itemID)
-      W.state(row).scripts.OnEnter(row)
-      return tip
+  -- What the card under a hovered row's tooltip says, from the top: a fact as { label, value }.
+  local function hover(itemID)
+    W.state(rowOf(itemID)).scripts.OnEnter(rowOf(itemID))
+    local card = GC.DealCardUI._Frame()
+    local out = { textOf(card.pill.text), { textOf(card.bigLabel), textOf(card.bigValue) },
+      { textOf(card.subLabel), textOf(card.subValue) } }
+    for _, note in ipairs(card.notes) do if shown(note) then out[#out + 1] = textOf(note) end end
+    for _, fact in ipairs(card.facts) do
+      if shown(fact.left) then out[#out + 1] = { textOf(fact.left), textOf(fact.right) } end
     end
-    -- One at 50g and two at 90g: three times the cheapest is not what they cost.
-    assert.same({ "item 13493", " ", "Blackwater has 3 at a good price.",
-      "Together they cost " .. money(2300000) .. ": some are dearer than the cheapest.",
-      "Sold at home: 42 in 7 days. Post it at " .. money(1300000) .. " to sell it in a day or two.",
-      "Listed at home now from " .. money(1500000) .. "." }, hover(ELIXIR))
-    assert.same({ "item 9433", " ",
-      "Blackwater has 3 at a good price. Buy 1: home buys about 2 a day from all its sellers, so more would be slow to sell.",
-      "Sold at home: 14 in 7 days. Post it at " .. money(90000) .. " to sell it in a day or two.",
-      "Nobody at home lists one now." }, hover(WRAPS))
+    return out
+  end
+
+  it("says on a row's card what to do at each house, and what that goes by", function()
+    open()
+    assert.same({ "buy 3 of 3", { "Profit", "+" .. money(1405000) }, { "for 3, after the 5% cut", "+61%" },
+      { "AT BLACKWATER", "" }, { "You spend", money(2300000) }, { "Pay at most", money(1073913) .. " each" },
+      { "AT HOME", "" }, { "Sells for", money(1300000) .. " each" }, { "Cheapest now", money(1500000) },
+      { "Sold in 7 days", "42" } }, hover(ELIXIR))
+    -- The item's own tooltip keeps the game's lines, and GoldCap's block under every item's stands aside:
+    -- it names other prices for the same item (UI/Tooltip.lua).
+    assert.same({ "item 13493" }, tip)
+    assert.is_true(rowOf(ELIXIR).goldcapOwnLines)
+    assert.same({ "buy 1 of 3", { "Profit", "+" .. money(60500) }, { "for 1, after the 5% cut", "+242%" },
+      "Only 1: home buys about 2 a day, and others sell there too.",
+      { "AT BLACKWATER", "" }, { "You spend", money(25000) }, { "Pay at most", money(74347) .. " each" },
+      { "AT HOME", "" }, { "Sells for", money(90000) .. " each" }, { "Cheapest now", "none listed now" },
+      { "Sold in 7 days", "14" } }, hover(WRAPS))
     -- The herb's 60 buyers took 4,200 of it: the row says 600 a day, and so does this.
-    assert.same({ "Blackwater has 500 at a good price. Buy 100: more would need over 5 bag slots.",
-      "Sold at home: 4,200 in 7 days. Post it at " .. money(1900) .. " to sell it in a day or two." },
-      { hover(HERB)[3], tip[4] })
+    local herb = hover(HERB)
+    assert.same({ "buy 100 of 500", "Only 100: GoldCap stops at 5 bag slots of one item.", { "Sold in 7 days", "4,200" } },
+      { herb[1], herb[4], herb[#herb] })
     -- Forty of them are in the bags already.
     held[HERB] = 40
     BW.OnView("deals")
-    assert.same({ "Blackwater has 500 at a good price. Buy 60: more would need over 5 bag slots.",
-      "You already hold 40" }, { hover(HERB)[3], tip[4] })
-    -- The item's data comes after the hover: the whole tooltip is drawn again.
-    tip = {}
+    herb = hover(HERB)
+    assert.same({ "buy 60 of 500", "Only 60: GoldCap stops at 5 bag slots of one item.", "You already hold 40" },
+      { herb[1], herb[4], herb[5] })
+    -- The item's data comes after the hover: the whole tooltip is drawn again, its card too.
+    GC.DealCardUI.Hide()
     rowOf(HERB).drawAgain(rowOf(HERB))
-    assert.equal("You already hold 40", tip[4])
-    -- GoldCap's own block under every item's tooltip (UI/Tooltip.lua) names other prices for the same item.
-    assert.is_true(rowOf(HERB).goldcapOwnLines)
+    assert.is_true(shown(GC.DealCardUI._Frame()))
+  end)
+
+  -- A row has no room for it in a narrow window.
+  it("says on the card how often one listing sells at home, while anybody knows", function()
+    GC.Data.SellChance = function(id) return ({ [ELIXIR] = 42 })[id] end
+    open()
+    local elixir, wraps = hover(ELIXIR), hover(WRAPS)
+    assert.same({ "Listings that sell", "42%" }, elixir[#elixir])
+    assert.same({ "Sold in 7 days", "14" }, wraps[#wraps])
   end)
 
   it("says to buy half of what it says home buys a day", function()
@@ -384,11 +409,11 @@ describe("Blackwater board", function()
 
   it("says how old both houses' prices are, and drops the home one where there is no room for both", function()
     open()
-    assert.equal(("Blackwater prices: %s. Press SCAN at its auctioneer to refresh them on the spot."):format(
-      os.date("%H:%M", AT)), textOf(ui().dock.note))
+    assert.equal(("Blackwater prices as of %s. /reload loads the newest."):format(os.date("%H:%M", AT)),
+      textOf(ui().dock.note))
     -- The elixir was seen at home 34 minutes before the payload was made, a minute ago.
     assert.equal("Home prices up to 35m old", textOf(ui().dock.homeAge))
-    ui().container:SetSize(500, 400)
+    ui().container:SetSize(400, 400)
     BW.Paint()
     assert.equal("", textOf(ui().dock.homeAge))
   end)
@@ -482,6 +507,13 @@ describe("Blackwater board", function()
           check(code .. " at " .. scale, 524)
           press(ui().head.all)
           check(code .. " at " .. scale .. ", nothing ticked", 524)
+          for _, itemID in ipairs({ ELIXIR, HERB, WRAPS }) do
+            hover(itemID)
+            for _, fact in ipairs(GC.DealCardUI._Frame().facts) do
+              assert.is_true(fact.left:GetUnboundedStringWidth() <= W.state(fact.left).width,
+                code .. " at " .. scale .. ", on the card: " .. textOf(fact.left))
+            end
+          end
         end
       end
       GC.Theme.SetScale(1)
@@ -538,6 +570,9 @@ describe("Blackwater board", function()
     assert.equal("ADD 0 TO BUY", plain(ui().dock.button.label))
     assert.is_false(W.state(ui().dock.button).enabled)
     assert.equal("Tick the flips to buy", textOf(ui().dock.title))
+    -- No icons to keep room for: the words start at the dock's edge, as its note does.
+    local function starts(fs) return W.state(fs).points[1][4] end
+    assert.equal(starts(ui().dock.rule), starts(ui().dock.title))
     for i = 1, 3 do assert.same(coords("plus"), glyph(ui().rows[i].take)) end
     assert.same(coords("plus"), glyph(ui().head.all))
     press(ui().rows[1].take)
@@ -545,6 +580,7 @@ describe("Blackwater board", function()
     assert.equal("ADD 2 TO BUY", plain(ui().dock.button.label))
     assert.is_true(W.state(ui().dock.button).enabled)
     assert.equal("2 ticked", textOf(ui().dock.title))
+    assert.is_true(starts(ui().dock.title) > starts(ui().dock.rule) + ui().dock.stack[1]:GetWidth())
     assert.equal(money(2325000), textOf(ui().dock.spend))
     assert.equal("+" .. money(1465500), textOf(ui().dock.make))
     assert.is_false(shown(ui().rows[2].take.fill))
@@ -747,11 +783,12 @@ describe("Blackwater board", function()
 
   it("says why it is empty: no prices of Blackwater yet, no sales to go by, or nothing worth it", function()
     local cases = {
-      { { B = false, L = false }, "No Blackwater prices yet. Press SCAN at its auctioneer, or type /reload after the Companion's next sync." },
+      { { B = false, L = false }, "No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync." },
       { { H = "12" }, "This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion." },
       { { B = false, L = false, H = false, S = false },
         "This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion." },
-      { { B = tostring(AT), L = false }, ("Nothing at Blackwater is worth carrying home right now.\n\nBlackwater prices: %s. Press SCAN at its auctioneer to refresh them on the spot."):format(os.date("%H:%M", AT)) },
+      { { B = tostring(AT), L = false }, 
+        ("Nothing at Blackwater is worth carrying home right now.\n\nBlackwater prices as of %s. /reload loads the newest."):format(os.date("%H:%M", AT)) },
     }
     open()
     for _, c in ipairs(cases) do

@@ -2178,40 +2178,42 @@ GC.Locales.deDE = {
     "%d markiert",
   ["after the 5%% cut, at the price each item really sells for at home"] =
     "nach 5%% Gebühr, zu dem Preis, zu dem jeder Gegenstand daheim wirklich weggeht",
-  ["Blackwater prices: %s. Press SCAN at its auctioneer to refresh them on the spot."] =
-    "Preise der Schwarzmeerräuber: %s. Drücke SCAN bei ihrem Auktionator, um sie an Ort und Stelle zu aktualisieren.",
+  ["Blackwater prices as of %s. /reload loads the newest."] =
+    "Preise der Schwarzmeerräuber, Stand %s. /reload lädt die neuesten.",
   ["Your scan of Blackwater, %s ago."] =
     "Dein Scan der Schwarzmeerräuber, vor %s",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "Dein Scan der Schwarzmeerräuber, vor %s: %d neu, %d weggekauft seit %s.",
   ["Home prices up to %s old"] =
     "Preise daheim bis zu %s alt",
-  ["Blackwater has %d at a good price."] =
-    "Bei den Schwarzmeerräubern gibt es %d zu einem guten Preis.",
-  ["Blackwater has %d at a good price. Buy %d: home buys about %s a day from all its sellers, so more would be slow to sell."] =
-    "Bei den Schwarzmeerräubern gibt es %d zu einem guten Preis. Kaufe %d: daheim gehen von allen Verkäufern zusammen etwa %s am Tag weg, mehr würde sich nur langsam verkaufen.",
-  ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
-    "Bei den Schwarzmeerräubern gibt es %d zu einem guten Preis. Kaufe %d: mehr bräuchte über %d Taschenplätze.",
-  ["Together they cost %s: some are dearer than the cheapest."] =
-    "Zusammen kosten sie %s: einige sind teurer als das günstigste.",
-  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
-    "Daheim verkauft: %s in %d Tagen. Stelle es für %s ein, dann geht es in ein bis zwei Tagen weg.",
-  ["Listed at home now from %s."] =
-    "Daheim gerade ab %s im Angebot.",
-  ["Nobody at home lists one now."] =
-    "Daheim bietet gerade niemand eins an.",
+  ["for %d, after the 5%% cut"] =
+    "für %d, nach 5%% Gebühr",
+  ["Only %d: home buys about %s a day, and others sell there too."] =
+    "Nur %d: daheim gehen etwa %s am Tag weg, und andere verkaufen dort auch.",
+  ["Only %d: GoldCap stops at %d bag slots of one item."] =
+    "Nur %d: GoldCap belegt höchstens %d Taschenplätze mit einem Gegenstand.",
+  ["AT BLACKWATER"] =
+    "BEI DEN SCHWARZMEERRÄUBERN",
+  ["Pay at most"] =
+    "Zahle höchstens",
+  ["You spend"] =
+    "Du gibst aus",
+  ["AT HOME"] =
+    "DAHEIM",
+  ["Cheapest now"] =
+    "Günstigstes gerade",
   ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
     "Diese Liste braucht die Preise, zu denen Gegenstände daheim wirklich weggehen. goldcap.gg schickt sie mit dem GoldCap Companion.",
-  ["No Blackwater prices yet. Press SCAN at its auctioneer, or type /reload after the Companion's next sync."] =
-    "Noch keine Preise der Schwarzmeerräuber. Drücke SCAN bei ihrem Auktionator oder gib nach dem nächsten Abgleich des Companion /reload ein.",
+  ["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."] =
+    "Noch keine Preise der Schwarzmeerräuber. Der Companion holt sie von goldcap.gg: gib nach seinem nächsten Abgleich /reload ein.",
   ["Nothing at Blackwater is worth carrying home right now."] =
     "Bei den Schwarzmeerräubern lohnt sich gerade nichts für den Heimweg.",
   ["This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."] =
     "Das ist das Auktionshaus der Schwarzmeerräuber, das neutrale. GoldCap liest es für die Liste SCHWARZMEERRÄUBER und hält es von den Preisen deiner Fraktion getrennt.",
   ["These prices are %s old. The Companion brings new ones from goldcap.gg."] =
     "Diese Preise sind %s alt. Der Companion holt neue von goldcap.gg.",
-  ["they cost %s"] =
-    "sie kosten %s",
+  ["to buy it all: %s"] =
+    "alles kaufen: %s",
   ["They go to BUY as the list %s"] =
     "Sie kommen als Liste %s in BUY",
   ["YOU MAKE"] =

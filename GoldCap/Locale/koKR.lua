@@ -2104,40 +2104,42 @@ GC.Locales.koKR = {
     "%d종 선택",
   ["after the 5%% cut, at the price each item really sells for at home"] =
     "수수료 5%% 제외 후, 진영 경매장에서 실제로 팔리는 가격 기준",
-  ["Blackwater prices: %s. Press SCAN at its auctioneer to refresh them on the spot."] =
-    "검은바다 가격: %s 기준. 검은바다 경매인 앞에서 검색을 누르면 그 자리에서 새로 고칩니다.",
+  ["Blackwater prices as of %s. /reload loads the newest."] =
+    "검은바다 가격: %s 기준. /reload를 입력하면 최신 가격을 불러옵니다.",
   ["Your scan of Blackwater, %s ago."] =
     "내 검은바다 검색, %s 전.",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "내 검은바다 검색, %s 전: 신규 %d종, 품절 %d종 (%s 이후).",
   ["Home prices up to %s old"] =
     "진영 가격은 최대 %s 전",
-  ["Blackwater has %d at a good price."] =
-    "검은바다에 좋은 가격으로 %d개가 있습니다.",
-  ["Blackwater has %d at a good price. Buy %d: home buys about %s a day from all its sellers, so more would be slow to sell."] =
-    "검은바다에 좋은 가격으로 %d개가 있습니다. %d개만 사세요. 진영 경매장에서는 모든 판매자를 합쳐 하루 약 %s개가 팔려 더 사면 천천히 팔립니다.",
-  ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
-    "검은바다에 좋은 가격으로 %d개가 있습니다. %d개만 사세요. 더 사면 가방 칸이 %d칸 넘게 필요합니다.",
-  ["Together they cost %s: some are dearer than the cheapest."] =
-    "모두 합쳐 %s입니다. 일부는 최저가보다 비쌉니다.",
-  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
-    "진영 경매장에서 %s개 판매 (%d일). %s에 올리면 하루 이틀 안에 팔립니다.",
-  ["Listed at home now from %s."] =
-    "지금 진영 경매장 최저가: %s.",
-  ["Nobody at home lists one now."] =
-    "지금 진영 경매장에는 매물이 없습니다.",
+  ["for %d, after the 5%% cut"] =
+    "%d개 기준, 수수료 5%% 제외 후",
+  ["Only %d: home buys about %s a day, and others sell there too."] =
+    "%d개만 사세요. 진영 경매장에서는 하루 약 %s개가 팔리고, 다른 판매자도 있습니다.",
+  ["Only %d: GoldCap stops at %d bag slots of one item."] =
+    "%d개만 사세요. GoldCap은 한 물품에 가방 칸을 %d칸까지만 씁니다.",
+  ["AT BLACKWATER"] =
+    "검은바다에서",
+  ["Pay at most"] =
+    "구매가 상한",
+  ["You spend"] =
+    "지출",
+  ["AT HOME"] =
+    "진영 경매장에서",
+  ["Cheapest now"] =
+    "현재 최저가",
   ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
     "이 목록에는 물품이 진영 경매장에서 실제로 팔리는 가격이 필요합니다. goldcap.gg가 GoldCap Companion으로 보냅니다.",
-  ["No Blackwater prices yet. Press SCAN at its auctioneer, or type /reload after the Companion's next sync."] =
-    "아직 검은바다 가격이 없습니다. 검은바다 경매인 앞에서 검색을 누르거나, 다음 Companion 동기화 후 /reload를 입력하세요.",
+  ["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."] =
+    "아직 검은바다 가격이 없습니다. Companion이 goldcap.gg에서 가져옵니다. 다음 동기화 후 /reload를 입력하세요.",
   ["Nothing at Blackwater is worth carrying home right now."] =
     "지금 검은바다에는 진영 경매장으로 가져가 팔 만한 물품이 없습니다.",
   ["This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."] =
     "여기는 중립 경매장인 검은바다 경매장입니다. GoldCap은 검은바다 목록을 위해 이곳을 읽고, 내 진영의 가격과 따로 보관합니다.",
   ["These prices are %s old. The Companion brings new ones from goldcap.gg."] =
     "이 가격은 %s 전 가격입니다. Companion이 goldcap.gg에서 새 가격을 가져옵니다.",
-  ["they cost %s"] =
-    "구매 비용 %s",
+  ["to buy it all: %s"] =
+    "모두 구매: %s",
   ["They go to BUY as the list %s"] =
     "BUY에 %s 목록으로 들어갑니다",
   ["YOU MAKE"] =

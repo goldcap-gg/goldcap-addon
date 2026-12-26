@@ -6,14 +6,15 @@ local _, GC = ...
 -- files; retail never loads it, and UI/SniperFrame.lua calls in only where GC.Blackwater exists.
 --
 -- A third chip beside COMMODITIES and ITEMS. On it the board below the chips is this file's own:
--- one big figure (what all the rows make), the flips best first with what a unit costs there and how
--- many to take, what it really sells for here and what is listed here now, what they all make after
--- the cut, how many the home house buys a day, a box to take it (none is taken until the player ticks
--- it; the box over the column takes them all or none), and one button that writes the checked ones to
--- BUY as the list "Blackwater flips", each line capped where the flip ends. Buying is BUY's: one lot a
--- click, at the auctioneer there. Nothing here asks the auction house anything: Blackwater's prices are
--- goldcap.gg's, from Blizzard's hourly snapshot or another player's newer scan, or this player's own newer
--- scan of it (Core/ForeverScan.lua), and home's are what the home house sold for.
+-- one big figure (what all the rows make), the flips best first with what one costs there (on average, of
+-- those to buy) and how many to take, what it really sells for here and what is listed here now, what they
+-- all make after the cut, how many the home house buys a day, a box to take it (none is taken until the
+-- player ticks it; the box over the column takes them all or none), and one button that writes the checked
+-- ones to BUY as the list "Blackwater flips", each line capped where the flip ends. A hovered row says the
+-- same on GoldCap's card, step by step. Buying is BUY's: one lot a click, at the auctioneer there. Nothing
+-- here asks the auction house anything: Blackwater's prices are goldcap.gg's, from Blizzard's hourly
+-- snapshot or another player's newer scan, or this player's own newer scan of it (Core/ForeverScan.lua),
+-- and home's are what the home house sold for.
 local S, Flips = GC.Sniper, GC.ForeverFlips
 if not (S and Flips) then return end
 
@@ -277,38 +278,44 @@ local function money(copper) return GC.Util.Money(copper) end
 -- count to buy is, which is half of it.
 local function perDay(r) return GC.Util.Grouped(math.max(1, math.floor(r.perDay))) end
 
--- Why the row takes as many as it does.
-local function whyText(r)
+-- What GoldCap says of a row: what to do at each house, and what that goes by. On the card docked under
+-- the item's own tooltip, as on the other boards (UI/DealCard.lua): as lines at that tooltip's foot, under
+-- the game's and other addons', it did not read (seen in the game 2026-12-26).
+local function cardOf(r)
+  local notes, facts = {}, {}
+  local function note(text) notes[#notes + 1] = { text = text, tone = "plain" } end
+  local function head(text) facts[#facts + 1] = { left = text, tone = "head" } end
+  local function fact(label, value) facts[#facts + 1] = { left = label, right = value, tone = "plain" } end
+  local function each(copper) return GC.L["%s each"]:format(money(copper)) end
   if r.why == "sales" then
-    return GC.L["Blackwater has %d at a good price. Buy %d: home buys about %s a day from all its sellers, so more would be slow to sell."]
-      :format(r.avail, r.take, perDay(r))
+    note(GC.L["Only %d: home buys about %s a day, and others sell there too."]:format(r.take, perDay(r)))
   elseif r.why == "bags" then
-    return GC.L["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."]
-      :format(r.avail, r.take, Flips.COMMODITY_SLOTS)
+    note(GC.L["Only %d: GoldCap stops at %d bag slots of one item."]:format(r.take, Flips.COMMODITY_SLOTS))
   end
-  return GC.L["Blackwater has %d at a good price."]:format(r.avail)
-end
-
-local function tipLine(text)
-  local soft = GC.Kit.Tokens.blizzard.tipSoft
-  _G.GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(text)), soft[1], soft[2], soft[3], true)
+  if r.held > 0 then note(GC.L["You already hold %d"]:format(r.held)) end
+  head(GC.L["AT BLACKWATER"])
+  fact(GC.L["You spend"], money(r.spend))
+  fact(GC.L["Pay at most"], each(r.cap))
+  head(GC.L["AT HOME"])
+  fact(GC.L["Sells for"], each(r.price))
+  fact(GC.L["Cheapest now"], r.home and money(r.home) or GC.L["none listed now"])
+  fact(GC.L["Sold in %d days"]:format(math.max(1, math.floor(r.hours / 24 + 0.5))), GC.Util.Grouped(r.units))
+  local chance = GC.Data.SellChance and GC.Data.SellChance(r.itemID)
+  if chance then fact(GC.L["Listings that sell"], ("%d%%"):format(chance)) end
+  return {
+    pill = { tone = "safe", text = GC.L["buy %d of %d"]:format(r.take, r.avail) },
+    big = { label = GC.L["Profit"], text = "+" .. money(r.make), tone = "profit",
+      sub = { label = GC.L["for %d, after the 5%% cut"]:format(r.take), text = ("+%d%%"):format(r.pct), tone = "profit" } },
+    notes = notes, facts = facts,
+  }
 end
 
 local function showItemTip(row)
   local r = row.flip
   if not r or not _G.GameTooltip then return end
   S._ShowItemTooltip(row, r.itemID, showItemTip)
-  _G.GameTooltip:AddLine(" ")
-  tipLine(whyText(r))
-  -- The row shows the cheapest one's price: what they all make does not follow from it here.
-  if r.spend > r.bw * r.take then
-    tipLine(GC.L["Together they cost %s: some are dearer than the cheapest."]:format(money(r.spend)))
-  end
-  if r.held > 0 then tipLine(GC.L["You already hold %d"]:format(r.held)) end
-  tipLine(GC.L["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."]
-    :format(GC.Util.Grouped(r.units), math.max(1, math.floor(r.hours / 24 + 0.5)), money(r.price)))
-  tipLine(r.home and GC.L["Listed at home now from %s."]:format(money(r.home)) or GC.L["Nobody at home lists one now."])
   _G.GameTooltip:Show()
+  GC.DealCardUI.Show(row, cardOf(r), ui.frame)
 end
 
 -- HERO's box (UI/HeroFrame.lua): a ring, and a green fill with a check while taken; a plus while
@@ -387,10 +394,10 @@ local function createRow(parent)
   -- The three figures and what stands under each; `place` puts them in their columns.
   row.make = Theme.Num(row, 12, true)
   setColor(row.make, Theme.color.green)
-  row.pct = Theme.Num(row, 10)
+  row.pct = Theme.Label(row, 10)
   row.pct:SetPoint("TOPRIGHT", row.make, "BOTTOMRIGHT", 0, -2)
   setColor(row.pct, Theme.color.fgDim)
-  -- Under what a unit costs there, how many to take of how many; under what it sells for here, what is
+  -- Under what one costs there, how many to take of how many; under what it sells for here, what is
   -- listed here now.
   row.home = Theme.Num(row, 12, true)
   setColor(row.home, Theme.color.fg)
@@ -406,7 +413,7 @@ local function createRow(parent)
 end
 
 -- The line under the name: how many a day the home house buys, and how often one listing sells there
--- while that fits beside the prices (the item's tooltip says it either way).
+-- while that fits beside the prices (the row's card says it either way).
 local function paintSub(row, r, room)
   local text = GC.L["home buys about %s a day"]:format(perDay(r))
   if r.new then text = GC.Util.Colored(GC.Kit.Tokens.color.goldText, GC.L["NEW"]) .. " " .. text end
@@ -426,12 +433,12 @@ end
 
 local function paintFigures(row, r)
   row.itemID, row.flip = r.itemID, r
-  row.bw:SetText(money(r.bw))
+  row.bw:SetText(money(math.floor(r.spend / r.take)))
   row.bwQty:SetText(GC.L["buy %d of %d"]:format(r.take, r.avail))
   row.home:SetText(money(r.price))
   row.homeQty:SetText(r.home and GC.L["now from %s"]:format(listedText(r)) or GC.L["none listed now"])
   row.make:SetText("+" .. money(r.make))
-  row.pct:SetText(("+%d%%"):format(r.pct))
+  row.pct:SetText(GC.L["for %d"]:format(r.take) .. (" · +%d%%"):format(r.pct))
 end
 
 -- Where each column ends, from the right edge: a column is as wide as the widest thing in it on `n` rows,
@@ -641,8 +648,7 @@ local function noteText(list)
       GC.Util.FormatAge(now - list.at))
   end
   if not list.mine then
-    return GC.L["Blackwater prices: %s. Press SCAN at its auctioneer to refresh them on the spot."]:format(
-      date("%H:%M", list.at))
+    return GC.L["Blackwater prices as of %s. /reload loads the newest."]:format(date("%H:%M", list.at))
   end
   local ago = GC.Util.FormatElapsedWords(math.max(0, now - list.at))
   -- An hour of the day says when only while it is today's.
@@ -668,7 +674,7 @@ local function paintNote(list)
 end
 
 -- What the checked rows cost and make, beside the button, and the words left of them: with the rows' icons
--- while the words fit beside those on a line, and with where they go while that fits too.
+-- while there are any and the words fit beside those on a line, and with where they go while that fits too.
 local function paintDock(list)
   local dock = ui.dock
   local n, spend, make = Flips.Totals(state.rows, checkedSet())
@@ -684,7 +690,7 @@ local function paintDock(list)
   local ends = ui.container:GetWidth() - LY.DOCK_PAD - dock.button:GetWidth() - 14 - makeWide - LY.COL_GAP
     - math.max(wide(dock.spendLabel), wide(dock.spend)) - 12
   local left = LY.DOCK_PAD + LY.STACK * (LY.STACK_ICON - 7) + 14
-  local icons = wide(dock.title) <= ends - left
+  local icons = n > 0 and wide(dock.title) <= ends - left
   if not icons then left = LY.DOCK_PAD end
   dock.title:ClearAllPoints()
   dock.title:SetPoint("TOPLEFT", dock, "TOPLEFT", left, -8)
@@ -719,7 +725,7 @@ local function paintBanner()
     banner.over:SetText(over:match("^(.-) · ") or over)
   end
   banner.big:SetText("+" .. money(make))
-  banner.cost:SetText(GC.L["they cost %s"]:format(money(spend)))
+  banner.cost:SetText(GC.L["to buy it all: %s"]:format(money(spend)))
   banner.what:SetText(GC.L["after the 5%% cut, at the price each item really sells for at home"]:format())
   local x = LY.BANNER_X + wide(banner.big) + 10
   banner.what:SetWidth(math.max(LY.NAME_MIN, ui.container:GetWidth() - x - 10 - wide(banner.cost) - 12))
@@ -737,7 +743,7 @@ local function paintRows()
     paintFigures(ui.rows[i], r)
   end
   local at, y = columnsOf(n), 0
-  -- No room left for the names: the listings stand without their words, which the rows' tooltips say too.
+  -- No room left for the names: the listings stand without their words, which the rows' cards say too.
   if width - LY.NAME_X - at.name < LY.NAME_MIN then
     for i, r in ipairs(state.rows) do
       if r.home then ui.rows[i].homeQty:SetText(listedText(r)) end
@@ -765,7 +771,7 @@ local function emptyText(list)
     return GC.L["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."]
   end
   if not list then
-    return GC.L["No Blackwater prices yet. Press SCAN at its auctioneer, or type /reload after the Companion's next sync."]
+    return GC.L["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."]
   end
   return GC.L["Nothing at Blackwater is worth carrying home right now."] .. "\n\n" .. noteText(list)
 end
