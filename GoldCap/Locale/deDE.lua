@@ -2203,7 +2203,7 @@ GC.Locales.deDE = {
   ["AT HOME"] =
     "DAHEIM",
   ["Cheapest now"] =
-    "Günstigstes gerade",
+    "Günstigstes Angebot",
   ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
     "Diese Liste braucht die Preise, zu denen Gegenstände daheim wirklich weggehen. goldcap.gg schickt sie mit dem GoldCap Companion.",
   ["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."] =

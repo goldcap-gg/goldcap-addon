@@ -118,9 +118,20 @@ describe("Auto says why it is not scanning", function()
         { auto = false, view = "deals", hidden = true, asks = false },
         { auto = false, view = "deals", window = true, asks = false },
         { auto = false, view = "buy", quiet = true, asks = false }, { auto = false, view = "buy", pending = true, asks = false },
+        -- BUY's next look-up waits for its turn: the player's purchase goes first. Off BUY nobody owes one.
+        { auto = false, view = "buy", owed = 7, asks = false }, { auto = true, view = "buy", pause = "buy", owed = 7, asks = false },
+        { auto = false, view = "deals", owed = 7, asks = true },
+        -- An answer is out that a page of the scan would take for its own; or the list is somebody's search.
+        { auto = false, view = "buy", naming = true, asks = false }, { auto = false, view = "deals", naming = true, asks = false },
+        { auto = false, view = "buy", keys = true, asks = false }, { auto = false, view = "deals", owned = true, asks = false },
       }
-      for i, c in ipairs(cases) do
-        asked, quiet, pending = {}, c.quiet, c.pending
+      local c
+      GC.Sniper._NamingBusy = function() return c.naming end
+      GC.Sniper._KeysOutstanding = function() return c.keys end
+      GC.Sniper._BrowseOwned = function() return c.owned end
+      for i = 1, #cases do
+        c = cases[i]
+        asked, quiet, pending, GC.Buy._quoteOwed = {}, c.quiet, c.pending, c.owed
         GC.ForeverScan.AtBlackwater = function() return not c.home end
         set("frame", shownIs(not c.hidden))
         set("dialog", shownIs(c.window == true))

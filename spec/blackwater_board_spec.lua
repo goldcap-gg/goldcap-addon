@@ -326,6 +326,33 @@ describe("Blackwater board", function()
     assert.same({}, tip)
   end)
 
+  -- The client lets an item go within seconds, and its name stays known without it.
+  it("keeps a name in its quality's colour while the client has dropped the item", function()
+    _G.C_Item.GetItemQualityByID = function() return nil end
+    _G.ITEM_QUALITY_COLORS[3] = { r = 0, g = 0.44, b = 0.87, hex = "|cff0070dd" }
+    GC.db.foreverItemInfo = { [WRAPS] = 2000 * 8 + 3 }
+    open()
+    local row = rowOf(WRAPS)
+    assert.is_truthy(W.state(row.name).text:find("|cff0070dd", 1, true))
+  end)
+
+  -- The client need not send OnLeave to a row that goes from under a resting pointer.
+  it("takes the tooltip and the light with a row that leaves the board", function()
+    open()
+    local row = rowOf(WRAPS)
+    for _, going in ipairs({ row, rowOf(ELIXIR) }) do
+      hover(going.itemID)
+      assert.is_true(shown(going.highlight))
+      W.state(going).scripts.OnHide(going)
+      assert.is_false(shown(going.highlight))
+      assert.is_false(shown(_G.GameTooltip))
+    end
+    -- Another row's tooltip is not this one's to close.
+    hover(ELIXIR)
+    W.state(row).scripts.OnHide(row)
+    assert.is_true(shown(_G.GameTooltip))
+  end)
+
   -- A row has no room for it in a narrow window.
   it("says on the card how often one listing sells at home, while anybody knows", function()
     GC.Data.SellChance = function(id) return ({ [ELIXIR] = 42 })[id] end

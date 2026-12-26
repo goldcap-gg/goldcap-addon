@@ -69,6 +69,31 @@ describe("WoW: Forever scan wiring", function()
       assert.is_false(GC.ForeverScan.IsBusy())
     end)
 
+    it("is waited for on while GC.Sniper._ReadsBehindTab says it stands behind a tab at Blackwater", function()
+      load(16001)
+      local stopped, behind = 0, true
+      GC.Sniper = {
+        StartBrowsePass = function() return "started" end,
+        StopBrowsePass = function() stopped = stopped + 1 end,
+        _ReadsBehindTab = function() return behind end,
+      }
+      assert.is_true(GC.ForeverScan.Init({ foreverScan = { requestedAt = os.time() - 60 } }))
+      GC.ForeverScan.OnAuctionHouseShow()
+      GC.ForeverScan.Request("button")
+      local function runOut()
+        local due = timers
+        timers = {}
+        for _, t in ipairs(due) do if t.s == GC.ForeverScan.C.BROWSE_WAIT_SECONDS then t.fn() end end
+      end
+      runOut()
+      assert.equal(0, stopped)
+      assert.is_true(GC.ForeverScan.IsBusy())
+      behind = false
+      runOut()
+      assert.equal(1, stopped)
+      assert.is_false(GC.ForeverScan.IsBusy())
+    end)
+
     it("is not asked for after a whole list while GC.Sniper.BrowseHeld says the player holds it back", function()
       load(16001)
       saved.C_Item = _G.C_Item

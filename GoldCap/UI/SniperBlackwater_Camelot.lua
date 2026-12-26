@@ -361,6 +361,13 @@ local function createRow(parent)
     self.highlight:Hide()
     if _G.GameTooltip then _G.GameTooltip:Hide() end
   end)
+  -- A row hidden from under a resting pointer (a shorter list, another board, the window closing) need not
+  -- get its OnLeave.
+  row:SetScript("OnHide", function(self)
+    self.highlight:Hide()
+    local tip = _G.GameTooltip
+    if tip and tip:GetOwner() == self then tip:Hide() end
+  end)
 
   row.iconEdge = row:CreateTexture(nil, "BORDER")
   row.iconEdge:SetSize(LY.ICON + 2, LY.ICON + 2)
@@ -463,7 +470,9 @@ end
 local function place(row, r, width, at)
   row:SetWidth(width)
   row.icon:SetTexture(itemIcon(r.itemID))
-  -- The edge in the item's quality colour as the skin draws it, as on the Sold rows.
+  -- The edge in the item's quality colour as the skin draws it, as on the Sold rows. The quality kept with
+  -- the account first: the client lets an item go, and the name went white.
+  Theme.KnowQuality(r.itemID, GC.ForeverValue.CachedQuality(r.itemID))
   local q = Theme.QualityColor(r.itemID, false)
   local edge = q and { q.r, q.g, q.b, 0.6 } or GC.Kit.Tokens.ink(0.16)
   row.iconEdge:SetColorTexture(edge[1], edge[2], edge[3], edge[4])

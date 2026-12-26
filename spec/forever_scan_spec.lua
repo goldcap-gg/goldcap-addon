@@ -276,6 +276,14 @@ describe("ForeverScan", function()
         s:Request("auto")
       end
       s:OnBrowsePassAbandoned(book(now))
+      -- The next visit does not wait out this one's minute.
+      s:OnAuctionHouseClosed()
+      s:OnAuctionHouseShow()
+      s:OnBrowsePassAbandoned(book(now))
+      assert.is_true(s:Due())
+      s:Request("auto")
+      s:OnBrowsePassAbandoned(book(now))
+      assert.is_false(s:Due())
       assert.equal("blackwater", s:Request("button"))
       read(s)
       -- A whole one ends the waiting.

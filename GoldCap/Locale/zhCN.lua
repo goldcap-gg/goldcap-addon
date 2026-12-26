@@ -2070,7 +2070,7 @@ GC.Locales.zhCN = {
   ["Your scan of Blackwater, %s ago."] =
     "你在 %s前扫描了黑水。",
   ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
-    "黑水的扫描中断了，没有保存。打开 GoldCap 窗口后大约需要 20 秒。",
+    "黑水的扫描中断了，没有保存。需保持 GoldCap 窗口打开约 20 秒。",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "你在 %s前扫描了黑水：新增 %d 样，卖光 %d 样（自 %s 起）。",
   ["Home prices up to %s old"] =

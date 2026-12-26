@@ -5353,10 +5353,14 @@ function GC.Sniper._AskFullListWhenDue()
   if there and (GC.Sniper.IsPurchaseQuiet() or (GC.Buy and GC.Buy.QuotePending and GC.Buy.QuotePending())) then
     return
   end
+  -- BUY's next look-up waits for its turn at the throttle: a read begun now would take that turn, and be
+  -- given up for it. The mark outlives the tab.
+  if there and view == "buy" and GC.Buy and GC.Buy._quoteOwed then return end
   local tab = GC.AuctionHouseTab
   if tab and tab.PlayerIsBusy and tab.PlayerIsBusy() then return end
   if GC.Sniper._BrowseOwned and GC.Sniper._BrowseOwned() then return end
   if GC.Sniper._KeysOutstanding and GC.Sniper._KeysOutstanding() then return end
+  if GC.Sniper._NamingBusy() then return end   -- its answer would be taken for the read's first page, and lost
   GC.ForeverScan.Request("auto")
 end
 
