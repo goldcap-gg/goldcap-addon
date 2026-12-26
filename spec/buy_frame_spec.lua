@@ -2269,6 +2269,27 @@ describe("BuyFrame", function()
     assert.equal(5000, GC.db.runLineCaps["run-1"][101])
   end)
 
+  -- DEALS' BLACKWATER list on WoW: Forever: over its caps the trip makes nothing (ClickUp 1an60e046c2).
+  it("offers no higher cap on the Blackwater list, in the menu or in the dock", function()
+    helper.loadModule("Core/ForeverGear.lua", GC)
+    helper.loadModule("UI/BuyFrame_Camelot.lua", GC)
+    local prefs = {}
+    GC.ForeverScan = { Prefs = function() return prefs end }
+    local function offers()
+      GC.Buy.CurrentRun():SetFloor(101, 5000, 2000) -- NOW over the 1300 cap
+      GC.Buy._focus = 101
+      GC.Buy.RefreshIfShown()
+      local menu = table.concat(menuTextsOf(rowMenu(rowWithText("Alpha Herb"))), "|")
+      return menu:find("Raise cap to", 1, true) ~= nil,
+        dock().buy:IsShown() and dock().buy.label:find("RAISE CAP", 1, true) ~= nil
+    end
+    assert.same({ true, true }, { offers() })
+    prefs.blackwaterList = "run-1"
+    assert.same({ false, false }, { offers() })
+    -- The player's own word on it still stands.
+    assert.is_truthy(entryNamed(rowMenu(rowWithText("Alpha Herb")), "Change the cap…"))
+  end)
+
   it("closes the price box when the tab goes out of sight", function()
     local closed = 0
     GC.BuyCapEditor = { Close = function() closed = closed + 1 end }
@@ -2706,6 +2727,20 @@ describe("BuyFrame", function()
     assert.same({ [103] = 2 }, GC.Buy.BoughtOn("run-2"))
     assert.same({}, GC.Buy.BoughtOn("run-3"))
     assert.is_nil(GC.db.buyProgress["?"]["run-3"])
+  end)
+
+  -- The BLACKWATER board writes its list anew at every press of ADD TO BUY.
+  it("starts a list over for this character: nothing bought, nothing skipped", function()
+    local mine = { ["run-1"] = { [101] = { bought = 2, spent = 10 } }, ["run-2"] = { [101] = { bought = 1 } } }
+    GC.db.buyProgress = { ["?"] = mine, ["Other-R"] = { ["run-1"] = { [101] = { bought = 4 } } } }
+    GC.Buy._skipped = { ["run-1"] = { [101] = true }, ["run-2"] = { [101] = true } }
+    GC.Buy.StartOver("run-1")
+    assert.same({}, GC.Buy.BoughtOn("run-1"))
+    assert.same({ [101] = 1 }, GC.Buy.BoughtOn("run-2"))
+    assert.equal(4, GC.db.buyProgress["Other-R"]["run-1"][101].bought)
+    assert.same({ ["run-2"] = { [101] = true } }, GC.Buy._skipped)
+    GC.Buy.StartOver("run-3")          -- nothing bought on it yet, and nothing written
+    assert.is_nil(mine["run-3"])
   end)
 
   it("keeps the column hidden in a docked or narrow window", function()

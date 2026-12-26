@@ -594,6 +594,24 @@ describe("lost deposits on WoW: Forever, wired", function()
       assert.is_nil(_G.GoldCapDB.foreverDeposits.posts[501].goneAt)
     end)
 
+    -- Nor what is up at home, for goldcap.gg's holdings and for the BLACKWATER board, which offers so
+    -- many fewer (UI/SniperBlackwater_Camelot.lua).
+    it("a read of Blackwater's owned list leaves the reading of what is up at home as it was", function()
+      _G.C_AuctionHouse.HasFullOwnedAuctionResults = function() return true end
+      rig.owned = { ownedLot(501, 20) }
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      local function up() return GC.HoldingsRecord.Places("Aiyana Dawn-6949").auctions.items end
+      assert.same({ [190316] = 20 }, up())
+      GC.ForeverScan.OnAuctionHouseShow()
+      assert.is_true(GC.ForeverScan.Neutral())
+      rig.owned = {}
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      assert.same({ [190316] = 20 }, up())
+      GC.ForeverScan.OnAuctionHouseClosed()
+      rig.onEvent(nil, "OWNED_AUCTIONS_UPDATED")
+      assert.same({}, up())
+    end)
+
     -- The client may hand the owned list over in parts (HasFullOwnedAuctionResults false): a part
     -- says nothing of the lots it leaves out.
     it("marks no recorded lot gone from a part of the owned list; the whole list after it does", function()

@@ -323,13 +323,14 @@ function GC.Sell.OnOwnedAuctions(answered)
   -- the owner's save (2026-11-29) 241 of 271 recorded posts were marked gone, 207 of them seen
   -- listed afterwards, and one was marked by a read in the same second as a whole read that listed
   -- it. Only an explicit false holds a read back, as for a client without the call.
+  -- The list is the open house's: Blackwater's lots at the neutral auction house, never the
+  -- faction house's (Core/ForeverScan.lua's Neutral).
+  local neutral = answered and GC.ForeverScan and GC.ForeverScan.Neutral and GC.ForeverScan.Neutral()
   if answered and GC.ForeverDeposits then
     local full = C_AuctionHouse.HasFullOwnedAuctionResults
     if not (type(full) == "function" and full() == false) then
-      -- The list is the open house's: Blackwater's lots at the neutral auction house, never the
-      -- faction house's (Core/ForeverScan.lua's Neutral).
       local scope = context()
-      if scope then scope.neutral = GC.ForeverScan and GC.ForeverScan.Neutral and GC.ForeverScan.Neutral() end
+      if scope then scope.neutral = neutral end
       GC.ForeverDeposits.OnOwnedRoster(auctions, scope, time(), GC.Sell.cancelledLots)
     end
   end
@@ -379,8 +380,9 @@ function GC.Sell.OnOwnedAuctions(answered)
     GC.Data.RecordOwnedLots(GC.db, S.ownedLots, scope, time())
   end
   -- What this character has up, for goldcap.gg's holdings (Core/HoldingsRecord.lua): from an
-  -- answered, whole read only, so a cached read never replaces a good reading with an empty one.
-  if answered and GC.HoldingsRecord and GC.CraftQueue and scope then
+  -- answered, whole read only, so a cached read never replaces a good reading with an empty one. Nor
+  -- does Blackwater's list, which says nothing of what is up at home.
+  if answered and not neutral and GC.HoldingsRecord and GC.CraftQueue and scope then
     pcall(function()
       local whole = C_AuctionHouse.HasFullOwnedAuctionResults
       if type(whole) == "function" and whole() == false then return end

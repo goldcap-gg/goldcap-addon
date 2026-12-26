@@ -1,5 +1,28 @@
 # GoldCap
 
+## 0.67.0 (unreleased)
+
+- WoW: Forever: the BLACKWATER board in DEALS now goes by what an item really sells for at your faction's
+  auction house, not by its cheapest listing there, which often nobody pays. What it is listed for at home
+  right now stands under that price. Fewer rows, and they are worth the trip. It needs the GoldCap Companion.
+- WoW: Forever: BLACKWATER says how many of each item to buy, no more than your auction house takes in a
+  day or so, and what they all bring you. What you have already counts: in your bags, bank or mailbox, up
+  for auction at home, or just bought.
+- WoW: Forever: SCAN now works at the Blackwater auctioneers. In about 20 seconds the board shows what is on
+  sale there right now: new flips are marked and the ones somebody has bought are gone. After your next
+  /reload the GoldCap Companion shares your scan, and other players' boards get it too. Sharing needs
+  Companion 1.35.0 or newer, paired with goldcap.gg.
+- WoW: Forever: hover a row of BLACKWATER to see why that many, how often the item sold at home and what to
+  post it at.
+- WoW: Forever: ADD TO BUY can be pressed again whenever you like, say after a new scan: BUY then asks for
+  what the board says now. On this list BUY no longer offers to raise a price past what a flip is worth.
+- WoW: Forever: a price seen at Blackwater no longer shows in an item's tooltip as if it were your own auction
+  house's.
+- WoW: Forever: in a narrow window, or with large text, nothing on the BLACKWATER board is cut or drawn over
+  its neighbour.
+- With "Open GoldCap with the auction house" turned off, the auction house no longer raises errors until you
+  open GoldCap yourself.
+
 ## 0.66.0 (2026-12-24)
 
 - SELL: gear you bought no longer reads "no cost" after it lay unsold in your mailbox or your bank. GoldCap

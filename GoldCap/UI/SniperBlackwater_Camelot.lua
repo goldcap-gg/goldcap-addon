@@ -6,12 +6,14 @@ local _, GC = ...
 -- files; retail never loads it, and UI/SniperFrame.lua calls in only where GC.Blackwater exists.
 --
 -- A third chip beside COMMODITIES and ITEMS. On it the board below the chips is this file's own:
--- one big figure (what one of each flip makes), the flips best first with what each costs there,
--- fetches here and makes after the cut, how fast it sells here, a box to take it (none is taken
--- until the player ticks it; the box over the column takes them all or none), and
--- one button that writes the checked ones to BUY as the list "Blackwater flips", each line capped
--- where the flip ends. Buying is BUY's: one lot a click, at the auctioneer there. Nothing here asks
--- the auction house anything; the prices are goldcap.gg's, from Blizzard's hourly snapshots.
+-- one big figure (what all the rows make), the flips best first with what a unit costs there and how
+-- many to take, what it really sells for here and what is listed here now, what they all make after
+-- the cut, how many the home house buys a day, a box to take it (none is taken until the player ticks
+-- it; the box over the column takes them all or none), and one button that writes the checked ones to
+-- BUY as the list "Blackwater flips", each line capped where the flip ends. Buying is BUY's: one lot a
+-- click, at the auctioneer there. Nothing here asks the auction house anything: Blackwater's prices are
+-- goldcap.gg's, from Blizzard's hourly snapshots, or the player's own newer scan of it
+-- (Core/ForeverScan.lua), and home's are what the home house sold for.
 local S, Flips = GC.Sniper, GC.ForeverFlips
 if not (S and Flips) then return end
 
@@ -19,9 +21,17 @@ local BW = {}
 GC.Blackwater = BW
 
 local Theme
+-- Everything here that holds words is measured as it is painted: a language's words and the player's text
+-- size say how wide a column is, and how many lines the banner, a name or the dock's note takes.
 local LY = {
-  BANNER_H = 58, HEAD_H = 18, ROW_H = 42, ICON = 28, DOCK_H = 70, PAD = 8,
-  COL_BW = 92, COL_HOME = 92, COL_MAKE = 100, COL_TAKE = 26, STACK = 6, STACK_ICON = 24,
+  -- The banner: at least BANNER_H high; the big figure's middle, and the highest the words beside it start.
+  BANNER_H = 58, BANNER_MID = 37, BANNER_TOP = 23, BANNER_X = 59,
+  HEAD_H = 18, ICON = 28,
+  -- A row is ROW_H high and grows with its texts, ROW_PAD over and under them; the names start at NAME_X.
+  ROW_H = 42, ROW_GAP = 3, ROW_PAD = 7, NAME_X = 44, NAME_MIN = 60,
+  COL_TAKE = 26, COL_GAP = 18, STACK = 6, STACK_ICON = 24,
+  -- The dock: DOCK_TOP down to its rule at least, and DOCK_NOTE under it besides the note's own lines.
+  DOCK_TOP = 46, DOCK_NOTE = 12, DOCK_PAD = 10,
   -- The goblin of Booty Bay, or, where the client has no such file, the coin HERO already shows.
   GOBLIN = "Interface\\Icons\\Achievement_Goblinhead", COIN = "Interface\\Icons\\INV_Misc_Coin_01",
   BOX = 16, BOX_GLYPH = 12,
@@ -30,24 +40,170 @@ local LY = {
 -- yours), which every skin sets, the paper ones too, where a pale sea green would not read.
 local function sea(a) return GC.Kit.Tokens.alpha("yours", a or 1) end
 
-local state = { active = false, view = "deals", checked = {}, rows = {}, at = nil, stale = false, missing = {} }
+-- `list` is what is on screen; `missing` the items with no name yet, `waits` those the client has not
+-- said enough of to judge.
+local state = { active = false, view = "deals", checked = {}, rows = {}, list = nil, missing = {}, waits = {} }
 local ui = {}
 BW._ui = ui -- what is on screen, for the spec (spec/blackwater_board_spec.lua)
 
 local function setColor(fs, c) fs:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
 
+-- How wide a text draws on one line, and how high in the width it was given, in whole pixels.
+local function wide(fs) return math.ceil(fs:GetUnboundedStringWidth() or 0) end
+local function high(fs) return math.ceil(fs:GetStringHeight() or 0) end
+
+local function putRight(fs, parent, x, y)
+  fs:ClearAllPoints()
+  fs:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -x, y)
+end
+
 local function prefs()
   return GC.ForeverScan and GC.ForeverScan.Prefs and GC.ForeverScan.Prefs() or nil
 end
 
--- What goldcap.gg sent (the Companion's payload, adopted at load), worked out again when the payload
--- changes or a minute has passed: the chips are painted on DEALS' own clock, four times a second.
+-- The BUY list: the player's own list "Blackwater flips" (prefs.blackwaterList), made once and
+-- written again on every press, as HERO keeps its Upgrades list.
+local function bwRun()
+  local p = prefs()
+  local run = p and p.blackwaterList and GC.AppRuns and GC.AppRuns.Get(p.blackwaterList) or nil
+  return type(run) == "table" and run.origin == "game" and run or nil
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- What the rows are worked out from (Core/ForeverFlips.lua's `facts`).
+
+-- The payload's sales, or nil where it has none to go by: under a day of them, or days old.
+local function salesOf(payload)
+  local hours = payload and payload.salesHours
+  if type(hours) ~= "number" or hours < GC.Data.FOREVER_SALES_MIN_HOURS then return nil end
+  if time() - payload.ts > GC.Data.FOREVER_REAL_STALE_HOURS * 3600 then return nil end
+  return payload.sales
+end
+
+-- What an item sold for and its last days, kept with the payload they were read from: a scan of
+-- Blackwater asks about thousands of items, and the list is worked out again after every scan of home.
+local kept = {}
+local function keptWith(payload)
+  if kept.payload ~= payload then kept.payload, kept.sold, kept.days = payload, {}, {} end
+  return kept
+end
+
+-- Whether an item is a commodity, nil while nobody can say, and how many of it a bag slot holds. What the
+-- client said once is kept: it lets an item go within seconds (Core/ForeverValue.lua), and a press of ADD
+-- would then write other counts than the rows show.
+local stacks = {}
+local function stackOf(itemID)
+  local stack = stacks[itemID] or (_G.C_Item and GC.Util.Ask(_G.C_Item.GetItemMaxStackSizeByID, itemID))
+  if type(stack) ~= "number" or stack < 1 then stack = nil end
+  stacks[itemID] = stack
+  local commodity = (GC.db and GC.db.commodityByItem or {})[itemID]
+  if commodity == nil and stack then commodity = stack > 1 end
+  return commodity, stack
+end
+
+-- What the account bought at an auction house, by item: on this board's list, on DEALS or in Blizzard's own
+-- window (Core/Acquisitions.lua's sources). All of it comes by mail.
+local BY_MAIL = { goldcap = true, goldcap_buy = true, auction_house = true }
+local function purchases()
+  local out = {}
+  for _, batch in ipairs(GC.Acquisitions.GetAll()) do
+    if BY_MAIL[batch.source] then
+      out[batch.itemID] = out[batch.itemID] or {}
+      table.insert(out[batch.itemID], batch)
+    end
+  end
+  return out
+end
+
+-- The units of `batches` bought after `at`, by `char` alone where one is given.
+local function unitsAfter(batches, at, char)
+  local units = 0
+  for _, batch in ipairs(batches or {}) do
+    if batch.acquiredAt > at and (char == nil or batch.character == char) then units = units + batch.originalQty end
+  end
+  return units
+end
+
+-- How many of an item the player has: in the bags and the banks, in the mailbox when it was last looked
+-- into and bought since (nothing counts the mail here, and a purchase is in it within seconds), and up at
+-- home. The saved readings (Core/HoldingsRecord.lua) outlive a /reload, and a visit to Blackwater, whose
+-- own list the SELL tab then holds.
+local function heldReader(bought)
+  local CC, HR = GC.CraftClient, GC.HoldingsRecord
+  local char = CC.Char()
+  local places = HR.Places(char) or {}
+  -- No lot is up longer than the longest auction.
+  local up = places.auctions and time() - places.auctions.at < GC.GroupRules.FOREVER_HOURS[3] * 3600
+  local function seen(place, itemID) return places[place] and places[place].items[itemID] or 0 end
+  return function(itemID)
+    return CC.CountOf(itemID, char)
+      + (HR.bankOpened and 0 or seen("bank", itemID))   -- the client counts a bank once it has been opened
+      + seen("mail", itemID) + unitsAfter(bought[itemID], places.mail and places.mail.at or 0, char)
+      + (up and seen("auctions", itemID) or 0)
+  end
+end
+
+-- `fold` is the player's own scan of the home house.
+local function factsFrom(payload, sales, fold)
+  local known = keptWith(payload)
+  local whole = fold and not fold.partial and (fold.source == "replicate" or fold.source == "replicate+browse")
+  local bought = purchases()
+  local facts = { held = heldReader(bought) }
+  function facts.bought(itemID, at) return unitsAfter(bought[itemID], at) end
+  function facts.sold(itemID)
+    if not (sales and sales[itemID]) then return nil end
+    if known.sold[itemID] == nil then
+      -- The versions of a piece of gear have a price each, and none together.
+      known.sold[itemID] = not GC.Data.ForeverHasVersions(itemID) and GC.Data.ForeverSales(itemID) or false
+    end
+    return known.sold[itemID] or nil
+  end
+  function facts.days(itemID)
+    if known.days[itemID] == nil then
+      local week, out = GC.Data.ForeverWeek(itemID), {}
+      for i = 1, week and Flips.LAST_DAYS or 0 do
+        out[i] = week.prices[GC.ForeverWeek.DAYS - Flips.LAST_DAYS + i]
+      end
+      known.days[itemID] = week and out or false
+    end
+    return known.days[itemID] or nil
+  end
+  function facts.home(itemID)
+    local v = GC.Data.ForeverValueFor(itemID)
+    if not (v and v.min) then return nil end
+    -- The player's own whole list of the house, taken since, has none.
+    if whole and fold.at > v.ts and not fold.items[itemID] then return nil end
+    return v.min, v.ts
+  end
+  function facts.stack(itemID)
+    local commodity, stack = stackOf(itemID)
+    if commodity == nil or (commodity and not stack) then
+      state.waits[itemID] = true
+      if _G.C_Item then GC.Util.Ask(_G.C_Item.RequestLoadItemDataByID, itemID) end
+    end
+    return commodity, stack
+  end
+  function facts.vendor(itemID)
+    local unit = GC.ForeverValue.VendorUnit(itemID)
+    if not GC.ForeverValue.Known(itemID) then state.waits[itemID] = true end
+    return unit
+  end
+  return facts
+end
+
+-- The list, worked out again when either side, the sales, the player's own scan of home or the purchases
+-- change, and when `fresh` says so (the bags change with no word of it): the chips are painted on DEALS'
+-- own clock, four times a second. A list worked out again is another table.
 local cache = {}
-local function readList()
+local function readList(fresh)
   local payload = GC.Data and GC.Data.ForeverPayload and GC.Data.ForeverPayload() or nil
-  local minute = math.floor(time() / 60)
-  if cache.payload ~= payload or cache.minute ~= minute then
-    cache.payload, cache.minute, cache.list = payload, minute, Flips.Rows(payload, time())
+  local scan, fold, sales = GC.ForeverScan.Blackwater(), GC.ForeverScan.Fold(), salesOf(payload)
+  local writes = GC.Acquisitions.Writes()
+  if fresh or cache.payload ~= payload or cache.scan ~= scan or cache.fold ~= fold or cache.sales ~= sales
+      or cache.writes ~= writes then
+    cache.payload, cache.scan, cache.fold, cache.sales, cache.writes = payload, scan, fold, sales, writes
+    state.waits = {}
+    cache.list = Flips.Rows(payload and payload.blackwater, scan, factsFrom(payload, sales, fold))
   end
   return cache.list
 end
@@ -80,14 +236,9 @@ local function tickedShare()
 end
 
 -- ---------------------------------------------------------------------------------------------
--- The BUY list: the player's own list "Blackwater flips" (prefs.blackwaterList), made once and
--- written again on every press, as HERO keeps its Upgrades list.
+-- The checked rows to BUY.
 
-local function bwRun()
-  local p = prefs()
-  local run = p and p.blackwaterList and GC.AppRuns and GC.AppRuns.Get(p.blackwaterList) or nil
-  return type(run) == "table" and run.origin == "game" and run or nil
-end
+local paint
 
 local function ensureRun()
   local run = bwRun()
@@ -98,18 +249,15 @@ local function ensureRun()
   return run
 end
 
+-- Every press writes the list anew. What was bought on it is held, wherever it is now, so a line asks
+-- for what its row says over that (`h`), and its own count starts at nothing.
 function BW.AddToBuy()
+  paint(true)
   local lines, caps = Flips.Lines(state.rows, checkedSet())
   if #lines == 0 then return false end
   local run = ensureRun()
   if not run then return false end
-  -- One more of each, whatever an earlier trip bought on the list or the bags still hold: the list
-  -- is emptied first, so what was bought on its lines no longer counts (GC.AppRuns.SetLines), and
-  -- each line asks for one more than is held now (`h`, as the BUY box adds a line).
-  for _, line in ipairs(lines) do
-    line.h = GC.Buy and GC.Buy.HaveOf and GC.Buy.HaveOf(line.i) or nil
-  end
-  GC.AppRuns.SetLines(run.code, {}, false)
+  if GC.Buy and GC.Buy.StartOver then GC.Buy.StartOver(run.code) end
   if not GC.AppRuns.SetLines(run.code, lines, true) then return false end
   if GC.Buy and GC.Buy._SetLineCap then
     for itemID, cap in pairs(caps) do GC.Buy._SetLineCap(run.code, itemID, cap) end
@@ -123,24 +271,38 @@ end
 -- ---------------------------------------------------------------------------------------------
 -- Rows.
 
-local paint
-
 local function money(copper) return GC.Util.Money(copper) end
 
-local function speed(r)
-  if r.slow then return GC.L["SLOW"], Theme.color.amber end
-  if r.sold and r.sold > 0 and r.soldHours then
-    return GC.L["%d sold at home in %d days"]:format(r.sold, math.max(1, math.floor(r.soldHours / 24 + 0.5))),
-      Theme.color.green
+-- How many a day the home house buys of a row's item, a whole number and at least one.
+local function perDay(r) return GC.Util.Grouped(math.max(1, r.perDay)) end
+
+-- Why the row takes as many as it does.
+local function whyText(r)
+  if r.why == "sales" then
+    return GC.L["Blackwater has %d at a good price. Buy %d: home buys about %s a day from all its sellers, so more would be slow to sell."]
+      :format(r.avail, r.take, perDay(r))
+  elseif r.why == "bags" then
+    return GC.L["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."]
+      :format(r.avail, r.take, Flips.COMMODITY_SLOTS)
   end
-  return nil
+  return GC.L["Blackwater has %d at a good price."]:format(r.avail)
+end
+
+local function tipLine(text)
+  local soft = GC.Kit.Tokens.blizzard.tipSoft
+  _G.GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(text)), soft[1], soft[2], soft[3], true)
 end
 
 local function showItemTip(row)
-  if not row.itemID or not _G.GameTooltip then return end
-  -- Beside the window rather than over the list, as BUY's rows open theirs.
-  Theme.ItemTooltipOutside(row, ui.frame)
-  _G.GameTooltip:SetItemByID(row.itemID)
+  local r = row.flip
+  if not r or not _G.GameTooltip then return end
+  S._ShowItemTooltip(row, r.itemID, showItemTip)
+  _G.GameTooltip:AddLine(" ")
+  tipLine(whyText(r))
+  if r.held > 0 then tipLine(GC.L["You already hold %d"]:format(r.held)) end
+  tipLine(GC.L["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."]
+    :format(r.sales, math.max(1, math.floor(r.hours / 24 + 0.5)), money(r.price)))
+  tipLine(r.home and GC.L["Listed at home now from %s."]:format(money(r.home)) or GC.L["Nobody at home lists one now."])
   _G.GameTooltip:Show()
 end
 
@@ -195,14 +357,17 @@ local function createRow(parent)
   row.icon:SetPoint("CENTER", row.iconEdge, "CENTER")
   row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 
+  -- The name and the line under it take as many lines as they need, and the row grows with them.
   row.name = Theme.Label(row, 12)
-  row.name:SetJustifyH("LEFT")
-  row.name:SetWordWrap(false)
-  row.name:SetPoint("TOPLEFT", row.iconEdge, "TOPRIGHT", 8, 1)
-  row.sub = Theme.Num(row, 10)
-  row.sub:SetJustifyH("LEFT")
+  row.name:SetPoint("TOPLEFT", row, "TOPLEFT", LY.NAME_X, -LY.ROW_PAD)
+  row.sub = Theme.Label(row, 10)
+  row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
+  for _, fs in ipairs({ row.name, row.sub }) do
+    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(true)
+    fs:SetNonSpaceWrap(true)
+  end
   setColor(row.sub, Theme.color.fgDim)
-  row.sub:SetPoint("BOTTOMLEFT", row.iconEdge, "BOTTOMRIGHT", 8, -1)
 
   row.take = createBox(row, LY.COL_TAKE, LY.ROW_H)
   row.take:SetPoint("RIGHT", row, "RIGHT", 0, 0)
@@ -213,69 +378,95 @@ local function createRow(parent)
     paint()
   end)
 
+  -- The three figures and what stands under each; `place` puts them in their columns.
   row.make = Theme.Num(row, 12, true)
-  row.make:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(LY.COL_TAKE + 6), -7)
   setColor(row.make, Theme.color.green)
   row.pct = Theme.Num(row, 10)
   row.pct:SetPoint("TOPRIGHT", row.make, "BOTTOMRIGHT", 0, -2)
   setColor(row.pct, Theme.color.fgDim)
-  -- Each price with how many units stand behind it underneath, as the profit has its percent: the
-  -- line under the name keeps only how fast it sells, and never runs into the prices.
+  -- Under what a unit costs there, how many to take of how many; under what it sells for here, what is
+  -- listed here now.
   row.home = Theme.Num(row, 12, true)
-  row.home:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(LY.COL_TAKE + 6 + LY.COL_MAKE), -7)
   setColor(row.home, Theme.color.fg)
-  row.homeQty = Theme.Num(row, 10)
+  row.homeQty = Theme.Label(row, 10)
   row.homeQty:SetPoint("TOPRIGHT", row.home, "BOTTOMRIGHT", 0, -2)
   setColor(row.homeQty, Theme.color.fgDim)
   row.bw = Theme.Num(row, 12, true)
-  row.bw:SetPoint("TOPRIGHT", row, "TOPRIGHT", -(LY.COL_TAKE + 6 + LY.COL_MAKE + LY.COL_HOME), -7)
   setColor(row.bw, Theme.color.fg)
-  row.bwQty = Theme.Num(row, 10)
+  row.bwQty = Theme.Label(row, 10)
   row.bwQty:SetPoint("TOPRIGHT", row.bw, "BOTTOMRIGHT", 0, -2)
-  setColor(row.bwQty, Theme.color.fgDim)
-  row.name:SetPoint("RIGHT", row, "RIGHT", -(LY.COL_TAKE + 6 + LY.COL_MAKE + LY.COL_HOME + LY.COL_BW), 0)
+  setColor(row.bwQty, GC.Kit.Tokens.color.goldText)
   return row
 end
 
-local function paintRow(row, r)
-  row.itemID = r.itemID
+-- The line under the name: how many a day the home house buys, and how often one listing sells there
+-- while that fits beside the prices (the item's tooltip says it either way).
+local function paintSub(row, r, room)
+  local text = GC.L["home buys about %s a day"]:format(perDay(r))
+  if r.new then text = GC.Util.Colored(GC.Kit.Tokens.color.goldText, GC.L["NEW"]) .. " " .. text end
+  local chance = GC.Util.SellChanceText(GC.Data.SellChance and GC.Data.SellChance(r.itemID), true)
+  if chance then
+    row.sub:SetText(text .. " · " .. chance)
+    if wide(row.sub) <= room then return end
+  end
+  row.sub:SetText(text)
+end
+
+local function paintFigures(row, r)
+  row.itemID, row.flip = r.itemID, r
+  row.bw:SetText(money(r.bw))
+  row.bwQty:SetText(GC.L["buy %d of %d"]:format(r.take, r.avail))
+  row.home:SetText(money(r.price))
+  row.homeQty:SetText(r.home and GC.L["now from %s"]:format(GC.ForeverWeek.Short(r.home)) or GC.L["none listed now"])
+  row.make:SetText("+" .. money(r.make))
+  row.pct:SetText(("+%d%%"):format(r.pct))
+end
+
+-- Where each column ends, from the right edge: a column is as wide as the widest thing in it on `n` rows,
+-- and `name` is where the names must stop.
+local function columnsOf(n)
+  local function widest(label, a, b)
+    local w = wide(label)
+    for i = 1, n do w = math.max(w, wide(ui.rows[i][a]), wide(ui.rows[i][b])) end
+    return w + LY.COL_GAP
+  end
+  local at = { make = LY.COL_TAKE + 6 }
+  at.home = at.make + widest(ui.head.make, "make", "pct")
+  at.bw = at.home + widest(ui.head.home, "home", "homeQty")
+  at.name = at.bw + widest(ui.head.bw, "bw", "bwQty")
+  return at
+end
+
+-- Paints the rest of the row, `width` wide with its columns at `at`, and answers its height.
+local function place(row, r, width, at)
+  row:SetWidth(width)
   row.icon:SetTexture(itemIcon(r.itemID))
   -- The edge in the item's quality colour as the skin draws it, as on the Sold rows.
   local q = Theme.QualityColor(r.itemID, false)
   local edge = q and { q.r, q.g, q.b, 0.6 } or GC.Kit.Tokens.ink(0.16)
   row.iconEdge:SetColorTexture(edge[1], edge[2], edge[3], edge[4])
+  for _, key in ipairs({ "make", "home", "bw" }) do putRight(row[key], row, at[key], -LY.ROW_PAD) end
   local name = itemName(r.itemID)
   if not name then state.missing[r.itemID] = true end
+  local room = math.max(LY.NAME_MIN, width - LY.NAME_X - at.name)
+  row.name:SetWidth(room)
+  row.sub:SetWidth(room)
   row.name:SetText(Theme.WithQuality(name or GC.L["item %d"]:format(r.itemID), r.itemID, 12))
-  row.bwQty:SetText(GC.L["%d cheap"]:format(r.bwQty or 0))
-  row.homeQty:SetText(GC.L["%d listed"]:format(r.homeQty or 0))
-  local tag, colour = speed(r)
-  if colour then setColor(row.sub, colour) end
-  -- ...and how often one listing of it sells at home, dim after the speed's own colour, while the
-  -- line fits beside the prices (the item's tooltip says it either way).
-  local chance = GC.Util.SellChanceText(GC.Data and GC.Data.SellChance and GC.Data.SellChance(r.itemID), true)
-  chance = chance and GC.Util.Colored(Theme.color.fgDim, chance)
-  row.sub:SetText(chance and (tag and (GC.Util.Colored(colour, tag) .. " · " .. chance) or chance) or tag or "")
-  local room = row.name.GetWidth and row.name:GetWidth() or 0
-  if chance and room > 0 and row.sub.GetStringWidth and row.sub:GetStringWidth() > room then
-    row.sub:SetText(tag or "")
-  end
-  row.bw:SetText(money(r.bw))
-  row.home:SetText(money(r.home))
-  row.make:SetText("+" .. money(r.profit))
-  row.pct:SetText(("+%d%%"):format(r.pct))
+  paintSub(row, r, room)
   paintBox(row.take, state.checked[r.itemID] and "all" or "none")
+  local height = math.max(LY.ROW_H, 2 * LY.ROW_PAD + high(row.name) + 2 + high(row.sub))
+  row:SetHeight(height)
   row:Show()
+  return height
 end
 
 -- ---------------------------------------------------------------------------------------------
 -- The board.
 
-local function header(parent, text, right)
+local function header(parent, text)
   local fs = Theme.Num(parent, 9, true)
   fs:SetText(text)
   setColor(fs, Theme.color.fgDim)
-  fs:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -right, 2)
   return fs
 end
 
@@ -291,7 +482,7 @@ local function build(container)
   banner.ring:SetAllPoints()
   banner.goblin = banner:CreateTexture(nil, "ARTWORK")
   banner.goblin:SetSize(40, 40)
-  banner.goblin:SetPoint("LEFT", banner, "LEFT", 9, 0)
+  banner.goblin:SetPoint("TOPLEFT", banner, "TOPLEFT", 9, -9)
   banner.goblin:SetTexture(LY.GOBLIN)
   -- SetTexture answers true for a file the client lacks; GetTextureFileID says nil for it.
   if banner.goblin.GetTextureFileID and not banner.goblin:GetTextureFileID() then banner.goblin:SetTexture(LY.COIN) end
@@ -307,15 +498,13 @@ local function build(container)
   setColor(banner.big, Theme.color.goldHi)
   banner.what = Theme.Label(banner, 11)
   banner.what:SetJustifyH("LEFT")
-  banner.what:SetPoint("LEFT", banner.big, "RIGHT", 10, 0)
+  banner.what:SetWordWrap(true)
+  banner.what:SetNonSpaceWrap(true)
   setColor(banner.what, Theme.color.fgMuted)
   banner.cost = Theme.Label(banner, 10)
   banner.cost:SetJustifyH("RIGHT")
   banner.cost:SetPoint("RIGHT", banner, "RIGHT", -12, 0)
   setColor(banner.cost, Theme.color.fgMuted)
-  banner.what:SetPoint("RIGHT", banner.cost, "LEFT", -10, 0)
-  banner.what:SetWordWrap(true)
-  banner.what:SetMaxLines(2)
   ui.banner = banner
 
   -- The headings.
@@ -327,9 +516,9 @@ local function build(container)
   item:SetText(GC.L["ITEM"])
   setColor(item, Theme.color.fgDim)
   item:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 8, 2)
-  header(head, GC.L["YOU MAKE"], LY.COL_TAKE + 6)
-  header(head, GC.L["HOME"], LY.COL_TAKE + 6 + LY.COL_MAKE)
-  header(head, GC.L["BLACKWATER"], LY.COL_TAKE + 6 + LY.COL_MAKE + LY.COL_HOME)
+  head.make = header(head, GC.L["YOU MAKE"])
+  head.home = header(head, GC.L["SELLS FOR"])
+  head.bw = header(head, GC.L["BLACKWATER"])
   -- Over the rows' boxes, one that ticks them all, or, when all are ticked, none.
   local all = createBox(head, LY.COL_TAKE, LY.HEAD_H)
   all:SetPoint("RIGHT", head, "RIGHT", 0, 0)
@@ -356,7 +545,7 @@ local function build(container)
   local dock = CreateFrame("Frame", nil, container)
   dock:SetPoint("BOTTOMLEFT", container, "BOTTOMLEFT", 0, 0)
   dock:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", 0, 0)
-  dock:SetHeight(LY.DOCK_H)
+  dock:SetHeight(LY.DOCK_TOP + LY.DOCK_NOTE * 2)
   -- The card is a frame of its own over the dock: what the dock says is drawn on the card, or the
   -- card's fill covers it (seen in the game 2026-11-22: only the button showed).
   dock.card = Theme.Card(dock, nil, nil, true)
@@ -384,7 +573,6 @@ local function build(container)
   dock.make:SetPoint("TOPRIGHT", dock.makeLabel, "BOTTOMRIGHT", 0, -3)
   setColor(dock.make, Theme.color.green)
   dock.spendLabel = Theme.Num(face, 9, true)
-  dock.spendLabel:SetPoint("TOPRIGHT", dock.makeLabel, "TOPLEFT", -40, 0)
   dock.spendLabel:SetText(GC.L["YOU SPEND"])
   setColor(dock.spendLabel, Theme.color.fgDim)
   dock.spend = Theme.Num(face, 12, true)
@@ -392,27 +580,25 @@ local function build(container)
   setColor(dock.spend, Theme.color.fg)
   dock.title = Theme.Label(face, 12)
   dock.title:SetJustifyH("LEFT")
-  dock.title:SetPoint("TOPLEFT", dock, "TOPLEFT", 10 + LY.STACK * (LY.STACK_ICON - 7) + 14, -8)
-  dock.title:SetPoint("RIGHT", dock.spendLabel, "LEFT", -12, 0)
+  dock.title:SetWordWrap(true)
+  dock.title:SetNonSpaceWrap(true)
   setColor(dock.title, Theme.color.fg)
   dock.sub = Theme.Label(face, 10)
   dock.sub:SetJustifyH("LEFT")
   dock.sub:SetPoint("TOPLEFT", dock.title, "BOTTOMLEFT", 0, -3)
-  dock.sub:SetPoint("RIGHT", dock.spendLabel, "LEFT", -12, 0)
   setColor(dock.sub, Theme.color.fgDim)
   dock.rule = Theme.Solid(face, "ARTWORK", Theme.color.border)
   dock.rule:SetHeight(1)
-  dock.rule:SetPoint("BOTTOMLEFT", dock, "BOTTOMLEFT", 10, 24)
-  dock.rule:SetPoint("BOTTOMRIGHT", dock, "BOTTOMRIGHT", -10, 24)
   dock.note = Theme.Label(face, 10)
   dock.note:SetJustifyH("LEFT")
-  dock.note:SetPoint("BOTTOMLEFT", dock, "BOTTOMLEFT", 10, 7)
+  dock.note:SetWordWrap(true)
+  dock.note:SetNonSpaceWrap(true)
+  dock.note:SetPoint("TOPLEFT", dock.rule, "BOTTOMLEFT", 0, -5)
   setColor(dock.note, Theme.color.fgDim)
-  dock.slow = Theme.Label(face, 10)
-  dock.slow:SetJustifyH("RIGHT")
-  dock.slow:SetPoint("BOTTOMRIGHT", dock, "BOTTOMRIGHT", -10, 7)
-  dock.slow:SetPoint("LEFT", dock.note, "RIGHT", 12, 0)
-  setColor(dock.slow, Theme.color.amber)
+  dock.homeAge = Theme.Label(face, 10)
+  dock.homeAge:SetJustifyH("RIGHT")
+  dock.homeAge:SetPoint("TOPRIGHT", dock.rule, "BOTTOMRIGHT", 0, -5)
+  setColor(dock.homeAge, Theme.color.fgDim)
   ui.dock = dock
 
   -- The list between them.
@@ -432,16 +618,76 @@ local function build(container)
   empty:SetPoint("RIGHT", container, "RIGHT", -40, 0)
   empty:SetJustifyH("CENTER")
   empty:SetWordWrap(true)
+  empty:SetNonSpaceWrap(true)
   setColor(empty, Theme.color.fgMuted)
   ui.empty = empty
 end
 
-local function paintDock()
+local function noteText(list)
+  local now = time()
+  if Flips.Stale(list, now) then
+    return GC.L["These prices are %s old. The Companion brings new ones from goldcap.gg."]:format(
+      GC.Util.FormatAge(now - list.at))
+  end
+  if not list.mine then
+    return GC.L["Blackwater prices: %s. Press SCAN at its auctioneer to refresh them on the spot."]:format(
+      date("%H:%M", list.at))
+  end
+  local ago = GC.Util.FormatElapsedWords(math.max(0, now - list.at))
+  -- An hour of the day says when only while it is today's.
+  if not list.since or now - list.since >= 12 * 3600 then
+    return GC.L["Your scan of Blackwater, %s ago."]:format(ago)
+  end
+  return GC.L["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."]:format(
+    ago, list.fresh, list.gone, date("%H:%M", list.since))
+end
+
+local function minuteNow() return math.floor(time() / 60) end
+
+-- How old Blackwater's prices are, and, where both fit on one line, how old home's are.
+local function paintNote(list)
+  local dock, room = ui.dock, ui.container:GetWidth() - 2 * LY.DOCK_PAD
+  state.minute = minuteNow()
+  dock.note:SetWidth(room)
+  dock.note:SetText(noteText(list))
+  dock.homeAge:SetText(list.homeAt and GC.L["Home prices up to %s old"]:format(
+    GC.Util.FormatElapsedWords(math.max(0, time() - list.homeAt))) or "")
+  if wide(dock.note) + 12 + wide(dock.homeAge) > room then dock.homeAge:SetText("") end
+  dock:SetHeight(dock.top + LY.DOCK_NOTE + high(dock.note))
+end
+
+-- What the checked rows cost and make, beside the button, and the words left of them: with the rows' icons
+-- while the words fit beside those on a line, and with where they go while that fits too.
+local function paintDock(list)
   local dock = ui.dock
   local n, spend, make = Flips.Totals(state.rows, checkedSet())
+  dock.title:SetText(n > 0 and GC.L["%d ticked"]:format(n) or GC.L["Tick the flips to buy"])
+  dock.sub:SetText(GC.L["They go to BUY as the list %s"]:format(GC.L["Blackwater flips"]))
+  dock.spend:SetText(money(spend))
+  dock.make:SetText("+" .. money(make))
+  dock.button:SetLabel(GC.L["ADD %d TO BUY"]:format(n))
+  if n > 0 then dock.button:Enable() else dock.button:Disable() end
+
+  local makeWide = math.max(wide(dock.makeLabel), wide(dock.make))
+  putRight(dock.spendLabel, dock.makeLabel, makeWide + LY.COL_GAP, 0)
+  local ends = ui.container:GetWidth() - LY.DOCK_PAD - dock.button:GetWidth() - 14 - makeWide - LY.COL_GAP
+    - math.max(wide(dock.spendLabel), wide(dock.spend)) - 12
+  local left = LY.DOCK_PAD + LY.STACK * (LY.STACK_ICON - 7) + 14
+  local icons = wide(dock.title) <= ends - left
+  if not icons then left = LY.DOCK_PAD end
+  dock.title:ClearAllPoints()
+  dock.title:SetPoint("TOPLEFT", dock, "TOPLEFT", left, -8)
+  dock.title:SetWidth(icons and ends - left or math.max(LY.NAME_MIN, ends - left))
+  local whereTo = wide(dock.sub) <= ends - left
+  dock.sub:SetShown(whereTo)
+  dock.top = math.max(LY.DOCK_TOP, 8 + high(dock.title) + (whereTo and 3 + high(dock.sub) or 0) + 6)
+  dock.rule:ClearAllPoints()
+  dock.rule:SetPoint("TOPLEFT", dock, "TOPLEFT", LY.DOCK_PAD, -dock.top)
+  dock.rule:SetPoint("TOPRIGHT", dock, "TOPRIGHT", -LY.DOCK_PAD, -dock.top)
+
   local shown = 0
   for _, r in ipairs(state.rows) do
-    if shown >= LY.STACK then break end
+    if not icons or shown >= LY.STACK then break end
     if state.checked[r.itemID] then
       shown = shown + 1
       dock.stack[shown]:SetTexture(itemIcon(r.itemID))
@@ -449,68 +695,79 @@ local function paintDock()
     end
   end
   for i = shown + 1, LY.STACK do dock.stack[i]:Hide() end
-  dock.title:SetText(n > 0 and GC.L["%d checked, one of each"]:format(n) or GC.L["Tick the flips to buy"])
-  dock.sub:SetText(GC.L["They go to BUY as the list %s"]:format(GC.L["Blackwater flips"]))
-  dock.spend:SetText(money(spend))
-  dock.make:SetText("+" .. money(make))
-  dock.button:SetLabel(GC.L["ADD %d TO BUY"]:format(n))
-  if n > 0 then dock.button:Enable() else dock.button:Disable() end
-  local note
-  if state.stale then
-    note = GC.L["These prices are %s old. The Companion brings new ones from goldcap.gg."]:format(
-      GC.Util.FormatAge(time() - (state.at or time())))
-  else
-    note = GC.L["Prices from goldcap.gg at %s. BUY checks each one again at the Blackwater auctioneer."]:format(
-      date("%H:%M", state.at or time()))
-  end
-  dock.note:SetText(note)
-  local slow = false
-  for _, r in ipairs(state.rows) do if r.slow then slow = true break end end
-  dock.slow:SetText(slow and GC.L["Slow: under one a day sells at home"] or "")
+  paintNote(list)
 end
 
-paint = function()
-  if not ui.container then return end
-  local list = readList()
-  state.rows = list and list.rows or {}
-  state.at, state.stale = list and list.at or nil, list and list.stale or false
-  local n, spend, make = Flips.Totals(state.rows)
-  local banner = ui.banner
+-- What all the rows make and cost. The words beside the figure stand level with it, and the banner grows
+-- once they need more lines than it is high.
+local function paintBanner()
+  local banner, _, spend, make = ui.banner, Flips.Totals(state.rows)
   banner.big:SetText("+" .. money(make))
-  banner.what:SetText(GC.L["after the 5%% cut, buying one of each of these %d at Blackwater and selling them at home"]:format(n))
   banner.cost:SetText(GC.L["they cost %s"]:format(money(spend)))
+  banner.what:SetText(GC.L["after the 5%% cut, at the price each item really sells for at home"]:format())
+  local x = LY.BANNER_X + wide(banner.big) + 10
+  banner.what:SetWidth(math.max(LY.NAME_MIN, ui.container:GetWidth() - x - 10 - wide(banner.cost) - 12))
+  local top = math.max(LY.BANNER_TOP, LY.BANNER_MID - high(banner.what) / 2)
+  banner.what:ClearAllPoints()
+  banner.what:SetPoint("TOPLEFT", banner, "TOPLEFT", x, -top)
+  banner:SetHeight(math.max(LY.BANNER_H, top + high(banner.what) + 8))
+end
 
-  local width = ui.scroll:GetWidth()
-  if not width or width <= 0 then width = ui.container:GetWidth() or 600 end
-  ui.content:SetWidth(width)
-  state.missing = {}
+local function paintRows()
+  local width, n = ui.scroll:GetWidth(), #state.rows
+  if not width or width <= 0 then width = ui.container:GetWidth() end
+  for i, r in ipairs(state.rows) do
+    ui.rows[i] = ui.rows[i] or createRow(ui.content)
+    paintFigures(ui.rows[i], r)
+  end
+  local at, y = columnsOf(n), 0
+  for _, key in ipairs({ "make", "home", "bw" }) do
+    ui.head[key]:ClearAllPoints()
+    ui.head[key]:SetPoint("BOTTOMRIGHT", ui.head, "BOTTOMRIGHT", -at[key], 2)
+  end
   for i, r in ipairs(state.rows) do
     local row = ui.rows[i]
-    if not row then
-      row = createRow(ui.content)
-      ui.rows[i] = row
-    end
     row:ClearAllPoints()
-    row:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -(i - 1) * (LY.ROW_H + 3))
-    row:SetWidth(width)
-    paintRow(row, r)
+    row:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -y)
+    y = y + place(row, r, width, at) + LY.ROW_GAP
   end
-  for i = #state.rows + 1, #ui.rows do ui.rows[i]:Hide() end
-  ui.content:SetHeight(math.max(1, #state.rows * (LY.ROW_H + 3)))
+  for i = n + 1, #ui.rows do ui.rows[i]:Hide() end
+  ui.content:SetWidth(width)
+  ui.content:SetHeight(math.max(1, y))
+end
 
+-- Why the board has no rows.
+local function emptyText(list)
+  if not cache.sales then
+    return GC.L["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."]
+  end
+  if not list then
+    return GC.L["No Blackwater prices yet. Press SCAN at its auctioneer, or type /reload after the Companion's next sync."]
+  end
+  return GC.L["Nothing at Blackwater is worth carrying home right now."] .. "\n\n" .. noteText(list)
+end
+
+local function paintEmpty(list)
+  state.minute = minuteNow()
+  ui.empty:SetText(emptyText(list))
+end
+
+paint = function(fresh)
+  if not ui.container then return end
+  local list = readList(fresh)
+  state.list, state.rows, state.missing = list, list and list.rows or {}, {}
+  paintRows()
   local has = #state.rows > 0
   ui.banner:SetShown(has)
   ui.head:SetShown(has)
   ui.dock:SetShown(has)
-  if list == nil then
-    ui.empty:SetText(GC.L["No Blackwater prices yet. goldcap.gg sends them with the Companion's next sync."])
-  elseif not has then
-    ui.empty:SetText(GC.L["Nothing at Blackwater is 1g or more cheaper than at home right now."])
-  end
   ui.empty:SetShown(not has)
   if has then
     paintBox(ui.head.all, tickedShare())
-    paintDock()
+    paintBanner()
+    paintDock(list)
+  else
+    paintEmpty(list)
   end
   if S._PaintBoardChips then S._PaintBoardChips() end
 end
@@ -526,7 +783,7 @@ local function showBoard()
     f.scroll:Hide()
     f.headerRow:Hide()
     ui.container:Show()
-    paint()
+    paint(true)
   else
     ui.container:Hide()
     if state.view == "deals" then
@@ -570,9 +827,15 @@ S._PaintBoardChips = function(target)
   local chip = chips and chips.blackwater
   if not chip then return end
   local list = readList()
-  local n = list and Flips.Totals(list.rows) or 0
-  chip:SetCount(n)
+  chip:SetCount(list and #list.rows or 0)
   chip:SetVariant(state.active and "active" or "ghost")
+  -- The board that is up follows new prices and scans, and says how old they are by the minute.
+  if ui.container and ui.container:IsShown() then
+    if list ~= state.list then paint()
+    elseif state.minute ~= minuteNow() then
+      if #state.rows > 0 then paintNote(list) else paintEmpty(list) end
+    end
+  end
   if not state.active then return end
   for id, c in pairs(chips) do
     if id ~= "blackwater" then c:SetVariant("ghost") end
@@ -635,17 +898,20 @@ function BW.Attach(f, geo)
   S._PaintBoardChips(f)
 end
 
--- A name the client loads while the board is up repaints it, once a beat.
+-- An item the client has loaded: its name, or what the list was waiting to judge it by. Once a beat, and
+-- only for one of those: a scan beside the board loads thousands of others.
 local events = CreateFrame("Frame")
 events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-local due = false
--- Only a name one of its rows waits for: a scan beside the board loads thousands of others.
-events:SetScript("OnEvent", function(_, _, itemID)
-  if not state.missing[itemID] then return end
-  if due or not (ui.container and ui.container:IsShown()) then return end
+local due, judge = false, false
+events:SetScript("OnEvent", function(_, _, itemID, loaded)
+  if loaded == false or not (state.missing[itemID] or state.waits[itemID]) then return end
+  judge = judge or state.waits[itemID] == true
+  if due then return end
   due = true
   C_Timer.After(0.3, function()
     due = false
+    if judge then readList(true) end
+    judge = false
     if ui.container and ui.container:IsShown() then paint() end
   end)
 end)

@@ -275,6 +275,7 @@ describe("BookPass", function()
     assert.equal(1, passesDone[1].pages)
     assert.equal(2, passesDone[1].items)
     assert.equal(7, passesDone[1].seconds)
+    assert.equal(1000, passesDone[1].startedAt)
     assert.is_false(bp:IsPaging())
   end)
 
@@ -544,6 +545,25 @@ describe("BookPass", function()
     now = 1000 + 900
     bp:Reset()
     assert.is_nil(bp:Seen(1))
+  end)
+
+  -- WoW: Forever's Blackwater: what that house lists is not what the tooltip's line speaks of.
+  it("carries nothing of a visit it is told to forget, and leaves what an earlier close carried", function()
+    local bp = newPass({ seenSeconds = 900 })
+    bp:Start("classes")
+    bp:OnThrottleReady()
+    browseResults = { row(1, 500, 7) }
+    bp:OnResultsUpdated()
+    bp:Reset()
+    now = 1100
+    bp:Start("wide")
+    bp:OnThrottleReady()
+    browseResults = { row(2, 60, 45) }
+    bp:OnResultsUpdated()
+    bp:Reset(true)
+    assert.is_nil(next(bp:Book()))
+    assert.is_nil(bp:Seen(2))
+    assert.equal(500, bp:Seen(1).floor)
   end)
 
   it("keeps nothing across Reset by default", function()

@@ -87,26 +87,241 @@ describe("ForeverScan", function()
       assert.is_false(GC.ForeverScan.IsNeutralMap(1458, nil))
     end)
 
-    it("scans nothing on open, and says why when SCAN is pressed", function()
+    -- What the book holds after a pass that began at `since`: linen and wool read by it, silk by a
+    -- pass before it, and a sword seen at two item levels.
+    local function book(since)
+      return {
+        [2589] = { floor = 60, qty = 45, seenAt = since },
+        [2592] = { floor = 150, qty = 3, seenAt = since + 9 },
+        [4306] = { floor = 400, qty = 20, seenAt = since - 1 },
+        [2140] = { floor = 9000, qty = 2, seenAt = since + 9, variants = true },
+      }
+    end
+    local function whole(since) return { kind = "wide", pages = 12, items = 5600, seconds = 18, startedAt = since } end
+
+    -- The auction house open, its read begun, and the pass over 18 seconds later.
+    local function read(s)
+      local since = now
+      now = now + 18
+      s:OnBrowsePassDone(book(since), whole(since))
+      return since
+    end
+
+    before_each(function() d.browseAnswer = "started" end)
+
+    it("reads the house on open with a pass over everything, and asks for no full list", function()
       local s = atBlackwater()
-      rows = dump(50)
-      assert.equal("neutral", s:OnAuctionHouseShow())
-      assert.is_nil(d.replicated)
-      assert.equal("neutral", s:Request("button"))
-      assert.is_nil(d.replicated)
+      assert.equal("blackwater", s:OnAuctionHouseShow())
+      assert.equal("wide", d.browse)
+      assert.equal("browsing", s:State())
+      assert.is_true(s:ReadingBlackwater())
       assert.is_truthy(noted("neutral"))
-      assert.is_nil(noted("started"))
+      assert.is_truthy(noted("started"))
+      assert.equal("busy", s:Request("button"))
+      assert.is_nil(d.replicated)
+      assert.is_nil(store.requestedAt)
+      assert.is_false(s:Due())
+      assert.is_false(s:FullListOn())
+    end)
+
+    it("reads it again on SCAN as soon as the last read is over", function()
+      local s = atBlackwater()
+      s:OnAuctionHouseShow()
+      read(s)
+      assert.equal("idle", s:State())
+      assert.is_false(s:ReadingBlackwater())
+      d.browse = nil
+      assert.equal("blackwater", s:Request("button"))
+      assert.equal("wide", d.browse)
+      assert.is_nil(d.replicated)
+    end)
+
+    it("keeps the read in a slot of its own, with the passport, and leaves the home scan as it was", function()
+      local fold = { v = 2, region = 90, realm = "Forever", faction = "Horde", at = 90000, source = "replicate",
+        itemCount = 1, rev = 7, items = { [2589] = "67,4060,31,;0x936" } }
+      local gear, foldAts = { at = 90000, items = {} }, { 90000 }
+      store.fold, store.gear, store.foldAts, store.requestedAt = fold, gear, foldAts, 90000
+      local s = atBlackwater()
+      s:OnAuctionHouseShow()
+      local since = read(s)
+      assert.same({ v = GC.ForeverFold.VERSION, interface = 16001, build = "1.60.1.70009", region = 90,
+        realm = "Forever", server = "6949", faction = "Horde", at = since + 18, source = "browse", itemCount = 2,
+        items = { [2589] = "60,45,,b;", [2592] = "150,3,,b;" } }, store.blackwater)
+      assert.equal(fold, store.fold)
+      assert.equal(7, fold.rev)
+      assert.equal(gear, store.gear)
+      assert.equal(foldAts, store.foldAts)
+      assert.same({ 90000 }, foldAts)
+      assert.equal(90000, store.requestedAt)
+      assert.same({ "blackwater", { items = 2, asked = true } }, noted("blackwater"))
+      assert.is_nil(noted("done"))
+    end)
+
+    it("waits for a pass that is out, and begins after it when it was not one over everything", function()
+      d.browseAnswer = "running"
+      local s = atBlackwater()
+      assert.equal("blackwater", s:OnAuctionHouseShow())
+      d.browse, d.browseAnswer = nil, "started"
+      now = now + 5
+      s:OnBrowsePassDone(book(now - 5), { kind = "classes", pages = 3, items = 1400, seconds = 5, startedAt = now - 5 })
+      assert.equal("browsing", s:State())
+      assert.is_nil(d.browse)              -- not inside the pass's own end
+      for i, t in ipairs(timers) do if t.s == 0 then table.remove(timers, i).fn() break end end
+      assert.equal("wide", d.browse)
+      assert.is_nil(store.blackwater)
+      read(s)
+      assert.equal(2, store.blackwater.itemCount)
       assert.equal("idle", s:State())
     end)
 
-    it("folds no dump another addon asked for there", function()
+    it("takes the end of a pass over everything that was out already", function()
+      d.browseAnswer = "running"
+      local s = atBlackwater()
+      s:OnAuctionHouseShow()
+      d.browse = nil
+      read(s)
+      assert.is_nil(d.browse)
+      assert.equal(2, store.blackwater.itemCount)
+      assert.is_true(noted("blackwater")[2].asked)
+    end)
+
+    -- Blackwater fills a dozen pages: everything not on that one would read as bought out.
+    it("asks once more after a pass that ended on its first page, and takes the second at its word", function()
+      local s = atBlackwater()
+      s:OnAuctionHouseShow()
+      local short = { kind = "wide", pages = 1, items = 2, seconds = 1, startedAt = now }
+      d.browse = nil
+      s:OnBrowsePassDone(book(now), short)
+      assert.is_nil(store.blackwater)
+      assert.equal("browsing", s:State())
+      for i, t in ipairs(timers) do if t.s == 0 then table.remove(timers, i).fn() break end end
+      assert.equal("wide", d.browse)
+      s:OnBrowsePassDone(book(now), short)
+      assert.equal(2, store.blackwater.itemCount)
+      assert.equal("idle", s:State())
+    end)
+
+    it("saves nothing of a pass given up, of one closed in the middle or of one that saw nothing", function()
+      local last = { at = 1, items = {} }
+      local ends = {
+        function(s) s:OnBrowsePassAbandoned(book(now)) end,
+        function(s) s:OnAuctionHouseClosed() end,
+        function(s) s:OnBrowsePassDone({}, whole(now)) end,
+        function() for _, t in ipairs(timers) do if t.s == GC.ForeverScan.C.BROWSE_WAIT_SECONDS then t.fn() end end end,
+      }
+      for i, over in ipairs(ends) do
+        store.blackwater, timers, notes = last, {}, {}
+        local s = atBlackwater()
+        s:OnAuctionHouseShow()
+        over(s)
+        runAll()
+        assert.equal("idle", s:State(), i)
+        assert.equal(last, store.blackwater, i)
+        assert.is_nil(store.fold, i)
+        assert.is_nil(noted("blackwater"), i)
+        assert.is_nil(noted("done"), i)
+      end
+    end)
+
+    it("keeps Auto's own pass over everything too, without a word, and none of its others", function()
+      local s = atBlackwater()
+      s:OnAuctionHouseShow()
+      s:OnBrowsePassAbandoned({})
+      local others = { { kind = "classes", pages = 9, startedAt = now }, { kind = "wide", pages = 1, startedAt = now }, {} }
+      for i, info in ipairs(others) do
+        s:OnBrowsePassDone(book(now), info)
+        assert.is_nil(store.blackwater, i)
+        assert.equal("idle", s:State(), i)
+      end
+      s:OnBrowsePassDone(book(now), nil)
+      assert.is_nil(store.blackwater)
+      read(s)
+      assert.equal(2, store.blackwater.itemCount)
+      assert.same({ "blackwater", { items = 2, asked = false } }, noted("blackwater"))
+    end)
+
+    it("saves a slice a frame, past the close, and at once at logout", function()
+      local function big(since)
+        local out = {}
+        for i = 1, 3000 do out[i] = { floor = i, qty = 1, seenAt = since } end
+        return out
+      end
+      for _, over in ipairs({ "OnAuctionHouseClosed", "OnLogout" }) do
+        store.blackwater, timers = nil, {}
+        local ms = 0
+        local s = GC.ForeverScan.New(driver({ neutral = function() return true end,
+          clock = function() ms = ms + 1 return ms end }))
+        s:OnAuctionHouseShow()
+        s:OnBrowsePassDone(big(now), whole(now))
+        assert.equal("saving", s:State(), over)
+        assert.is_false(s:ReadingBlackwater(), over)
+        assert.is_nil(store.blackwater, over)
+        s[over](s)
+        if over == "OnLogout" then assert.equal("idle", s:State()) else runAll() end
+        assert.equal(3000, store.blackwater.itemCount, over)
+        assert.is_nil(store.fold, over)
+      end
+    end)
+
+    it("answers that the house is neutral when there is no window to browse from", function()
+      d.browseAnswer = nil
+      local s = atBlackwater()
+      assert.equal("neutral", s:OnAuctionHouseShow())
+      assert.equal("idle", s:State())
+      assert.is_nil(noted("started"))
+    end)
+
+    -- With "open with the auction house" off chat said the house is read, and it never was: there was
+    -- no window to browse from, or Blizzard's own pane held the pass until the scan gave up unheard.
+    it("begins the read GoldCap's window could not start at the open as soon as it is shown, once a visit", function()
+      local held
+      local s = GC.ForeverScan.New(driver({ neutral = function() return neutralHere end, browseHeld = function() return held end }))
+      for i, c in ipairs({ { answer = nil, held = false, open = "neutral" }, { answer = "started", held = true, open = "held" } }) do
+        d.browse, d.browseAnswer, held, notes = nil, c.answer, c.held, {}
+        assert.equal(c.open, s:OnAuctionHouseShow(), i)
+        assert.equal("idle", s:State(), i)
+        assert.is_nil(noted("started"), i)
+        d.browseAnswer, held = "started", false
+        s:OnWindowShown()
+        assert.equal("wide", d.browse, i)
+        assert.is_truthy(noted("started"), i)
+        s:OnWindowShown()                    -- hidden and shown again while it reads
+        read(s)
+        d.browse = nil
+        s:OnWindowShown()                    -- and after
+        assert.is_nil(d.browse, i)
+        s:OnAuctionHouseClosed()
+      end
+    end)
+
+    it("reads on a press of SCAN whatever holds the pass, and at home or with the house shut by no window", function()
+      local s = GC.ForeverScan.New(driver({ neutral = function() return neutralHere end, browseHeld = function() return true end }))
+      s:OnWindowShown()
+      assert.is_nil(d.browse)
+      s:OnAuctionHouseShow()
+      assert.equal("blackwater", s:Request("button"))
+      assert.equal("wide", d.browse)
+      s:OnAuctionHouseClosed()
+      neutralHere, d.browse = false, nil
+      store.requestedAt = now
+      assert.equal("cooldown", s:OnAuctionHouseShow())
+      s:OnWindowShown()
+      assert.is_nil(d.browse)
+      assert.is_nil(d.replicated)
+    end)
+
+    it("folds no dump another addon asked for there, while it reads or after", function()
       local s = atBlackwater()
       s:OnAuctionHouseShow()
       rows = dump(50)
       s:OnReplicateUpdate()
+      assert.equal("browsing", s:State())
+      read(s)
+      s:OnReplicateUpdate()
       runAll()
       assert.equal("idle", s:State())
       assert.is_nil(store.fold)
+      assert.equal(2, store.blackwater.itemCount)
     end)
 
     it("scans again at the home auction house after it", function()
@@ -1480,6 +1695,56 @@ describe("ForeverScan", function()
       assert.is_nil(GC.ForeverScan.Fold())
       GC.ForeverScan._ruleset = nil
       assert.equal(5000, GC.ForeverScan.Fold().at)
+    end)
+
+    -- Blackwater is one house for both factions: a scan of it serves an alt of the other one too.
+    it("hands out the scan of Blackwater by region, realm, server and ruleset, whatever the faction", function()
+      local function as(over)
+        return driver({ passport = function()
+          local p = { interface = 16001, region = 90, realm = "Forever", server = "6949", faction = "Alliance" }
+          for k, v in pairs(over or {}) do p[k] = v end
+          return p
+        end })
+      end
+      GC.ForeverScan.Init(db, as())
+      assert.is_nil(GC.ForeverScan.Blackwater())
+      local scan = { region = 90, realm = "Forever", server = "6949", faction = "Horde", at = 5000,
+        items = { [2589] = "60,45,,b;" } }
+      db.foreverScan.blackwater = scan
+      assert.equal(scan, GC.ForeverScan.Blackwater())
+      assert.is_nil(GC.ForeverScan.Fold())            -- never the home fold
+      for i, other in ipairs({ { region = 3 }, { realm = "Forever-PvP" }, { server = "7001" } }) do
+        GC.ForeverScan.Init(db, as(other))
+        assert.is_nil(GC.ForeverScan.Blackwater(), i)
+      end
+      GC.ForeverScan.Init(db, as())
+      GC.ForeverScan._ruleset, scan.ruleset = "normal", "hardcore"
+      assert.is_nil(GC.ForeverScan.Blackwater())
+      scan.ruleset, scan.at = nil, nil
+      assert.is_nil(GC.ForeverScan.Blackwater())      -- a damaged save
+      scan.at = 5000
+      GC.ForeverScan.Init(db, as({ interface = 120100 }))
+      assert.is_nil(GC.ForeverScan.Blackwater())
+    end)
+
+    it("has no countdown to a full list at Blackwater, and knows it is there without asking the client", function()
+      local asked, neutral = 0, true
+      d.browseAnswer = "started"
+      GC.ForeverScan.Init(db, driver({ neutral = function() asked = asked + 1 return neutral end }))
+      assert.is_false(GC.ForeverScan.AtBlackwater())
+      GC.ForeverScan.OnAuctionHouseShow()
+      asked = 0
+      assert.is_true(GC.ForeverScan.AtBlackwater())
+      assert.is_true(GC.ForeverScan.ReadingBlackwater())
+      assert.is_nil(GC.ForeverScan.DueIn())
+      assert.equal(0, asked)
+      GC.ForeverScan.OnAuctionHouseClosed()
+      assert.is_false(GC.ForeverScan.AtBlackwater())
+      assert.is_false(GC.ForeverScan.ReadingBlackwater())
+      assert.equal(0, GC.ForeverScan.DueIn())
+      GC.ForeverScan.Init(db, passport(120100, 3, "Silvermoon"))
+      assert.is_false(GC.ForeverScan.AtBlackwater())
+      assert.is_false(GC.ForeverScan.ReadingBlackwater())
     end)
 
     -- The faction is read when the addon loads; a client that has not settled it yet answers

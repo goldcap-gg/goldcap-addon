@@ -652,6 +652,14 @@ function GC.Buy.BoughtOn(code)
   end
   return out
 end
+
+--- List `code` is written anew (the BLACKWATER board's ADD TO BUY): what this character bought on it, and
+--- what it skipped, is forgotten. Another character's count stays its own.
+function GC.Buy.StartOver(code)
+  local saved = LIST_DRIVER.progress(code) or {}
+  for id in pairs(saved) do saved[id] = nil end
+  GC.Buy._skipped[code] = nil
+end
 local openRunMenu -- defined after cycleRun; the band's picker is the only caller
 local vendorListText -- defined with the rows; the run menu's "Copy vendor list" reads it
 
@@ -1002,6 +1010,10 @@ end
 -- (retail's bonus ids are item levels and upgrades, which the lots of another one never match).
 -- WoW: Forever's, where a version is a random suffix, is in UI/BuyFrame_Camelot.lua.
 function GC.Buy._KeepsVersions() return false end
+
+-- Whether the caps of list `code` are where its lines stop being worth buying, so that a higher one is
+-- never offered. False here; WoW: Forever's BLACKWATER list is one (UI/BuyFrame_Camelot.lua).
+function GC.Buy._KeepsCap() return false end
 
 -- A line's name as the tab shows it when the line buys versions of its item (line.version,
 -- Core/BuyRun.lua), or nil for the item's own name. `itemName(line)` is GC.Buy._ItemName. Nil here;
@@ -2788,9 +2800,9 @@ end
 -- at or under the cap, and never on an alert group's line (its cap is the group's target, set on
 -- goldcap.gg). A gear line with no cap at all, which nothing is bid on without, is offered the price of
 -- the cheapest lot it found: the button said "set a cap first" and left the typing to the player
--- (owner's recording, 22.12).
+-- (owner's recording, 22.12). Nor on a list that keeps its caps (GC.Buy._KeepsCap).
 local function raiseOffered(line)
-  if not line or alertRun() then return nil end
+  if not line or alertRun() or (current and GC.Buy._KeepsCap(current:Code())) then return nil end
   local status = lineStatus(line)
   local read = readOf(line)
   if status == "lots" and line.cap == nil then

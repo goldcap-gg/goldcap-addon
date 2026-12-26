@@ -2150,13 +2150,9 @@ GC.Locales.deDE = {
   ["WATCH FOR UNDER %s"] = "UNTER %s BEOBACHTEN",
   ["WATCH THIS ITEM"] = "DIESEN GEGENSTAND BEOBACHTEN",
   -- WoW: Forever, DEALS' Blackwater board (UI/SniperBlackwater_Camelot.lua).
-  ["%d checked, one of each"] =
-    "%d markiert, je eins",
   ["Tick all"] = "Alle markieren",
   ["Untick all"] = "Alle Markierungen aufheben",
   ["Tick the flips to buy"] = "Markiere, was du kaufen willst",
-  ["%d sold at home in %d days"] =
-    "%d daheim verkauft in %d Tagen",
   ["ADD %d TO BUY"] =
     "%d ZU BUY HINZUFÜGEN",
   ["herbs, ore, potions"] = "Kräuter, Erz, Tränke",
@@ -2170,18 +2166,46 @@ GC.Locales.deDE = {
     "Schwarzmeerräuber: was das neutrale Auktionshaus in Beutebucht, Gadgetzan und Ewige Warte günstiger verkauft als das Auktionshaus deiner Fraktion. Dort kaufen, daheim einstellen.",
   ["BLACKWATER"] =
     "SCHWARZMEERRÄUBER",
-  ["HOME"] =
-    "DAHEIM",
-  ["No Blackwater prices yet. goldcap.gg sends them with the Companion's next sync."] =
-    "Noch keine Preise der Schwarzmeerräuber. goldcap.gg schickt sie mit dem nächsten Abgleich des Companion.",
-  ["Nothing at Blackwater is 1g or more cheaper than at home right now."] =
-    "Bei den Schwarzmeerräubern ist gerade nichts 1g oder mehr günstiger als daheim.",
-  ["Prices from goldcap.gg at %s. BUY checks each one again at the Blackwater auctioneer."] =
-    "Preise von goldcap.gg um %s. BUY prüft jeden noch einmal beim Auktionator der Schwarzmeerräuber.",
-  ["Slow: under one a day sells at home"] =
-    "Langsam: daheim verkauft sich weniger als eins am Tag",
-  ["SLOW"] =
-    "LANGSAM",
+  ["SELLS FOR"] =
+    "VERKAUFT FÜR",
+  ["now from %s"] =
+    "jetzt ab %s",
+  ["none listed now"] =
+    "gerade keins da",
+  ["home buys about %s a day"] =
+    "daheim gehen etwa %s am Tag weg",
+  ["%d ticked"] =
+    "%d markiert",
+  ["after the 5%% cut, at the price each item really sells for at home"] =
+    "nach 5%% Gebühr, zu dem Preis, zu dem jeder Gegenstand daheim wirklich weggeht",
+  ["Blackwater prices: %s. Press SCAN at its auctioneer to refresh them on the spot."] =
+    "Preise der Schwarzmeerräuber: %s. Drücke SCAN bei ihrem Auktionator, um sie an Ort und Stelle zu aktualisieren.",
+  ["Your scan of Blackwater, %s ago."] =
+    "Dein Scan der Schwarzmeerräuber, vor %s",
+  ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
+    "Dein Scan der Schwarzmeerräuber, vor %s: %d neu, %d weggekauft seit %s.",
+  ["Home prices up to %s old"] =
+    "Preise daheim bis zu %s alt",
+  ["Blackwater has %d at a good price."] =
+    "Bei den Schwarzmeerräubern gibt es %d zu einem guten Preis.",
+  ["Blackwater has %d at a good price. Buy %d: home buys about %s a day from all its sellers, so more would be slow to sell."] =
+    "Bei den Schwarzmeerräubern gibt es %d zu einem guten Preis. Kaufe %d: daheim gehen von allen Verkäufern zusammen etwa %s am Tag weg, mehr würde sich nur langsam verkaufen.",
+  ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
+    "Bei den Schwarzmeerräubern gibt es %d zu einem guten Preis. Kaufe %d: mehr bräuchte über %d Taschenplätze.",
+  ["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."] =
+    "Daheim %d Mal in %d Tagen verkauft. Stelle es für %s ein, dann geht es in ein bis zwei Tagen weg.",
+  ["Listed at home now from %s."] =
+    "Daheim gerade ab %s im Angebot.",
+  ["Nobody at home lists one now."] =
+    "Daheim bietet gerade niemand eins an.",
+  ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
+    "Diese Liste braucht die Preise, zu denen Gegenstände daheim wirklich weggehen. goldcap.gg schickt sie mit dem GoldCap Companion.",
+  ["No Blackwater prices yet. Press SCAN at its auctioneer, or type /reload after the Companion's next sync."] =
+    "Noch keine Preise der Schwarzmeerräuber. Drücke SCAN bei ihrem Auktionator oder gib nach dem nächsten Abgleich des Companion /reload ein.",
+  ["Nothing at Blackwater is worth carrying home right now."] =
+    "Bei den Schwarzmeerräubern lohnt sich gerade nichts für den Heimweg.",
+  ["This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."] =
+    "Das ist das Auktionshaus der Schwarzmeerräuber, das neutrale. GoldCap liest es für die Liste SCHWARZMEERRÄUBER und hält es von den Preisen deiner Fraktion getrennt.",
   ["These prices are %s old. The Companion brings new ones from goldcap.gg."] =
     "Diese Preise sind %s alt. Der Companion holt neue von goldcap.gg.",
   ["they cost %s"] =
@@ -2192,14 +2216,6 @@ GC.Locales.deDE = {
     "DU VERDIENST",
   ["YOU SPEND"] =
     "DU GIBST AUS",
-  ["%d cheap"] =
-    "%d günstig",
-  ["%d listed"] =
-    "%d im Angebot",
-  ["after the 5%% cut, buying one of each of these %d at Blackwater and selling them at home"] =
-    "nach 5%% Gebühr, wenn du je eins dieser %d bei den Schwarzmeerräubern kaufst und daheim verkaufst",
-  ["This is Blackwater, the neutral auction house. GoldCap does not scan it: its prices are not your faction's."] =
-    "Das ist das Auktionshaus der Schwarzmeerräuber, das neutrale. GoldCap scannt es nicht: seine Preise sind nicht die deiner Fraktion.",
   ["Sells from %d%% of listings"] =
     "Verkauft sich bei %d%% der Angebote",
   ["%d%% of listings sell"] =

@@ -41,7 +41,7 @@ describe("ForeverScan browse passes to the Deals board", function()
   local cases = {
     { name = "a pass that ended is whole", fn = "OnBrowsePassDone", neutral = false, want = true },
     { name = "a pass given up is not", fn = "OnBrowsePassAbandoned", neutral = false, want = false },
-    { name = "Blackwater's pass that ended reaches nothing", fn = "OnBrowsePassDone", neutral = true, want = nil },
+    { name = "Blackwater's pass that ended reaches no Deals board", fn = "OnBrowsePassDone", neutral = true, want = nil },
     { name = "nor one given up there", fn = "OnBrowsePassAbandoned", neutral = true, want = nil },
   }
   for _, case in ipairs(cases) do

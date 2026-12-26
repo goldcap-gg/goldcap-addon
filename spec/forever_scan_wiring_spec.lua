@@ -447,9 +447,16 @@ describe("WoW: Forever scan wiring", function()
     end)
 
     it("folds a finished browse pass and lets SCAN start the Forever scan", function()
-      assert.truthy(sniper:find("GC.ForeverScan.OnBrowsePassDone(GC.Sniper._bookPass:Book())", 1, true))
+      assert.truthy(sniper:find("GC.ForeverScan.OnBrowsePassDone(GC.Sniper._bookPass:Book(), info)", 1, true))
       assert.truthy(sniper:find('GC.ForeverScan.Request("button")', 1, true))
       assert.truthy(sniper:find("function GC.Sniper.StartBrowsePass(kind)", 1, true))
+    end)
+
+    -- With "open with the auction house" off, Blackwater is read once the window is up.
+    it("tells the scan that GoldCap's window came on screen", function()
+      local from = assert(sniper:find('f:SetScript("OnShow", function()', 1, true))
+      local body = sniper:sub(from, assert(sniper:find("\n  end)", from, true)))
+      assert.truthy(body:find("GC.ForeverScan.OnWindowShown()", 1, true))
     end)
 
     it("folds a given-up browse pass at once", function()

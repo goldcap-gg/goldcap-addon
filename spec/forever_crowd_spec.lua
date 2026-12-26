@@ -173,6 +173,20 @@ describe("adopting the crowd payload", function()
     assert.is_true(GC.Data.CompanionShares())
   end)
 
+  it("tells a Companion that sends the scan of Blackwater too from an older one", function()
+    load(16001)
+    local cases = {
+      { "both", { foreverUpload = true, foreverBlackwaterUpload = true }, true },
+      { "older than 1.35.0", { foreverUpload = true }, false },
+      { "not paired", { writtenAt = NOW }, false },
+      { "none", nil, false },
+    }
+    for _, c in ipairs(cases) do
+      _G.GoldCap_AppData = c[2]
+      assert.equal(c[3], GC.Data.CompanionSharesBlackwater(), c[1])
+    end
+  end)
+
   it("says what an item sold for with a day of tape or more, and nothing with less", function()
     load(16001)
     _G.GoldCap_AppData = { foreverString = body() .. ";H:48;S:2589=300=41=75=71" }

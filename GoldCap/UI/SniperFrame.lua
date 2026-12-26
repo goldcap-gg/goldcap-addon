@@ -4606,11 +4606,19 @@ function GC.Sniper._LiveRow(itemID, row)
   return true
 end
 
+-- WoW: Forever: whether the auction house open is Blackwater, the neutral one (Core/ForeverScan.lua).
+function GC.Sniper._AtBlackwater()
+  local scan = GC.ForeverScan
+  return scan ~= nil and scan.AtBlackwater ~= nil and scan.AtBlackwater() == true
+end
+
 -- What this session's own browsing last saw of an item, for its tooltip: the book pass's floor and
 -- quantity and how many seconds ago, while that is within LIM.LIVE_TOOLTIP_SECONDS -- including the
 -- minutes after the auction house closed (Core/BookPass.lua's Seen). nil otherwise, and nil for a
--- row that is not the item's floor (GC.Sniper._LiveRow).
+-- row that is not the item's floor (GC.Sniper._LiveRow). Nothing at Blackwater: the book there is
+-- another house's (the close carries none of it over either).
 function GC.Sniper.LiveFloor(itemID, now)
+  if GC.Sniper._AtBlackwater() then return nil end
   local row = GC.Sniper._bookPass and GC.Sniper._bookPass:Seen(itemID)
   if not GC.Sniper._LiveRow(itemID, row) then return nil end
   local age = (now or time()) - row.seenAt
@@ -4718,7 +4726,7 @@ GC.Sniper._bookPass = GC.BookPass.New({
     -- WoW: Forever's scan folds what this pass saw into the player's own prices
     -- (Core/ForeverScan.lua); a no-op anywhere else.
     if GC.ForeverScan and GC.ForeverScan.OnBrowsePassDone then
-      GC.ForeverScan.OnBrowsePassDone(GC.Sniper._bookPass:Book())
+      GC.ForeverScan.OnBrowsePassDone(GC.Sniper._bookPass:Book(), info)
     end
   end,
   -- Every Abort of a pass that was out (the stall watchdog, abortFullScan): the Forever scan saves
@@ -5544,7 +5552,7 @@ function GC.Sniper._AutoReadoutState()
       nextIn = not caps:HasPending() and done and whole(math.max(0, LIM.CAPS_ROUND_BREATHER_SECONDS - (now - done))) or nil }
   end
   local fs = GC.ForeverScan
-  if fs and fs.Enabled and fs.Enabled() then
+  if fs and fs.Enabled and fs.Enabled() and not GC.Sniper._AtBlackwater() then
     s.full = { running = fs.IsBusy() or (fs.FullListOn and fs.FullListOn()) or false, dueIn = whole(fs.DueIn and fs.DueIn()) }
   end
   local queue = GC.Sniper._drillQueue
@@ -5811,9 +5819,11 @@ refreshScanButton = function(targetFrame)
   -- WoW: Forever: the spyglass turns for the full list and for nothing else, from the request to
   -- its last stage read, the wait for that stage included (GC.ForeverScan.FullListOn): it stopped
   -- when the first 1024 rows were saved, and the rest of the list came in unseen (owner,
-  -- 2026-11-23). A browse in the throttle's place has the minutes on the spyglass instead.
+  -- 2026-11-23). A browse in the throttle's place has the minutes on the spyglass instead. At
+  -- Blackwater there is no full list, and it turns for the read of that house.
   if isForever() and GC.ForeverScan and GC.ForeverScan.FullListOn then
     busy = GC.ForeverScan.FullListOn()
+      or (GC.ForeverScan.ReadingBlackwater ~= nil and GC.ForeverScan.ReadingBlackwater())
   end
   sizeScanButton(f.fullScanBtn)
   -- Stamped every time, for the reason refreshAutoButton gives.
@@ -14955,7 +14965,8 @@ local function createFrame()
   fullScanBtn:HookScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(GC.Util.ClientText(self.label or GC.L["SCAN"]), 1, 1, 1)
-    GameTooltip:AddLine(GC.Util.ClientText(scanHelp), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3], true)
+    local help = GC.Sniper._AtBlackwater() and GC.ForeverScan.BlackwaterText() or scanHelp
+    GameTooltip:AddLine(GC.Util.ClientText(help), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3], true)
     -- WoW: Forever: when the next full list comes, the number on the spyglass in words.
     local wait = isForever() and GC.ForeverScan and GC.ForeverScan.DueIn and not GC.ForeverScan.IsBusy()
       and not (GC.ForeverScan.FullListOn and GC.ForeverScan.FullListOn()) and GC.ForeverScan.DueIn() or nil
@@ -15386,6 +15397,7 @@ local function createFrame()
       GC.Sniper._PaintBoardReadout()
     end
     feedAuto("resume:search")
+    if GC.ForeverScan and GC.ForeverScan.OnWindowShown then GC.ForeverScan.OnWindowShown() end
     updateHeaderSortIndicators() -- heading labels can come back blank after a hide, see its comment
     if view == "deals" then f.restampRows() end -- and so can the row cells under them
     if view == "sold" and GC.Sold and GC.Sold.Show then GC.Sold.Show() end -- the same, for Sold
@@ -15897,7 +15909,7 @@ function GC.Sniper.OnAuctionHouseClosed()
   -- price has not moved since -- the one pass that most needs to speak -- and the queue drills
   -- prices nobody has seen for hours. The wide-pass clock is left alone on purpose (see
   -- Core/BookPass.lua's Reset).
-  GC.Sniper._bookPass:Reset()
+  GC.Sniper._bookPass:Reset(GC.Sniper._AtBlackwater())
   -- What the reset carried for the tooltip answers for at most LIM.LIVE_TOOLTIP_SECONDS after the
   -- close: let it go then, rather than at the next close, which may be hours away (final review
   -- M1). Prune drops only rows past the window, so a timer from an earlier close cannot take

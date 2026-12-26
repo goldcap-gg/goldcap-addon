@@ -131,7 +131,7 @@ function GC.BookPass.New(driver, opts)
   local function finishPass()
     paging = false
     if kind == "wide" then lastWideAt = driver.now() end
-    driver.onPassDone({ kind = kind, pages = pagesThisPass, items = rawWatermark,
+    driver.onPassDone({ kind = kind, pages = pagesThisPass, items = rawWatermark, startedAt = passStartedAt,
       seconds = passStartedAt and (driver.now() - passStartedAt) or 0 })
     kind = nil
   end
@@ -229,14 +229,14 @@ function GC.BookPass.New(driver, opts)
   -- first pass of the next session silent about every item whose price has not moved since,
   -- which is exactly the pass that most needs to say something. The wide-pass clock is NOT
   -- reset: it paces an expensive unfiltered pass against wall time, and reopening the AH does
-  -- not make one more urgent.
-  function obj:Reset()
+  -- not make one more urgent. `forget`: nothing of this visit is to be told later either.
+  function obj:Reset(forget)
     -- The book itself must not survive (see above), but what it saw may still be told: each row
     -- younger than seenSeconds that the tooltip could print (keepSeen) moves to `recent`, in place
     -- of whatever an earlier close left there for its item, and anything older there is let go.
     -- Only those: every other row of the last book would be kept for nothing until the next close.
     local now = driver.now()
-    for itemID, row in pairs(book) do
+    for itemID, row in pairs(forget and {} or book) do
       recent[itemID] = (now - (row.seenAt or 0) < seenSeconds and keepSeen(itemID, row)) and row or nil
     end
     for itemID in pairs(book) do book[itemID] = nil end

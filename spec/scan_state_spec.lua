@@ -130,6 +130,25 @@ describe("one scan state for the toolbar", function()
       assert.equal("ghost", b.variant)
     end)
 
+    -- Blackwater has no full list: its read is a browse pass, and SCAN is ready again once it ends.
+    it("turns for a read of Blackwater, and has no minutes to count there", function()
+      local GC = loadSniper()
+      local refresh = upvalue(GC.Sniper.RepaintScanState, "refreshScanButton")
+      local b = fakeButton(function(t) return #t * 8 end)
+      b.SetCount = function(self, n) self.count = n end
+      local reading = true
+      GC.ForeverScan.FullListOn = function() return false end
+      GC.ForeverScan.ReadingBlackwater = function() return reading end
+      GC.ForeverScan.DueIn = function() return nil end
+      refresh({ fullScanBtn = b })
+      assert.equal("SCANNING…", b.labels[#b.labels])
+      assert.equal("active", b.variant)
+      reading = false
+      refresh({ fullScanBtn = b })
+      assert.equal("SCAN", b.labels[#b.labels])
+      assert.is_nil(b.count)
+    end)
+
     it("says the scanner's state: SCANNING while one runs, SCAN when none does", function()
       local GC = loadSniper()
       local refresh = upvalue(GC.Sniper.RepaintScanState, "refreshScanButton")
