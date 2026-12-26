@@ -92,7 +92,10 @@ describe("Blackwater board", function()
       end,
       _LayoutBoardRow = function() end,
       -- The game's own tooltip of the item, drawn again by `draw` when its data comes late.
-      _ShowItemTooltip = function(owner, itemID, draw) tip, owner.drawAgain = { "item " .. itemID }, draw end,
+      _ShowItemTooltip = function(owner, itemID, draw)
+        _G.GameTooltip:SetOwner(owner)
+        tip, owner.drawAgain = { "item " .. itemID }, draw
+      end,
     }
     local create = _G.CreateFrame
     _G.CreateFrame = function(...)
@@ -141,7 +144,9 @@ describe("Blackwater board", function()
     -- The game's tooltip: a frame, for the row's card docks on it (the real UI/DealCard.lua).
     _G.GameTooltip = W.CreateFrame("GameTooltip")
     _G.GameTooltip:SetSize(240, 300)
-    function _G.GameTooltip.SetOwner() end
+    local owner
+    function _G.GameTooltip.SetOwner(_, frame) owner = frame end
+    function _G.GameTooltip.GetOwner() return owner end
     function _G.GameTooltip.GetBottom() return 400 end
     function _G.GameTooltip.GetTop() return 700 end
     function _G.GameTooltip.GetLeft() return 900 end
@@ -298,6 +303,27 @@ describe("Blackwater board", function()
     GC.DealCardUI.Hide()
     rowOf(HERB).drawAgain(rowOf(HERB))
     assert.is_true(shown(GC.DealCardUI._Frame()))
+  end)
+
+  it("draws the card again when a new list puts another item, or other figures, under the pointer", function()
+    open()
+    hover(ELIXIR)
+    local row, card = rowOf(ELIXIR), GC.DealCardUI._Frame()
+    clock = NOW + 600
+    scanned(NOW + 480, { [HERB] = "1000,500,,b;", [WRAPS] = "25000,3,,b;" })
+    beat()
+    assert.equal(HERB, row.itemID)
+    assert.equal(textOf(row.bwQty), textOf(card.pill.text))
+    assert.same({ "item 8846" }, tip)
+    W.state(card).scripts.OnUpdate(card, 1)   -- the card's own refresh: it stays while the tooltip is this row's
+    assert.is_true(shown(card))
+    -- Nothing drawn for a row nobody points at.
+    _G.GameTooltip:Hide()
+    tip = {}
+    clock = NOW + 900
+    scanned(NOW + 800, { [HERB] = "900,400,,b;", [WRAPS] = "25000,3,,b;" })
+    beat()
+    assert.same({}, tip)
   end)
 
   -- A row has no room for it in a narrow window.
@@ -787,7 +813,7 @@ describe("Blackwater board", function()
       { { H = "12" }, "This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion." },
       { { B = false, L = false, H = false, S = false },
         "This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion." },
-      { { B = tostring(AT), L = false }, 
+      { { B = tostring(AT), L = false },
         ("Nothing at Blackwater is worth carrying home right now.\n\nBlackwater prices as of %s. /reload loads the newest."):format(os.date("%H:%M", AT)) },
     }
     open()

@@ -432,7 +432,10 @@ local function listedText(r)
 end
 
 local function paintFigures(row, r)
+  local held, tip = row.flip, _G.GameTooltip
   row.itemID, row.flip = r.itemID, r
+  -- A new list under a pointer at rest: the tooltip and its card are of what the row held.
+  if held and held ~= r and tip and tip:IsShown() and tip:GetOwner() == row then showItemTip(row) end
   row.bw:SetText(money(math.floor(r.spend / r.take)))
   row.bwQty:SetText(GC.L["buy %d of %d"]:format(r.take, r.avail))
   row.home:SetText(money(r.price))

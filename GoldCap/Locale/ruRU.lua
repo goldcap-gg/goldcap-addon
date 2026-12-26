@@ -2266,7 +2266,7 @@ GC.Locales.ruRU = {
   ["AT HOME"] =
     "ДОМА",
   ["Cheapest now"] =
-    "Сейчас дешевле всего",
+    "Самый дешёвый",
   ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
     "Этой доске нужны цены, за которые вещи дома правда продаются. Их присылает goldcap.gg через GoldCap Companion.",
   ["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."] =

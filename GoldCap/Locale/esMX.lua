@@ -2189,7 +2189,7 @@ GC.Locales.esMX = {
   ["Home prices up to %s old"] =
     "Precios de casa de hace %s como mucho",
   ["for %d, after the 5%% cut"] =
-    "por %d, después de la comisión del 5%%",
+    "por %d, tras la comisión del 5%%",
   ["Only %d: home buys about %s a day, and others sell there too."] =
     "Solo %d: en casa se venden unos %s al día, y otros también los venden.",
   ["Only %d: GoldCap stops at %d bag slots of one item."] =

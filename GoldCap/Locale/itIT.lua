@@ -2182,7 +2182,7 @@ GC.Locales.itIT = {
   ["Home prices up to %s old"] =
     "Prezzi di casa vecchi al massimo di %s",
   ["for %d, after the 5%% cut"] =
-    "per %d, dopo la commissione del 5%%",
+    "per %d, al netto del 5%%",
   ["Only %d: home buys about %s a day, and others sell there too."] =
     "Solo %d: a casa se ne vendono circa %s al giorno, e li vendono anche altri.",
   ["Only %d: GoldCap stops at %d bag slots of one item."] =
