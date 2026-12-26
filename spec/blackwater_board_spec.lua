@@ -237,7 +237,7 @@ describe("Blackwater board", function()
       { ELIXIR, "Recipe: Greater Arcane Elixir", money(500000), "buy 3 of 3", money(1300000), "now from 150g",
         "+" .. money(1405000), "+61%", "home buys about 6 a day" },
       -- A quarter of a day is 150 of it, five bag slots 100.
-      { HERB, "Gromsblood", money(1000), "buy 100 of 500", money(1900), "now from 19s", "+" .. money(80500), "+80%",
+      { HERB, "Gromsblood", money(1000), "buy 100 of 500", money(1900), "now from 19s 1c", "+" .. money(80500), "+80%",
         "home buys about 600 a day" },
       -- 14 a week: ten percent under its median, and one at a time.
       { WRAPS, "Forgotten Wraps", money(25000), "buy 1 of 3", money(90000), "none listed now", "+" .. money(60500),
@@ -355,7 +355,17 @@ describe("Blackwater board", function()
     -- One cut short says nothing of what it lacks.
     homeScan(NOW, { [ELIXIR] = "1000000,4,2,;0x1000000" }, { partial = true })
     beat()
-    assert.equal("now from 19s", textOf(rowOf(HERB).homeQty))
+    assert.equal("now from 19s 1c", textOf(rowOf(HERB).homeQty))
+  end)
+
+  -- A price is held a copper under the cheapest listing: cut shorter than that price, the listing read cheaper
+  -- than what stands over it ("13s 74c", "now from 13s").
+  it("never writes what is listed at home lower than the price it holds down", function()
+    homeScan(NOW, { [ELIXIR] = "1012345,4,2,;0x1012345", [HERB] = "1375,900,9,;0x1375" })
+    open()
+    local function says(itemID) return { textOf(rowOf(itemID).home), textOf(rowOf(itemID).homeQty) } end
+    assert.same({ money(1012344), "now from 101g 23s" }, says(ELIXIR))
+    assert.same({ money(1374), "now from 13s 75c" }, says(HERB))
   end)
 
   it("says how old both houses' prices are, and drops the home one where there is no room for both", function()
@@ -474,6 +484,7 @@ describe("Blackwater board", function()
       assert.is_true(ui().banner:GetHeight() > 58)
       assert.is_false(shown(ui().dock.sub))
       assert.equal("3 ticked", textOf(ui().dock.title))
+      assert.equal("19s 1c", textOf(rowOf(HERB).homeQty))
       check("400 wide", 400)
     end)
   end)

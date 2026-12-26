@@ -412,12 +412,18 @@ local function paintSub(row, r, room)
   row.sub:SetText(text)
 end
 
+-- What the item is listed for at home now, in letters, and cut where the price above it is (GC.Util.Money):
+-- cut shorter, a listing a copper dearer than that price read cheaper.
+local function listedText(r)
+  return GC.Util.PlainMoney(r.home >= 10000 and r.home - r.home % 100 or r.home)
+end
+
 local function paintFigures(row, r)
   row.itemID, row.flip = r.itemID, r
   row.bw:SetText(money(r.bw))
   row.bwQty:SetText(GC.L["buy %d of %d"]:format(r.take, r.avail))
   row.home:SetText(money(r.price))
-  row.homeQty:SetText(r.home and GC.L["now from %s"]:format(GC.ForeverWeek.Short(r.home)) or GC.L["none listed now"])
+  row.homeQty:SetText(r.home and GC.L["now from %s"]:format(listedText(r)) or GC.L["none listed now"])
   row.make:SetText("+" .. money(r.make))
   row.pct:SetText(("+%d%%"):format(r.pct))
 end
@@ -721,6 +727,13 @@ local function paintRows()
     paintFigures(ui.rows[i], r)
   end
   local at, y = columnsOf(n), 0
+  -- No room left for the names: the listings stand without their words, which the rows' tooltips say too.
+  if width - LY.NAME_X - at.name < LY.NAME_MIN then
+    for i, r in ipairs(state.rows) do
+      if r.home then ui.rows[i].homeQty:SetText(listedText(r)) end
+    end
+    at = columnsOf(n)
+  end
   for _, key in ipairs({ "make", "home", "bw" }) do
     ui.head[key]:ClearAllPoints()
     ui.head[key]:SetPoint("BOTTOMRIGHT", ui.head, "BOTTOMRIGHT", -at[key], 2)
