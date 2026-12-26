@@ -2139,13 +2139,9 @@ GC.Locales.enUS = {
   ["WATCH FOR UNDER %s"] = "WATCH FOR UNDER %s",
   ["WATCH THIS ITEM"] = "WATCH THIS ITEM",
   -- WoW: Forever, DEALS' Blackwater board (UI/SniperBlackwater_Camelot.lua).
-  ["%d checked, one of each"] =
-    "%d checked, one of each",
   ["Tick all"] = "Tick all",
   ["Untick all"] = "Untick all",
   ["Tick the flips to buy"] = "Tick the flips to buy",
-  ["%d sold at home in %d days"] =
-    "%d sold at home in %d days",
   ["ADD %d TO BUY"] =
     "ADD %d TO BUY",
   ["herbs, ore, potions"] = "herbs, ore, potions",
@@ -2159,36 +2155,62 @@ GC.Locales.enUS = {
     "Blackwater: what the neutral auction house in Booty Bay, Gadgetzan and Everlook sells for less than your faction's auction house. Buy there, post at home.",
   ["BLACKWATER"] =
     "BLACKWATER",
-  ["HOME"] =
-    "HOME",
-  ["No Blackwater prices yet. goldcap.gg sends them with the Companion's next sync."] =
-    "No Blackwater prices yet. goldcap.gg sends them with the Companion's next sync.",
-  ["Nothing at Blackwater is 1g or more cheaper than at home right now."] =
-    "Nothing at Blackwater is 1g or more cheaper than at home right now.",
-  ["Prices from goldcap.gg at %s. BUY checks each one again at the Blackwater auctioneer."] =
-    "Prices from goldcap.gg at %s. BUY checks each one again at the Blackwater auctioneer.",
-  ["Slow: under one a day sells at home"] =
-    "Slow: under one a day sells at home",
-  ["SLOW"] =
-    "SLOW",
+  ["SELLS FOR"] =
+    "SELLS FOR",
+  ["now from %s"] =
+    "now from %s",
+  ["none listed now"] =
+    "none listed now",
+  ["home buys about %s a day"] =
+    "home buys about %s a day",
+  ["%d ticked"] =
+    "%d ticked",
+  ["after the 5%% cut, at the price each item really sells for at home"] =
+    "after the 5%% cut, at the price each item really sells for at home",
+  ["Blackwater prices as of %s. /reload loads the newest."] =
+    "Blackwater prices as of %s. /reload loads the newest.",
+  ["Your scan of Blackwater, %s ago."] =
+    "Your scan of Blackwater, %s ago.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open.",
+  ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
+    "Your scan of Blackwater, %s ago: %d new, %d bought out since %s.",
+  ["Home prices up to %s old"] =
+    "Home prices up to %s old",
+  ["for %d, after the 5%% cut"] =
+    "for %d, after the 5%% cut",
+  ["Only %d: home buys about %s a day, and others sell there too."] =
+    "Only %d: home buys about %s a day, and others sell there too.",
+  ["Only %d: GoldCap stops at %d bag slots of one item."] =
+    "Only %d: GoldCap stops at %d bag slots of one item.",
+  ["AT BLACKWATER"] =
+    "AT BLACKWATER",
+  ["Pay at most"] =
+    "Pay at most",
+  ["You spend"] =
+    "You spend",
+  ["AT HOME"] =
+    "AT HOME",
+  ["Cheapest now"] =
+    "Cheapest now",
+  ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
+    "This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion.",
+  ["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."] =
+    "No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync.",
+  ["Nothing at Blackwater is worth carrying home right now."] =
+    "Nothing at Blackwater is worth carrying home right now.",
+  ["This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."] =
+    "This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices.",
   ["These prices are %s old. The Companion brings new ones from goldcap.gg."] =
     "These prices are %s old. The Companion brings new ones from goldcap.gg.",
-  ["they cost %s"] =
-    "they cost %s",
+  ["to buy it all: %s"] =
+    "to buy it all: %s",
   ["They go to BUY as the list %s"] =
     "They go to BUY as the list %s",
   ["YOU MAKE"] =
     "YOU MAKE",
   ["YOU SPEND"] =
     "YOU SPEND",
-  ["%d cheap"] =
-    "%d cheap",
-  ["%d listed"] =
-    "%d listed",
-  ["after the 5%% cut, buying one of each of these %d at Blackwater and selling them at home"] =
-    "after the 5%% cut, buying one of each of these %d at Blackwater and selling them at home",
-  ["This is Blackwater, the neutral auction house. GoldCap does not scan it: its prices are not your faction's."] =
-    "This is Blackwater, the neutral auction house. GoldCap does not scan it: its prices are not your faction's.",
   ["Sells from %d%% of listings"] =
     "Sells from %d%% of listings",
   ["%d%% of listings sell"] =

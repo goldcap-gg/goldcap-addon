@@ -2151,13 +2151,9 @@ GC.Locales.frFR = {
   ["WATCH FOR UNDER %s"] = "SURVEILLER SOUS %s",
   ["WATCH THIS ITEM"] = "SURVEILLER CET OBJET",
   -- WoW: Forever, DEALS' Blackwater board (UI/SniperBlackwater_Camelot.lua).
-  ["%d checked, one of each"] =
-    "%d cochés, un de chaque",
   ["Tick all"] = "Tout cocher",
   ["Untick all"] = "Tout décocher",
-  ["Tick the flips to buy"] = "Coche ce que tu veux acheter",
-  ["%d sold at home in %d days"] =
-    "%d vendus chez vous en %d jours",
+  ["Tick the flips to buy"] = "Cochez ce que vous voulez acheter",
   ["ADD %d TO BUY"] =
     "AJOUTER %d À BUY",
   ["herbs, ore, potions"] = "herbes, minerai, potions",
@@ -2171,36 +2167,62 @@ GC.Locales.frFR = {
     "Flots noirs : ce que l'hôtel des ventes neutre de Baie-du-Butin, Gadgetzan et Long-guet vend moins cher que celui de votre faction. Achetez là-bas, revendez chez vous.",
   ["BLACKWATER"] =
     "FLOTS NOIRS",
-  ["HOME"] =
+  ["SELLS FOR"] =
+    "SE VEND À",
+  ["now from %s"] =
+    "en vente dès %s",
+  ["none listed now"] =
+    "aucun en vente",
+  ["home buys about %s a day"] =
+    "environ %s vendus par jour chez vous",
+  ["%d ticked"] =
+    "Cochés : %d",
+  ["after the 5%% cut, at the price each item really sells for at home"] =
+    "après la taxe de 5%%, au prix où chaque objet se vend vraiment chez vous",
+  ["Blackwater prices as of %s. /reload loads the newest."] =
+    "Prix des Flots noirs relevés à %s. /reload charge les plus récents.",
+  ["Your scan of Blackwater, %s ago."] =
+    "Votre scan des Flots noirs, il y a %s.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "Le scan des Flots noirs a été interrompu et n'est pas enregistré. Il lui faut environ 20 secondes avec la fenêtre de GoldCap ouverte.",
+  ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
+    "Votre scan des Flots noirs, il y a %s. Nouveaux : %d, épuisés : %d depuis %s.",
+  ["Home prices up to %s old"] =
+    "Prix de chez vous vieux de %s au plus",
+  ["for %d, after the 5%% cut"] =
+    "pour %d, après la taxe de 5%%",
+  ["Only %d: home buys about %s a day, and others sell there too."] =
+    "Seulement %d : environ %s se vendent par jour chez vous, et d'autres en vendent aussi.",
+  ["Only %d: GoldCap stops at %d bag slots of one item."] =
+    "Seulement %d : GoldCap se limite à %d emplacements de sac par objet.",
+  ["AT BLACKWATER"] =
+    "AUX FLOTS NOIRS",
+  ["Pay at most"] =
+    "Payez au maximum",
+  ["You spend"] =
+    "Vous dépensez",
+  ["AT HOME"] =
     "CHEZ VOUS",
-  ["No Blackwater prices yet. goldcap.gg sends them with the Companion's next sync."] =
-    "Pas encore de prix des Flots noirs. goldcap.gg les envoie à la prochaine synchro du Companion.",
-  ["Nothing at Blackwater is 1g or more cheaper than at home right now."] =
-    "Rien aux Flots noirs n'est moins cher de 1 po ou plus que chez vous pour l'instant.",
-  ["Prices from goldcap.gg at %s. BUY checks each one again at the Blackwater auctioneer."] =
-    "Prix de goldcap.gg à %s. BUY revérifie chacun chez le commissaire-priseur des Flots noirs.",
-  ["Slow: under one a day sells at home"] =
-    "Lent : moins d'un vendu par jour chez vous",
-  ["SLOW"] =
-    "LENT",
+  ["Cheapest now"] =
+    "Le moins cher",
+  ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
+    "Ce tableau a besoin des prix auxquels les objets se vendent chez vous. goldcap.gg les envoie avec le GoldCap Companion.",
+  ["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."] =
+    "Pas encore de prix des Flots noirs. Le Companion les apporte de goldcap.gg : tapez /reload après sa prochaine synchro.",
+  ["Nothing at Blackwater is worth carrying home right now."] =
+    "Rien aux Flots noirs ne vaut d'être rapporté chez vous pour l'instant.",
+  ["This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."] =
+    "Ici, c'est l'hôtel des ventes des Flots noirs, le neutre. GoldCap le lit pour le tableau FLOTS NOIRS et le garde à part des prix de votre faction.",
   ["These prices are %s old. The Companion brings new ones from goldcap.gg."] =
     "Ces prix sont vieux de %s. Le Companion en apporte de nouveaux depuis goldcap.gg.",
-  ["they cost %s"] =
-    "ils coûtent %s",
+  ["to buy it all: %s"] =
+    "tout acheter : %s",
   ["They go to BUY as the list %s"] =
     "Ils vont dans BUY sous la liste %s",
   ["YOU MAKE"] =
     "VOUS GAGNEZ",
   ["YOU SPEND"] =
     "VOUS DÉPENSEZ",
-  ["%d cheap"] =
-    "%d bon marché",
-  ["%d listed"] =
-    "%d en vente",
-  ["after the 5%% cut, buying one of each of these %d at Blackwater and selling them at home"] =
-    "après la taxe de 5%%, en achetant un de chacun de ces %d aux Flots noirs et en les revendant chez vous",
-  ["This is Blackwater, the neutral auction house. GoldCap does not scan it: its prices are not your faction's."] =
-    "Ici, c'est l'hôtel des ventes des Flots noirs, le neutre. GoldCap ne le scanne pas : ses prix ne sont pas ceux de votre faction.",
   ["Sells from %d%% of listings"] =
     "Se vend dans %d%% des annonces",
   ["%d%% of listings sell"] =

@@ -493,6 +493,12 @@ end
 --                       did not; the sales taken from each; their median (empty for -); for - the
 --                       region's sales one by one, <o|f|r><copper> joined by "."; and for - another
 --                       region that sold it N times or more, <region>:<sales>:<median>
+--   B:<ts>,<id>=<bw>=<bwQty>=<home>=<homeQty>,...  what the neutral Blackwater house sells for less than
+--                       this one pays: its own time, then per item its cheapest unit there and how many
+--                       units are worth buying, what one really sells for at home and how many are listed
+--   L:<id>=<units>x<copper>/<units>x<copper>,...  every price Blackwater asks for such an item that is worth
+--                       paying against what it sells for at home, the cheapest first; also of an item only
+--                       today's cheapest listing at home keeps out of B
 --   G:<buyPct>=<postPct>=<holdDays>,<id>=<usual>=<buy>=<post>,...  the blue and purple gear the
 --                       site's gear flips strategy buys on this market today, only where its
 --                       measured run passed there: the strategy's buy and post percents of the
@@ -677,10 +683,11 @@ function GC.ImportString.ParseForever(str)
       end
     elseif kind == "B" then
       -- WoW: Forever's neutral Blackwater auction house (Booty Bay, Gadgetzan, Everlook): the items
-      -- it sells for less than this market's own house, from Blizzard's hourly snapshot of both
-      -- (goldcap.gg, ClickUp 1an60dzy5r4). The first token is the snapshot's time, then per item
-      -- Blackwater's cheapest unit and how many of its units are a flip, and this house's cheapest
-      -- unit and how many units it lists. Random-suffix gear is never in it.
+      -- it sells for less than this market's own house, from Blizzard's hourly snapshot of both or a
+      -- player's newer scan of it (goldcap.gg, ClickUp 1an60dzy5r4). The first token is the time of
+      -- Blackwater's side, then per item Blackwater's cheapest unit and how many of its units are a
+      -- flip, and what a unit sells for in this house and how many units it lists. Random-suffix
+      -- gear is never in it.
       local first = true
       for token in body:gmatch("[^,]+") do
         if first then
@@ -695,6 +702,20 @@ function GC.ImportString.ParseForever(str)
               home = tonumber(home), homeQty = tonumber(homeQty) }
           end
         end
+      end
+    elseif kind == "L" and result.blackwater then
+      -- Every price worth paying there (the grammar above), in the shape of a fold's ladder. A bad
+      -- token drops itself.
+      result.blackwater.levels = {}
+      for token in body:gmatch("[^,]+") do
+        local id, list = token:match("^(%d+)=(.+)$")
+        local levels = {}
+        for part in (list or ""):gmatch("[^/]+") do
+          local units, copper = part:match("^(%d+)x(%d+)$")
+          if not units then levels = {} break end
+          levels[#levels + 1] = { tonumber(copper), tonumber(units) }
+        end
+        if #levels > 0 then result.blackwater.levels[tonumber(id)] = levels end
       end
     elseif kind == "G" then
       -- The blue and purple gear goldcap.gg's gear flips strategy buys on this market today (ClickUp

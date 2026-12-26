@@ -565,6 +565,10 @@ function GC.Data.CompanionShares()
   local a = _G.GoldCap_AppData
   return type(a) == "table" and a.foreverUpload == true
 end
+-- ...and that of Blackwater, which the Companion sends since 1.35.0.
+function GC.Data.CompanionSharesBlackwater()
+  return GC.Data.CompanionShares() and _G.GoldCap_AppData.foreverBlackwaterUpload == true
+end
 
 function GC.Data.AdoptAppData()
   -- WoW: Forever: only the Companion's Forever payload is read here. Every retail string

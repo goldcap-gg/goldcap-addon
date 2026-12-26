@@ -2218,13 +2218,9 @@ GC.Locales.ukUA = {
   ["WATCH FOR UNDER %s"] = "ЧЕКАТИ ДЕШЕВШЕ ЗА %s",
   ["WATCH THIS ITEM"] = "СТЕЖИТИ ЗА ПРЕДМЕТОМ",
   -- WoW: Forever, DEALS' Blackwater board (UI/SniperBlackwater_Camelot.lua).
-  ["%d checked, one of each"] =
-    "Позначено: %d, по одній штуці",
   ["Tick all"] = "Позначити всі",
   ["Untick all"] = "Зняти всі позначки",
   ["Tick the flips to buy"] = "Позначте, що купити",
-  ["%d sold at home in %d days"] =
-    "Продано вдома: %d за %d дн.",
   ["ADD %d TO BUY"] =
     "ДОДАТИ %d ДО BUY",
   ["herbs, ore, potions"] = "трави, руда, зілля",
@@ -2238,36 +2234,62 @@ GC.Locales.ukUA = {
     "Чорноводдя: що нейтральний аукціон у Піратській Бухті, Прибамбаську та Кругозорі продає дешевше, ніж аукціон вашої фракції. Купіть там, виставте вдома.",
   ["BLACKWATER"] =
     "ЧОРНОВОДДЯ",
-  ["HOME"] =
-    "ВДОМА",
-  ["No Blackwater prices yet. goldcap.gg sends them with the Companion's next sync."] =
-    "Цін Чорноводдя ще немає. goldcap.gg надішле їх із наступною синхронізацією Companion.",
-  ["Nothing at Blackwater is 1g or more cheaper than at home right now."] =
-    "Зараз у Чорноводді немає нічого дешевшого, ніж удома, на 1 золотий і більше.",
-  ["Prices from goldcap.gg at %s. BUY checks each one again at the Blackwater auctioneer."] =
-    "Ціни goldcap.gg на %s. BUY перевірить кожну ще раз в аукціоніста Чорноводдя.",
-  ["Slow: under one a day sells at home"] =
-    "Повільно: вдома продається менше однієї на день",
-  ["SLOW"] =
-    "ПОВІЛЬНО",
+  ["SELLS FOR"] =
+    "ПРОДАЄТЬСЯ ЗА",
+  ["now from %s"] =
+    "зараз від %s",
+  ["none listed now"] =
+    "зараз немає лотів",
+  ["home buys about %s a day"] =
+    "удома купують близько %s на день",
+  ["%d ticked"] =
+    "Позначено: %d",
+  ["after the 5%% cut, at the price each item really sells for at home"] =
+    "після 5%% комісії, за ціною, за яку кожен предмет удома справді купують",
+  ["Blackwater prices as of %s. /reload loads the newest."] =
+    "Ціни Чорноводдя на %s. Найновіші завантажить /reload.",
+  ["Your scan of Blackwater, %s ago."] =
+    "Ваш скан Чорноводдя, %s тому.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "Скан Чорноводдя перервався і не збережений. Йому потрібно близько 20 секунд з відкритим вікном GoldCap.",
+  ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
+    "Ваш скан Чорноводдя, %s тому: нових %d, розкуплено %d з %s.",
+  ["Home prices up to %s old"] =
+    "Ціни вдома: до %s тому",
+  ["for %d, after the 5%% cut"] =
+    "за %d шт., після 5%% комісії",
+  ["Only %d: home buys about %s a day, and others sell there too."] =
+    "Лише %d: удома купують близько %s на день, і продаєте не лише ви.",
+  ["Only %d: GoldCap stops at %d bag slots of one item."] =
+    "Лише %d: під один предмет GoldCap займає не більше %d комірок у сумках.",
+  ["AT BLACKWATER"] =
+    "У ЧОРНОВОДДІ",
+  ["Pay at most"] =
+    "Платіть не більше",
+  ["You spend"] =
+    "Ви витратите",
+  ["AT HOME"] =
+    "УДОМА",
+  ["Cheapest now"] =
+    "Зараз найдешевше",
+  ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
+    "Цій дошці потрібні ціни, за якими речі вдома справді продаються. Їх надсилає goldcap.gg через GoldCap Companion.",
+  ["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."] =
+    "Цін Чорноводдя ще немає. Їх привезе Companion з goldcap.gg: введіть /reload після його наступної синхронізації.",
+  ["Nothing at Blackwater is worth carrying home right now."] =
+    "Зараз у Чорноводді немає нічого, що варто везти додому.",
+  ["This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."] =
+    "Це Чорноводдя, нейтральний аукціон. GoldCap читає його для дошки ЧОРНОВОДДЯ й тримає окремо від цін вашої фракції.",
   ["These prices are %s old. The Companion brings new ones from goldcap.gg."] =
     "Ціни отримано %s тому. Нові привезе Companion з goldcap.gg.",
-  ["they cost %s"] =
-    "коштують %s",
+  ["to buy it all: %s"] =
+    "купити все: %s",
   ["They go to BUY as the list %s"] =
     "Потраплять до BUY списком «%s»",
   ["YOU MAKE"] =
-    "ВИ ОТРИМАЄТЕ",
+    "ПРИБУТОК",
   ["YOU SPEND"] =
     "ВИ ВИТРАТИТЕ",
-  ["%d cheap"] =
-    "дешево: %d",
-  ["%d listed"] =
-    "у продажу: %d",
-  ["after the 5%% cut, buying one of each of these %d at Blackwater and selling them at home"] =
-    "після 5%% комісії, якщо купити по одній із цих %d у Чорноводді й продати вдома",
-  ["This is Blackwater, the neutral auction house. GoldCap does not scan it: its prices are not your faction's."] =
-    "Це Чорноводдя, нейтральний аукціон. GoldCap його не сканує: тутешні ціни не ціни вашої фракції.",
   ["Sells from %d%% of listings"] =
     "Продається %d%% лотів",
   ["%d%% of listings sell"] =

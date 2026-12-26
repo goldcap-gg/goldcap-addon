@@ -15,6 +15,9 @@ local _, GC = ...
 --   * every scan ends with one browse pass (Core/BookPass.lua, through UI/SniperFrame.lua's
 --     GC.Sniper.StartBrowsePass): "classes" after a full dump, in case commodities are not in it,
 --     "wide" after a capped, empty or refused one. Browse rows fill only items the dump lacked.
+-- Blackwater, the neutral auction house, is read by a "wide" browse pass alone and kept in a slot of
+-- its own, GoldCapDB.foreverScan.blackwater, for the BLACKWATER board (UI/SniperBlackwater_Camelot.lua)
+-- and goldcap.gg: nothing of it reaches the fold, whose prices are the character's own house's.
 -- Pure over an injected driver (see New); the real one is built in this file's realDriver.
 GC.ForeverScan = GC.ForeverScan or {}
 
@@ -62,6 +65,11 @@ local C = {
   KEEP_FOLD_ATS = 8,
   -- Steps of the scan's journal kept in the save (note below): three or four scans' worth.
   JOURNAL_KEEP = 60,
+  -- A read of Blackwater given up is begun anew at once, given up again this long after, and then each
+  -- time twice as long, up to the last figure: under a search somebody repeats every few seconds each
+  -- try is given up in its turn.
+  AGAIN_SECONDS = 5,
+  AGAIN_MAX_SECONDS = 60,
   -- HERO probe P1b (13.11): 28,736 of the 79,250 gear rows a scan read (36%) had no link yet, and
   -- a row with no link has no version to keep. Such rows are remembered (this many at most: 2000 a
   -- second for GEAR_LATE_SECONDS) and read again once a second after the save, for GEAR_LATE_SECONDS
@@ -88,7 +96,8 @@ end
 
 -- WoW: Forever's neutral auction house, Blackwater (Booty Bay, Gadgetzan, Everlook), shared by
 -- both factions: what it lists is not this character's faction's market, and a scan read there was
--- filed under that faction and sent to goldcap.gg as its prices. It is the only auction house
+-- filed under that faction and sent to goldcap.gg as its prices; it goes to a slot of its own now
+-- (readBlackwater). It is the only auction house
 -- outside the capitals, so the zone says which one is open: Stranglethorn Vale, Tanaris and
 -- Winterspring, by the client's map ids. Forever keeps classic's numbering (Undercity is 1458 in the
 -- owner's loot log, Core/ForeverLoot.lua, 2026-11-22); a town's own map, should it have one, is
@@ -150,14 +159,17 @@ function GC.ForeverScan.New(driver)
   local token = 0
   local ahOpen = false
   -- The auction house open is Blackwater (driver.neutral, asked as it opens): nothing read there is
-  -- scanned, folded, saved or boarded. `unsettled`: the client quoted no deposit at the open, so the
-  -- map answered alone and the question is asked again before anything of the visit is kept
-  -- (settle).
+  -- folded, nor boarded but on BLACKWATER (readBlackwater). `unsettled`: the client quoted no deposit
+  -- at the open, so the map answered alone and the question is asked again before anything of the
+  -- visit is kept (settle).
   local neutral, unsettled = false, false
-  -- Said at an open, once a session: the visit's first Blackwater house is named in chat without
-  -- SCAN being pressed, since an open there scans nothing and was silent (owner at Quickcoin,
-  -- 2026-12-05: "nothing was written").
+  -- Said at an open, once a session: the visit's first Blackwater house is named in chat (owner at
+  -- Quickcoin, 2026-12-05: "nothing was written").
   local toldAtOpen = false
+  -- Whether this visit's Blackwater is read already (OnWindowShown, Due), and whether its read was begun:
+  -- the later tries are not said again, and a close before one is whole is. When the next try may go
+  -- (driver.now), and how long the one after it waits (C.AGAIN_SECONDS).
+  local readHere, begunHere, againAt, againIn = false, false, 0, 0
   local acc, total, readIndex
   -- The dump this scanner last read: its row count and when. The client can fire
   -- REPLICATE_ITEM_LIST_UPDATE again for a dump already read (another addon's request inside the
@@ -290,9 +302,26 @@ function GC.ForeverScan.New(driver)
     end
   end
 
+  -- Blackwater's list, whole, in place of the last one. The Companion reads its fields as the fold's.
+  local function saveBlackwater(a, items, count)
+    local p = driver.passport() or {}
+    local s = driver.store()
+    if s then
+      s.blackwater = { v = GC.ForeverFold.VERSION, interface = p.interface, build = p.build, region = p.region,
+        realm = p.realm, server = p.server, faction = p.faction, ruleset = p.ruleset, at = a.at, source = "browse",
+        itemCount = count, items = items }
+    end
+    note("saved blackwater", count)
+    driver.notify("blackwater", { items = count, asked = a.asked })
+  end
+
   -- Writes what the scan `a` saw, frozen to `items` (`count` of them), to the save. Returns the
   -- fold it wrote when the gear lots beside it are this scan's own (a merge keeps the saved ones).
   local function save(a, items, count)
+    if a.blackwater then
+      saveBlackwater(a, items, count)
+      return nil
+    end
     local gearOf
     local p = driver.passport() or {}
     local source = a.replicated and (a.browsed and "replicate+browse" or "replicate") or "browse"
@@ -497,8 +526,16 @@ function GC.ForeverScan.New(driver)
     startLate(sv.a, gearOf)
   end
 
+  local function freeze(a)
+    state = "saving"
+    token = token + 1
+    saving = { a = a }
+    saveStep()
+  end
+
   local function commit()
-    -- Nothing of a Blackwater visit is saved, however late the house is known.
+    -- Nothing of a Blackwater visit is folded, however late the house is known; its own read is saved
+    -- by takeBlackwater, and one given up is not.
     settle()
     if neutral then
       if state ~= "idle" then
@@ -515,28 +552,26 @@ function GC.ForeverScan.New(driver)
       driver.notify("done", nil)
       return
     end
-    state = "saving"
-    token = token + 1
-    saving = { a = a }
-    saveStep()
+    freeze(a)
   end
 
-  local function toBrowse(kind)
+  -- Whether a pass of `kind` is out now: the one asked for, or another one ("running") whose end
+  -- this scan takes.
+  local function startPass(kind)
     local answer = driver.startBrowse(kind)
     note("browse pass", kind, tostring(answer))
-    if answer ~= "started" and answer ~= "running" then return false end
-    -- A pass already out over a list read to the end is the one its first stage asked for, in the
-    -- list's place: it is ended, and the list saved now. Waited for, it kept a whole list, read two
-    -- minutes in, unsaved for BROWSE_WAIT_SECONDS more (owner's journal, 2026-12-22).
-    if answer == "running" and not acc.partial then
-      endBrowse()
-      return false
-    end
+    return answer == "started" or answer == "running", answer
+  end
+
+  -- Waits for the end of the pass that is out, BROWSE_WAIT_SECONDS at most.
+  local function awaitPass()
     state = "browsing"
     token = token + 1
     local t = token
     driver.after(C.BROWSE_WAIT_SECONDS, function()
       if token ~= t or state ~= "browsing" then return end
+      -- Behind BUY the player's purchases take the turns, and Blackwater's read stands still between them.
+      if driver.behindTab and driver.behindTab() then awaitPass() return end
       -- The wait and the pass end together, by the one path that gives a pass up: its end saves
       -- what it saw (OnBrowsePassAbandoned). Still browsing after it: no pass was out to end.
       endBrowse()
@@ -545,7 +580,75 @@ function GC.ForeverScan.New(driver)
         commit()
       end
     end)
+  end
+
+  local function toBrowse(kind)
+    local out, answer = startPass(kind)
+    if not out then return false end
+    -- A pass already out over a list read to the end is the one its first stage asked for, in the
+    -- list's place: it is ended, and the list saved now. Waited for, it kept a whole list, read two
+    -- minutes in, unsaved for BROWSE_WAIT_SECONDS more (owner's journal, 2026-12-22).
+    if answer == "running" and not acc.partial then
+      endBrowse()
+      return false
+    end
+    awaitPass()
     return true
+  end
+
+  -- Blackwater is read by a pass over everything alone, so the account's one full list in fifteen
+  -- minutes stays the home house's and SCAN reads again at once. A pass already out is waited for,
+  -- never ended: a page of it still on the wire would be taken for the new pass's first. Unasked, it
+  -- begins only where a pass can go out: one Blizzard's own pane held was given up three minutes on.
+  local function readBlackwater(reason)
+    if reason ~= "button" and driver.browseHeld and driver.browseHeld() then return "held" end
+    if not startPass("wide") then return "neutral" end
+    acc = GC.ForeverFold.New()
+    busySince = driver.now()
+    driver.notify("started", begunHere and reason ~= "button")
+    begunHere, readHere = true, false -- a second one of the visit is owed until it is whole, too
+    awaitPass()
+    return "blackwater"
+  end
+
+  -- A pass that ended at Blackwater is its scan when it went over everything: the one asked for, or
+  -- Auto's own every five minutes, kept without a word. What it did not find is no longer listed, so
+  -- only the rows it read count (the book holds every pass of the visit), and one given up is worth
+  -- nothing. An item seen in several versions has no one price (takeBook).
+  --
+  -- Asked for, a pass that was not over everything (Auto's four classes, out when SCAN was pressed) is
+  -- followed by one that is, on the next frame: this runs inside the end of the last. So is one that
+  -- ended on its first page, where Blackwater fills a dozen: every item not on it would read as bought
+  -- out. A house of one page ends there twice, and is taken at its word.
+  local function takeBlackwater(book, info)
+    if state == "saving" then return end
+    local asked = state == "browsing"
+    info = type(info) == "table" and info or {}
+    if asked then note("pass done", tostring(info.kind), info.pages) end
+    local wide = info.kind == "wide" and type(info.startedAt) == "number"
+    if not (wide and ((info.pages or 0) > 1 or (asked and acc.onePage))) then
+      if not asked then return end
+      acc.onePage = wide
+      local t = token
+      driver.after(0, function()
+        if token == t and state == "browsing" and not startPass("wide") then reset() end
+      end)
+      return
+    end
+    local a = GC.ForeverFold.New()
+    for itemID, row in pairs(type(book) == "table" and book or {}) do
+      if type(row) == "table" and not row.variants and (row.seenAt or 0) >= info.startedAt then
+        GC.ForeverFold.AddBrowse(a, itemID, row.floor, row.qty)
+      end
+    end
+    readHere, againIn = true, 0
+    if next(a.items) == nil then
+      reset()
+      return
+    end
+    -- As of the pass's start: what the player bought while it ran may still be on a page read before.
+    a.blackwater, a.asked, a.at = true, asked, info.startedAt
+    freeze(a)
   end
 
   -- What a browse pass saw goes into the fold: every item's whole floor, over a cut dump's partial
@@ -694,12 +797,8 @@ function GC.ForeverScan.New(driver)
       if reason == "button" then driver.notify("closed") end
       return "closed"
     end
-    local told = settle()
-    if neutral then
-      note("refused", "neutral")
-      if reason == "button" and not told then driver.notify("neutral") end
-      return "neutral"
-    end
+    settle()
+    if neutral then return readBlackwater(reason) end
     local s = driver.store() or {}
     local now = driver.now()
     local wait = self:DueIn()
@@ -764,7 +863,9 @@ function GC.ForeverScan.New(driver)
     beginRead()
   end
 
-  function obj:OnBrowsePassDone(book)
+  -- `info`: the pass as Core/BookPass.lua's finishPass tells it.
+  function obj:OnBrowsePassDone(book, info)
+    if neutral then takeBlackwater(book, info); return end
     if state ~= "browsing" then return end
     note("pass done")
     takeBook(book)
@@ -778,13 +879,26 @@ function GC.ForeverScan.New(driver)
   function obj:OnBrowsePassAbandoned(book)
     if state ~= "browsing" then return end
     note("pass abandoned")
+    if neutral then -- half of Blackwater's list is no list (takeBlackwater): begun anew, from its start (Due)
+      reset()
+      againAt = driver.now() + againIn
+      againIn = math.min(C.AGAIN_MAX_SECONDS, math.max(C.AGAIN_SECONDS, againIn * 2))
+      return
+    end
     takeBook(book)
     acc.partial, acc.givenUp = true, true
     commit()
   end
 
+  -- GoldCap's window came on screen. Blackwater is read by its pass, so one opened without the window
+  -- ("open with the auction house" off) is read now, once a visit. Opened together, the window comes
+  -- first, and the open's own read follows.
+  function obj:OnWindowShown()
+    if ahOpen and state == "idle" and not readHere and self:Neutral() then self:Request("auto") end
+  end
+
   function obj:OnAuctionHouseShow()
-    ahOpen = true
+    ahOpen, readHere, begunHere, againAt, againIn = true, false, false, 0, 0
     -- The verdict and the deposit the client quoted, in the journal. No deposit means the map
     -- answered alone.
     local answer = ask()
@@ -805,6 +919,8 @@ function GC.ForeverScan.New(driver)
     -- Closing drops what the client was still handing over.
     fullSince = nil
     note("closed", state)
+    -- Chat's last word was that it scans.
+    if wasNeutral and begunHere and not readHere then driver.notify("cutshort") end
     -- The late-link pass reads the dump this auction house handed over: it ends here, with what it found.
     if late then finishLate(late) end
     -- A scan that is saving saw all it was going to: closing changes nothing it writes.
@@ -829,10 +945,17 @@ function GC.ForeverScan.New(driver)
     settle()
     return neutral
   end
+  -- The same as last answered, without asking the client: for the toolbar's clock and the tooltips.
+  function obj:AtBlackwater() return neutral end
+  -- Whether a read of it that was asked for is on: SCAN's spyglass turns for it, not for Auto's.
+  function obj:ReadingBlackwater() return neutral and state == "browsing" end
   -- Whether a full list may be asked for now: no scan running, the home auction house open, and
-  -- the account's throttle spent (Auto asks then, GC.Sniper's startScan).
+  -- the account's throttle spent (Auto asks then, GC.Sniper._AskFullListWhenDue). At Blackwater,
+  -- whether its list is still to be read this visit: the read is given up for the player's own search,
+  -- BUY's search by a name or a buy window, and only SCAN would ask again.
   function obj:Due()
-    if state ~= "idle" or not ahOpen or neutral then return false end
+    if state ~= "idle" or not ahOpen then return false end
+    if neutral then return not readHere and driver.now() >= againAt end
     return self:DueIn() == 0
   end
   -- Seconds until the account's throttle allows the next full list, 0 once it does: the one reading
@@ -895,6 +1018,15 @@ local progress = { stages = {}, shown = {} }
 -- What the chat has already said this session (see _SayDone). Not saved: a /reload starts over.
 GC.ForeverScan._said = {}
 
+-- `sends`: whether that Companion sends the scan just saved (GC.Data's answer for its kind).
+local function sayShared(sends)
+  local said = GC.ForeverScan._said
+  if sends and sends() and not said.shared then
+    said.shared = true
+    GC.Print(GC.L["Shared with goldcap.gg on your next /reload"])
+  end
+end
+
 function GC.ForeverScan._SayDone(summary)
   if not summary then
     GC.Print(GC.L["The scan found nothing to save"])
@@ -916,10 +1048,7 @@ function GC.ForeverScan._SayDone(summary)
   -- Plan 3e: the HERO tab weighs the new scan (see _QueueUpgradesUpdate below), never on this
   -- frame, which just froze the fold and refreshed Sniper.
   GC.ForeverScan._QueueUpgradesUpdate()
-  if GC.Data and GC.Data.CompanionShares and GC.Data.CompanionShares() and not said.shared then
-    said.shared = true
-    GC.Print(GC.L["Shared with goldcap.gg on your next /reload"])
-  end
+  sayShared(GC.Data and GC.Data.CompanionShares)
 end
 
 -- A saved scan, or its late links read (kind "late"), handed to HERO's live service
@@ -934,6 +1063,11 @@ function GC.ForeverScan._QueueUpgradesUpdate(kind)
   live.OnScan(kind or "scan")
 end
 
+-- What Blackwater is to GoldCap: chat at the first open of the session, and SCAN's tooltip there.
+function GC.ForeverScan.BlackwaterText()
+  return GC.L["This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."]
+end
+
 -- Bumped by every "started" and "done": a deferred post-scan block runs only if nothing newer
 -- arrived during its grace period.
 local sayToken = 0
@@ -945,7 +1079,8 @@ local function notify(kind, a, b)
   if kind == "started" or kind == "done" then sayToken = sayToken + 1; sayHeld = false end
   if kind == "started" or kind == "done" or kind == "noanswer" then progress = { stages = {}, shown = {} } end
   if kind == "started" then
-    GC.Print(GC.L["Scanning the auction house…"])
+    -- `a`: a read of Blackwater begun anew by itself, said when the visit's first one began.
+    if not a then GC.Print(GC.L["Scanning the auction house…"]) end
     -- On the board from the press: the client takes about ten seconds to hand the list over, and
     -- until the first "reading the auction house" line the board said nothing (owner, 2026-11-10).
     -- Said here at once; the board's ticker keeps it there and counts the seconds
@@ -956,9 +1091,16 @@ local function notify(kind, a, b)
   elseif kind == "closed" then
     GC.Print(GC.L["Open the Auction House first."])
   elseif kind == "neutral" then
-    local text = GC.L["This is Blackwater, the neutral auction house. GoldCap does not scan it: its prices are not your faction's."]
-    GC.Print(text)
-    if GC.Sniper and GC.Sniper.SetScanStatus then GC.Sniper.SetScanStatus(text, 6) end
+    GC.Print(GC.ForeverScan.BlackwaterText())
+  elseif kind == "blackwater" then
+    -- In chat for a read the player waited for. No bags line, no HERO, no Deals: they weigh the home
+    -- prices, and none of those moved. The BLACKWATER board reads the slot on its own clock.
+    if a.asked then
+      GC.Print(GC.L["%s items scanned and saved"]:format(count(a.items)))
+      sayShared(GC.Data and GC.Data.CompanionSharesBlackwater)
+    end
+  elseif kind == "cutshort" then
+    GC.Print(GC.L["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."])
   elseif kind == "cooldown" then
     local text = GC.L["The full scan is cooling down (%d min left). Scanning by browsing instead"]:format(a)
     GC.Print(text)
@@ -1014,7 +1156,8 @@ local function notify(kind, a, b)
   -- The toolbar's SCAN button and AUTO chip follow the scanner's own state; repainted on every
   -- edge of it rather than left to a clock that other work in the same tick can starve.
   -- "neutral" too: a scan dropped when Blackwater is known late ends there, from a timer as often.
-  if (kind == "done" or kind == "noanswer" or kind == "neutral") and GC.Sniper and GC.Sniper.RepaintScanState then
+  if (kind == "done" or kind == "noanswer" or kind == "neutral" or kind == "blackwater")
+      and GC.Sniper and GC.Sniper.RepaintScanState then
     GC.Sniper.RepaintScanState()
   end
 end
@@ -1086,6 +1229,10 @@ local function realDriver()
     browseHeld = function()
       return GC.Sniper ~= nil and GC.Sniper.BrowseHeld ~= nil and GC.Sniper.BrowseHeld() == true
     end,
+    -- Whether BUY, or another tab that lets it go on, is up over Blackwater's read (awaitPass).
+    behindTab = function()
+      return GC.Sniper ~= nil and GC.Sniper._ReadsBehindTab ~= nil and GC.Sniper._ReadsBehindTab() == true
+    end,
     store = function() return GC.ForeverScan.Store() end,
     -- Whether the open house is Blackwater, and the deposit that said so: Blackwater's zones
     -- (GC.ForeverScan.IsNeutralMap) from where the player stands, else the deposit the client quotes
@@ -1144,6 +1291,7 @@ function GC.ForeverScan.Init(db, driver)
   GC.ForeverScan._on = on
   GC.ForeverScan._region = p and p.region or nil
   GC.ForeverScan._realm = p and p.realm or nil
+  GC.ForeverScan._server = p and p.server or nil
   GC.ForeverScan._faction = p and p.faction or nil
   GC.ForeverScan._ruleset = p and p.ruleset or nil
   -- Kept for Fold: a client that has not settled the realm or faction at ADDON_LOADED answers
@@ -1203,6 +1351,7 @@ local function settleHouse()
   local ok, p = pcall(F._passport)
   if not ok or type(p) ~= "table" then return end
   if F._realm == nil then F._realm = p.realm end
+  if F._server == nil then F._server = p.server end
   if F._faction == nil then F._faction = p.faction end
 end
 
@@ -1236,6 +1385,23 @@ function GC.ForeverScan.Fold()
     return nil
   end
   return fold
+end
+
+-- The account's last read of Blackwater, when it is this region's, realm's and ruleset's: one house
+-- for both factions, so whichever character read it. For the BLACKWATER board alone; read-only.
+function GC.ForeverScan.Blackwater()
+  if not GC.ForeverScan._on then return nil end
+  local db = GC.ForeverScan._db
+  local s = type(db) == "table" and db.foreverScan or nil
+  local scan = type(s) == "table" and s.blackwater or nil
+  if type(scan) ~= "table" or type(scan.items) ~= "table" or type(scan.at) ~= "number" then return nil end
+  if scan.region ~= GC.ForeverScan._region then return nil end
+  settleHouse()
+  if differs(scan.realm, GC.ForeverScan._realm) or differs(scan.server, GC.ForeverScan._server)
+      or differs(scan.ruleset, GC.ForeverScan._ruleset) then
+    return nil
+  end
+  return scan
 end
 
 -- The player's own scan as a GC.Data.GetItemValue answer (Core/Data.lua, its last source), or
@@ -1296,6 +1462,11 @@ function GC.ForeverScan.Summary(now)
         now - (f.at or now), tostring(f.region), tostring(f.realm), tostring(f.faction))
   else
     lines[#lines + 1] = "own scan: no fold saved yet"
+  end
+  local b = type(s) == "table" and s.blackwater or nil
+  if type(b) == "table" then
+    lines[#lines + 1] = ("own scan: last of Blackwater %d items, %ds old (realm %s, faction %s)")
+      :format(b.itemCount or 0, now - (b.at or now), tostring(b.realm), tostring(b.faction))
   end
   -- The journal's last steps, newest last: seconds ago, the step, what came with it.
   local journal = type(s) == "table" and type(s.journal) == "table" and s.journal or {}
@@ -1446,15 +1617,16 @@ local function toBoard(s, book, whole)
     GC.ForeverDeals.OnBrowsePass(book, whole, s:State() == "browsing")
   end
 end
-function GC.ForeverScan.OnBrowsePassDone(book)
+function GC.ForeverScan.OnBrowsePassDone(book, info)
   local s = scanner()
-  if s then toBoard(s, book, true); s:OnBrowsePassDone(book); repaint() end
+  if s then toBoard(s, book, true); s:OnBrowsePassDone(book, info); repaint() end
 end
 function GC.ForeverScan.OnBrowsePassAbandoned(book)
   local s = scanner()
   if s then toBoard(s, book, false); s:OnBrowsePassAbandoned(book); repaint() end
 end
 function GC.ForeverScan.OnAuctionHouseShow() local s = scanner(); local r = s and s:OnAuctionHouseShow() or nil; repaint(); return r end
+function GC.ForeverScan.OnWindowShown() local s = scanner(); if s then s:OnWindowShown(); repaint() end end
 function GC.ForeverScan.OnAuctionHouseClosed() local s = scanner(); if s then s:OnAuctionHouseClosed(); repaint() end end
 function GC.ForeverScan.OnLogout() local s = scanner(); if s then s:OnLogout() end end
 -- The scan machine's state and when it began, nil while it is idle. Not IsBusy: the hold on a
@@ -1469,7 +1641,10 @@ function GC.ForeverScan.Running()
 end
 -- Whether the open auction house is Blackwater (the scanner's Neutral): false away from Forever.
 function GC.ForeverScan.Neutral() local s = scanner(); return s ~= nil and s:Neutral() end
+function GC.ForeverScan.AtBlackwater() local s = scanner(); return s ~= nil and s:AtBlackwater() end
+function GC.ForeverScan.ReadingBlackwater() local s = scanner(); return s ~= nil and s:ReadingBlackwater() end
 function GC.ForeverScan.FullListOn() local s = scanner(); return s ~= nil and s:FullListOn() end
 function GC.ForeverScan.IsBusy() local s = scanner(); return s ~= nil and (s:IsBusy() or sayHeld) end
 function GC.ForeverScan.Due() local s = scanner(); return s ~= nil and not sayHeld and s:Due() end
-function GC.ForeverScan.DueIn() local s = scanner(); return s and s:DueIn() or nil end
+-- nil away from Forever, and at Blackwater, where no full list is asked for.
+function GC.ForeverScan.DueIn() local s = scanner(); return s and not s:AtBlackwater() and s:DueIn() or nil end

@@ -69,6 +69,31 @@ describe("WoW: Forever scan wiring", function()
       assert.is_false(GC.ForeverScan.IsBusy())
     end)
 
+    it("is waited for on while GC.Sniper._ReadsBehindTab says it stands behind a tab at Blackwater", function()
+      load(16001)
+      local stopped, behind = 0, true
+      GC.Sniper = {
+        StartBrowsePass = function() return "started" end,
+        StopBrowsePass = function() stopped = stopped + 1 end,
+        _ReadsBehindTab = function() return behind end,
+      }
+      assert.is_true(GC.ForeverScan.Init({ foreverScan = { requestedAt = os.time() - 60 } }))
+      GC.ForeverScan.OnAuctionHouseShow()
+      GC.ForeverScan.Request("button")
+      local function runOut()
+        local due = timers
+        timers = {}
+        for _, t in ipairs(due) do if t.s == GC.ForeverScan.C.BROWSE_WAIT_SECONDS then t.fn() end end
+      end
+      runOut()
+      assert.equal(0, stopped)
+      assert.is_true(GC.ForeverScan.IsBusy())
+      behind = false
+      runOut()
+      assert.equal(1, stopped)
+      assert.is_false(GC.ForeverScan.IsBusy())
+    end)
+
     it("is not asked for after a whole list while GC.Sniper.BrowseHeld says the player holds it back", function()
       load(16001)
       saved.C_Item = _G.C_Item
@@ -111,6 +136,18 @@ describe("WoW: Forever scan wiring", function()
     GC.ForeverScan._Notify("progress", 2000, 2500)
     GC.ForeverScan._Notify("progress", 2500, 2500)
     assert.same({ 1, 0 }, holds)
+  end)
+
+  -- Chat had said that Blackwater was being read, and nothing after it.
+  it("says in chat that a scan begins, not that Blackwater's begins anew, and that it was cut short", function()
+    load(16001)
+    local said = {}
+    GC.Print = function(text) said[#said + 1] = text end
+    GC.ForeverScan._Notify("started")
+    GC.ForeverScan._Notify("started", true)
+    GC.ForeverScan._Notify("cutshort")
+    assert.same({ "Scanning the auction house…",
+      "The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open." }, said)
   end)
 
   -- The client hands the list over in stages, and each later one starts the read over: while
@@ -447,9 +484,16 @@ describe("WoW: Forever scan wiring", function()
     end)
 
     it("folds a finished browse pass and lets SCAN start the Forever scan", function()
-      assert.truthy(sniper:find("GC.ForeverScan.OnBrowsePassDone(GC.Sniper._bookPass:Book())", 1, true))
+      assert.truthy(sniper:find("GC.ForeverScan.OnBrowsePassDone(GC.Sniper._bookPass:Book(), info)", 1, true))
       assert.truthy(sniper:find('GC.ForeverScan.Request("button")', 1, true))
       assert.truthy(sniper:find("function GC.Sniper.StartBrowsePass(kind)", 1, true))
+    end)
+
+    -- With "open with the auction house" off, Blackwater is read once the window is up.
+    it("tells the scan that GoldCap's window came on screen", function()
+      local from = assert(sniper:find('f:SetScript("OnShow", function()', 1, true))
+      local body = sniper:sub(from, assert(sniper:find("\n  end)", from, true)))
+      assert.truthy(body:find("GC.ForeverScan.OnWindowShown()", 1, true))
     end)
 
     it("folds a given-up browse pass at once", function()

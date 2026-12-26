@@ -2150,13 +2150,9 @@ GC.Locales.esES = {
   ["WATCH FOR UNDER %s"] = "VIGILAR POR DEBAJO DE %s",
   ["WATCH THIS ITEM"] = "VIGILAR ESTE OBJETO",
   -- WoW: Forever, DEALS' Blackwater board (UI/SniperBlackwater_Camelot.lua).
-  ["%d checked, one of each"] =
-    "%d marcados, uno de cada",
   ["Tick all"] = "Marcar todos",
   ["Untick all"] = "Desmarcar todos",
   ["Tick the flips to buy"] = "Marca lo que quieres comprar",
-  ["%d sold at home in %d days"] =
-    "%d vendidos en casa en %d días",
   ["ADD %d TO BUY"] =
     "AÑADIR %d A BUY",
   ["herbs, ore, potions"] = "hierbas, mineral, pociones",
@@ -2170,36 +2166,62 @@ GC.Locales.esES = {
     "Aguasnegras: lo que la casa de subastas neutral de Bahía del Botín, Gadgetzan y Vista Eterna vende más barato que la de tu facción. Compra allí, publica en casa.",
   ["BLACKWATER"] =
     "AGUASNEGRAS",
-  ["HOME"] =
+  ["SELLS FOR"] =
+    "SE VENDE POR",
+  ["now from %s"] =
+    "ahora desde %s",
+  ["none listed now"] =
+    "ahora no hay",
+  ["home buys about %s a day"] =
+    "en casa se venden unos %s al día",
+  ["%d ticked"] =
+    "Marcados: %d",
+  ["after the 5%% cut, at the price each item really sells for at home"] =
+    "tras la comisión del 5%%, al precio al que cada objeto se vende de verdad en casa",
+  ["Blackwater prices as of %s. /reload loads the newest."] =
+    "Precios de Aguasnegras de las %s. /reload carga los más recientes.",
+  ["Your scan of Blackwater, %s ago."] =
+    "Tu escaneo de Aguasnegras, hace %s.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "El escaneo de Aguasnegras se ha interrumpido y no se ha guardado. Necesita unos 20 segundos con la ventana de GoldCap abierta.",
+  ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
+    "Tu escaneo de Aguasnegras, hace %s. Nuevos: %d, agotados: %d desde las %s.",
+  ["Home prices up to %s old"] =
+    "Precios de casa de hace %s como mucho",
+  ["for %d, after the 5%% cut"] =
+    "por %d, tras la comisión del 5%%",
+  ["Only %d: home buys about %s a day, and others sell there too."] =
+    "Solo %d: en casa se venden unos %s al día, y otros también los venden.",
+  ["Only %d: GoldCap stops at %d bag slots of one item."] =
+    "Solo %d: GoldCap no ocupa más de %d huecos de las bolsas con un mismo objeto.",
+  ["AT BLACKWATER"] =
+    "EN AGUASNEGRAS",
+  ["Pay at most"] =
+    "Paga como máximo",
+  ["You spend"] =
+    "Gastas",
+  ["AT HOME"] =
     "EN CASA",
-  ["No Blackwater prices yet. goldcap.gg sends them with the Companion's next sync."] =
-    "Aún no hay precios de Aguasnegras. goldcap.gg los envía con la próxima sincronización del Companion.",
-  ["Nothing at Blackwater is 1g or more cheaper than at home right now."] =
-    "Ahora mismo nada en Aguasnegras está 1 de oro o más por debajo del precio en casa.",
-  ["Prices from goldcap.gg at %s. BUY checks each one again at the Blackwater auctioneer."] =
-    "Precios de goldcap.gg a las %s. BUY vuelve a comprobar cada uno con el subastador de Aguasnegras.",
-  ["Slow: under one a day sells at home"] =
-    "Lento: en casa se vende menos de uno al día",
-  ["SLOW"] =
-    "LENTO",
+  ["Cheapest now"] =
+    "El más barato ahora",
+  ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
+    "Este tablero necesita los precios a los que los objetos se venden en casa. goldcap.gg los envía con el GoldCap Companion.",
+  ["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."] =
+    "Aún no hay precios de Aguasnegras. El Companion los trae de goldcap.gg: escribe /reload tras su próxima sincronización.",
+  ["Nothing at Blackwater is worth carrying home right now."] =
+    "Ahora mismo nada en Aguasnegras merece llevarse a casa.",
+  ["This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."] =
+    "Esta es la casa de subastas de Aguasnegras, la neutral. GoldCap la lee para el tablero AGUASNEGRAS y la mantiene aparte de los precios de tu facción.",
   ["These prices are %s old. The Companion brings new ones from goldcap.gg."] =
     "Estos precios tienen %s. El Companion trae nuevos de goldcap.gg.",
-  ["they cost %s"] =
-    "cuestan %s",
+  ["to buy it all: %s"] =
+    "comprarlo todo: %s",
   ["They go to BUY as the list %s"] =
     "Van a BUY como la lista %s",
   ["YOU MAKE"] =
     "GANAS",
   ["YOU SPEND"] =
     "GASTAS",
-  ["%d cheap"] =
-    "%d baratos",
-  ["%d listed"] =
-    "%d a la venta",
-  ["after the 5%% cut, buying one of each of these %d at Blackwater and selling them at home"] =
-    "tras la comisión del 5%%, comprando uno de cada uno de estos %d en Aguasnegras y vendiéndolos en casa",
-  ["This is Blackwater, the neutral auction house. GoldCap does not scan it: its prices are not your faction's."] =
-    "Esta es la casa de subastas de Aguasnegras, la neutral. GoldCap no la escanea: sus precios no son los de tu facción.",
   ["Sells from %d%% of listings"] =
     "Se vende en el %d%% de las publicaciones",
   ["%d%% of listings sell"] =

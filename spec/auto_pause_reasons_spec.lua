@@ -94,6 +94,55 @@ describe("Auto says why it is not scanning", function()
       assert.same({}, asked)
     end)
 
+    -- Blackwater's list is the visit's, begun as the auction house opens whatever Auto does, and worth
+    -- nothing cut short: with Auto off, or behind BUY, nothing asked for it again.
+    it("at Blackwater is asked for with Auto off too, on every tab but SELL, while no answer is waited for", function()
+      local ask = GC.Sniper._AskFullListWhenDue
+      local function set(wanted, value)
+        for i = 1, math.huge do
+          local name = assert(debug.getupvalue(ask, i), "missing upvalue " .. wanted)
+          if name == wanted then debug.setupvalue(ask, i, value) return end
+        end
+      end
+      local quiet, pending
+      GC.Sniper.IsPurchaseQuiet = function() return quiet end
+      GC.Buy = { QuotePending = function() return pending end }
+      local function shownIs(v) return { IsShown = function() return v end } end
+      local cases = {
+        -- Auto, the view, asked for; and what else is so
+        { auto = false, view = "deals", asks = true }, { auto = false, view = "buy", asks = true },
+        { auto = false, view = "sell", asks = false }, { auto = false, view = "sold", asks = true },
+        { auto = true, view = "buy", pause = "buy", asks = true },
+        { auto = true, view = "sell", pause = "sell", asks = false },
+        { auto = false, view = "deals", home = true, asks = false }, { auto = true, view = "buy", pause = "buy", home = true, asks = false },
+        { auto = false, view = "deals", hidden = true, asks = false },
+        { auto = false, view = "deals", window = true, asks = false },
+        { auto = false, view = "buy", quiet = true, asks = false }, { auto = false, view = "buy", pending = true, asks = false },
+        -- BUY's next look-up waits for its turn: the player's purchase goes first. Off BUY nobody owes one.
+        { auto = false, view = "buy", owed = 7, asks = false }, { auto = true, view = "buy", pause = "buy", owed = 7, asks = false },
+        { auto = false, view = "deals", owed = 7, asks = true },
+        -- An answer is out that a page of the scan would take for its own; or the list is somebody's search.
+        { auto = false, view = "buy", naming = true, asks = false }, { auto = false, view = "deals", naming = true, asks = false },
+        { auto = false, view = "buy", keys = true, asks = false }, { auto = false, view = "deals", owned = true, asks = false },
+      }
+      local c
+      GC.Sniper._NamingBusy = function() return c.naming end
+      GC.Sniper._KeysOutstanding = function() return c.keys end
+      GC.Sniper._BrowseOwned = function() return c.owned end
+      for i = 1, #cases do
+        c = cases[i]
+        asked, quiet, pending, GC.Buy._quoteOwed = {}, c.quiet, c.pending, c.owed
+        GC.ForeverScan.AtBlackwater = function() return not c.home end
+        set("frame", shownIs(not c.hidden))
+        set("dialog", shownIs(c.window == true))
+        set("view", c.view)
+        feedAuto("toggleOff")
+        if c.auto then feedAuto("toggleOn") feedAuto("pause:" .. c.pause) end
+        ask()
+        assert.same(c.asks and { "auto" } or {}, asked, i)
+      end
+    end)
+
     -- Owner, 2026-11-23: "I cannot tell it is not a plain scan but the full one, which matters".
     it("puts FULL SCAN on the chip while the full list is on, on the Items board too", function()
       local own, _, _, autoButtonText = loadSniper()

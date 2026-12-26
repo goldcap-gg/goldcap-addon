@@ -536,6 +536,23 @@ describe("Book pass wiring", function()
     assert.same({ floor = 12345, qty = 40, age = 60 }, GC.Sniper.LiveFloor(777, 1000))
   end)
 
+  -- WoW: Forever's Blackwater: the tooltip's "On the AH now" is the character's own house, and the
+  -- book there is another one's.
+  it("tells the tooltip nothing at Blackwater, nor after leaving it", function()
+    local GC = loadSniper()
+    local there = true
+    GC.ForeverScan = { AtBlackwater = function() return there end, OnBrowsePassDone = function() end }
+    GC.Sniper._bookPass:Book()[7] = { floor = 60, qty = 45, seenAt = 1000 }
+    assert.is_nil(GC.Sniper.LiveFloor(7, 1000))
+    GC.Sniper.OnAuctionHouseClosed()
+    there = false
+    assert.is_nil(GC.Sniper.LiveFloor(7, 1000))
+    -- The home house again: as ever.
+    GC.Sniper._bookPass:Book()[7] = { floor = 500, qty = 40, seenAt = 1000 }
+    GC.Sniper.OnAuctionHouseClosed()
+    assert.same({ floor = 500, qty = 40, age = 0 }, GC.Sniper.LiveFloor(7, 1000))
+  end)
+
   -- Final review M1: the close carries over only what the tooltip could print -- by the tooltip's
   -- own test, so gear the auction house listed at one level stays behind with the rest of the book.
   it("carries over the close only the rows the tooltip could print", function()

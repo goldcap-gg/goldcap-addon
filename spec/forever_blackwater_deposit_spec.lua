@@ -5,7 +5,7 @@ local helper = require("spec.spec_helper")
 -- the Crossroads). The client quotes a deposit at the open house's rate: 200 Linen Cloth (13c at a
 -- vendor) for 650 at Quickcoin, 130 at Undercity (owner, 2026-12-05).
 describe("Blackwater by its deposit", function()
-  local BLACKWATER = "This is Blackwater, the neutral auction house. GoldCap does not scan it: its prices are not your faction's."
+  local BLACKWATER = "This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."
 
   it("tells the two rates apart, by the table", function()
     local F
@@ -165,13 +165,52 @@ describe("Blackwater by its deposit", function()
       assert.is_true(GC.ForeverScan.Neutral())
     end)
 
-    it("scans nothing at Quickcoin, says so at the open, and again when SCAN is pressed", function()
+    -- Two items, read by a pass over everything that began a moment ago.
+    local function wholePass()
+      local since = os.time() - 18
+      GC.ForeverScan.OnBrowsePassDone({ [2589] = { floor = 60, qty = 45, seenAt = since },
+        [2592] = { floor = 150, qty = 3, seenAt = since + 9 } },
+        { kind = "wide", pages = 12, items = 5600, seconds = 18, startedAt = since })
+    end
+
+    it("reads Quickcoin's house for the board at the open and on SCAN, and says what it is once", function()
       deposits = { 650 }
-      assert.equal("neutral", GC.ForeverScan.OnAuctionHouseShow())
+      GC.ForeverScan._said = {}
+      GC.Data = { CompanionSharesBlackwater = function() return true end }
+      local replicated, passes, folds = 0, {}, 0
+      _G.C_AuctionHouse.ReplicateItems = function() replicated = replicated + 1 end
+      GC.Sniper.StartBrowsePass = function(kind) passes[#passes + 1] = kind return "started" end
+      GC.Sniper.OnForeverFold = function() folds = folds + 1 end
+      GC.ForeverValue = { PrintBags = function() error("the bags are worth what home pays") end }
+      assert.equal("blackwater", GC.ForeverScan.OnAuctionHouseShow())
+      assert.equal("busy", GC.ForeverScan.Request("button"))
+      wholePass()
+      assert.same({ BLACKWATER, "Scanning the auction house…", "2 items scanned and saved",
+        "Shared with goldcap.gg on your next /reload" }, printed)
+      assert.equal("blackwater", GC.ForeverScan.Request("button"))
+      wholePass()
+      assert.same({ "Scanning the auction house…", "2 items scanned and saved" }, { printed[5], printed[6] })
+      wholePass()                        -- Auto's own
+      assert.equal(6, #printed)
+      assert.same({ "wide", "wide" }, passes)
+      assert.equal(0, replicated)
+      assert.equal(0, folds)
       assert.is_nil(db.foreverScan.requestedAt)
-      assert.equal(1, told())
-      assert.equal("neutral", GC.ForeverScan.Request("button"))
-      assert.equal(2, told())
+      assert.is_nil(db.foreverScan.fold)
+      assert.is_nil(db.foreverScan.foldAts)
+      assert.equal(2, GC.ForeverScan.Blackwater().itemCount)
+      assert.truthy(table.concat(GC.ForeverScan.Summary(os.time()), "\n"):find("last of Blackwater 2 items", 1, true))
+    end)
+
+    -- A Companion older than 1.35.0 sends the home scan alone.
+    it("says that scan is shared only while the Companion sends it", function()
+      deposits = { 650 }
+      GC.ForeverScan._said = {}
+      GC.Data = { CompanionShares = function() return true end, CompanionSharesBlackwater = function() return false end }
+      GC.Sniper.StartBrowsePass = function() return "started" end
+      GC.ForeverScan.OnAuctionHouseShow()
+      wholePass()
+      assert.same({ BLACKWATER, "Scanning the auction house…", "2 items scanned and saved" }, printed)
     end)
 
     it("names Blackwater at the open once a session, and never at a faction house", function()
@@ -193,19 +232,20 @@ describe("Blackwater by its deposit", function()
     -- The owner's visit to Quickcoin, 2026-12-13 (journal): the client quoted nil at the open, at the
     -- end of the pass, before the save and at the close, two and a half minutes on, and 52,308 of
     -- Blackwater's lots were saved as the Horde's.
-    it("scans, saves and boards nothing at Quickcoin when the client never quotes a deposit", function()
+    it("folds and boards nothing at Quickcoin when the client never quotes a deposit", function()
       deposits = { nil }
       lots = { { 2589, 20, 1340 }, { 2592, 1, 5000 } }
       local requests = 0
       _G.C_AuctionHouse.ReplicateItems = function() requests = requests + 1 end
-      assert.equal("neutral", GC.ForeverScan.OnAuctionHouseShow())
+      assert.equal("blackwater", GC.ForeverScan.OnAuctionHouseShow())
       GC.ForeverScan.OnReplicateUpdate()  -- another addon's full scan
-      GC.ForeverScan.OnBrowsePassDone({ [2589] = { floor = 60, qty = 45 } })
+      wholePass()
       runAll()
       GC.ForeverScan.OnAuctionHouseClosed()
       assert.equal(0, requests)
       assert.same({}, board)
       assert.is_nil(db.foreverScan.fold)
+      assert.equal(2, db.foreverScan.blackwater.itemCount)
       assert.equal(1, told())
     end)
 

@@ -2145,13 +2145,9 @@ GC.Locales.itIT = {
   ["WATCH FOR UNDER %s"] = "OSSERVA SOTTO %s",
   ["WATCH THIS ITEM"] = "OSSERVA QUESTO OGGETTO",
   -- WoW: Forever, DEALS' Blackwater board (UI/SniperBlackwater_Camelot.lua).
-  ["%d checked, one of each"] =
-    "%d spuntati, uno per tipo",
   ["Tick all"] = "Spunta tutti",
   ["Untick all"] = "Togli tutte le spunte",
   ["Tick the flips to buy"] = "Spunta ciò che vuoi comprare",
-  ["%d sold at home in %d days"] =
-    "%d venduti a casa in %d giorni",
   ["ADD %d TO BUY"] =
     "AGGIUNGI %d A BUY",
   ["herbs, ore, potions"] = "erbe, minerali, pozioni",
@@ -2165,36 +2161,62 @@ GC.Locales.itIT = {
     "Acquanera: ciò che la casa d'aste neutrale di Baia del Bottino, Meccania e Lungavista vende a meno di quella della tua fazione. Compra lì, metti all'asta a casa.",
   ["BLACKWATER"] =
     "ACQUANERA",
-  ["HOME"] =
+  ["SELLS FOR"] =
+    "SI VENDE A",
+  ["now from %s"] =
+    "ora da %s",
+  ["none listed now"] =
+    "ora nessuno",
+  ["home buys about %s a day"] =
+    "a casa se ne vendono circa %s al giorno",
+  ["%d ticked"] =
+    "Spuntati: %d",
+  ["after the 5%% cut, at the price each item really sells for at home"] =
+    "dopo la commissione del 5%%, al prezzo a cui ogni oggetto si vende davvero a casa",
+  ["Blackwater prices as of %s. /reload loads the newest."] =
+    "Prezzi di Acquanera delle %s. /reload carica i più recenti.",
+  ["Your scan of Blackwater, %s ago."] =
+    "La tua scansione di Acquanera, %s fa.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "La scansione di Acquanera si è interrotta e non è stata salvata. Servono circa 20 secondi con la finestra di GoldCap aperta.",
+  ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
+    "La tua scansione di Acquanera, %s fa. Nuovi: %d, esauriti: %d dalle %s.",
+  ["Home prices up to %s old"] =
+    "Prezzi di casa vecchi al massimo di %s",
+  ["for %d, after the 5%% cut"] =
+    "per %d, al netto del 5%%",
+  ["Only %d: home buys about %s a day, and others sell there too."] =
+    "Solo %d: a casa se ne vendono circa %s al giorno, e li vendono anche altri.",
+  ["Only %d: GoldCap stops at %d bag slots of one item."] =
+    "Solo %d: GoldCap non occupa più di %d slot nelle borse con un solo oggetto.",
+  ["AT BLACKWATER"] =
+    "AD ACQUANERA",
+  ["Pay at most"] =
+    "Paga al massimo",
+  ["You spend"] =
+    "Spendi",
+  ["AT HOME"] =
     "A CASA",
-  ["No Blackwater prices yet. goldcap.gg sends them with the Companion's next sync."] =
-    "Ancora nessun prezzo di Acquanera. goldcap.gg li invia alla prossima sincronizzazione del Companion.",
-  ["Nothing at Blackwater is 1g or more cheaper than at home right now."] =
-    "Al momento niente ad Acquanera costa 1 oro o più in meno che a casa.",
-  ["Prices from goldcap.gg at %s. BUY checks each one again at the Blackwater auctioneer."] =
-    "Prezzi di goldcap.gg alle %s. BUY ricontrolla ciascuno dal banditore di Acquanera.",
-  ["Slow: under one a day sells at home"] =
-    "Lento: a casa se ne vende meno di uno al giorno",
-  ["SLOW"] =
-    "LENTO",
+  ["Cheapest now"] =
+    "Il più economico ora",
+  ["This board needs what items sell for at home. goldcap.gg sends it with the GoldCap Companion."] =
+    "Questa lista ha bisogno dei prezzi a cui gli oggetti si vendono a casa. goldcap.gg li invia con il GoldCap Companion.",
+  ["No Blackwater prices yet. The Companion brings them from goldcap.gg: type /reload after its next sync."] =
+    "Non ci sono ancora prezzi di Acquanera. Il Companion li porta da goldcap.gg: scrivi /reload dopo la sua prossima sincronizzazione.",
+  ["Nothing at Blackwater is worth carrying home right now."] =
+    "Al momento niente ad Acquanera vale la pena di essere portato a casa.",
+  ["This is Blackwater, the neutral auction house. GoldCap reads it for the BLACKWATER board and keeps it apart from your faction's prices."] =
+    "Questa è la casa d'aste di Acquanera, quella neutrale. GoldCap la legge per la lista ACQUANERA e la tiene separata dai prezzi della tua fazione.",
   ["These prices are %s old. The Companion brings new ones from goldcap.gg."] =
     "Questi prezzi hanno %s. Il Companion ne porta di nuovi da goldcap.gg.",
-  ["they cost %s"] =
-    "costano %s",
+  ["to buy it all: %s"] =
+    "comprare tutto: %s",
   ["They go to BUY as the list %s"] =
     "Finiscono in BUY come lista %s",
   ["YOU MAKE"] =
     "GUADAGNI",
   ["YOU SPEND"] =
     "SPENDI",
-  ["%d cheap"] =
-    "%d economici",
-  ["%d listed"] =
-    "%d in vendita",
-  ["after the 5%% cut, buying one of each of these %d at Blackwater and selling them at home"] =
-    "dopo la commissione del 5%%, comprando uno per ciascuno di questi %d ad Acquanera e rivendendoli a casa",
-  ["This is Blackwater, the neutral auction house. GoldCap does not scan it: its prices are not your faction's."] =
-    "Questa è la casa d'aste di Acquanera, quella neutrale. GoldCap non la scansiona: i suoi prezzi non sono quelli della tua fazione.",
   ["Sells from %d%% of listings"] =
     "Si vende nel %d%% delle inserzioni",
   ["%d%% of listings sell"] =

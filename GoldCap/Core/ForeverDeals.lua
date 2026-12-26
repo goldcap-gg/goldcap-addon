@@ -305,7 +305,7 @@ local function kindsNow()
 end
 
 -- An item's kind from the client (C_Item.GetItemInfoInstant, which needs no load). Guarded: a
--- missing API makes the kind "other".
+-- missing API makes the kind "other". The BLACKWATER board reads it too.
 local function realKindOf(itemID)
   local item = _G.C_Item
   local classID, subClassID
@@ -315,6 +315,7 @@ local function realKindOf(itemID)
   end
   return GC.ForeverKinds.Of(classID, subClassID)
 end
+GC.ForeverDeals.KindOf = realKindOf
 
 -- Whether ITEMS shows a row of the item: everything shows while `kinds` is nil, a pin always
 -- (as qualityAdmits excepts it), else only a kind ticked.

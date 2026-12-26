@@ -886,6 +886,17 @@ describe("AppRuns", function()
         assert.same({ { 1, 1 } }, pairsOf(run))
         assert.same({ bought = 1, spent = 100 }, GC.db.buyProgress["A-R"][run.code][1])
       end)
+
+      -- The BLACKWATER board's list asks for one more, over what is held by then: the same count, and
+      -- not the same line.
+      it("takes a line over another count held as another line", function()
+        local run = GC.AppRuns.NewList(nil, { { i = 1, q = 1, h = 0 } })
+        local _, changed = GC.AppRuns.SetLines(run.code, { { i = 1, q = 1, h = 2 } }, true)
+        assert.is_true(changed)
+        assert.equal(2, run.lines[1].h)
+        _, changed = GC.AppRuns.SetLines(run.code, { { i = 1, q = 1, h = 2 } }, true)
+        assert.is_false(changed)
+      end)
     end)
 
     it("survives a companion sync with its favourite, its place and its caps", function()

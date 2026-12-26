@@ -226,6 +226,28 @@ describe("Auto-scan tick, wired to the real AutoScan machine", function()
     assert.not_equal("OFF", autoScan:State())
   end)
 
+  -- WoW: Forever's Blackwater has no list but its pass's, and ADD TO BUY opens BUY while it is read.
+  it("leaves a read of Blackwater going behind every tab but SELL, Auto on or off, and stops other passes", function()
+    for _, auto in ipairs({ false, true }) do
+      for _, c in ipairs({ { reading = true, to = "buy", goesOn = true }, { reading = true, to = "sold", goesOn = true },
+          { reading = true, to = "sell", goesOn = false }, { reading = false, to = "buy", goesOn = false } }) do
+        local GC = loadSniper()
+        GC.ForeverScan = { ReadingBlackwater = function() return c.reading end }
+        local show = GC.Sniper.OnAuctionHouseShow
+        local feedAuto = upvalue(show, "feedAuto")
+        local setView = upvalue(upvalue(show, "createFrame"), "setView")
+        set(setView, "frame", fakeToolbarFrame())
+        GC.Sniper._bookPass:Start("wide")
+        if auto then
+          feedAuto("toggleOn")
+          upvalue(feedAuto, "autoScan"):Tick(1000)     -- Auto takes the pass that is out for its own
+        end
+        setView(c.to)
+        assert.equal(c.goesOn, GC.Sniper._bookPass:IsPaging(), c.to .. " " .. tostring(c.reading) .. " " .. tostring(auto))
+      end
+    end
+  end)
+
   -- Follow-up 2 (P3): a manual pass (Auto off) that is given up on -- the player left the Deals
   -- tab, sent a search of their own, or closed the auction house -- left the status line on
   -- "scanning auction house..." for good: nothing that stops a pass wrote anything else.
@@ -343,6 +365,43 @@ describe("Auto-scan tick, wired to the real AutoScan machine", function()
     show()
 
     assert.is_falsy(autoScan:PauseReasons().sell)
+  end)
+
+  -- With "Open GoldCap with the auction house" off, each tick raised an error until the window was
+  -- opened once: a button the tick paints is made with it.
+  it("ticks without an error while GoldCap's window was never opened", function()
+    local GC = loadSniper()
+    local beats = {}
+    _G.C_Timer.NewTicker = function(_, fn) beats[#beats + 1] = fn; return { Cancel = function() end } end
+    GC.db.settings.sniper.autoOpen = false
+    GC.Sniper.OnAuctionHouseShow()
+    assert.is_true(#beats > 0)
+    for _, beat in ipairs(beats) do assert.has_no.errors(beat) end
+  end)
+
+  -- A page goes out on the auction house's ready event. One that came while BUY held the turn was gone, and at
+  -- Blackwater nothing else asks to bring another: the read stood still for three minutes and was given up.
+  it("asks once a second for a page of Blackwater's list that lost its turn, and for none at home", function()
+    local GC = loadSniper()
+    local beats, now, there, asked = {}, 100, true, 0
+    _G.C_Timer.NewTicker = function(_, fn) beats[#beats + 1] = fn; return { Cancel = function() end } end
+    _G.GetTime = function() return now end
+    GC.db.settings.sniper.autoOpen = false
+    GC.ForeverScan = { AtBlackwater = function() return there end }
+    GC.Sniper.OnAuctionHouseShow()
+    GC.Sniper._bookPass.Wants = function() return true end
+    GC.Sniper.OnThrottleReady = function() asked = asked + 1 end
+    local function seconds(n)
+      for _ = 1, n * 4 do
+        now = now + 0.25
+        for _, beat in ipairs(beats) do beat() end
+      end
+    end
+    seconds(3)
+    assert.equal(3, asked)
+    there = false
+    seconds(3)
+    assert.equal(3, asked)
   end)
 
   -- SCAN pressed on Blizzard's Buy pane after the player's own search there (owner 2026-10-23):

@@ -170,7 +170,7 @@ describe("AUTO readout's sources", function()
     now = 1009
     pass:OnResultsAdded({ { itemKey = { itemID = 3 }, minPrice = 60, totalQuantity = 1 } })
     assert.is_nil(pass:Progress())
-    assert.same({ kind = "classes", pages = 2, items = 3, seconds = 9 }, done)
+    assert.same({ kind = "classes", pages = 2, items = 3, seconds = 9, startedAt = 1000 }, done)
   end)
 
   it("a poll tells its cycle and which batch of how many it has handed out", function()

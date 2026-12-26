@@ -86,6 +86,13 @@ end
 -- where the base item bought any suffix under its cap.
 function GC.Buy._KeepsVersions() return true end
 
+-- The list DEALS' BLACKWATER board writes (UI/SniperBlackwater_Camelot.lua): a unit over its line's cap
+-- brings home less than the trip is worth, or loses. The player may still type a cap of their own.
+function GC.Buy._KeepsCap(code)
+  local prefs = GC.ForeverScan and GC.ForeverScan.Prefs and GC.ForeverScan.Prefs() or nil
+  return prefs ~= nil and code ~= nil and prefs.blackwaterList == code
+end
+
 -- The item string of the one version a line buys, or nil for a line of any version, of several,
 -- or of the plain item ("0").
 local function oneVersionString(line)

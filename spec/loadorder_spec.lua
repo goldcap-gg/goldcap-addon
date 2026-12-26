@@ -48,6 +48,7 @@ describe("TOC load order", function()
         GetVerticalScroll = function() return 0 end,
         GetVerticalScrollRange = function() return 0 end,
         SetWordWrap = function() end,
+        SetNonSpaceWrap = function() end,
         SetMaxLines = function() end,
         -- Settings' VENDOR card lays its rows out from its labels' heights (flowVendor), once
         -- during construction.
