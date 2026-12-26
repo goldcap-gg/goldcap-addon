@@ -5190,6 +5190,14 @@ local function abortFullScan()
   GC.Sniper._bookPass:Abort()
 end
 
+-- WoW: Forever: whether BUY was opened over a read of Blackwater (Core/ForeverScan.lua). That pass is
+-- the visit's one list of the house, and BUY is where the player goes next: it goes on behind the tab,
+-- as one begun there does, and takes no turn BUY wants.
+function GC.Sniper._ReadsBehindBuy()
+  return view == "buy" and GC.ForeverScan ~= nil and GC.ForeverScan.ReadingBlackwater ~= nil
+    and GC.ForeverScan.ReadingBlackwater()
+end
+
 -- AutoScan's `abortScan` action (Core/AutoScan.lua's actions.abortScan, called only while
 -- the machine's own state is SCANNING). Reuses abortFullScan rather than a second parallel
 -- cancel path -- whatever already streamed into scanDeals during the aborted pass is left
@@ -5208,6 +5216,7 @@ end
 -- window/AH is going away regardless and a status line nobody can see would be a lie of a
 -- different kind); empty -> this was toggleOff.
 local function cancelFullScan()
+  if GC.Sniper._ReadsBehindBuy() then return end
   abortFullScan()
   if not frame then return end
   local reasons = autoScan and autoScan:PauseReasons() or {}
@@ -14393,7 +14402,8 @@ local function setView(v)
   -- paging behind the Sell and Sold tabs -- replacing the browse buffer under the player's own
   -- Browse pane and taking throttle slots from the pricing walk, with no pause reason anywhere
   -- that could ever stop it. Auto's own passes still pause and resume as before.
-  if v ~= "deals" and autoScan:State() == "OFF" and GC.Sniper._bookPass:IsPaging() then
+  if v ~= "deals" and autoScan:State() == "OFF" and GC.Sniper._bookPass:IsPaging()
+      and not GC.Sniper._ReadsBehindBuy() then
     abortFullScan()
   end
   local isDeals = (v == "deals")
@@ -15692,6 +15702,14 @@ function GC.Sniper.OnAuctionHouseShow()
     if now - (GC.Sniper._keysPokeAt or 0) >= 1 then
       GC.Sniper._keysPokeAt = now
       GC.Sniper._TickKeys()
+      -- WoW: Forever: so has a page of Blackwater's list. The ready event it was to ride went to the
+      -- player (BUY's quote, a lot held for their press, the search box), and once they are done
+      -- nothing else asks there: the read stood still until it was given up three minutes on.
+      if GC.ForeverScan and GC.ForeverScan.AtBlackwater and GC.ForeverScan.AtBlackwater()
+          and GC.Sniper._bookPass:Wants() and driver.isReady()
+          and (not driver.claimSend or driver.claimSend()) then
+        GC.Sniper.OnThrottleReady()
+      end
     end
     -- The repaints, last (see above). Auto and Scan read the machine the tick just drove; the
     -- session readout rides the same clock so a path that changes GC.Sniper.session cannot

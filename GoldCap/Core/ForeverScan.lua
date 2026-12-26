@@ -631,12 +631,13 @@ function GC.ForeverScan.New(driver)
         GC.ForeverFold.AddBrowse(a, itemID, row.floor, row.qty)
       end
     end
+    readHere = true
     if next(a.items) == nil then
       reset()
       return
     end
-    a.blackwater, a.asked, a.at = true, asked, driver.now()
-    readHere = true
+    -- As of the pass's start: what the player bought while it ran may still be on a page read before.
+    a.blackwater, a.asked, a.at = true, asked, info.startedAt
     freeze(a)
   end
 
@@ -868,7 +869,11 @@ function GC.ForeverScan.New(driver)
   function obj:OnBrowsePassAbandoned(book)
     if state ~= "browsing" then return end
     note("pass abandoned")
-    if neutral then reset(); return end -- half of Blackwater's list is no list (takeBlackwater)
+    if neutral then -- half of Blackwater's list is no list (takeBlackwater)
+      reset()
+      driver.notify("givenup")
+      return
+    end
     takeBook(book)
     acc.partial, acc.givenUp = true, true
     commit()
@@ -932,9 +937,12 @@ function GC.ForeverScan.New(driver)
   -- Whether a read of it that was asked for is on: SCAN's spyglass turns for it, not for Auto's.
   function obj:ReadingBlackwater() return neutral and state == "browsing" end
   -- Whether a full list may be asked for now: no scan running, the home auction house open, and
-  -- the account's throttle spent (Auto asks then, GC.Sniper's startScan).
+  -- the account's throttle spent (Auto asks then, GC.Sniper._AskFullListWhenDue). At Blackwater,
+  -- whether its list is still to be read this visit: the read the open began is given up for the
+  -- player's own search, and only SCAN would ask again.
   function obj:Due()
-    if state ~= "idle" or not ahOpen or neutral then return false end
+    if state ~= "idle" or not ahOpen then return false end
+    if neutral then return not readHere end
     return self:DueIn() == 0
   end
   -- Seconds until the account's throttle allows the next full list, 0 once it does: the one reading
@@ -1076,6 +1084,11 @@ local function notify(kind, a, b)
     if a.asked then
       GC.Print(GC.L["%s items scanned and saved"]:format(count(a.items)))
       sayShared(GC.Data and GC.Data.CompanionSharesBlackwater)
+    end
+  elseif kind == "givenup" then
+    -- A read of Blackwater, with chat's last word that it scans. Auto begins it anew by itself (Due).
+    if not GC.db.settings.sniper.auto then
+      GC.Print(GC.L["full scan stopped. Press %s to run it again"]:format(GC.L["SCAN"]))
     end
   elseif kind == "cooldown" then
     local text = GC.L["The full scan is cooling down (%d min left). Scanning by browsing instead"]:format(a)

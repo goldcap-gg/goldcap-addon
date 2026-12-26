@@ -144,8 +144,9 @@ describe("ForeverScan", function()
       local s = atBlackwater()
       s:OnAuctionHouseShow()
       local since = read(s)
+      -- Dated from its start: what was bought in those 18 seconds may still be on it.
       assert.same({ v = GC.ForeverFold.VERSION, interface = 16001, build = "1.60.1.70009", region = 90,
-        realm = "Forever", server = "6949", faction = "Horde", at = since + 18, source = "browse", itemCount = 2,
+        realm = "Forever", server = "6949", faction = "Horde", at = since, source = "browse", itemCount = 2,
         items = { [2589] = "60,45,,b;", [2592] = "150,3,,b;" } }, store.blackwater)
       assert.equal(fold, store.fold)
       assert.equal(7, fold.rev)
@@ -221,6 +222,28 @@ describe("ForeverScan", function()
         assert.is_nil(noted("blackwater"), i)
         assert.is_nil(noted("done"), i)
       end
+    end)
+
+    -- The player's own search took the list from the read the open had begun, and only SCAN asked again.
+    it("is due again on Auto's clock once it was given up, until one has ended this visit", function()
+      local s = atBlackwater()
+      s:OnAuctionHouseShow()
+      assert.is_false(s:Due())                     -- it is on
+      s:OnBrowsePassAbandoned(book(now))
+      assert.is_truthy(noted("givenup"))
+      assert.is_true(s:Due())
+      d.browse = nil
+      assert.equal("blackwater", s:Request("auto"))
+      assert.equal("wide", d.browse)
+      read(s)
+      assert.is_false(s:Due())
+      s:OnAuctionHouseClosed()
+      assert.is_false(s:Due())
+      -- A house with nothing listed has been read too.
+      s:OnAuctionHouseShow()
+      s:OnBrowsePassDone({}, whole(now))
+      assert.equal("idle", s:State())
+      assert.is_false(s:Due())
     end)
 
     it("keeps Auto's own pass over everything too, without a word, and none of its others", function()

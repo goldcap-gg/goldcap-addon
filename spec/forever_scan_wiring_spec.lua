@@ -113,6 +113,19 @@ describe("WoW: Forever scan wiring", function()
     assert.same({ 1, 0 }, holds)
   end)
 
+  -- Chat had said that Blackwater was being read, and nothing after it.
+  it("says that a read of Blackwater was given up, unless Auto begins it anew by itself", function()
+    load(16001)
+    local said, sniper = {}, { auto = true }
+    GC.Print = function(text) said[#said + 1] = text end
+    GC.db = { settings = { sniper = sniper } }
+    GC.ForeverScan._Notify("givenup")
+    assert.same({}, said)
+    sniper.auto = false
+    GC.ForeverScan._Notify("givenup")
+    assert.same({ "full scan stopped. Press SCAN to run it again" }, said)
+  end)
+
   -- The client hands the list over in stages, and each later one starts the read over: while
   -- stages keep coming the line says the list is still arriving, then reads N of M.
   it("says the list is still arriving while its stages come, by the table", function()
