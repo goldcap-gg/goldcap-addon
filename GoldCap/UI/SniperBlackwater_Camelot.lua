@@ -12,8 +12,8 @@ local _, GC = ...
 -- it; the box over the column takes them all or none), and one button that writes the checked ones to
 -- BUY as the list "Blackwater flips", each line capped where the flip ends. Buying is BUY's: one lot a
 -- click, at the auctioneer there. Nothing here asks the auction house anything: Blackwater's prices are
--- goldcap.gg's, from Blizzard's hourly snapshots, or the player's own newer scan of it
--- (Core/ForeverScan.lua), and home's are what the home house sold for.
+-- goldcap.gg's, from Blizzard's hourly snapshot or another player's newer scan, or this player's own newer
+-- scan of it (Core/ForeverScan.lua), and home's are what the home house sold for.
 local S, Flips = GC.Sniper, GC.ForeverFlips
 if not (S and Flips) then return end
 

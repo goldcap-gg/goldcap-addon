@@ -11,7 +11,8 @@
 - WoW: Forever: SCAN now works at the Blackwater auctioneers. In about 20 seconds the board shows what is on
   sale there right now: new flips are marked and the ones somebody has bought are gone. After your next
   /reload the GoldCap Companion shares your scan, and other players' boards get it too. Sharing needs
-  Companion 1.35.0 or newer, paired with goldcap.gg.
+  Companion 1.35.0 or newer, paired with a goldcap.gg account that has Battle.net linked, and a /reload soon
+  after the scan: old prices are not shared.
 - WoW: Forever: hover a row of BLACKWATER to see why that many, how often the item sold at home and what to
   post it at.
 - WoW: Forever: ADD TO BUY can be pressed again whenever you like, say after a new scan: BUY then asks for
