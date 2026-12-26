@@ -153,7 +153,8 @@ local function rowOf(itemID, levels, price, limit, facts)
   return {
     itemID = itemID, bw = levels[1][1], take = take, avail = avail, held = held,
     price = price, home = home, homeAt = homeAt,
-    perDay = sold.perDay, sales = sold.sales, hours = sold.hours, spend = spend, make = make,
+    perDay = sold.perDay, units = math.floor(sold.perDay * sold.hours / 24 + 0.5), hours = sold.hours,
+    spend = spend, make = make,
     pct = math.floor(make * 100 / spend), cap = cap,
     why = take < avail and (bySlots and "bags" or "sales") or nil,
   }
@@ -169,8 +170,8 @@ end
 ---   { at, mine (the scan's), rows, homeAt (the oldest listing price a row shows), fresh, gone, since
 ---     (what the scan added to the payload's rows and took from them, and when those were) }
 --- Rows are the most profitable first: { itemID, bw (the cheapest unit there), take, avail (units
---- worth buying), held, price, home, homeAt, perDay, sales, hours, spend, make, pct, cap, why ("sales"
---- or "bags": what holds `take` under `avail`), new }.
+--- worth buying), held, price, home, homeAt, perDay, units (sold in `hours`), hours, spend, make, pct, cap,
+--- why ("sales" or "bags": what holds `take` under `avail`), new }.
 function F.Rows(bw, scan, facts)
   if type(bw) ~= "table" or type(bw.items) ~= "table" then bw = nil end
   if type(scan) ~= "table" or type(scan.items) ~= "table" then scan = nil end

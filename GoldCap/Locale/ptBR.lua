@@ -2184,8 +2184,10 @@ GC.Locales.ptBR = {
     "Aguanegra tem %d a bom preço. Compre %d: em casa vendem cerca de %s por dia entre todos os vendedores; se comprar mais, vão demorar a vender.",
   ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
     "Aguanegra tem %d a bom preço. Compre %d: para mais seriam necessários mais de %d espaços nas bolsas.",
-  ["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."] =
-    "Vendido em casa %d vezes em %d dias. Anuncie por %s para vender em um ou dois dias.",
+  ["Together they cost %s: some are dearer than the cheapest."] =
+    "Juntos custam %s: alguns são mais caros que o mais barato.",
+  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
+    "Vendidos em casa: %s em %d dias. Anuncie por %s para vender em um ou dois dias.",
   ["Listed at home now from %s."] =
     "Em casa está à venda agora a partir de %s.",
   ["Nobody at home lists one now."] =

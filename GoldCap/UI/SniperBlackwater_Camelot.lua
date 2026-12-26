@@ -273,8 +273,9 @@ end
 
 local function money(copper) return GC.Util.Money(copper) end
 
--- How many a day the home house buys of a row's item, a whole number and at least one.
-local function perDay(r) return GC.Util.Grouped(math.max(1, r.perDay)) end
+-- How many a day the home house buys of a row's item, a whole number and at least one. Cut down, as the
+-- count to buy is, which is half of it.
+local function perDay(r) return GC.Util.Grouped(math.max(1, math.floor(r.perDay))) end
 
 -- Why the row takes as many as it does.
 local function whyText(r)
@@ -299,9 +300,13 @@ local function showItemTip(row)
   S._ShowItemTooltip(row, r.itemID, showItemTip)
   _G.GameTooltip:AddLine(" ")
   tipLine(whyText(r))
+  -- The row shows the cheapest one's price: what they all make does not follow from it here.
+  if r.spend > r.bw * r.take then
+    tipLine(GC.L["Together they cost %s: some are dearer than the cheapest."]:format(money(r.spend)))
+  end
   if r.held > 0 then tipLine(GC.L["You already hold %d"]:format(r.held)) end
-  tipLine(GC.L["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."]
-    :format(r.sales, math.max(1, math.floor(r.hours / 24 + 0.5)), money(r.price)))
+  tipLine(GC.L["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."]
+    :format(GC.Util.Grouped(r.units), math.max(1, math.floor(r.hours / 24 + 0.5)), money(r.price)))
   tipLine(r.home and GC.L["Listed at home now from %s."]:format(money(r.home)) or GC.L["Nobody at home lists one now."])
   _G.GameTooltip:Show()
 end
@@ -343,6 +348,7 @@ local function createRow(parent)
   row.highlight:SetAllPoints(row.plate)
   row.highlight:Hide()
   row:EnableMouse(true)
+  row.goldcapOwnLines = true   -- UI/Tooltip.lua's block stands aside: it names other prices for the item
   row:SetScript("OnEnter", function(self) self.highlight:Show() showItemTip(self) end)
   row:SetScript("OnLeave", function(self)
     self.highlight:Hide()
@@ -497,7 +503,6 @@ local function build(container)
   banner.over:SetJustifyH("LEFT")
   banner.over:SetPoint("TOPLEFT", banner.goblin, "TOPRIGHT", 10, -1)
   setColor(banner.over, sea())
-  banner.over:SetText(GC.L["BLACKWATER AUCTION HOUSE · BOOTY BAY, GADGETZAN, EVERLOOK"])
   banner.big = Theme.Num(banner, 20, true)
   banner.big:SetJustifyH("LEFT")
   banner.big:SetPoint("BOTTOMLEFT", banner.goblin, "BOTTOMRIGHT", 10, -1)
@@ -705,9 +710,14 @@ local function paintDock(list)
 end
 
 -- What all the rows make and cost. The words beside the figure stand level with it, and the banner grows
--- once they need more lines than it is high.
+-- once they need more lines than it is high. Its top line gives up the towns where it has no room for them.
 local function paintBanner()
   local banner, _, spend, make = ui.banner, Flips.Totals(state.rows)
+  local over = GC.L["BLACKWATER AUCTION HOUSE · BOOTY BAY, GADGETZAN, EVERLOOK"]
+  banner.over:SetText(over)
+  if LY.BANNER_X + wide(banner.over) + 12 > ui.container:GetWidth() then
+    banner.over:SetText(over:match("^(.-) · ") or over)
+  end
   banner.big:SetText("+" .. money(make))
   banner.cost:SetText(GC.L["they cost %s"]:format(money(spend)))
   banner.what:SetText(GC.L["after the 5%% cut, at the price each item really sells for at home"]:format())

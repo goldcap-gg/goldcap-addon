@@ -2187,8 +2187,10 @@ GC.Locales.itIT = {
     "Acquanera ne ha %d a buon prezzo. Comprane %d: a casa se ne vendono circa %s al giorno tra tutti i venditori; se ne compri di più, si venderanno lentamente.",
   ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
     "Acquanera ne ha %d a buon prezzo. Comprane %d: per averne di più servirebbero oltre %d slot nelle borse.",
-  ["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."] =
-    "Venduto a casa %d volte in %d giorni. Mettilo all'asta a %s per venderlo in un giorno o due.",
+  ["Together they cost %s: some are dearer than the cheapest."] =
+    "Insieme costano %s: alcuni sono più cari del più economico.",
+  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
+    "Venduti a casa: %s in %d giorni. Mettilo all'asta a %s per venderlo in un giorno o due.",
   ["Listed at home now from %s."] =
     "A casa ora in vendita da %s.",
   ["Nobody at home lists one now."] =

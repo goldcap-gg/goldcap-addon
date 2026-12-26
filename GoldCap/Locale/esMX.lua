@@ -2194,8 +2194,10 @@ GC.Locales.esMX = {
     "En Aguasnegras hay %d a buen precio. Compra %d: en casa se venden unos %s al día entre todos los vendedores; si compras más, tardarán en venderse.",
   ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
     "En Aguasnegras hay %d a buen precio. Compra %d: para más harían falta más de %d espacios en las bolsas.",
-  ["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."] =
-    "Vendido en casa %d veces en %d días. Publícalo a %s para venderlo en un día o dos.",
+  ["Together they cost %s: some are dearer than the cheapest."] =
+    "Juntos cuestan %s: algunos son más caros que el más barato.",
+  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
+    "Vendidos en casa: %s en %d días. Publícalo a %s para venderlo en un día o dos.",
   ["Listed at home now from %s."] =
     "En casa está ahora a la venta desde %s.",
   ["Nobody at home lists one now."] =

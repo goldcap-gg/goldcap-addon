@@ -2181,8 +2181,10 @@ GC.Locales.enUS = {
     "Blackwater has %d at a good price. Buy %d: home buys about %s a day from all its sellers, so more would be slow to sell.",
   ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
     "Blackwater has %d at a good price. Buy %d: more would need over %d bag slots.",
-  ["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."] =
-    "Sold at home %d times in %d days. Post it at %s to sell it in a day or two.",
+  ["Together they cost %s: some are dearer than the cheapest."] =
+    "Together they cost %s: some are dearer than the cheapest.",
+  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
+    "Sold at home: %s in %d days. Post it at %s to sell it in a day or two.",
   ["Listed at home now from %s."] =
     "Listed at home now from %s.",
   ["Nobody at home lists one now."] =

@@ -2260,8 +2260,10 @@ GC.Locales.ukUA = {
     "У Чорноводді за доброю ціною: %d. Купіть %d: удома в усіх продавців разом купують близько %s на день, зайве продаватиметься довго.",
   ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
     "У Чорноводді за доброю ціною: %d. Купіть %d: більше займе понад %d комірок у сумках.",
-  ["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."] =
-    "Продажів удома: %d за %d дн. Виставте за %s, і куплять за день-два.",
+  ["Together they cost %s: some are dearer than the cheapest."] =
+    "Разом вони коштують %s: частина дорожча за найдешевший.",
+  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
+    "Продано вдома: %s шт. за %d дн. Виставте за %s, і куплять за день-два.",
   ["Listed at home now from %s."] =
     "Зараз удома виставлено від %s.",
   ["Nobody at home lists one now."] =

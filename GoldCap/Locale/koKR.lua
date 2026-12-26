@@ -2118,8 +2118,10 @@ GC.Locales.koKR = {
     "검은바다에 좋은 가격으로 %d개가 있습니다. %d개만 사세요. 진영 경매장에서는 모든 판매자를 합쳐 하루 약 %s개가 팔려 더 사면 천천히 팔립니다.",
   ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
     "검은바다에 좋은 가격으로 %d개가 있습니다. %d개만 사세요. 더 사면 가방 칸이 %d칸 넘게 필요합니다.",
-  ["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."] =
-    "진영 경매장에서 %d회 판매 (%d일). %s에 올리면 하루 이틀 안에 팔립니다.",
+  ["Together they cost %s: some are dearer than the cheapest."] =
+    "모두 합쳐 %s입니다. 일부는 최저가보다 비쌉니다.",
+  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
+    "진영 경매장에서 %s개 판매 (%d일). %s에 올리면 하루 이틀 안에 팔립니다.",
   ["Listed at home now from %s."] =
     "지금 진영 경매장 최저가: %s.",
   ["Nobody at home lists one now."] =

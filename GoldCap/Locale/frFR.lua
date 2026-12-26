@@ -2193,8 +2193,10 @@ GC.Locales.frFR = {
     "Les Flots noirs en ont %d à bon prix. Achetez-en %d : environ %s se vendent par jour chez vous, tous vendeurs confondus, le reste partirait lentement.",
   ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
     "Les Flots noirs en ont %d à bon prix. Achetez-en %d : au-delà, il faudrait plus de %d emplacements de sac.",
-  ["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."] =
-    "Vendu chez vous %d fois en %d jours. Mettez-le en vente à %s pour le vendre en un jour ou deux.",
+  ["Together they cost %s: some are dearer than the cheapest."] =
+    "Ensemble, ils coûtent %s : certains sont plus chers que le moins cher.",
+  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
+    "Vendus chez vous : %s en %d jours. Mettez-le en vente à %s pour le vendre en un jour ou deux.",
   ["Listed at home now from %s."] =
     "En vente chez vous en ce moment dès %s.",
   ["Nobody at home lists one now."] =

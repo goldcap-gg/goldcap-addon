@@ -2080,8 +2080,10 @@ GC.Locales.zhTW = {
     "黑水灣有 %d 件價格合適。買 %d 件就好：本陣營所有賣家每天合計約賣 %s 件，再多會賣得慢。",
   ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
     "黑水灣有 %d 件價格合適。買 %d 件就好：再多要占超過 %d 個背包格。",
-  ["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."] =
-    "本陣營賣出 %d 次（%d 天內）。以 %s 上架，一兩天就能賣掉。",
+  ["Together they cost %s: some are dearer than the cheapest."] =
+    "合計 %s：其中一些比最低價貴。",
+  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
+    "本陣營賣出 %s 件（%d 天內）。以 %s 上架，一兩天就能賣掉。",
   ["Listed at home now from %s."] =
     "本陣營目前最低上架價 %s。",
   ["Nobody at home lists one now."] =

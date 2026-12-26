@@ -2257,8 +2257,10 @@ GC.Locales.ruRU = {
     "В Черноводье по хорошей цене: %d. Купите %d: дома у всех продавцов вместе берут около %s в день, лишнее будет продаваться долго.",
   ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
     "В Черноводье по хорошей цене: %d. Купите %d: больше займёт свыше %d ячеек в сумках.",
-  ["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."] =
-    "Продано дома раз: %d за %d дн. Выставьте за %s, и купят за день-два.",
+  ["Together they cost %s: some are dearer than the cheapest."] =
+    "Вместе они стоят %s: часть дороже самого дешёвого.",
+  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
+    "Продано дома: %s шт. за %d дн. Выставьте за %s, и купят за день-два.",
   ["Listed at home now from %s."] =
     "Сейчас дома выставлено от %s.",
   ["Nobody at home lists one now."] =

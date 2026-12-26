@@ -258,14 +258,19 @@ describe("Blackwater board", function()
       W.state(row).scripts.OnEnter(row)
       return tip
     end
+    -- One at 50g and two at 90g: three times the cheapest is not what they cost.
     assert.same({ "item 13493", " ", "Blackwater has 3 at a good price.",
-      "Sold at home 42 times in 7 days. Post it at " .. money(1300000) .. " to sell it in a day or two.",
+      "Together they cost " .. money(2300000) .. ": some are dearer than the cheapest.",
+      "Sold at home: 42 in 7 days. Post it at " .. money(1300000) .. " to sell it in a day or two.",
       "Listed at home now from " .. money(1500000) .. "." }, hover(ELIXIR))
     assert.same({ "item 9433", " ",
       "Blackwater has 3 at a good price. Buy 1: home buys about 2 a day from all its sellers, so more would be slow to sell.",
-      "Sold at home 14 times in 7 days. Post it at " .. money(90000) .. " to sell it in a day or two.",
+      "Sold at home: 14 in 7 days. Post it at " .. money(90000) .. " to sell it in a day or two.",
       "Nobody at home lists one now." }, hover(WRAPS))
-    assert.equal("Blackwater has 500 at a good price. Buy 100: more would need over 5 bag slots.", hover(HERB)[3])
+    -- The herb's 60 buyers took 4,200 of it: the row says 600 a day, and so does this.
+    assert.same({ "Blackwater has 500 at a good price. Buy 100: more would need over 5 bag slots.",
+      "Sold at home: 4,200 in 7 days. Post it at " .. money(1900) .. " to sell it in a day or two." },
+      { hover(HERB)[3], tip[4] })
     -- Forty of them are in the bags already.
     held[HERB] = 40
     BW.OnView("deals")
@@ -275,6 +280,15 @@ describe("Blackwater board", function()
     tip = {}
     rowOf(HERB).drawAgain(rowOf(HERB))
     assert.equal("You already hold 40", tip[4])
+    -- GoldCap's own block under every item's tooltip (UI/Tooltip.lua) names other prices for the same item.
+    assert.is_true(rowOf(HERB).goldcapOwnLines)
+  end)
+
+  it("says to buy half of what it says home buys a day", function()
+    -- 27 a week is 3.86 a day: "about 4" beside one to buy.
+    adopt({ S = SECTIONS.S:gsub("9433=14=14=", "9433=27=27=") })
+    open()
+    assert.same({ "home buys about 3 a day", "buy 1 of 3" }, { textOf(rowOf(WRAPS).sub), textOf(rowOf(WRAPS).bwQty) })
   end)
 
   -- The player's own read of Blackwater: newer than the payload's, it says what is there now.
@@ -444,6 +458,7 @@ describe("Blackwater board", function()
       local banner, dock = ui().banner, ui().dock
       local x, top = W.state(banner.what).points[1][4], -W.state(banner.what).points[1][5]
       fits(x + W.state(banner.what).width + 10 + wide(banner.cost) + 12 <= width, "banner")
+      fits(x - 10 - wide(banner.big) + wide(banner.over) + 12 <= width, "banner's top line")
       fits(banner:GetHeight() >= top + banner.what:GetStringHeight(), "banner's height")
       local spend = 10 + dock.button:GetWidth() + 14 - W.state(dock.spendLabel).points[1][4]
       fits(-W.state(dock.spendLabel).points[1][4] >= math.max(wide(dock.make), wide(dock.makeLabel)), "you make")
@@ -480,6 +495,9 @@ describe("Blackwater board", function()
       assert.equal(42, rowOf(HERB):GetHeight())
       assert.is_true(shown(ui().dock.stack[1]))
       assert.is_true(shown(ui().dock.sub))
+      assert.equal("BLACKWATER AUCTION HOUSE · BOOTY BAY, GADGETZAN, EVERLOOK", textOf(ui().banner.over))
+      narrow(300)
+      assert.equal("BLACKWATER AUCTION HOUSE", textOf(ui().banner.over))
       narrow(400)
       assert.is_true(ui().banner:GetHeight() > 58)
       assert.is_false(shown(ui().dock.sub))

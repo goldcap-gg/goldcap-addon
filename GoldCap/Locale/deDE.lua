@@ -2192,8 +2192,10 @@ GC.Locales.deDE = {
     "Bei den Schwarzmeerräubern gibt es %d zu einem guten Preis. Kaufe %d: daheim gehen von allen Verkäufern zusammen etwa %s am Tag weg, mehr würde sich nur langsam verkaufen.",
   ["Blackwater has %d at a good price. Buy %d: more would need over %d bag slots."] =
     "Bei den Schwarzmeerräubern gibt es %d zu einem guten Preis. Kaufe %d: mehr bräuchte über %d Taschenplätze.",
-  ["Sold at home %d times in %d days. Post it at %s to sell it in a day or two."] =
-    "Daheim %d Mal in %d Tagen verkauft. Stelle es für %s ein, dann geht es in ein bis zwei Tagen weg.",
+  ["Together they cost %s: some are dearer than the cheapest."] =
+    "Zusammen kosten sie %s: einige sind teurer als das günstigste.",
+  ["Sold at home: %s in %d days. Post it at %s to sell it in a day or two."] =
+    "Daheim verkauft: %s in %d Tagen. Stelle es für %s ein, dann geht es in ein bis zwei Tagen weg.",
   ["Listed at home now from %s."] =
     "Daheim gerade ab %s im Angebot.",
   ["Nobody at home lists one now."] =

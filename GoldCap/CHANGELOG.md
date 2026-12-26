@@ -13,8 +13,8 @@
   /reload the GoldCap Companion shares your scan, and other players' boards get it too. Sharing needs
   Companion 1.35.0 or newer, paired with a goldcap.gg account that has Battle.net linked, and a /reload soon
   after the scan: old prices are not shared.
-- WoW: Forever: hover a row of BLACKWATER to see why that many, how often the item sold at home and what to
-  post it at.
+- WoW: Forever: hover a row of BLACKWATER to see why that many, how many of the item sold at home lately and
+  what to post yours at.
 - WoW: Forever: ADD TO BUY can be pressed again whenever you like, say after a new scan: BUY then asks for
   what the board says now. On this list BUY no longer offers to raise a price past what a flip is worth.
 - WoW: Forever: a price seen at Blackwater no longer shows in an item's tooltip as if it were your own auction
