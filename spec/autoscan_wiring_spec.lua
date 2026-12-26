@@ -345,6 +345,18 @@ describe("Auto-scan tick, wired to the real AutoScan machine", function()
     assert.is_falsy(autoScan:PauseReasons().sell)
   end)
 
+  -- With "Open GoldCap with the auction house" off, each tick raised an error until the window was
+  -- opened once: a button the tick paints is made with it.
+  it("ticks without an error while GoldCap's window was never opened", function()
+    local GC = loadSniper()
+    local beats = {}
+    _G.C_Timer.NewTicker = function(_, fn) beats[#beats + 1] = fn; return { Cancel = function() end } end
+    GC.db.settings.sniper.autoOpen = false
+    GC.Sniper.OnAuctionHouseShow()
+    assert.is_true(#beats > 0)
+    for _, beat in ipairs(beats) do assert.has_no.errors(beat) end
+  end)
+
   -- SCAN pressed on Blizzard's Buy pane after the player's own search there (owner 2026-10-23):
   -- the press hands the list to GoldCap before it arms the pass, or the pass waits behind that
   -- search with Auto until the auction house closes.

@@ -15687,7 +15687,7 @@ function GC.Sniper.OnAuctionHouseShow()
     -- (see refreshRows).
     refreshAutoButton()
     refreshScanButton()
-    refreshVerifyButton()
+    if refreshVerifyButton then refreshVerifyButton() end -- made with the window, which may not be yet
     GC.Sniper._PaintBoardChips()
     refreshSessionText()
     GC.Sniper._AgeReadout()
