@@ -65,6 +65,11 @@ local C = {
   KEEP_FOLD_ATS = 8,
   -- Steps of the scan's journal kept in the save (note below): three or four scans' worth.
   JOURNAL_KEEP = 60,
+  -- A read of Blackwater given up is begun anew at once, given up again this long after, and then each
+  -- time twice as long, up to the last figure: under a search somebody repeats every few seconds each
+  -- try is given up in its turn.
+  AGAIN_SECONDS = 5,
+  AGAIN_MAX_SECONDS = 60,
   -- HERO probe P1b (13.11): 28,736 of the 79,250 gear rows a scan read (36%) had no link yet, and
   -- a row with no link has no version to keep. Such rows are remembered (this many at most: 2000 a
   -- second for GEAR_LATE_SECONDS) and read again once a second after the save, for GEAR_LATE_SECONDS
@@ -161,8 +166,10 @@ function GC.ForeverScan.New(driver)
   -- Said at an open, once a session: the visit's first Blackwater house is named in chat (owner at
   -- Quickcoin, 2026-12-05: "nothing was written").
   local toldAtOpen = false
-  -- Whether this visit's Blackwater is read already (OnWindowShown).
-  local readHere = false
+  -- Whether this visit's Blackwater is read already (OnWindowShown, Due), and whether its read was begun:
+  -- the later tries are not said again, and a close before one is whole is. When the next try may go
+  -- (driver.now), and how long the one after it waits (C.AGAIN_SECONDS).
+  local readHere, begunHere, againAt, againIn = false, false, 0, 0
   local acc, total, readIndex
   -- The dump this scanner last read: its row count and when. The client can fire
   -- REPLICATE_ITEM_LIST_UPDATE again for a dump already read (another addon's request inside the
@@ -563,6 +570,8 @@ function GC.ForeverScan.New(driver)
     local t = token
     driver.after(C.BROWSE_WAIT_SECONDS, function()
       if token ~= t or state ~= "browsing" then return end
+      -- Behind BUY the player's purchases take the turns, and Blackwater's read stands still between them.
+      if driver.behindTab and driver.behindTab() then awaitPass() return end
       -- The wait and the pass end together, by the one path that gives a pass up: its end saves
       -- what it saw (OnBrowsePassAbandoned). Still browsing after it: no pass was out to end.
       endBrowse()
@@ -596,7 +605,8 @@ function GC.ForeverScan.New(driver)
     if not startPass("wide") then return "neutral" end
     acc = GC.ForeverFold.New()
     busySince = driver.now()
-    driver.notify("started")
+    driver.notify("started", begunHere and reason ~= "button")
+    begunHere, readHere = true, false -- a second one of the visit is owed until it is whole, too
     awaitPass()
     return "blackwater"
   end
@@ -631,7 +641,7 @@ function GC.ForeverScan.New(driver)
         GC.ForeverFold.AddBrowse(a, itemID, row.floor, row.qty)
       end
     end
-    readHere = true
+    readHere, againIn = true, 0
     if next(a.items) == nil then
       reset()
       return
@@ -869,9 +879,10 @@ function GC.ForeverScan.New(driver)
   function obj:OnBrowsePassAbandoned(book)
     if state ~= "browsing" then return end
     note("pass abandoned")
-    if neutral then -- half of Blackwater's list is no list (takeBlackwater)
+    if neutral then -- half of Blackwater's list is no list (takeBlackwater): begun anew, from its start (Due)
       reset()
-      driver.notify("givenup")
+      againAt = driver.now() + againIn
+      againIn = math.min(C.AGAIN_MAX_SECONDS, math.max(C.AGAIN_SECONDS, againIn * 2))
       return
     end
     takeBook(book)
@@ -887,7 +898,7 @@ function GC.ForeverScan.New(driver)
   end
 
   function obj:OnAuctionHouseShow()
-    ahOpen, readHere = true, false
+    ahOpen, readHere, begunHere, againAt, againIn = true, false, false, 0, 0
     -- The verdict and the deposit the client quoted, in the journal. No deposit means the map
     -- answered alone.
     local answer = ask()
@@ -908,6 +919,8 @@ function GC.ForeverScan.New(driver)
     -- Closing drops what the client was still handing over.
     fullSince = nil
     note("closed", state)
+    -- Chat's last word was that it scans.
+    if wasNeutral and begunHere and not readHere then driver.notify("cutshort") end
     -- The late-link pass reads the dump this auction house handed over: it ends here, with what it found.
     if late then finishLate(late) end
     -- A scan that is saving saw all it was going to: closing changes nothing it writes.
@@ -938,11 +951,11 @@ function GC.ForeverScan.New(driver)
   function obj:ReadingBlackwater() return neutral and state == "browsing" end
   -- Whether a full list may be asked for now: no scan running, the home auction house open, and
   -- the account's throttle spent (Auto asks then, GC.Sniper._AskFullListWhenDue). At Blackwater,
-  -- whether its list is still to be read this visit: the read the open began is given up for the
-  -- player's own search, and only SCAN would ask again.
+  -- whether its list is still to be read this visit: the read is given up for the player's own search,
+  -- BUY's search by a name or a buy window, and only SCAN would ask again.
   function obj:Due()
     if state ~= "idle" or not ahOpen then return false end
-    if neutral then return not readHere end
+    if neutral then return not readHere and driver.now() >= againAt end
     return self:DueIn() == 0
   end
   -- Seconds until the account's throttle allows the next full list, 0 once it does: the one reading
@@ -1066,7 +1079,8 @@ local function notify(kind, a, b)
   if kind == "started" or kind == "done" then sayToken = sayToken + 1; sayHeld = false end
   if kind == "started" or kind == "done" or kind == "noanswer" then progress = { stages = {}, shown = {} } end
   if kind == "started" then
-    GC.Print(GC.L["Scanning the auction house…"])
+    -- `a`: a read of Blackwater begun anew by itself, said when the visit's first one began.
+    if not a then GC.Print(GC.L["Scanning the auction house…"]) end
     -- On the board from the press: the client takes about ten seconds to hand the list over, and
     -- until the first "reading the auction house" line the board said nothing (owner, 2026-11-10).
     -- Said here at once; the board's ticker keeps it there and counts the seconds
@@ -1085,11 +1099,8 @@ local function notify(kind, a, b)
       GC.Print(GC.L["%s items scanned and saved"]:format(count(a.items)))
       sayShared(GC.Data and GC.Data.CompanionSharesBlackwater)
     end
-  elseif kind == "givenup" then
-    -- A read of Blackwater, with chat's last word that it scans. Auto begins it anew by itself (Due).
-    if not GC.db.settings.sniper.auto then
-      GC.Print(GC.L["full scan stopped. Press %s to run it again"]:format(GC.L["SCAN"]))
-    end
+  elseif kind == "cutshort" then
+    GC.Print(GC.L["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."])
   elseif kind == "cooldown" then
     local text = GC.L["The full scan is cooling down (%d min left). Scanning by browsing instead"]:format(a)
     GC.Print(text)
@@ -1217,6 +1228,10 @@ local function realDriver()
     -- Whether the player's own use of the auction house holds a pass back right now (afterRead).
     browseHeld = function()
       return GC.Sniper ~= nil and GC.Sniper.BrowseHeld ~= nil and GC.Sniper.BrowseHeld() == true
+    end,
+    -- Whether BUY, or another tab that lets it go on, is up over Blackwater's read (awaitPass).
+    behindTab = function()
+      return GC.Sniper ~= nil and GC.Sniper._ReadsBehindTab ~= nil and GC.Sniper._ReadsBehindTab() == true
     end,
     store = function() return GC.ForeverScan.Store() end,
     -- Whether the open house is Blackwater, and the deposit that said so: Blackwater's zones

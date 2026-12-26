@@ -2177,6 +2177,8 @@ GC.Locales.itIT = {
     "Prezzi di Acquanera delle %s. /reload carica i più recenti.",
   ["Your scan of Blackwater, %s ago."] =
     "La tua scansione di Acquanera, %s fa.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "La scansione di Acquanera si è interrotta e non è stata salvata. Servono circa 20 secondi con la finestra di GoldCap aperta.",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "La tua scansione di Acquanera, %s fa. Nuovi: %d, esauriti: %d dalle %s.",
   ["Home prices up to %s old"] =

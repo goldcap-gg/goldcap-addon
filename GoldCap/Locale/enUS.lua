@@ -2171,6 +2171,8 @@ GC.Locales.enUS = {
     "Blackwater prices as of %s. /reload loads the newest.",
   ["Your scan of Blackwater, %s ago."] =
     "Your scan of Blackwater, %s ago.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open.",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "Your scan of Blackwater, %s ago: %d new, %d bought out since %s.",
   ["Home prices up to %s old"] =

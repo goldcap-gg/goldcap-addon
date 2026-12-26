@@ -2183,6 +2183,8 @@ GC.Locales.frFR = {
     "Prix des Flots noirs relevés à %s. /reload charge les plus récents.",
   ["Your scan of Blackwater, %s ago."] =
     "Votre scan des Flots noirs, il y a %s.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "Le scan des Flots noirs a été interrompu et n'est pas enregistré. Il lui faut environ 20 secondes avec la fenêtre de GoldCap ouverte.",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "Votre scan des Flots noirs, il y a %s. Nouveaux : %d, épuisés : %d depuis %s.",
   ["Home prices up to %s old"] =

@@ -2108,6 +2108,8 @@ GC.Locales.koKR = {
     "검은바다 가격: %s 기준. /reload를 입력하면 최신 가격을 불러옵니다.",
   ["Your scan of Blackwater, %s ago."] =
     "내 검은바다 검색, %s 전.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "검은바다 검색이 중단되어 저장되지 않았습니다. GoldCap 창을 열어 둔 채로 약 20초가 걸립니다.",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "내 검은바다 검색, %s 전: 신규 %d종, 품절 %d종 (%s 이후).",
   ["Home prices up to %s old"] =

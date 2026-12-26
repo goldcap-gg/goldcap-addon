@@ -224,26 +224,115 @@ describe("ForeverScan", function()
       end
     end)
 
+    -- How often chat has said that it scans.
+    local function said()
+      local n = 0
+      for _, note in ipairs(notes) do if note[1] == "started" and not note[2] then n = n + 1 end end
+      return n
+    end
+
     -- The player's own search took the list from the read the open had begun, and only SCAN asked again.
-    it("is due again on Auto's clock once it was given up, until one has ended this visit", function()
+    it("is due again once it was given up, until one is whole, and says so once a visit", function()
       local s = atBlackwater()
       s:OnAuctionHouseShow()
       assert.is_false(s:Due())                     -- it is on
       s:OnBrowsePassAbandoned(book(now))
-      assert.is_truthy(noted("givenup"))
       assert.is_true(s:Due())
       d.browse = nil
       assert.equal("blackwater", s:Request("auto"))
       assert.equal("wide", d.browse)
+      assert.equal(1, said())
       read(s)
+      now = now + 3600
       assert.is_false(s:Due())
+      -- A press is said, and its read is owed until it is whole as the first was.
+      s:Request("button")
+      assert.equal(2, said())
+      s:OnBrowsePassAbandoned(book(now))
+      assert.is_true(s:Due())
       s:OnAuctionHouseClosed()
       assert.is_false(s:Due())
       -- A house with nothing listed has been read too.
       s:OnAuctionHouseShow()
+      assert.equal(3, said())
       s:OnBrowsePassDone({}, whole(now))
       assert.equal("idle", s:State())
       assert.is_false(s:Due())
+    end)
+
+    -- Another addon that searches every few seconds had it begun 25 times in two minutes.
+    it("begins anew at once, then after twice as long each time, a minute at most, and at once for a press", function()
+      local s = atBlackwater()
+      s:OnAuctionHouseShow()
+      s:OnBrowsePassAbandoned(book(now))
+      assert.is_true(s:Due())
+      s:Request("auto")
+      for i, wait in ipairs({ 5, 10, 20, 40, 60, 60 }) do
+        s:OnBrowsePassAbandoned(book(now))
+        now = now + wait - 1
+        assert.is_false(s:Due(), i)
+        now = now + 1
+        assert.is_true(s:Due(), i)
+        s:Request("auto")
+      end
+      s:OnBrowsePassAbandoned(book(now))
+      assert.equal("blackwater", s:Request("button"))
+      read(s)
+      -- A whole one ends the waiting.
+      s:Request("button")
+      s:OnBrowsePassAbandoned(book(now))
+      assert.is_true(s:Due())
+    end)
+
+    -- Chat's last word was that it scans, and the visit was over with nothing saved.
+    it("says at the close that the read was cut short, and nothing after a whole one or at home", function()
+      local function cut()
+        local n = 0
+        for _, note in ipairs(notes) do if note[1] == "cutshort" then n = n + 1 end end
+        return n
+      end
+      local s = atBlackwater()
+      s:OnAuctionHouseShow()
+      s:OnAuctionHouseClosed()
+      assert.equal(1, cut())
+      s:OnAuctionHouseClosed()                     -- the client closes it by two events
+      assert.equal(1, cut())
+      s:OnAuctionHouseShow()
+      s:OnBrowsePassAbandoned(book(now))
+      s:OnAuctionHouseClosed()
+      assert.equal(2, cut())
+      s:OnAuctionHouseShow()
+      read(s)
+      s:OnAuctionHouseClosed()
+      d.browseAnswer = nil                         -- no window: none was begun
+      s:OnAuctionHouseShow()
+      s:OnAuctionHouseClosed()
+      neutralHere, d.browseAnswer = false, "started"
+      store.requestedAt = now
+      s:OnAuctionHouseShow()
+      s:Request("button")
+      s:OnAuctionHouseClosed()
+      assert.equal(2, cut())
+    end)
+
+    -- Buying one lot after another takes every turn: the read stood still, and was given up three minutes on.
+    it("is waited for past its three minutes behind BUY, and given up after them anywhere else", function()
+      local behind = true
+      local s = GC.ForeverScan.New(driver({ neutral = function() return neutralHere end,
+        behindTab = function() return behind end }))
+      s:OnAuctionHouseShow()
+      local function threeMinutes()
+        for i, t in ipairs(timers) do
+          if t.s == GC.ForeverScan.C.BROWSE_WAIT_SECONDS then table.remove(timers, i).fn() return end
+        end
+        error("nothing waits")
+      end
+      threeMinutes()
+      threeMinutes()
+      assert.equal("browsing", s:State())
+      behind = false
+      threeMinutes()
+      assert.equal("idle", s:State())
     end)
 
     it("keeps Auto's own pass over everything too, without a word, and none of its others", function()

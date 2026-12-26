@@ -2174,6 +2174,8 @@ GC.Locales.ptBR = {
     "Preços de Aguanegra das %s. /reload carrega os mais recentes.",
   ["Your scan of Blackwater, %s ago."] =
     "Sua varredura de Aguanegra, há %s.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "A varredura de Aguanegra foi interrompida e não foi salva. Ela leva cerca de 20 segundos com a janela do GoldCap aberta.",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "Sua varredura de Aguanegra, há %s. Novos: %d, esgotados: %d desde as %s.",
   ["Home prices up to %s old"] =

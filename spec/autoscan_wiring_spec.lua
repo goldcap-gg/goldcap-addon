@@ -227,10 +227,10 @@ describe("Auto-scan tick, wired to the real AutoScan machine", function()
   end)
 
   -- WoW: Forever's Blackwater has no list but its pass's, and ADD TO BUY opens BUY while it is read.
-  it("leaves a read of Blackwater going behind BUY, Auto on or off, and stops every other pass", function()
+  it("leaves a read of Blackwater going behind every tab but SELL, Auto on or off, and stops other passes", function()
     for _, auto in ipairs({ false, true }) do
-      for _, c in ipairs({ { reading = true, to = "buy", goesOn = true }, { reading = true, to = "sell", goesOn = false },
-          { reading = false, to = "buy", goesOn = false } }) do
+      for _, c in ipairs({ { reading = true, to = "buy", goesOn = true }, { reading = true, to = "sold", goesOn = true },
+          { reading = true, to = "sell", goesOn = false }, { reading = false, to = "buy", goesOn = false } }) do
         local GC = loadSniper()
         GC.ForeverScan = { ReadingBlackwater = function() return c.reading end }
         local show = GC.Sniper.OnAuctionHouseShow

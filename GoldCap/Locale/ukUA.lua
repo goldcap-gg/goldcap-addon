@@ -2250,6 +2250,8 @@ GC.Locales.ukUA = {
     "Ціни Чорноводдя на %s. Найновіші завантажить /reload.",
   ["Your scan of Blackwater, %s ago."] =
     "Ваш скан Чорноводдя, %s тому.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "Скан Чорноводдя перервався і не збережений. Йому потрібно близько 20 секунд з відкритим вікном GoldCap.",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "Ваш скан Чорноводдя, %s тому: нових %d, розкуплено %d з %s.",
   ["Home prices up to %s old"] =

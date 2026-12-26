@@ -94,6 +94,44 @@ describe("Auto says why it is not scanning", function()
       assert.same({}, asked)
     end)
 
+    -- Blackwater's list is the visit's, begun as the auction house opens whatever Auto does, and worth
+    -- nothing cut short: with Auto off, or behind BUY, nothing asked for it again.
+    it("at Blackwater is asked for with Auto off too, on every tab but SELL, while no answer is waited for", function()
+      local ask = GC.Sniper._AskFullListWhenDue
+      local function set(wanted, value)
+        for i = 1, math.huge do
+          local name = assert(debug.getupvalue(ask, i), "missing upvalue " .. wanted)
+          if name == wanted then debug.setupvalue(ask, i, value) return end
+        end
+      end
+      local quiet, pending
+      GC.Sniper.IsPurchaseQuiet = function() return quiet end
+      GC.Buy = { QuotePending = function() return pending end }
+      local function shownIs(v) return { IsShown = function() return v end } end
+      local cases = {
+        -- Auto, the view, asked for; and what else is so
+        { auto = false, view = "deals", asks = true }, { auto = false, view = "buy", asks = true },
+        { auto = false, view = "sell", asks = false }, { auto = false, view = "sold", asks = true },
+        { auto = true, view = "buy", pause = "buy", asks = true },
+        { auto = true, view = "sell", pause = "sell", asks = false },
+        { auto = false, view = "deals", home = true, asks = false }, { auto = true, view = "buy", pause = "buy", home = true, asks = false },
+        { auto = false, view = "deals", hidden = true, asks = false },
+        { auto = false, view = "deals", window = true, asks = false },
+        { auto = false, view = "buy", quiet = true, asks = false }, { auto = false, view = "buy", pending = true, asks = false },
+      }
+      for i, c in ipairs(cases) do
+        asked, quiet, pending = {}, c.quiet, c.pending
+        GC.ForeverScan.AtBlackwater = function() return not c.home end
+        set("frame", shownIs(not c.hidden))
+        set("dialog", shownIs(c.window == true))
+        set("view", c.view)
+        feedAuto("toggleOff")
+        if c.auto then feedAuto("toggleOn") feedAuto("pause:" .. c.pause) end
+        ask()
+        assert.same(c.asks and { "auto" } or {}, asked, i)
+      end
+    end)
+
     -- Owner, 2026-11-23: "I cannot tell it is not a plain scan but the full one, which matters".
     it("puts FULL SCAN on the chip while the full list is on, on the Items board too", function()
       local own, _, _, autoButtonText = loadSniper()

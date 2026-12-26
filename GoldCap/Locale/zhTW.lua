@@ -2070,6 +2070,8 @@ GC.Locales.zhTW = {
     "黑水灣價格更新於 %s。輸入 /reload 載入最新價格。",
   ["Your scan of Blackwater, %s ago."] =
     "你在 %s前掃描了黑水灣。",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "黑水灣的掃描中斷了，沒有儲存。開啟 GoldCap 視窗後大約需要 20 秒。",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "你在 %s前掃描了黑水灣：新增 %d 樣，賣光 %d 樣（自 %s 起）。",
   ["Home prices up to %s old"] =

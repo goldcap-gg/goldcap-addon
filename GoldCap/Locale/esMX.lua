@@ -2184,6 +2184,8 @@ GC.Locales.esMX = {
     "Precios de Aguasnegras de las %s. /reload carga los más recientes.",
   ["Your scan of Blackwater, %s ago."] =
     "Tu escaneo de Aguasnegras, hace %s.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "El escaneo de Aguasnegras se interrumpió y no se guardó. Necesita unos 20 segundos con la ventana de GoldCap abierta.",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "Tu escaneo de Aguasnegras, hace %s. Nuevos: %d, agotados: %d desde las %s.",
   ["Home prices up to %s old"] =

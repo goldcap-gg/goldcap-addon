@@ -5190,11 +5190,12 @@ local function abortFullScan()
   GC.Sniper._bookPass:Abort()
 end
 
--- WoW: Forever: whether BUY was opened over a read of Blackwater (Core/ForeverScan.lua). That pass is
--- the visit's one list of the house, and BUY is where the player goes next: it goes on behind the tab,
--- as one begun there does, and takes no turn BUY wants.
-function GC.Sniper._ReadsBehindBuy()
-  return view == "buy" and GC.ForeverScan ~= nil and GC.ForeverScan.ReadingBlackwater ~= nil
+-- WoW: Forever: whether another of the window's tabs is up over a read of Blackwater
+-- (Core/ForeverScan.lua). That pass is the visit's one list of the house: it goes on behind BUY, where
+-- the player goes next and whose turns it leaves alone, and behind the tabs that search for nothing.
+-- SELL prices the bags through the same search.
+function GC.Sniper._ReadsBehindTab()
+  return view ~= "deals" and view ~= "sell" and GC.ForeverScan ~= nil and GC.ForeverScan.ReadingBlackwater ~= nil
     and GC.ForeverScan.ReadingBlackwater()
 end
 
@@ -5216,7 +5217,7 @@ end
 -- window/AH is going away regardless and a status line nobody can see would be a lie of a
 -- different kind); empty -> this was toggleOff.
 local function cancelFullScan()
-  if GC.Sniper._ReadsBehindBuy() then return end
+  if GC.Sniper._ReadsBehindTab() then return end
   abortFullScan()
   if not frame then return end
   local reasons = autoScan and autoScan:PauseReasons() or {}
@@ -5335,17 +5336,28 @@ autoScan = GC.AutoScan.New({}, {
 -- (pause:items) and the gear loop stands aside for the scan (UI/SniperGearLoop_Camelot.lua's
 -- G.MayRun). Not while Auto waits on the player (a buy window, the mailbox, another tab, their own
 -- search), nor while an answer of theirs or a keys batch is out.
+--
+-- Blackwater's list is the visit's, not Auto's: begun as the auction house opens, Auto on or off, and
+-- worth nothing cut short. One given up is asked for anew with Auto off too, on every tab but SELL
+-- (_ReadsBehindTab), and on BUY once that tab waits for no answer of its own.
 function GC.Sniper._AskFullListWhenDue()
-  if not isForever() or not (GC.ForeverScan and GC.ForeverScan.Due) then return end
-  if autoScan:State() == "OFF" then return end
+  if not isForever() or not (GC.ForeverScan and GC.ForeverScan.Due and GC.ForeverScan.Due()) then return end
+  local there = GC.ForeverScan.AtBlackwater ~= nil and GC.ForeverScan.AtBlackwater()
+  if autoScan:State() == "OFF" and not (there and frame and frame:IsShown() and view ~= "sell"
+      and not (dialog and dialog:IsShown())) then
+    return
+  end
   for reason in pairs(autoScan:PauseReasons()) do
-    if reason ~= "items" then return end
+    if reason ~= "items" and not (there and reason == "buy") then return end
+  end
+  if there and (GC.Sniper.IsPurchaseQuiet() or (GC.Buy and GC.Buy.QuotePending and GC.Buy.QuotePending())) then
+    return
   end
   local tab = GC.AuctionHouseTab
   if tab and tab.PlayerIsBusy and tab.PlayerIsBusy() then return end
   if GC.Sniper._BrowseOwned and GC.Sniper._BrowseOwned() then return end
   if GC.Sniper._KeysOutstanding and GC.Sniper._KeysOutstanding() then return end
-  if GC.ForeverScan.Due() then GC.ForeverScan.Request("auto") end
+  GC.ForeverScan.Request("auto")
 end
 
 feedAuto = function(event)
@@ -14403,7 +14415,7 @@ local function setView(v)
   -- Browse pane and taking throttle slots from the pricing walk, with no pause reason anywhere
   -- that could ever stop it. Auto's own passes still pause and resume as before.
   if v ~= "deals" and autoScan:State() == "OFF" and GC.Sniper._bookPass:IsPaging()
-      and not GC.Sniper._ReadsBehindBuy() then
+      and not GC.Sniper._ReadsBehindTab() then
     abortFullScan()
   end
   local isDeals = (v == "deals")

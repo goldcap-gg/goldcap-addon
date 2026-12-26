@@ -8,11 +8,12 @@
 - WoW: Forever: BLACKWATER says how many of each item to buy, no more than your auction house takes in a
   day or so, and what they all bring you. What you have already counts: in your bags, bank or mailbox, up
   for auction at home, or just bought.
-- WoW: Forever: SCAN now works at the Blackwater auctioneers. In about 20 seconds the board shows what is on
-  sale there right now: new flips are marked and the ones somebody has bought are gone. After your next
-  /reload the GoldCap Companion shares your scan, and other players' boards get it too. Sharing needs
-  Companion 1.35.0 or newer, paired with a goldcap.gg account that has Battle.net linked, and a /reload soon
-  after the scan: old prices are not shared.
+- WoW: Forever: SCAN now works at the Blackwater auctioneers, and starts by itself when you open one. In
+  about 20 seconds, also while you shop in BUY, the board shows what is on sale there right now: new flips
+  are marked and the ones somebody has bought are gone.
+- WoW: Forever: after your next /reload the GoldCap Companion shares your scan of Blackwater, and other
+  players' boards get it too. Sharing needs Companion 1.35.0 or newer, paired with a goldcap.gg account that
+  has Battle.net linked, and a /reload soon after the scan: old prices are not shared.
 - WoW: Forever: hover a row of BLACKWATER: GoldCap's card under the item shows your profit, what you spend
   and the most to pay there, what the item sells for at home and how many sold lately, and why that many.
 - WoW: Forever: ADD TO BUY can be pressed again whenever you like, say after a new scan: BUY then asks for

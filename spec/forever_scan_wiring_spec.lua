@@ -114,16 +114,15 @@ describe("WoW: Forever scan wiring", function()
   end)
 
   -- Chat had said that Blackwater was being read, and nothing after it.
-  it("says that a read of Blackwater was given up, unless Auto begins it anew by itself", function()
+  it("says in chat that a scan begins, not that Blackwater's begins anew, and that it was cut short", function()
     load(16001)
-    local said, sniper = {}, { auto = true }
+    local said = {}
     GC.Print = function(text) said[#said + 1] = text end
-    GC.db = { settings = { sniper = sniper } }
-    GC.ForeverScan._Notify("givenup")
-    assert.same({}, said)
-    sniper.auto = false
-    GC.ForeverScan._Notify("givenup")
-    assert.same({ "full scan stopped. Press SCAN to run it again" }, said)
+    GC.ForeverScan._Notify("started")
+    GC.ForeverScan._Notify("started", true)
+    GC.ForeverScan._Notify("cutshort")
+    assert.same({ "Scanning the auction house…",
+      "The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open." }, said)
   end)
 
   -- The client hands the list over in stages, and each later one starts the read over: while

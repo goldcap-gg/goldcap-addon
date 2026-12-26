@@ -2182,6 +2182,8 @@ GC.Locales.deDE = {
     "Preise der Schwarzmeerräuber, Stand %s. /reload lädt die neuesten.",
   ["Your scan of Blackwater, %s ago."] =
     "Dein Scan der Schwarzmeerräuber, vor %s",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "Der Scan der Schwarzmeerräuber wurde unterbrochen und nicht gespeichert. Er braucht etwa 20 Sekunden bei geöffnetem GoldCap-Fenster.",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "Dein Scan der Schwarzmeerräuber, vor %s: %d neu, %d weggekauft seit %s.",
   ["Home prices up to %s old"] =

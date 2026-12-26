@@ -2247,6 +2247,8 @@ GC.Locales.ruRU = {
     "Цены Черноводья на %s. Самые новые загрузит /reload.",
   ["Your scan of Blackwater, %s ago."] =
     "Ваш скан Черноводья, %s назад.",
+  ["The scan of Blackwater was cut short and is not saved. It takes about 20 seconds with GoldCap's window open."] =
+    "Скан Черноводья прервался и не сохранён. Ему нужно около 20 секунд с открытым окном GoldCap.",
   ["Your scan of Blackwater, %s ago: %d new, %d bought out since %s."] =
     "Ваш скан Черноводья, %s назад: новых %d, раскуплено %d с %s.",
   ["Home prices up to %s old"] =
