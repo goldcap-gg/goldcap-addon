@@ -15,7 +15,7 @@ describe("Blackwater board", function()
   local KEYS = { "C_Item", "C_Timer", "GameTooltip", "ITEM_QUALITY_COLORS", "time", "date", "GetLocale", "GetBuildInfo" }
   local AT = 1795371900
   local NOW = AT + 60
-  local ELIXIR, WRAPS, HERB, SUIT = 13493, 9433, 8846, 10164
+  local ELIXIR, WRAPS, HERB = 13493, 9433, 8846
   local ME, ALT = "Me Myself-6949", "Alt-6949"
   local NAMES = { [ELIXIR] = "Recipe: Greater Arcane Elixir", [WRAPS] = "Forgotten Wraps", [HERB] = "Gromsblood" }
 
@@ -897,7 +897,7 @@ describe("Blackwater board", function()
   -- Seen in the game 2026-11-22: with a scan loading items beside the board, the names came and went.
   it("keeps a name once the client said it, and reads the scan's kept name when the client has none", function()
     local known = { [ELIXIR] = "Recipe: Greater Arcane Elixir" }
-    local loads = {}
+    loads = {}
     _G.C_Item.GetItemNameByID = function(id) return known[id] end
     _G.C_Item.RequestLoadItemDataByID = function(id) loads[#loads + 1] = id end
     _G.GetLocale = function() return "enUS" end

@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.67.0 (unreleased)
+## 0.67.0 (2026-12-26)
 
 - WoW: Forever: the BLACKWATER board in DEALS now goes by what an item really sells for at your faction's
   auction house, not by its cheapest listing there, which often nobody pays. What it is listed for at home
