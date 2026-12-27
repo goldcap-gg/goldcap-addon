@@ -1,5 +1,10 @@
 # GoldCap
 
+## 0.68.0 (unreleased)
+
+- WoW: Forever: your farm sessions now carry your mining and herbalism skill, so Where to farm on goldcap.gg
+  can tell the ore and herbs you can gather from the ones you cannot yet. It needs Companion 1.36.0 or newer.
+
 ## 0.67.0 (2026-12-26)
 
 - WoW: Forever: the BLACKWATER board in DEALS now goes by what an item really sells for at your faction's
