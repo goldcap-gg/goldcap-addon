@@ -7,7 +7,7 @@ local helper = require("spec.spec_helper")
 describe("names, the group and sharing (WoW: Forever)", function()
   local KEYS = { "GetNumLootItems", "GetLootSlotType", "GetLootSlotLink", "GetLootSlotInfo", "GetLootSourceInfo",
     "IsFishingLoot", "C_Map", "C_Item", "C_Timer", "C_TooltipInfo", "UnitGUID", "UnitName", "UnitExists", "UnitLevel",
-    "UnitClassBase", "GetNumGroupMembers", "IsInInstance", "GetInstanceInfo", "GetLocale", "GetTime", "issecretvalue" }
+    "UnitClassBase", "GetProfessions", "GetProfessionInfo", "GetNumGroupMembers", "IsInInstance", "GetInstanceInfo", "GetLocale", "GetTime", "issecretvalue" }
   local BOAR = "Creature-0-1-1-2-3100-0000AA"
   local LICH = "Creature-0-1-289-2-10508-0000AB"
   local HERB = "GameObject-0-1-1-2-1618-0000AC"
@@ -178,6 +178,37 @@ describe("names, the group and sharing (WoW: Forever)", function()
       members = 4; farm(1010)
       members = 2; farm(1020)
       assert.equal(4, s.party)
+    end)
+
+    it("keeps the skill the player gathers with, what a tool or a race adds to it included", function()
+      -- name, texture, rank, maxRank, numSpells, spellOffset, skillLine, rankModifier
+      local book = { [6] = { "Mining", 1, 150, 225, 2, 0, 186, 5 }, [7] = { "Herbalism", 1, 80, 150, 1, 0, 182, 0 },
+        [8] = { "Skinning", 1, 200, 225, 1, 0, 393, 0 } }
+      local first, second = 6, 7
+      _G.GetProfessions = function() return first, second end
+      _G.GetProfessionInfo = function(index) return unpack(book[index]) end
+      local s = farm(1000)
+      assert.same({ mining = 155, herbalism = 80 }, s.sk)
+      book[6][3] = 151; farm(1010)
+      assert.same({ mining = 156, herbalism = 80 }, s.sk)
+      -- The second slot alone, under the skill line of the profession's first tier.
+      first, second, book[7][7] = nil, 7, 2944
+      farm(1020)
+      assert.same({ herbalism = 80 }, s.sk)
+    end)
+
+    it("says nothing of a skill the player has not learned or the client does not tell", function()
+      _G.GetProfessions, _G.GetProfessionInfo = nil, nil
+      assert.is_nil(farm(1000).sk)
+      _G.GetProfessions = function() return 8 end
+      _G.GetProfessionInfo = function() return "Skinning", 1, 200, 225, 1, 0, 393, 0 end
+      assert.is_nil(farm(1010).sk)
+      _G.GetProfessionInfo = function() return "Mining", 1, secret, 225, 1, 0, 186, secret end
+      assert.is_nil(farm(1020).sk)
+      _G.GetProfessionInfo = function() return "Mining", 1, 40, 75, 1, 0, 186, secret end
+      assert.same({ mining = 40 }, farm(1030).sk)
+      _G.GetProfessionInfo = function() error("not now") end
+      assert.same({ mining = 40 }, farm(1040).sk)
     end)
 
     it("keeps the instance only when every loot was in it", function()
@@ -401,6 +432,7 @@ describe("names, the group and sharing (WoW: Forever)", function()
       assert.is_truthy(printed[1]:find("Where to farm > My farms", 1, true))
       assert.is_truthy(printed[1]:find("Turn it off in Settings > LOOT.", 1, true))
       assert.is_truthy(GC.ForeverFarm.ShareText():find("the spots on the map where you looted", 1, true))
+      assert.is_truthy(GC.ForeverFarm.ShareText():find("mining and herbalism skill", 1, true))
       assert.is_false(login())
       assert.equal(1, #printed)
     end)

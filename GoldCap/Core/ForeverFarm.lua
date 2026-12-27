@@ -25,6 +25,7 @@ local _, GC = ...
 --   session = { start, lastLoot, loots, coin (copper), lootPlayed (seconds, the session's time),
 --     map = <uiMapID of its first loot> | nil,
 --     lvl = <the player's level>, class = "ROGUE" | nil,  -- at its latest loot
+--     sk = { mining = 150, herbalism = 80 } | nil,        -- gathering skill then, only what they know
 --     party = <the most in the group at a loot, 1 alone> | nil,
 --     inst = <instance id> | nil,               -- when every loot was in that one instance
 --     k = { m = creatures looted, s = skinned, n = herbs, veins and chests } | nil, -- sources, not windows
@@ -156,17 +157,17 @@ end
 
 -- What is shared, in full, for the switch's tooltip; and the one line in chat, with where to stop it.
 function Farm.ShareText()
-  return GC.L["With the Companion paired, your farm sessions go to goldcap.gg. Where to farm > My farms shows them with gold an hour by place, and they count in gold an hour by place for everyone. Sent: time, zones and dungeons, the spots on the map where you looted, loot, level, class and group size, never your character's name. The sessions already kept go too."]
+  return GC.L["With the Companion paired, your farm sessions go to goldcap.gg. Where to farm > My farms shows them with gold an hour by place, and they count in gold an hour by place for everyone. Sent: time, zones and dungeons, the spots on the map where you looted, loot, level, class, mining and herbalism skill and group size, never your character's name. The sessions already kept go too."]
 end
 function Farm.ShareLine()
   return GC.L["With the Companion paired, your farms show on goldcap.gg, in Where to farm > My farms, with gold an hour by place. They also count in everyone's gold an hour by place, never with your character's name."] .. " " .. GC.L["Turn it off in %s."]:format(GC.L["Settings"] .. " > " .. GC.L["LOOT"])
 end
 
--- Who looted and where, at one loot: { lvl, class, party, inst }, each nil when the client did not
+-- Who looted and where, at one loot: { lvl, class, sk, party, inst }, each nil when the client did not
 -- say. `party` and `inst` speak for every loot of the session, so they start with it: one begun
 -- before this was kept, or whose first loot had no answer, stays without.
 local function stamp(s, who, first)
-  s.lvl, s.class = who.lvl or s.lvl, who.class or s.class
+  s.lvl, s.class, s.sk = who.lvl or s.lvl, who.class or s.class, who.sk or s.sk
   if first then
     s.party, s.inst = who.party, who.inst
     return

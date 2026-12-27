@@ -79,6 +79,29 @@ function FC.Spot()
   return map, x, y
 end
 
+-- The gathering professions by skill line: the profession's own, and its first tier's, whichever the
+-- client answers with (SkillLine, build 71619).
+local GATHERING = { [186] = "mining", [2946] = "mining", [182] = "herbalism", [2944] = "herbalism" }
+
+-- { mining = 150, herbalism = 80 }, what the player can gather with now: the skill and what a race, a
+-- tool or an enchant adds to it. Only the professions they know; nil for neither. The client's own
+-- profession book reads the same two calls (Blizzard_ProfessionsBook/Camelot).
+local function gathering()
+  if type(_G.GetProfessions) ~= "function" or type(_G.GetProfessionInfo) ~= "function" then return nil end
+  local ok, first, second = pcall(_G.GetProfessions)
+  if not ok then return nil end
+  local sk = {}
+  for _, index in pairs({ plain(first), plain(second) }) do
+    local read, _, _, rank, _, _, _, line, bonus = pcall(_G.GetProfessionInfo, index)
+    rank, line, bonus = plain(rank), plain(line), plain(bonus)
+    local name = read and type(line) == "number" and GATHERING[line]
+    if name and type(rank) == "number" and rank > 0 then
+      sk[name] = rank + (type(bonus) == "number" and bonus or 0)
+    end
+  end
+  return next(sk) and sk or nil
+end
+
 -- Who loots and where, for the session (Core/ForeverFarm.lua's stamp). GetNumGroupMembers counts the
 -- player, and is 0 alone.
 function FC.Who()
@@ -87,6 +110,7 @@ function FC.Who()
   return {
     lvl = (type(lvl) == "number" and lvl > 0) and lvl or nil,
     class = (type(class) == "string" and class ~= "") and class or nil,
+    sk = gathering(),
     party = type(members) == "number" and math.max(1, members) or nil,
     inst = GC.ForeverLootNames and (GC.ForeverLootNames.Instance()) or nil,
   }
