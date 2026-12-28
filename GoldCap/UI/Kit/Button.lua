@@ -47,9 +47,13 @@ local BUTTON_VARIANTS = {
   -- What goes to another of the player's characters (the GoldCap Hoard's carry cards' Put in and
   -- Take out): the "yours" blue as stop wears the loss colour, a faint tint and its words.
   yours   = { bg = GC.Kit.Tokens.alpha("yours", 0.14), text = K.yours },
+  -- What the visit's buys come to on DEALS (UI/SessionStats.lua): the profit's green, as faint.
+  gain    = { bg = GC.Kit.Tokens.alpha("profit", 0.08), text = K.profit },
   -- The half of a segmented switch that is not on: bare text in the track the switch draws, no
   -- fill and no ring of its own (the Sell tab's TO POST / MY LOTS). Its other half is `active`.
   segment = { bg = { 1, 1, 1, 0 }, text = K.text3, bare = true }, -- untinted
+  -- The one that is on of two tabs marked by a line under it (the Sell tab's decks): its words alone.
+  tab     = { bg = { 1, 1, 1, 0 }, text = K.text1, bare = true }, -- untinted
 }
 
 -- rounded T.Button: file + margin per size class, keyed the same way T.Card's `small`
@@ -91,7 +95,8 @@ local ROUNDED_GHOST_FILL = GC.Kit.Tokens.alpha("ink", 0.05)
 -- plaque_ring.png ring in its place, or, under a skin that frames its controls (T.Plate), the
 -- skin's baked plate ring over a gradient fill; "badge" gets none (too small for the ring art,
 -- same as T.RailButton's own badge).
-function T.Button(parent, variant, rounded)
+-- `size`: the label's, where the shape's own will not do.
+function T.Button(parent, variant, rounded, size)
   local spec = BUTTON_VARIANTS[variant] or BUTTON_VARIANTS.ghost
   local roundedSpec = (rounded == "plaque" or rounded == "badge") and roundedButton(rounded) or nil
   -- Art is chosen here, as the button is built; the skin is applied before any window exists.
@@ -100,7 +105,7 @@ function T.Button(parent, variant, rounded)
   -- Classic: every button, whatever its shape, is the client's own panel button in its own colours.
   local client = framed and framed.client or nil
   -- The label keeps the size its shape always had (10 on a rounded button, 12 on a square one).
-  local labelSize = roundedSpec and 10 or 12
+  local labelSize = size or roundedSpec and 10 or 12
   if client then roundedSpec = roundedSpec or roundedButton("plaque") end
   -- Classic's tabs (a segmented switch's halves) are dark gradient tabs, not the red panel button.
   local tab = client and variant == "segment"
@@ -215,7 +220,7 @@ function T.Button(parent, variant, rounded)
   -- A soft halo under the main action, only while it is live: a dim button with a bright glow
   -- reads as clickable. A primary button wears it in gold unless told not to; a danger one, in
   -- red, only when asked: b:SetGlow(true) or (false), nil for the variant's own say (the Sell
-  -- dock's POST and CANCEL are the only ones on that tab, the owner's call of 2026-10-09).
+  -- dock's POST wears none, the owner's call of 2026-12-28).
   -- Built on first need.
   local glowAsked
   local function paintGlow()
@@ -428,9 +433,13 @@ function T.Button(parent, variant, rounded)
     -- this fix for free -- it just repaints whatever `base` SetVariant last computed.
     base = spec.bg or (b.roundedMargin and ROUNDED_GHOST_FILL or { 0, 0, 0, 0 }) -- untinted
     paintFill()
-    local c = ink()
-    b.text:SetTextColor(c[1], c[2], c[3], c[4] or 1)
-    if b.caret then b.caret:SetVertexColor(c[1], c[2], c[3], c[4] or 1) end
+    -- A disabled button keeps its dim words, as in RepaintLabel: repainted while it stayed disabled, it
+    -- read as one that can be pressed (MY LOTS' NOTHING TO CANCEL). Enable gives them their colour back.
+    if not b.dimmed then
+      local c = ink()
+      b.text:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+      if b.caret then b.caret:SetVertexColor(c[1], c[2], c[3], c[4] or 1) end
+    end
     if b.checkMark then b.checkMark:SetShown(spec == BUTTON_VARIANTS.active) end
     if b.ring and not b.ringAsked then
       if spec.bare and not plate then b.ring:Hide() else b.ring:Show() end

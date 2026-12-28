@@ -48,7 +48,7 @@ helper.SELL_FILES = { "Services/Sell/State.lua", "Services/Sell/Quotes.lua", "Se
 
 --- The Sell tab's view, in the order both TOCs load it: one block right after UI/SellViewModel.lua
 --- and before UI/SoldFrame.lua (spec/sell_ui_structure_spec.lua holds the TOCs to this list).
-helper.SELL_UI_FILES = { "UI/Sell/Frame.lua", "UI/Sell/Book.lua", "UI/Sell/Row.lua", "UI/Sell/Tooltips.lua", "UI/Sell/Inspector.lua", "UI/Sell/List.lua", "UI/Sell/Window.lua", "UI/Sell/Sold.lua", "UI/Sell/CostDialog.lua", "UI/Sell/Toolbar.lua", "UI/Sell/Dock.lua", "UI/Sell/PostPanel.lua", "UI/Sell/Keys.lua" }
+helper.SELL_UI_FILES = { "UI/Sell/Frame.lua", "UI/Sell/Book.lua", "UI/Sell/Row.lua", "UI/Sell/Look.lua", "UI/Sell/Tooltips.lua", "UI/Sell/Inspector.lua", "UI/Sell/List.lua", "UI/Sell/Window.lua", "UI/Sell/Sold.lua", "UI/Sell/CostDialog.lua", "UI/Sell/Toolbar.lua", "UI/Sell/Dock.lua", "UI/Sell/PostPanel.lua", "UI/Sell/Keys.lua" }
 
 --- Other people's libraries GoldCap ships (GoldCap/Libs), in the order both TOCs load them, before
 --- any file of GoldCap's (spec/minimap_button_spec.lua holds the TOCs to this list).
@@ -73,6 +73,13 @@ end
 -- (UI.fmt.count), and a spec about its words reads past the colour.
 function helper.plain(text)
   return (tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+-- What one of SELL's two deck tabs says: its name, its count and, on MY LOTS, what has sold.
+function helper.deck(button)
+  local chip = button.chip
+  local sold = chip and chip:IsShown() and " · " .. helper.plain(chip.text.text) or ""
+  return helper.plain(button.label) .. " " .. helper.plain(button.count.text) .. sold
 end
 
 function helper.money(short)

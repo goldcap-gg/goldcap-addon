@@ -252,13 +252,14 @@ describe("Sniper check panel inset (applyPanelInset)", function()
 
   -- 320 (DG.WIDTH) + 12 (Theme.pad.m) = 332 pushed past the 32px scrollbar gutter
   -- (WIN.CONTENT_RIGHT_GUTTER) already reserved -- -(32 + 332) = -364.
+  -- The list itself reaches 6px (WIN.ROW_EDGE) further, for the frame round a row: -358.
   it("shifts the deals list left by DG.WIDTH + Theme.pad.m when open on a wide window", function()
     local frame = buildFrame()
     frame.GetWidth = function() return 1000 end
 
     frame.applyPanelInset(true)
 
-    assert.are.equal(-364, lastOffsetX(frame.scroll, "BOTTOMRIGHT"))
+    assert.are.equal(-358, lastOffsetX(frame.scroll, "BOTTOMRIGHT"))
     assert.are.equal(-364, lastOffsetX(frame.headerRow, "TOPRIGHT"))
     assert.are.equal(-364, lastOffsetX(frame.verifyBtn, "TOPRIGHT"))
     assert.are.equal(332, frame.panelInset)
@@ -274,7 +275,7 @@ describe("Sniper check panel inset (applyPanelInset)", function()
 
       frame.applyPanelInset(true)
 
-      assert.are.equal(-364, lastOffsetX(frame.scroll, "BOTTOMRIGHT"))
+      assert.are.equal(-358, lastOffsetX(frame.scroll, "BOTTOMRIGHT"))
       assert.are.equal(-364, lastOffsetX(frame.headerRow, "TOPRIGHT"))
       assert.are.equal(332, frame.panelInset)
     end)
@@ -316,11 +317,11 @@ describe("Sniper check panel inset (applyPanelInset)", function()
     local frame = buildFrame()
     frame.GetWidth = function() return 1000 end
     frame.applyPanelInset(true)
-    assert.are.equal(-364, lastOffsetX(frame.scroll, "BOTTOMRIGHT"))
+    assert.are.equal(-358, lastOffsetX(frame.scroll, "BOTTOMRIGHT"))
 
     frame.applyPanelInset(false)
 
-    assert.are.equal(-32, lastOffsetX(frame.scroll, "BOTTOMRIGHT"))
+    assert.are.equal(-26, lastOffsetX(frame.scroll, "BOTTOMRIGHT"))
     assert.are.equal(-32, lastOffsetX(frame.headerRow, "TOPRIGHT"))
     assert.are.equal(-32, lastOffsetX(frame.verifyBtn, "TOPRIGHT"))
     assert.are.equal(0, frame.panelInset)

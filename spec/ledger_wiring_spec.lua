@@ -168,6 +168,27 @@ describe("Ledger event wiring", function()
     assert.equal(0.02, _G.GoldCapDB.settings.sniper.maxDailyDemandShare)
   end)
 
+  it("moves the shipped 5% wallet share to 15% once, and keeps a hand-set one", function()
+    _G.GoldCapDB = { settings = { sniper = { maxCapitalShare = 0.05 } } }
+    onEvent(nil, "ADDON_LOADED", "GoldCap")
+    assert.equal(0.15, _G.GoldCapDB.settings.sniper.maxCapitalShare)
+    assert.equal(1, _G.GoldCapDB.settings.sniper.walletShareVersion)
+
+    _G.GoldCapDB = { settings = { sniper = { maxCapitalShare = 0.4 } } }
+    onEvent(nil, "ADDON_LOADED", "GoldCap")
+    assert.equal(0.4, _G.GoldCapDB.settings.sniper.maxCapitalShare)
+
+    -- Typed back to 5 after the move: the stamp keeps it.
+    _G.GoldCapDB = { settings = { sniper = { maxCapitalShare = 0.05, walletShareVersion = 1 } } }
+    onEvent(nil, "ADDON_LOADED", "GoldCap")
+    assert.equal(0.05, _G.GoldCapDB.settings.sniper.maxCapitalShare)
+
+    -- A new player starts there.
+    _G.GoldCapDB = nil
+    onEvent(nil, "ADDON_LOADED", "GoldCap")
+    assert.equal(0.15, _G.GoldCapDB.settings.sniper.maxCapitalShare)
+  end)
+
   it("preserves a custom sniper profit floor while versioning the setting", function()
     _G.GoldCapDB = { settings = { sniper = { minimumProfitCopper = 2500000 } } }
 

@@ -85,11 +85,11 @@ describe("Sell refresh button and listings query across a mid-pass refresh", fun
     local button = { SetLabel = function(self, label) self.label = label end }
     GC.SellUI.container = { refreshButton = button }
     GC.SellUI.Toolbar.PaintRefreshButton()
-    assert.equal("PRICING 1/2", button.label)
+    assert.equal("1 / 2", button.label)
     now.value = 105
     GC.Sell.Refresh()
     GC.SellUI.Toolbar.PaintRefreshButton()
-    assert.equal("PRICING 1/2", button.label)
+    assert.equal("1 / 2", button.label)
   end)
 
   it("a post's refresh mid-walk still asks for the listings, once the slot is free", function()

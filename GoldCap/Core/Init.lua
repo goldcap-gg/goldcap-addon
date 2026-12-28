@@ -196,7 +196,9 @@ GC.DEFAULTS = {
       -- lone exception at the top level, and inventing a second branch for a single field
       -- would buy structure nobody reads at the cost of a second accessor.
       postDuration = 2,
-      maxCapitalShare = 0.05,
+      maxCapitalShare = 0.15,
+      -- Stamped here for a fresh database; migrateSniperWalletShare stamps it for an existing one.
+      walletShareVersion = 1,
       maxDailyDemandShare = 0.05,
       -- Stamped here for a fresh database; migrateSniperDemandShare stamps it for an existing one.
       demandShareVersion = 1,
@@ -267,9 +269,16 @@ GC.DEFAULTS = {
       -- default: a cap firing while the player is away must not open a purchase dialog nobody
       -- asked for.
       capStopAndOpen = false,
-      -- The mouse wheel over the buy window presses its main button (GC.Sniper.WheelStep). Off by
-      -- default: a wheel turned over the window by habit must not buy anything.
+      -- The mouse wheel over the buy window presses its main button (GC.Sniper.WheelStep), with no button
+      -- to light first. Off by default: a wheel turned over the window by habit must not buy anything.
+      -- Retail's switch; on WoW: Forever it holds only for a player who turned it on before 0.69.0.
       wheelStep = false,
+      -- Whether DEALS (WoW: Forever) and SELL have their WHEEL button. On by default, for few players look
+      -- in Settings (owner, 2026-12-28): the button is dark at every visit, and the wheel buys or posts
+      -- nothing until the player lights it (GC.Sniper._wheelLit, GC.SellState.wheelLit).
+      wheelBuy = true,
+      wheelPost = true,
+      sellRows = "dense", -- SELL's list: "dense", an item in one line, or "two" (UI/Sell/Look.lua)
       -- buyRun: undeclared here on purpose (a nil-valued table field is never actually stored,
       -- so ApplyDefaults' pairs() walk would just skip it either way). The run code last shown
       -- in the Buy Runs panel, so reopening it returns to where the player left off; written by
@@ -482,6 +491,16 @@ local function migrateSniperDemandShare(db)
   sniper.demandShareVersion = 1
 end
 
+-- "Max wallet per buy %" shipped as 5 and is 15 now (owner, 2026-12-28). Same contract as the ones
+-- above: a saved 5% is the old default and moves once, any other share the player typed stays.
+local function migrateSniperWalletShare(db)
+  local settings = type(db) == "table" and db.settings or nil
+  local sniper = type(settings) == "table" and settings.sniper or nil
+  if type(sniper) ~= "table" or sniper.walletShareVersion ~= nil then return end
+  if sniper.maxCapitalShare == 0.05 then sniper.maxCapitalShare = 0.15 end
+  sniper.walletShareVersion = 1
+end
+
 -- Batch-1's rail consumed 76px of every window's content area, so a width a
 -- player chose before the rail shows 76px less list than they chose it for.
 -- One-time: hand those 76px back. 1100 mirrors WIN.RESIZE_MAX_WIDTH.
@@ -645,6 +664,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     migrateSniperTierProfit(GoldCapDB)
     migrateSniperDumpTrend(GoldCapDB)
     migrateSniperDemandShare(GoldCapDB)
+    migrateSniperWalletShare(GoldCapDB)
     local sniper = GoldCapDB.settings and GoldCapDB.settings.sniper or nil
     if type(sniper) == "table" then migrateSniperWindowWidth(sniper) end
     migrateSniperDialogDetails(GoldCapDB)

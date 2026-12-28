@@ -308,9 +308,10 @@ local function createIdle(c)
   return i
 end
 
+-- Settings, at its Loot and farm section.
 local function openSettings()
   local S = GC.SettingsUI
-  if S and S.Toggle and not (S.IsShown and S.IsShown()) then S.Toggle() end
+  if S and S.Open then S.Open("loot") end
 end
 
 local function createList(c)
@@ -764,7 +765,7 @@ local function layoutEmpty(d, W, H)
     parts[#parts + 1] = { fs = fs, y = y }
     y = y + h + 14
   end
-  local btnW = buttonLabel(e.settings, GC.L["Settings"] .. " > " .. GC.L["LOOT"], FD.GEAR + 6)
+  local btnW = buttonLabel(e.settings, GC.L["Settings"] .. " > " .. GC.L["Loot and farm"], FD.GEAR + 6)
   local th = wrapTo(e.cardText, w - 3 * FD.PX - btnW)
   local ch = math.max(FD.BTN_H, th) + 2 * FD.PX
   local total = y + ch

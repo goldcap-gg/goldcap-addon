@@ -99,7 +99,7 @@ describe("Sniper step key", function()
       function t:Hide() self.shown = false end
       return t
     end
-    local r = { deal = deal, buy = buy, top = top, highlight = texture(), rail = texture() }
+    local r = { deal = deal, buy = buy, top = top, highlight = texture(), ring = texture() }
     function r.drawTooltip(self) tips[#tips + 1] = self.deal.itemID end
     function r:IsShown() return true end
     function r:IsVisible() return true end
@@ -258,11 +258,11 @@ describe("Sniper step key", function()
 
     it("moves down and up the deals, skipping headers, framed and with the item's tooltip", function()
       assert.equal(a, GC.Sniper.MovePick(1))
-      assert.is_true(a.highlight.shown and a.rail.shown)
+      assert.is_true(a.highlight.shown and a.ring.shown)
       assert.equal(1, tips[#tips])
       assert.equal(b, GC.Sniper.MovePick(1))
-      assert.is_false(a.highlight.shown)
-      assert.is_true(b.highlight.shown)
+      assert.is_false(a.highlight.shown or a.ring.shown)
+      assert.is_true(b.highlight.shown and b.ring.shown)
       assert.equal(2, tips[#tips])
       assert.equal(c, GC.Sniper.MovePick(1))
       assert.equal(c, GC.Sniper.MovePick(1)) -- the last deal stays the last

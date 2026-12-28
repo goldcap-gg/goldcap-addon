@@ -15,9 +15,15 @@ local UI = GC.SellUI
 local Forever = {}
 UI.PostPanel.Forever = Forever
 
--- The room the duration row takes under the item's stock line, and the gap before the pace lines.
-local HEAD_GAP, BUTTON_H, BUTTON_W, LINES_GAP = 6, 20, 46, 4
-local ROW_H = HEAD_GAP + BUTTON_H
+-- The duration buttons stand over SKIP and POST, as wide as the two together, and the pace lines run on
+-- under the item's stock line. They had a row of their own there, under it the lines one below another,
+-- and the dock stood twice as high with its right half empty (owner, 2026-12-27).
+local ROW_GAP, BUTTON_H, BUTTON_W, BUTTON_GAP, LINES_GAP = 5, 20, 45, 5, 2
+-- With them over it POST stands lower in the dock, and the two boxes a little over its middle, their heads
+-- up to OVER_Y.
+UI.DOCK.CTRL_Y, UI.DOCK.BOX_LIFT, UI.DOCK.OVER_Y = 26, 3, 59
+-- An item's name, its stock line and two lines of its pace, at font scale 1.
+local WORDS_H = 62
 
 local function hoursOf(index)
   return GC.GroupRules and GC.GroupRules.HoursOf and GC.GroupRules.HoursOf(index) or nil
@@ -25,6 +31,19 @@ end
 
 local function durationLabel(index)
   return (GC.L["%d h"]):format(hoursOf(index) or 24)
+end
+
+-- A figure of the pace lines in the bright text colour, among words as dim as the line: grey on grey,
+-- the counts read no sooner than the words round them (owner, 2026-12-28).
+local function fig(value) return GC.Util.Colored(Theme.color.fg, tostring(value)) end
+
+-- `format` with each of its %d and %s taking its argument as fig. No locale reorders them (Lua 5.1
+-- has no %1$s), so the order holds.
+local function lit(format, ...)
+  local n = select("#", ...)
+  local args = { ... }
+  for i = 1, n do args[i] = fig(args[i]) end
+  return (format:gsub("%%d", "%%s")):format(unpack(args, 1, n))
 end
 
 -- Days the tape covers, whole and at least 1: "in the last day" below two days' worth.
@@ -37,11 +56,11 @@ end
 local function paceSentence(position)
   if type(position.pacePerDay) ~= "number" then return nil end
   if position.pacePerDay > 0 then
-    return (GC.L["Sells about %s a day here"]):format(GC.Util.PerDay(position.pacePerDay))
+    return lit(GC.L["Sells about %s a day here"], GC.Util.PerDay(position.pacePerDay))
   end
   local days = tapeDays(position)
   if days == 1 then return GC.L["No sales here in the last day"] end
-  return (GC.L["No sales here in %d days"]):format(days)
+  return lit(GC.L["No sales here in %d days"], days)
 end
 
 -- How often it came back unsold since its last sale, or nil when it has not.
@@ -49,7 +68,7 @@ local function returnsSentence(position)
   local rounds = position.returnRounds
   if type(rounds) ~= "number" or rounds < 1 then return nil end
   if rounds == 1 then return GC.L["Came back unsold once since its last sale."] end
-  return (GC.L["Came back unsold %d times since its last sale."]):format(rounds)
+  return lit(GC.L["Came back unsold %d times since its last sale."], rounds)
 end
 
 -- How often the item was put up and how each time ended (Core/ForeverListings.lua), each ending only
@@ -58,13 +77,14 @@ local function listingsSentence(position)
   local n = GC.ForeverListings and GC.ForeverListings.Of(position)
   if not n then return nil end
   local parts = {}
-  local function add(count, text) if count > 0 then parts[#parts + 1] = text:format(count) end end
+  local function add(count, text) if count > 0 then parts[#parts + 1] = lit(text, count) end end
   add(n.sold, GC.L["%d sold"])
   add(n.unsold, GC.L["%d unsold"])
   add(n.up, GC.L["%d up now"])
   local endings = table.concat(parts, ", ")
   if n.listed == 1 then return (GC.L["Listed once: %s."]):format(endings) end
-  return (GC.L["Listed %d times: %s."]):format(n.listed, endings)
+  -- The endings carry their own lit counts: only the times are lit here.
+  return (GC.L["Listed %d times: %s."]:gsub("%%d", "%%s")):format(fig(n.listed), endings)
 end
 
 -- The duration a Settings choice stands for: the one the 24 h mark replaced.
@@ -84,18 +104,25 @@ local function pick(index)
   UI.List.RenderRows()
 end
 
---- The duration head, its three buttons and the pace lines, under the dock's stock line.
+local function durationTip(button)
+  if not GameTooltip then return end
+  GameTooltip:SetOwner(button, "ANCHOR_TOP")
+  GameTooltip:SetText(GC.Util.ClientText(GC.L["Duration"]), 1, 1, 1)
+  GameTooltip:Show()
+end
+
+--- The three duration buttons and the pace lines.
 function Forever.Build(c)
-  c.durationHead = Theme.Num(c, 9)
-  c.durationHead:SetJustifyH("LEFT")
-  c.durationHead:SetText(GC.Util.Upper(GC.L["Duration"]))
-  UI.fmt.setColor(c.durationHead, Theme.color.fgDim)
   c.durationButtons = {}
   for index = 1, 3 do
-    local button = Theme.Button(c, "ghost", "badge")
+    local button = Theme.Button(c, "ghost", "badge", 11)
     button:SetSize(BUTTON_W, BUTTON_H)
     button:SetLabel(durationLabel(index))
     button:SetScript("OnClick", function() pick(index) end)
+    if button.HookScript then
+      button:HookScript("OnEnter", durationTip)
+      button:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    end
     c.durationButtons[index] = button
   end
   -- As wide as the longest hour label in the player's language ("24 Std."), the three alike;
@@ -105,23 +132,40 @@ function Forever.Build(c)
     for _, button in ipairs(c.durationButtons) do
       if button.FitLabels then button:FitLabels(labels, BUTTON_W) end
     end
+    local first = c.durationButtons[1]
+    Forever.least = first.GetWidth and first:GetWidth() or BUTTON_W
   end
   fit()
   if Theme.OnRescale then Theme.OnRescale(fit) end
   -- Wraps, and is never cut: the dock grows to hold it (Forever.Height).
-  c.paceLines = Theme.Label(c, 11)
+  c.paceLines = UI.Look.Text(c, "words")
   c.paceLines:SetJustifyH("LEFT"); c.paceLines:SetWordWrap(true)
   UI.fmt.setColor(c.paceLines, Theme.color.fgDim)
   Forever.Hide(c)
 end
 
 function Forever.Hide(c)
-  if not c.durationHead then return end
-  c.durationHead:Hide(); c.paceLines:Hide()
+  if not c.durationButtons then return end
+  c.paceLines:Hide()
   for _, button in ipairs(c.durationButtons) do button:Hide() end
 end
 
--- The pace lines for the dock's item, top to bottom, each only when it applies.
+-- What the longer post puts up instead of the setting's, when SELL chose 24 h for a slow seller; nil
+-- where the two are the same, or the client quotes none.
+local function depositSentence(p, qty, durationWhy)
+  if durationWhy ~= "slow" then return nil end
+  local slowQuote = GC.SellBags.Deposit(p, qty, 3)
+  local settingQuote = GC.SellBags.Deposit(p, qty, settingIndex())
+  if not (slowQuote and settingQuote) or slowQuote == settingQuote then return nil end
+  return lit(GC.L["Deposit %s instead of %s, returned when it sells."], UI.fmt.cell(slowQuote), UI.fmt.cell(settingQuote))
+end
+
+--- Whether the pace lines name the deposit, for the stock line over them not to say it again.
+function Forever.NamesDeposit(p, qty)
+  return depositSentence(p, qty, (select(2, GC.Sell.PostDurationFor(p)))) ~= nil
+end
+
+-- The pace lines for the dock's item, in order, each only when it applies.
 local function lines(p, qty, why, duration, durationWhy)
   local out = {}
   local function add(text) if text then out[#out + 1] = text end end
@@ -129,80 +173,91 @@ local function lines(p, qty, why, duration, durationWhy)
   if lowered then add(UI.fmt.loweredWords(lowered)) end
   if why == "enough" then
     local unit = GC.SellUtil.effectivePostUnit(p)
-    add(GC.Sell.EnoughListedText(p, GC.SellPositions.ListedAtOrBelow(p, unit), duration))
+    add(GC.Sell.EnoughListedText(GC.SellPositions.ListedAtOrBelow(p, unit), duration, qty))
   elseif p.pacePerDay == 0 and why == "pace" then
     local days = tapeDays(p)
     add(days == 1 and GC.L["Nobody bought this here in the last day. Posting 1 to test the price."]
-      or (GC.L["Nobody bought this here in the last %d days. Posting 1 to test the price."]):format(days))
+      or lit(GC.L["Nobody bought this here in the last %d days. Posting 1 to test the price."], days))
   elseif why == "pace" then
     local target = type(p.paceTargets) == "table" and p.paceTargets[duration] or nil
     if target then
-      add((GC.L["About %d sell in %d h on this auction house."]):format(target, hoursOf(duration) or 24))
+      add(lit(GC.L["About %d sell in %d h on this auction house."], target, hoursOf(duration) or 24))
     end
   else
     add(paceSentence(p))
   end
   if durationWhy == "slow" then
     if p.slowWhy == "pace" and (p.pacePerDay or 0) > 0 then
-      add((GC.L["24 h: about %s sell a day here."]):format(GC.Util.PerDay(p.pacePerDay)))
+      add(lit(GC.L["24 h: about %s sell a day here."], GC.Util.PerDay(p.pacePerDay)))
     elseif p.slowWhy == "gear" and type(p.tape) == "table" and (p.tape.perDay or 0) > 0 then
-      add((GC.L["24 h: about %s sell a day here."]):format(GC.Util.PerDay(p.tape.perDay)))
+      add(lit(GC.L["24 h: about %s sell a day here."], GC.Util.PerDay(p.tape.perDay)))
     elseif p.slowWhy == "history" and p.returnShort then
-      add((GC.L["24 h: came back unsold %d times at %d h."]):format(p.returnShort,
-        hoursOf(p.returnShortIndex) or 24))
+      add(lit(GC.L["24 h: came back unsold %d times at %d h."], p.returnShort, hoursOf(p.returnShortIndex) or 24))
     end
-    local slowQuote = GC.SellBags.Deposit(p, qty, 3)
-    local settingQuote = GC.SellBags.Deposit(p, qty, settingIndex())
-    if slowQuote and settingQuote and slowQuote ~= settingQuote then
-      add((GC.L["Deposit %s instead of %s, returned when it sells."]):format(
-        UI.fmt.cell(slowQuote), UI.fmt.cell(settingQuote)))
-    end
+    add(depositSentence(p, qty, durationWhy))
   end
   add(listingsSentence(p))
   add(returnsSentence(p))
   return out
 end
 
---- Paints the row for the dock's item `p`: the lit duration, and the lines. `why` is
+-- The lines as one that runs on, each a clause of it as the stock line over them has its own: the
+-- sentences' full stops go, but for the last one's.
+local CJK_STOP = string.char(227, 128, 130) .. "$" -- U+3002, the Chinese full stop: looked for, never drawn
+local function runOn(list)
+  for i = 1, #list - 1 do list[i] = list[i]:gsub("%.$", ""):gsub(CJK_STOP, "") end
+  return table.concat(list, " · ")
+end
+
+--- Paints the buttons for the dock's item `p`, the lit duration, and the lines. `why` is
 --- GC.SellPositions.PostQuantity's word for the number POST lists.
 function Forever.Paint(c, p, _, qty, _, why)
-  if not c.durationHead then return end
+  if not c.durationButtons then return end
   local duration, durationWhy = GC.Sell.PostDurationFor(p)
-  -- Under whichever line the item's name has under it (PostPanel's placeNews).
-  local under = c.dockStatus:IsShown() and c.dockStatus or c.dockSub
-  c.durationHead:ClearAllPoints()
-  c.durationHead:SetPoint("LEFT", under, "BOTTOMLEFT", 0, -(HEAD_GAP + BUTTON_H / 2))
-  local previous = c.durationHead
+  -- Right to left from POST's edge, sharing out what SKIP and POST take together.
+  local post, skip = c.queueButton, c.skipButton
+  local span = post.GetWidth and skip.GetWidth and post:GetWidth() + UI.DOCK.BUTTON_GAP + skip:GetWidth() or 0
+  local width = math.max(Forever.least or BUTTON_W, math.floor((span - 2 * BUTTON_GAP) / 3))
   for index, button in ipairs(c.durationButtons) do
+    button:SetWidth(width)
     button:ClearAllPoints()
-    button:SetPoint("LEFT", previous, "RIGHT", index == 1 and 8 or 4, 0)
-    previous = button
+    button:SetPoint("BOTTOMRIGHT", post, "TOPRIGHT", -(3 - index) * (width + BUTTON_GAP), ROW_GAP)
     -- SetVariant before Show, as the kit asks.
     if button.SetVariant then button:SetVariant(index == duration and "active" or "ghost") end
+    if index ~= duration and button.text and button.text.SetTextColor then UI.fmt.setColor(button.text, Theme.color.fgMuted) end
     button:Show()
   end
-  c.durationHead:Show()
-  local text = table.concat(lines(p, qty, why, duration, durationWhy), "\n")
+  -- Under whichever line the item's name has under it (PostPanel's placeNews).
+  local under = c.dockStatus:IsShown() and c.dockStatus or c.dockSub
+  local text = runOn(lines(p, qty, why, duration, durationWhy))
   c.paceLines:ClearAllPoints()
-  c.paceLines:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -(ROW_H + LINES_GAP))
-  c.paceLines:SetPoint("TOPRIGHT", under, "BOTTOMRIGHT", 0, -(ROW_H + LINES_GAP))
+  c.paceLines:SetPoint("TOPLEFT", under, "BOTTOMLEFT", 0, -LINES_GAP)
+  c.paceLines:SetPoint("TOPRIGHT", under, "BOTTOMRIGHT", 0, -LINES_GAP)
   c.paceLines:SetText(text)
   if text == "" then c.paceLines:Hide() else c.paceLines:Show() end
 end
 
---- The pixels the row and its lines add under the stock line (PostPanel's fitItem).
+--- The pixels the lines add under the stock line, and the least the dock stands: to hold the buttons over
+--- POST, and the words of nearly every item in a wide window, so that it stands alike from one to the
+--- next (PostPanel's fitItem).
 function Forever.Height(c)
-  if not (c.durationHead and c.durationHead:IsShown()) then return 0 end
-  local h = ROW_H
-  if c.paceLines:IsShown() then
-    local lineH = 14 -- an eleven-point line, where the face cannot be measured
-    if c.paceLines.GetStringHeight then
-      c.paceLines:SetText(c.paceLines:GetText() or "") -- laid out at this width
-      lineH = c.paceLines:GetStringHeight() or lineH
-    end
-    h = h + LINES_GAP + math.ceil(lineH)
+  if not (c.durationButtons and c.durationButtons[1]:IsShown()) then return 0, 0 end
+  local least = math.max(UI.DOCK.CTRL_Y + UI.DOCK.BUTTON_H / 2 + ROW_GAP + BUTTON_H + UI.DOCK.PAD_Y,
+    math.ceil(WORDS_H * Theme.Scale()) + 2 * UI.DOCK.PAD_Y)
+  if not c.paceLines:IsShown() then return 0, least end
+  local h = 14 -- an eleven-point line, where the face cannot be measured
+  if c.paceLines.GetStringHeight then
+    h = UI.PostPanel.Lay(c.paceLines)
   end
-  return h + 2
+  return LINES_GAP + math.ceil(h), least
+end
+
+--- Where the item's words stop, from the dock's right edge, when they stand over the controls: left of
+--- the duration buttons, which are the one thing up there. nil while the buttons are down.
+function Forever.WordsOver(c)
+  local first = c.durationButtons and c.durationButtons[1]
+  if not (first and first:IsShown() and first.GetWidth) then return nil end
+  return UI.DOCK.PAD + 3 * first:GetWidth() + 2 * BUTTON_GAP + UI.DOCK.GAP
 end
 
 -- How long a gear flip has been held (Core/SellPositions.lua's position.gearFlip), when SELL knows
@@ -216,10 +271,11 @@ local function heldMark(position)
   return "  " .. GC.Sell._InlineColor(Theme.color.fgDim, (GC.L["held %d of %d days"]):format(flip.days, flip.holdDays))
 end
 
--- The "24 h" a slow seller's stock line ends with, after its tag, and a gear flip's days held.
+-- The "24 h" a slow seller's stock line ends with, after its tag, and a gear flip's days held. In one
+-- line the row leaves the hours to the dock, whose lit duration says them.
 function UI.ROW.foreverMark(position)
   local held = heldMark(position)
-  if select(2, GC.Sell.PostDurationFor(position)) ~= "slow" then return held end
+  if UI.ROW.DENSE or select(2, GC.Sell.PostDurationFor(position)) ~= "slow" then return held end
   return "  " .. GC.Sell._InlineColor(Theme.color.fgDim, (GC.L["%d h"]):format(24)) .. held
 end
 

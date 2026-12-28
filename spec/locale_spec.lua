@@ -214,10 +214,10 @@ describe("locale layer", function()
       "sure profit: a vendor pays %s each",
       "resale at your scan's AH value, %s each, after the 5%% cut and deposit; speed unknown",
       "Checked against the live auction house a moment ago.",
-      -- Task S: the settings panel's own Forever min-profit rows (one a board since 0.43.0) and its
+      -- Task S: the settings sheet's own Forever min-profit rows (one a board since 0.43.0) and its
       -- vendor-wallet note.
-      "%s: min profit per buy",
-      "%s: min profit per item",
+      "One item earns at least",
+      "A whole stack earns at least",
       "At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger.",
     }
     for _, code in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "itIT", "koKR", "ptBR", "ruRU",
@@ -466,8 +466,8 @@ describe("locale layer", function()
       "Group you follow: %s", "Marked for you: it is in a group you follow.", "under group floor",
       "the market is under your group's floor. Type a price to post anyway",
       -- cancel by the group's floor and the threshold (task 12)
-      "Min. undercut to cancel (%)",
-      "Cancel only when someone undercuts you by more than this percent. At 0 any undercut counts. Lots far below their value are always queued.",
+      "Cancel when undercut by more than",
+      "At 0 any undercut counts. Lots far below their value are always queued.",
       "small undercut", "relisting would go under your group's floor. Hold",
       "undercut by less than your cancel setting. Hold",
       -- the cancel run (task 13)
@@ -508,7 +508,7 @@ describe("locale layer", function()
       "Post goes through %s only", "Nothing left in this group",
       "Everything from this group in your bags is posted. Pick ALL to see the rest of your bags.",
       "Posting your groups: %d of %d done", "Posting %s: %d of %d done", "your default from Settings",
-      "%s never posts under %s", "Default price",
+      "%s never posts under %s", "Starting price",
       "Every item opens at this price. A group's floor still holds, and a price under what you paid still shows in red.",
     }
     for _, code in ipairs(helper.localeCodes()) do
@@ -786,8 +786,8 @@ describe("locale layer", function()
       -- DEALS' Buy anyway.
       "Buy anyway",
       "%d past your limit, the dearest at %s.",
-      "This buy spends %s of your gold. Your %s is %s.",
-      "Only your %s stops this buy. Raise the amount to buy past it.",
+      "This buy spends %s of your gold. One buy may take %s of it.",
+      "Only the share of your gold one buy may take stops this buy. Raise the amount to buy past it.",
       "Past your limit. Click %s to buy.",
       "Set the amount to every unit up to %s: %s.",
       "After this buy the next listing is %s. Posted a copper under it, the %d make %s.",
@@ -868,8 +868,8 @@ describe("locale layer", function()
   -- 0.43.0: WoW: Forever's minimum profit, one a DEALS board, and how many items it keeps off.
   it("carries the 0.43.0 minimum profit keys in all twelve languages, none cut short and none with a dash", function()
     local keys = {
-      "%s: min profit per buy",
-      "%s: min profit per item",
+      "One item earns at least",
+      "A whole stack earns at least",
       "On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum.",
       "On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum.",
       "%d found under your %s minimum profit.",

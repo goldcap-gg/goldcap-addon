@@ -12,7 +12,8 @@ describe("SELL list window", function()
 
   -- A frame double that keeps what the window reads: heights, the TOPLEFT offset, the scroll
   -- frame's view and offset (moving it runs OnVerticalScroll, as the client's does), and a
-  -- string's height: 60 for a name with "Tall" in it, which wraps, 13 for any other line.
+  -- string's height: 60 for a name with "Tall" in it, which wraps, 13 for any other line. Such a name
+  -- is wider than any list, so its row is stacked; every other stands on one line.
   local function region(kind, parent)
     local v = { __frame = true, kind = kind, parent = parent, shown = true, points = {}, scripts = {}, children = {} }
     if parent then parent.children[#parent.children + 1] = v end
@@ -23,6 +24,10 @@ describe("SELL list window", function()
     function v:GetHeight() return kind == "ScrollFrame" and VIEW or self.height or 0 end
     function v:SetText(t) self.text = t end function v:GetText() return self.text or "" end
     function v:GetStringHeight() return tostring(self.text or ""):find("Tall", 1, true) and 60 or 13 end
+    function v:GetUnboundedStringWidth()
+      local text = tostring(self.text or "")
+      return text:find("Tall", 1, true) and 5000 or 6 * #helper.plain(text:gsub("|T.-|t", "g"))
+    end
     function v:SetLabel(t) self.label = t end
     function v:SetVariant(name) self.variant = name end
     function v:SetScript(n, f) self.scripts[n] = f end
@@ -144,12 +149,13 @@ describe("SELL list window", function()
   end
 
   -- What each entry is tall once drawn, worked out here from its kind and its name, not read off
-  -- the window: a heading is one 24px line, a card 56px, a card whose name wraps 95px (60 + 2 + 13
-  -- for the name over its stock line, 8 above and below, 4 between cards).
+  -- the window: a heading is one 24px line, a row 30px, a row whose name wraps 85px (60 + 2 + 13 for
+  -- the name over its stock line, 4 above and below, 2 between rows). On TO POST such a row has no line
+  -- under its name: its count stands on its icon.
   local function expectedHeight(entry)
     if entry.kind == "section" or entry.kind == "fold" then return 24 end
     if entry.kind == "position" then
-      return tostring(entry.position.itemName):find("Tall", 1, true) and 95 or 56
+      return tostring(entry.position.itemName):find("Tall", 1, true) and (GC.SellState.filterMode == "post" and 68 or 83) or 30
     end
     error("no height for " .. entry.kind)
   end

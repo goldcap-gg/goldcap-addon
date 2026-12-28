@@ -77,7 +77,7 @@ describe("Sell widget geometry and manual cost", function()
         gold = { 0.83, 0.64, 0.22 }, panel = { 0.078, 0.086, 0.110 }, panelHi = { 0.102, 0.114, 0.141 },
         -- `watch` is the book's "this level is already yours" tint: its own colour on
         -- purpose, since gold already means "where your price would land".
-        watch = { 0.35, 0.72, 0.90 } },
+        watch = { 0.35, 0.72, 0.90 }, amber = { 0.96, 0.77, 0.41 } },
       pad = { xs = 4, s = 8, m = 12, l = 16 },
       MEDIA = "",
       Label = function(parent) return region("FontString", parent) end,
@@ -197,6 +197,9 @@ describe("Sell widget geometry and manual cost", function()
     return GC.SellUI.rows, GC.SellUI.container
   end
 
+  -- The player's other choice in Settings, "Two lines per item" (GC.SellUI.Look.Wanted).
+  local function twoLines(GC) GC.SellUI.Look.Wanted = function() return "two" end end
+
   after_each(function()
     _G.CreateFrame, _G.time, _G.GetCoinTextureString = nil, os.time, nil
     _G.C_AuctionHouse, _G.ItemLocation, _G.C_Container, _G.C_Item = nil, nil, nil, nil
@@ -218,6 +221,7 @@ describe("Sell widget geometry and manual cost", function()
   -- for a position with nothing on hand is where its cost came from.
   it("keeps the stock line's own words before the sell chance", function()
     local GC = load(620, { calls = {} })
+    twoLines(GC)
     GC.Data = GC.Data or {}
     GC.Data.SellChance = function() return 0 end
     local rows = topRows(GC, {
@@ -225,7 +229,7 @@ describe("Sell widget geometry and manual cost", function()
         exposureQty = 5, knownQty = 3, knownCost = 10, listedValue = 0,
         bagQty = 0, listedQty = 0, sources = {} },
     })
-    assert.matches("GC ×1 · Sells from 0% of listings", rows[1].itemStock.text, 1, true)
+    assert.matches("GC ×1 · 0% of listings sell", rows[1].itemStock.text, 1, true)
   end)
 
   -- The action button lives in the far-right column, and its help (four paragraphs for Post)
@@ -264,7 +268,7 @@ describe("Sell widget geometry and manual cost", function()
         exposureQty = 1, knownQty = 1, knownCost = 100, listedValue = 0, bagQty = 1,
         listedQty = 0, sources = {}, status = "UNLISTED" },
     })
-    assert.equal(0, rows[1].itemInset)
+    assert.equal(GC.SellUI.ROW.LEFT, rows[1].itemInset)
   end)
 
   it("indents the item name for the icon's width when one resolves", function()
@@ -275,7 +279,10 @@ describe("Sell widget geometry and manual cost", function()
         exposureQty = 1, knownQty = 1, knownCost = 100, listedValue = 0, bagQty = 1,
         listedQty = 0, sources = {}, status = "UNLISTED" },
     })
-    assert.equal(40, rows[1].itemInset) -- a 30px icon and its gap
+    assert.equal(8 + 22 + 10, rows[1].itemInset) -- the row's own 8, a 22px icon and its gap
+    twoLines(GC)
+    GC.SellUI.List.RenderRows()
+    assert.equal(8 + 34 + 10, rows[1].itemInset) -- a 32px one in two lines
     -- MINOR-5 (fix round 1): no inline `_G.C_Item = nil` here on purpose -- the file's own
     -- after_each (top of this describe block) already clears it unconditionally, even if an
     -- assertion above this point had failed. A cleanup line living only on this test's last
@@ -382,10 +389,10 @@ describe("Sell widget geometry and manual cost", function()
     assert.equal("Nothing listed on the AH right now", rows[1].cells.status.text)
   end)
 
-  -- The dock's totals (owner, 2026-10-10): PROCEEDS, what the deck brings in after the 5% cut,
-  -- and PROFIT only while the cost of all of it is known -- the "COST 0 · ASKING 0 · AT MARKET
-  -- Unknown" they replaced said nothing a seller could use.
-  describe("the dock's totals", function()
+  -- The totals over the list: YOU GET, what the deck brings in after the 5% cut, and PROFIT only while
+  -- the cost of all of it is known -- the "COST 0 · ASKING 0 · AT MARKET Unknown" they replaced said
+  -- nothing a seller could use.
+  describe("the deck's totals", function()
     local function lots(coverage)
       return { itemID = 42, itemName = "Ore", positionKey = "commodity:42", coverage = coverage,
         exposureQty = 4, knownQty = coverage == "COMPLETE" and 4 or 0, knownCost = coverage == "COMPLETE" and 400 or 0,
@@ -397,7 +404,7 @@ describe("Sell widget geometry and manual cost", function()
       local GC = load(900, { calls = {} })
       local _, container = topRows(GC, { lots("COMPLETE") }, "listed")
       assert.equal(helper.money("1g90s"), container.summary.total:GetText()) -- 2 x 1g = 2g, less 5%
-      assert.equal(helper.money("1g88s"), container.summary.profit:GetText()) -- less 2 x 1s paid
+      assert.equal("+" .. helper.money("1g88s"), container.summary.profit:GetText()) -- less 2 x 1s paid
       assert.is_true(container.summary.total.shown)
       assert.is_true(container.summary.profit.shown)
       assert.same({ 0, 1, 0, 1 }, container.summary.profit.color)
@@ -409,7 +416,6 @@ describe("Sell widget geometry and manual cost", function()
       assert.equal(helper.money("1g90s"), container.summary.total:GetText())
       assert.is_false(container.summary.profit.shown)
       assert.is_false(container.summaryLabels.profit.shown)
-      assert.equal(container.summaryLabels.total, container.dockStatus.points[2].relative)
     end)
 
     it("adds up what POST lists on the posting deck, whatever the rows show", function()
@@ -420,7 +426,7 @@ describe("Sell widget geometry and manual cost", function()
       GC.SellState.queueEntries = { { positionKey = "commodity:42", postableQty = 3, unitPrice = 10000 } }
       local _, container = topRows(GC, { position })
       assert.equal(helper.money("2g85s"), container.summary.total:GetText()) -- 3 x 1g less 5%
-      assert.equal(helper.money("2g82s"), container.summary.profit:GetText()) -- less 3 x 1s paid
+      assert.equal("+" .. helper.money("2g82s"), container.summary.profit:GetText()) -- less 3 x 1s paid
     end)
 
     -- A price or a number being typed moves PROCEEDS with the row's YOU GET, not a compose later.
@@ -458,14 +464,11 @@ describe("Sell widget geometry and manual cost", function()
       assert.is_false(container.summaryHits.profit.shown)
     end)
 
-    -- On the posting deck the totals are the SELLING heading's (Dock.SellingAside), never the
-    -- dock's: it is one row there (owner, 2026-10-10).
     it("draws neither total when nothing is queued to post", function()
       local GC = load(900, { calls = {} })
       local _, container = topRows(GC, {})
       assert.is_false(container.summary.total.shown)
       assert.is_false(container.summary.profit.shown)
-      assert.equal("", GC.SellUI.Dock.SellingAside())
     end)
 
     it("says on hover what each total is, in the words of the deck on screen", function()
@@ -475,7 +478,7 @@ describe("Sell widget geometry and manual cost", function()
       _G.GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
         AddLine = function(_, text) lines[#lines + 1] = (text:gsub("\n", " ")) end }
       container.summaryHits.total.scripts.OnEnter(container.summaryHits.total)
-      assert.same({ "PROCEEDS", "What your lots bring in if they all sell, after the auction house's 5% cut." }, lines)
+      assert.same({ "YOU GET", "What your lots bring in if they all sell, after the auction house's 5% cut." }, lines)
       lines = {}
       container.summaryHits.profit.scripts.OnEnter(container.summaryHits.profit)
       assert.equal("PROFIT", lines[1])
@@ -1294,14 +1297,22 @@ describe("Sell widget geometry and manual cost", function()
     end)
 
     -- Owner, 2026-11-22: a price picked by clicking its level in the book.
-    it("sets the price a copper under a clicked level, or on it when the level is yours", function()
+    -- Owner, 2026-12-28: a copper under it was rounded up again to post, over the level clicked.
+    it("sets the price a step of the lot's grid under a clicked level, or on it when the level is yours", function()
       local GC = load(620, { calls = {} })
       local drawer = nth(bookRows(GC, BOOK), "drawer")
       local key = drawer.position.positionKey
       local first = drawer.bookLines[1].hit
       assert.is_true(first.shown)
       first.scripts.OnClick(first)
-      assert.equal(418800 - 1, GC.SellState.priceOverrides[key])
+      local step = GC.Flips.PriceStep(GC.SellPositions.IsCommodity(drawer.position))
+      assert.equal(418800 - step, GC.SellState.priceOverrides[key])
+      assert.equal(418800 - step, (GC.SellUtil.effectivePostUnit(drawer.position)))
+      -- An item posts in whole silver: under 14g 99s is 14g 98s, never 14g 99s 99c, which went up at 15g.
+      local item = { positionKey = "item:4242" }
+      GC.SellUI.Book.PickLevel({ position = item }, 149900, false)
+      assert.equal(149800, GC.SellState.priceOverrides["item:4242"])
+      assert.equal(149800, (GC.SellUtil.effectivePostUnit(item)))
       drawer = nth(bookRows(GC, BOOK), "drawer")
       local own
       for _, line in ipairs(drawer.bookLines) do
@@ -1740,8 +1751,10 @@ describe("Sell widget geometry and manual cost", function()
       assert.is_true(header.cells.price.shown, ("price hidden at %d"):format(width))
       -- MARGIN is the line under YOU GET now, not a column of its own.
       assert.is_nil(header.cells.margin)
-      -- The four the drawer took over are off the row on this deck, at every width.
-      assert.is_false(header.cells.cost.shown)
+      -- What one cost and how often it sells come with the width.
+      assert.equal(width >= 666, header.cells.cost.shown, ("cost at %d"):format(width))
+      assert.equal(width >= 1100, header.cells.sells.shown, ("sells at %d"):format(width))
+      -- The three the drawer took over are off the row on this deck, at every width.
       assert.is_false(header.cells.market.shown)
       assert.is_false(header.cells.profit.shown)
       assert.is_false(header.cells.status.shown)
@@ -1766,14 +1779,14 @@ describe("Sell widget geometry and manual cost", function()
     local _, listedContainer = topRows(listedDeck, {}, "listed")
     local listedHeader
     listedHeader = listedContainer.header
-    -- "Who is under me" is the line under YOUR PRICE on this deck, in units; the column that
+    -- "Who is under me" is the line under PRICE on this deck, in units; the column that
     -- carried a bare price under that heading is gone from it.
     assert.is_true(listedHeader.cells.listed.shown)
     assert.is_true(listedHeader.cells.price.shown)
     assert.is_false(listedHeader.cells.market.shown)
     assert.is_false(listedHeader.cells.gross.shown)
-    assert.equal("YOUR PRICE", listedHeader.cells.price.text)
-    assert.equal("PRICE / UNIT", header.cells.price.text)
+    assert.equal("PRICE", listedHeader.cells.price.text)
+    assert.equal("PRICE", header.cells.price.text)
     -- What the lots bring in, under the word the post deck uses for the same figure.
     assert.equal("YOU GET", listedHeader.cells.listed.text)
   end)
@@ -1846,13 +1859,14 @@ describe("Sell widget geometry and manual cost", function()
         coverage = "PARTIAL", exposureQty = 5, knownQty = 3, knownCost = 10, listedValue = 20,
         listedQty = 1, sources = {} },
     }, "listed")
-    -- MY LOTS opens on a section heading: rows[1] is it, rows[2] the position.
-    assert.equal("section", rows[1].kind)
-    assert.equal("Set cost", rows[2].action.label)
-    assert.equal("Cost unknown for 2 of 5", rows[2].cells.status.text)
-    assert.equal("CENTER", rows[2].action.points[1].point)
-    assert.equal(rows[2].cells.action, rows[2].action.points[1].relative)
-    assert.equal("CENTER", rows[2].action.points[1].relativePoint)
+    -- The first section is named over the names, in the headings' row: rows[1] is the position.
+    assert.equal("position", rows[1].kind)
+    assert.equal("HOLDING 1", helper.plain(GC.SellUI.container.header.cells.item.text))
+    assert.equal("Set cost", rows[1].action.label)
+    assert.equal("Cost unknown for 2 of 5", rows[1].cells.status.text)
+    assert.equal("CENTER", rows[1].action.points[1].point)
+    assert.equal(rows[1].cells.action, rows[1].action.points[1].relative)
+    assert.equal("CENTER", rows[1].action.points[1].relativePoint)
   end)
 
   -- M11: Theme.Button(parent, variant, rounded) silently falls back to square on an unknown
@@ -1874,17 +1888,19 @@ describe("Sell widget geometry and manual cost", function()
     -- it selects the JOB, the chips only narrow it.
     assert.equal("plaque", container.deckButtons.post.rounded)
     assert.equal("plaque", container.deckButtons.listed.rounded)
-    -- One segmented switch (the design's): the deck on screen lit, the other bare in the track.
-    assert.equal("active", container.deckButtons.post.variant)
+    -- Two tabs in the title's place: the deck on screen underlined in gold, the other quiet.
+    assert.equal("tab", container.deckButtons.post.variant)
     assert.equal("segment", container.deckButtons.listed.variant)
-    assert.is_not_nil(container.deckTrack)
+    assert.is_true(container.deckButtons.post.line.shown)
+    assert.is_false(container.deckButtons.listed.line.shown)
     assert.equal("badge", rows[1].action.rounded)
   end)
 
   -- The owner's rule: nothing on a row is cut short with "…". A name too long for its box wraps
   -- and the card grows to hold it, the name and its stock line centred together.
-  it("grows a position's card to hold a name that wraps, and keeps the rest at 56", function()
+  it("grows a position's card to hold a name that wraps, and keeps the rest at 44", function()
     local GC = load(620, { calls = {} })
+    twoLines(GC)
     local rows = topRows(GC, {
       { itemID = 42, itemName = "Handwraps of Flowing Thought", positionKey = "commodity:42", coverage = "COMPLETE",
         exposureQty = 1, knownQty = 1, knownCost = 100, listedValue = 0, bagQty = 1,
@@ -1899,11 +1915,89 @@ describe("Sell widget geometry and manual cost", function()
     rows[2].cells.item.GetStringHeight = function() return 16 end
     rows[2].itemStock.GetStringHeight = function() return 13 end
     GC.SellUI.List.RenderRows()
-    assert.equal(66, rows[1].height) -- 31 + 2 + 13, 8 above and below, 4 between cards
+    assert.equal(56, rows[1].height) -- 31 + 2 + 13, 5 above and below
     assert.equal(23, rows[1].cells.item.points[1].y) -- the pair's top, half of 46 above the middle
-    assert.equal(56, rows[2].height)
-    assert.equal(66, rows[2].points[1].y * -1) -- the second card starts where the first one ends
-    assert.is_true(rows[1].cardRing.shown)
+    assert.equal(44, rows[2].height)
+    assert.equal(56, rows[2].points[1].y * -1) -- the second row starts where the first one ends
+  end)
+
+  -- Settings, "SELL list" (owner, 2026-12-27): one line to an item unless the player asked for two, and
+  -- two in a window whose names would have no room beside the figures.
+  it("wears the look the player chose, and two lines where one has no room for a name", function()
+    textWidth = function(fs) return #helper.plain((tostring(fs.text or ""):gsub("|T.-|t", "g"))) * 6 end
+    local GC, root = load(1100, { calls = {} })
+    local ore = { itemID = 42, itemName = "Ore", positionKey = "commodity:42", coverage = "COMPLETE",
+      exposureQty = 1, knownQty = 1, knownCost = 100, listedValue = 0, bagQty = 1, listedQty = 0, sources = {} }
+    local rows = topRows(GC, { ore })
+    assert.equal("dense", GC.SellUI.ROW.look)
+    assert.equal(30, rows[1].height)
+    GC.SellUI.Look.Wanted = function() return "two" end
+    GC.Sell.ApplyRowLook()
+    assert.equal("two", GC.SellUI.ROW.look)
+    assert.equal(44, rows[1].height)
+    GC.SellUI.Look.Wanted = function() return "dense" end
+    GC.Sell.ApplyRowLook()
+    assert.equal(30, rows[1].height)
+    -- An open panel takes from the list's width, and must not turn every row into another shape.
+    rows[1].scripts.OnClick(rows[1])
+    assert.equal("dense", GC.SellUI.ROW.look)
+    rows[1].scripts.OnClick(rows[1])
+    root.scripts.OnSizeChanged(root, 480)
+    GC.SellUI.List.RenderRows()
+    assert.equal("two", GC.SellUI.ROW.look)
+    textWidth = nil
+  end)
+
+  it("reads the player's choice from the settings, one line for whoever never chose", function()
+    local GC = load(1100, { calls = {} })
+    assert.equal("dense", GC.SellUI.Look.Wanted())
+    GC.db = { settings = { sniper = {} } }
+    assert.equal("dense", GC.SellUI.Look.Wanted())
+    GC.db.settings.sniper.sellRows = "two"
+    assert.equal("two", GC.SellUI.Look.Wanted())
+  end)
+
+  -- The decks stand in the window's title strip, which Settings and every other tab leave to the title.
+  it("takes the title's place while the tab is up, and gives it back to Settings and the other tabs", function()
+    local GC, root = load(1100, { calls = {} })
+    local container = GC.SellUI.container
+    local title = region("FontString", root)
+    function title:SetAlpha(a) self.alpha = a end
+    root.titleBar = { title = title }
+    GC.SellUI.Toolbar.PaintStrip()
+    assert.equal(0, title.alpha)
+    assert.is_true(container.topRow.shown)
+    local open = true
+    GC.SettingsUI = { IsShown = function() return open end }
+    GC.SellUI.Toolbar.PaintStrip()
+    assert.equal(1, title.alpha)
+    assert.is_false(container.topRow.shown)
+    open = false
+    GC.SellUI.Toolbar.PaintStrip()
+    assert.equal(0, title.alpha)
+    container:Hide()
+    GC.SellUI.Toolbar.PaintStrip()
+    assert.equal(1, title.alpha)
+  end)
+
+  -- In two lines the line under the name stays one line: what one cost goes first, for the margin tells
+  -- it too, then how often the item sells. Both are on the item's tooltip.
+  it("keeps the line under a name to what fits in one", function()
+    textWidth = function(fs) return #helper.plain((tostring(fs.text or ""):gsub("|T.-|t", "g"))) * 6 end
+    local ore = { itemID = 42, itemName = "Ore", positionKey = "commodity:42", coverage = "COMPLETE",
+      exposureQty = 1, knownQty = 1, knownCost = 100, listedValue = 0, bagQty = 1, listedQty = 0, sources = {} }
+    local function line(room)
+      local GC = load(620, { calls = {} })
+      GC.SellUI.Look.Wear("two")
+      GC.SellUI.List.columns = {}
+      local ROW = GC.SellUI.ROW
+      GC.SellUI.Look.TakeRoom(room + ROW.LEFT + ROW.MARK_W + ROW.ICON + ROW.NAME_GAP)
+      return helper.plain(GC.SellUI.Look.StockLine(ore, false, 100, 33))
+    end
+    assert.equal("×1 in bags · paid 100 each · 33% of listings sell", line(6 * 60))
+    assert.equal("×1 in bags · 33% of listings sell", line(6 * 40))
+    assert.equal("×1 in bags", line(6 * 20))
+    textWidth = nil
   end)
 
   -- A bevel skin frames the item panel and the dock in its bevel (Theme.PanelBevel), the panel's in
@@ -1951,8 +2045,9 @@ describe("Sell widget geometry and manual cost", function()
   end)
 
   it("uses the header's ordered cell chain for real rows and sizes expansion scroll content", function()
-    local function assertRow(width)
+    local function assertRow(width, two)
       local GC = load(width, { calls = {} })
+      if two then twoLines(GC) end
       GC.SellViewModel.Expansion = function()
         return { note = "FIFO allocations", batches = { { source = "goldcap", remainingQty = 1 } },
           ownedLots = { { auctionID = 7, quantity = 1, unitPrice = 10 } } }
@@ -1964,48 +2059,60 @@ describe("Sell widget geometry and manual cost", function()
       header = container.header
       local row = rows[1]
       -- The posting deck's own three, at every width: what the stack fetches, at what price,
-      -- and how that compares with what it cost. What you paid is on the stock line under the
-      -- name now -- it used to be a column that got dropped before the window even left its
-      -- default size.
+      -- and how that compares with what it cost. What you paid is a column of its own only where
+      -- the list is wide enough for it.
       assert.is_true(row.cells.gross.shown)
       assert.is_true(row.cells.price.shown)
-      -- The margin rides under YOU GET and the queue standing under the price, each on the
-      -- row's second line, so neither costs a column.
+      -- The margin rides by YOU GET and the queue standing by the price, so neither costs a column.
       assert.is_nil(row.cells.margin)
       assert.is_true(row.grossNote.shown)
       assert.is_true(row.priceStand.shown)
-      assert.is_false(row.cells.cost.shown)
+      local paid = two or width >= 1100 -- a two-line row leaves the name's column more room
+      assert.equal(paid, row.cells.cost.shown)
       assert.is_false(row.cells.status.shown)
       assert.is_nil(row.cells.queue)
       assert.equal(row, row.cells.action.points[1].relative)
       -- The button stands clear of the card's right edge, and the header's column with it.
-      assert.equal(-10, row.cells.action.points[1].x)
+      assert.equal(-6, row.cells.action.points[1].x)
       -- Each shown column anchors to the one on its right, right to left.
       local chain = { "price", "gross", "action" }
       for i = 1, #chain - 1 do
         assert.equal(row.cells[chain[i + 1]], row.cells[chain[i]].points[1].relative,
           chain[i] .. " does not anchor to " .. chain[i + 1])
       end
-      assert.equal(row.cells.price, row.cells.item.points[2].relative)
-      -- A position's two figures sit in the upper half, their second lines in the lower one.
-      -- Offsets are relative to the neighbour a cell hangs off, so a lifted neighbour must not
-      -- lift it a second time: YOU GET rises 10 off the button, the price 0 off YOU GET.
-      assert.equal(10, row.cells.gross.points[1].y)
-      assert.equal(0, row.cells.price.points[1].y)
-      -- The name hangs from its top edge and the stock line from the name's bottom, so either
-      -- can wrap without running into the other.
-      assert.equal("TOPRIGHT", row.cells.item.points[2].point)
-      assert.equal(0, row.cells.item.points[2].y)
-      assert.equal(row.cells.item, row.itemStock.points[1].relative)
-      assert.equal("BOTTOMLEFT", row.itemStock.points[1].relativePoint)
-      assert.equal(-2, row.itemStock.points[2].y)
-      -- A position is a 56px card pitch whatever the list's slot pitch, with a button to match.
-      assert.equal(56, row.height)
-      assert.equal(24, row.action.height)
       assert.equal(row.cells.price, row.priceStand.points[1].relative)
       assert.equal(row.cells.gross, row.grossNote.points[1].relative)
+      assert.equal(0, row.cells.price.points[1].y)
+      if two then
+        -- A position's two figures sit in the upper half, their second lines in the lower one.
+        -- Offsets are relative to the neighbour a cell hangs off, so a lifted neighbour must not
+        -- lift it a second time: YOU GET rises 9 off the button, the price 0 off YOU GET.
+        assert.equal(9, row.cells.gross.points[1].y)
+        assert.equal(-18, row.grossNote.points[1].y)
+        -- The name hangs from its top edge and the stock line from the name's bottom, so either
+        -- can wrap without running into the other.
+        assert.equal(row.cells.cost, row.cells.item.points[2].relative)
+        assert.equal("TOPRIGHT", row.cells.item.points[2].point)
+        assert.equal(9, row.cells.item.points[2].y) -- PAID has one line, on the middle
+        assert.equal(row.cells.item, row.itemStock.points[1].relative)
+        assert.equal("BOTTOMLEFT", row.itemStock.points[1].relativePoint)
+        assert.equal(-2, row.itemStock.points[2].y)
+      else
+        -- In one line all of it stands on the row's middle: the words before their figure, the stock
+        -- line after the name.
+        assert.equal(0, row.cells.gross.points[1].y)
+        assert.equal(0, row.grossNote.points[1].y)
+        assert.is_true(row.grossNote.points[1].x < 0)
+        assert.equal("LEFT", row.cells.item.points[1].point)
+        assert.equal(row, row.cells.item.points[1].relative)
+        assert.equal(row.cells.item, row.itemStock.points[1].relative)
+        assert.equal("RIGHT", row.itemStock.points[1].relativePoint)
+      end
+      -- A position keeps its own pitch whatever the list's slot pitch, with a button to match.
+      assert.equal(two and 44 or 30, row.height)
+      assert.equal(two and 24 or 20, row.action.height)
       assert.equal(header, header.cells.action.points[1].relative)
-      assert.equal(-10, header.cells.action.points[1].x)
+      assert.equal(-6, header.cells.action.points[1].x)
       assert.equal(0, header.cells.price.points[1].y)
       rows[1].scripts.OnClick(rows[1])
       local content = GC.SellUI.content
@@ -2013,10 +2120,11 @@ describe("Sell widget geometry and manual cost", function()
       -- An open position's detail is drawn in the side panel. From 880 up the panel has a
       -- column of its own and the list gives up the panel's width and the gap; under that it
       -- lies over the list as a sheet and the list keeps every pixel.
-      assert.equal(width >= 880 and width - 340 - 28 or width, content.width)
+      local list = width - 9 -- the margin the scroll bar stands in
+      assert.equal(width >= 880 and list - 340 - 28 or list, content.width)
       assert.is_true(container.inspector.shown)
       -- The list does not grow by a single row when a position opens -- that is the point.
-      assert.equal(56, content.height)
+      assert.equal(two and 44 or 30, content.height)
       -- Eleven slots in the panel: a seven-slot head (this position has nothing in the bags, so
       -- no price control, and no book, so no room kept for its levels), the auction-house
       -- heading, its lot, the purchase heading and its batch. A scroll child sized by entry
@@ -2032,11 +2140,12 @@ describe("Sell widget geometry and manual cost", function()
       assert.matches("^WHAT YOU PAID", rows[5].sectionLabel.text)
       assert.equal("batch", rows[6].kind)
     end
-    -- Same three columns at all three widths: the deck's set is short enough that the window
-    -- never has to give one of them up.
-    assertRow(1100)
-    assertRow(620)
-    assertRow(600)
+    -- The deck's own three at every width: the set is short enough that the window never has to give
+    -- one of them up.
+    for _, width in ipairs({ 1100, 620, 600 }) do
+      assertRow(width)
+      assertRow(width, true)
+    end
   end)
 
   it("opens Set cost for listed partial and unknown orphan positions", function()
@@ -2198,7 +2307,7 @@ describe("Sell widget geometry and manual cost", function()
         scopeKey = "eu\1A-R\1item:7:1:0:0", coverage = "UNKNOWN",
         exposureQty = 1, knownQty = 0, trackedQty = 0, listedQty = 1, sources = {} },
     }, "listed")
-    rows[2].action.scripts.OnClick() -- rows[1] is the deck's section heading
+    rows[1].action.scripts.OnClick()
     local dialog, confirm = container.costDialog
     for _, child in ipairs(dialog.children) do if child.label == "Confirm" then confirm = child end end
     dialog.total:SetText("9"); dialog.total.scripts.OnTextChanged()
@@ -2355,7 +2464,7 @@ describe("Sell widget geometry and manual cost", function()
         auctionID = auctionID, quantity = 1, unitPrice = 200 }
     end
     GC.SellViewModel.Deck = function(values, deck)
-      if deck == "listed" then return { values[2] } end
+      if deck == "listed" then return { values[3], values[2] } end
       return values
     end
     GC.SellViewModel.Expansion = function(p)
@@ -2371,7 +2480,10 @@ describe("Sell widget geometry and manual cost", function()
       trackedQty = 1, listedQty = 1, knownQty = 1, knownCost = 100, listedValue = 230,
       sources = { auction_house = 1 }, status = "LISTED",
       ownedLots = { { auctionID = 8, quantity = 1, unitPrice = 230 } } }
-    local rows, container = topRows(GC, { first, second })
+    -- A shut lot over it, so that Second's lot lands on the row First's stood on.
+    local third = { itemID = 44, itemName = "Third", positionKey = "commodity:44", coverage = "COMPLETE",
+      exposureQty = 1, listedQty = 1, knownQty = 1, knownCost = 100, listedValue = 240, sources = {}, status = "LISTED" }
+    local rows, container = topRows(GC, { first, second, third })
 
     -- Both positions open at once. A click opens one and shuts the rest, so the pair is set
     -- straight on the state a click writes: what this test needs is the SAME pooled row
@@ -2380,8 +2492,10 @@ describe("Sell widget geometry and manual cost", function()
     local expanded = GC.SellUI.expanded
     expanded["commodity:42"], expanded["commodity:43"] = true, true
     render()
-    -- rows[3] is the "On the Auction House" group heading now; the lot follows it.
-    local firstLotRow = rows[4]
+    local firstLotRow
+    for _, row in ipairs(rows) do
+      if row.shown and row.kind == "lot" and row.lot.auctionID == 7 then firstLotRow = row end
+    end
     assert.equal(7, firstLotRow.lot.auctionID)
     local staleClick = firstLotRow.action.scripts.OnClick
     firstLotRow.action.scripts.OnClick()
@@ -2584,10 +2698,10 @@ describe("Sell widget geometry and manual cost", function()
         status = "LISTED", displayMarketUnit = 9900, freshMarketUnit = 9900,
         recommendation = { action = "repost", rec = { unit = 11500, mode = "overcut", ahead = 12 } } },
     }, "listed")
-    rows[2].scripts.OnClick(rows[2])
+    rows[1].scripts.OnClick(rows[1])
     rows = GC.SellUI.rows
-    -- rows[1] the deck's section heading, rows[2] the position, rows[3] "YOUR LOTS", rows[4] the lot.
-    assert.equal("→ " .. helper.money("1g15s"), rows[4].cells.market.text)
+    -- rows[1] the position, rows[2] "YOUR LOTS", rows[3] the lot.
+    assert.equal("→ " .. helper.money("1g15s"), rows[3].cells.market.text)
   end)
 
   it("renders a direct RecommendPost decision with its exact unit and mode", function()
@@ -2658,22 +2772,22 @@ describe("Sell widget geometry and manual cost", function()
         ownedLots = { { auctionID = 9, quantity = 2, unitPrice = 200 } },
       },
     }, "listed")
-    rows[2].scripts.OnClick(rows[2])
-    -- On MY LOTS the lots open the panel and the advice and book follow: rows[1] the deck's
-    -- section heading, rows[2] the position, rows[3] "YOUR LOTS", rows[4] the lot, rows[5] the
-    -- head, rows[6] "WHAT YOU PAID", rows[7..10] the four batches.
-    assert.equal("YOUR LOTS", rows[3].sectionLabel.text)
-    assert.match("×2 listed at 200 each", rows[4].subItem.text)
-    assert.equal("400", rows[4].cells.listed.text)
-    assert.equal("Post @ 199", rows[5].subItem.text)
+    rows[1].scripts.OnClick(rows[1])
+    -- On MY LOTS the lots open the panel and the advice and book follow: rows[1] the position,
+    -- rows[2] "YOUR LOTS", rows[3] the lot, rows[4] the head, rows[5] "WHAT YOU PAID", rows[6..9]
+    -- the four batches.
+    assert.equal("YOUR LOTS", rows[2].sectionLabel.text)
+    assert.match("×2 listed at 200 each", rows[3].subItem.text)
+    assert.equal("400", rows[3].cells.listed.text)
+    assert.equal("Post @ 199", rows[4].subItem.text)
     -- The evidence word is a purchase's last column in the panel.
-    assert.equal("captured", rows[7].sectionHint.text)
+    assert.equal("captured", rows[6].sectionHint.text)
     -- The ordinary evidence for a purchase is not drawn: it is on the hover, with the rest.
-    assert.equal("", rows[8].sectionHint.text)
-    assert.match("mail%-confirmed", rows[8].groupHint)
-    assert.match("^Auction House, ", rows[8].itemStock.text) -- ...and the source has its room back
-    assert.equal("manual", rows[9].sectionHint.text)
-    assert.equal("unknown evidence", rows[10].sectionHint.text)
+    assert.equal("", rows[7].sectionHint.text)
+    assert.match("mail%-confirmed", rows[7].groupHint)
+    assert.match("^Auction House, ", rows[7].itemStock.text) -- ...and the source has its room back
+    assert.equal("manual", rows[8].sectionHint.text)
+    assert.equal("unknown evidence", rows[9].sectionHint.text)
   end)
 
   it("renders a collapsed purchase run as one line with its count and date range", function()
@@ -2932,7 +3046,7 @@ describe("Sell widget geometry and manual cost", function()
       root.scripts.OnSizeChanged(root, width)
     end
     local content = GC.SellUI.content
-    assert.equal(760 - 16, content.width) -- ROW_WIDTH = width - panelLeft - panelRightInset (8+8); tracked every event, immediately
+    assert.equal(760 - 8 - 17, content.width) -- the margins at its left and right, the scroll bar in the right one; tracked every event, immediately
     assert.equal(0, #rows) -- but no row rebuild has run yet -- it is still deferred
     assert.is_true(#timers >= 2)
 
@@ -3163,15 +3277,12 @@ describe("Sell widget geometry and manual cost", function()
     -- A price about to be posted is the newest listing at its price, and the auction house sells
     -- the newest first: the 240 already at it are behind, the 120 under it ahead -- the count THE
     -- BOOK's marker shows (SellViewModel.UnitsAhead).
-    it("says how much stock is queued under the price and lights the level it lands on", function()
+    it("says how much stock is queued under the price, in amber", function()
       local GC = load(620, { calls = {} })
       local rows = topRows(GC, { stock() })
       assert.equal("120 ahead", rows[1].priceStand.text)
       assert.is_true(rows[1].priceStand.shown)
-      local GOLD = GC.Theme.color.gold
-      assert.same({ GOLD[1], GOLD[2], GOLD[3], 1 }, rows[1].standMarks[3].colorTexture)
-      assert.same({ 1, 1, 1, 0.32 }, rows[1].standMarks[1].colorTexture)
-      assert.same({ 1, 1, 1, 0.10 }, rows[1].standMarks[4].colorTexture)
+      assert.same({ 0.96, 0.77, 0.41, 1 }, rows[1].priceStand.color)
     end)
 
     it("says first in line, in green, when nothing at or under the price is not the player's own", function()
@@ -3191,16 +3302,16 @@ describe("Sell widget geometry and manual cost", function()
       local GC = load(620, { calls = {} })
       local lot = stock({ bagQty = 0, listedQty = 20, listedValue = 20 * 179000 })
       local rows = topRows(GC, { lot }, "listed")
-      assert.equal("tied with 35", rows[2].priceStand.text)
-      local DIM = GC.Theme.color.fgDim
-      assert.same({ DIM[1], DIM[2], DIM[3], 1 }, rows[2].priceStand.color)
+      assert.equal("tied with 35", rows[1].priceStand.text)
+      local quiet = GC.SellUI.Look.Quiet()
+      assert.same({ quiet[1], quiet[2], quiet[3], 1 }, rows[1].priceStand.color)
       -- The player's own 20 at that price are no rival: the rival's 35 alone are counted.
       lot.levels = { { unitPrice = 179000, quantity = 55, ownerQty = 20 }, { unitPrice = 181500, quantity = 240 } }
       rows = topRows(GC, { lot }, "listed")
-      assert.equal("tied with 35", rows[2].priceStand.text)
+      assert.equal("tied with 35", rows[1].priceStand.text)
       lot.levels = { { unitPrice = 179000, quantity = 20, ownerQty = 20 }, { unitPrice = 181500, quantity = 240 } }
       rows = topRows(GC, { lot }, "listed")
-      assert.equal("first in line", rows[2].priceStand.text)
+      assert.equal("first in line", rows[1].priceStand.text)
     end)
 
     it("says an item about to be posted at a rival's price is tied with it", function()
@@ -3215,52 +3326,44 @@ describe("Sell widget geometry and manual cost", function()
       local GC = load(620, { calls = {} })
       local rows = topRows(GC, { stock({ levels = false }) })
       assert.equal("", rows[1].priceStand.text)
-      assert.same({ 1, 1, 1, 0 }, rows[1].standMarks[1].colorTexture)
     end)
 
-    it("counts a live lot's standing in the watch blue, as stock under it", function()
+    -- Quiet on a lot not worth cancelling: nothing about it asks for the player's hand.
+    it("counts a live lot's standing as stock under it", function()
       local GC = load(620, { calls = {} })
       local rows = topRows(GC, { stock({ bagQty = 0, listedQty = 20, listedValue = 3680000 }) }, "listed")
-      -- rows[1] is the deck's section heading. The words sit under the marks, as on DEALS.
-      assert.equal("360 ahead", rows[2].priceStand.text)
-      assert.is_nil(rows[2].itemStock.text:find("ahead", 1, true))
-      local WATCH = GC.Theme.color.watch
-      assert.same({ WATCH[1], WATCH[2], WATCH[3], 1 }, rows[2].standMarks[4].colorTexture)
+      assert.equal("360 ahead", rows[1].priceStand.text)
+      assert.is_nil(rows[1].itemStock.text:find("ahead", 1, true))
+      local quiet = GC.SellUI.Look.Quiet()
+      assert.same({ quiet[1], quiet[2], quiet[3], 1 }, rows[1].priceStand.color)
     end)
 
-    -- Owner's MY LOTS (2026-11-21): a lot behind more price levels than there are marks showed five
-    -- grey ticks and no words. The last mark lights.
-    it("lights the last mark for a lot standing past every mark", function()
+    -- Owner's MY LOTS (2026-11-21): a lot past every price level read showed no words at all.
+    it("counts a lot standing past every level of the book", function()
       local GC = load(620, { calls = {} })
       local rows = topRows(GC, { stock({ bagQty = 0, listedQty = 20, listedValue = 20 * 999999 }) }, "listed")
-      local marks = rows[2].standMarks
-      local WATCH = GC.Theme.color.watch
-      assert.same({ WATCH[1], WATCH[2], WATCH[3], 1 }, marks[#marks].colorTexture)
-      assert.same({ 1, 1, 1, 0.32 }, marks[1].colorTexture)
-      assert.truthy(rows[2].priceStand.text:find("ahead", 1, true))
+      assert.truthy(rows[1].priceStand.text:find("ahead", 1, true))
     end)
 
     -- The count under a lot says that cheaper units sell first, in amber on MY LOTS (owner's
     -- design, 2026-11-21: "92 cheaper ahead of you"), with the row's Cancel lot there when the
     -- cancel queue holds it. A lot priced far under the market wears its price in red -- that
     -- figure is the problem.
-    it("golds the units ahead of a lot worth cancelling, and reddens a price that is far too low", function()
+    it("ambers the units ahead of a lot worth cancelling, and reddens a price that is far too low", function()
       local GC = load(620, { calls = {} })
       local lot = stock({ bagQty = 0, listedQty = 20, listedValue = 3680000 })
-      GC.Theme.color.amber = { 0.96, 0.77, 0.41 }
       GC.SellState.cancelEntries = { { positionKey = lot.positionKey, auctionID = 1 } }
       local rows = topRows(GC, { lot }, "listed")
-      assert.equal("360 ahead", rows[2].priceStand.text)
-      local GOLDHI = GC.Theme.color.goldHi or GC.Theme.color.gold
-      assert.same({ GOLDHI[1], GOLDHI[2], GOLDHI[3], 1 }, rows[2].priceStand.color)
-      assert.equal("Cancel lot", rows[2].action.label)
+      assert.equal("360 ahead", rows[1].priceStand.text)
+      assert.same({ 0.96, 0.77, 0.41, 1 }, rows[1].priceStand.color)
+      assert.equal("Cancel", rows[1].action.label)
       local FG = GC.Theme.color.fg
-      assert.same({ FG[1], FG[2], FG[3], 1 }, rows[2].cells.price.color)
+      assert.same({ FG[1], FG[2], FG[3], 1 }, rows[1].cells.price.color)
 
       GC.SellState.cancelEntries = { { positionKey = lot.positionKey, auctionID = 1, urgent = true } }
       rows = topRows(GC, { lot }, "listed")
       local RED = GC.Theme.color.red
-      assert.same({ RED[1], RED[2], RED[3], 1 }, rows[2].cells.price.color)
+      assert.same({ RED[1], RED[2], RED[3], 1 }, rows[1].cells.price.color)
     end)
 
     -- Owner, 2026-10-15/16: two Frozen Spellthread bought at 600g, listed at 978g 99s, read 1,957 on
@@ -3271,8 +3374,8 @@ describe("Sell widget geometry and manual cost", function()
         knownQty = 2, knownCost = 12000000,
         ownedLots = { { auctionID = 1, quantity = 2, unitPrice = 9789900 } } })
       local rows = topRows(GC, { lot }, "listed")
-      assert.equal(helper.money("1860g"), rows[2].cells.listed.text) -- 1,860g 08s, not 1,957g 98s
-      assert.equal("+55%", rows[2].grossNote.text)
+      assert.equal(helper.money("1860g"), rows[1].cells.listed.text) -- 1,860g 08s, not 1,957g 98s
+      assert.equal("+55%", rows[1].grossNote.text)
     end)
 
     -- Owner, 2026-10-16: Arcanoweave Lining at 278g on 269g 99s paid read -3%, and is -2.2%.
@@ -3289,8 +3392,26 @@ describe("Sell widget geometry and manual cost", function()
       assert.same({ 1, 0, 0, 1 }, color)
     end)
 
-    it("puts the margin under YOU GET, and names a missing receipt instead of a number", function()
+    -- In one line the margin stands before YOU GET, and with no receipt the row says so once: in the
+    -- PAID column, or after the name where the list has no room for that column.
+    it("puts the margin by YOU GET, and says a missing receipt once", function()
       local GC = load(620, { calls = {} })
+      local rows = topRows(GC, { stock() })
+      assert.equal("+72%", rows[1].grossNote.text)
+      rows = topRows(GC, { stock({ coverage = "UNKNOWN", knownQty = 0 }) })
+      assert.equal("", rows[1].grossNote.text)
+      assert.is_false(rows[1].cells.cost.shown)
+      assert.matches("no cost|r", rows[1].itemStock.text, 1, true)
+      local wide = load(1100, { calls = {} })
+      rows = topRows(wide, { stock({ coverage = "UNKNOWN", knownQty = 0 }) })
+      assert.is_true(rows[1].cells.cost.shown)
+      assert.equal("no cost", rows[1].cells.cost.text)
+      assert.is_nil(rows[1].itemStock.text:find("no cost", 1, true))
+    end)
+
+    it("in two lines puts the margin under YOU GET, and names a missing receipt instead of a number", function()
+      local GC = load(620, { calls = {} })
+      twoLines(GC)
       local rows = topRows(GC, { stock() })
       assert.equal("+72%", rows[1].grossNote.text) -- 18g15s less the 5% cut, over 10g paid
       assert.same({ 0, 1, 0, 1 }, rows[1].grossNote.color)
@@ -3304,6 +3425,7 @@ describe("Sell widget geometry and manual cost", function()
     it("widens a figure column to fit its longest translation instead of cutting it", function()
       textWidth = function(fs) return #(fs.text or "") * 7 end
       local GC = load(620, { calls = {} })
+      twoLines(GC)
       GC.Locales.longtest = { ["no cost"] = string.rep("n", 30), ["YOU GET"] = string.rep("y", 20) }
       GC.ActivateLocale("longtest")
       local rows = topRows(GC, { stock({ coverage = "UNKNOWN", knownQty = 0 }) })
@@ -3326,7 +3448,6 @@ describe("Sell widget geometry and manual cost", function()
       assert.equal("drawer", rows[2].kind)
       assert.is_false(rows[2].priceStand.shown)
       assert.is_false(rows[2].grossNote.shown)
-      assert.is_false(rows[2].standMarks[1].shown)
     end)
 
     it("tags a row the post queue left out with the reason, and a ready row with nothing", function()
@@ -3337,8 +3458,8 @@ describe("Sell widget geometry and manual cost", function()
         stock({ positionKey = "commodity:44", itemID = 44 }) })
       local WATCH = "|cff59b8e6no live price|r"
       assert.matches(WATCH, rows[1].itemStock.text, 1, true)
-      -- A loss is the red margin under YOU GET, not a second set of words beside the stock.
-      assert.is_nil(rows[2].itemStock.text:find("below", 1, true))
+      -- A row held back for its loss says that too, and not only by its red margin.
+      assert.matches("below cost", rows[2].itemStock.text, 1, true)
       assert.is_nil(rows[2].itemStock.text:find("no live price", 1, true))
       assert.is_nil(rows[3].itemStock.text:find("no live price", 1, true))
     end)
@@ -3353,6 +3474,7 @@ describe("Sell widget geometry and manual cost", function()
     -- in the tag's place, read a bare "no cost" under YOU GET, as if nothing were known of it.
     it("says under YOU GET how many units have no cost when only some do, whatever the tag says", function()
       local GC = load(620, { calls = {} })
+      twoLines(GC)
       GC.SellState.queueSkipped = { { positionKey = "commodity:42", reason = "below_deposit" } }
       local rows = topRows(GC, { stock({ coverage = "PARTIAL", knownQty = 10 }) })
       assert.equal("no cost for 30", rows[1].grossNote.text)
@@ -3370,7 +3492,7 @@ describe("Sell widget geometry and manual cost", function()
       local GC = load(620, { calls = {} })
       local rows = topRows(GC, { stock({ bagQty = 0, listedQty = 20, listedValue = 3680000,
         coverage = "PARTIAL", knownQty = 10, facts = { underpriced = true } }) }, "listed")
-      assert.matches("|cffff0000far below market|r", rows[2].itemStock.text, 1, true)
+      assert.matches("|cffff0000far below market|r", rows[1].itemStock.text, 1, true)
     end)
   end)
 
@@ -3394,10 +3516,11 @@ describe("Sell widget geometry and manual cost", function()
       position(6, { bagQty = 0, listedQty = 4 }),
     })
     GC.SellView.paintDeck()
-    -- The count lit in gold, through the translation's own "%d" (owner, 2026-10-09).
+    assert.equal("To post 2", helper.deck(container.deckButtons.post))
+    assert.equal("My lots 2", helper.deck(container.deckButtons.listed))
+    -- The open deck's count is lit in gold.
     local gold = GC.Theme.color.goldHi or GC.Theme.color.gold
-    assert.equal("TO POST " .. GC.Sell._InlineColor(gold, "2"), container.deckButtons.post.label)
-    assert.equal("MY LOTS 2", helper.plain(container.deckButtons.listed.label))
+    assert.same({ gold[1], gold[2], gold[3], 1 }, container.deckButtons.post.count.color)
   end)
 
   it("keeps one position open at a time", function()
@@ -3437,17 +3560,19 @@ describe("Sell widget geometry and manual cost", function()
     assert.equal(root.status.text, container.dockStatus.text)
   end)
 
-  it("keeps only PROCEEDS in the dock's ledger when the window is narrow", function()
-    local GC, root = load(600, { calls = {} })
+  -- Short of room the totals let go of PROFIT, never of YOU GET; the figures come back with the width.
+  it("lets go of PROFIT before YOU GET and the search box when the window is narrow", function()
+    textWidth = function(fs) return #(fs.text or "") * 7 end
+    local GC, root = load(260, { calls = {} })
     local _, container = topRows(GC, { { itemID = 42, itemName = "Ore", positionKey = "commodity:42",
       coverage = "COMPLETE", exposureQty = 1, knownQty = 1, knownCost = 100, listedQty = 1, listedValue = 10000,
       status = "LISTED", sources = {}, ownedLots = { { auctionID = 9, quantity = 1, unitPrice = 10000 } } } }, "listed")
     assert.is_true(container.summary.total.shown)
     assert.is_false(container.summary.profit.shown)
-    assert.equal(container.summaryLabels.total, container.dockStatus.points[2].relative)
     root.scripts.OnSizeChanged(root, 900)
     assert.is_true(container.summary.profit.shown)
-    assert.equal(container.summaryLabels.profit, container.dockStatus.points[2].relative)
+    assert.is_true(container.search.shown)
+    textWidth = nil
   end)
   -- What a position opens into: a panel beside the list, not ten rows inside it.
   describe("the detail panel", function()
@@ -3497,10 +3622,10 @@ describe("Sell widget geometry and manual cost", function()
       local GC = load(1100, { calls = {} })
       local rows, container = topRows(GC, { p(42) })
       rows[1].scripts.OnClick(rows[1])
-      assert.equal(1100 - 340 - 28, GC.SellUI.content.width)
+      assert.equal(1100 - 9 - 340 - 28, GC.SellUI.content.width) -- 9 more at the right, the scroll bar's
       container.inspector.close.scripts.OnClick()
       assert.is_false(container.inspector.shown)
-      assert.equal(1100, GC.SellUI.content.width)
+      assert.equal(1100 - 9, GC.SellUI.content.width)
       for _, row in ipairs(rows) do assert.is_false(row.shown and row.inPanel) end
     end)
 
@@ -3552,7 +3677,7 @@ describe("Sell widget geometry and manual cost", function()
       assert.same({ "open" }, asked)
       inspector.close.scripts.OnClick()
       assert.same({ "open", "shut" }, asked)
-      assert.equal(1100, GC.SellUI.content.width) -- the list has its width back already
+      assert.equal(1100 - 9, GC.SellUI.content.width) -- the list has its width back already
       inspector.scripts.OnKeyDown(inspector, "ESCAPE")
       assert.is_true(passed) -- shut already: this Escape is the window's
       rows[2].scripts.OnClick(rows[2])
@@ -3615,7 +3740,7 @@ describe("Sell widget geometry and manual cost", function()
 
       local listedOnly = load(620, { calls = {} })
       rows = topRows(listedOnly, { p(42, { bagQty = 0, listedQty = 5, listedValue = 500 }) }, "listed")
-      rows[2].scripts.OnClick(rows[2]) -- rows[1] is the deck's section heading
+      rows[1].scripts.OnClick(rows[1])
       local head
       for _, row in ipairs(rows) do if row.shown and row.kind == "drawer" then head = row end end
       assert.is_table(head)
@@ -3684,14 +3809,16 @@ describe("Sell widget geometry and manual cost", function()
       assert.equal(before, container.summary.total.text)
     end)
 
-    it("is not drawn where row 1 has no room for it, and cannot filter from there", function()
+    it("is not drawn where its row has no room for it, and cannot filter from there", function()
       local GC, root = load(800, { calls = {} })
       local rows, container = topRows(GC, { p(1, "Arcanoweave"), p(2, "Pygmy Oil") })
       assert.is_true(container.search.shown)
       type_(container, "pygmy")
       assert.same({ "Pygmy Oil" }, names(rows))
-      -- 640 is the window's resize floor; this harness insets the content by 16.
+      -- Narrower than the window can be: at its floor of 640 the box still has its room.
       root.scripts.OnSizeChanged(root, 640)
+      assert.is_true(container.search.shown)
+      root.scripts.OnSizeChanged(root, 250)
       assert.is_false(container.search.shown)
       GC.SellUI.List.RenderRows()
       assert.same({ "Arcanoweave", "Pygmy Oil" }, names(rows))

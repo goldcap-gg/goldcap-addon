@@ -586,6 +586,24 @@ describe("PostQueue", function()
       assert.equal("queued", with(3, {}))
     end)
 
+    -- The mouse wheel over SELL's posting bar posts what only keeps coming back, so it has to be told
+    -- when the same post would lose money as well.
+    it("says what else holds an item that keeps coming back", function()
+      local positions = pair()
+      local n = net(positions[1])
+      positions[1].returnRounds = 3
+      local function with(deposit, minimum, quantity)
+        local entries, skipped = GC.PostQueue.Build(positions, { returnHold = 3, minimumProfit = minimum,
+          depositFor = function() return deposit end, quantities = { ["commodity:2672"] = quantity } })
+        assert.equal(0, #entries)
+        assert.equal("keeps_returning", skipped[1].reason)
+        return skipped[1].also
+      end
+      assert.is_nil(with(1))
+      assert.equal("below_deposit", with(n))
+      assert.equal("low_profit", with(n - 19, 20))
+    end)
+
     it("says how much it earns under", function()
       local view = { Sell = {} }
       helper.loadModule("Core/QuoteCache.lua", view)

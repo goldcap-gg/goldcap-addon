@@ -1,5 +1,66 @@
 # GoldCap
 
+## 0.69.0 (2026-12-28)
+
+- SELL: the list shows an item in one line, so about twice as many fit on the screen. In a wide window what
+  you paid and how often the item sells have columns of their own, and on My lots so do the time left and the
+  cheapest lot next to yours. Prefer two lines per item? Choose it in Settings, under Posting.
+- SELL: a cleaner top. To post and My lots stand where the window's name was, what you get and your profit
+  stand right under them, and the search box and its filters are in one place.
+- SELL: items POST holds back, say because they would sell at a loss, stand in a group of their own with the
+  reason on each. Press "held back" at the top to see only those.
+- SELL: larger, clearer text, and every other row stands on a faint stripe, as on DEALS.
+- DEALS: the list no longer jumps about while GoldCap scans and checks. A deal that turned out to be no deal
+  goes pale and stays in its place, and all of those leave together once everything on the screen has been
+  checked. A deal whose price moved keeps its place while it is checked again. Real deals still go straight
+  to the top.
+- WoW: Forever: new deals keep coming in while your mouse is on the list, or the wheel is buying. The search
+  used to stop for ten seconds on every deal you pointed at. Now it stops only while your mouse is on BUY,
+  and the line right of the tabs says so and counts the seconds.
+- DEALS: the two lines right of the tabs say in plain words what AUTO is doing, such as "Looking through
+  armor" or "Waiting for you to buy, 3 s", and how many deals it found in the last 5 minutes. Point at them
+  to see how many items looked cheap, how many were checked and how many were worth buying.
+- DEALS: what you have bought this visit stands in green at the top, left of WHEEL: what your buys should
+  make once they sell, and how many there are. Click it for a card to show your friends: the visit's profit,
+  what you spent and got back, and your three best finds. It stays up after you leave the auction house,
+  until your next visit.
+- "Part of your gold" in Settings (it was "Max wallet per buy %") starts at 15 now, it was 5. If yours still
+  stood at 5, it is 15 now. Any other number stays as you set it.
+- DEALS: the deal under your cursor, and the one whose buy window is open, wears a gold frame, as the item
+  SELL is about to post does.
+- The GoldCap window is a little darker: the auction house no longer shows through it.
+- SELL: you can post with the mouse wheel. Press the new WHEEL button beside REFRESH. While it is lit, each turn of the wheel anywhere on the tab posts the item framed in
+  gold and brings up the next one, which you see for half a second before it can go up. Rest the cursor on
+  another item and the wheel posts that one instead. An item that would lose you money, or one the game asks
+  you to confirm, is passed over, and the bar at the bottom says why.
+  While the button is dark the wheel scrolls the list, and it is dark again each time you open the auction
+  house. Do not want the button? "Post with the mouse wheel" in Settings takes it away.
+- WoW: Forever: buy one deal after another with the mouse wheel, with no window to open. Press the new WHEEL
+  button beside SCAN on the DEALS tab. While it is lit, each turn
+  of the wheel anywhere on the tab buys the deal framed in gold, once its lightning mark has been up for
+  half a second. A deal somebody took first leaves the list and the wheel goes on to the next one. While the
+  button is dark the wheel scrolls the list, and it is dark again each time you open the auction house. "Buy
+  with the mouse wheel" in Settings takes the button away.
+- SETTINGS is a tab of its own at the bottom left now, with its name on it. It was a small gray gear.
+- Settings is laid out anew, with its sections down the left: Deals, Purchases, Posting, Start and sound and
+  Window, and in WoW: Forever Tooltips and Loot and farm too. Every setting says in a line under its name what
+  it does, and one you have changed offers "Set back to" the value it started at.
+- WoW: Forever: SELL no longer shows HOW MANY 0 and YOU GET 0 for an item you already have enough of up for
+  auction. It shows what POST lists, and with the item in the bar at the bottom one press lists it.
+- WoW: Forever: the bar at the bottom of SELL is about a quarter lower, which leaves more room for the list.
+  2 h, 8 h and 24 h stand over SKIP and POST now, and the hints run on one after another. Their numbers
+  stand out in white, so how many sell and how often an item came back read at a glance.
+- WoW: Forever: DEALS has no VERDICT column any more, and item names have its room, so they take one line
+  where they took three. "Below vendor", or why a deal is passed over, starts the line under the name.
+  "Under market" is not written on every row: DISC already says how far under the market a deal is.
+- DEALS: NEW stands after an item's name, so the names down the list all start in one line.
+- SOLD: the cards at the top scroll away with your sales, so a short window, such as the auction house's,
+  shows more than two sales at a time.
+- WoW: Forever: HERO's best set takes less room. Its figure and buttons are smaller, and the gold it costs
+  and what is left of your budget leave out the copper, so the block no longer pushes the list down.
+- SELL: clicking a price in THE BOOK puts yours just under it again. On an item it could land on the next
+  gold up instead, above the price you clicked.
+
 ## 0.68.0 (2026-12-27)
 
 - WoW: Forever: your farm sessions now carry your mining and herbalism skill, so Where to farm on goldcap.gg

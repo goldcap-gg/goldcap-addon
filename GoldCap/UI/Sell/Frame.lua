@@ -41,11 +41,11 @@ GC.SellUI = {
   rows = {},
   -- The open position, by position key. One at a time.
   expanded = {},
-  -- The two chips beside the deck switch, keyed by the same stable ids UI/Sell/Toolbar.lua's
-  -- CHIP_IDS carries. Flags
+  -- The two chips beside the search, keyed by the same stable ids UI/Sell/Toolbar.lua's CHIP_IDS
+  -- carries, and `held`, its "n held back" button. Flags
   -- that NARROW whichever deck is up rather than replacing it -- which is exactly what the five
   -- mutually-exclusive chips this replaced could not express -- so both can be on at once.
-  chips = { ready = false, nocost = false },
+  chips = { ready = false, nocost = false, held = false },
   -- One per part of the view, each filled by its own file under UI/Sell/.
   Toolbar = {}, List = {}, Row = {}, Inspector = {}, Book = {}, Dock = {}, PostPanel = {}, CostDialog = {},
 }
@@ -70,24 +70,31 @@ UI.COLUMNS = {
   -- MARKET / PROFIT / WHAT TO DO on the row -- four columns whose headings, translated, ran
   -- into one another at every width ("РИНОК / ШТ ПРИБУТОК / ШТ ЩО РОБИТИ", seen in game).
   -- Those four facts did not disappear: they are what the drawer is made of.
-  -- PRICE leads and carries a second line -- where that price stands in the live book -- so it
-  -- is wide enough for five queue marks and "12 340 ahead" beside them. MARGIN is no longer a
-  -- column: it is the line under YOU GET, the figure it qualifies.
-  { key = "price", w = 132, min = 116, num = true, bold = true },
-  { key = "gross", w = 100, min = 84, num = true, bold = true },
+  -- PRICE carries a second line -- where that price stands in the live book, "12 340 ahead" -- and
+  -- is wide enough for it. MARGIN is no longer a column: it is the line under YOU GET, the figure it
+  -- qualifies. In one line to an item both stand left of their figure.
+  --
+  -- Before them, where the list is wide enough (owner, 2026-12-27), what the line under the name says
+  -- in a narrow one: what one cost and how often it sells on TO POST, a lot's time left and the
+  -- cheapest lot that is not the player's on MY LOTS (UI/Sell/Look.lua fills them).
   -- `min` is what a numeric column shrinks to before anything is DROPPED. Without it the
   -- shedding order jumped straight from "everything at full width" to "COST/UNIT is gone",
   -- and at the default 720-wide window it landed on the gone side: a seller looking at a
   -- market price and a profit with nothing on screen saying what either was measured against.
+  -- `dense` is the width in one line to an item, where a figure's words stand beside it.
   { key = "cost", w = 92, min = 72, num = true },
-  { key = "listed", w = 88, num = true, optional = true },
-  { key = "market", w = 92, min = 72, num = true },
+  { key = "sells", w = 92, min = 70, num = true },
+  { key = "left", w = 92, min = 56, num = true },
+  { key = "market", w = 104, min = 72, num = true },
+  { key = "price", w = 132, dense = 176, min = 92, num = true, bold = true },
+  { key = "gross", w = 96, dense = 148, min = 74, num = true, bold = true },
+  { key = "listed", w = 96, dense = 100, min = 74, num = true, bold = true },
   { key = "profit", w = 96, min = 76, num = true, bold = true },
   { key = "status", w = 176 },
   -- MY LOTS: what the lot has sold of itself, after the cut, as a green chip, and how many sales
   -- and when on the line under it (UI/Sell/Sold.lua).
   { key = "sold", w = 104, num = true },
-  { key = "action", w = 88 },
+  { key = "action", w = 66, dense = 58, min = 52 },
 }
 
 -- The side panel a position opens into. W is its whole width; the scroll bar lives INSIDE it
@@ -97,28 +104,26 @@ UI.COLUMNS = {
 -- visible at the left, which is what a seller picks the next row by.
 UI.INSP = { W = 340, GAP = 28, HEAD_H = 58, SCROLL_GUTTER = 26, PAD = 8, DOCK_MIN = 880 }
 
--- Queue marks under a row's price: one per price level, counted from the cheapest. Five is
--- where a seller stops caring which level exactly -- past that the words beside them carry it.
--- H is a POSITION row's pitch in the list -- taller than the list's 32px pitch, which every
--- other kind keeps: a glass card of H - GAP (52) with GAP between two cards, the design's
--- (owner, 2026-10-09 and again 10-10). A name or a stock line too long for its box wraps, and the
--- card grows to hold it, PAD above and below the pair: nothing on a row is cut short with "…".
--- LIFT is how far each figure and its second line sit from the row's centre.
-UI.ROW = { MARKS = 5, H = 56, GAP = 4, PAD = 8, LIFT = 10, ICON = 30, BUTTON_H = 24, BUTTON_GAP = 14 }
--- The five marks and the gaps layoutCells chains them with (5px to the words, 2px between).
-UI.ROW.MARKS_W = 5 + UI.ROW.MARKS * 3 + (UI.ROW.MARKS - 1) * 2
--- The selling mark before a TO POST row's icon (Row.Style): its button, and the room it takes.
-UI.ROW.MARK, UI.ROW.MARK_W = 16, 20
+-- A POSITION row in the list. How tall it is, its icon and how its words stand are its look's, one line
+-- or two (UI/Sell/Look.lua's SIZES, put here by Look.Wear). Both looks': GAP between two rows, LEFT and
+-- RIGHT what a row keeps at its ends, NAME_GAP from the icon to the name. A name or a stock line too long
+-- for its box wraps, and the row grows to hold it: nothing on a row is cut short with "…".
+UI.ROW = { GAP = 0, LEFT = 8, RIGHT = 6, NAME_GAP = 10 }
+-- What stands before a row's icon, the selling mark or MY LOTS' dot (Row.Style): the mark's button, and
+-- the room it takes with the gap after it.
+UI.ROW.MARK, UI.ROW.MARK_W = 22, 28
+-- The headings' own row over the list, its hairline with it, and the gap under it.
+UI.HEAD = { H = 23, GAP = 4 }
 
 -- The GROUPS row under the toolbar (UI/Sell/Toolbar.lua's PaintGroups): its chips' height, the gap
 -- between two chips and between two lines of them, and how far down the first line starts.
-UI.GROUPS = { TOP = 34, CHIP_H = 20, GAP = 4, LABEL_GAP = 10 }
+UI.GROUPS = { TOP = 79, CHIP_H = 20, GAP = 4, LABEL_GAP = 10 }
 
--- How far down the column headings start: under the toolbar's row, and under the GROUPS row while
+-- How far down the column headings start: under the toolbar's two rows, and under the GROUPS row while
 -- it is up, however many lines its chips wrap onto (PaintGroups sets UI.groupsHeight). The list
 -- starts under the headings, and the item panel beside the list at the same height.
 function UI.ListTop()
-  return 34 + (UI.groupsHeight or 0)
+  return 79 + (UI.groupsHeight or 0)
 end
 
 -- The dock along the bottom of the tab (owner, 2026-10-10: post from here, not from every row).
@@ -127,16 +132,18 @@ end
 -- SKIP, what the post fetches, the price and how many, centred on CTRL_Y; left of them the item's
 -- icon and name, with its stock line under the name, or the player's own post's news in its
 -- place. A name too long for its room wraps and the dock grows to hold it. On MY LOTS, CANCEL n at
--- the left with the lot it cancels next and the status line beside it, the totals at the right,
--- all on MID_Y. Both measured up from the dock's bottom edge. POST and SKIP are as wide as their
--- words in the player's language (Theme.Button's FitLabels), never under POST_W and SKIP_W.
--- NARROW is the content width under which the ledger keeps only PROCEEDS; under WIDE the posting
+-- the left with the lot it cancels next and the status line beside it, all on MID_Y. Both measured up
+-- from the dock's bottom edge. POST and SKIP are as wide as their words in the player's language
+-- (Theme.Button's FitLabels), never under POST_W and SKIP_W. Under WIDE, the content width, the posting
 -- row drops YOU GET, which the row already says.
+-- OVER_Y is where the item's words end when they stand over the posting row, clear of its heads.
 -- STRIP_H is the line under the posting row while a group is picked, how far POST's walk has got
 -- through it, and BAR_W its bar (UI/Sell/PostPanel.lua).
-UI.DOCK = { H = 56, PAD = 8, NARROW = 700, WIDE = 860, CTRL_Y = 22, MID_Y = 28, GAP = 14,
-  BUTTON_H = 28, BOX_H = 24, ICON = 30, POST_W = 72, SKIP_W = 56, PRICE_W = 96, QTY_W = 56,
-  MAX_W = 48, NET_W = 96, STRIP_H = 20, BAR_W = 120 }
+-- PAD_Y is what the dock keeps over and under the item's words, PAD at its two ends.
+-- BUTTON_GAP stands between POST and SKIP, BOX_LIFT is how far over their middle the boxes' is.
+UI.DOCK = { H = 56, PAD = 12, PAD_Y = 7, WIDE = 880, CTRL_Y = 22, MID_Y = 28, GAP = 14,
+  BUTTON_H = 28, BUTTON_GAP = 5, BOX_H = 26, BOX_LIFT = 0, ICON = 38, POST_W = 72, SKIP_W = 45, PRICE_W = 88, QTY_W = 56,
+  MAX_W = 48, NET_W = 92, STRIP_H = 20, BAR_W = 120, OVER_Y = 54 }
 
 -- The detail panel's head: one row that is a PANEL rather than a line, claiming DR.SLOTS of the
 -- list's own pitch. It used to open INLINE under its position, two columns wide, with the lot
@@ -412,6 +419,7 @@ end
 
 function GC.Sell.Show()
   if UI.container then UI.container:Show() end
+  if UI.container then UI.Toolbar.PaintStrip() end
   -- The headings are otherwise only ever stamped when the DECK changes (List.RenderRows), and this
   -- tab spends most of its life hidden behind Deals or Sold: a one-line FontString that was on
   -- screen when its parent hid can come back with its text simply not drawn, and SetText is
@@ -419,6 +427,14 @@ function GC.Sell.Show()
   -- carries the full story). Unconditional, from the deck the header is currently showing.
   if UI.container and UI.container.header then
     UI.List.PaintHeaderText(UI.container.header, UI.container.headerDeck)
+  end
+  -- And the totals beside them, which hold the figures they held: cleared first, as setting the text a
+  -- FontString already has draws nothing.
+  for _, texts in ipairs({ UI.container and UI.container.summary or {}, UI.container and UI.container.summaryLabels or {} }) do
+    for _, fs in pairs(texts) do
+      local text = fs:GetText() or ""
+      fs:SetText(""); fs:SetText(text)
+    end
   end
   -- This is what flushes a render List.RenderRows() deferred while the container was hidden: Show()
   -- has always called Refresh() unconditionally, and Refresh()'s own Compose.Positions()+
@@ -449,28 +465,38 @@ function GC.Sell.Show()
 end
 function GC.Sell.Hide()
   UI.Dock.ClearKeyed()
-  if UI.container then UI.container:Hide() end
+  if UI.container then
+    UI.container:Hide()
+    UI.Toolbar.PaintStrip()
+  end
 end
 
+-- What the tab leaves at the window's right edge: the list's scroll bar stands in it. The other tabs'
+-- margin (geometry.panelRightInset) is twice that, for a bar with Blizzard's arrows.
+local RIGHT_INSET = 17
 function GC.Sell.Attach(f, geometry)
-  UI.rowWidth, UI.rowHeight, UI.window = geometry.rowWidth, geometry.rowHeight, f
+  UI.rowWidth, UI.rowHeight, UI.window = geometry.rowWidth + geometry.panelRightInset - RIGHT_INSET, geometry.rowHeight, f
   UI.container = CreateFrame("Frame", nil, f)
   local container = UI.container
-  container:SetPoint("TOPLEFT", geometry.panelLeft, geometry.top); container:SetPoint("BOTTOMRIGHT", -geometry.panelRightInset, geometry.bottom); container:Hide()
-  -- Two rows of chrome and a footer, down from three rows of chrome. The three stat cards that
-  -- used to own row 3 were 40px of ACCOUNTING sitting above the work; they are one quiet line
-  -- in the footer now, beside the bulk action, where the eye ends rather than where it starts.
-  --   row 1 (y   0): [TO POST N][MY LOTS N] ·········· [NO COST][READY][REFRESH]
-  --   GROUPS (y -34, only with a followed group to post): [ALL N][MY GROUPS N][HERBS N]...
-  --   row 2 (y -34, under GROUPS while it is up): column headings for the deck below
-  --   list  (18 under the headings) .......................................... (to footer)
-  --   footer (bottom, h32): [POST N] head label ··· held-back · cost / listed / profit
+  -- Row 1 stands in the window's title strip, where the window's name was: the decks name the screen,
+  -- and the list keeps the room it had with one row of controls (owner, 2026-12-27). Not in the Classic
+  -- skin, whose title plate hangs over the strip: there the whole tab stays under it.
+  local skin = GC.Kit.Skins and GC.Kit.Skins.Current and GC.Kit.Skins.Current()
+  container.lifted = not (skin and skin.frame == "classic")
+  container:SetPoint("TOPLEFT", geometry.panelLeft, container.lifted and -9 or geometry.top); container:SetPoint("BOTTOMRIGHT", -RIGHT_INSET, geometry.bottom); container:Hide()
+  --   row 1 (y   0): To post N | My lots N ······························ [WHEEL][REFRESH] X
+  --   row 2 (y -37): YOU GET · PROFIT · [n held back] ············· [search | READY | NO COST]
+  --   GROUPS (y -79, only with a followed group to post): [ALL N][MY GROUPS N][HERBS N]...
+  --   headings (y -79, under GROUPS while it is up): the deck's columns, the first group's name
+  --   list  (27 under the headings) .......................................... (to footer)
+  --   footer (bottom): the item POST lists, or CANCEL n
   -- Each row still owns its whole width: the layout this replaced let two anchor chains grow
   -- toward each other on one shared row and collide at ordinary window widths (the queue's head
   -- label ran under the filter chips; the cancel cluster ran under EST. PROFIT).
   UI.Dock.BuildFill()
   UI.Toolbar.Build()
   UI.Dock.Build(f)
+  UI.Look.Wear(UI.Look.Wanted())
   UI.List.Build()
   UI.Inspector.Build()
   UI.CostDialog.Build()
@@ -481,7 +507,7 @@ function GC.Sell.Attach(f, geometry)
   -- rather than rebuilding the model up to 60 times a second while the grip is dragged.
   local resizeRenderToken = 0
   f:HookScript("OnSizeChanged", function(_, width)
-    UI.rowWidth = math.max(1, width - geometry.panelLeft - geometry.panelRightInset)
+    UI.rowWidth = math.max(1, width - geometry.panelLeft - RIGHT_INSET)
     -- Through the same function a panel opening uses: the width a resize leaves decides
     -- whether the panel still has a column of its own.
     container.listDocked = UI.INSP.docked()

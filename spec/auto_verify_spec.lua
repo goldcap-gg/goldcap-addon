@@ -56,6 +56,7 @@ describe("Deals background verification", function()
     function row:Show() self.shown = true end
     function row:Hide() self.shown = false end
     function row:IsShown() return self.shown end
+    function row:IsVisible() return self.shown end
     function row:SetAlpha(a) self.alpha = a end
     return row
   end
@@ -134,6 +135,7 @@ describe("Deals background verification", function()
     helper.loadModule("Core/KeyPoll.lua", GC)
     helper.loadModule("Core/Util.lua", GC)
     helper.loadModule("Core/BoardRows.lua", GC)
+    helper.loadModule("Core/BoardHold.lua", GC)
     helper.loadModule("UI/DealSound.lua", GC)
     helper.loadModule("UI/SniperFrame.lua", GC)
 
@@ -169,7 +171,8 @@ describe("Deals background verification", function()
     set(show, "ahOpen", true)
     set(show, "mode", "fullscan")
     set(show, "frame", { IsShown = function() return true end, Hide = function() end,
-      status = { SetText = function() end } })
+      IsVisible = function() return api.looking == true end,
+      status = { SetText = function(_, text) api.said = text end } })
     return api
   end
 
@@ -187,6 +190,10 @@ describe("Deals background verification", function()
     set(api.GC.Sniper.OnAuctionHouseShow, "scanDeals", deals)
     api.refreshRows()
   end
+
+  -- The rows the check has refused leave the board, all of them (GC.Sniper._TickLeaving): at once here,
+  -- where nobody is looking at it. While somebody is: "holds the refused rows in their places", below.
+  local function leave(api) api.GC.Sniper._TickLeaving() end
 
   local safe = function() return { status = "SAFE", buyable = true, quantity = 5, reasons = {} } end
   local avoid = function() return { status = "AVOID", buyable = false, reasons = { "demand_limit" } } end
@@ -665,6 +672,7 @@ describe("Deals background verification", function()
 
     tickAt(api, 101)
     api.GC.Sniper.OnCommoditySearchResults(1)
+    leave(api)
 
     local list = api.renderList()
     assert.equal(1, #list)
@@ -729,6 +737,7 @@ describe("Deals background verification", function()
 
     tickAt(api, 101)
     api.GC.Sniper.OnCommoditySearchResults(1)
+    leave(api)
     assert.equal(0, #api.renderList()) -- refused, hidden
 
     -- A fresh scan pass quoting a different price is a different offer, and was never checked.
@@ -817,6 +826,7 @@ describe("Deals background verification", function()
     board(refused, { deal(1, 100) })
     tickAt(refused, 101)
     refused.GC.Sniper.OnCommoditySearchResults(1)
+    leave(refused)
     clock = 101 + 500
     assert.equal(0, #refused.renderList())
   end)
@@ -830,6 +840,7 @@ describe("Deals background verification", function()
     tickAt(api, 101)
     api.GC.Sniper.OnCommoditySearchResults(1)
     assert.same({ 1 }, sent)
+    leave(api)
 
     clock = 101 + 1799
     assert.equal(0, #api.renderList())
@@ -1121,6 +1132,7 @@ describe("Deals background verification", function()
     assert.equal(1, #api.renderList())
     tickAt(api, 102)
     api.GC.Sniper.OnCommoditySearchResults(1)
+    leave(api)
     assert.equal(0, #api.renderList()) -- checked in the background, refused, pruned
   end)
 
@@ -1149,6 +1161,7 @@ describe("Deals background verification", function()
       itemResult = function() return nil end,
     })
     api.GC.Sniper.OnCommoditySearchResults(1)
+    leave(api)
 
     assert.is_false(api.verdicts[1].buyable)
     assert.equal("Gone", api.verdicts[1].status)
@@ -1161,22 +1174,132 @@ describe("Deals background verification", function()
   -- read as the addon losing deals rather than as it refusing them.
   it("says so on the status line when a live check takes a row off the board", function()
     local api = loadSniper(avoid)
-    local said = {}
-    set(api.GC.Sniper.OnAuctionHouseShow, "frame", {
-      IsShown = function() return true end, Hide = function() end,
-      status = { SetText = function(_, text) said[#said + 1] = text end },
-    })
+    api.looking = true
     board(api, { deal(1, 100) })
 
     tickAt(api, 101)
     api.GC.Sniper.OnCommoditySearchResults(1)
+    assert.equal(0, upvalue(api.renderList, "refusedCount"))
+    clock = 107
+    leave(api)
 
     assert.equal(1, upvalue(api.renderList, "refusedCount"))
-    local told = false
-    for _, text in ipairs(said) do
-      if text:find("1", 1, true) and text:find("hidden", 1, true) then told = true end
+    assert.equal("1 hidden: the live check refused them", api.said)
+  end)
+
+  -- Every refusal used to take its row off at once and pull the rest of the list up by one: AUTO asks
+  -- about a deal a second, and in a recording of the board 50 of 73 moves were one refused row going
+  -- (owner, 2026-12-28: "it all jumps while it scans").
+  describe("holds the refused rows in their places", function()
+    local api
+    local verdict
+    before_each(function()
+      verdict = avoid
+      api = loadSniper(function() return verdict() end)
+      api.looking = true
+      api.GC.Sniper._RowOnScreen = function(row) return row:IsVisible() end
+      board(api, { deal(1, 100, 4000), deal(2, 200, 3000), deal(3, 300, 2000) })
+    end)
+    local function items()
+      local out = {}
+      for i, row in ipairs(api.rows) do if row.shown then out[i] = row.deal.itemID end end
+      return out
     end
-    assert.is_true(told)
+    local function check(at, itemID)
+      tickAt(api, at)
+      assert.equal(itemID, sent[#sent])
+      api.GC.Sniper.OnCommoditySearchResults(itemID)
+    end
+
+    it("pale, in their order and not counted yet, while the walk goes on down the list", function()
+      check(101, 1)
+      assert.same({ 1, 2, 3 }, items())
+      assert.is_true(api.rows[1].alpha < 0.5)
+      assert.equal(1, api.rows[2].alpha)
+      assert.equal(0, upvalue(api.renderList, "refusedCount"))
+      check(103, 2)
+      assert.same({ 1, 2, 3 }, items())
+      clock = 107
+      leave(api) -- the third has no answer yet
+      assert.same({ 1, 2, 3 }, items())
+      check(108, 3)
+      leave(api) -- the whole screen has: they go together
+      assert.same({}, items())
+      assert.equal(3, upvalue(api.renderList, "refusedCount"))
+    end)
+
+    it("until everything on the screen has its answer, and half a minute at the most", function()
+      check(101, 1)
+      clock = 130
+      leave(api)
+      assert.same({ 1, 2, 3 }, items())
+      clock = 131
+      leave(api)
+      assert.same({ 2, 3 }, items())
+      assert.equal(1, api.rows[1].alpha)
+    end)
+
+    it("and a deal goes to the top at once", function()
+      check(101, 1)
+      verdict = safe
+      check(103, 2)
+      assert.same({ 2, 1, 3 }, items())
+      assert.equal("Buy", api.rows[1].buy.label)
+    end)
+
+    it("where they stood by the answer they had: a buy that is one no more does not drop", function()
+      verdict = safe
+      check(101, 1)
+      check(103, 2)
+      assert.same({ 1, 2, 3 }, items())
+      verdict = avoid
+      clock = 135
+      board(api, { deal(1, 100, 4000), deal(2, 200, 3000), deal(3, 300, 2000) })
+      check(136, 3)
+      check(138, 1)
+      assert.same({ 1, 2, 3 }, items())
+      assert.is_true(api.rows[1].alpha < 0.5)
+    end)
+
+    it("not at another price: that is a deal nobody has asked about", function()
+      check(101, 1)
+      board(api, { deal(1, 90, 4000), deal(2, 200, 3000), deal(3, 300, 2000) })
+      assert.equal(1, api.rows[1].alpha)
+      assert.equal(1, api.GC.Sniper._verifySlice[1].itemID)
+    end)
+
+    it("not for the wheel, which goes to the next deal, but for the one under the cursor", function()
+      check(101, 1)
+      for _, row in ipairs(api.rows) do
+        row.buy.IsShown = function() return true end
+        row.buy.IsEnabled = function() return true end
+      end
+      assert.is_not_nil(api.GC.Sniper._StepTarget())
+      assert.equal(2, api.GC.Sniper._StepTarget().deal.itemID)
+      set(api.GC.Sniper._PointerRow, "hoveredRow", api.rows[1])
+      assert.equal(1, api.GC.Sniper._StepTarget().deal.itemID)
+      set(api.GC.Sniper._PointerRow, "hoveredRow", nil)
+      api.GC.Sniper._LetRefusedGo(api.rows[1].deal) -- the wheel turned on it
+      assert.same({ 2, 3 }, items())
+    end)
+
+    it("not while HIDDEN shows the refused: there they stand as any refused row does", function()
+      api.GC.db.settings.sniper.showRefused = true
+      check(101, 1)
+      assert.equal(1, upvalue(api.renderList, "refusedCount"))
+      for _, row in ipairs(api.rows) do assert.equal(1, row.alpha) end
+    end)
+
+    it("and says nothing about the gold for them", function()
+      local line = { Hide = function(self) self.shown = false end, Show = function(self) self.shown = true end,
+        SetText = function() end }
+      set(api.GC.Sniper._PaintGoldLine, "frame", { goldLine = line, IsShown = function() return true end,
+        IsVisible = function() return true end, status = { SetText = function() end } })
+      api.GC.SniperDecision.BuyLimits = function() return { budget = 1 } end
+      for i = 1, 3 do check(99 + 2 * i, i) end
+      api.GC.Sniper._PaintGoldLine(api.renderList())
+      assert.is_false(line.shown)
+    end)
   end)
 
   -- A Check the player ran themselves never removes its own row, so announcing a removal for
@@ -1270,6 +1393,7 @@ describe("Deals background verification", function()
       falling.trend = -30 -- market_falling, beside capital_limit
       local api = realEngine(falling, function() return 0 end)
       checkInBackground(api)
+      leave(api)
 
       assert.is_nil(api.verdicts[1].needsGold)
       assert.equal(0, #api.renderList())

@@ -155,6 +155,9 @@ function GC.Sell.Reset()
   for key in pairs(S.postedOut) do S.postedOut[key] = nil end
   for key in pairs(S.passedThisVisit) do S.passedThisVisit[key] = nil end
   S.queueDone, S.dockKey, S.heldPress = {}, nil, nil
+  -- The wheel scrolls again until its button is pressed: left posting from another visit, it would put up
+  -- the bags of a player who only means to read the list.
+  S.wheelLit = nil
   -- And the GROUPS row starts at all of it (UI/Sell/Toolbar.lua).
   S.group, S.groupName = nil, nil
   -- The order the list settled on is this visit's: the next one sorts its rows again, while the
@@ -187,4 +190,6 @@ function GC.Sell.Reset()
   Post.DisarmPost()
   Post.DisarmRepost()
   Post.DisarmRemove()
+  -- A window left open on this tab gives the wheel back to its list now, not at the next answer.
+  if View.attached() then View.paintQueue() end
 end

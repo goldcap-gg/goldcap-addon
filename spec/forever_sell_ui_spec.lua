@@ -17,6 +17,9 @@ describe("SELL's pace view on WoW: Forever", function()
     function v:SetPoint(...) self.points[#self.points + 1] = { ... } end
     function v:ClearAllPoints() self.points = {} end
     function v:SetSize(w, h) self.width, self.height = w, h end
+    function v:EnableMouseWheel(on) self.wheel = on end
+    -- Not laid out in a fake: the client answers nil until a frame has been placed on screen.
+    function v:GetTop() return nil end function v:GetBottom() return nil end
     function v:SetWidth(w) self.width = w end function v:SetHeight(h) self.height = h end
     function v:GetWidth() return self.width end function v:GetHeight() return self.height end
     function v:SetShown(on) self.shown = on and true or false end
@@ -96,6 +99,7 @@ describe("SELL's pace view on WoW: Forever", function()
           gold = { 1, 1, 0 }, panel = { 0, 0, 0 }, panelHi = { 0.102, 0.114, 0.141 }, lowered = { .8, .6, .3 } },
         pad = { xs = 4, s = 8, m = 12, l = 16 },
         MEDIA = "",
+        Scale = function() return 1 end,
         Label = function(p) return region("FontString", p) end,
         Num = function(p) return region("FontString", p) end,
         Heading = function(p) return region("FontString", p) end,
@@ -191,11 +195,16 @@ describe("SELL's pace view on WoW: Forever", function()
     box.scripts.OnEnterPressed(box)
   end
 
+  -- Words without their colour codes: the pace lines and the tooltip light their figures.
+  local function unlit(text)
+    return text and (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) or text
+  end
+
   local function hover()
     tooltip, brokenTwice = {}, {}
     local row = herbRow()
     row.scripts.OnEnter(row)
-    return table.concat(tooltip, "\n")
+    return unlit(table.concat(tooltip, "\n"))
   end
 
   describe("on WoW: Forever", function()
@@ -204,10 +213,11 @@ describe("SELL's pace view on WoW: Forever", function()
     it("the panel says how many sell", function()
       ready(12000)
       assert.is_not_nil(GC.SellUI.PostPanel.Forever)
-      assert.equal("About 1 sell in 8 h on this auction house.", container.paceLines.text)
+      assert.equal("About 1 sell in 8 h on this auction house.", unlit(container.paceLines.text))
+      -- Its figures in the bright text colour, the words as dim as the line (owner, 2026-12-28).
+      assert.is_truthy(container.paceLines.text:find(GC.Util.Colored(GC.Theme.color.fg, "8"), 1, true))
       assert.equal("1", container.qtyBox.text)
       assert.is_truthy(container.dockSub.text:find("×20 in bags", 1, true))
-      assert.equal("DURATION", container.durationHead.text)
       assert.equal("2 h", container.durationButtons[1].label)
       assert.equal("8 h", container.durationButtons[2].label)
       assert.equal("24 h", container.durationButtons[3].label)
@@ -219,7 +229,7 @@ describe("SELL's pace view on WoW: Forever", function()
       ready(12000)
       container.durationButtons[3].scripts.OnClick(container.durationButtons[3])
       assert.equal(3, GC.SellState.durationOverrides["commodity:10"])
-      assert.equal("About 3 sell in 24 h on this auction house.", container.paceLines.text)
+      assert.equal("About 3 sell in 24 h on this auction house.", unlit(container.paceLines.text))
       assert.equal("active", container.durationButtons[3].variant)
       assert.equal("ghost", container.durationButtons[2].variant)
       assert.equal(0, #posted) -- a button never posts
@@ -234,8 +244,8 @@ describe("SELL's pace view on WoW: Forever", function()
       -- The walk passes a held item over: the player's click on its row brings it to the dock.
       GC.SellState.dockKey = "commodity:10"
       ready(12000)
-      assert.equal("Your 2 already up cover about 8 h of sales. Type a number or press MAX to post more.",
-        container.paceLines.text)
+      assert.equal("Your 2 already up cover about 8 h of sales. POST lists 20 more.",
+        unlit(container.paceLines.text))
       container.qtyMax.scripts.OnClick(container.qtyMax)
       assert.equal(GC.SellPositions.ALL, GC.SellState.quantityOverrides["commodity:10"])
       assert.equal("20", container.qtyBox.text)
@@ -261,20 +271,25 @@ describe("SELL's pace view on WoW: Forever", function()
       sales.perDay, sales.hours = 0, 168
       ready(12000)
       assert.equal("Nobody bought this here in the last 7 days. Posting 1 to test the price.",
-        container.paceLines.text)
+        unlit(container.paceLines.text))
       sales.hours = 30
       ready(12000)
       assert.equal("Nobody bought this here in the last day. Posting 1 to test the price.",
-        container.paceLines.text)
+        unlit(container.paceLines.text))
     end)
 
     it("marks a slow seller 24 h and says why and what the deposit does", function()
       sales.perDay = 0.5
       deposits[2], deposits[3] = 10, 30
       ready(12000)
+      assert.is_nil(herbRow().itemStock.text:find("24 h", 1, true)) -- one line leaves it to the dock
+      GC.SellUI.Look.Wanted = function() return "two" end
+      GC.Sell.ApplyRowLook()
       assert.is_truthy(herbRow().itemStock.text:find("24 h", 1, true))
-      local shown = container.paceLines.text
-      assert.is_truthy(shown:find("24 h: about 0.5 sell a day here.", 1, true))
+      local shown = unlit(container.paceLines.text)
+      assert.is_truthy(shown:find("24 h: about 0.5 sell a day here · ", 1, true)) -- one line that runs on
+      assert.is_nil(shown:find("\n", 1, true))
+      assert.is_nil(container.dockSub.text:find("deposit", 1, true)) -- said once
       assert.is_truthy(shown:find(("Deposit %s instead of %s, returned when it sells."):format(
         GC.SellUI.fmt.cell(30), GC.SellUI.fmt.cell(10)), 1, true))
       assert.equal("active", container.durationButtons[3].variant)
@@ -285,8 +300,8 @@ describe("SELL's pace view on WoW: Forever", function()
       local p = position()
       p.slowDurationIndex, p.slowWhy, p.returnShort, p.returnShortIndex, p.returnRounds = 3, "history", 2, 2, 2
       GC.SellUI.List.RenderRows()
-      local shown = container.paceLines.text
-      assert.is_truthy(shown:find("24 h: came back unsold 2 times at 8 h.", 1, true))
+      local shown = unlit(container.paceLines.text)
+      assert.is_truthy(shown:find("24 h: came back unsold 2 times at 8 h · ", 1, true))
       assert.is_truthy(shown:find("Came back unsold 2 times since its last sale.", 1, true))
     end)
 
@@ -343,10 +358,10 @@ describe("SELL's pace view on WoW: Forever", function()
       local n
       GC.ForeverListings = { Of = function(p) return p.itemID == 10 and n or nil end }
       ready(12000)
-      assert.is_nil((container.paceLines.text or ""):find("Listed", 1, true))
+      assert.is_nil((unlit(container.paceLines.text) or ""):find("Listed", 1, true))
       n = { listed = 6, sold = 2, unsold = 3, up = 1 }
       GC.SellUI.List.RenderRows()
-      assert.is_truthy(container.paceLines.text:find("Listed 6 times: 2 sold, 3 unsold, 1 up now.", 1, true))
+      assert.is_truthy(unlit(container.paceLines.text):find("Listed 6 times: 2 sold, 3 unsold, 1 up now.", 1, true))
       assert.is_truthy(hover():find("Listed 6 times: 2 sold, 3 unsold, 1 up now.", 1, true))
       n = { listed = 1, sold = 0, unsold = 1, up = 0 }
       assert.is_truthy(hover():find("Listed once: 1 unsold.", 1, true))
@@ -377,7 +392,7 @@ describe("SELL's pace view on WoW: Forever", function()
       local Forever = GC.SellUI.PostPanel.Forever
       local lines = 1
       local c = {
-        durationHead = { IsShown = function() return true end },
+        durationButtons = { { IsShown = function() return true end } },
         paceLines = { IsShown = function() return true end, SetText = function() end,
           GetText = function() return "pace" end, GetStringHeight = function() return lines * 14 end },
       }
@@ -389,6 +404,108 @@ describe("SELL's pace view on WoW: Forever", function()
       -- An unmeasurable face falls back to one eleven-point line.
       c.paceLines.GetStringHeight = nil
       assert.equal(one, Forever.Height(c))
+      -- With no line at all, the dock still holds the buttons over POST.
+      c.paceLines.IsShown = function() return false end
+      local none, least = Forever.Height(c)
+      assert.equal(0, none)
+      assert.is_true(least > GC.SellUI.DOCK.H)
+    end)
+
+    -- Owner, 2026-12-27: they had a row of their own under the words, and the dock's right half stood empty.
+    it("the duration buttons stand over SKIP and POST, sharing their width", function()
+      container.queueButton.width, container.skipButton.width = 88, 60
+      ready(12000)
+      local first, last = container.durationButtons[1], container.durationButtons[3]
+      assert.equal(math.floor((88 + 5 + 60 - 2 * 5) / 3), last.width)
+      assert.equal(first.width, last.width)
+      local point = last.points[#last.points]
+      assert.same({ "BOTTOMRIGHT", container.queueButton, "TOPRIGHT", 0 }, { point[1], point[2], point[3], point[4] })
+      assert.equal(-2 * (last.width + 5), first.points[#first.points][4])
+    end)
+
+    -- Same day: the dock stood 70 and 75 high by turns over one item, its stock line cut to "...". In the client
+    -- SetText with the text a FontString holds does nothing, and its height is that of its last layout.
+    describe("in a client that lays a text out only when it changes", function()
+      local wide
+      before_each(function()
+        week = nil -- no chart between them
+        for _, name in ipairs({ "queueLabel", "dockSub", "dockStatus", "paceLines" }) do
+          local fs, lines = container[name], 1
+          fs.SetText = function(self, t)
+            if t == self.text then return end
+            self.text = t
+            -- One line over the controls, `wide` beside them.
+            local edge = -(container.queueLabel.points[2] or { 0, 0, 0, 0 })[4]
+            lines = edge < 200 and 1 or wide[name] or 1
+          end
+          fs.GetStringHeight = function() return lines * 11 end
+        end
+      end)
+
+      it("stands alike at every paint of one item", function()
+        wide = { dockSub = 9 }
+        ready(12000)
+        local first = GC.SellUI.Dock.Height()
+        GC.SellUI.Dock.PaintQueueButton()
+        assert.equal(first, GC.SellUI.Dock.Height())
+        wide = { dockSub = 5 } -- shorter beside the controls than over them
+        container.dockSub.text = nil
+        GC.SellUI.Dock.PaintQueueButton()
+        first = GC.SellUI.Dock.Height()
+        assert.equal(11 + 2 + 5 * 11 + 2 + 11 + 2 * GC.SellUI.DOCK.PAD_Y, first)
+        GC.SellUI.Dock.PaintQueueButton()
+        assert.equal(first, GC.SellUI.Dock.Height())
+      end)
+
+      it("stands alike from an item of three lines to one of five", function()
+        wide = {}
+        ready(12000)
+        local short = GC.SellUI.Dock.Height()
+        wide = { dockSub = 2, paceLines = 2 }
+        container.dockSub.text, container.paceLines.text = nil, nil
+        GC.SellUI.Dock.PaintQueueButton()
+        assert.equal(short, GC.SellUI.Dock.Height())
+      end)
+
+      it("only grows while the wheel posts, and stands to its item again after", function()
+        GC.db.settings.sniper.wheelPost = true
+        wide = { dockSub = 5 }
+        ready(12000)
+        GC.SellUI.Dock.ToggleWheel()
+        GC.Sell._EndPostNote()
+        local tall = GC.SellUI.Dock.Height()
+        wide = {}
+        container.dockSub.text = nil
+        GC.SellUI.Dock.PaintQueueButton()
+        assert.equal(tall, GC.SellUI.Dock.Height())
+        GC.SellUI.Dock.ToggleWheel()
+        assert.is_true(GC.SellUI.Dock.Height() < tall)
+      end)
+    end)
+
+    -- Same day: with HOW MANY up in a narrow window the words had 70 to 100 pixels, eleven lines of them.
+    it("the item's words stand over the controls where that is the lower of the two", function()
+      local DOCK = GC.SellUI.DOCK
+      local label, wide = container.queueLabel, 40
+      -- As a face would measure them: `wide` tall over the controls, 140 beside them.
+      label.GetStringHeight = function(self)
+        local edge = -self.points[2][4]
+        return edge < 200 and wide or 140
+      end
+      container.dockSub.GetStringHeight = function() return 11 end
+      container.paceLines.GetStringHeight = function() return 14 end
+      week = nil -- no chart between them
+      ready(12000)
+      local first = container.durationButtons[1]
+      assert.equal(-(DOCK.PAD + 3 * first.width + 2 * 5 + DOCK.GAP), label.points[2][4])
+      assert.is_true(GC.SellUI.Dock.Height() < 140)
+      -- Their foot clears the heads over the boxes.
+      local words = GC.SellUI.Dock.Height() - DOCK.OVER_Y - DOCK.PAD_Y
+      assert.equal(math.floor(DOCK.OVER_Y + words), label.points[1][5])
+      -- No gain over the controls: beside them, as they were.
+      wide = 140
+      ready(12000)
+      assert.is_true(-label.points[2][4] > 200)
     end)
   end)
 
@@ -558,7 +675,7 @@ describe("SELL's pace view on WoW: Forever", function()
     it("says it in the bottom panel too", function()
       GC.SellState.dockKey = KEY
       show()
-      assert.is_truthy(container.paceLines.text:find("It came back 3 times in a row.", 1, true))
+      assert.is_truthy(unlit(container.paceLines.text):find("It came back 3 times in a row.", 1, true))
     end)
 
     it("drops the mark at once when the seller types a price", function()
@@ -569,7 +686,7 @@ describe("SELL's pace view on WoW: Forever", function()
       local row = herbRow()
       assert.equal(GC.SellUI.fmt.cell(28000), row.cells.price.text)
       assert.is_false(row.priceHover:IsShown())
-      assert.is_nil((container.paceLines.text or ""):find("in a row", 1, true))
+      assert.is_nil((unlit(container.paceLines.text) or ""):find("in a row", 1, true))
     end)
 
     -- Core/Acquisitions.lua ReturnWrittenOff: the pants were written off while they lay in the mailbox.
@@ -657,16 +774,47 @@ describe("SELL's pace view on WoW: Forever", function()
       GC.QuoteCache.Set(GC.SellState.quotes, KEY, 12000, time())
       ready(12000)
       assert.equal(KEY, GC.SellUI.PostPanel.key)
-      assert.is_truthy(container.paceLines.text:find("Your 1 already up cover", 1, true))
+      assert.is_truthy(unlit(container.paceLines.text):find("Your 1 already up cover", 1, true))
       assert.is_true(container.qtyMax.shown)
       assert.is_true(container.qtyBoxBg.shown)
-      assert.equal("ghost", container.qtyMax.variant)
+      assert.equal("active", container.qtyMax.variant)
       container.qtyMax.scripts.OnClick(container.qtyMax)
       assert.equal(GC.SellPositions.ALL, GC.SellState.quantityOverrides[KEY])
       assert.equal("active", container.qtyMax.variant)
       post()
       assert.equal(1, #posted)
       assert.equal(1, posted[1].quantity)
+    end)
+
+    -- Owner, 2026-12-27: a second Ring of Precision in the bags, one already up: HOW MANY 0 and YOU GET 0
+    -- under a lit POST.
+    it("shows what POST lists of it, never 0, and one press in the dock lists it", function()
+      oneBelt()
+      GC.SellState.dockKey = KEY
+      GC.QuoteCache.Set(GC.SellState.quotes, KEY, 12000, time())
+      ready(12000)
+      local position = GC.SellUI.PostPanel.position
+      assert.same({ 1, 1, false, "enough" }, { GC.SellUtil.postQuantity(position) })
+      assert.equal("1", container.qtyBox.text)
+      assert.is_true(GC.SellPositions.Net(1, (GC.SellUtil.effectivePostUnit(position))) > 0)
+      assert.equal(GC.SellPositions.Net(1, (GC.SellUtil.effectivePostUnit(position))), GC.SellUI.ROW.postNet(position))
+      assert.is_truthy(unlit(container.paceLines.text):find("POST lists 1 more.", 1, true))
+      assert.equal(0, #GC.SellState.queueEntries)          -- the queue still leaves it alone
+      post()
+      assert.equal(1, #posted)
+      assert.equal(1, posted[1].quantity)
+    end)
+
+    it("is passed over by the walk when it keeps coming back besides", function()
+      oneBelt()
+      GC.QuoteCache.Set(GC.SellState.quotes, KEY, 12000, time())
+      ready(12000)
+      local skip = GC.SellState.queueSkipped[1]
+      assert.equal("enough_listed", skip.reason)
+      skip.reason, skip.also = "keeps_returning", "enough_listed"
+      assert.same({}, GC.SellUI.Dock.Queued())
+      skip.also = nil
+      assert.same({ [KEY] = true }, GC.SellUI.Dock.Queued())
     end)
 
     it("the POST walk passes over it to the item that should go up", function()
@@ -737,8 +885,8 @@ describe("SELL's pace view on WoW: Forever", function()
         assert.equal("commodity:10", GC.SellUI.Dock.Current().position.positionKey)
         assert.equal("Herb", container.queueLabel.text)
         assert.equal(HELD, container.dockStatus.text)
-        assert.equal("Your 2 already up cover about 8 h of sales. Type a number or press MAX to post more.",
-          container.paceLines.text)
+        assert.equal("Your 2 already up cover about 8 h of sales. POST lists 20 more.",
+          unlit(container.paceLines.text))
         pressRow("commodity:10")
         assert.equal(1, #posted)
         assert.equal(20, posted[1].quantity)

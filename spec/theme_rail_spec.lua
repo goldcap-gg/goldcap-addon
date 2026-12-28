@@ -9,6 +9,7 @@ local function stubFrame()
   function f:SetSize(w, h) self.width, self.height = w, h end
   function f:SetWidth(w) self.width = w end
   function f:SetHeight(h) self.height = h end
+  function f:GetHeight() return self.height or 0 end
   function f:SetScript(name, fn) self.scripts[name] = fn end
   function f:RegisterForClicks(kind) self.clicks = kind end
   function f:EnableMouse(enabled) self.mouseEnabled = enabled end
@@ -76,14 +77,14 @@ describe("Theme.Rail navigation widgets", function()
     b:SetActive(true)
     assert.is_false(b.enabled)          -- active view's button must not be clickable
     assert.is_true(b.bg.shown)
-    assert.is_true(b.glow.shown)
+    assert.is_true(b.ring.shown)
     assert.is_false(b.highlightTexture.shown)
     local hi = GC.Theme.color.goldHi
     assert.same({ hi[1], hi[2], hi[3], 1 }, b.icon.vertex)
     b:SetActive(false)
     assert.is_true(b.enabled)
     assert.is_false(b.bg.shown)
-    assert.is_false(b.glow.shown)
+    assert.is_false(b.ring.shown)
     assert.is_true(b.highlightTexture.shown)
     -- The wash keeps its own strength: a SetAlpha(1) here overwrote the 18% the vertex colour
     -- set and lit a visited tab solid gold under the cursor.
@@ -132,10 +133,9 @@ describe("Theme.Rail navigation widgets", function()
     assert.is_truthy(rail.buttons.sold)
     assert.is_truthy(rail.buttons.buy)
     assert.is_truthy(rail.gear)
-    -- T6: rounded "badge" (margin 6, same size class as RailButton's own badge -- see
-    -- ROUNDED_BUTTON's comment in Theme.lua) so SetVariant("active")/"ghost" (SettingsFrame.lua's
-    -- OnShow/OnHide) has a rounded fill to repaint, not the square edgeBorder look.
-    assert.equal(6, rail.gear.roundedMargin)
+    -- A tab like the others, with its word (owner, 2026-12-28: a small gray gear went unnoticed).
+    assert.equal("SETTINGS", rail.gear.text.rawText)
+    assert.equal(rail.buttons.deals.height, rail.gear.height)
     -- labels are what the player reads; assert them so a refactor can't shuffle order
     assert.equal("DEALS", rail.buttons.deals.text.rawText)
     assert.equal("SELL", rail.buttons.sell.text.rawText)
@@ -148,7 +148,7 @@ describe("Theme.Rail navigation widgets", function()
     assert.is_truthy(rail.logo)
     rail.SetTopInset(28)
     local point = rail.logo.points[#rail.logo.points]
-    assert.same({ "TOP", 0, -44 }, point)
+    assert.same({ "TOP", 0, -(15 + 28) }, point)
   end)
 end)
 

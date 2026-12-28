@@ -238,33 +238,53 @@ describe("Sniper deals column headings", function()
     assert.is_not_nil(GC.BoardNew)
   end)
 
-  it("puts NEW before the name of a row that came onto the board after the first look, and no other", function()
+  it("puts NEW after the name of a row that came onto the board after the first look, and no other", function()
     local _, GC = buildFrame()
     local board = GC.Sniper._Board()
     GC.BoardNew.Note(board, { 101 }, 0)
     GC.BoardNew.Note(board, { 101, 202 }, 1)
     assert.equal("", GC.Sniper._NewMark({ itemID = 101 }))
     local mark = GC.Sniper._NewMark({ itemID = 202 })
-    assert.equal("NEW ", (mark:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+    assert.equal("  NEW", (mark:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
     assert.equal("", GC.Sniper._NewMark({ itemID = 202, pinPlaceholder = true }))
     for t = 1, 61 do GC.BoardNew.Look(board, t, true) end
     assert.equal("", GC.Sniper._NewMark({ itemID = 202 }))
   end)
 
-  -- Owner, 01.12: NEW in green read as part of an uncommon item's green name. On a board row it is
-  -- a small gold plaque before the first line of the name, and the name moves over for it.
-  it("puts NEW on a gold plaque before the name of a board row, the name moved over while it shows", function()
+  -- Owner, 01.12: NEW in green read as part of an uncommon item's green name, so it is a small gold
+  -- plaque. Owner, 28.12: before the name it moved every new row's name over; it goes after it.
+  it("puts NEW on a gold plaque after a name of one line, and in the name where the plaque has no room", function()
     local _, GC = buildFrame()
     local parent = CreateFrame("Frame")
-    local row = { nameText = parent:CreateFontString(), icon = parent:CreateTexture() }
+    local width, lines = 300, 1
+    local text = { SetText = function(self, t) self.text = t end,
+      GetStringWidth = function(self) return #self.text * 6 end,
+      GetNumLines = function() return lines end, GetWidth = function() return width end }
+    local row = { nameText = text, icon = parent:CreateTexture() }
     row.newTag = GC.Sniper._NewTag(row)
-    assert.is_true(GC.Sniper._ShowNewTag(row, true))
-    assert.equal("NEW", row.newTag.text.text)
-    assert.is_true(row.nameInset > 0)
-    assert.is_true(GC.Sniper._ShowNewTag(row, false))
-    assert.equal(0, row.nameInset)
-    -- A row with no plaque says NEW in the name, in gold.
-    assert.is_false(GC.Sniper._ShowNewTag({}, true))
+    local tag = row.newTag
+    function tag:Show() self.shown = true end
+    function tag:Hide() self.shown = false end
+    function tag:SetPoint(...) self.point = { ... } end
+    local mark = "  NEW"
+    -- A name of one line with room after it: the plaque right after the name, the name as it was.
+    assert.equal("Willow Bracers", GC.Sniper._PlaceNew(row, "Willow Bracers", mark))
+    assert.is_true(tag.shown)
+    assert.equal("NEW", tag.text.text)
+    assert.equal(text, tag.point[2])
+    assert.equal(#"Willow Bracers" * 6 + GC.Theme.pad.s, tag.point[4])
+    -- No room after it, or a name of two lines: NEW in the name, where it wraps with it.
+    width = #"Willow Bracers" * 6 + 10
+    assert.equal("Willow Bracers" .. mark, GC.Sniper._PlaceNew(row, "Willow Bracers", mark))
+    assert.is_false(tag.shown)
+    width, lines = 300, 2
+    assert.equal("Willow Bracers" .. mark, GC.Sniper._PlaceNew(row, "Willow Bracers", mark))
+    -- A row not new: no plaque, no word.
+    lines = 1
+    assert.equal("Willow Bracers", GC.Sniper._PlaceNew(row, "Willow Bracers", ""))
+    assert.is_false(tag.shown)
+    -- A row with no plaque says NEW in the name.
+    assert.equal("Willow Bracers" .. mark, GC.Sniper._PlaceNew({ nameText = text }, "Willow Bracers", mark))
   end)
 
   it("opens with the newest rows first when the player left it so", function()

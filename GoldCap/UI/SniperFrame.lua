@@ -92,6 +92,11 @@ WIN.RESIZE_MAX_HEIGHT = 900
 WIN.RAIL_W = Theme.RAIL_W                     -- left navigation rail (Theme.Rail)
 WIN.CONTENT_LEFT = WIN.RAIL_W + Theme.pad.m   -- content starts right of the rail
 WIN.CONTENT_RIGHT_GUTTER = 32
+-- How far the list reaches past its rows on either side, for the edge drawn round the row under the
+-- cursor (GC.Sniper._AroundRow): a scroll frame cuts off whatever stands outside it.
+WIN.ROW_EDGE = 6
+-- How much of a row the live check has refused shows until it leaves (GC.Sniper._Leaving).
+WIN.LEAVING_ALPHA = 0.4
 -- DEALS' toolbar wears the game's icons (owner, 2026-11-23, variant B), a kit glyph standing in
 -- where the client lacks the file. `WIN.InlineIcon(btn, word)` is how a sentence names an icon-only
 -- button: its icon in the line, or `word` where the client lacks the file.
@@ -102,13 +107,15 @@ function WIN.InlineIcon(btn, word)
   local file = btn and btn.faceFile
   return file and ("|T%s:14:14:0:0:64:64:5:59:5:59|t"):format(file) or word
 end
--- What DEALS' board tabs leave beside them for the gold line and the session total, at least.
+-- What DEALS' board tabs leave beside them for the gold line, at least.
 WIN.BOARD_LINE_MIN = 160
+-- What the status line keeps between AUTO and the visit's result (GC.Sniper._PlaceVisit).
+WIN.STATUS_MIN = 190
 -- The AUTO readout in the same row, under the toolbar's square buttons (GC.Sniper._PaintAutoReadout):
 -- the widest it is given at font scale 1 (its longest English line, 46 characters of 10pt mono, and
 -- a little over), and the height of its two lines at the largest font scale (1.3), which the row
 -- holds: a tab (Theme.BOARD_TAB.H, 36) is taller, so the headings stay put.
-WIN.READOUT_W = 280
+WIN.READOUT_W = 230
 WIN.READOUT_ROW_H = 2 * math.ceil(10 * 1.3 * 1.15) + 2
 
 -- The check panel (DG.WIDTH, a 320px sheet -- see createDialog) always shifts the deals list
@@ -192,6 +199,14 @@ LIM.STRANDED_RELEASE_SECONDS = 35
 -- Task 8 hover pre-warm: how long a cached deal.prewarm result stays consumable by openDialog
 -- before it's treated as expired (falls back to today's requery-then-arm flow instead).
 LIM.PREWARM_TTL_SECONDS = 10
+-- WoW: Forever: how long the lot the next press is for keeps every other search of ours waiting
+-- (GC.Sniper._LotWanted). With the pointer on its BUY button, for as long as its answer stands
+-- (LIM.PREWARM_TTL_SECONDS). With the pointer elsewhere on its row, the moment it takes to get to the
+-- button. For the mouse wheel and the DEALS key, which point at nothing, the time to see the deal and turn.
+-- All of them were ten seconds, begun again on every row: with the mouse moving down the list AUTO never
+-- got a turn, and not one of five new deals came up in 45 s (owner, 2026-12-28, "it freezes").
+LIM.ROW_HOLD_SECONDS = 1
+LIM.PRESS_HOLD_SECONDS = 3
 -- An item's variant keys learnt from a browse by its name (GC.Sniper._SendNaming): how long they
 -- stand for the searches that follow, and how long such a browse may go unanswered before an answer
 -- is no longer taken for it.
@@ -879,15 +894,17 @@ local SORT_VALUE = {
   -- said -- GC.BoardRows' own bucket order, the same one the default view uses -- and not by
   -- the discovery-time tier, which the row has not shown since the verdict replaced it. The
   -- second argument (whether a live look is already queued for this row) is sampled once per
-  -- render by the caller; every other entry here ignores it.
-  tier = function(deal, pending) return GC.BoardRows.Rank(verdictFor(deal), pending) end,
+  -- render by the caller, and so are the row's answer and the one before it (GC.Sniper._OrderBy).
+  tier = function(_, pending, verdict, last)
+    return GC.BoardRows.Rank(verdict or GC.BoardRows.LastBuy(last), pending)
+  end,
   pct = function(deal) return deal.discount end,
   unit = function(deal) return deal.unitPrice end,
   -- What the total and profit cells show (GC.BoardRows.Figures): a checked row's plan, else the
   -- discovery estimate. A cap row's total is what its decision's units cost (buildCapDeal's
   -- capTotal).
-  price = function(deal) local _, total = GC.BoardRows.Figures(deal, verdictFor(deal)); return total end,
-  profit = function(deal) local _, _, profit = GC.BoardRows.Figures(deal, verdictFor(deal)); return profit end,
+  price = function(deal, _, verdict) local _, total = GC.BoardRows.Figures(deal, verdict); return total end,
+  profit = function(deal, _, verdict) local _, _, profit = GC.BoardRows.Figures(deal, verdict); return profit end,
   -- ITEM's header: newest first, by when the row came onto the board (Core/BoardNew.lua). Rows
   -- that came together keep the usual order (the comparator's tiebreak).
   new = function(deal) return GC.BoardNew and GC.BoardNew.Since(GC.Sniper._Board(), GC.Sniper._RowKey(deal)) or 0 end,
@@ -912,23 +929,25 @@ local function applySortOverride(list)
   -- result of this sort, so feeding it back in as an input would rank whoever is already in
   -- the top rows above every unverified row below them -- and so keep them there, permanently,
   -- however much better the row underneath got.
-  local copy, pending = {}, {}
+  -- So are each row's answers.
+  local copy, pending, stood, last = {}, {}, {}, {}
   for i, deal in ipairs(list) do
     copy[i] = deal
     pending[deal.itemID] = GC.Sniper._drillQueue:Has(deal.itemID)
+    stood[deal], last[deal] = GC.Sniper._OrderBy(deal)
+  end
+  local function usual(a, b)
+    return GC.BoardRows.Compare(a, stood[a], pending[a.itemID], b, stood[b], pending[b.itemID], last[a], last[b])
   end
   if not valueOf then
-    table.sort(copy, function(a, b)
-      return GC.BoardRows.Compare(a, verdictFor(a), pending[a.itemID], b, verdictFor(b), pending[b.itemID])
-    end)
+    table.sort(copy, usual)
     return copy
   end
   local desc = sortOverride.desc
   table.sort(copy, function(a, b)
-    local va, vb = valueOf(a, pending[a.itemID]), valueOf(b, pending[b.itemID])
-    if va == vb then
-      return GC.BoardRows.Compare(a, verdictFor(a), pending[a.itemID], b, verdictFor(b), pending[b.itemID])
-    end
+    local va = valueOf(a, pending[a.itemID], stood[a], last[a])
+    local vb = valueOf(b, pending[b.itemID], stood[b], last[b])
+    if va == vb then return usual(a, b) end
     if desc then return va > vb end
     return va < vb
   end)
@@ -957,6 +976,13 @@ end
 -- pooled row forever: refreshRows() skips a row that still equals hoveredRow, and sortedDeals()
 -- also excludes hoveredRow's own itemID from the list -- so that row could neither repaint nor
 -- ever show anything else again.
+-- A row lit as SELL lights the item in its bar, a gold edge over a faint gold ground (owner, 2026-12-28):
+-- the one under the cursor, the keys' pick and the one the buy window is open on.
+function GC.Sniper._PaintLight(row)
+  local lit = row == hoveredRow or row == GC.Sniper._pickRow or row == GC.Sniper._openRow
+  if lit then row.highlight:Show(); row.ring:Show() else row.highlight:Hide(); row.ring:Hide() end
+end
+
 local function clearHover()
   if not hoveredRow then return end
   local row = hoveredRow
@@ -965,12 +991,9 @@ local function clearHover()
   -- closing). The tooltip was left floating over the screen with nothing under it, and stayed
   -- there until the cursor happened to cross something else that owns one.
   GameTooltip:Hide()
-  row.highlight:Hide()
-  -- A watched row keeps its blue rail up even once unhovered -- see the matching comment in
-  -- setRowDeal.
-  if not (row.deal and isPinned(row.deal.itemID)) then row.rail:Hide() end
   GC.Sniper._EndInspect(row)
   hoveredRow = nil
+  GC.Sniper._PaintLight(row)
 end
 
 -- The last unit price any observation reported for this item, so a pinned placeholder shows a
@@ -1065,7 +1088,8 @@ end
 -- header-click override (if any) layered on top, and rows a background Check has refused
 -- filtered out (unless the toolbar toggle says otherwise).
 --
--- The filter is what makes the verify walk work its way DOWN the list: a refused row leaves,
+-- The filter is what makes the verify walk work its way DOWN the list: a refused row leaves (it gives
+-- its place in the walk up at once, and its place on the screen with the others: GC.Sniper._Leaving),
 -- the row beneath it moves into the top LIM.VERIFY_TOP_ROWS, and gets checked in its turn. The
 -- count it leaves behind in `refusedCount` is not optional -- a silently shorter list is its
 -- own lie, so the toolbar carries the number and the switch to see them.
@@ -1078,6 +1102,22 @@ local function refusedByCheck(deal, verdict)
     and not verdict.cap and not verdict.needsGold and not verdict.waiting and not isPinned(deal.itemID)
 end
 GC.Sniper._RefusedByCheck = function(deal) return refusedByCheck(deal, verdictFor(deal)) end
+
+-- A row the live check has just refused, still in its place, pale (Core/BoardHold.lua): what it was
+-- ordered by before, or nil. Not while HIDDEN shows the refused rows: none of them leaves then.
+function GC.Sniper._Leaving(deal)
+  local held = GC.BoardHold and GC.BoardHold.Of(GC.Sniper._RowKey(deal))
+  if not held or showRefused() or not refusedByCheck(deal, verdictFor(deal)) then return nil end
+  return held
+end
+
+-- What a row is ordered by: the answer it shows and the last one it had (GC.BoardRows.Compare). One on its
+-- way out keeps the two it had, and with them its place.
+function GC.Sniper._OrderBy(deal)
+  local held = GC.Sniper._Leaving(deal)
+  if held then return held.stood, held.last end
+  return verdictFor(deal), verdicts[GC.Sniper._RowKey(deal)]
+end
 
 local function renderList()
   local list = applySortOverride(sortedDeals())
@@ -1119,7 +1159,7 @@ local function renderList()
       if show then kept[#kept + 1] = deal end
     elseif GC.DealMath and not GC.DealMath.FiltersAdmit(deal, cfg) then
       GC.Sniper._filteredCount = GC.Sniper._filteredCount + 1
-    elseif refusedByCheck(deal, verdict) then
+    elseif refusedByCheck(deal, verdict) and not GC.Sniper._Leaving(deal) then
       refusedCount = refusedCount + 1
       if show then kept[#kept + 1] = deal end
     else
@@ -1399,8 +1439,9 @@ local function computeHidden(containerWidth, panelOpen)
   -- A game with nothing to fill a column never draws it (GC.Sniper._noColumns, set by a TOC-selected
   -- file): WoW: Forever has no trend source, and TREND read "-" on every row (owner, 2026-12-01).
   for key in pairs(GC.Sniper._noColumns or {}) do hidden[key] = true end
+  local dropAt = GC.Sniper._dropAt or {}
   for i, key in ipairs(OPTIONAL_KEYS) do
-    if not hidden[key] and containerWidth - fixedColumnBudget(hidden) < DROP_THRESHOLDS[i] then
+    if not hidden[key] and containerWidth - fixedColumnBudget(hidden) < (dropAt[key] or DROP_THRESHOLDS[i]) then
       hidden[key] = true
     end
   end
@@ -1479,6 +1520,7 @@ local function setRowDeal(row, deal)
   if targets and targets.upside > 0 then profit = targets.upside end
   -- WoW: Forever: BUY in the list has bid on the row's lot, or waits for its answer.
   local busy = GC.Sniper._RowBusy(row, deal)
+  local leaving = GC.Sniper._Leaving(deal) ~= nil
 
   -- refreshRows runs on every browse page while a full scan streams, on every watch-loop
   -- observation, on every verdict stamp, and off the 0.25s ticker -- with up to WIN.ROW_CAP
@@ -1519,7 +1561,7 @@ local function setRowDeal(row, deal)
     -- NEW comes off a row whose deal did not move.
     newMark,
     -- A bid from the list, and a press waiting for the lot's answer, come and go the same way.
-    tostring(busy),
+    tostring(busy), leaving and 1 or 0,
   }, "|")
   if row._dealSig == sig and row:IsShown() then
     return
@@ -1547,7 +1589,7 @@ local function setRowDeal(row, deal)
     row.buy:Disable()
     row:SetAlpha(0.55)
   else
-    row:SetAlpha(1)
+    row:SetAlpha(leaving and WIN.LEAVING_ALPHA or 1)
     row.buy:Show() -- undo the placeholder branch's Hide() for a pooled row reused after a placeholder
     row.buy:Enable()
     -- A lot the Check would buy (GC.BoardRows.Bucket's BUY) reads Buy too; the click opens the check
@@ -1560,9 +1602,10 @@ local function setRowDeal(row, deal)
       -- the pane that says the rest. Not the engine's AVOID, which is the refusal it is not.
       row.buy:SetLabel(GC.L["Check"])
       row.buy:SetVariant("ghost")
-    elseif verdict then
+    elseif verdict and not leaving then
       -- Only reachable with the toolbar toggle showing refused rows; the status is the engine's
-      -- own word for it, and the row tooltip (createRow's OnEnter) carries the reason.
+      -- own word for it, and the row tooltip (createRow's OnEnter) carries the reason. A row on its way
+      -- out (GC.Sniper._Leaving) keeps its Check: the row goes pale, and nothing else on it moves.
       row.buy:SetLabel(verdict.status or GC.L["Avoid"])
       row.buy:SetVariant("ghost")
     else
@@ -1580,16 +1623,13 @@ local function setRowDeal(row, deal)
   -- when the item fell out of the list and reappeared as a "Watching" placeholder, which reads
   -- as the addon doing something on its own.
   --
-  -- Blue stays up even under the cursor: hover already announces itself with the full-row
-  -- highlight wash, so there is nothing to gain from also taking the rail and everything to
-  -- lose -- the one row you are pointing at would be the one row that stops telling you.
+  -- The rail is a watched row's alone: the cursor's has its gold edge (GC.Sniper._PaintLight).
   if pinned then
     row.rail:SetColorTexture(Theme.color.watch[1], Theme.color.watch[2], Theme.color.watch[3])
     row.rail:Show()
     row.pinBg:Show()
   else
-    row.rail:SetColorTexture(Theme.color.gold[1], Theme.color.gold[2], Theme.color.gold[3])
-    if hoveredRow ~= row then row.rail:Hide() end
+    row.rail:Hide()
     row.pinBg:Hide()
   end
   local verdictColor
@@ -1613,17 +1653,21 @@ local function setRowDeal(row, deal)
   -- refusal either: it read WATCH, and the player took the board's one row ready to buy for one
   -- still waiting on its Check (owner, 2026-11-23, "Deanship Claymore ... WATCH").
   local chip = GC.BoardRows.Label(verdict, (GC.Sniper._pendingRows or {})[GC.Sniper._RowKey(deal)])
+  local underMarket = false
   if deal.forever and (not verdict or verdict.buyable or verdict.unverified) then
     -- A row of an item in a group the player follows says so (GC.Sniper._GroupNote has the rest);
     -- its kind is in the tooltip.
     chip = deal.capFollowed and GC.L["GROUP"] or GC.Sniper._ForeverLabel(deal.forever)
+    underMarket = not deal.capFollowed and (deal.forever == "market" or deal.forever == "gearflip")
     verdictColor = (deal.forever == "market" or deal.forever == "gearflip") and Theme.color.gold or Theme.color.green
   end
-  if busy == "bid" then
-    row.tierChip:SetLabel(GC.L["Buying"], Theme.color.gold)
-  else
-    row.tierChip:SetLabel(chip, verdictColor)
-  end
+  if busy == "bid" then chip, verdictColor, underMarket = GC.L["Buying"], Theme.color.gold, false end
+  row.tierChip:SetLabel(chip, verdictColor)
+  -- A game that draws no VERDICT column says the chip first in the line under the name instead, all
+  -- but "Under market": DISC says how far under the market, in the same gold, and on the ITEMS board
+  -- the words stood on every row (owner, 2026-12-28). "Below vendor", a refusal, Buying are said.
+  local kind = (GC.Sniper._noColumns or {}).tier and chip ~= "" and not underMarket
+    and GC.Util.Colored(verdictColor, chip) or nil
 
   -- A pin placeholder is not a deal -- there is nothing to discount against, so this cell says
   -- nothing rather than the "0%" renderList's placeholder table (discount = 0, kept for callers
@@ -1742,12 +1786,11 @@ local function setRowDeal(row, deal)
   local capSuffix = deal.capGroup and GC.Util.Colored(GC.Kit.Tokens.color.dealMuted, (" · %s"):format(deal.capGroup)) or ""
   -- The notes are asked again at every stamp: the one after the item loads is the first whose
   -- collection answer can be more than "unknown".
-  -- NEW leads the name and is part of it: never the piece left out for room.
-  -- On a board row NEW is a small gold plaque before the name; inline, gold, where there is none.
-  local inline = GC.Sniper._ShowNewTag(row, newMark ~= "") and "" or newMark
+  -- NEW ends the name and is part of it: never the piece left out for room (GC.Sniper._PlaceNew).
   local function stampName(named)
-    row._nameParts = { inline .. named .. qtySuffix(deal, qty), capSuffix, watchSuffix, GC.Sniper._RowNotes(deal),
-      GC.Sniper._RowNotes(deal, true) }
+    row._nameParts = { named .. qtySuffix(deal, qty), capSuffix, watchSuffix,
+      GC.Sniper._KindInLine(kind, GC.Sniper._RowNotes(deal)), GC.Sniper._KindInLine(kind, GC.Sniper._RowNotes(deal, true)),
+      GC.Sniper._KindInLine(kind, ""), new = newMark }
     GC.Sniper._FitRowName(row)
   end
   GC.Sniper._StampItem(row, deal, stampName)
@@ -1864,18 +1907,18 @@ function GC.Sniper._TickNew()
   return GC.BoardNew.Look(GC.Sniper._Board(), type(GetTime) == "function" and GetTime() or 0, looking)
 end
 
--- What leads the name of a row new to the player (Core/BoardNew.lua): NEW in gold. Green read as
+-- What ends the name of a row new to the player (Core/BoardNew.lua): NEW in gold. Green read as
 -- part of the name of an uncommon item, whose name is green too (owner, 2026-12-01). "" for any
 -- other row, and for a watched placeholder, which is no row of the board.
 function GC.Sniper._NewMark(deal)
   if deal.pinPlaceholder or not GC.BoardNew or not GC.BoardNew.IsNew(GC.Sniper._Board(), GC.Sniper._RowKey(deal)) then
     return ""
   end
-  return GC.Util.Colored(GC.Kit.Tokens.color.goldText, GC.L["NEW"]) .. " "
+  return "  " .. GC.Util.Colored(GC.Kit.Tokens.color.goldText, GC.L["NEW"])
 end
 
--- NEW's plaque on a board row: the word small and gold, in a gold ring, before the first line of
--- the name, which moves over for it (GC.Sniper._ShowNewTag).
+-- NEW's plaque on a board row: the word small and gold, in a gold ring, after the name
+-- (GC.Sniper._PlaceNew).
 function GC.Sniper._NewTag(row)
   local gold = GC.Kit.Tokens.color.goldText
   local tag = Theme.Card(row, { gold[1], gold[2], gold[3], 0.12 }, { gold[1], gold[2], gold[3], 0.7 }, true)
@@ -1887,28 +1930,26 @@ function GC.Sniper._NewTag(row)
   return tag
 end
 
--- Shows or hides a row's NEW plaque, the name's left edge moved over by its width while it shows.
--- False for a row with no plaque (a spec's row), which says NEW in the name instead.
-function GC.Sniper._ShowNewTag(row, shown)
-  local tag = row.newTag
-  if not tag then return false end
-  local inset = 0
-  if shown then
-    tag.text:SetText(GC.L["NEW"])
-    local w = math.ceil(tag.text:GetStringWidth() or 0) + 2 * Theme.pad.xs
-    tag:SetSize(w, 12)
-    tag:ClearAllPoints()
-    tag:SetPoint("TOPLEFT", row.nameText, "TOPLEFT", -(w + Theme.pad.xs), 0)
-    tag:Show()
-    inset = w + Theme.pad.xs
-  else
-    tag:Hide()
-  end
-  if row.nameInset ~= inset then
-    row.nameInset = inset
-    row.nameText:SetPoint("LEFT", row.icon, "RIGHT", Theme.pad.xs + inset, 0) -- the RIGHT anchor stays
-  end
-  return true
+-- NEW after a row's name, `name` the first line as GC.Sniper._FitRowName writes it and `mark`
+-- GC.Sniper._NewMark's ("" for a row not new): the plaque at the end of the line when the name takes
+-- one line with room left for it, else the word in gold at the end of the name, where it wraps with
+-- it. Before the name, the plaque moved every new row's name over, and the names down the board no
+-- longer started in one line (owner, 2026-12-28). Returns the first line to write.
+function GC.Sniper._PlaceNew(row, name, mark)
+  local tag, text = row.newTag, row.nameText
+  if tag then tag:Hide() end
+  if mark == nil or mark == "" then return name end
+  if not (tag and text and text.GetStringWidth and text.GetNumLines and text.GetWidth) then return name .. mark end
+  tag.text:SetText(GC.L["NEW"])
+  local w = math.ceil(tag.text:GetStringWidth() or 0) + 2 * Theme.pad.xs
+  text:SetText(name)
+  local at = math.ceil(text:GetStringWidth() or 0) + Theme.pad.s
+  if text:GetNumLines() ~= 1 or at + w > (text:GetWidth() or 0) then return name .. mark end
+  tag:SetSize(w, 12)
+  tag:ClearAllPoints()
+  tag:SetPoint("TOPLEFT", text, "TOPLEFT", at, -1)
+  tag:Show()
+  return name
 end
 
 -- What a row's SELLS cell says (WoW: Forever, UI/SniperFrame_Camelot.lua): units a day, and under it,
@@ -2065,8 +2106,9 @@ function GC.Sniper._PaintBoardEntry(row, entry)
   row.buy:Disable()
   row:SetAlpha(1)
   row.pinBg:Hide()
-  GC.Sniper._ShowNewTag(row, false)
-  if hoveredRow ~= row then row.rail:Hide() end
+  if row.newTag then row.newTag:Hide() end
+  row._nameParts = nil
+  row.rail:Hide()
   row.tierChip:SetLabel("", { 0, 0, 0, 0 }) -- untinted
   for _, cell in ipairs({ row.discountText, row.unitText, row.priceText, row.profitText, row.trendText, row.sellsText }) do
     cell:SetText("")
@@ -2356,6 +2398,7 @@ local function refreshRows()
   if #pendingCapPings > 0 then drainCapPings(false) end
   -- The keys' pick, drawn again on the row now carrying its item or on the deal in its place.
   if GC.Sniper._pick then GC.Sniper._PaintPick(false) end
+  GC.Sniper._PaintOpen()
 end
 
 -- WoW: Forever: a fold landed (Core/ForeverScan.lua), or the vendor prices a row was waiting on
@@ -2630,6 +2673,7 @@ local function onHeaderSortClick(key)
   local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
   if cfg then cfg.newestFirst = GC.BoardNew.IsNewestFirst(sortOverride) or nil end
   updateHeaderSortIndicators()
+  if GC.BoardHold then GC.BoardHold.Clear() end -- the list is drawn anew: nothing to keep still
   refreshRows()
 end
 
@@ -2693,30 +2737,27 @@ function GC.Sniper._PaintBoardChips(target)
 end
 
 -- The chips' row, right to left: the AUTO readout under the toolbar's square buttons (DEALS while
--- the auction house is open, GC.Sniper._PaintAutoReadout), "Only what I lack" (Items board), the
--- session readout (after a buy this visit), then the gold line in whatever room is left beside the
--- chips. Each ends where the next shown one begins: anchored to a hidden one it would lose the room
+-- the auction house is open, GC.Sniper._PaintAutoReadout), "Only what I lack" (Items board), then the gold
+-- line in whatever room is left beside the chips. Each ends where the next shown one begins: anchored to a hidden one it would lose the room
 -- it needs to be drawn at all. Laid out again only when what is shown changed.
 function GC.Sniper._LayoutBoardRow(target)
   local owner = target or frame
   local chips = owner and owner.boardChips
   if not (chips and owner.boardY and owner.boardRowH) then return end
-  local lack, session, line = owner.lackToggle, owner.sessionText, owner.goldLine
+  local lack, line = owner.lackToggle, owner.goldLine
   local lackShown = lack ~= nil and lack:IsShown() and true or false
   local lineShown = line ~= nil and line:IsShown() and true or false
-  local sessionShown = session ~= nil and session:IsShown() and true or false
   local readout = owner._readoutOn == true and owner.readoutTop ~= nil
   local inset = owner.panelInset or 0
   local width = math.floor(owner.GetWidth and owner:GetWidth() or 0)
-  local key = (lackShown and "l" or "-") .. (lineShown and "g" or "-") .. (sessionShown and "s" or "-")
-    .. (readout and "r" or "-") .. width .. ":" .. inset .. ":" .. (Theme.Scale and Theme.Scale() or 1)
+  local least = lineShown and WIN.BOARD_LINE_MIN or 0
+  local key = (lackShown and "l" or "-") .. (lineShown and "g" or "-") .. (readout and "r" or "-") .. width .. ":" .. inset .. ":" .. (Theme.Scale and Theme.Scale() or 1)
   if owner._boardRowLayout == key then return end
   owner._boardRowLayout = key
   local rowY = owner.boardY - owner.boardRowH / 2
   local right = -(WIN.CONTENT_RIGHT_GUTTER + inset) -- the square buttons' right edge
   -- The tabs' lines (what is on each board) go, all of them and whole, when the row is short of
-  -- room: the gold line and the session total beside the tabs keep WIN.BOARD_LINE_MIN, the
-  -- readout WIN.READOUT_W. The readout then has what is left, up to WIN.READOUT_W, and its lines
+  -- room: the gold line beside the tabs keeps WIN.BOARD_LINE_MIN, the readout WIN.READOUT_W. The readout then has what is left, up to WIN.READOUT_W, and its lines
   -- drop their least important parts to fit it (Core/AutoReadout.lua); it never reaches a tab.
   owner._readoutWidth = 0
   if width > 0 then
@@ -2733,10 +2774,10 @@ function GC.Sniper._LayoutBoardRow(target)
       end
       return sum
     end
-    -- The readout's full width at the font scale in force; the gold line's room only while it,
-    -- or the session total, is up (without the readout the tabs keep it as before).
+    -- The readout's full width at the font scale in force; the gold line's room only while it is up
+    -- (without the readout the tabs keep it as before).
     local need = readout and math.ceil(WIN.READOUT_W * (Theme.Scale and Theme.Scale() or 1)) or 0
-    local lines = (lineShown or sessionShown) and WIN.BOARD_LINE_MIN + Theme.pad.m or 0
+    local lines = least > 0 and least + Theme.pad.m or 0
     local tabs = tabsWidth(true)
     if tabs > row - math.max(WIN.BOARD_LINE_MIN, lines + (readout and need + Theme.pad.m or 0)) then tabs = tabsWidth(false) end
     if readout then
@@ -2749,6 +2790,11 @@ function GC.Sniper._LayoutBoardRow(target)
     owner.readoutTop:SetPoint("BOTTOMRIGHT", owner, "TOPRIGHT", right, rowY + 1)
     owner.readoutBottom:ClearAllPoints()
     owner.readoutBottom:SetPoint("TOPRIGHT", owner, "TOPRIGHT", right, rowY - 1)
+    if owner.readoutHit then
+      owner.readoutHit:ClearAllPoints()
+      owner.readoutHit:SetPoint("RIGHT", owner, "TOPRIGHT", right, rowY)
+      owner.readoutHit:SetSize(math.max(readoutW, 1), owner.boardRowH)
+    end
     owner._readoutFit = nil -- a new width is a new fit
     -- Fitted again at once: the painter's next turn is up to a second away, and until it came the
     -- lines written for the whole row ran over the tabs the buy window had just moved them onto
@@ -2761,26 +2807,69 @@ function GC.Sniper._LayoutBoardRow(target)
     lack:ClearAllPoints()
     lack:SetPoint("RIGHT", owner, "TOPRIGHT", edge, rowY)
   end
-  -- Both texts take the whole room between the ITEMS chip and the toggle (or the window's edge)
-  -- and wrap in it. The session total right-aligned there used to grow left over the chips once
-  -- the room ran short (a narrow window, a larger font, retail's toggle up), and the gold line
-  -- beside it was left a few pixels (review 2026-11-06). The row has room for two lines and no
-  -- more (the column headers sit right under it), so the gold line, the one that says why no
-  -- buy can go, has the room to itself while it is up and the session total waits.
-  local function between(widget)
-    widget:ClearAllPoints()
-    widget:SetPoint("LEFT", chips.items, "RIGHT", Theme.pad.m, 0)
+  -- The gold line takes the whole room between the ITEMS chip and the toggle (or the window's edge) and
+  -- wraps in it, over two lines and no more: the column headers sit right under the row.
+  if line then
+    line:ClearAllPoints()
+    line:SetPoint("LEFT", chips.items, "RIGHT", Theme.pad.m, 0)
     if lackShown then
-      widget:SetPoint("RIGHT", lack, "LEFT", -Theme.pad.m, 0)
+      line:SetPoint("RIGHT", lack, "LEFT", -Theme.pad.m, 0)
     else
-      widget:SetPoint("RIGHT", owner, "TOPRIGHT", edge, rowY)
+      line:SetPoint("RIGHT", owner, "TOPRIGHT", edge, rowY)
     end
   end
-  if session then
-    between(session)
-    session:SetAlpha(lineShown and 0 or 1)
+end
+
+-- The visit's result (UI/SessionStats.lua), left of WHEEL (or of SCAN, where that is not up): the tabs' row
+-- under it had too much in it already (owner, 2026-12-28). The status line keeps WIN.STATUS_MIN beside it:
+-- short of that the plaque drops its word, then goes up to the window's title strip, which is free unless
+-- the window is docked (the auction house's own title is there) or says how old its prices are, and where
+-- that is not free either it is its coin alone, a square like SCAN.
+function GC.Sniper._PlaceVisit(target)
+  local owner = target or frame
+  local box = owner and owner.sessionText
+  if not (box and box.figureWidth and owner.toolbarDivider and owner.fullScanBtn) then return end
+  local wheel = owner.wheelBtn
+  local wheelShown = wheel ~= nil and wheel:IsShown() and true or false
+  local beside = wheelShown and wheel or owner.fullScanBtn
+  local shown = box:IsShown() and true or false
+  local mode, strip = "full", false
+  if shown then
+    local xs, s, m = Theme.pad.xs, Theme.pad.s, Theme.pad.m
+    -- SCAN and the check button right of it are the same square.
+    local right = owner.fullScanBtn:GetWidth() * 2 + xs + (wheelShown and wheel:GetWidth() + xs or 0)
+    local room = (owner:GetWidth() or 0) - WIN.CONTENT_LEFT - WIN.CONTENT_RIGHT_GUTTER - (owner.panelInset or 0)
+      - owner.autoBtn:GetWidth() - m - 7 - s - right - m - 2 * s
+    local full, bare = GC.SessionStats.Widths(box)
+    local stale = owner.staleText
+    if room - full >= WIN.STATUS_MIN then
+      mode = "full"
+    elseif room - bare >= WIN.STATUS_MIN then
+      mode = "bare"
+    elseif not owner.goldcapDockHost and owner.closeBtn and not (stale and stale.IsShown and stale:IsShown()) then
+      strip = true
+    else
+      mode = "coin"
+    end
   end
-  if line then between(line) end
+  local key = (shown and "v" or "-") .. (wheelShown and "w" or "-") .. mode .. (strip and "s" or "t")
+    .. box.figureWidth .. ":" .. box.wordWidth
+  if owner._visitPlace == key then return end
+  owner._visitPlace = key
+  box:ClearAllPoints()
+  if strip then
+    -- On the title's line, a little under the close button's middle, off the window's top edge.
+    box:SetPoint("RIGHT", owner.closeBtn, "LEFT", -Theme.pad.m, -2)
+  else
+    box:SetPoint("RIGHT", beside, "LEFT", -Theme.pad.m, 0)
+  end
+  GC.SessionStats.Fit(box, mode, strip)
+  -- The divider, and the status line that runs up to it, make room for what stands on its right. Beside the
+  -- plaque, which has an edge of its own, it only holds the place.
+  local among = shown and not strip
+  owner.toolbarDivider:ClearAllPoints()
+  owner.toolbarDivider:SetPoint("RIGHT", among and box or beside, "LEFT", -Theme.pad.s, 0)
+  owner.toolbarDivider:SetAlpha(among and 0 or 1)
 end
 
 -- The "Only what I lack" toggle: the setting is a preference, kept like the board choice.
@@ -2808,6 +2897,7 @@ function GC.Sniper._SetBoard(id)
   if frame and frame.scroll then frame.scroll:SetVerticalScroll(0) end
   GC.Sniper._PaintBoardChips()
   updateHeaderSortIndicators()
+  if GC.BoardHold then GC.BoardHold.Clear() end
   refreshRows()
   -- One browse buffer serves both the pass's pages and the poll's keys batches, and the two
   -- cannot share it: a pass paging under the poll answered the Items board late and the
@@ -3065,6 +3155,10 @@ local function refreshStaleText()
   else
     frame.staleText:Hide()
   end
+  -- The visit's result stands in the title strip only while nothing else does there.
+  GC.Sniper._PlaceVisit()
+  -- SELL's buttons have its place at the right end of the title strip (UI/Sell/Toolbar.lua).
+  if GC.SellUI and GC.SellUI.Toolbar.PlaceStale then GC.SellUI.Toolbar.PlaceStale() end
 end
 
 -- Whether the loaded data can ever arm the sniper at all -- see Core/Trigger.lua's own comment.
@@ -3144,7 +3238,7 @@ function GC.Sniper._PaintGoldLine(list)
   local candidates, buyable = 0, false
   for i = 1, #list do
     local deal = list[i]
-    if not deal.pinPlaceholder and (deal.unitPrice or 0) > 0 then
+    if not deal.pinPlaceholder and (deal.unitPrice or 0) > 0 and not GC.Sniper._Leaving(deal) then
       candidates = candidates + 1
       -- A WoW: Forever row is held to the Forever limits its own buy keeps to
       -- (GC.ForeverDeals.BuyLimits: half the wallet for "Below vendor" at the default share).
@@ -3194,8 +3288,7 @@ end
 function GC.Sniper._FilteredLine()
   local n = GC.Sniper._filteredCount or 0
   if n <= 0 then return nil end
-  return (GC.L["%d hidden by your %s or %s. Change them in Settings to see them."]):format(n,
-    GC.L["Min discount %"], GC.L["Max gold per buy"])
+  return (GC.L["%d hidden by your Settings: the discount a deal needs, or the gold one buy may take."]):format(n)
 end
 
 function GC.Sniper._UpdateEmptyState(shownCount)
@@ -4013,7 +4106,7 @@ driver = {
     -- price -- which verdictFor reads as "no verdict for this row" (it matches item AND price).
     if deal and GC.Sniper._IsWatched(itemID)
         and not (capLive and capLive.decision and capLive.decision.cap) then
-      stampVerdict(deal, capLive or evaluateLiveCommodityDeal(itemID, book))
+      stampVerdict(deal, capLive or evaluateLiveCommodityDeal(itemID, book), nil, true)
     end
     -- The live price this observation just fetched, independent of whether it qualified as a
     -- deal (DealMath.Evaluate above returns nil `deal` for a price that isn't cheap enough --
@@ -5536,10 +5629,11 @@ function GC.Sniper._AutoReadoutState()
   local t, now = time(), GetTime()
   -- WoW: Forever's gear loop reads on while the buy window is up (GC.Sniper._GearWindowPaging): its
   -- readout is at work then, not paused.
-  local s = { paused = GC.Sniper._AutoReadoutPaused(state, autoScan:PauseReasons())
+  local s = { off = state == "OFF", paused = GC.Sniper._AutoReadoutPaused(state, autoScan:PauseReasons())
     and not GC.Sniper._GearWindowPaging() }
   local function whole(v) return v and math.floor(v + 0.5) or nil end
   local items = GC.Sniper._Board() == "items"
+  s.lot = whole(GC.Sniper._LotHeldFor())
   local pass, last = GC.Sniper._bookPass, GC.Sniper._lastPass
   local progress = pass.Progress and pass:Progress()
   if not items then
@@ -5591,18 +5685,35 @@ end
 -- The AUTO button's tooltip: its description, a sentence for whatever holds Auto now
 -- (GC.Sniper._AutoHelp) and what it is doing, with its figures (GC.Sniper._AutoReadoutState). Built on
 -- hover and again about once a second while it is up (GC.Sniper._TickAutoReadout).
+-- Over the readout itself (`btn.readoutOnly`) only the block: what AUTO is, and that a click toggles it,
+-- is the button's to say.
 function GC.Sniper._AutoTooltip(btn)
-  GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
-  -- One key for the whole sentence, never a line-break's worth of fragments concatenated: word
-  -- order is not a constant across languages.
-  GameTooltip:SetText(GC.Util.ClientText(GC.L["Auto: keeps Full Scan running continuously, yielding instantly whenever you buy, search the Auction House yourself, or check your mail. Click to toggle."]),
-    1, 1, 1, 1, true)
-  local title, soft = GC.Kit.Tokens.blizzard.tipTitle, GC.Kit.Tokens.blizzard.tipSoft
-  for _, line in ipairs(GC.Sniper._AutoHelp()) do GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(line)), title[1], title[2], title[3], true) end
+  local tokens = GC.Kit.Tokens.blizzard
+  local title, soft, body = tokens.tipTitle, tokens.tipSoft, tokens.tipBody
+  local alone = btn.readoutOnly
+  if not alone then
+    GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+    -- One key for the whole sentence, never a line-break's worth of fragments concatenated: word
+    -- order is not a constant across languages.
+    GameTooltip:SetText(GC.Util.ClientText(GC.L["Auto: keeps Full Scan running continuously, yielding instantly whenever you buy, search the Auction House yourself, or check your mail. Click to toggle."]),
+      1, 1, 1, 1, true)
+    for _, line in ipairs(GC.Sniper._AutoHelp()) do GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(line)), title[1], title[2], title[3], true) end
+  else
+    GameTooltip:SetOwner(btn, "ANCHOR_BOTTOMRIGHT")
+  end
   if GC.AutoReadout then
-    GameTooltip:AddLine(" ")
-    for _, line in ipairs(GC.AutoReadout.Tooltip(GC.Sniper._AutoReadoutState())) do
-      GameTooltip:AddLine(GC.Util.ClientText(line), soft[1], soft[2], soft[3], true)
+    for _, entry in ipairs(GC.AutoReadout.Tooltip(GC.Sniper._AutoReadoutState())) do
+      if type(entry) == "string" then
+        GameTooltip:AddLine(GC.Util.ClientText(entry), soft[1], soft[2], soft[3], true)
+      elseif entry.head and alone then
+        GameTooltip:SetText(GC.Util.ClientText(entry.head), title[1], title[2], title[3])
+      elseif entry.head then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(GC.Util.ClientText(entry.head), title[1], title[2], title[3])
+      else
+        GameTooltip:AddDoubleLine(GC.Util.ClientText(entry[1]), GC.Util.ClientText(entry[2]), soft[1], soft[2], soft[3],
+          body[1], body[2], body[3])
+      end
     end
   end
   GameTooltip:Show()
@@ -5623,30 +5734,32 @@ function GC.Sniper._PaintAutoReadout(target)
     GC.Sniper._LayoutBoardRow(owner)
   end
   local width = owner._readoutWidth or 0
+  local hit = owner.readoutHit
   if not on or width <= 0 then
     top:Hide()
     bottom:Hide()
+    if hit then hit:Hide() end
     return
   end
   top:Show()
   bottom:Show()
+  if hit then hit:Show() end
   -- Nothing built when nothing changed: the same figures (whole seconds), width and font scale.
   local state = GC.Sniper._AutoReadoutState()
   local scale = Theme.Scale and Theme.Scale() or 1
   if owner._readoutFit == width .. ":" .. scale and GC.AutoReadout.Same(state, owner._readoutState) then return end
   owner._readoutState, owner._readoutFit = state, width .. ":" .. scale
-  GC.Sniper._WriteAutoReadout(owner, GC.AutoReadout.Lines(state))
+  GC.Sniper._WriteAutoReadout(owner, GC.AutoReadout.Lines(state, function(text) return GC.Util.Colored(Theme.color.fg, text) end))
 end
 
 -- Writes the readout's two lines (Core/AutoReadout.lua's Lines) in the room the row gives it
--- (owner._readoutWidth). While AUTO is paused the last figures stay, dimmed, and are fitted again
--- all the same: the buy window pauses AUTO and moves the readout over by its own width, and the
--- last lines, written for the whole row, ran over the tabs (owner, 2026-12-01).
+-- (owner._readoutWidth): what AUTO does now in the text's colour (amber while it waits for the player's
+-- BUY, muted while it is off or held), and under it the deals of the last five minutes, muted round their
+-- bright figure.
 function GC.Sniper._WriteAutoReadout(owner, out)
-  local top, bottom = owner.readoutTop, owner.readoutBottom
-  top:SetAlpha(out.dim and 0.45 or 1)
-  bottom:SetAlpha(out.dim and 0.45 or 1)
-  if not out.dim then owner._readoutLines = out end
+  local c = out.tone == "warn" and Theme.color.amber or out.tone == "dim" and Theme.color.fgMuted or Theme.color.fg
+  owner.readoutTop:SetTextColor(c[1], c[2], c[3], c[4] or 1)
+  owner._readoutLines = out
   GC.Sniper._FitAutoReadout(owner)
 end
 
@@ -5895,22 +6008,16 @@ end
 -- early return the very next tick after switching away from Deals would undo that Hide.
 refreshSessionText = function()
   if view ~= "deals" then return end
-  local fs = frame and frame.sessionText
-  if not fs then return end
+  local box = frame and frame.sessionText
+  if not box then return end
   local s = GC.Sniper.session
-  if not s or s.buys == 0 then fs:Hide() GC.Sniper._LayoutBoardRow() return end
-  local c = s.estProfit >= 0 and Theme.color.green or Theme.color.red
-  local target = s.targetProfit or s.estProfit
-  if target > s.estProfit then
-    fs:SetText((GC.L["SESSION %s · SAFE %s · BUYS %d"]):format("~+" .. GC.Util.FormatMoney(target),
-      (s.estProfit >= 0 and "+" or "") .. GC.Util.FormatMoney(s.estProfit), s.buys))
+  if not s or s.buys == 0 then
+    box:Hide()
   else
-    fs:SetText((GC.L["SESSION %s%s · BUYS %d"]):format(s.estProfit >= 0 and "+" or "",
-      GC.Util.FormatMoney(s.estProfit), s.buys))
+    GC.SessionStats.Paint(box, s)
+    box:Show()
   end
-  fs:SetTextColor(c[1], c[2], c[3])
-  fs:Show()
-  GC.Sniper._LayoutBoardRow()
+  GC.Sniper._PlaceVisit()
 end
 
 -- WoW: Forever's press of SCAN, less its words (onFullScanClick): true when a scan already runs
@@ -6923,8 +7030,9 @@ local function recordPurchaseFacts(deal, purchase)
   local board = deal.boardDeal or deal
   local target = board.forever == "market" and board.refSource ~= "group" and GC.DealCard
     and GC.DealCard.AtPrice(purchase.quantity, purchase.total, board.refUnit, board.depositUnit) or nil
-  session.targetProfit = (session.targetProfit or 0)
-    + ((target and target > purchase.expectedProfit) and target or purchase.expectedProfit)
+  local makes = (target and target > purchase.expectedProfit) and target or purchase.expectedProfit
+  session.targetProfit = (session.targetProfit or 0) + makes
+  if GC.SessionStats then GC.SessionStats.Note(session, deal, purchase.total, purchase.quantity, makes) end
   local now = time()
   -- `purchase` is the one immutable final-quote object shared by both stores.
   local context = GC.Ledger.Context()
@@ -7767,7 +7875,7 @@ function GC.Sniper._CardModel(deal, verdict, pinned)
     note(GC.L["Watching: pinned, but not a deal right now"], B.text3)
     note(GC.Sniper._WatchNote(deal), B.text3)
   end
-  -- Only while the player keeps GoldCap's lines in item tooltips (Settings > TOOLTIP).
+  -- Only while the player keeps GoldCap's lines in item tooltips (Settings > Tooltips).
   local shown = GC.db and GC.db.settings and GC.db.settings.tooltip
   local lines = shown and GC.Tooltip and GC.Tooltip.ItemLines
     and GC.Tooltip.ItemLines(deal.itemID, time(), GC.Sniper._RowItemLink(deal.itemID, deal)) or nil
@@ -7794,13 +7902,29 @@ function GC.Sniper._FitRowName(row)
     name = parts[1] .. parts[3]
     text:SetText(name)
   end
+  name = GC.Sniper._PlaceNew(row, name, parts.new)
   local under = parts[4] or ""
-  if under == "" then return end
+  if under == "" then text:SetText(name) return end
   text:SetText(name .. under)
   if not (text.GetNumLines and text:GetNumLines() > 2) then return end
-  -- Too long with the sell chance: the line without it (parts[5]), then the name alone.
+  -- Too long with the sell chance: the line without it (parts[5]), then the kind alone (parts[6], where the
+  -- line leads with it), then the name alone.
   text:SetText(name .. (parts[5] or ""))
-  if text:GetNumLines() > 2 then text:SetText(name) end
+  if text:GetNumLines() <= 2 then return end
+  if (parts[6] or "") ~= "" then
+    text:SetText(name .. parts[6])
+    if text:GetNumLines() <= 2 then return end
+  end
+  text:SetText(name)
+end
+
+-- The line under a row's name led by `kind`, its VERDICT words in their colour, where the game draws no
+-- VERDICT column (UI/SniperFrame_Camelot.lua): `under` as GC.Sniper._RowNotes returns it, "" or a line
+-- starting "\n". No kind leaves it as it is.
+function GC.Sniper._KindInLine(kind, under)
+  if not kind then return under end
+  if under == "" then return "\n" .. kind end
+  return "\n" .. kind .. GC.Util.Colored(GC.Kit.Tokens.color.dealMuted, " · ") .. under:sub(2)
 end
 
 -- A watched row's market reference, for its tooltip: the figures on the row are measured
@@ -7981,6 +8105,20 @@ function GC.Sniper._LotArm(deal, decision, money)
     capPast = capPast }
 end
 
+-- Why the lot is not lit for a plain Buy (`arm`, GC.Sniper._LotArm), in the buy window's words.
+function GC.Sniper._RefusalText(arm)
+  if arm.refuse == "gold" then
+    return (GC.L["not enough gold: total %s, you have %s"]):format(GC.Util.FormatMoney(arm.total),
+      GC.Util.FormatMoney(GetMoney()))
+  elseif arm.refuse == "units" then
+    return GC.L["This lot holds more units than your Max units per buy."]
+  elseif arm.refuse == "discount" then
+    return GC.SniperDecision.ReasonText("price_rose")
+  end
+  -- Past "Max gold per buy" (arm.capPast) or the wallet share: the words name which.
+  return GC.SniperDecision.ReasonText(arm.capPast and "buy_cap" or "capital_limit")
+end
+
 local function applyRequeryResult(row, itemID, live)
   local deal = row.deal
   if not deal or deal.itemID ~= itemID then return end
@@ -8052,11 +8190,10 @@ local function applyRequeryResult(row, itemID, live)
         -- promise this path is not allowed to make. Final review m2: and, at the player's own
         -- price, their own per-buy wallet limit -- the one a commodity at it already keeps to
         -- (GC.Caps.DecideCommodity).
-        local total, limits = arm.total, arm.limits
+        local limits = arm.limits
         if arm.refuse == "gold" then
           dialog.primaryBtn:Disable()
-          setDialogStatus((GC.L["not enough gold: total %s, you have %s"])
-            :format(GC.Util.FormatMoney(total), GC.Util.FormatMoney(GetMoney())), 1, 0.3, 0.3)
+          setDialogStatus(GC.Sniper._RefusalText(arm), 1, 0.3, 0.3)
           -- Neither this nor the two refusals below is the DEALS key's to press (GC.Sniper._DeadEnd).
           GC.Sniper._MarkDeadEnd(row)
         elseif arm.refuse == "wallet" then
@@ -8066,8 +8203,7 @@ local function applyRequeryResult(row, itemID, live)
           local past = limits and not (ceilingLot and quantity > limits.maxQuantity) and GC.BuyOverLimit
             and GC.BuyOverLimit.Mark(decision, { quantity = quantity, under = quantity, gold = GetMoney(),
               budget = limits.budget, share = limits.share, cap = limits.cap, lot = true })
-          -- Past "Max gold per buy" (arm.capPast) or the wallet share: the window names which.
-          local note = GC.SniperDecision.ReasonText(arm.capPast and "buy_cap" or "capital_limit")
+          local note = GC.Sniper._RefusalText(arm)
           if past then
             setPrimaryLabel(GC.L["Buy anyway"])
             GC.Sniper._AmberStatus(note)
@@ -8081,12 +8217,12 @@ local function applyRequeryResult(row, itemID, live)
           -- Plan 3c, Decision 5: Max units per buy holds for a Forever buy of either kind, and a
           -- lot is bought whole.
           dialog.primaryBtn:Disable()
-          setDialogStatus(GC.L["This lot holds more units than your Max units per buy."], 1, 0.3, 0.3)
+          setDialogStatus(GC.Sniper._RefusalText(arm), 1, 0.3, 0.3)
           GC.Sniper._MarkDeadEnd(row)
         elseif arm.refuse == "discount" then
           -- Under its region price, but not by the player's "Min discount %" (GC.Sniper._LotArm).
           dialog.primaryBtn:Disable()
-          setDialogStatus(GC.SniperDecision.ReasonText("price_rose"), 1, 0.3, 0.3)
+          setDialogStatus(GC.Sniper._RefusalText(arm), 1, 0.3, 0.3)
           GC.Sniper._MarkDeadEnd(row)
         else
           if capMiss then
@@ -8137,7 +8273,7 @@ local function applyRequeryResult(row, itemID, live)
       elseif needs and live.isCommodity and GC.BuyOverLimit and GC.BuyOverLimit.Raisable(decision, GetMoney()) then
         -- The gold pays for it and only the share refuses: the amount may go past the share
         -- (GC.Sniper._MayRaise), and the pane says how.
-        note = (GC.L["Only your %s stops this buy. Raise the amount to buy past it."]):format(GC.L["Max wallet per buy %"])
+        note = GC.L["Only the share of your gold one buy may take stops this buy. Raise the amount to buy past it."]
       elseif needs then
         note = (GC.L["not enough gold on this character: you need %s"]):format(GC.Util.FormatGoldCeil(needs))
       else
@@ -8746,8 +8882,9 @@ end
 -- price change: a new asking price is a new question, and nobody has asked it yet. Nor does it
 -- survive the player leaving the pane (GC.Sniper._LeavePane): kept for good, every refused
 -- Check left an AVOID row behind, and in game 2026-09-23 half the board was them.
-stampVerdict = function(deal, data, manual)
+stampVerdict = function(deal, data, manual, background)
   if not deal or not deal.itemID then return end
+  local stood = verdictFor(deal)
   -- The one place the table grows, so the one place it is trimmed: a refusal past
   -- LIM.REFUSAL_TTL_SECONDS is let go whether or not its item is still on the board to read it.
   local now = GetTime()
@@ -8780,6 +8917,7 @@ stampVerdict = function(deal, data, manual)
     unitPrice = deal.unitPrice, at = GetTime(), manual = kept,
     buyable = buyable, unverified = unverified, status = status, reason = reason,
     stressProfit = data and data.decision and data.decision.stressProfit,
+    est = deal.estProfit or deal.profit or 0, -- what the row stood at then (GC.BoardRows.OrderProfit)
     -- The rest of the buy the check planned, so the row shows that buy and not discovery's
     -- guess at it (GC.BoardRows.Figures): how many, and what they cost across the levels.
     quantity = decision and decision.quantity, entryTotal = decision and decision.entryTotal,
@@ -8805,6 +8943,17 @@ stampVerdict = function(deal, data, manual)
     -- verdict after the book itself has gone (dialog.bookLevels is the panel's, and cleared).
     levels = data and GC.Sniper._KeepLevels(data.levels) or nil,
   }
+  -- `background`: nobody pressed for this answer. A refusal then leaves the row where it is until the
+  -- others go too (Core/BoardHold.lua); one the player's own press got takes it off at once, for the next
+  -- deal to come up under the pointer. One the board had already hidden stays hidden.
+  if GC.BoardHold then
+    local key = GC.Sniper._RowKey(deal)
+    if not (background and refusedByCheck(deal, verdicts[key])) then
+      GC.BoardHold.Drop(key)
+    elseif not refusedByCheck(deal, stood) then
+      GC.BoardHold.Put(key, now, stood, previous)
+    end
+  end
   refreshRows()
 
   -- A row leaving the board has to account for itself where the player is looking. The count on
@@ -8818,13 +8967,10 @@ stampVerdict = function(deal, data, manual)
   -- function's own contract) and announcing a removal that did not happen is its own lie; the
   -- row leaves when the player leaves its pane, which is their own doing. refreshRows above has
   -- already recomputed refusedCount, so the number quoted is the one the toggle is about to show.
+  -- A row still in its place says it as it goes (GC.Sniper._TickLeaving).
   if not manual and not buyable and not unverified and not (decision and (decision.needsGold or decision.waiting))
-      and not isPinned(deal.itemID) and refusedCount > 0
-      -- Not over a full scan: Auto's checks go on under it, and this note, said again with every
-      -- one of them, held the line the scan's own words belong on.
-      and not (GC.ForeverScan and GC.ForeverScan.Running and GC.ForeverScan.Running()) then
-    GC.Sniper._hiddenShown = (GC.L["%d hidden: the live check refused them"]):format(refusedCount)
-    setStatus(GC.Sniper._hiddenShown, 4)
+      and not isPinned(deal.itemID) and not GC.Sniper._Leaving(deal) then
+    GC.Sniper._SayHidden()
   end
 
   local buys = buyable or (unverified and GC.BoardRows.Bucket(verdicts[GC.Sniper._RowKey(deal)]) == "BUY")
@@ -8867,6 +9013,41 @@ stampVerdict = function(deal, data, manual)
       return
     end
   end
+end
+
+-- How many rows the live check has taken off the board, on the status line. Not over a full scan: Auto's
+-- checks go on under it, and this note, said again with every one of them, held the line the scan's own
+-- words belong on.
+function GC.Sniper._SayHidden()
+  if refusedCount == 0 or (GC.ForeverScan and GC.ForeverScan.Running and GC.ForeverScan.Running()) then return end
+  GC.Sniper._hiddenShown = (GC.L["%d hidden: the live check refused them"]):format(refusedCount)
+  setStatus(GC.Sniper._hiddenShown, 4)
+end
+
+-- Whether a deal on the screen still waits for its first answer: one the walk or the drill has in hand.
+function GC.Sniper._AwaitsAnswer()
+  local pending = GC.Sniper._pendingRows or {}
+  for i = 1, #rows do
+    local deal = rows[i].deal
+    if deal and not deal.kind and pending[GC.Sniper._RowKey(deal)] and not verdictFor(deal)
+        and GC.Sniper._RowOnScreen(rows[i]) then
+      return true
+    end
+  end
+  return false
+end
+
+-- The refused rows still in their places leave together (Core/BoardHold.lua), on the auction house's
+-- clock; at once when nobody is looking at the board.
+function GC.Sniper._TickLeaving()
+  local hold = GC.BoardHold
+  if not (hold and hold.Any()) then return end
+  local seen = view == "deals" and frame ~= nil and frame:IsVisible()
+  if seen and not hold.Due(GetTime(), GC.Sniper._AwaitsAnswer()) then return end
+  local gone = seen and not showRefused()
+  hold.Clear()
+  refreshRows()
+  if gone then GC.Sniper._SayHidden() end
 end
 
 -- The player has left the pane that showed `deal`'s Check -- closed it, or opened another row.
@@ -8935,7 +9116,7 @@ local function resolvePrewarm(itemID, data)
   -- at the browse floor -- so stamping it again would overwrite the row's verdict with one
   -- filed under a price nothing on the board is asking. The pre-warm cache above is still set:
   -- that is keyed by the attempt, not by price.
-  if not opened and not (data and data.decision and data.decision.cap) then stampVerdict(deal, data) end
+  if not opened and not (data and data.decision and data.decision.cap) then stampVerdict(deal, data, nil, true) end
   -- The render above leaves the row under the cursor as it was, and BUY in the list, or the DEALS key,
   -- would buy at a price the row does not show.
   local under = GC.Sniper._oneClickRows and hoveredRow or nil
@@ -9016,6 +9197,8 @@ function GC.Sniper._VerifySlice(list)
     if v and v.needsGold and v.unitPrice == deal.unitPrice then
       wallet = wallet or GetMoney()
       seated = v.needsGold <= wallet
+    elseif v and GC.Sniper._Leaving(deal) then
+      seated = false -- on its way out: the row beneath takes its turn
     end
     if seated then
       -- `deal.isCommodity` is not an answer to "is this a commodity". Every row the scan puts on
@@ -10343,14 +10526,40 @@ function GC.Sniper._HoldsLotSearch()
     return row.purchaseStage == "ready" and row.deal ~= nil and not row.deal.isCommodity or false
   end
   -- The same hold for the lot that BUY in the list, or the DEALS key, would bid on at once
-  -- (GC.Sniper._OneClick): its search stays the client's last until the press, the pointer leaves
-  -- or the answer grows old. A page of AUTO's gear browse still goes (GC.Sniper._GearWindowPage).
+  -- (GC.Sniper._OneClick): its search stays the client's last for as long as a press looks to be coming
+  -- (GC.Sniper._LotWanted). A page of AUTO's gear browse still goes (GC.Sniper._GearWindowPage).
   -- And while that lot's search is still out: one sent behind it makes its answer old before it lands.
   -- And while it waits for its turn to be sent (GC.Sniper._AimOwed).
   local aim = GC.Sniper._AimRow()
   if not aim or not aim.deal then return false end
-  return GC.Sniper._OneClick(aim) ~= nil
-    or (GC.Sniper._OneClickOn() and (GC.Sniper._Warming(aim.deal) or GC.Sniper._AimOwed()))
+  if GC.Sniper._OneClick(aim) then return GC.Sniper._LotWanted(aim) end
+  return GC.Sniper._OneClickOn() and (GC.Sniper._Warming(aim.deal) or GC.Sniper._AimOwed()) or false
+end
+
+-- Whether the pointer is on the row's BUY button.
+function GC.Sniper._OnBuy(row)
+  local btn = row and row.buy
+  return btn ~= nil and btn.IsMouseOver ~= nil and btn:IsShown() and btn:IsMouseOver() or false
+end
+
+-- Whether a press on the checked lot of `row` looks to be coming: the pointer is on its BUY, a press
+-- already waits on it, or its answer has only just landed, or the key or the wheel been turned
+-- (LIM.ROW_HOLD_SECONDS, LIM.PRESS_HOLD_SECONDS). After that the searches go on, and the lot is searched
+-- again as the pointer comes onto BUY (GC.Sniper._TickOneClick) or with the next press.
+function GC.Sniper._LotWanted(row)
+  if GC.Sniper._OnBuy(row) or (GC.Sniper._rowWait and GC.Sniper._rowWait.row == row) then return true end
+  local now, warm = GetTime(), row.deal and row.deal.prewarm
+  if not warm then return false end
+  local pressed = GC.Sniper._keyAim and GC.Sniper._keyAim.at or 0
+  local keyed = GC.Sniper._WheelBuys() or now - pressed <= LIM.PREWARM_TTL_SECONDS
+  return now - math.max(warm.at, pressed) <= (keyed and LIM.PRESS_HOLD_SECONDS or LIM.ROW_HOLD_SECONDS)
+end
+
+-- How many seconds more the pointer on BUY keeps AUTO's searches waiting, or nil: DEALS' readout says it.
+function GC.Sniper._LotHeldFor()
+  local aim = GC.Sniper._bidNeedsItsSearch and GC.Sniper._AimRow() or nil
+  if not (aim and aim.deal and GC.Sniper._OnBuy(aim) and GC.Sniper._OneClick(aim)) then return nil end
+  return math.max(0, LIM.PREWARM_TTL_SECONDS - (GetTime() - aim.deal.prewarm.at))
 end
 
 -- Whether the search of the row the next press is for waits for a turn at the auction house, and
@@ -10370,10 +10579,13 @@ end
 
 -- The row the next press buys from: the one the pointer is on, or -- for as long after a press of
 -- the DEALS key as a hover's answer stands -- the one the key is on (GC.Sniper._StepTarget). Its lot is
--- asked for ahead of the press, and its button carries the lightning mark.
+-- asked for ahead of the press, and its button carries the lightning mark. With the wheel buying
+-- (GC.Sniper._WheelBuys) it is the key's for as long as that is on.
 function GC.Sniper._AimRow()
   local aim = GC.Sniper._keyAim
-  if aim and GetTime() - aim.at <= LIM.PREWARM_TTL_SECONDS then return GC.Sniper._StepTarget() end
+  if aim and GetTime() - aim.at <= LIM.PREWARM_TTL_SECONDS or GC.Sniper._WheelBuys() then
+    return GC.Sniper._StepTarget()
+  end
   return GC.Sniper._PointerRow()
 end
 
@@ -11225,6 +11437,12 @@ function GC.Sniper.OnAuctionHouseError(errorCode)
   if GC.Sell and GC.Sell._ErrorKind and GC.Sell._ErrorKind(errorCode) == "post" then return end
   local text = (GC.Util and GC.Util.AuctionHouseErrorText and GC.Util.AuctionHouseErrorText(errorCode))
     or GC.L["the auction house reported an error"]
+  -- WoW: Forever: a bid the mouse wheel made from the list, on a lot somebody bought first (the "item
+  -- was not found" below). Nothing was bought and nothing of it is on its way, and the player is
+  -- buying one deal after another: no window comes up, the row is let go at the end of this, once the
+  -- searches out have been retired, and its item is asked for again.
+  local passed = GC.Sniper._ListBid()
+  if not (passed and passed.wheel and GC.Sniper._LotDead(passed.row.purchaseDeal.auctionID)) then passed = nil end
 
   local pending = commodityPurchase
   local row = pending and pending.row
@@ -11255,7 +11473,7 @@ function GC.Sniper.OnAuctionHouseError(errorCode)
   -- above settles it, and its completion may still land. The window says the error at once instead
   -- of waiting out its timeout, and leaves Cancel (and the keys) as the way out; nothing is resolved.
   -- A bid from the list has no window yet: it opens to say this.
-  GC.Sniper._RevealBid()
+  if not passed then GC.Sniper._RevealBid() end
   local open = dialog and dialog.row
   if open and open.purchaseStage == "buying" and open.purchaseDeal and not open.purchaseDeal.isCommodity then
     local lot = open.purchaseDeal.auctionID
@@ -11293,6 +11511,11 @@ function GC.Sniper.OnAuctionHouseError(errorCode)
   if prewarmAttempt then
     if prewarmAttempt.sent then GC.Sniper._FenceDrain(prewarmAttempt.itemID, prewarmAttempt) end
     prewarmAttempt = nil
+  end
+
+  if passed then
+    text = GC.L["Already gone: someone bought it first, or the auction house no longer has it"]
+    resolvePurchase(passed.row, false, text)
   end
 
   -- The client's own words, held on the status line long enough to be read -- the board is
@@ -12094,6 +12317,7 @@ CH.BTN_H = 26 -- toolbar row: Auto / Scan / Refused-Hidden, all "plaque" buttons
 -- file), the name, and the line under it. WoW: Forever's BLACKWATER tab is UI/SniperBlackwater_Camelot.lua's.
 -- The toolbar's square buttons (WIN.ICON_* are their icons).
 CH.SQUARE_W, CH.SQUARE_ICON = 32, 20
+CH.WHEEL_W = 76 -- WHEEL's least width; it grows to its word in the player's language
 CH.BOARD_TABS = {
   { id = "commodities", icon = "Interface\\Icons\\INV_Misc_Bag_10", glyph = "bag" },
   { id = "items", icon = "Interface\\Icons\\INV_Sword_39", glyph = "hero" },
@@ -13525,27 +13749,37 @@ function GC.Sniper._PickedRow(list)
   return list[i], i
 end
 
-function GC.Sniper._UnpaintPickRow(row)
-  if not row or row == hoveredRow then return end
-  row.highlight:Hide()
-  if not (row.deal and isPinned(row.deal.itemID)) then row.rail:Hide() end
+-- The deal the buy window is open on, lit under it wherever this render put it.
+function GC.Sniper._PaintOpen()
+  local deal = dialog and dialog.row and dialog.row.deal or nil -- let go as the window shuts
+  local key, was, now = deal and not deal.kind and GC.Sniper._RowKey(deal) or nil, GC.Sniper._openRow, nil
+  for i = 1, key and #rows or 0 do
+    local row = rows[i]
+    if row:IsShown() and row.deal and not row.deal.kind and GC.Sniper._RowKey(row.deal) == key then
+      now = row
+      break
+    end
+  end
+  GC.Sniper._openRow = now
+  if was and was ~= now then GC.Sniper._PaintLight(was) end
+  if now then GC.Sniper._PaintLight(now) end
 end
 
--- Draws the pick where it stands now: the wash and the rail on its row, and the tooltip when the
+-- Draws the pick where it stands now: its row lit, and the tooltip when the
 -- deal under it is not the one the tooltip last showed (`showTip` draws it regardless). Called
 -- from every render (refreshRows) and from the keys. Hides nothing of the hover's.
 function GC.Sniper._PaintPick(showTip)
   local row, i = GC.Sniper._PickedRow()
-  if GC.Sniper._pickRow and GC.Sniper._pickRow ~= row then GC.Sniper._UnpaintPickRow(GC.Sniper._pickRow) end
+  local was = GC.Sniper._pickRow
   GC.Sniper._pickRow = row
+  if was and was ~= row then GC.Sniper._PaintLight(was) end
   if not row then
     if GC.Sniper._pickTip then GameTooltip:Hide() end
     GC.Sniper._pickTip = nil
     return
   end
   GC.Sniper._pick.key, GC.Sniper._pick.slot = GC.Sniper._RowKey(row.deal), i
-  row.highlight:Show()
-  row.rail:Show()
+  GC.Sniper._PaintLight(row)
   -- While the buy window is up its own panel is what the player reads; the tooltip waits for it.
   if dialog and dialog:IsVisible() then return end
   if (showTip or GC.Sniper._pickTip ~= GC.Sniper._RowKey(row.deal)) and row.drawTooltip then
@@ -13558,9 +13792,10 @@ end
 -- the window hiding and another tab do this.
 function GC.Sniper.ClearPick()
   if not GC.Sniper._pick then return end
-  GC.Sniper._UnpaintPickRow(GC.Sniper._pickRow)
+  local was = GC.Sniper._pickRow
   if GC.Sniper._pickTip then GameTooltip:Hide() end
   GC.Sniper._pick, GC.Sniper._pickRow, GC.Sniper._pickTip = nil, nil, nil
+  if was then GC.Sniper._PaintLight(was) end
   GC.Sniper._pickCursor = nil
 end
 
@@ -13707,7 +13942,9 @@ end
 -- The deal a press of the DEALS key is for with no buy window up: the pick (nothing when it cannot
 -- open), else the row under the cursor, else the deal the key was last on, else the top deal the
 -- player can see. The pick comes first because it is always the newer choice: the cursor entering a
--- row clears it (createRow's OnEnter), and the keys start it from that row.
+-- row clears it (createRow's OnEnter), and the keys start it from that row. Not a deal the mouse wheel
+-- passes over, while it buys (GC.Sniper._WheelPass), nor, but for the one under the cursor, a refused one
+-- on its way out: a press there takes it off, and the next deal comes up under the cursor.
 function GC.Sniper._StepTarget()
   if view ~= "deals" or not ahOpen or not (frame and frame:IsVisible()) then return nil end
   if GC.Sniper._pick then
@@ -13715,11 +13952,13 @@ function GC.Sniper._StepTarget()
     return row and GC.Sniper._RowOpens(row) and row or nil
   end
   local under = GC.Sniper._PointerRow()
-  if under and GC.Sniper._RowOpens(under) and GC.Sniper._RowOnScreen(under) then return under end
+  if under and GC.Sniper._RowOpens(under) and GC.Sniper._RowOnScreen(under)
+      and not GC.Sniper._WheelPasses(under) then return under end
   local key, top = GC.Sniper._keyAim and GC.Sniper._keyAim.key, nil
   for i = 1, #rows do
     local row = rows[i]
-    if GC.Sniper._RowOpens(row) and GC.Sniper._RowOnScreen(row) then
+    if GC.Sniper._RowOpens(row) and GC.Sniper._RowOnScreen(row) and not GC.Sniper._WheelPasses(row)
+        and not GC.Sniper._Leaving(row.deal) then
       if key == nil or GC.Sniper._RowKey(row.deal) == key then return row end
       top = top or row
     end
@@ -13776,18 +14015,211 @@ function GC.Sniper.StepKey()
   return "open"
 end
 
--- The mouse wheel over the buy window, when the player has turned it on in Settings
--- (settings.sniper.wheelStep, off by default: a wheel turned over the window by habit must not
--- buy). Each notch the client reports is one press of the main button, as with the key. The
--- window takes the wheel only while this is on (openDialog asks WheelStepOn at every open).
+-- The mouse wheel over the buy window: each notch the client reports is one press of the main button, as
+-- with the key. On WoW: Forever while WHEEL is lit; on retail, which has no such button, once the player has
+-- turned it on in Settings (settings.sniper.wheelStep, off by default: a wheel turned over the window by
+-- habit must not buy). A Forever player who had turned it on before the button came keeps it as it was.
+-- The window takes the wheel only while this is on (openDialog at every open, _PaintWheel as WHEEL turns).
 function GC.Sniper.WheelStepOn()
   local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
-  return cfg ~= nil and cfg.wheelStep == true
+  if not cfg then return false end
+  if not GC.Sniper._oneClickRows then return cfg.wheelStep == true end
+  return cfg.wheelBuy ~= false and (cfg.wheelStep == true or GC.Sniper._WheelBuys())
 end
 
 function GC.Sniper.WheelStep()
   if not GC.Sniper.WheelStepOn() then return nil end
+  if GC.Sniper._oneClickRows and GC.Sniper._DeadEnd() then return GC.Sniper._WheelClose() end
   return GC.Sniper._PressPrimary()
+end
+
+-- WoW: Forever: a buy window with nothing left for the wheel to press (GC.Sniper._DeadEnd) is closed by
+-- it once it has said so for LIM.STEP_SETTLE_SECONDS. The wheel is for buying one deal after another, and
+-- a "Gone" sent the player to the window's buttons with the mouse (owner, 2026-12-27). Its deal leaves the
+-- board if the market refused it, and the wheel passes it over (GC.Sniper._WheelPass).
+function GC.Sniper._WheelClose()
+  if dialog.slider and dialog.slider:Leaving() then return nil end
+  if GetTime() - (dialog.primarySince or 0) < LIM.STEP_SETTLE_SECONDS then return nil end
+  local deal = dialog.row and dialog.row.deal or dialog.deal
+  GC.Sniper._CancelDialog()
+  if deal then
+    GC.Sniper._WheelPass(deal)
+    GC.Sniper._LetRefusedGo(deal)
+  end
+  return "close"
+end
+
+-- A deal whose Check the player ran stays on the board with its refusal until they leave the pane
+-- (stampVerdict's `manual`). Under the wheel it goes as one the background walk refused does.
+function GC.Sniper._LetRefusedGo(deal)
+  local key = GC.Sniper._RowKey(deal)
+  local verdict = verdicts[key]
+  local held = GC.BoardHold and GC.BoardHold.Of(key)
+  if not (held or verdict and verdict.manual) then return end
+  if held then GC.BoardHold.Drop(key) end
+  if verdict then verdict.manual = nil end
+  refreshRows()
+end
+
+-- The WHEEL button beside SCAN (WoW: Forever), there unless "Buy with the mouse wheel" is off in Settings.
+-- Lit, a turn of the wheel anywhere on the DEALS tab is a press for the next deal; dark, the wheel
+-- scrolls the list, everywhere (owner, 2026-12-27: the pointer had to be held on one small button).
+-- TSM presses its Buyout with a macro on Ctrl and the wheel, which the auction house's own scrolling
+-- takes first, so its players have to keep the pointer off the window.
+-- `_wheelLit` is this visit's alone, never saved: a wheel left buying from another day would spend gold
+-- on a player who only means to read the list.
+function GC.Sniper._WheelOffered()
+  local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
+  return GC.Sniper._oneClickRows == true and cfg ~= nil and cfg.wheelBuy ~= false and GC.Sniper._OneClickOn()
+    and ahOpen and view == "deals" and not (GC.Blackwater and GC.Blackwater.Active and GC.Blackwater.Active())
+end
+
+function GC.Sniper._WheelBuys()
+  return GC.Sniper._wheelLit == true and GC.Sniper._WheelOffered()
+end
+
+function GC.Sniper._ToggleWheel()
+  GC.Sniper._wheelLit = not GC.Sniper._wheelLit and GC.Sniper._WheelOffered() or nil
+  GC.Sniper._wheelPassed, GC.Sniper._keyAim = nil, nil
+  if GC.Sniper._wheelLit then
+    GC.Sniper.ClearPick() -- the keys' pick would hold the wheel on one deal
+    setStatus(GC.L["The wheel buys. Press the button to scroll again"], 6)
+  end
+  GC.Sniper._PaintWheel()
+  if GC.Sniper._TickOneClick then GC.Sniper._TickOneClick() end
+end
+
+-- The deals the wheel passes over for a minute: a lot it may not take (the player's gold or limits), one
+-- nobody answered for, one whose window it closed. The next one down is then its next press.
+local PASS_SECONDS = 60
+function GC.Sniper._WheelPass(deal)
+  GC.Sniper._wheelPassed = GC.Sniper._wheelPassed or {}
+  GC.Sniper._wheelPassed[GC.Sniper._RowKey(deal)] = GetTime() + PASS_SECONDS
+end
+
+function GC.Sniper._WheelPasses(row)
+  local till = GC.Sniper._wheelPassed and GC.Sniper._wheelPassed[GC.Sniper._RowKey(row.deal)]
+  return till ~= nil and GetTime() < till and GC.Sniper._WheelBuys()
+end
+
+-- What a turn of the wheel comes to when the lot of its deal cannot be bought at once: `why`,
+-- GC.Sniper._OneClick's word. A lot gone or no longer a deal leaves the board, and the next deal takes its
+-- place; one past the player's gold or limits says so on the status line and is passed over. The buy
+-- window opens only for a purchase it has to make itself, which the wheel goes on with there: a
+-- commodity's, or one at the player's own price. `waited`: the row has waited for the answer, and none came.
+-- Answers "gone", "refused", "wait" or "open".
+function GC.Sniper._WheelAnswered(row, why, waited)
+  local deal = row.deal
+  local data = deal.prewarm and deal.prewarm.data
+  local decision = data and data.decision
+  if why == "no lot" and decision and decision.needsGold then
+    setStatus((GC.L["not enough gold on this character: you need %s"]):format(
+      GC.Util.FormatGoldCeil(decision.needsGold)), 4)
+    GC.Sniper._WheelPass(deal)
+    return "refused"
+  elseif why == "no lot" and not (decision and (decision.cap or decision.buyable)) then
+    -- A row under the cursor is left as it stands by every render: let go, so the next deal takes it.
+    local under = hoveredRow == row
+    if under then clearHover() end
+    GC.Sniper._LetRefusedGo(deal)
+    stampVerdict(deal, data)
+    if under and row.deal and row:IsShown() and row:IsMouseOver() then row:GetScript("OnEnter")(row) end
+    -- Still there: a deal the player starred, or one waiting for its market to be read again.
+    if row.deal and GC.Sniper._RowKey(row.deal) == GC.Sniper._RowKey(deal) then GC.Sniper._WheelPass(deal) end
+    return "gone"
+  elseif why == "gold" or why == "wallet" or why == "units" or why == "discount" then
+    setStatus(GC.Sniper._RefusalText(GC.Sniper._LotArm(deal, data.decision, GetMoney())), 4)
+    GC.Sniper._WheelPass(deal)
+    return "refused"
+  elseif why == "stale" or why == "left search" then
+    return "wait" -- the next notch has it searched again (GC.Sniper._RowBuyWaits)
+  elseif waited and (why == "unchecked" or why == "searched since") then
+    setStatus(GC.L["no answer from the auction house"], 4)
+    GC.Sniper._WheelPass(deal)
+    return "refused"
+  end
+  onBuyClick(row)
+  return "open"
+end
+
+-- One notch of the wheel over the DEALS tab. The WHEEL button dark: `delta` scrolls the list, three rows
+-- a notch. Lit: a press for the deal the DEALS key would take (GC.Sniper._StepTarget), the one under the
+-- pointer or else the first the player can see, framed in gold (GC.Sniper._PaintWheel). It buys only once
+-- the lightning mark has stood on that deal for LIM.STEP_SETTLE_SECONDS, so one flick, forty notches of
+-- it, never takes the deal that moves up in its place. A lot not checked yet is asked for in the row, and
+-- no window opens to say it is gone (GC.Sniper._WheelAnswered): buttons to reach for with the mouse are
+-- what the wheel is there to spare (owner, 2026-12-27).
+-- Answers "scroll", "bid", "wait", "gone", "refused", "open", "close", "primary" or nil.
+function GC.Sniper._BoardWheel(delta)
+  if not GC.Sniper._WheelBuys() then
+    GC.Sniper._ScrollBoard(delta)
+    return "scroll"
+  end
+  if GC.SettingsUI and GC.SettingsUI.IsShown and GC.SettingsUI.IsShown() then return nil end
+  if dialog and dialog:IsVisible() then return GC.Sniper.WheelStep() end
+  if GC.Sniper._ListBid() then return nil end
+  local row = GC.Sniper._StepTarget()
+  if not row then
+    -- Every deal in sight passed over: on down the list.
+    if GC.Sniper._wheelPassed then GC.Sniper._ScrollBoard(-1) end
+    return nil
+  end
+  -- Kept on this deal while the board is built again around it, as the DEALS key keeps its own.
+  GC.Sniper._keyAim = { key = GC.Sniper._RowKey(row.deal), at = GetTime() }
+  if GC.Sniper._OneClick(row) and GC.Sniper._MarkStands(row, LIM.STEP_SETTLE_SECONDS) then
+    if not GC.Sniper._RowBuyBid(row) then return nil end
+    -- Read by GC.Sniper.OnAuctionHouseError: refused as gone, this bid opens no window.
+    if GC.Sniper._listBid then GC.Sniper._listBid.wheel = true end
+    return "bid"
+  end
+  if GC.Sniper._RowBuyWaits(row, true) then return "wait" end
+  -- Its lot can be bought: a notch does once the mark has stood.
+  local data, why = GC.Sniper._OneClick(row)
+  if data then
+    GC.Sniper._PaintOneClickMark()
+    return "wait"
+  end
+  return GC.Sniper._WheelAnswered(row, why)
+end
+
+function GC.Sniper._ScrollBoard(delta)
+  local scroll = frame and frame.scroll
+  if not scroll then return end
+  local target = scroll:GetVerticalScroll() - delta * WIN.ROW_HEIGHT * 3
+  scroll:SetVerticalScroll(math.max(0, math.min(target, scroll:GetVerticalScrollRange())))
+end
+
+-- The WHEEL button, whether the window takes the wheel outside its list, and the gold frame on the deal
+-- the next turn is for. From the auction house ticker, the mark's own clock and the button's press.
+function GC.Sniper._PaintWheel()
+  local btn = frame and frame.wheelBtn
+  if not btn then return end
+  local offered, buys = GC.Sniper._WheelOffered(), GC.Sniper._WheelBuys()
+  if offered ~= btn:IsShown() then
+    if offered then btn:Show() else btn:Hide() end
+    -- The divider, and the status line that runs up to it, make room for the button; so does the plaque.
+    frame.toolbarDivider:SetPoint("RIGHT", offered and btn or frame.fullScanBtn, "LEFT", -Theme.pad.s, 0)
+    frame._visitPlace = nil
+    GC.Sniper._PlaceVisit()
+  end
+  if buys ~= (btn.buys == true) then
+    btn.buys = buys
+    btn:SetVariant(buys and "active" or "ghost")
+    local tint = buys and Theme.color.gold or Theme.color.fg -- the glyph as its label
+    if btn.leadIcon then btn.leadIcon:SetVertexColor(tint[1], tint[2], tint[3], 1) end
+    frame:EnableMouseWheel(buys)
+    if dialog and dialog.EnableMouseWheel then dialog:EnableMouseWheel(GC.Sniper.WheelStepOn()) end
+  end
+  local row = buys and not (dialog and dialog:IsVisible()) and GC.Sniper._AimRow() or nil
+  local aim = frame.wheelAim
+  if not row then
+    aim:Hide()
+  elseif not aim:IsShown() or aim.row ~= row then
+    aim.row = row
+    aim:ClearAllPoints()
+    GC.Sniper._AroundRow(aim, row)
+    aim:Show()
+  end
 end
 
 -- The DEALS key's label in the Key Bindings list, in the player's language: called from Init once
@@ -14050,6 +14482,13 @@ layoutRow = function(row)
   row.nameText:SetPoint("RIGHT", flexAnchor.frame, flexAnchor.point, -Theme.pad.s, 0)
 end
 
+-- A row's fills and its gold edge stand a little past its cells, so that the edge runs round the icon
+-- and BUY and not across them (WIN.ROW_EDGE is the room the list keeps for it).
+function GC.Sniper._AroundRow(region, row)
+  region:SetPoint("TOPLEFT", row, "TOPLEFT", 1 - WIN.ROW_EDGE, -1)
+  region:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", WIN.ROW_EDGE - 1, 1)
+end
+
 createRow = function(parent, index)
   local row = CreateFrame("Frame", nil, parent)
   -- Under the row before it, not at index * WIN.ROW_HEIGHT: a row grows to hold a name that
@@ -14059,8 +14498,8 @@ createRow = function(parent, index)
     row:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, 0)
     row:SetPoint("TOPRIGHT", above, "BOTTOMRIGHT", 0, 0)
   else
-    row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-    row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+    row:SetPoint("TOPLEFT", parent, "TOPLEFT", WIN.ROW_EDGE, 0)
+    row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -WIN.ROW_EDGE, 0)
   end
   row:SetHeight(WIN.ROW_HEIGHT)
 
@@ -14069,17 +14508,14 @@ createRow = function(parent, index)
   -- under ARTWORK. The zebra fill alternates by POOL index, not by the deal's position in
   -- the current sorted view, so it stays visually stable across a resort/rescan instead of
   -- flickering as rows are reassigned to different deals.
-  -- Rounded fills inset 1px top/bottom (2px total) and 2px left/right. The scrollbar lives in
-  -- WIN.CONTENT_RIGHT_GUTTER, OUTSIDE the row, so the fill runs to the row's own right edge --
-  -- the action button sits flush with that edge, and a shorter fill (the old 26px right inset)
-  -- left half the button hanging off the hover wash. The fill is 30px tall after the insets
-  -- (32px row height minus 2px), so margin 12 <= 15 = half of 30, satisfying the constraint.
+  -- Rounded fills inset 1px top/bottom (2px total), and past the row's cells on both sides
+  -- (GC.Sniper._AroundRow). The fill is 30px tall after the insets (32px row height minus 2px), so
+  -- margin 12 <= 15 = half of 30, satisfying the constraint.
   local zc = Theme.color.zebra
   local zebra = row:CreateTexture(nil, "BACKGROUND")
   Theme.SetShape(zebra, "control")
   zebra:SetVertexColor(zc[1], zc[2], zc[3], (index % 2 == 1) and zc[4] or 0)
-  zebra:SetPoint("TOPLEFT", 2, -1)
-  zebra:SetPoint("BOTTOMRIGHT", -2, 1)
+  GC.Sniper._AroundRow(zebra, row)
   row.zebra = zebra
 
   -- Persistent full-row wash for a pinned (watched) row, so tracking an item reads at a
@@ -14092,27 +14528,27 @@ createRow = function(parent, index)
   local pinBg = row:CreateTexture(nil, "BACKGROUND", nil, 1)
   Theme.SetShape(pinBg, "control")
   pinBg:SetVertexColor(pc[1], pc[2], pc[3], 0.09)
-  pinBg:SetPoint("TOPLEFT", 2, -1)
-  pinBg:SetPoint("BOTTOMRIGHT", -2, 1)
+  GC.Sniper._AroundRow(pinBg, row)
   pinBg:Hide()
   row.pinBg = pinBg
 
   local hc = Theme.color.hover
   local highlight = row:CreateTexture(nil, "BACKGROUND", nil, 1) -- sublevel 1: above zebra, still under ARTWORK
   Theme.SetShape(highlight, "control")
-  highlight:SetVertexColor(hc[1], hc[2], hc[3], hc[4])
-  highlight:SetPoint("TOPLEFT", 2, -1)
-  highlight:SetPoint("BOTTOMRIGHT", -2, 1)
+  highlight:SetVertexColor(hc[1], hc[2], hc[3], 0.09)
+  GC.Sniper._AroundRow(highlight, row)
   highlight:Hide()
   row.highlight = highlight
+  row.ring = Theme.ShapeTexture(row, "BORDER", "control", { hc[1], hc[2], hc[3], 0.55 }, true)
+  GC.Sniper._AroundRow(row.ring, row)
+  row.ring:Hide()
 
   -- The new-HOT-deal ping fades its OWN texture. It used to animate row.highlight's alpha,
   -- which left the hover wash inheriting whatever alpha the animation last wrote.
   local flash = row:CreateTexture(nil, "BACKGROUND", nil, 1)
   Theme.SetShape(flash, "control")
   flash:SetVertexColor(hc[1], hc[2], hc[3], 0.35)
-  flash:SetPoint("TOPLEFT", 2, -1)
-  flash:SetPoint("BOTTOMRIGHT", -2, 1)
+  GC.Sniper._AroundRow(flash, row)
   flash:Hide()
   row.flash = flash
 
@@ -14144,14 +14580,13 @@ createRow = function(parent, index)
   end)
   row.flashAnim = flashAnim
 
-  -- Sniper v3: 3px gold left-rail shown alongside the hover highlight -- the accent that
-  -- marks "this row" beyond the flat highlight wash alone. Inset 6px top/bottom (kit value)
-  -- so it reads as a short accent mark rather than a bar spanning the full row edge to edge.
+  -- A watched row's 3px left rail (setRowDeal). Inset 6px top/bottom (kit value) so it reads as a
+  -- short accent mark rather than a bar spanning the full row edge to edge.
   local rail = row:CreateTexture(nil, "BACKGROUND", nil, 2)
-  rail:SetPoint("TOPLEFT", 0, -6)
-  rail:SetPoint("BOTTOMLEFT", 0, 6)
+  rail:SetPoint("TOPLEFT", 1 - WIN.ROW_EDGE, -6)
+  rail:SetPoint("BOTTOMLEFT", 1 - WIN.ROW_EDGE, 6)
   rail:SetWidth(3)
-  rail:SetColorTexture(Theme.color.gold[1], Theme.color.gold[2], Theme.color.gold[3])
+  rail:SetColorTexture(Theme.color.watch[1], Theme.color.watch[2], Theme.color.watch[3])
   rail:Hide()
   row.rail = rail
 
@@ -14230,9 +14665,8 @@ createRow = function(parent, index)
     if GC.Sniper._PickHoldsCursor() then return end
     -- The cursor on a row takes over from the keys: their pick and its tooltip go.
     GC.Sniper.ClearPick()
-    self.highlight:Show()
-    self.rail:Show()
     hoveredRow = self
+    GC.Sniper._PaintLight(self)
     -- GoldCap's own price block under the item's tooltip stands aside for every row: a deal row's
     -- card carries its lines (GC.Sniper._CardModel), and a Rare finds row has no price
     -- (GC.Sniper._RareTooltip). Set on every enter: the row is pooled.
@@ -14252,10 +14686,7 @@ createRow = function(parent, index)
       clearHover()
       refreshRows()
     else
-      self.highlight:Hide()
-      -- A watched row keeps its blue rail after the cursor leaves -- that is the whole point of
-      -- it. Only the plain hover accent goes away here.
-      if not (self.deal and isPinned(self.deal.itemID)) then self.rail:Hide() end
+      GC.Sniper._PaintLight(self)
     end
     -- A left press that started on this row and then dragged off it (cursor left before the
     -- button came back up) must not act when it eventually lifts somewhere else -- see
@@ -14471,6 +14902,7 @@ local function setView(v)
     if refreshVerifyButton then refreshVerifyButton() end
     GC.Sniper._PaintBoardChips()
   end
+  GC.Sniper._PaintWheel()
   setTabActive(frame.dealsTab, isDeals)
   setTabActive(frame.sellTab, v == "sell")
   setTabActive(frame.soldTab, v == "sold")
@@ -14935,6 +15367,7 @@ local function createFrame()
     local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
     if not cfg then return end
     cfg.showRefused = not showRefused()
+    if GC.BoardHold then GC.BoardHold.Clear() end
     refreshRows()
     refreshVerifyButton() -- a render no longer paints the toolbar (see refreshRows)
   end)
@@ -15008,26 +15441,33 @@ local function createFrame()
   fullScanBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
   f.fullScanBtn = fullScanBtn
 
-  -- The divider sits left of Scan, between it and the status line. The session figures that
-  -- used to share this spot live at the end of the chips' row (GC.Sniper._LayoutBoardRow).
+  -- WHEEL: whether the mouse wheel buys on this tab or scrolls it (GC.Sniper._WheelOffered). In words, not
+  -- an icon alone like its neighbours: lit, it spends gold.
+  local wheelBtn = Theme.Button(f, "ghost", "plaque")
+  wheelBtn:SetSize(CH.WHEEL_W, CH.BTN_H)
+  wheelBtn:SetLeadIcon(nil, "wheel")
+  wheelBtn:SetPoint("RIGHT", fullScanBtn, "LEFT", -Theme.pad.xs, 0)
+  wheelBtn:SetLabel(GC.L["WHEEL"])
+  local function fitWheel() wheelBtn:FitLabels({ GC.L["WHEEL"] }, CH.WHEEL_W) end
+  if wheelBtn.FitLabels and Theme.OnRescale then fitWheel(); Theme.OnRescale(fitWheel) end
+  wheelBtn:SetScript("OnClick", function() GC.Sniper._ToggleWheel() end)
+  setPlainTooltip(wheelBtn, GC.L["Lit: each turn of the mouse wheel anywhere on this tab buys the deal framed in gold, once its lightning mark has been up for half a second. Dark: the wheel scrolls the list. It is dark again each time you open the auction house."])
+  wheelBtn:Hide()
+  f.wheelBtn = wheelBtn
+
+  -- The divider sits left of Scan, between it and the status line (GC.Sniper._PlaceVisit moves it).
   f.toolbarDivider = f:CreateTexture(nil, "ARTWORK")
   f.toolbarDivider:SetSize(1, 16)
   f.toolbarDivider:SetColorTexture(Theme.color.border[1], Theme.color.border[2],
     Theme.color.border[3], Theme.color.border[4])
   f.toolbarDivider:SetPoint("RIGHT", fullScanBtn, "LEFT", -Theme.pad.s, 0)
 
-  -- Hidden by default: refreshSessionText only Shows it once GC.Sniper.session has a buy this
-  -- visit (see that function). SESSION resets to zero-buys at AH close, same as the session
-  -- table itself (GC.Sniper.OnAuctionHouseClosed) -- an empty session says nothing here rather
-  -- than showing a stale "0 buys" from the last visit. It sits at the right end of the board
-  -- chips' row (GC.Sniper._LayoutBoardRow), not here: beside the status line it left the line
-  -- ~90px after the first buy, and "3 hidden: the live check refused them" read "3 hidden: t..."
-  -- (owner, WoW: Forever 2026-11-06).
-  f.sessionText = Theme.Num(f, 11, true)
-  f.sessionText:SetJustifyH("RIGHT")
-  f.sessionText:SetWordWrap(true)
-  f.sessionText:SetMaxLines(2)
-  f.sessionText:Hide()
+  -- Hidden by default: refreshSessionText only Shows it once GC.Sniper.session has a buy this visit
+  -- (see that function). Its place is GC.Sniper._PlaceVisit's; its card's right edge is the buttons'.
+  if GC.SessionStats then
+    f.sessionText = GC.SessionStats.New(f, CH.BTN_H)
+    f.sessionText.edge = verifyBtn
+  end
 
   -- Re-derives the toggle's label and look from `refusedCount`, which renderList recomputes on
   -- every render. Same contract as refreshAutoButton/refreshScanButton: driven off the 0.25s
@@ -15155,18 +15595,26 @@ local function createFrame()
   setPlainTooltip(lack,
     GC.L["Shows only what your account has not collected yet: appearances, pets, toys and mounts, and recipes this character does not know."])
   f.lackToggle = lack
-  -- What AUTO is doing, at the row's right end under the square buttons: two lines, in the muted
-  -- colour of the status line, one Theme.Num each so each line is fitted whole
-  -- (GC.Sniper._PaintAutoReadout). Parented to the ITEMS chip like the gold line, so they leave
-  -- with the Deals chrome.
-  f.readoutTop = Theme.Num(f.boardChips.items, 10)
-  f.readoutBottom = Theme.Num(f.boardChips.items, 10)
+  -- What AUTO is doing, at the row's right end under the square buttons: two lines in words, each
+  -- fitted whole (GC.Sniper._PaintAutoReadout). Parented to the ITEMS chip like the gold line, so they
+  -- leave with the Deals chrome. Hovered, they tell their counts (GC.Sniper._AutoTooltip).
+  f.readoutTop = Theme.Label(f.boardChips.items, 12)
+  f.readoutBottom = Theme.Label(f.boardChips.items, 12)
   for _, fs in ipairs({ f.readoutTop, f.readoutBottom }) do
     fs:SetJustifyH("RIGHT")
     fs:SetWordWrap(false)
     fs:SetTextColor(Theme.color.fgMuted[1], Theme.color.fgMuted[2], Theme.color.fgMuted[3], Theme.color.fgMuted[4] or 1)
     fs:Hide()
   end
+  -- Hover only: a click, or the wheel, goes on to what is under it.
+  local readoutHit = CreateFrame("Frame", nil, f.boardChips.items)
+  readoutHit.readoutOnly = true
+  readoutHit:EnableMouse(true)
+  if readoutHit.SetMouseClickEnabled then readoutHit:SetMouseClickEnabled(false) end
+  readoutHit:SetScript("OnEnter", function(self) GC.Sniper._AutoTipOn(self) end)
+  readoutHit:SetScript("OnLeave", function() GC.Sniper._AutoTipOff() if GameTooltip then GameTooltip:Hide() end end)
+  readoutHit:Hide()
+  f.readoutHit = readoutHit
   GC.Sniper._PaintBoardChips(f)
 
   -- Deals-only toolbar chrome: setView shows/hides these alongside the scroll/header
@@ -15176,8 +15624,8 @@ local function createFrame()
   -- `status` is not in this list: setView alone shows it, on Deals only, and clears what the Sell
   -- tab left in it (GC.Sell.Attach in UI/Sell/Frame.lua captures this same `f` as `UI.window`, and
   -- Dock.SetStatus writes its messages through `UI.window.status:SetText` as well as its dock).
-  f.dealsChrome = { verifyBtn, fullScanBtn, autoBtn, f.toolbarDivider, f.sessionText,
-    f.boardChips.commodities, f.boardChips.items }
+  f.dealsChrome = { verifyBtn, fullScanBtn, autoBtn, f.toolbarDivider,
+    f.boardChips.commodities, f.boardChips.items, f.sessionText }
 
   -- Row 4: column headers, sticky above the scroll area.
   f.headerY = boardY - (f.boardRowH + Theme.pad.xs)
@@ -15188,16 +15636,12 @@ local function createFrame()
 
   local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
   if Theme.QuietScrollBar then Theme.QuietScrollBar(scroll) end -- no Blizzard arrows beside a kit panel
-  scroll:SetPoint("TOPLEFT", f, "TOPLEFT", WIN.CONTENT_LEFT, scrollTop)
-  scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -WIN.CONTENT_RIGHT_GUTTER, scrollBottom)
+  scroll:SetPoint("TOPLEFT", f, "TOPLEFT", WIN.CONTENT_LEFT - WIN.ROW_EDGE, scrollTop)
+  scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", WIN.ROW_EDGE - WIN.CONTENT_RIGHT_GUTTER, scrollBottom)
   scroll:EnableMouseWheel(true)
-  scroll:SetScript("OnMouseWheel", function(self, delta)
-    local range = self:GetVerticalScrollRange()
-    local target = self:GetVerticalScroll() - delta * WIN.ROW_HEIGHT * 3
-    if target < 0 then target = 0 end
-    if target > range then target = range end
-    self:SetVerticalScroll(target)
-  end)
+  scroll:SetScript("OnMouseWheel", function(_, delta) GC.Sniper._BoardWheel(delta) end)
+  -- The rest of the window takes the wheel only while it buys (GC.Sniper._PaintWheel).
+  f:SetScript("OnMouseWheel", function(_, delta) GC.Sniper._BoardWheel(delta) end)
   f.scroll = scroll -- D: setView hides/shows this alongside f.headerRow for the Sell tab
 
   -- Empty-state panel for the deals board, living where the rows would be. Parented to
@@ -15226,8 +15670,13 @@ local function createFrame()
   end
 
   content = CreateFrame("Frame", nil, scroll)
-  content:SetSize(math.max(restoreWidth - WIN.CONTENT_LEFT - WIN.CONTENT_RIGHT_GUTTER, 1), WIN.ROW_HEIGHT) -- refreshRows() stamps the real height; OnSizeChanged below keeps width live
+  content:SetSize(math.max(restoreWidth - WIN.CONTENT_LEFT - WIN.CONTENT_RIGHT_GUTTER, 1) + 2 * WIN.ROW_EDGE, WIN.ROW_HEIGHT) -- refreshRows() stamps the real height; OnSizeChanged below keeps width live
   scroll:SetScrollChild(content)
+  -- The deal the wheel buys next, while it buys (GC.Sniper._PaintWheel).
+  f.wheelAim = CreateFrame("Frame", nil, content)
+  f.wheelAim:SetFrameLevel(content:GetFrameLevel() + 6)
+  Theme.ShapeTexture(f.wheelAim, "OVERLAY", "control", Theme.color.gold, true):SetAllPoints(f.wheelAim)
+  f.wheelAim:Hide()
 
   -- The rows' half of updateHeaderSortIndicators' job (see its comment for the mechanism).
   -- Leaving Deals hides the rows' PARENT (setView hides `scroll`), so every pooled row still
@@ -15266,18 +15715,19 @@ local function createFrame()
     f.panelInset = inset
     local right = -(WIN.CONTENT_RIGHT_GUTTER + inset)
     scroll:ClearAllPoints()
-    scroll:SetPoint("TOPLEFT", f, "TOPLEFT", WIN.CONTENT_LEFT, scrollTop)
-    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", right, scrollBottom)
+    scroll:SetPoint("TOPLEFT", f, "TOPLEFT", WIN.CONTENT_LEFT - WIN.ROW_EDGE, scrollTop)
+    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", right + WIN.ROW_EDGE, scrollBottom)
     f.headerRow:ClearAllPoints()
     f.headerRow:SetPoint("TOPLEFT", f, "TOPLEFT", WIN.CONTENT_LEFT, f.headerY)
     f.headerRow:SetPoint("TOPRIGHT", f, "TOPRIGHT", right, f.headerY)
     verifyBtn:ClearAllPoints()
     verifyBtn:SetPoint("TOPRIGHT", right, row2Y)
     local contentWidth = math.max(w - WIN.CONTENT_LEFT - WIN.CONTENT_RIGHT_GUTTER - inset, 1)
-    content:SetWidth(contentWidth)
+    content:SetWidth(contentWidth + 2 * WIN.ROW_EDGE)
     applyColumnVisibility(contentWidth, inset > 0)
-    -- The AUTO readout follows the square buttons over (GC.Sniper._LayoutBoardRow).
+    -- The AUTO readout and the visit's result follow the square buttons over.
     GC.Sniper._LayoutBoardRow(f)
+    GC.Sniper._PlaceVisit(f)
   end
   f.applyPanelInset = applyPanelInset
 
@@ -15569,6 +16019,8 @@ function GC.Sniper.SetDocked(host)
     if frame.rail and frame.rail.SetTopInset then frame.rail.SetTopInset(0) end
     if frame.rail and frame.rail.SetDocked then frame.rail.SetDocked(false) end
   end
+  -- Docked, the title strip is the auction house's: the visit's result stays in the toolbar.
+  if frame then GC.Sniper._PlaceVisit() end
 end
 
 local searchHooksInstalled = false
@@ -15650,6 +16102,7 @@ function GC.Sniper.OnAuctionHouseShow()
   -- early-return path this function doesn't have today, but might grow) must see the AH
   -- session as live before any of it runs.
   ahOpen = true
+  if GC.SessionStats then GC.SessionStats.Begin(GC.Sniper.session, GetTime()) end
 
   -- B: independent of autoOpen/window visibility -- the chat warning is meant to reach the
   -- player even if they keep the sniper window closed.
@@ -15727,6 +16180,7 @@ function GC.Sniper.OnAuctionHouseShow()
         GC.Sniper.OnThrottleReady()
       end
     end
+    GC.Sniper._TickLeaving()
     -- The repaints, last (see above). Auto and Scan read the machine the tick just drove; the
     -- session readout rides the same clock so a path that changes GC.Sniper.session cannot
     -- leave it stale; HIDDEN and the board chips are painted here rather than by every render
@@ -15832,6 +16286,8 @@ function GC.Sniper.OnAuctionHouseClosed()
   -- resetAllPurchases/anything else runs so no code below it could observe a stale "AH still
   -- open" read.
   ahOpen = false
+  GC.Sniper._wheelLit, GC.Sniper._wheelPassed = nil, nil -- the wheel scrolls again until its button is pressed
+  GC.Sniper._PaintWheel()
   GC.Sniper._browseOutAt, GC.Sniper._searchesOut = nil, {} -- nothing is answered once the auction house has closed
   GC.Sniper._naming = nil -- nor a browse by an item's name (GC.Sniper._SendNaming)
 
@@ -15877,17 +16333,14 @@ function GC.Sniper.OnAuctionHouseClosed()
   feedAuto("resume:aside")
 
   local session = GC.Sniper.session
-  if session.buys > 0 then
+  if session.buys > 0 and not session.till then
     GC.Print((GC.L["session: %d snipes, spent %s, ~%s est. profit"]):format(
-      session.buys, GC.Util.CoinText(session.spent), GC.Util.CoinText(session.estProfit)))
-    session.buys, session.spent, session.estProfit = 0, 0, 0
-    session.targetProfit = 0
+      session.buys, GC.Util.CoinText(session.spent), GC.Util.CoinText(GC.SessionStats and GC.SessionStats.Profit(session)
+        or session.estProfit)))
+    -- Said once. The figures stay up until the next visit begins (GC.Sniper.OnAuctionHouseShow), so what
+    -- the visit came to can still be looked at, and shown, with the auction house closed.
+    session.till = GetTime()
   end
-  -- The wipe above (or a no-op when buys was already 0) can leave f.sessionText showing a
-  -- figure for a session that no longer exists -- re-derive right away rather than waiting for
-  -- the 0.25s ticker (which isn't even running here, see autoScanTicker:Cancel() above). On
-  -- Deals this hides the now-wiped block; off-Deals it's already hidden (dealsChrome).
-  refreshSessionText()
   -- The AUTO readout goes with the ticker that painted it, and its laps with the visit: the next
   -- one starts with no "of N" and no "last lap" from this one. Its tooltip's clock stops too.
   GC.Sniper._lastPassAt, GC.Sniper._lapPages = nil, nil
@@ -15988,6 +16441,7 @@ function GC.Sniper.OnAuctionHouseClosed()
   -- the close on purpose (see OnAuctionHouseShow) -- its verdicts must not, or the next visit
   -- opens with gold Buy buttons vouched for by a market nobody has looked at since.
   for itemID in pairs(verdicts) do verdicts[itemID] = nil end
+  if GC.BoardHold then GC.BoardHold.Clear() end
   refusedCount = 0
   verifyWalkAt = 0
   GC.Sniper._verifySlice = nil

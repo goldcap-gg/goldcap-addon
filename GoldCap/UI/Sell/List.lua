@@ -107,18 +107,17 @@ do
   end
 end
 
--- The item name is the one column that must stay readable: every other cell is a number that
--- also lives in the tooltip or the expansion, but a row whose name is "Aze..." is useless.
--- `min` on the flex column was declared and never honoured, so the name silently collapsed to
--- nothing as soon as the fixed columns outgrew the window. Shed load-bearing weight in order
--- instead: the listed total (already in the summary), then squeeze the advice text, then drop
--- it entirely (the action button carries the same guidance on its tooltip), and only then the
--- cost per unit (which the expansion spells out per purchase).
--- 160, was 200. The name has its own truncation and a tooltip carrying it in full; COST/UNIT
--- has neither, and at 200 the name's floor was what pushed it off the screen.
-local ITEM_MIN = 160
-local STATUS_MIN = 110
+-- The item name is the one column that must stay readable: every other cell is a number that also
+-- lives in the tooltip or the expansion. This much is kept for it, and the columns DECK_SHED names
+-- give way first.
+local ITEM_MIN = 176
+-- What the name keeps before a column its own stock line can say instead is drawn at all, by look: in
+-- one line the stock line stands beside the name.
+local ROOMY = { dense = 296, two = 228 }
 local columnWidth = {}
+-- Between two columns, and as little as they stand apart in a narrow list.
+local GAP, GAP_LEAST = 14, 10
+local columnGap = GAP
 
 -- Which columns each deck lays out. Not cosmetics: one column set had to serve both jobs at
 -- once, which is what made it eight columns wide, which is what made the shedding order reach
@@ -126,22 +125,20 @@ local columnWidth = {}
 -- COST / UNIT by arithmetic, not by bad luck -- the column this whole tab exists to answer was
 -- off screen for every player who never resized. Splitting by deck is what buys the room back.
 local DECK_COLUMNS = {
-  post = { item = true, price = true, gross = true, action = true },
+  post = { item = true, cost = true, sells = true, price = true, gross = true, action = true },
   -- No cost/profit on a live lot: what a listed row is asked is "what did I list at, and who
   -- is under me". Its cost basis has not changed since it was posted and is one click away in
-  -- the expansion. "Who is under me" is the line under YOUR PRICE now, in units, which is the
-  -- half of that question the old UNDER YOU column (a bare price) never answered.
-  listed = { item = true, price = true, listed = true, sold = true, action = true },
+  -- the expansion. "Who is under me" is the line beside the price, in units; the cheapest of them
+  -- and how long the lot has left have columns where the list is wide enough.
+  listed = { item = true, left = true, market = true, price = true, listed = true, sold = true, action = true },
 }
--- What a deck gives up once squeezing every minimum still does not fit, in order.
---
--- Nothing, on either deck, since each is down to two figures and the button: at the narrowest
--- window the item name still clears ITEM_MIN with both at their minimum. The table stays so
--- that the next column anybody adds has to say where it goes when the room runs out.
--- MY LOTS gives up SOLD SO FAR first: the banner over the deck still adds up what sold.
+-- What a deck gives up once squeezing every minimum still does not fit, in order: first what a wide
+-- list adds (ROOMY), whose facts the stock line under a name says on TO POST and the open item's panel
+-- on MY LOTS; then SOLD SO FAR, which the banner over the deck still adds up. The price, what it
+-- fetches and the button never go: at the narrowest window the name still clears ITEM_MIN beside them.
 local DECK_SHED = {
-  post = {},
-  listed = { "sold" },
+  post = { "sells", "cost" },
+  listed = { "left", "market", "sold" },
 }
 
 -- Content-sized figure columns. FIT.need (below) answers how wide a
@@ -149,8 +146,10 @@ local DECK_SHED = {
 -- and font scale; shownColumns never makes a column narrower than that.
 local FIT = {}
 
-local function shownColumns()
-  local width = INSP.listWidth()
+-- `width`, when the question is about another width than the list's now (List.FitLook). Answers the
+-- columns shown, the ones left out, and what is left for the name.
+local function shownColumns(width)
+  width = width or INSP.listWidth()
   local deck = (S.filterMode == "listed" or S.filterMode == "cancelqueue") and "listed" or "post"
   local inDeck = DECK_COLUMNS[deck]
   local dropped = {}
@@ -161,41 +160,42 @@ local function shownColumns()
   for _, column in ipairs(COLUMNS) do
     if not inDeck[column.key] then dropped[column.key] = true end
   end
+  -- SOLD SO FAR is there once a lot still up has sold a part of itself: over gear, one to a lot, it would
+  -- say "nothing yet" down the whole list.
+  if deck == "listed" and not UI.Sold.InParts() then dropped.sold = true end
 
-  -- A translation longer than the column's design width widens the column rather than being cut:
-  -- the flexible ITEM column gives up the difference.
-  for _, column in ipairs(COLUMNS) do
-    if not column.flex and not dropped[column.key] then
-      local need = FIT.need(column.key, deck)
-      if need > column.w then columnWidth[column.key] = need end
+  -- Each column at its design width, or squeezed to the least it reads at; never narrower than its longest
+  -- words in the player's language, for which the name gives up the difference.
+  local function fit(squeezed)
+    columnGap = squeezed and GAP_LEAST or GAP
+    for _, column in ipairs(COLUMNS) do
+      if not column.flex then
+        local own = ROW.DENSE and not (column.key == "action" and deck == "listed") and column.dense or column.w
+        columnWidth[column.key] = math.max(squeezed and column.min or own, FIT.need(column.key, deck))
+      end
     end
   end
-
   local function remaining()
-    local total = 0
+    local total = ROW.RIGHT
     for _, column in ipairs(COLUMNS) do
-      if not column.flex and not dropped[column.key] then
-        total = total + (columnWidth[column.key] or column.w) + 2
-      end
+      if not column.flex and not dropped[column.key] then total = total + columnWidth[column.key] + columnGap end
     end
     return width - total
   end
 
+  fit(false)
   if width > 0 then
-    -- Squeeze everything that has a floor before giving anything up. Every minimum here was
-    -- measured against a real string at Theme.Scale() 1.3, not guessed.
-    if remaining() < ITEM_MIN then columnWidth.status = STATUS_MIN end
-    if remaining() < ITEM_MIN then
-      for _, column in ipairs(COLUMNS) do
-        if column.min then
-          columnWidth[column.key] = math.max(column.min, FIT.need(column.key, deck))
-        end
-      end
-    end
-    for _, key in ipairs(DECK_SHED[deck]) do
-      if remaining() >= ITEM_MIN then break end
-      dropped[key] = true
-      columnWidth[key] = nil
+    -- Squeeze before giving anything up, then let go of the next of DECK_SHED, the rest at their own widths
+    -- again where that leaves the name its room.
+    local shed, least = DECK_SHED[deck], ROW.DENSE and UI.Look.DENSE_NAME or ITEM_MIN
+    for n = 0, #shed do
+      if n > 0 then dropped[shed[n]] = true end
+      local optional = shed[n + 1] and shed[n + 1] ~= "sold"
+      local enough = optional and ROOMY[ROW.look] or least
+      fit(false)
+      if remaining() >= enough then break end
+      fit(true)
+      if remaining() >= enough then break end
     end
   end
 
@@ -203,23 +203,61 @@ local function shownColumns()
   for _, column in ipairs(COLUMNS) do
     if not dropped[column.key] then shown[#shown + 1] = column end
   end
-  return shown, dropped
+  return shown, dropped, remaining()
 end
 
--- One hidden probe per font size, the same face and size as the text it stands in for: the
--- header cells (9), the stand line (10) and the margin line (11).
-function FIT.width(size, text)
+-- The look this list wears: the player's (UI.Look.Wanted), but two lines to an item in a window too
+-- narrow for one. By the window's width, not the list's: opening an item's panel must not re-draw every
+-- row in another shape. And which columns it has now, which decides what the stock line still says.
+function List.FitLook()
+  local look = UI.Look.Wanted()
+  UI.Look.Wear(look)
+  if look == "dense" and (UI.rowWidth or 0) > 0 then
+    local _, _, left = shownColumns(UI.rowWidth)
+    if left < UI.Look.DENSE_NAME then UI.Look.Wear("two") end
+  end
+  local shown, _, room = shownColumns()
+  List.columns = {}
+  for _, column in ipairs(shown) do List.columns[column.key] = true end
+  UI.Look.TakeRoom(room)
+end
+
+-- One hidden probe per role of UI.Look.Text: a width is measured in the face the text is drawn in.
+function FIT.width(role, text)
   if not UI.container or not Theme or type(text) ~= "string" or text == "" then return 0 end
   FIT.probes = FIT.probes or {}
-  local probe = FIT.probes[size]
+  local probe = FIT.probes[role]
   if not probe then
-    probe = Theme.Num(UI.container, size)
+    probe = UI.Look.Text(UI.container, role)
     probe:Hide()
-    FIT.probes[size] = probe
+    FIT.probes[role] = probe
   end
   probe:SetText(text)
   return probe.GetUnboundedStringWidth and probe:GetUnboundedStringWidth() or 0
 end
+List.TextWidth = FIT.width
+-- How wide the row's own button stands: its column, or `beside` the spinner what that word needs.
+function List.ActionWidth(beside)
+  local own = columnWidth.action or 66
+  return beside and math.max(own, math.ceil(FIT.width("action", GC.Util.Upper(beside)) + 18)) or own
+end
+
+-- The widest figure each column has drawn, by deck: a column is never narrower than what stands in it,
+-- and in one line to an item the words beside a figure start clear of the widest one, so they line up
+-- down the list. It only grows while the tab is up; a row that finds a wider one (`grew`) has the list
+-- laid out once more (List.Settle).
+FIT.figures = { post = {}, listed = {} }
+function FIT.figure(key, deck)
+  FIT.least = FIT.least or FIT.width("price", UI.Look.Tight(UI.fmt.cell(999900)))
+  return math.max(FIT.figures[deck][key] or 0, FIT.least)
+end
+function FIT.see(key, deck, cell)
+  local width = math.ceil(cell.GetUnboundedStringWidth and cell:GetUnboundedStringWidth() or 0)
+  if width > FIT.figure(key, deck) then
+    FIT.figures[deck][key], FIT.stamp, FIT.grew = width, nil, true
+  end
+end
+FIT.SEEN = { cost = true, market = true, price = true, gross = true, listed = true }
 
 -- MY LOTS, as the redesign drew it. Functions on ROW rather than file locals: written when this
 -- code lived in UI/SellFrame.lua, whose chunk sat at Lua 5.1's limit of 200 locals and whose renderRows
@@ -229,12 +267,13 @@ end
 -- @localised-keys
 ROW.SECTION_TITLES = {
   undercut = "UNDERCUT %d", low = "PRICED TOO LOW %d", hold = "HOLDING %d",
-  selling = "SELLING %d", notSelling = "NOT SELLING %d", soldOut = "SOLD OUT %d",
+  selling = "SELLING %d", held = "HELD BACK %d", notSelling = "NOT SELLING %d", soldOut = "SOLD OUT %d",
 }
 -- @localised-keys
 ROW.SECTION_HINTS = {
   undercut = "worth cancelling", hold = "leave these alone",
-  selling = "POST lists these", notSelling = "click one to post it",
+  selling = "POST lists these", held = "POST passes these by. Click one to post it yourself.",
+  notSelling = "Tick one to have POST list it.",
 }
 -- The deck in section order, and which section each position fell into.
 function ROW.bySection(filtered)
@@ -248,19 +287,22 @@ function ROW.bySection(filtered)
   return ordered, sectionOf
 end
 
--- TO POST, once the player keeps a selling list (GC.Sell.IsSelling): what POST lists, then what
--- only its own row's Post does, each in the order it came.
+-- TO POST, once the player keeps a selling list (GC.Sell.IsSelling): what POST lists, what of it the
+-- queue holds back and comes to last (UI.Look.HeldRows), then what only its own row's Post does, each
+-- in the order it came.
 function ROW.bySelling(filtered)
-  local selling = { id = "selling", positions = {} }
+  local selling, held = { id = "selling", positions = {} }, { id = "held", positions = {} }
   local notSelling = { id = "notSelling", positions = {} }
+  local heldRows = UI.Look.HeldRows()
   for _, position in ipairs(filtered) do
     -- A row whose identity is not settled is never POST's to list, whatever was bought.
     local listable = not position.unresolved and type(position.positionKey) == "string"
-    local section = listable and GC.Sell.IsSelling(position) and selling or notSelling
+    local section = not (listable and GC.Sell.IsSelling(position)) and notSelling
+      or heldRows[position.positionKey] and held or selling
     section.positions[#section.positions + 1] = position
   end
   local ordered, sectionOf = {}, {}
-  for _, section in ipairs({ selling, notSelling }) do
+  for _, section in ipairs({ selling, held, notSelling }) do
     for _, position in ipairs(section.positions) do
       ordered[#ordered + 1] = position
       sectionOf[position] = section
@@ -271,8 +313,7 @@ end
 
 function ROW.sectionText(section)
   local hint = ROW.SECTION_HINTS[section.id]
-  local text = UI.fmt.count(GC.L[ROW.SECTION_TITLES[section.id]], #section.positions)
-    .. (hint and ("  " .. dimHex() .. GC.L[hint] .. "|r") or "")
+  local text = GC.L[ROW.SECTION_TITLES[section.id]]:format(#section.positions) -- in the heading's own colour
   -- With a group picked (UI/Sell/Toolbar.lua's GROUPS row), SELLING is that group: its name over
   -- its items, and POST's walk said to stay in it.
   if section.id == "selling" and S.group then
@@ -280,46 +321,9 @@ function ROW.sectionText(section)
     local name = S.group == "mine" and GC.L["MY GROUPS"] or GC.Util.Upper(S.groupName or S.group)
     local walk = S.group == "mine" and GC.L["Post goes through your groups only"]
       or (GC.L["Post goes through %s only"]):format(S.groupName or S.group)
-    text = name .. " " .. GC.Sell._InlineColor(gold, tostring(#section.positions))
-      .. "  " .. dimHex() .. walk .. "|r"
+    return name .. " " .. GC.Sell._InlineColor(gold, tostring(#section.positions)), walk
   end
-  -- SELLING carries the posting deck's totals: the dock is one row there (owner, 2026-10-10).
-  local aside = section.id == "selling" and UI.Dock.SellingAside() or ""
-  return aside ~= "" and (text .. "  ·  " .. aside) or text
-end
-
--- The TO POST deck's last section: stock in the bags the tab cannot key yet (the client has
--- not said whether it is a commodity, or cannot give its ItemKey -- GC.Sell._waitingStock).
--- It used to be left out without a word. A heading and a line per item; nothing to post from
--- until the client answers, and then the rescan files it (GC.Sell.OnItemKeyInfo). The search
--- narrows it like every other row.
-function ROW.pushWaiting(entries)
-  local shown = {}
-  for _, waiting in ipairs(GC.Sell._waitingStock or {}) do
-    local name = type(waiting.itemName) == "string" and waiting.itemName ~= "" and waiting.itemName
-      or itemName(waiting.itemID)
-    -- ...and the group the GROUPS row picked, by the item's own ID: such stock has no key yet.
-    local inGroup = GC.Sell.InPickedGroup("item:" .. tostring(waiting.itemID))
-    if inGroup and (not UI.chips.search or name:lower():find(UI.chips.search, 1, true)) then
-      shown[#shown + 1] = { kind = "waitItem", name = name, quantity = waiting.quantity,
-        position = { itemID = waiting.itemID, itemName = name } }
-    end
-  end
-  if #shown == 0 then return end
-  entries[#entries + 1] = { kind = "waitHead", count = #shown, position = { itemID = 0 } }
-  for _, entry in ipairs(shown) do entries[#entries + 1] = entry end
-end
-
--- The heading's title, and its aside for the heading's own hint cell (Row.PaintHeading): run on in
--- the label, the aside went past the list's edge and was cut mid-word (final review M1).
-function ROW.waitText(entry)
-  if entry.kind == "waitHead" then
-    local open = GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()
-    return UI.fmt.count(GC.L["WAITING FOR THE AUCTION HOUSE %d"], entry.count),
-      open and GC.L["the auction house has not sent details for these yet"]
-        or GC.L["open the auction house once so GoldCap can tell how these sell"]
-  end
-  return ("%s ×%d"):format(entry.name, entry.quantity or 0)
+  return text, hint and GC.L[hint]
 end
 
 -- One column can mean two things depending on the deck, and a heading that lies is worse than
@@ -328,14 +332,14 @@ end
 -- questions, two words for it.
 -- @localised-keys
 local HEADINGS_POST = {
-  item = "ITEM", gross = "YOU GET", price = "PRICE / UNIT",
-  cost = "COST / UNIT", listed = "LISTED", market = "MARKET / UNIT",
+  item = "ITEM", gross = "YOU GET", price = "PRICE",
+  cost = "PAID", sells = "SELLS", listed = "LISTED", market = "MARKET / UNIT",
   profit = "PROFIT / UNIT", status = "WHAT TO DO",
 }
 -- @localised-keys
 local HEADINGS_LISTED = {
-  item = "LISTED AS", gross = "IN THE LOT", price = "YOUR PRICE",
-  cost = "COST / UNIT", listed = "YOU GET", market = "UNDER YOU",
+  item = "LISTED AS", gross = "IN THE LOT", price = "PRICE",
+  cost = "PAID", left = "TIME LEFT", listed = "YOU GET", market = "CHEAPEST",
   profit = "PROFIT / UNIT", status = "WHAT TO DO", sold = "SOLD SO FAR",
 }
 
@@ -345,25 +349,42 @@ local HEADINGS_LISTED = {
 -- things that change the answer.
 function FIT.need(key, deck)
   local scale = Theme and Theme.Scale and Theme.Scale() or 1
-  local stamp = tostring(GC.L["YOU GET"]) .. "|" .. tostring(scale) .. "|" .. tostring(deck)
+  local ground = tostring(GC.L["YOU GET"]) .. "|" .. tostring(scale)
+  local stamp = ground .. "|" .. tostring(deck) .. "|" .. tostring(ROW.look)
+  if FIT.ground ~= ground then FIT.ground, FIT.least, FIT.figures = ground, nil, { post = {}, listed = {} } end
   if FIT.stamp ~= stamp then
     FIT.stamp, FIT.cache = stamp, {}
     local words = deck == "listed" and HEADINGS_LISTED or HEADINGS_POST
     for columnKey, word in pairs(words) do
-      FIT.cache[columnKey] = FIT.width(9, GC.L[word])
+      FIT.cache[columnKey] = FIT.width("head", GC.L[word])
     end
-    -- The stand line under the price, on both decks. "%s under you" was MY LOTS' old line, and
-    -- TO POST's price column has always been as wide as it: still measured, so it keeps its width.
+    local function atLeast(columnKey, width) FIT.cache[columnKey] = math.max(FIT.cache[columnKey] or 0, width) end
+    -- A figure and its second line: one over the other, or side by side in one line to an item.
+    local function pair(columnKey, second)
+      local figure = FIT.figure(columnKey, deck)
+      atLeast(columnKey, ROW.DENSE and second > 0 and figure + ROW.PAIR_GAP + second or math.max(figure, second))
+    end
+    -- The words by the price, on both decks.
     local count = "99.9k"
-    local stand = math.max(FIT.width(10, GC.L["first in line"]),
-      FIT.width(10, (GC.L["%s ahead"]):format(count)),
-      FIT.width(10, (GC.L["%s+ ahead"]):format(count)),
-      FIT.width(10, (GC.L["tied with %s"]):format(count)),
-      FIT.width(10, (GC.L["%s under you"]):format(count)))
-    if stand > 0 then FIT.cache.price = math.max(FIT.cache.price or 0, stand + ROW.MARKS_W) end
-    local margin = math.max(FIT.width(11, GC.L["no cost"]), FIT.width(11, (GC.L["no cost for %d"]):format(999)), FIT.width(11, "+9999%"))
-    if margin > 0 then FIT.cache.gross = math.max(FIT.cache.gross or 0, margin) end
-    FIT.cache.sold = math.max(FIT.cache.sold or 0, UI.Sold.Need(FIT.width)) -- its line and its chip
+    pair("price", math.max(FIT.width("words", GC.L["first in line"]),
+      FIT.width("words", (GC.L["%s ahead"]):format(count)),
+      FIT.width("words", (GC.L["%s+ ahead"]):format(count)),
+      FIT.width("words", (GC.L["tied with %s"]):format(count))))
+    -- The margin; in two lines the words for a cost not known, too (UI/Sell/Row.lua's PaintPosition).
+    local margin = FIT.width("share", "+9999%")
+    if not ROW.DENSE then
+      margin = math.max(margin, FIT.width("share", GC.L["no cost"]), FIT.width("share", (GC.L["no cost for %d"]):format(999)))
+    end
+    pair(deck == "listed" and "listed" or "gross", margin)
+    atLeast("cost", math.max(FIT.figure("cost", deck), FIT.width("figure", GC.L["no cost"])))
+    atLeast("market", FIT.figure("market", deck))
+    local percent = FIT.width("figure", "100%")
+    if percent > 0 then atLeast("sells", percent + UI.Look.BAR_ROOM) end
+    atLeast("left", math.max(FIT.width("figure", (GC.L["%d min"]):format(59)), FIT.width("figure", (GC.L["%d h"]):format(48))))
+    atLeast("sold", UI.Sold.Need(FIT.width)) -- its line and its chip
+    for _, word in ipairs(deck == "listed" and { "Cancel", "Set cost" } or { "Post", "Confirm", "Pricing…", "Set cost" }) do
+      atLeast("action", FIT.width("action", GC.Util.Upper(GC.L[word])) + 5)
+    end
     -- A few pixels of air: an exactly-fitting string sits flush against its neighbour.
     for columnKey, width in pairs(FIT.cache) do
       FIT.cache[columnKey] = width > 0 and math.ceil(width + 6) or 0
@@ -378,23 +399,27 @@ local function paintHeaderText(header, deck)
     local word = words[key]
     cell:SetText(word and GC.L[word] or "")
   end
+  if header.fold then
+    header.cells.item:SetText(header.fold.title)
+    setColor(header.cells.item, header.fold.held and Theme.color.amber or Theme.color.fgDim)
+  else
+    setColor(header.cells.item, Theme.color.fgDim)
+  end
 end
 List.PaintHeaderText = paintHeaderText
 
 -- Which figure carries a second line, and the row field that line lives in.
 ROW.SECOND_LINE = { price = "priceStand", gross = "grossNote", listed = "grossNote", sold = "soldNote" }
-
+ROW.PAIR_GAP = 10 -- between a figure and its second line where they stand side by side
 
 -- How tall a position's name and stock line stand together at the width their anchors give them,
 -- both wrapped (Row.CreateRow): what the card has to hold. nil where the client cannot say.
 local function blockHeight(row)
   local name, stock = row.cells.item, row.itemStock
   if not (name.GetStringHeight and stock.GetStringHeight) then return nil end
-  -- A FontString lays its lines out when its text is SET (UI/Sell/Book.lua's Book.Layout, seen in
-  -- game): set again at the width just anchored, or a pooled row measures its last item's lines.
-  name:SetText(name:GetText() or ""); stock:SetText(stock:GetText() or "")
-  local h = name:GetStringHeight() or 0
-  if (stock:GetText() or "") ~= "" then h = h + 2 + (stock:GetStringHeight() or 0) end
+  -- Laid out again at the width just anchored, or a pooled row measures its last item's lines.
+  local h, line = UI.PostPanel.Lay(name), UI.PostPanel.Lay(stock)
+  if (stock:GetText() or "") ~= "" then h = h + 2 + line end
   return h > 0 and h or nil
 end
 
@@ -405,7 +430,7 @@ local function placeName(row, right, rightLift, top)
   local cell, inset = row.cells.item, row.itemInset or 2
   cell:ClearAllPoints()
   cell:SetPoint("TOPLEFT", row, "LEFT", inset, top)
-  cell:SetPoint("TOPRIGHT", right, "LEFT", -4, top - rightLift)
+  cell:SetPoint("TOPRIGHT", right, "LEFT", -columnGap, top - rightLift)
   row.itemStock:ClearAllPoints()
   row.itemStock:SetWordWrap(true) -- a pooled row that was a purchase in the panel held it to one line
   row.itemStock:SetPoint("TOPLEFT", cell, "BOTTOMLEFT", 0, -2)
@@ -420,6 +445,8 @@ local function layoutCells(row)
   -- price rode up into the row above it).
   local rightLift = 0
   local cols, dropped = shownColumns()
+  local deck = (S.filterMode == "listed" or S.filterMode == "cancelqueue") and "listed" or "post"
+  local taken = 0 -- of the row's width, from its right edge, by the cells laid out so far
   for i = #cols, 1, -1 do
     local column, cell = cols[i], row.cells[cols[i].key]
     cell:ClearAllPoints()
@@ -435,12 +462,15 @@ local function layoutCells(row)
       -- 8, not 7: at Theme.Scale 1.3 a 12px name is ~15.6 tall and a 10px stock line ~13, so
       -- the two boxes touch at ±7 and clear each other at ±8 inside the 32px row.
       if UI.Sold.CARDED[row.kind] and row.itemStock then
-        -- Laid out once to be measured at its real width, then again centred on what it measured;
-        -- the card grows to hold it (row.fitHeight, read by List.RenderRows).
-        placeName(row, right, rightLift, ROW.LIFT)
-        local block = blockHeight(row)
-        if block then placeName(row, right, rightLift, block / 2) end
-        row.fitHeight = block and math.ceil(block + 2 * ROW.PAD + ROW.GAP) or nil
+        -- In one line where both fit; else laid out once to be measured at its real width, then again
+        -- centred on what it measured; the row grows to hold it (row.fitHeight, read by List.Bind).
+        row.fitHeight = nil
+        if not (ROW.DENSE and UI.Look.NameInLine(row, INSP.listWidth() - taken - columnGap)) then
+          placeName(row, right, rightLift, math.max(ROW.LIFT, 8))
+          local block = blockHeight(row)
+          if block then placeName(row, right, rightLift, block / 2) end
+          row.fitHeight = block and math.ceil(block + 2 * ROW.PAD + ROW.GAP) or nil
+        end
       else
         local nameY = row.itemStock and ROW.LIFT or 0
         cell:SetPoint("LEFT", row, "LEFT", row.itemInset or 2, nameY)
@@ -464,50 +494,41 @@ local function layoutCells(row)
       end
       if row.sectionLabel then
         row.sectionLabel:ClearAllPoints()
-        row.sectionLabel:SetPoint("LEFT", row, "LEFT", row.itemInset or 2, 0)
+        -- A section's name stands nearer the line under it than the row over it.
+        row.sectionLabel:SetPoint("LEFT", row, "LEFT", row.itemInset or 2, row.kind == "section" and -3 or 0)
       end
       -- Deliberately no cell:Show() here: which of item/subItem/sectionLabel is visible is the
       -- kind branch's call (Row.Style), not this function's -- forcing the flex column shown
       -- unconditionally would undo a "position" row's own cells.item:Hide() on every layout.
       -- The header row (below) sets its own item cell's text once and never hides it.
+    elseif UI.Sold.Skips(row, column.key) then cell:Hide()
     else
-      cell:SetWidth(columnWidth[column.key] or column.w)
+      cell:SetWidth(columnWidth[column.key])
       -- A position's figures share the row with a second line, exactly as its name does with the
       -- stock line (same +-8 split, same reason). Every other kind keeps the cell centred.
-      local second = UI.Sold.CARDED[row.kind] and ROW.SECOND_LINE[column.key] and row[ROW.SECOND_LINE[column.key]] or nil
+      local carded = UI.Sold.CARDED[row.kind]
+      local second = carded and ROW.SECOND_LINE[column.key] and row[ROW.SECOND_LINE[column.key]] or nil
       local lift = second and ROW.LIFT or 0
-      -- The figure beside the button stands clear of it: at the usual 2px the row's total ran
-      -- into the button's own edge. The button stands clear of the card's right edge in turn: at 0
-      -- it sat against the card's ring (owner, 2026-10-10).
-      local edge = column.key == "action" and -(ROW.PAD + ROW.GAP / 2) or 0
-      local gap = right == row and edge or right == row.cells.action and -ROW.BUTTON_GAP or -2
+      if carded and FIT.SEEN[column.key] then FIT.see(column.key, deck, cell) end
+      local gap = right == row and -ROW.RIGHT or -columnGap
       cell:SetPoint("RIGHT", right, right == row and "RIGHT" or "LEFT", gap, lift - rightLift)
-      if second then
+      taken = taken + columnWidth[column.key] - gap
+      if second and ROW.DENSE then
+        -- Beside the figure it belongs to, however wide that is (owner, 2026-12-28).
+        local figure = cell.GetUnboundedStringWidth and cell:GetUnboundedStringWidth() or FIT.figure(column.key, deck)
+        second:ClearAllPoints()
+        second:SetPoint("RIGHT", cell, "RIGHT", -(figure + ROW.PAIR_GAP), 0)
+      elseif second then
         second:ClearAllPoints()
         second:SetPoint("RIGHT", cell, "RIGHT", 0, -2 * ROW.LIFT)
         -- Held inside its own column: "нет себестоимости" under YOU GET grew leftwards straight
         -- across "24 впереди" under the price (owner, ruRU, Forever beta 2026-10-01). The column
         -- itself is sized to fit its longest second line (FIT.need), so nothing here is ever cut
-        -- short -- the owner's rule is that text is read in full, never ended with "…". The stand
-        -- line keeps its own width because its marks hang off its left edge; FIT.need leaves room
-        -- for them.
-        if second ~= row.priceStand then
-          second:SetPoint("LEFT", cell, "LEFT", 0, -2 * ROW.LIFT)
-        end
+        -- short -- the owner's rule is that text is read in full, never ended with "…".
+        second:SetPoint("LEFT", cell, "LEFT", 0, -2 * ROW.LIFT)
       end
       right, rightLift = cell, lift
       cell:Show()
-    end
-  end
-  if row.standMarks then
-    -- Chained leftwards from the words they belong to, so the pair stays together however long
-    -- the count beside them grows.
-    local anchor = row.priceStand
-    for i = #row.standMarks, 1, -1 do
-      local mark = row.standMarks[i]
-      mark:ClearAllPoints()
-      mark:SetPoint("RIGHT", anchor, "LEFT", anchor == row.priceStand and -5 or -2, 0)
-      anchor = mark
     end
   end
   for _, column in ipairs(COLUMNS) do
@@ -541,6 +562,7 @@ local function explain(frame, title, body)
     if GameTooltip then GameTooltip:Hide() end
   end)
 end
+List.Explain = explain -- the toolbar's WHEEL (UI/Sell/Toolbar.lua)
 
 -- @localised-keys: literals in this table ARE GC.L keys, looked up where the table is
 -- READ, not here. This is file scope, and GC.L only resolves once ApplyLocale has run
@@ -548,6 +570,8 @@ end
 -- language. The table has to close with a `}` on its own line: that is where the
 -- contract spec's scanner stops.
 local HEADER_HELP = {
+  sells = { "How often it sells", { "Of the listings of this item that ended lately, how many sold, from goldcap.gg. A dash means too few have ended to say." } },
+  left = { "Time left", { "How long until the first of your lots of this item runs out. An unsold lot comes back by mail, and its deposit is lost." } },
   cost = { "Cost per unit", { "What one of these actually cost you, averaged over the purchases still on hand.", "A dash means GoldCap does not know the cost of every unit yet. It will never guess one from the market price." } },
   listed = { "You get", { "What your lots bring in if they all sell, after the auction house's 5% cut." } },
   market = { "Market per unit", {
@@ -590,26 +614,12 @@ local function renderRows()
   renderGeneration = renderGeneration + 1
   -- One read of the bags for this whole pass (see GC.Sell._BagSnapshot); a local, so it dies with it.
   local bagSnapshot = GC.Sell._BagSnapshot()
-  -- The two decks carry DIFFERENT column sets, so the heading row has to be re-laid out when
-  -- the deck changes -- rows are laid out on every render (below) but the header is built once.
-  -- Done here rather than in the deck buttons' own handler because filterMode also moves
-  -- underneath us: onCancelQueueClick (UI/Sell/Dock.lua) sets "cancelqueue", which is the listed
-  -- deck. Every path that can change the deck ends up here, so this is the one place that
-  -- cannot be forgotten.
+  -- Read from the filter mode, which also moves underneath us: onCancelQueueClick (UI/Sell/Dock.lua)
+  -- sets "cancelqueue", which is the listed deck.
   local headerDeck = (S.filterMode == "listed" or S.filterMode == "cancelqueue") and "listed" or "post"
   -- The player's selling list (GC.Sell._QueueOpts): nil until the saved data is loaded, and then
   -- the posting deck marks every row and splits in two.
   local sellingList = headerDeck == "post" and GC.Sell._QueueOpts().marks ~= nil
-  -- ITEM stands over the names, which the selling mark moves right on the posting deck.
-  local headerInset = ROW.ICON + 10 + (sellingList and ROW.MARK_W or 0) -- and MY LOTS' ring (UI/Sell/Sold.lua)
-    + (headerDeck == "listed" and UI.Sold.RING_PAD or 0)
-  local header = UI.container and UI.container.header
-  if header and (UI.container.headerDeck ~= headerDeck or header.itemInset ~= headerInset) then
-    UI.container.headerDeck = headerDeck
-    header.itemInset = headerInset
-    paintHeaderText(header, headerDeck)
-    layoutCells(header)
-  end
   -- The GROUPS row first: its chips count what this render shows, and its height decides where
   -- the headings and the list start.
   UI.Toolbar.PaintGroups()
@@ -639,6 +649,13 @@ local function renderRows()
     -- answer re-ranked a row out from under the cursor.
     filtered = GC.SellViewModel.Settle(filtered, S.rowPlaces)
     if S.filterMode == "post" then filtered = List.DropPostedOut(filtered) end
+    if S.filterMode == "post" and UI.Look.HeldFilter() then
+      local held, heldRows = {}, UI.Look.HeldRows()
+      for _, position in ipairs(filtered) do
+        if heldRows[position.positionKey or ""] then held[#held + 1] = position end
+      end
+      filtered = held
+    end
   end
   -- MY LOTS reads in three sections (SellViewModel.LotSections); the queue's own focus state
   -- keeps the queue's order, which is the point of it.
@@ -667,7 +684,7 @@ local function renderRows()
     for _, done in ipairs(S.queueDone or {}) do heldBackReason[done.positionKey] = done.reason end
   end
   -- What every position row reads for this render (Row.PaintPosition), and MY LOTS' sold side.
-  local ctx = { onListed = onListed, heldBackReason = heldBackReason }
+  local ctx = { onListed = onListed, heldBackReason = heldBackReason, heldRows = sellingList and UI.Look.HeldRows() }
   UI.Sold.Summarize(onListed)
   local entries = {}
   -- The position whose detail panel is open, if it is on this deck at all: a deck change or a
@@ -758,9 +775,11 @@ local function renderRows()
       pushPosition(position)
     end
   end
-  if S.filterMode == "post" then ROW.pushWaiting(entries) end
+  if S.filterMode == "post" and not UI.chips.held then ROW.pushWaiting(entries) end
   -- MY LOTS: what sold, round the live lots -- the banner, SOLD OUT and the line under them.
   if S.filterMode == "listed" then entries = UI.Sold.PushEntries(entries) end
+  local fold = UI.Look.FoldFirst(entries)
+  UI.Look.Stripe(entries)
   local empty = UI.container.empty
   if #entries == 0 then
     local icon, title, line = GC.Sell._EmptyDeck()
@@ -777,6 +796,7 @@ local function renderRows()
   -- Known before any row is laid out: a docked panel takes its width out of the list's, and
   -- shownColumns reads that. The heading row and the scroll area follow whenever it changes.
   INSP.sync(openPosition ~= nil)
+  List.PaintHeader(headerDeck, sellingList, fold)
   -- Every entry has its place and height; only those on screen, a screen either side and the
   -- few the dock and the open position need get a row (List.Place).
   List.entries, List.ctx, List.bagSnapshot = entries, ctx, bagSnapshot
@@ -784,6 +804,14 @@ local function renderRows()
   List.Pin(entries, onListed)
   List.Layout()
   List.Place(true)
+  -- A row drew a figure wider than its column: the columns take it, and the rows stand again.
+  if FIT.grew then
+    FIT.grew = nil
+    List.PaintHeader(headerDeck, sellingList, fold)
+    List.Layout()
+    List.Place(true)
+    FIT.grew = nil
+  end
   List.bagSnapshot = nil -- one read of the bags per render, not kept for the scrolls after it
   UI.Inspector.PaintInspector(openPosition)
   Walk.ScheduleExpiry()
@@ -791,8 +819,34 @@ local function renderRows()
   -- The dock's item is read off the rows just placed (UI.Dock.Current), so the dock is painted
   -- after every render that placed them.
   UI.Dock.PaintQueueButton()
+  UI.Dock.PaintCancelButton() -- and MY LOTS' own, or a switch to it left the dock without its button
 end
 List.RenderRows = renderRows
+
+-- The headings for the deck on screen: its columns' words, the first of them the name of the section the
+-- list opens with (UI.Look.FoldFirst), and laid out again whenever the deck, the look or what they stand over
+-- has changed. Rows are laid out on every render; the headings are built once.
+function List.PaintHeader(deck, sellingList, fold)
+  local container = UI.container
+  local header = container and container.header
+  List.FitLook()
+  if not header then return end
+  -- ITEM stands over the names, which the selling mark moves right on the posting deck and the ring on
+  -- MY LOTS (UI/Sell/Sold.lua); a section's name starts the row, as its own line does.
+  local inset = ROW.LEFT + (fold and 0 or ROW.ICON + ROW.NAME_GAP + ((sellingList or deck == "listed") and ROW.MARK_W or 0))
+  container.headerDeck, header.itemInset = deck, inset
+  header.fold = fold and { title = UI.fmt.count(GC.L[ROW.SECTION_TITLES[fold.id]], #fold.positions),
+    hint = ROW.SECTION_HINTS[fold.id], held = fold.id == "held" } or nil
+  paintHeaderText(header, deck)
+  layoutCells(header)
+end
+
+-- After a scroll bound rows with a figure wider than its column: drawn again with room for it.
+function List.Settle()
+  if not FIT.grew then return end
+  FIT.grew = nil
+  renderRows()
+end
 
 GC.SellView.render = function(...) return UI.List.RenderRows(...) end
 GC.SellView.pin = function(...) return UI.List.Repin(...) end
@@ -806,10 +860,19 @@ function List.Build()
   container.header = header
   container.headerDeck = "post"
   header:SetPoint("TOPLEFT", 0, -UI.ListTop()); header:SetPoint("TOPRIGHT", 0, -UI.ListTop())
-  header:SetHeight(16); header.cells = {}
-  header.itemInset = ROW.ICON + 10 -- line the ITEM heading up with the names, not with the icons
+  header:SetHeight(UI.HEAD.H); header.cells = {}
+  header.itemInset = ROW.LEFT + ROW.ICON + ROW.NAME_GAP
+  -- The section the headings name, on hover: what the line it had said beside its name.
+  local foldHit = CreateFrame("Frame", nil, header)
+  foldHit:SetPoint("TOPLEFT"); foldHit:SetPoint("BOTTOMLEFT"); foldHit:SetWidth(120)
+  foldHit:EnableMouse(true)
+  foldHit:SetScript("OnEnter", function(self)
+    local fold = header.fold
+    if fold and fold.hint then UI.Look.Tip(self, fold.title, { GC.L[fold.hint] }) end
+  end)
+  foldHit:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   for _, column in ipairs(COLUMNS) do
-    local cell = Theme.Num(header, 9); cell:SetWordWrap(false); cell:SetText(""); header.cells[column.key] = cell
+    local cell = UI.Look.Text(header, "head"); cell:SetWordWrap(false); cell:SetText(""); header.cells[column.key] = cell
     -- One line, hard capped -- the pair every other single-line cell in the kit carries
     -- (UI/SniperFrame.lua's buildHeaderCell): this row is 16px tall, and a line that does
     -- not fit the height it is given is not drawn at all.
@@ -838,18 +901,23 @@ function List.Build()
   -- font -- without it the header row visually fused with row 1.
   local rule = header:CreateTexture(nil, "ARTWORK")
   local bc = Theme.color.border
-  rule:SetColorTexture(bc[1], bc[2], bc[3], bc[4])
+  rule:SetColorTexture(bc[1], bc[2], bc[3], 0.09)
   rule:SetPoint("BOTTOMLEFT"); rule:SetPoint("BOTTOMRIGHT"); rule:SetHeight(1)
   paintHeaderText(header, "post")
   layoutCells(header)
   local scroll = CreateFrame("ScrollFrame", nil, container, "UIPanelScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", 0, -(UI.ListTop() + 18))
+  scroll:SetPoint("TOPLEFT", 0, -(UI.ListTop() + UI.HEAD.H + UI.HEAD.GAP))
   container.scroll = scroll
   if Theme.QuietScrollBar then Theme.QuietScrollBar(scroll) end -- no Blizzard arrows beside a kit panel
+  local bar = scroll.ScrollBar -- 16px wide, its thumb the middle 4: between the list and the window's edge
+  if bar and bar.ClearAllPoints then
+    bar:ClearAllPoints()
+    bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 0, -2); bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 0, 2)
+  end
   -- Stops above the footer instead of running to the container's own bottom edge: the bulk
   -- action and the ledger line live there now, and a list that scrolled under them would put
   -- rows behind a control that can spend gold.
-  scroll:SetPoint("BOTTOMRIGHT", 0, UI.Dock.Height() + 6)
+  scroll:SetPoint("BOTTOMRIGHT", 0, UI.Dock.Height() + 8)
   -- The empty deck (GC.Sell._EmptyDeck): a gold tile with the reason's icon, the reason in
   -- capitals under it, and the line saying what to do, in the middle of where the rows would be.
   -- Parented to `scroll` (not `content`), so it never scrolls.
@@ -890,14 +958,15 @@ end
 -- by the GROUPS row when it changes height (UI.ListTop), never per render.
 function List.ApplyListGeometry()
   local container = UI.container
+  List.FitLook()
   local header, scroll = container.header, container.scroll
   local inset = INSP.docked() and (INSP.W + INSP.GAP) or 0
   local top = UI.ListTop()
   header:ClearAllPoints()
   header:SetPoint("TOPLEFT", 0, -top); header:SetPoint("TOPRIGHT", -inset, -top)
   scroll:ClearAllPoints()
-  scroll:SetPoint("TOPLEFT", 0, -(top + 18))
-  scroll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -inset, UI.Dock.Height() + 6)
+  scroll:SetPoint("TOPLEFT", 0, -(top + UI.HEAD.H + UI.HEAD.GAP))
+  scroll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -inset, UI.Dock.Height() + 8)
   UI.content:SetWidth(INSP.listWidth())
   layoutCells(header)
 end

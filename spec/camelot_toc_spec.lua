@@ -322,10 +322,10 @@ describe("the rail's tabs", function()
     assert.equal("Interface\\Icons\\INV_Misc_Bag_08", GC.Theme.CLASSIC.icons.bag)
   end)
 
-  -- The rail's buttons stack under the logo and the gear sits at its foot: six of them clear the
-  -- gear in the least window (UI/SniperFrame.lua's 470), and docked, under the host's portrait, in
-  -- the default one (600).
-  it("leave the gear clear with six tabs, in the least window and docked in the default one", function()
+  -- The rail's buttons stack under the logo and SETTINGS sits at its foot: six of them clear it in the
+  -- least window (UI/SniperFrame.lua's 470), and docked, under the host's portrait, in an Auction House
+  -- shorter still. Docked in WoW: Forever's, SETTINGS sat over FARM (owner, 2026-12-28).
+  it("leave SETTINGS clear with six tabs, in the least window and docked in a short Auction House", function()
     local W = require("spec.support.wow_frames")
     local restore = W.install()
     local GC = helper.loadModule("UI/Theme.lua", {})
@@ -337,18 +337,36 @@ describe("the rail's tabs", function()
       local p = W.state(widget).points[1]
       return p[5] or p[3]
     end
-    local bottom = -y(rail.logo) + W.state(rail.logo).height
-    for _, item in ipairs(GC.Theme.RAIL_ORDER) do
-      bottom = bottom - y(rail.buttons[item.key]) + W.state(rail.buttons[item.key]).height
+    -- Where the last tab ends, from the rail's top: the logo, while it shows, then the tabs.
+    local function bottom()
+      local at = W.state(rail.logo).shown and (-y(rail.logo) + W.state(rail.logo).height) or 0
+      for _, item in ipairs(GC.Theme.RAIL_ORDER) do
+        at = at - y(rail.buttons[item.key]) + W.state(rail.buttons[item.key]).height
+      end
+      return at
     end
     local gearTop = y(rail.gear) + W.state(rail.gear).height
+    local function fits(height, inset)
+      rail.frame:SetHeight(height)
+      rail.SetTopInset(inset)
+      local at = bottom()
+      assert.is_true(at + 4 <= height - gearTop, ("%d tall, inset %d: tabs end at %d, SETTINGS starts at %d")
+        :format(height, inset, at, height - gearTop))
+    end
+    fits(470, 0)
+    assert.equal(44, W.state(rail.logo).height) -- the least window keeps the logo whole
+    fits(600, 28)
+    fits(470, 28)
+    assert.is_true(W.state(rail.logo).shown) -- a smaller logo, still there
+    fits(430, 28)
+    assert.is_false(W.state(rail.logo).shown) -- shorter still, the logo goes
     -- Retail's four keep their 8px apart.
     local retail = helper.loadModule("UI/Theme.lua", {})
     local four = retail.Theme.Rail(CreateFrame("Frame"))
+    four.frame:SetHeight(470)
+    four.Fit()
     assert.equal(-8, y(four.buttons.sell))
     assert.equal(-8, y(four.buttons.buy))
     restore()
-    assert.is_true(bottom + 4 <= 470 - gearTop, ("buttons end at %d, the gear starts at %d"):format(bottom, 470 - gearTop))
-    assert.is_true(bottom + 28 + 4 <= 600 - gearTop, "docked")
   end)
 end)

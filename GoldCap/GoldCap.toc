@@ -122,6 +122,7 @@ Core/MailPress.lua
 Core/Hoard.lua
 Core/BoardRows.lua
 Core/BoardNew.lua
+Core/BoardHold.lua
 Core/DealCard.lua
 Core/DealWeek.lua
 Core/BuyOverLimit.lua
@@ -167,12 +168,14 @@ UI/OptionsPage.lua
 UI/VendorListDialog.lua
 UI/SniperInspector.lua
 UI/DealSound.lua
+UI/SessionStats.lua
 UI/SniperFrame.lua
 UI/AuctionHouseTab.lua
 UI/SellViewModel.lua
 UI/Sell/Frame.lua
 UI/Sell/Book.lua
 UI/Sell/Row.lua
+UI/Sell/Look.lua
 UI/Sell/Tooltips.lua
 UI/Sell/Inspector.lua
 UI/Sell/List.lua
@@ -208,6 +211,7 @@ UI/CraftStrip.lua
 UI/CraftPanel.lua
 UI/CraftPanel_Retail.lua
 UI/CraftQueueView.lua
+UI/SettingsControls.lua
 UI/SettingsFrame.lua
 Services/PublicAPI.lua
 Core/Init.lua

@@ -74,7 +74,6 @@ GC.Locales.ruRU = {
   ["%s -> %s per unit    total %s -> %s"] = "%s -> %s за штуку    всего %s -> %s",
   ["%s ahead"] = "%s впереди",
   ["%s needs a number, for example /gc weights %s 1.5"] = "%s: нужно число, например /gc weights %s 1.5",
-  ["%s under you"] = "%s дешевле вас",
   ["%s units in %d prices"] = "%s шт. по %d ценам",
   ["%s · %s under market"] = "%s · на %s ниже рынка",
   ["%s · at market price"] = "%s · по рыночной цене",
@@ -95,7 +94,6 @@ GC.Locales.ruRU = {
   ["AUTO"] = "АВТО",
   ["AUTO · SCANNING"] = "АВТО · СКАН",
   ["AUTO · FULL SCAN"] = "АВТО · ПОЛНЫЙ СКАН",
-  ["AUTOMATION & ALERTS"] = "АВТОМАТИКА И ОПОВЕЩЕНИЯ",
   ["AVOID"] = "ИЗБЕГАТЬ",
   ["Above this 24-hour rise the market value is treated as a spike and deflated."] =
     "Выше этого роста за 24 часа рыночная стоимость считается всплеском и занижается.",
@@ -112,11 +110,9 @@ GC.Locales.ruRU = {
   ["The auction house did not answer. GoldCap asks again on its own."] =
     "Аукцион не ответил. GoldCap сам спросит ещё раз.",
   ["Auction House is not open"] = "Аукцион не открыт",
-  ["Auto-scan on next AH visit"] = "Автоскан при следующем визите на АД",
   ["Auto: keeps Full Scan running continuously, yielding instantly whenever you buy, search the Auction House yourself, or check your mail. Click to toggle."] =
     "Авто: держит полное сканирование включённым постоянно и мгновенно уступает, когда вы покупаете, поищите на аукционе сами или проверьте почту. Клик переключает.",
   ["Avoid"] = "Избегать",
-  ["BOOKS %d/%d"] = "СТАКАНЫ %d/%d",
   ["BUY (unverified)"] = "КУПИТЬ (без проверки)",
   ["Background check"] = "Фоновая проверка",
   ["Blizzard has not published the riding cost yet. Type /gc mount and the cost you expect."] =
@@ -138,7 +134,6 @@ GC.Locales.ruRU = {
   ["CANCELLING…"] = "ОТМЕНА…",
   ["CONFIRM"] = "ПОДТВЕРДИТЬ",
   ["COST"] = "ЗАКУП",
-  ["COST / UNIT"] = "СЕБЕСТ. / ШТ",
   ["Can't price this"] = "Цену не оценить",
   ["Cancel"] = "Отмена",
   ["Cancel lot"] = "Отменить",
@@ -226,7 +221,6 @@ GC.Locales.ruRU = {
   ["Play a little longer for an estimate of your pace."] = "Поиграйте ещё немного, чтобы оценить ваш темп.",
   ["RAISE CAP TO %s"] = "ПОДНЯТЬ ДО %s",
   ["SET CAP TO %s"] = "ПОТОЛОК %s",
-  ["RISK CHECKS"] = "ПРОВЕРКА РИСКА",
   ["ROAD TO 40"] = "ПУТЬ К 40 УРОВНЮ",
   ["Raise cap to %s"] = "Поднять потолок до %s",
   ["Road to 40 with GoldCap: %s of %s for my mount (%d%%)."] =
@@ -247,18 +241,13 @@ GC.Locales.ruRU = {
     "В этом лоте больше штук, чем ваш «Макс. штук за одну покупку».",
   ["Could not find the queue's next lot to cancel. Try again"] =
     "Не нашли следующий лот в очереди на отмену. Попробуйте ещё раз",
-  ["DEFAULTS"] = "ПО УМОЛЧАНИЮ",
   ["DISC"] = "СКИДКА",
-  ["DISPLAY"] = "ОТОБРАЖЕНИЕ",
   ["DONE"] = "ГОТОВО",
-  ["Default listing length for the Sell tab."] = "Срок выставления по умолчанию для вкладки Продажа.",
-  ["Default: %s"] = "По умолчанию: %s",
   ["Deletes a hand-entered cost you typed into Set cost, never a purchase GoldCap itself captured or matched to your mail."] =
     "Удаляет только себестоимость, введённую вручную в «Указать цену», но не покупку, которую GoldCap поймал сам или сопоставил с почтой.",
   ["Discount"] = "Скидка",
   ["Discount vs market value from your GoldCap import"] =
     "Скидка от рыночной стоимости из вашего импорта GoldCap",
-  ["Dump-trend cap %"] = "Порог падающего тренда %",
   ["Duration"] = "Срок",
   ["Enlarge the window to see details"] = "Увеличьте окно, чтобы видеть детали",
   ["Enter a whole quantity"] = "Введите целое количество",
@@ -274,7 +263,6 @@ GC.Locales.ruRU = {
   ["Finish the pending post first"] = "Сначала завершите текущее выставление",
   ["Finish the pending post or repost first"] =
     "Сначала завершите текущее выставление или перевыставление",
-  ["Font scale"] = "Масштаб шрифта",
   ["Full pass over them: %.1fs"] = "Полный проход по ним: %.1fс",
   ["Full pass over them: measuring..."] = "Полный проход по ним: измеряем...",
   ["GOLDCAP"] = "GOLDCAP",
@@ -323,7 +311,6 @@ GC.Locales.ruRU = {
   ["Language changed. Type /reload to apply it everywhere."] =
     "Язык изменён. Введите /reload, чтобы применить его везде.",
   ["Skin"] = "Оформление",
-  ["Applies after a reload"] = "Применится после перезагрузки",
   ["Reload now"] = "Перезагрузить сейчас",
   ["the chosen skin could not be applied, so this session uses the GoldCap skin"] =
     "не удалось применить выбранное оформление, в этом сеансе используется оформление GoldCap",
@@ -348,11 +335,6 @@ GC.Locales.ruRU = {
   ["MATCH"] = "СРАВНЯТЬ",
   ["Market per unit"] = "Рынок за штуку",
   ["Market reference"] = "Рыночный ориентир",
-  ["Max units per buy"] = "Макс. штук за одну покупку",
-  ["Max wallet per buy %"] = "Макс. доля кошелька на покупку %",
-  ["Min profit per buy (gold)"] = "Минимальная прибыль с покупки (золото)",
-  ["%s: min profit per buy"] = "%s: мин. прибыль с покупки",
-  ["%s: min profit per item"] = "%s: мин. прибыль с предмета",
   ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
     "На вкладке %s пропускать покупку, если вся покупка после комиссии аукциона приносит меньше этой суммы. Вводите так: 20c, 5s или 1g. 0 значит без минимума.",
   ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
@@ -369,7 +351,6 @@ GC.Locales.ruRU = {
   ["Use the default cap"] = "Потолок по умолчанию",
   ["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."] =
     "При 5% и выше лот ниже цены торговца может тратить половину вашего золота, ниже рынка четверть, или эту долю, если она больше.",
-  ["Min return per buy %"] = "Мин. доходность покупки %",
   ["Missing cost"] = "Нет себестоимости",
   ["NO LIVE PRICE YET"] = "ПОКА НЕТ ЖИВОЙ ЦЕНЫ",
   ["YOUR LISTS"] = "ВАШИ СПИСКИ",
@@ -429,12 +410,10 @@ GC.Locales.ruRU = {
   ["Open the Auction House first."] = "Сначала откройте аукцион.",
   ["Open the Auction House to begin scanning."] = "Откройте аукцион, чтобы начать сканирование.",
   ["Open the deals board. /gc for commands."] = "Открыть доску сделок. /gc покажет команды.",
-  ["POSTING"] = "ВЫСТАВЛЕНИЕ",
   ["POSTING…"] = "ВЫСТАВЛЯЕМ…",
   ["PRICE"] = "ЦЕНА",
   ["PRICE ROSE %.1fx"] = "ЦЕНА ВЫРОСЛА В %.1fx",
   ["PRICED TOO LOW %d"] = "СЛИШКОМ ДЁШЕВО %d",
-  ["PRICING %d/%d"] = "ЦЕНЫ %d/%d",
   ["PRICING…"] = "ЦЕНЫ…",
   ["PROFIT"] = "ПРИБЫЛЬ",
   ["PROFIT / UNIT"] = "ПРИБЫЛЬ / ШТ",
@@ -443,16 +422,6 @@ GC.Locales.ruRU = {
   ["Paste your realm string from goldcap.gg and press Import."] =
     "Вставьте строку своего реалма с goldcap.gg и нажмите Import.",
   ["Per-unit price of this auction"] = "Цена за одну штуку в этом лоте",
-  ["Play a sound when a checked deal turns SAFE."] =
-    "Проигрывать звук, когда проверенная сделка становится SAFE.",
-  ["Deal sound"] =
-    "Звук сделки",
-  ["The sound a deal makes when it turns SAFE or a new one shows up. Pick one to hear it."] =
-    "Звук, когда сделка становится SAFE или появляется новая. Выберите звук, чтобы его услышать.",
-  ["Even with sound effects off"] =
-    "Даже с выключенными эффектами",
-  ["On: the deal sound plays at the game's master volume, even with sound effects muted. Off: it follows the sound effects volume."] =
-    "Вкл.: звук сделки играет на общей громкости игры, даже если звуковые эффекты выключены. Выкл.: он следует громкости эффектов.",
   ["Coins"] =
     "Монеты",
   ["Whisper"] =
@@ -496,7 +465,6 @@ GC.Locales.ruRU = {
   ["Quantity is capped by how fast this item actually sells."] =
     "Количество ограничено тем, как быстро предмет реально продаётся.",
   ["REFRESH"] = "ОБНОВИТЬ",
-  ["RESET WINDOW"] = "СБРОСИТЬ ОКНО",
   ["Reason"] = "Причина",
   ["Refresh"] = "Обновить",
   ["Refresh waiting for prior result"] = "Обновление ждёт предыдущий результат",
@@ -518,11 +486,8 @@ GC.Locales.ruRU = {
   ["SAFE +%s"] = "БЕЗОПАСНО +%s",
   ["SAFE = the live check approved this buy, at the profit shown"] =
     "БЕЗОПАСНО = живая проверка одобрила эту покупку с показанной прибылью",
-  ["SAVED INSTANTLY · ESC OR DONE TO CLOSE"] =
-    "СОХРАНЯЕТСЯ СРАЗУ · ESC ИЛИ DONE, ЧТОБЫ ЗАКРЫТЬ",
   ["SCAN"] = "СКАН",
   ["SCANNING…"] = "СКАНИРУЕМ…",
-  ["SESSION %s%s · BUYS %d"] = "СЕССИЯ %s%s · ПОКУПКИ %d",
   ["Sales are costed from your oldest units first"] =
     "Продажи списываются сначала со старейших единиц",
   ["Search"] = "Поиск",
@@ -544,8 +509,6 @@ GC.Locales.ruRU = {
   ["You can wear it in %d levels"] = "Можно будет надеть через %d ур.",
   ["You can wear it next level"] = "Можно будет надеть на следующем уровне",
   ["Not an upgrade for your %s: nothing here you use"] = "Не улучшение для вашего класса (%s): здесь нет ничего, что вы используете",
-  ["Sell tab posts one rung above the cheapest ask when the book says it sells just as fast."] =
-    "Вкладка Продажа выставляет на одну ступень выше самой дешёвой заявки, если книга ордеров показывает такую же скорость продажи.",
   ["Sell-through"] = "Выкупаемость",
   ["Sellers"] = "Продавцов",
   ["Sells too rarely: you would be holding it for a long time."] =
@@ -562,29 +525,30 @@ GC.Locales.ruRU = {
   ["Sold/day"] = "Продаж в день",
   ["Sort by it to decide what to Check first, not to decide what to buy."] =
     "Сортируйте по нему, чтобы решить, что проверить первым, а не что покупать.",
-  ["Sound on SAFE deal"] = "Звук на сделке SAFE",
   ["Source"] = "Источник",
   ["Source age"] = "Возраст источника",
-  ["Spike-trend threshold %"] = "Порог всплеска цены %",
-  ["Start scanning as soon as the auction house opens."] =
-    "Начинать сканирование сразу при открытии аукционного дома.",
-  ["Open GoldCap with the auction house"] = "Открывать GoldCap вместе с аукционом",
-  ["Show the GoldCap window as soon as the auction house opens."] = "Показывать окно GoldCap сразу при открытии аукционного дома.",
-  ["Off: open it from the GoldCap tab at the bottom of the auction house, or type /gc sniper."] = "Если выключено, откройте окно вкладкой GoldCap внизу аукциона или командой /gc sniper.",
   ["Game language"] = "Язык игры",
   ["Status"] = "Статус",
-  ["Stop and open the buy window on your price"] = "Остановить и открыть окно покупки по вашей цене",
   ["DEALS: next step"] = "DEALS: следующий шаг",
   ["DEALS: next deal"] = "DEALS: следующая сделка",
   ["DEALS: previous deal"] = "DEALS: предыдущая сделка",
   ["DEALS: hide deal"] = "DEALS: скрыть сделку",
-  ["Mouse wheel on the buy window"] = "Колесо мыши в окне покупки",
-  ["Buy from the list in one click"] = "Покупка из списка в один клик",
+  ["Buy with the mouse wheel"] = "Покупка колесом мыши",
+  ["To post"] = "Выставить",
+  ["My lots"] = "Мои лоты",
+  ["WHEEL"] = "КОЛЕСО",
+  ["Lit: each turn of the mouse wheel anywhere on this tab buys the deal framed in gold, once its lightning mark has been up for half a second. Dark: the wheel scrolls the list. It is dark again each time you open the auction house."] =
+    "Горит: каждый поворот колеса мыши в любом месте этой вкладки покупает сделку в золотой рамке, когда её молния видна уже полсекунды. Не горит: колесо прокручивает список. При каждом открытии аукциона кнопка снова выключена.",
+  ["The wheel buys. Press the button to scroll again"] = "Колесо покупает. Нажмите кнопку, чтобы листать список",
   ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row. If you press sooner, the button reads “...” until the mark comes up: press again to buy. The buy window opens only if something changed. When off, BUY always opens the buy window."] =
     "Если включено, КУПИТЬ в списке DEALS покупает сразу, пока на кнопке значок молнии (он появляется через мгновение после того, как курсор встал на строку). Если нажать раньше, на кнопке стоит «...», пока молния не появится: нажмите ещё раз, чтобы купить. Окно покупки открывается, только если что-то изменилось. Если выключено, КУПИТЬ всегда открывает окно покупки.",
   ["Buying"] = "Покупаю",
-  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
-    "Каждый щелчок колеса мыши над окном покупки нажимает его главную кнопку: Проверка, Купить или Подтвердить, один шаг за щелчок. Чтобы нажимать клавишей, назначьте «DEALS: следующий шаг» в разделе GoldCap в назначении клавиш.",
+  ["Post with the mouse wheel"] = "Выставление колесом мыши",
+  ["Lit: each turn of the mouse wheel anywhere on this tab posts the item framed in gold, once it has been there for half a second. Rest the cursor on another item and the wheel posts that one. An item that would lose you money, or one the game asks you to confirm, is passed over. Dark: the wheel scrolls the list. It is dark again each time you open the auction house."] =
+    "Горит: каждый поворот колеса мыши в любом месте этой вкладки выставляет предмет в золотой рамке, когда он стоит там уже полсекунды. Задержите курсор на другом предмете, и колесо выставит его. Предмет, на котором вы потеряете золото, или тот, который игра просит подтвердить, пропускается. Не горит: колесо прокручивает список. При каждом открытии аукциона кнопка снова выключена.",
+  ["The wheel posts. Press the button to scroll again"] = "Колесо выставляет. Нажмите кнопку, чтобы листать список",
+  ["Passed over %s: %s"] = "Пропущено, %s: %s",
+  ["the game asks you to confirm it"] = "игра просит подтвердить",
   ["Stress exit unit"] = "Цена стресс-выхода",
   ["Stress profit"] = "Стресс-прибыль",
   ["THE BOOK"] = "СТАКАН ЗАЯВОК",
@@ -661,14 +625,12 @@ GC.Locales.ruRU = {
   ["WATCH (computed SAFE)"] = "WATCH (расчёт БЕЗОПАСНО)",
   ["WATCH = the live check refused it. Hover the row for the reason"] =
     "СЛЕДИТЬ = живая проверка отказала. Наведите на строку, чтобы увидеть причину",
-  ["WHAT COUNTS AS A DEAL"] = "ЧТО СЧИТАЕТСЯ СДЕЛКОЙ",
   ["WHAT TO DO"] = "ЧТО ДЕЛАТЬ",
   ["WHAT YOU PAID"] = "СКОЛЬКО ВЫ ЗАПЛАТИЛИ",
   ["Waiting for Auction House…"] = "Ждём аукцион…",
   ["Waiting for a live price"] = "Ждём живую цену",
   ["Waiting for the Auction House…"] = "Ждём аукцион…",
   ["Waiting for the purchase to finish…"] = "Ждём завершения покупки…",
-  ["Wall absorb window (hours)"] = "Окно поглощения стены (часы)",
   ["Watching closely: %d item%s"] = "Пристально следим: %d предмет%s",
   ["Watching: pinned, but not a deal right now"] =
     "Следим: закреплено, но сейчас это не сделка",
@@ -677,9 +639,6 @@ GC.Locales.ruRU = {
   ["What to do"] = "Что делать",
   ["What you clear on one unit if it sells at the market price: sale price, minus the 5% Auction House cut, minus your cost."] =
     "Сколько остаётся с одной штуки при продаже по рынку: цена продажи минус 5% комиссии аукциона минус ваша себестоимость.",
-  ["When a listing meets a price you set on the site, stop scanning and open its buy window."] =
-    "Когда лот достигает цены, заданной вами на сайте, сканирование останавливается и открывается окно покупки.",
-  ["Window position & size"] = "Позиция и размер окна",
   ["Won't buy"] = "Не куплю",
   ["Worst case back"] = "Вернётся в худшем случае",
   ["YOUR LOTS"] = "ВАШИ ЛОТЫ",
@@ -754,6 +713,7 @@ GC.Locales.ruRU = {
   ["auto: paused"] = "авто: пауза",
   ["auto: browsing gear"] = "авто: идёт обход снаряжения",
   ["below the %s breakeven"] = "ниже точки безубыточности %s",
+  ["below cost"] = "ниже закупа",
   ["below the %s you paid"] = "ниже %s, которые вы заплатили",
   ["big buy"] = "крупная покупка",
   ["bought %d"] = "куплено %d",
@@ -1076,7 +1036,46 @@ GC.Locales.ruRU = {
   ["Sold at the AH value of %s, the %d make %s."] = "По цене аукциона %s эти %d принесут %s.",
   ["If it must sell now, a copper under the next listing at %s: %s."] = "Если продавать сразу, на медяк дешевле следующего лота, по %s: %s.",
   ["STRESS EXIT"] = "СРОЧНАЯ ПРОДАЖА",
-  ["SESSION %s · SAFE %s · BUYS %d"] = "СЕССИЯ %s · НАВЕРНЯКА %s · ПОКУПОК %d",
+  ["This visit"] = "За этот визит",
+  ["Bought: %d, spent: %s"] = "Куплено: %d, потрачено: %s",
+  ["What they should make once sold: %s"] = "Сколько должны принести после продажи: %s",
+  ["1 buy"] = "1 покупка",
+  ["%d buys"] = "покупок: %d",
+  ["profit once all of it sells"] = "прибыль, когда всё продастся",
+  ["deals sniped"] = "куплено",
+  ["spent"] = "потрачено",
+  ["return"] = "доходность",
+  ["Best finds"] = "Лучшие находки",
+  ["bought for %s"] = "куплено за %s",
+  ["bought %d for %s"] = "куплено %d за %s",
+  ["Click for your best finds."] = "Нажмите, чтобы увидеть лучшие находки.",
+  ["Not looking for deals"] = "Не ищет сделки",
+  ["Press AUTO to start"] = "Нажмите АВТО, чтобы начать",
+  ["Waiting for you to buy, %s s"] = "Ждёт вашей покупки, %s с",
+  ["Waiting for you, %s s"] = "Ждёт вас, %s с",
+  ["Waiting, %s s"] = "Ждёт, %s с",
+  ["Scanning the auction house"] = "Сканирует аукцион",
+  ["Looking for new listings"] = "Ищет новые лоты",
+  ["Looking through pets"] = "Смотрит питомцев",
+  ["Looking through armor"] = "Смотрит броню",
+  ["Looking through weapons"] = "Смотрит оружие",
+  ["Next check in %s s"] = "Следующая проверка через %s с",
+  ["Checking %s items"] = "Проверяет предметы: %s",
+  ["Looking through the auction house"] = "Просматривает аукцион",
+  ["Looking for deals"] = "Ищет сделки",
+  ["No deals"] = "Сделок нет",
+  ["1 deal"] = "1 сделка",
+  ["%s in the last 5 min"] = "%s за последние 5 мин",
+  ["%s in 5 min"] = "%s за 5 мин",
+  ["AUTO in the last 5 minutes"] = "АВТО за последние 5 минут",
+  ["Looked cheap"] = "Выглядело дёшево",
+  ["Checked at the auctioneer"] = "Проверено у аукциониста",
+  ["Worth buying"] = "Стоит купить",
+  ["A full scan is running."] = "Идёт полный скан.",
+  ["The next full scan is in %s min."] = "Следующий полный скан через %s мин.",
+  ["A full scan can start now."] = "Полный скан можно начать сейчас.",
+  ["Searching"] = "Ищет",
+  ["Scanning"] = "Сканирует",
   ["ALL ON GOLDCAP.GG"] = "ВСЁ НА GOLDCAP.GG",
   ["buy at %s or less, vendor pays %s"] = "покупать до %s, торговец платит %s",
   ["buy at %s or less, AH value %s"] = "покупать до %s, цена на аукционе %s",
@@ -1211,7 +1210,6 @@ GC.Locales.ruRU = {
   ["Alerts"] = "Оповещения",
   ["BUY"] = "ВЗЯТЬ",
   ["BUY %d"] = "КУПИТЬ %d",
-  ["Buy cap (% of usual price)"] = "Потолок покупки (% от обычной цены)",
   ["Buy run"] = "закупка BUY",
   ["COMMODITIES"] = "ТОВАРЫ",
   ["Cap: %d%%"] = "Потолок: %d%%",
@@ -1233,23 +1231,19 @@ GC.Locales.ruRU = {
   ["ITEMS"] = "ПРЕДМЕТЫ",
   ["FLIPS"] = "ПЕРЕПРОДАЖА",
   ["LISTED AS"] = "ВЫСТАВЛЕНО",
-  ["MY LOTS %d"] = "МОИ ЛОТЫ %d",
   ["NEED"] = "НУЖНО",
   ["NO COST"] = "БЕЗ ЧЕКА",
   ["NOW"] = "СЕЙЧАС",
   ["No gear, pets or recipes under their region price right now."] =
     "Сейчас нет снаряжения, питомцев или рецептов дешевле цены по региону.",
   ["Nothing to watch on this board yet."] = "На этой доске пока нечего отслеживать.",
-  ["PRICE / UNIT"] = "ЦЕНА / ШТ",
   ["READY"] = "ГОТОВО",
   ["REAGENT"] = "РЕАГЕНТ",
   ["REFUSED %d"] = "ОТКАЗЫ %d",
   ["Restore %s"] = "Вернуть %s",
-  ["TO POST %d"] = "ВЫСТАВИТЬ %d",
   ["The BUY tab never pays more than this share of the usual price for a line; it buys what fits and leaves the rest."] =
     "Вкладка BUY никогда не платит за строку больше этой доли обычной цены: покупает то, что укладывается, а остальное оставляет.",
   ["Total: %s"] = "Итого: %s",
-  ["UNDER YOU"] = "ПОД ВАМИ",
   ["USUAL"] = "ОБЫЧНО",
   ["YOU GET"] = "ПОЛУЧИТЕ",
   ["auction house error"] = "ошибка аукциона",
@@ -1449,7 +1443,7 @@ GC.Locales.ruRU = {
   ["SELLING %d"] = "ПРОДАЮ %d",
   ["NOT SELLING %d"] = "НЕ ПРОДАЮ %d",
   ["POST lists these"] = "их выставляет ВЫСТАВИТЬ",
-  ["click one to post it"] = "щёлкните, чтобы выставить",
+  ["Tick one to have POST list it."] = "Отметьте предмет, и ВЫСТАВИТЬ его выставит.",
   ["Selling"] = "Продаю",
   ["Not selling"] = "Не продаю",
   ["POST lists it, and so does the key for posting the next item."] = "Выставляют ВЫСТАВИТЬ и клавиша для следующего предмета.",
@@ -1460,10 +1454,8 @@ GC.Locales.ruRU = {
   ["POST passes it by until you close the auction house. Click to have POST list it again."] =
     "ВЫСТАВИТЬ пропускает его, пока вы не закроете аукцион. Щёлкните, чтобы ВЫСТАВИТЬ снова его выставлял.",
   ["Mark what to sell with the circle"] = "Отметьте кружком, что продавать",
-  ["PROCEEDS"] = "ВЫРУЧКА",
   ["What everything POST lists brings in if it sells at these prices, after the auction house's 5% cut."] = "Сколько принесёт всё, что выставит ВЫСТАВИТЬ, если продастся по этим ценам, за вычетом 5% комиссии аукциона.",
   ["What your lots bring in if they all sell, after the auction house's 5% cut."] = "Сколько принесут ваши лоты, если продадутся все, за вычетом 5% комиссии аукциона.",
-  ["PROCEEDS less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it."] = "ВЫРУЧКА минус то, что вы заплатили за этот товар. Видна, только пока GoldCap знает, сколько вы заплатили за весь товар.",
   ["HOW MANY"] = "СКОЛЬКО",
   ["MAX"] = "ВСЁ",
   ["skipped"] = "пропущено",
@@ -1637,8 +1629,6 @@ GC.Locales.ruRU = {
   ["under group floor"] = "ниже порога группы",
   ["the market is under your group's floor. Type a price to post anyway"] = "рынок ниже порога вашей группы. Введите цену, чтобы всё равно выставить",
   -- Followed groups: cancel by a group's floor, and the cancel threshold.
-  ["Min. undercut to cancel (%)"] = "Мин. перебив для снятия (%)",
-  ["Cancel only when someone undercuts you by more than this percent. At 0 any undercut counts. Lots far below their value are always queued."] = "Снимать лот, только если вас перебили больше чем на этот процент. При 0 считается любой перебив. Лоты намного дешевле своей цены попадают в очередь всегда.",
   ["small undercut"] = "мелкий перебив",
   ["relisting would go under your group's floor. Hold"] = "перевыставление ушло бы ниже порога вашей группы. Придержите",
   ["undercut by less than your cancel setting. Hold"] = "перебили меньше, чем задано в настройке снятия. Придержите",
@@ -1651,8 +1641,6 @@ GC.Locales.ruRU = {
   ["Press again to cancel the next lot"] = "Нажмите ещё раз, чтобы отменить следующий лот",
   ["Stopped: 20 seconds without a press"] = "Остановлено: 20 секунд без нажатия",
   ["Stop"] = "Стоп",
-  ["VENDOR"] = "ТОРГОВЕЦ",
-  ["Better at vendor"] = "Выгоднее торговцу",
   ["Forget kept items"] = "Забыть сохранённые предметы",
   ["Sell to vendor lists unbound items a vendor pays as much for as the auction house would after its cut, judged only by an auction house price from the last 24 hours, never by the prices built into the addon. Grey items are left to the vendor window's own Sell All Junk button."] = "Продать торговцу показывает непривязанные предметы, за которые торговец платит столько же, сколько аукцион после своей комиссии, только по цене аукциона за последние 24 часа, никогда по ценам, встроенным в аддон. Серые предметы остаются кнопке продажи хлама в окне торговца.",
   ["Sell to vendor"] = "Продать торговцу",
@@ -1691,12 +1679,7 @@ GC.Locales.ruRU = {
   ["Hide this panel"] = "Скрыть эту панель",
   ["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."] =
     "Кнопка GoldCap у края окна вернёт её. В НАСТРОЙКАХ, ОТОБРАЖЕНИЕ, отключается и то и другое.",
-  ["Profession window panel"] = "Панель у окна профессии",
-  ["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."] =
-    "GoldCap рядом с окном профессии: что выгодно крафтить, ваша очередь крафта и кнопка, которая их возвращает. Если выключить, GoldCap ничего там не показывает.",
   ["Note at vendors"] = "Заметка у торговца",
-  ["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."] =
-    "Рядом с окном торговца: сколько предметов в ваших сумках на аукционе стоят больше и на сколько.",
   ["Show the GoldCap panel: Worth crafting and your craft queue."] = "Показать панель GoldCap: Выгодно крафтить и очередь крафта.",
   ["1 more recipe makes no profit now."] = "Ещё 1 рецепт сейчас не приносит прибыли.",
   ["%d more recipes make no profit now."] = "Ещё рецептов без прибыли сейчас: %d.",
@@ -1847,7 +1830,6 @@ GC.Locales.ruRU = {
   ["Posting %s: %d of %d done"] = "Выставляем %s: готово %d из %d",
   ["your default from Settings"] = "ваша по умолчанию из настроек",
   ["%s never posts under %s"] = "%s никогда не выставляется ниже %s",
-  ["Default price"] = "Цена по умолчанию",
   ["Every item opens at this price. A group's floor still holds, and a price under what you paid still shows in red."] = "Каждый предмет открывается с этой ценой. Порог группы по-прежнему действует, а цена ниже цены покупки по-прежнему горит красным.",
   ["Sells here within a day"] = "Здесь продаётся за день",
   ["Sells here in about 1 day"] = "Здесь продаётся примерно за 1 день",
@@ -2044,12 +2026,12 @@ GC.Locales.ruRU = {
   ["Keeps coming back"] = "Постоянно возвращается",
   ["Earns under %s"] = "Доход меньше %s",
   ["Raise: next price is %d%% higher"] = "Поднять: следующая цена выше на %d%%",
-  ["Your %d already up cover about %d h of sales. Type a number or press MAX to post more."] =
-    "Уже выставленных %d шт. хватит примерно на %d ч продаж. Введите число или нажмите ВСЁ, чтобы выставить больше.",
+  ["Your %d already up cover about %d h of sales. POST lists %d more."] =
+    "Уже выставленных %d шт. хватит примерно на %d ч продаж. ВЫСТАВИТЬ добавит ещё %d шт.",
   ["Enough of these are up already. Press POST again to list yours anyway"] =
     "Выставленных уже хватает. Нажмите «ВЫСТАВИТЬ» ещё раз, чтобы всё равно выставить",
   -- SELL: sale pace, duration and returns on WoW: Forever.
-  ["About %d sell in %d h on this auction house."] = "Около %d шт. продаётся за %d ч на этом аукционе.",
+  ["About %d sell in %d h on this auction house."] = "Здесь продаётся около %d шт. за %d ч.",
   ["Nobody bought this here in the last %d days. Posting 1 to test the price."] =
     "Здесь это никто не покупал последние %d дн. Выставляется 1 шт., чтобы проверить цену.",
   ["Nobody bought this here in the last day. Posting 1 to test the price."] =
@@ -2124,17 +2106,7 @@ GC.Locales.ruRU = {
   ["Upgrades"] = "Улучшения",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
   ["Choose stats"] = "Выбрать статы",
-  ["TOOLTIPS"] = "ПОДСКАЗКА",
-  ["Disenchant value"] = "Цена распыления",
-  ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Под снаряжением в подсказке предмета: сколько в среднем даёт одно распыление по ценам вашего скана.",
-  ["Disenchant materials"] = "Материалы распыления",
-  ["Under the disenchant value: each material with how many, its price and its chance."] = "Под ценой распыления: каждый материал, его количество, цена и шанс.",
   ["%d-day median price"] = "Медианная цена за %d дн.",
-  ["Last 7 days' sales"] = "Продажи за 7 дней",
-  ["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."] =
-    "В подсказке предмета: медианная цена, по которой он продавался на вашем аукционе за последние 7 дней, и сколько продаётся в день. Нужен GoldCap Companion.",
-  ["Gear upgrades"] = "Улучшения экипировки",
-  ["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."] = "Под экипировкой в подсказке предмета: лучше ли она того, что на вас надето, по весам характеристик вкладки HERO, и что изменится.",
   ["%d min ago"] = "%d мин назад",
   ["%d h ago"] = "%d ч назад",
   ["%d of %d sold · %d left"] = "продано %d из %d · осталось %d",
@@ -2158,7 +2130,6 @@ GC.Locales.ruRU = {
   ["+%d more"] = "ещё +%d",
   ["STILL ON THE AH %s after the 5%% cut"] = "ЕЩЁ НА АУКЦИОНЕ %s после комиссии 5%%",
   ["Sold-out lots leave once you open the mail"] = "Распроданные лоты уйдут, когда откроешь почту",
-  ["%d SOLD"] = "ПРОДАНО %d",
   ["%s listed"] = "%s выставлено",
   ["%s too pricey"] = "%s слишком дорого",
   ["%s · CHECKED %s AGO"] = "%s · ПРОВЕРЕНО %s НАЗАД",
@@ -2291,7 +2262,6 @@ GC.Locales.ruRU = {
     "Продаётся %d%% лотов",
   ["%d%% of listings sell"] =
     "%d%% лотов продаётся",
-  ["Lowest item quality"] = "Минимальное качество предмета",
   ["DEALS leaves out items under this quality when they are only cheap. Under what a vendor pays, your price, a group you follow or a pin still show."] =
     "DEALS не показывает предметы ниже этого качества, если они просто дешёвые. Ниже цены торговца, ваша цена, группа, на которую вы подписаны, и закреплённые предметы показываются по-прежнему.",
   ["Poor"] = "Низкое",
@@ -2301,51 +2271,11 @@ GC.Locales.ruRU = {
   ["Epic"] = "Эпическое",
   ["You already hold %d"] = "У вас уже есть: %d",
   -- DEALS' AUTO readout and tooltip (Core/AutoReadout.lua).
-  ["%s checked"] = "проверено: %s",
   ["%s deals"] = "сделки: %s",
-  ["%s finds"] = "находки: %s",
   ["%s items"] = "предметы: %s",
-  ["%s req/min"] = "запросов в мин.: %s",
-  ["%s s"] = "%s с",
-  ["%s targets"] = "цели: %s",
-  ["5 min: %s"] = "5 мин: %s",
-  ["Armor: page %s"] = "Броня: стр. %s",
-  ["Checks waiting: %s"] = "Ждут проверки: %s",
-  ["Full scan running"] = "Идёт полное сканирование",
-  ["Full scan: %s"] = "Полное сканирование: %s",
-  ["Gear loop: %s"] = "Обход снаряжения: %s",
-  ["Hot items: %s"] = "Горячие предметы: %s",
-  ["Items poll: %s"] = "Опрос предметов: %s",
-  ["Items: next round in %s s"] = "Предметы: новый круг через %s с",
-  ["Items: round %s"] = "Предметы: круг %s",
-  ["Last lap %s s ago"] = "Круг закончен %s с назад",
-  ["Last lap: %s"] = "Последний круг: %s",
-  ["Now: %s"] = "Сейчас: %s",
-  ["browse pass, page %s of %s"] = "проход, стр. %s из %s",
-  ["browse pass, page %s"] = "проход, стр. %s",
-  ["browse pass, last lap %s s ago"] = "проход, круг закончен %s с назад",
-  ["gear loop"] = "обход снаряжения",
-  ["items poll"] = "опрос предметов",
-  ["Pass: page %s"] = "Проход: стр. %s",
-  ["Pass: page %s of %s"] = "Проход: стр. %s из %s",
-  ["Requests: %s per minute"] = "Запросы: %s в минуту",
-  ["Weapons: page %s"] = "Оружие: стр. %s",
-  ["Pets: page %s"] = "Питомцы: стр. %s",
   ["Your prices: %s"] = "Ваши цены: %s",
   ["batch %s of %s"] = "пакет %s из %s",
-  ["full scan in %s min"] = "полное сканирование через %s мин",
-  ["full scan ready"] = "полное сканирование доступно",
-  ["in %s min"] = "через %s мин",
-  ["lap %s s"] = "круг %s с",
-  ["last round %s s"] = "последний круг %s с",
   ["next round in %s s"] = "новый круг через %s с",
-  ["none yet"] = "пока нет",
-  ["oldest %s s"] = "самая давняя %s с",
-  ["paused"] = "на паузе",
-  ["ready"] = "доступно",
-  ["round %s"] = "круг %s",
-  ["round %s s"] = "круг %s с",
-  ["waiting"] = "ожидание",
   ["Without a proven price too"] =
     "И без проверенной цены",
   ["Estimated from other markets"] =
@@ -2452,10 +2382,6 @@ GC.Locales.ruRU = {
   -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
   ["Buy anyway"] = "Всё равно купить",
   ["%d past your limit, the dearest at %s."] = "%d шт. сверх вашего лимита, самая дорогая по %s.",
-  ["This buy spends %s of your gold. Your %s is %s."] =
-    "Эта покупка тратит %s вашего золота. Настройка «%s»: %s.",
-  ["Only your %s stops this buy. Raise the amount to buy past it."] =
-    "Эту покупку останавливает только настройка «%s». Увеличьте количество, чтобы купить сверх неё.",
   ["Past your limit. Click %s to buy."] = "Сверх вашего лимита. Нажмите «%s», чтобы купить.",
   ["Set the amount to every unit up to %s: %s."] = "Поставить количество: всё до %s, %s шт.",
   ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
@@ -2553,18 +2479,8 @@ GC.Locales.ruRU = {
     "Предметы на аукционе после комиссии",
   ["Gold an hour"] =
     "Золото в час",
-  ["Card for valuable loot"] =
-    "Карточка ценной добычи",
-  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
-    "Маленькая карточка, когда вы подбираете предмет, который стоит не меньше суммы ниже после комиссии аукциона, или редкого качества и выше. Играет ваш звук сделки. Щёлкните, чтобы закрыть.",
-  ["Card for one item worth"] =
-    "Карточка от цены за штуку",
   ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
     "Сколько минимум должна стоить одна штука у торговца или на аукционе после комиссии, чтобы показать карточку. Вводите как 50s или 1g.",
-  ["Gold an hour counts items at"] =
-    "Золото в час считает предметы",
-  ["BEST"] =
-    "ЛУЧШЕЕ",
   ["AH"] =
     "АУКЦИОН",
   ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
@@ -2855,20 +2771,10 @@ GC.Locales.ruRU = {
     "Ставит минимум прибыли этой доски на %s. Изменить его можно в любой момент в настройках.",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Выберите, что показывает доска ПРЕДМЕТЫ. Между сканами снайпер читает только отмеченные оружие и броню, поэтому сделки по ним находятся быстрее. Рецепты, питомцы и прочие предметы по-прежнему приходят из полного скана раз в 15 минут: снятая галочка их только прячет. Закреплённые предметы видны всегда.",
-  ["Min discount %"] =
-    "Мин. скидка %",
-  ["Max gold per buy"] =
-    "Макс. золота за покупку",
   ["Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount."] =
     "Показывать и покупать сделку, только если она хотя бы настолько ниже рынка. Ниже цены торговца, ваша цена, группа, за которой вы следите, и закреплённые предметы показываются всегда. 0 значит любая скидка.",
   ["Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit."] =
     "Никогда не тратить на одну покупку больше этой суммы. Клавиша DEALS никогда не покупает дороже. 0 значит без лимита.",
-  ["Costs more than your Max gold per buy."] =
-    "Дороже вашего лимита золота на одну покупку.",
-  ["This buy costs %s. Your %s is %s."] =
-    "Эта покупка стоит %s. Ваш «%s»: %s.",
-  ["%d hidden by your %s or %s. Change them in Settings to see them."] =
-    "Скрыто %d из-за ваших настроек «%s» и «%s». Измените их в настройках, чтобы увидеть.",
   ["%d sold"] = "продано %d",
   ["%d unsold"] = "не продано %d",
   ["%d up now"] = "сейчас на аукционе %d",
@@ -2907,4 +2813,176 @@ GC.Locales.ruRU = {
   ["Lower the price of gear that keeps coming back"] = "Снижать цену вещей, которые возвращаются",
   ["When gear with a suffix, as in \"of the Bear\", keeps coming back unsold and is priced far over what players paid for it this week, POST lists it for less, never under what it cost you. Needs the GoldCap Companion."] =
     "Когда вещь с припиской вроде «медведя» раз за разом возвращается без продажи, а стоит намного дороже, чем игроки платили за неё на этой неделе, ВЫСТАВИТЬ ставит цену ниже, но не меньше того, во что она вам обошлась. Нужен GoldCap Companion.",
+  -- SELL's list, an item in one line or two, and what stands over it (UI/Sell/Look.lua, Toolbar.lua).
+  ["PAID"] = "КУПЛЕНО ЗА",
+  ["TIME LEFT"] = "ОСТАЛОСЬ",
+  ["CHEAPEST"] = "ДЕШЕВЛЕ ВСЕХ",
+  ["HELD BACK %d"] = "ПРИДЕРЖАНО %d",
+  ["POST passes these by. Click one to post it yourself."] = "ВЫСТАВИТЬ их пропускает. Щёлкните, чтобы выставить вручную.",
+  ["How often it sells"] = "Как часто продаётся",
+  ["Of the listings of this item that ended lately, how many sold, from goldcap.gg. A dash means too few have ended to say."] =
+    "Сколько из недавно закончившихся лотов этого предмета продались, по данным goldcap.gg. Прочерк значит, что закончилось слишком мало лотов.",
+  ["Time left"] = "Осталось времени",
+  ["How long until the first of your lots of this item runs out. An unsold lot comes back by mail, and its deposit is lost."] =
+    "Сколько осталось до конца первого из ваших лотов этого предмета. Непроданный лот вернётся по почте, а его залог пропадёт.",
+  ["YOU GET less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it."] =
+    "ПОЛУЧИТЕ минус то, что вы заплатили за этот товар. Видно, только пока GoldCap знает, сколько вы заплатили за весь товар.",
+  ["%d min"] = "%d мин",
+  -- Settings, laid out anew (0.69.0): sections, names, the sentence under each, and the words that name them elsewhere.
+  ["0 shows every deal, however small the discount."] =
+    "При 0 показываются все сделки, даже с самой маленькой скидкой.",
+  ["A whole stack earns at least"] = "Вся стопка приносит не меньше",
+  ["As soon as BUY shows a lightning mark. When off, it opens a window to confirm first."] =
+    "Как только на КУПИТЬ появится молния. Если выключено, сначала открывается окно подтверждения.",
+  ["At 0 any undercut counts. Lots far below their value are always queued."] =
+    "При 0 считается любой перебив. Лоты намного дешевле своей цены попадают в очередь на снятие всегда.",
+  ["At a vendor: the items a vendor pays as much for as the auction house would."] =
+    "У торговца: предметы, за которые торговец платит столько же, сколько дал бы аукцион.",
+  ["Auction"] = "Аукцион",
+  ["BUY buys in one click"] = "КУПИТЬ в один клик",
+  ["Beside the game's own windows"] = "Рядом с окнами игры",
+  ["Best"] = "Выгоднее",
+  ["Best takes the vendor or the auction house, whichever pays more."] =
+    "«Выгоднее»: торговец или аукцион, смотря кто платит больше.",
+  ["By the stats that matter for you on the HERO tab."] =
+    "По характеристикам, которые важны для вас во вкладке HERO.",
+  ["Cancel when undercut by more than"] = "Снимать, если перебили больше чем на",
+  ["Cheaper listings than your price, in hours of normal sales. Past it the deal is refused."] =
+    "Лоты дешевле вашей цены, в часах обычных продаж. Если больше, сделка отклоняется.",
+  ["Count what you loot at"] = "Как считать добычу",
+  ["Deals"] = "Сделки",
+  ["Drag it anywhere on the screen."] = "Перетащите его в любое место экрана.",
+  ["Each item takes"] = "Строк на предмет",
+  ["Each material with its price and its chance."] = "Каждый материал с его ценой и шансом.",
+  ["Each turn of the wheel over the buy window presses its main button: Check, Buy or Confirm."] =
+    "Каждый поворот колеса над окном покупки нажимает его главную кнопку: Проверка, Купить или Подтвердить.",
+  ["For goods sold in stacks. GoldCap buys fewer when they sell slowly."] =
+    "Для товаров, которые продаются стопками. Если они продаются медленно, GoldCap берёт меньше.",
+  ["For items that have no time of their own."] = "Для предметов, у которых нет своего срока.",
+  ["For one item. Rare and better items always show."] =
+    "За один предмет. Редкие и лучше показываются всегда.",
+  ["From 90 to 130."] = "От 90 до 130.",
+  ["From this price"] = "Начиная с цены",
+  ["Gold"] = "Золото",
+  ["GoldCap picks a price that sells. Match takes the cheapest one, Undercut goes just under it."] =
+    "GoldCap выбирает цену, по которой продаётся. «Сравнять» берёт цену самого дешёвого лота, «Ниже» ставит чуть ниже неё.",
+  ["Helps Where to farm on goldcap.gg. Your character's name is never sent."] =
+    "Помогает разделу «Где фармить» на goldcap.gg. Имя персонажа никогда не отправляется.",
+  ["Herbs, ore, cloth, potions and other goods."] = "Травы, руда, ткань, зелья и другие товары.",
+  ["Highest price to pay"] = "Наибольшая цена покупки",
+  ["Hours a wall may take to sell"] = "Сколько часов может продаваться стена",
+  ["How GoldCap looks"] = "Как выглядит GoldCap",
+  ["How long"] = "Срок",
+  ["How many items in your bags fetch more on the auction house."] =
+    "Сколько предметов в сумках стоят на аукционе дороже.",
+  ["In 24 hours. The price to sell at is then lowered."] = "За 24 часа. Тогда цена продажи занижается.",
+  ["In a narrow window it is always two lines."] = "В узком окне всегда две строки.",
+  ["In gold, after the auction house takes its cut."] = "В золоте, после комиссии аукциона.",
+  ["In one buy, take at most"] = "За одну покупку не больше",
+  ["In the last 24 hours. A falling price may keep falling."] =
+    "За последние 24 часа. Падающая цена может падать и дальше.",
+  ["It earns at least"] = "Приносит не меньше",
+  ["It is cheaper than usual by"] = "Дешевле обычного на",
+  ["It pops up with the price and plays your deal sound. Click it to close it."] =
+    "Она появляется с ценой и играет ваш звук сделки. Щёлкните по ней, чтобы закрыть.",
+  ["It then follows the game's master volume."] = "Тогда он следует общей громкости игры.",
+  ["Items you chose to keep"] = "Предметы, которые вы решили оставить",
+  ["Its profit is at least"] = "Прибыль не меньше",
+  ["Its quality is at least"] = "Качество не ниже",
+  ["Leave it empty for no limit."] = "Оставьте пустым, чтобы не ограничивать.",
+  ["Loot and farm"] = "Добыча и фарм",
+  ["Match"] = "Сравнять",
+  ["Never under what you paid for it. Needs the GoldCap Companion."] =
+    "Никогда не ниже того, что вы за неё заплатили. Нужен GoldCap Companion.",
+  ["Nine to choose from. Changes after a reload."] = "На выбор девять. Меняется после перезагрузки.",
+  ["Of the gold on you."] = "От золота, которое у вас с собой.",
+  ["Of the usual price. At 130% a line may cost up to 30% more, and the rest waits."] =
+    "От обычной цены. При 130% строка может стоить до 30% дороже, а остальное ждёт.",
+  ["Of what you pay for it."] = "От суммы, которую вы платите.",
+  ["On average, at today's prices."] = "В среднем, по сегодняшним ценам.",
+  ["On the BUY tab"] = "Во вкладке BUY",
+  ["On the DEALS list"] = "В списке DEALS",
+  ["One item earns at least"] = "Один предмет приносит не меньше",
+  ["One line"] = "Одна строка",
+  ["One line shows twice as many items. Two lines put the details under the name."] =
+    "В одну строку помещается вдвое больше предметов. В две строки подробности стоят под названием.",
+  ["One step above the cheapest, when the auction house says it sells just as fast."] =
+    "На шаг выше самого дешёвого, если по данным аукциона так продаётся не медленнее.",
+  ["Open GoldCap too"] = "Открывать и GoldCap",
+  ["Panel at professions"] = "Панель у окна профессии",
+  ["Part of your gold"] = "Доля вашего золота",
+  ["Pick one to hear it."] = "Выберите, чтобы послушать.",
+  ["Play a sound"] = "Проигрывать звук",
+  ["Play it even when sound effects are off"] = "Играть, даже если звуковые эффекты выключены",
+  ["Posting"] = "Выставление",
+  ["Purchases"] = "Покупки",
+  ["Put it back"] = "Вернуть",
+  ["Puts a WHEEL button beside REFRESH. Light it, and each turn of the wheel posts the next item. It is off again at every visit."] =
+    "Рядом с ОБНОВИТЬ появляется кнопка КОЛЕСО. Включите её, и каждый поворот колеса выставляет следующий предмет. При каждом открытии аукциона она снова выключена.",
+  ["Puts a WHEEL button beside SCAN. Light it, and each turn of the wheel buys the next deal. It is off again at every visit."] =
+    "Рядом со СКАН появляется кнопка КОЛЕСО. Включите её, и каждый поворот колеса покупает следующую сделку. При каждом открытии аукциона она снова выключена.",
+  ["Puts it back in the middle, at its first size."] = "Возвращает его в центр экрана, к исходному размеру.",
+  ["Risk checks"] = "Проверка риска",
+  ["Saved as you change them"] = "Сохраняются сразу при изменении",
+  ["Sell to vendor card"] = "Карточка «Продать торговцу»",
+  ["Show a card"] = "Показывать карточку",
+  ["Show a deal only if"] = "Показывать сделку, только если",
+  ["Show under an item"] = "Показывать под предметом",
+  ["Size and place of the window"] = "Размер и место окна",
+  ["Skip it if the price fell by more than"] = "Пропустить, если цена упала больше чем на",
+  ["Small window with your gold an hour"] = "Маленькое окно с золотом в час",
+  ["So you can look away while AUTO works."] = "Чтобы можно было отвлечься, пока работает АВТО.",
+  ["Start and sound"] = "Запуск и звук",
+  ["Start looking for deals"] = "Сразу искать сделки",
+  ["Starting price"] = "Стартовая цена",
+  ["Stop at your own price"] = "Остановка на своей цене",
+  ["Text size"] = "Размер текста",
+  ["The Sell to vendor card leaves them out."] = "Карточка «Продать торговцу» их не показывает.",
+  ["The list on SELL"] = "Список в SELL",
+  ["The same as the game, or one of your own."] = "Такой же, как в игре, или свой.",
+  ["The usual price over 7 days, and how many sell a day. Needs the GoldCap Companion."] =
+    "Обычная цена за 7 дней и сколько продаётся в день. Нужен GoldCap Companion.",
+  ["To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Чтобы нажимать клавишей, назначьте «DEALS: следующий шаг» в разделе GoldCap в назначении клавиш.",
+  ["To use a key instead, set “SELL: post next” under GoldCap in Key Bindings."] =
+    "Чтобы нажимать клавишей, назначьте «SELL: выставить следующий» в разделе GoldCap в назначении клавиш.",
+  ["Tooltips"] = "Подсказки",
+  ["Treat a rise as a spike above"] = "Считать рост скачком, если он больше",
+  ["Turns AUTO on for you."] = "Включает АВТО за вас.",
+  ["Two lines"] = "Две строки",
+  ["Undercut"] = "Ниже",
+  ["Units"] = "Штук",
+  ["Weapons, armor, rings, recipes and pets. After the auction house takes its cut."] =
+    "Оружие, доспехи, кольца, рецепты и питомцы. После комиссии аукциона.",
+  ["What disenchanting it gives"] = "Что даёт распыление",
+  ["What disenchanting it is worth"] = "Сколько стоит распыление",
+  ["What is worth crafting, and your craft queue."] = "Что выгодно крафтить, и ваша очередь крафта.",
+  ["What it sold for this week"] = "Почём продавался на этой неделе",
+  ["What sells less than once per post or came back twice, and gear “of the Bear” and the like."] =
+    "Что продаётся реже раза за выставление или дважды вернулось, а также вещи вроде «медведя».",
+  ["When a deal is found"] = "Когда найдена сделка",
+  ["When a listing meets a price you set on goldcap.gg, scanning stops and its buy window opens."] =
+    "Когда лот доходит до цены, заданной вами на goldcap.gg, скан останавливается и открывается окно покупки.",
+  ["When off, open it from the GoldCap tab at the bottom of the auction house, or type /gc sniper."] =
+    "Если выключено, откройте его вкладкой GoldCap внизу окна аукциона или командой /gc sniper.",
+  ["When you loot something valuable"] = "Когда вы подбираете ценное",
+  ["When you open the auction house"] = "Когда вы открываете аукцион",
+  ["When you post"] = "Когда вы выставляете",
+  ["Whether it is better than what you wear"] = "Лучше ли это, чем надетое",
+  ["Which sound"] = "Какой звук",
+  ["While you farm"] = "Пока вы фармите",
+  ["Window"] = "Окно",
+  ["With %s on you, one buy costs up to %s."] = "У вас с собой %s, одна покупка стоит до %s.",
+  ["Worse items still show when a vendor pays more than they cost."] =
+    "Предметы похуже всё равно показываются, если торговец платит за них больше их цены.",
+  ["no limit"] = "без лимита",
+  ["Set back to %s"] = "Вернуть %s",
+  ["%d hidden by your Settings: the discount a deal needs, or the gold one buy may take."] =
+    "Скрыто вашими настройками: %d. Это скидка, нужная сделке, или золото, которое может взять одна покупка.",
+  ["Only the share of your gold one buy may take stops this buy. Raise the amount to buy past it."] =
+    "Эту покупку останавливает только доля золота, которую может взять одна покупка. Увеличьте количество, чтобы купить сверх неё.",
+  ["This buy spends %s of your gold. One buy may take %s of it."] =
+    "Эта покупка берёт %s вашего золота. Одна покупка может взять %s.",
+  ["This buy costs %s. One buy may take %s."] = "Эта покупка стоит %s. Одна покупка может стоить %s.",
+  ["Costs more than the gold one buy may take."] = "Стоит больше золота, чем может взять одна покупка.",
 }

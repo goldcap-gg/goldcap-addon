@@ -67,6 +67,29 @@ function GC.BoardRows.IsBuy(verdict)
   return bucket == "SAFE" or bucket == "BUY" or bucket == "CAP" or (bucket == "GROUP" and verdict.buyable == true)
 end
 
+-- The answer a row keeps its place by while it waits for the next one: a buy, or a deal only the wallet
+-- limit held. A price that moves takes the row's answer off it until the next Check, seconds later.
+-- Ranked by no answer, the row fell under every checked one and climbed back, and a full scan, which
+-- moves dozens of prices, shook the whole list (owner, 2026-12-28). Not a refusal: at a new price it is
+-- a new question. Nor the player's own price: whether the new one is still under it, the Check says.
+function GC.BoardRows.LastBuy(last)
+  if not last or last.cap then return nil end
+  return (last.needsGold or GC.BoardRows.IsBuy(last)) and last or nil
+end
+
+-- The profit a row is ordered by: its Check's (Figures). While it waits for the next Check, the last
+-- one's: discovery's estimate runs far over what a Check finds, and ordered by it a row shot to the top
+-- and dropped back. A lot that got cheaper since is a new find and goes up at once, by as much as the
+-- estimate rose (`est`, what it was at that Check); one that got dearer stands still until its answer.
+function GC.BoardRows.OrderProfit(deal, verdict, last)
+  local _, _, profit = GC.BoardRows.Figures(deal, verdict)
+  local kept = not verdict and GC.BoardRows.LastBuy(last) or nil
+  if kept and type(kept.stressProfit) == "number" and type(kept.est) == "number" then
+    return kept.stressProfit + math.max(0, profit - kept.est)
+  end
+  return profit
+end
+
 -- What the row's verdict cell says. SHORT, deliberately: it is one column on a row, and the
 -- refusal sentence that used to be painted into it (WATCH <reason>) ran straight across the
 -- discount and price columns beside it. The sentence has two places with room for it -- the
@@ -152,11 +175,11 @@ end
 -- group's realm lot with it), pending, then everything else, by
 -- the profit the row shows (Figures) descending within each bucket. Pins are partitioned ahead of
 -- this by the caller (renderList), unchanged.
-function GC.BoardRows.Compare(dealA, verdictA, pendingA, dealB, verdictB, pendingB)
-  local ra = GC.BoardRows.Rank(verdictA, pendingA)
-  local rb = GC.BoardRows.Rank(verdictB, pendingB)
+--
+-- `lastA`, `lastB`: the answer a row last had, for one that waits for the next (LastBuy, OrderProfit).
+function GC.BoardRows.Compare(dealA, verdictA, pendingA, dealB, verdictB, pendingB, lastA, lastB)
+  local ra = GC.BoardRows.Rank(verdictA or GC.BoardRows.LastBuy(lastA), pendingA)
+  local rb = GC.BoardRows.Rank(verdictB or GC.BoardRows.LastBuy(lastB), pendingB)
   if ra ~= rb then return ra < rb end
-  local _, _, pa = GC.BoardRows.Figures(dealA, verdictA)
-  local _, _, pb = GC.BoardRows.Figures(dealB, verdictB)
-  return pa > pb
+  return GC.BoardRows.OrderProfit(dealA, verdictA, lastA) > GC.BoardRows.OrderProfit(dealB, verdictB, lastB)
 end

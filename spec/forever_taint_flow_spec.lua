@@ -211,7 +211,8 @@ describe("A tainted auction house ticker never reaches a purchase click", functi
   local ZERO = { GetWidth = true, GetHeight = true, GetStringWidth = true,
     GetUnboundedStringWidth = true, GetStringHeight = true, GetVerticalScroll = true,
     GetVerticalScrollRange = true, GetValue = true, GetNumPoints = true, GetScale = true,
-    GetEffectiveScale = true, GetLeft = true, GetRight = true, GetTop = true, GetBottom = true }
+    GetEffectiveScale = true, GetLeft = true, GetRight = true, GetTop = true, GetBottom = true,
+    GetNumLines = true }
   -- A capitalised key that is not a method is a child region (ScrollBar, TitleText): nil.
   local VERBS = { "Set", "Get", "Is", "Has", "Can", "Create", "Enable", "Disable", "Register",
     "Unregister", "Clear", "Start", "Stop", "Play", "Lock", "Unlock", "Raise", "Lower", "Adjust",

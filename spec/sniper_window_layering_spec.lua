@@ -39,6 +39,7 @@ describe("Sniper window layering", function()
       Hide = function(self) self.shown = false end,
       IsShown = function(self) return self.shown == true end,
       IsVisible = function(self) return self.shown == true end,
+      SetShown = function(self, on) self.shown = on and true or false end,
       SetText = function() end,
       SetTexture = function() end,
       SetTexCoord = function() end,

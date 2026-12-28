@@ -45,16 +45,16 @@ describe("skin plates", function()
     _G.CreateColor = nil
   end)
 
-  it("goldcap rail is today's", function()
+  it("goldcap's rail lights its button with a fill and an edge, and no halo", function()
     Skins.Apply("goldcap")
     local b = T.RailButton(parent(), "deals", "DEALS")
     assert.equal(MEDIA .. "ring.png", W.state(b.ring).file)
     assert.equal(MEDIA .. "card.png", W.state(b.bg).file)
     assert.same({ 24, 24, 24, 24 }, W.state(b.ring).slice)
-    assert.is_not_nil(b.glow)
+    assert.is_nil(b.glow)
     assert.is_nil(b.plate)
     b:SetActive(true)
-    assert.is_true(shown(b.glow))
+    assert.is_true(shown(b.bg))
     assert.is_true(shown(b.ring))
     assert.same(rgb(K.railActive), { unpack(W.state(b.text).color, 1, 3) })
     b:SetActive(false)
@@ -212,11 +212,11 @@ describe("skin plates", function()
     return (hi + 0.05) / (lo + 0.05)
   end
 
-  it("goldcap's rail fill is today's flat black at 22%", function()
+  it("goldcap's rail fill is today's flat black at 32%", function()
     Skins.Apply("goldcap")
     local rail = T.Rail(parent())
     assert.equal(MEDIA .. "card_left.png", W.state(rail.frame.fill).file)
-    assert.same({ 0, 0, 0, 0.22 }, W.state(rail.frame.fill).vertex)
+    assert.same({ 0, 0, 0, 0.32 }, W.state(rail.frame.fill).vertex)
   end)
 
   -- The rail lies flush against the window's left edge: its left corners are the window's, so no

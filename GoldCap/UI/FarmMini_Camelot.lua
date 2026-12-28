@@ -10,7 +10,7 @@ local _, GC = ...
 -- paints it, and every widget is made once.
 --
 -- Off until the player turns it on (settings.sniper.farmMini): the X on it, /gc farm mini, the
--- minimap button's menu, Settings > LOOT and the FARM tab all go through SetOn. Its size is
+-- minimap button's menu, Settings > Loot and farm and the FARM tab all go through SetOn. Its size is
 -- settings.sniper.farmMiniBig, its place settings.sniper.farmMiniAt (its top left over the screen's
 -- bottom left, as the loot card's lootCardAt), dragged by its body and kept on the screen; until the
 -- first drag, the left of the screen a little above the middle, clear of the loot card at the top

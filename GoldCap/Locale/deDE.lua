@@ -79,7 +79,6 @@ GC.Locales.deDE = {
   ["%s -> %s per unit    total %s -> %s"] = "%s -> %s pro Stück    gesamt %s -> %s",
   ["%s ahead"] = "%s davor",
   ["%s needs a number, for example /gc weights %s 1.5"] = "%s braucht eine Zahl, zum Beispiel /gc weights %s 1.5",
-  ["%s under you"] = "%s unter dir",
   ["%s units in %d prices"] = "%s Stück · %d Preise",
   ["%s · %s under market"] = "%s · %s unter Markt",
   ["%s · at market price"] = "%s · zum Marktpreis",
@@ -101,7 +100,6 @@ GC.Locales.deDE = {
   ["AUTO"] = "AUTO",
   ["AUTO · SCANNING"] = "AUTO · SCANNT",
   ["AUTO · FULL SCAN"] = "AUTO · VOLLSCAN",
-  ["AUTOMATION & ALERTS"] = "AUTOMATIK & HINWEISE",
   ["AVOID"] = "MEIDEN",
   ["Above this 24-hour rise the market value is treated as a spike and deflated."] =
     "Über diesem 24-Stunden-Anstieg gilt der Marktwert als Ausreißer nach oben und wird gedämpft.",
@@ -119,11 +117,9 @@ GC.Locales.deDE = {
   ["The auction house did not answer. GoldCap asks again on its own."] =
     "Das Auktionshaus hat nicht geantwortet. GoldCap fragt von selbst noch einmal.",
   ["Auction House is not open"] = "Auktionshaus ist nicht geöffnet",
-  ["Auto-scan on next AH visit"] = "Auto-Scan beim nächsten AH-Besuch",
   ["Auto: keeps Full Scan running continuously, yielding instantly whenever you buy, search the Auction House yourself, or check your mail. Click to toggle."] =
     "Auto: lässt den vollständigen Scan durchgehend laufen und tritt sofort zurück, sobald du kaufst, durchsuche das Auktionshaus selbst oder sieh in deine Post. Klick zum Umschalten.",
   ["Avoid"] = "Meiden",
-  ["BOOKS %d/%d"] = "BÜCHER %d/%d",
   ["BUY %d"] = "KAUFEN %d",
   ["BUY (unverified)"] = "KAUFEN (ungeprüft)",
   ["Background check"] = "Hintergrundprüfung",
@@ -146,7 +142,6 @@ GC.Locales.deDE = {
   ["CANCELLING…"] = "WIRD ABGEBROCHEN…",
   ["CONFIRM"] = "BESTÄTIGEN",
   ["COST"] = "EINSTAND",
-  ["COST / UNIT"] = "KOSTEN / STÜCK",
   ["Can't price this"] = "Kein belastbarer Preis",
   ["Cancel"] = "Abbrechen",
   ["Cancel lot"] = "Abbrechen",
@@ -237,7 +232,6 @@ GC.Locales.deDE = {
     "Spiel noch etwas weiter, dann gibt es eine Schätzung deines Tempos.",
   ["RAISE CAP TO %s"] = "DECKEL AUF %s",
   ["SET CAP TO %s"] = "DECKEL: %s",
-  ["RISK CHECKS"] = "RISIKOPRÜFUNG",
   ["ROAD TO 40"] = "WEG ZU STUFE 40",
   ["Raise cap to %s"] = "Deckel auf %s anheben",
   ["Restore %s"] = "%s wiederherstellen",
@@ -259,18 +253,13 @@ GC.Locales.deDE = {
     "Dieser Posten hat mehr Stück als dein „Max. Stück pro Kauf“.",
   ["Could not find the queue's next lot to cancel. Try again"] =
     "Nächster Posten der Abbruchwarteschlange nicht gefunden. Nochmal versuchen",
-  ["DEFAULTS"] = "STANDARD",
   ["DISC"] = "RABATT",
-  ["DISPLAY"] = "ANZEIGE",
   ["DONE"] = "FERTIG",
-  ["Default listing length for the Sell tab."] = "Standard-Laufzeit für den Verkaufen-Tab.",
-  ["Default: %s"] = "Standard: %s",
   ["Deletes a hand-entered cost you typed into Set cost, never a purchase GoldCap itself captured or matched to your mail."] =
     "Löscht nur handeingetragene Kosten aus „Kosten eintragen“, nie einen Kauf, den GoldCap selbst erfasst oder deiner Post zugeordnet hat.",
   ["Discount"] = "Rabatt",
   ["Discount vs market value from your GoldCap import"] =
     "Rabatt gegenüber dem Marktwert aus deinem GoldCap-Import",
-  ["Dump-trend cap %"] = "Obergrenze für Abwärtstrend %",
   ["Duration"] = "Laufzeit",
   ["Enlarge the window to see details"] = "Fenster vergrößern, um Details zu sehen",
   ["Enter a whole quantity"] = "Ganze Stückzahl eingeben",
@@ -286,7 +275,6 @@ GC.Locales.deDE = {
   ["Finish the pending post first"] = "Zuerst das laufende Einstellen abschließen",
   ["Finish the pending post or repost first"] =
     "Zuerst das laufende Einstellen oder Neueinstellen abschließen",
-  ["Font scale"] = "Schriftgröße",
   ["Full pass over them: %.1fs"] = "Ein kompletter Durchlauf: %.1fs",
   ["Full pass over them: measuring..."] = "Ein kompletter Durchlauf: wird gemessen...",
   ["Gold tied up"] = "Gebundenes Gold",
@@ -334,7 +322,6 @@ GC.Locales.deDE = {
   ["Language changed. Type /reload to apply it everywhere."] =
     "Sprache geändert. Gib /reload ein, damit sie überall greift.",
   ["Skin"] = "Design",
-  ["Applies after a reload"] = "Wird nach einem Neuladen angewendet",
   ["Reload now"] = "Jetzt neu laden",
   ["the chosen skin could not be applied, so this session uses the GoldCap skin"] =
     "das gewählte Design ließ sich nicht anwenden, diese Sitzung nutzt das GoldCap-Design",
@@ -359,11 +346,6 @@ GC.Locales.deDE = {
   ["MATCH"] = "ANGLEICHEN",
   ["Market per unit"] = "Markt pro Stück",
   ["Market reference"] = "Marktreferenz",
-  ["Max units per buy"] = "Max. Stück pro Kauf",
-  ["Max wallet per buy %"] = "Max. Anteil des Guthabens pro Kauf %",
-  ["Min profit per buy (gold)"] = "Mindestgewinn pro Kauf (Gold)",
-  ["%s: min profit per buy"] = "%s: Mindestgewinn pro Kauf",
-  ["%s: min profit per item"] = "%s: Mindestgewinn pro Gegenstand",
   ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
     "Bei %s einen Kauf überspringen, wenn der ganze Kauf nach der AH-Gebühr nicht mindestens diesen Betrag einbringt. Gib ihn so ein: 20c, 5s oder 1g. 0 heißt kein Minimum.",
   ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
@@ -381,7 +363,6 @@ GC.Locales.deDE = {
   ["Use the default cap"] = "Standarddeckel verwenden",
   ["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."] =
     "Ab 5 % darf ein Fund unter Händlerpreis die Hälfte deines Geldes verwenden, einer unter Marktpreis ein Viertel, oder diesen Anteil, wenn größer.",
-  ["Min return per buy %"] = "Min. Rendite pro Kauf %",
   ["Missing cost"] = "Kosten fehlen",
   ["NO LIVE PRICE YET"] = "NOCH KEIN LIVE-PREIS",
   ["YOUR LISTS"] = "DEINE LISTEN",
@@ -442,12 +423,10 @@ GC.Locales.deDE = {
   ["Open the Auction House first."] = "Öffne zuerst das Auktionshaus.",
   ["Open the Auction House to begin scanning."] = "Öffne das Auktionshaus, um zu scannen.",
   ["Open the deals board. /gc for commands."] = "Öffnet die Angebotsliste. /gc für Befehle.",
-  ["POSTING"] = "EINSTELLEN",
   ["POSTING…"] = "SENDEN…",
   ["PRICE"] = "PREIS",
   ["PRICE ROSE %.1fx"] = "PREIS STIEG UM %.1fx",
   ["PRICED TOO LOW %d"] = "ZU BILLIG %d",
-  ["PRICING %d/%d"] = "PREISE %d/%d",
   ["PRICING…"] = "PREISE…",
   ["PROFIT"] = "GEWINN",
   ["PROFIT / UNIT"] = "GEWINN / STÜCK",
@@ -456,16 +435,6 @@ GC.Locales.deDE = {
   ["Paste your realm string from goldcap.gg and press Import."] =
     "Füge deine Realm-Zeichenkette von goldcap.gg ein und drücke Import.",
   ["Per-unit price of this auction"] = "Stückpreis dieser Auktion",
-  ["Play a sound when a checked deal turns SAFE."] =
-    "Einen Ton abspielen, wenn ein geprüfter Deal SAFE wird.",
-  ["Deal sound"] =
-    "Deal-Ton",
-  ["The sound a deal makes when it turns SAFE or a new one shows up. Pick one to hear it."] =
-    "Der Ton, wenn ein Deal SAFE wird oder ein neuer auftaucht. Wähle einen, um ihn zu hören.",
-  ["Even with sound effects off"] =
-    "Auch bei stummen Soundeffekten",
-  ["On: the deal sound plays at the game's master volume, even with sound effects muted. Off: it follows the sound effects volume."] =
-    "An: Der Deal-Ton spielt mit der Gesamtlautstärke des Spiels, auch wenn die Soundeffekte stumm sind. Aus: Er folgt der Lautstärke der Soundeffekte.",
   ["Coins"] =
     "Münzen",
   ["Whisper"] =
@@ -509,7 +478,6 @@ GC.Locales.deDE = {
   ["Quantity is capped by how fast this item actually sells."] =
     "Die Menge ist dadurch begrenzt, wie schnell sich der Gegenstand wirklich verkauft.",
   ["REFRESH"] = "AKTUALISIEREN",
-  ["RESET WINDOW"] = "FENSTER ZURÜCKSETZEN",
   ["Reason"] = "Grund",
   ["Refresh"] = "Aktualisieren",
   ["Refresh waiting for prior result"] = "Aktualisierung wartet auf vorheriges Ergebnis",
@@ -531,11 +499,8 @@ GC.Locales.deDE = {
   ["SAFE +%s"] = "SICHER +%s",
   ["SAFE = the live check approved this buy, at the profit shown"] =
     "SICHER = die Live-Prüfung hat diesen Kauf freigegeben, zum angezeigten Gewinn",
-  ["SAVED INSTANTLY · ESC OR DONE TO CLOSE"] =
-    "SOFORT GESPEICHERT · ESC ODER DONE ZUM SCHLIESSEN",
   ["SCAN"] = "SCAN",
   ["SCANNING…"] = "SCANNT…",
-  ["SESSION %s%s · BUYS %d"] = "SITZUNG %s%s · KÄUFE %d",
   ["Sales are costed from your oldest units first"] =
     "Verkäufe werden zuerst gegen deine ältesten Stück gerechnet",
   ["Search"] = "Suche",
@@ -557,8 +522,6 @@ GC.Locales.deDE = {
   ["You can wear it in %d levels"] = "Tragbar in %d Stufen",
   ["You can wear it next level"] = "Tragbar ab der nächsten Stufe",
   ["Not an upgrade for your %s: nothing here you use"] = "Kein Upgrade für deine Klasse (%s): nichts, was du nutzt",
-  ["Sell tab posts one rung above the cheapest ask when the book says it sells just as fast."] =
-    "Der Verkaufen-Tab bietet eine Stufe über dem günstigsten Gebot an, wenn das Orderbuch zeigt, dass es genauso schnell verkauft.",
   ["Sell-through"] = "Abverkaufsquote",
   ["Sellers"] = "Verkäufer",
   ["Sells too rarely: you would be holding it for a long time."] =
@@ -575,29 +538,32 @@ GC.Locales.deDE = {
   ["Sold/day"] = "Verkäufe/Tag",
   ["Sort by it to decide what to Check first, not to decide what to buy."] =
     "Danach sortieren, um zu entscheiden, was zuerst geprüft wird, nicht, was gekauft wird.",
-  ["Sound on SAFE deal"] = "Ton bei SAFE-Angebot",
   ["Source"] = "Quelle",
   ["Source age"] = "Alter der Quelle",
-  ["Spike-trend threshold %"] = "Schwelle für Kursspitze %",
-  ["Start scanning as soon as the auction house opens."] =
-    "Sofort mit dem Scannen beginnen, sobald das Auktionshaus öffnet.",
-  ["Open GoldCap with the auction house"] = "GoldCap mit dem Auktionshaus öffnen",
-  ["Show the GoldCap window as soon as the auction house opens."] = "Das GoldCap-Fenster zeigen, sobald das Auktionshaus öffnet.",
-  ["Off: open it from the GoldCap tab at the bottom of the auction house, or type /gc sniper."] = "Aus: Öffne es über den Reiter GoldCap unten im Auktionshaus oder mit /gc sniper.",
   ["Game language"] = "Spielsprache",
   ["Status"] = "Status",
-  ["Stop and open the buy window on your price"] = "Bei deinem Preis stoppen und Kauffenster öffnen",
   ["DEALS: next step"] = "DEALS: nächster Schritt",
   ["DEALS: next deal"] = "DEALS: nächstes Angebot",
   ["DEALS: previous deal"] = "DEALS: voriges Angebot",
   ["DEALS: hide deal"] = "DEALS: Angebot ausblenden",
-  ["Mouse wheel on the buy window"] = "Mausrad im Kauffenster",
-  ["Buy from the list in one click"] = "Mit einem Klick aus der Liste kaufen",
+  ["Buy with the mouse wheel"] = "Mit dem Mausrad kaufen",
+  ["To post"] = "Einstellen",
+  ["My lots"] = "Meine Auktionen",
+  ["READY"] = "BEREIT",
+  ["NO COST"] = "OHNE KOSTEN",
+  ["WHEEL"] = "MAUSRAD",
+  ["Lit: each turn of the mouse wheel anywhere on this tab buys the deal framed in gold, once its lightning mark has been up for half a second. Dark: the wheel scrolls the list. It is dark again each time you open the auction house."] =
+    "Leuchtet: Jede Drehung des Mausrads irgendwo in diesem Tab kauft das golden umrahmte Angebot, sobald das Blitzsymbol eine halbe Sekunde zu sehen war. Aus: Das Rad scrollt die Liste. Beim nächsten Öffnen des Auktionshauses ist der Knopf wieder aus.",
+  ["The wheel buys. Press the button to scroll again"] = "Das Mausrad kauft. Drück den Knopf, um wieder zu scrollen",
   ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row. If you press sooner, the button reads “...” until the mark comes up: press again to buy. The buy window opens only if something changed. When off, BUY always opens the buy window."] =
     "An: KAUFEN in der DEALS-Liste kauft sofort, solange es ein Blitzzeichen trägt, einen Moment nachdem dein Mauszeiger auf die Zeile kommt. Drückst du früher, zeigt die Schaltfläche „...“, bis das Zeichen erscheint: Drück dann noch einmal, um zu kaufen. Das Kauffenster öffnet sich nur, wenn sich etwas geändert hat. Wenn aus: KAUFEN öffnet immer das Kauffenster.",
   ["Buying"] = "Kauf läuft",
-  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
-    "Jede Drehung des Mausrads über dem Kauffenster drückt dessen Hauptknopf: Prüfen, Kaufen oder Bestätigen, ein Schritt pro Drehung. Für eine Taste stattdessen belege „DEALS: nächster Schritt“ unter GoldCap in der Tastaturbelegung.",
+  ["Post with the mouse wheel"] = "Mit dem Mausrad einstellen",
+  ["Lit: each turn of the mouse wheel anywhere on this tab posts the item framed in gold, once it has been there for half a second. Rest the cursor on another item and the wheel posts that one. An item that would lose you money, or one the game asks you to confirm, is passed over. Dark: the wheel scrolls the list. It is dark again each time you open the auction house."] =
+    "Leuchtet: Jede Drehung des Mausrads irgendwo in diesem Tab stellt den golden umrahmten Gegenstand ein, sobald er eine halbe Sekunde dort war. Lass den Mauszeiger auf einem anderen Gegenstand ruhen, und das Rad stellt diesen ein. Ein Gegenstand, mit dem du Gold verlieren würdest, oder einer, den das Spiel bestätigen lassen will, wird übersprungen. Aus: Das Rad scrollt die Liste. Beim nächsten Öffnen des Auktionshauses ist der Knopf wieder aus.",
+  ["The wheel posts. Press the button to scroll again"] = "Das Mausrad stellt ein. Drück den Knopf, um wieder zu scrollen",
+  ["Passed over %s: %s"] = "%s übersprungen: %s",
+  ["the game asks you to confirm it"] = "das Spiel will eine Bestätigung",
   ["Stress exit unit"] = "Stress-Ausstiegspreis",
   ["Stress profit"] = "Stress-Gewinn",
   ["THE BOOK"] = "DAS ORDERBUCH",
@@ -675,14 +641,12 @@ GC.Locales.deDE = {
   ["WATCH (computed SAFE)"] = "WATCH (berechnet SICHER)",
   ["WATCH = the live check refused it. Hover the row for the reason"] =
     "BEOBACHTEN = die Live-Prüfung hat abgelehnt. Grund steht am Zeilen-Tooltip",
-  ["WHAT COUNTS AS A DEAL"] = "WAS ALS DEAL ZÄHLT",
   ["WHAT TO DO"] = "WAS ZU TUN IST",
   ["WHAT YOU PAID"] = "WAS DU BEZAHLT HAST",
   ["Waiting for Auction House…"] = "Warte auf das Auktionshaus…",
   ["Waiting for a live price"] = "Warte auf einen Live-Preis",
   ["Waiting for the Auction House…"] = "Warte auf das Auktionshaus…",
   ["Waiting for the purchase to finish…"] = "Warte auf den Abschluss des Kaufs…",
-  ["Wall absorb window (hours)"] = "Zeitfenster für Mauerabbau (Stunden)",
   ["Watching closely: %d item%s"] = "Genau beobachtet: %d Gegenstand%s",
   ["Watching: pinned, but not a deal right now"] =
     "Beobachtet: angeheftet, aber gerade kein Angebot",
@@ -691,9 +655,6 @@ GC.Locales.deDE = {
   ["What to do"] = "Was zu tun ist",
   ["What you clear on one unit if it sells at the market price: sale price, minus the 5% Auction House cut, minus your cost."] =
     "Was bei einer Einheit übrig bleibt, wenn sie zum Marktpreis verkauft: Verkaufspreis minus 5 % Auktionshausgebühr minus deine Kosten.",
-  ["When a listing meets a price you set on the site, stop scanning and open its buy window."] =
-    "Wenn ein Angebot einen auf der Website festgelegten Preis erreicht, stoppt der Scan und das Kauffenster öffnet sich.",
-  ["Window position & size"] = "Fensterposition & -größe",
   ["Won't buy"] = "Kaufe nicht",
   ["Worst case back"] = "Rückfluss im schlimmsten Fall",
   ["YOUR LOTS"] = "DEINE POSTEN",
@@ -783,6 +744,7 @@ GC.Locales.deDE = {
   ["auto: paused"] = "auto: pausiert",
   ["auto: browsing gear"] = "auto: Ausrüstungsrunde läuft",
   ["below the %s breakeven"] = "unter dem Break-even von %s",
+  ["below cost"] = "unter Einstand",
   ["below the %s you paid"] = "unter den %s, die du bezahlt hast",
   ["big buy"] = "großer Kauf",
   ["bought %d"] = "%d gekauft",
@@ -1108,7 +1070,46 @@ GC.Locales.deDE = {
   ["Sold at the AH value of %s, the %d make %s."] = "Zum AH-Wert von %s bringen die %d %s.",
   ["If it must sell now, a copper under the next listing at %s: %s."] = "Muss es sofort weg, einen Kupfer unter dem nächsten Angebot zu %s: %s.",
   ["STRESS EXIT"] = "NOTVERKAUF",
-  ["SESSION %s · SAFE %s · BUYS %d"] = "SITZUNG %s · SICHER %s · KÄUFE %d",
+  ["This visit"] = "Dieser Besuch",
+  ["Bought: %d, spent: %s"] = "Gekauft: %d, ausgegeben: %s",
+  ["What they should make once sold: %s"] = "Was sie nach dem Verkauf bringen sollten: %s",
+  ["1 buy"] = "1 Kauf",
+  ["%d buys"] = "%d Käufe",
+  ["profit once all of it sells"] = "Gewinn, wenn alles verkauft ist",
+  ["deals sniped"] = "Deals gekauft",
+  ["spent"] = "ausgegeben",
+  ["return"] = "Rendite",
+  ["Best finds"] = "Beste Funde",
+  ["bought for %s"] = "gekauft für %s",
+  ["bought %d for %s"] = "%d gekauft für %s",
+  ["Click for your best finds."] = "Klicke für deine besten Funde.",
+  ["Not looking for deals"] = "Sucht keine Deals",
+  ["Press AUTO to start"] = "Drücke AUTO zum Starten",
+  ["Waiting for you to buy, %s s"] = "Wartet auf deinen Kauf, %s s",
+  ["Waiting for you, %s s"] = "Wartet auf dich, %s s",
+  ["Waiting, %s s"] = "Wartet, %s s",
+  ["Scanning the auction house"] = "Scannt das Auktionshaus",
+  ["Looking for new listings"] = "Sucht neue Angebote",
+  ["Looking through pets"] = "Durchsucht Haustiere",
+  ["Looking through armor"] = "Durchsucht Rüstungen",
+  ["Looking through weapons"] = "Durchsucht Waffen",
+  ["Next check in %s s"] = "Nächste Prüfung in %s s",
+  ["Checking %s items"] = "Prüft %s Gegenstände",
+  ["Looking through the auction house"] = "Durchsucht das Auktionshaus",
+  ["Looking for deals"] = "Sucht Deals",
+  ["No deals"] = "Keine Deals",
+  ["1 deal"] = "1 Deal",
+  ["%s in the last 5 min"] = "%s in den letzten 5 Min.",
+  ["%s in 5 min"] = "%s in 5 Min.",
+  ["AUTO in the last 5 minutes"] = "AUTO in den letzten 5 Minuten",
+  ["Looked cheap"] = "Sah günstig aus",
+  ["Checked at the auctioneer"] = "Beim Auktionator geprüft",
+  ["Worth buying"] = "Lohnt den Kauf",
+  ["A full scan is running."] = "Ein vollständiger Scan läuft.",
+  ["The next full scan is in %s min."] = "Der nächste vollständige Scan ist in %s Min.",
+  ["A full scan can start now."] = "Ein vollständiger Scan kann jetzt starten.",
+  ["Searching"] = "Sucht",
+  ["Scanning"] = "Scannt",
   ["ALL ON GOLDCAP.GG"] = "ALLES AUF GOLDCAP.GG",
   ["buy at %s or less, vendor pays %s"] = "kaufen bis %s, Händler zahlt %s",
   ["buy at %s or less, AH value %s"] = "kaufen bis %s, AH-Wert %s",
@@ -1379,7 +1380,7 @@ GC.Locales.deDE = {
   ["SELLING %d"] = "VERKAUFE %d",
   ["NOT SELLING %d"] = "VERKAUFE NICHT %d",
   ["POST lists these"] = "EINSTELLEN stellt diese ein",
-  ["click one to post it"] = "zum Einstellen anklicken",
+  ["Tick one to have POST list it."] = "Hake einen an, dann stellt EINSTELLEN ihn ein.",
   ["Selling"] = "Verkaufe",
   ["Not selling"] = "Verkaufe nicht",
   ["POST lists it, and so does the key for posting the next item."] = "EINSTELLEN stellt es ein, ebenso die Taste für den nächsten Gegenstand.",
@@ -1390,10 +1391,8 @@ GC.Locales.deDE = {
   ["POST passes it by until you close the auction house. Click to have POST list it again."] =
     "EINSTELLEN lässt es aus, bis du das Auktionshaus schließt. Klicke, damit EINSTELLEN es wieder einstellt.",
   ["Mark what to sell with the circle"] = "Markiere mit dem Kreis, was du verkaufen willst",
-  ["PROCEEDS"] = "ERLÖS",
   ["What everything POST lists brings in if it sells at these prices, after the auction house's 5% cut."] = "Was alles, was EINSTELLEN einstellt, zu diesen Preisen einbringt, nach der Gebühr des Auktionshauses von 5 %.",
   ["What your lots bring in if they all sell, after the auction house's 5% cut."] = "Was deine Auktionen einbringen, wenn alle verkauft werden, nach der Gebühr des Auktionshauses von 5 %.",
-  ["PROCEEDS less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it."] = "ERLÖS abzüglich dessen, was du für diese Ware bezahlt hast. Nur sichtbar, solange GoldCap weiß, was du für alles bezahlt hast.",
   ["HOW MANY"] = "ANZAHL",
   ["MAX"] = "MAX",
   ["skipped"] = "übersprungen",
@@ -1568,8 +1567,6 @@ GC.Locales.deDE = {
   ["under group floor"] = "unter Gruppenboden",
   ["the market is under your group's floor. Type a price to post anyway"] = "der Markt liegt unter dem Boden deiner Gruppe. Gib einen Preis ein, um trotzdem einzustellen",
   -- Followed groups: cancel by a group's floor, and the cancel threshold.
-  ["Min. undercut to cancel (%)"] = "Abbrechen ab Unterbietung um (%)",
-  ["Cancel only when someone undercuts you by more than this percent. At 0 any undercut counts. Lots far below their value are always queued."] = "Nur abbrechen, wenn dich jemand um mehr als diesen Prozentsatz unterbietet. Bei 0 zählt jedes Unterbieten. Angebote weit unter ihrem Wert kommen immer in die Liste.",
   ["small undercut"] = "kleines Unterbieten",
   ["relisting would go under your group's floor. Hold"] = "neu einzustellen ginge unter den Boden deiner Gruppe. Halten",
   ["undercut by less than your cancel setting. Hold"] = "um weniger als deine Abbruch-Einstellung unterboten. Halten",
@@ -1582,8 +1579,6 @@ GC.Locales.deDE = {
   ["Press again to cancel the next lot"] = "Drücke erneut, um den nächsten Posten abzubrechen",
   ["Stopped: 20 seconds without a press"] = "Angehalten: 20 Sekunden nicht gedrückt",
   ["Stop"] = "Stopp",
-  ["VENDOR"] = "HÄNDLER",
-  ["Better at vendor"] = "Besser beim Händler",
   ["Forget kept items"] = "Behaltene Gegenstände vergessen",
   ["Sell to vendor lists unbound items a vendor pays as much for as the auction house would after its cut, judged only by an auction house price from the last 24 hours, never by the prices built into the addon. Grey items are left to the vendor window's own Sell All Junk button."] = "An Händler verkaufen listet ungebundene Gegenstände auf, für die ein Händler so viel zahlt wie das Auktionshaus nach seinem Anteil, gemessen nur an einem Auktionshauspreis aus den letzten 24 Stunden, nie an den Preisen, die das Addon mitbringt. Graue Gegenstände überlässt es der Plunder-Schaltfläche des Händlerfensters.",
   ["Sell to vendor"] = "An Händler verkaufen",
@@ -1622,12 +1617,7 @@ GC.Locales.deDE = {
   ["Hide this panel"] = "Dieses Panel ausblenden",
   ["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."] =
     "Der GoldCap-Knopf am Fensterrand holt es zurück. EINSTELLUNGEN, ANZEIGE schaltet beides aus.",
-  ["Profession window panel"] = "Panel am Berufsfenster",
-  ["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."] =
-    "GoldCap neben dem Berufsfenster: was sich herzustellen lohnt, deine Herstellungs-Warteschlange und der Knopf, der beides zurückholt. Wenn aus, zeigt GoldCap dort nichts.",
   ["Note at vendors"] = "Hinweis beim Händler",
-  ["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."] =
-    "Neben dem Händlerfenster: wie viele Gegenstände in deinen Taschen im Auktionshaus mehr einbringen und wie viel mehr.",
   ["Show the GoldCap panel: Worth crafting and your craft queue."] = "GoldCap-Panel anzeigen: Lohnt sich herzustellen und die Herstellungs-Warteschlange.",
   ["1 more recipe makes no profit now."] = "1 weiteres Rezept bringt gerade keinen Gewinn.",
   ["%d more recipes make no profit now."] = "%d weitere Rezepte bringen gerade keinen Gewinn.",
@@ -1778,7 +1768,6 @@ GC.Locales.deDE = {
   ["Posting %s: %d of %d done"] = "%s einstellen: %d von %d erledigt",
   ["your default from Settings"] = "dein Standard aus den Einstellungen",
   ["%s never posts under %s"] = "%s wird nie unter %s eingestellt",
-  ["Default price"] = "Standardpreis",
   ["Every item opens at this price. A group's floor still holds, and a price under what you paid still shows in red."] = "Jeder Gegenstand startet mit diesem Preis. Der Boden einer Gruppe gilt weiter, und ein Preis unter dem, was du bezahlt hast, steht weiter in Rot.",
   ["Sells here within a day"] = "Verkauft sich hier innerhalb eines Tages",
   ["Sells here in about 1 day"] = "Verkauft sich hier in etwa 1 Tag",
@@ -1976,13 +1965,13 @@ GC.Locales.deDE = {
   ["Keeps coming back"] = "Kommt immer wieder zurück",
   ["Earns under %s"] = "Bringt unter %s",
   ["Raise: next price is %d%% higher"] = "Erhöhen: nächster Preis %d%% höher",
-  ["Your %d already up cover about %d h of sales. Type a number or press MAX to post more."] =
-    "Deine %d eingestellten decken etwa %d Std. Verkäufe ab. Gib eine Zahl ein oder drück MAX, um mehr einzustellen.",
+  ["Your %d already up cover about %d h of sales. POST lists %d more."] =
+    "Deine %d eingestellten decken etwa %d Std. Verkäufe ab. EINSTELLEN bringt %d weitere ins Auktionshaus.",
   ["Enough of these are up already. Press POST again to list yours anyway"] =
     "Davon ist schon genug eingestellt. Drück nochmal EINSTELLEN, um deine trotzdem einzustellen",
   -- SELL: sale pace, duration and returns on WoW: Forever.
   ["About %d sell in %d h on this auction house."] =
-    "Etwa %d verkaufen sich in %d Std. in diesem Auktionshaus.",
+    "Etwa %d verkaufen sich hier in %d Std.",
   ["Nobody bought this here in the last %d days. Posting 1 to test the price."] =
     "Hier hat das in den letzten %d Tagen niemand gekauft. 1 wird eingestellt, um den Preis zu testen.",
   ["Nobody bought this here in the last day. Posting 1 to test the price."] =
@@ -2059,17 +2048,7 @@ GC.Locales.deDE = {
   ["Upgrades"] = "Upgrades",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
   ["Choose stats"] = "Werte wählen",
-  ["TOOLTIPS"] = "TOOLTIP",
-  ["Disenchant value"] = "Entzauberungswert",
-  ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Unter Ausrüstung im Gegenstandstooltip: was eine Entzauberung im Schnitt wert ist, zu den Preisen deines Scans.",
-  ["Disenchant materials"] = "Entzauberungsmaterialien",
-  ["Under the disenchant value: each material with how many, its price and its chance."] = "Unter dem Entzauberungswert: jedes Material mit Anzahl, Preis und Chance.",
   ["%d-day median price"] = "%d-Tage-Medianpreis",
-  ["Last 7 days' sales"] = "Verkäufe der letzten 7 Tage",
-  ["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."] =
-    "Im Tooltip eines Gegenstands: der Medianpreis, zu dem er in deinem Auktionshaus in den letzten 7 Tagen verkauft wurde, und wie viele sich pro Tag verkaufen. Benötigt den GoldCap Companion.",
-  ["Gear upgrades"] = "Ausrüstungs-Upgrades",
-  ["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."] = "Unter Ausrüstung im Gegenstands-Tooltip: ob sie besser ist als das, was du trägst, nach den Wertgewichten im HERO-Tab, und was sie ändert.",
   ["%d min ago"] = "vor %d Min.",
   ["%d h ago"] = "vor %d Std.",
   ["%d of %d sold · %d left"] = "%d von %d verkauft · %d übrig",
@@ -2093,7 +2072,6 @@ GC.Locales.deDE = {
   ["+%d more"] = "+%d weitere",
   ["STILL ON THE AH %s after the 5%% cut"] = "NOCH IM AH %s nach 5 %% Gebühr",
   ["Sold-out lots leave once you open the mail"] = "Ausverkaufte Posten verschwinden, sobald du die Post öffnest",
-  ["%d SOLD"] = "%d VERKAUFT",
   ["%s listed"] = "%s gelistet",
   ["%s too pricey"] = "%s zu teuer",
   ["%s · CHECKED %s AGO"] = "%s · GEPRÜFT VOR %s",
@@ -2226,7 +2204,6 @@ GC.Locales.deDE = {
     "Verkauft sich bei %d%% der Angebote",
   ["%d%% of listings sell"] =
     "%d%% der Angebote verkauft",
-  ["Lowest item quality"] = "Niedrigste Gegenstandsqualität",
   ["DEALS leaves out items under this quality when they are only cheap. Under what a vendor pays, your price, a group you follow or a pin still show."] =
     "DEALS lässt Gegenstände unter dieser Qualität weg, wenn sie nur günstig sind. Unter dem Händlerpreis, dein Preis, eine Gruppe, der du folgst, oder ein Pin erscheinen weiterhin.",
   ["Poor"] = "Schlecht",
@@ -2236,51 +2213,11 @@ GC.Locales.deDE = {
   ["Epic"] = "Episch",
   ["You already hold %d"] = "Du hast schon %d",
   -- DEALS' AUTO readout and tooltip (Core/AutoReadout.lua).
-  ["%s checked"] = "%s geprüft",
   ["%s deals"] = "%s Deals",
-  ["%s finds"] = "%s Funde",
   ["%s items"] = "%s Gegenstände",
-  ["%s req/min"] = "%s Anfr./Min.",
-  ["%s s"] = "%s s",
-  ["%s targets"] = "%s Ziele",
-  ["5 min: %s"] = "5 Min.: %s",
-  ["Armor: page %s"] = "Rüstung: Seite %s",
-  ["Checks waiting: %s"] = "Wartende Prüfungen: %s",
-  ["Full scan running"] = "Vollscan läuft",
-  ["Full scan: %s"] = "Vollscan: %s",
-  ["Gear loop: %s"] = "Ausrüstungsrunde: %s",
-  ["Hot items: %s"] = "Heiße Gegenstände: %s",
-  ["Items poll: %s"] = "Abfrage Gegenstände: %s",
-  ["Items: next round in %s s"] = "Gegenstände: nächste Runde in %s s",
-  ["Items: round %s"] = "Gegenstände: Runde %s",
-  ["Last lap %s s ago"] = "Letzte Runde vor %s s",
-  ["Last lap: %s"] = "Letzte Runde: %s",
-  ["Now: %s"] = "Jetzt: %s",
-  ["browse pass, page %s of %s"] = "Durchlauf, Seite %s von %s",
-  ["browse pass, page %s"] = "Durchlauf, Seite %s",
-  ["browse pass, last lap %s s ago"] = "Durchlauf, letzte Runde vor %s s",
-  ["gear loop"] = "Ausrüstungsrunde",
-  ["items poll"] = "Abfrage Gegenstände",
-  ["Pass: page %s"] = "Durchlauf: Seite %s",
-  ["Pass: page %s of %s"] = "Durchlauf: Seite %s von %s",
-  ["Requests: %s per minute"] = "Anfragen: %s pro Minute",
-  ["Weapons: page %s"] = "Waffen: Seite %s",
-  ["Pets: page %s"] = "Haustiere: Seite %s",
   ["Your prices: %s"] = "Deine Preise: %s",
   ["batch %s of %s"] = "Paket %s von %s",
-  ["full scan in %s min"] = "Vollscan in %s Min.",
-  ["full scan ready"] = "Vollscan bereit",
-  ["in %s min"] = "in %s Min.",
-  ["lap %s s"] = "Runde %s s",
-  ["last round %s s"] = "letzte Runde %s s",
   ["next round in %s s"] = "nächste Runde in %s s",
-  ["none yet"] = "noch keine",
-  ["oldest %s s"] = "älteste %s s",
-  ["paused"] = "angehalten",
-  ["ready"] = "bereit",
-  ["round %s"] = "Runde %s",
-  ["round %s s"] = "Runde %s s",
-  ["waiting"] = "wartet",
   ["Without a proven price too"] =
     "Auch ohne belegten Preis",
   ["Estimated from other markets"] =
@@ -2387,10 +2324,6 @@ GC.Locales.deDE = {
   -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
   ["Buy anyway"] = "Trotzdem kaufen",
   ["%d past your limit, the dearest at %s."] = "%d über deinem Limit, die teuerste zu %s.",
-  ["This buy spends %s of your gold. Your %s is %s."] =
-    "Dieser Kauf gibt %s deines Goldes aus. Deine Einstellung %s: %s.",
-  ["Only your %s stops this buy. Raise the amount to buy past it."] =
-    "Nur deine Einstellung %s hält diesen Kauf auf. Erhöhe die Menge, um darüber hinaus zu kaufen.",
   ["Past your limit. Click %s to buy."] = "Über deinem Limit. Klicke %s zum Kaufen.",
   ["Set the amount to every unit up to %s: %s."] = "Menge auf alle Einheiten bis %s setzen: %s.",
   ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
@@ -2488,18 +2421,8 @@ GC.Locales.deDE = {
     "Gegenstände im AH nach Gebühr",
   ["Gold an hour"] =
     "Gold pro Stunde",
-  ["Card for valuable loot"] =
-    "Karte für wertvolle Beute",
-  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
-    "Eine kleine Karte, wenn du einen Gegenstand plünderst, der nach AH-Gebühr mindestens den Betrag unten wert ist, oder einen seltenen oder besseren. Sie spielt deinen Deal-Sound. Ein Klick schließt sie.",
-  ["Card for one item worth"] =
-    "Karte ab einem Stückwert von",
   ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
     "So viel muss ein Stück beim Händler oder im AH nach Gebühr bringen, damit eine Karte erscheint. Gib es ein wie 50s oder 1g.",
-  ["Gold an hour counts items at"] =
-    "Gold pro Stunde zählt Gegenstände",
-  ["BEST"] =
-    "BESTER",
   ["AH"] =
     "AH",
   ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
@@ -2794,20 +2717,10 @@ GC.Locales.deDE = {
     "Setzt den Mindestgewinn dieser Tafel auf %s. Du kannst ihn jederzeit in den Einstellungen ändern.",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Wähle, was die ITEMS-Tafel zeigt. Zwischen den Scans liest der Sniper nur die angehakten Waffen und Rüstungen, so tauchen ihre Deals früher auf. Rezepte, Haustiere und andere Gegenstände kommen weiter aus dem vollen Scan alle 15 Minuten: Abhaken blendet sie nur aus. Angepinnte Gegenstände werden immer gezeigt.",
-  ["Min discount %"] =
-    "Min. Rabatt %",
-  ["Max gold per buy"] =
-    "Max. Gold pro Kauf",
   ["Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount."] =
     "Zeige und kaufe einen Deal nur, wenn er mindestens so weit unter dem Markt liegt. Unter dem Händlerpreis, dein Preis, eine verfolgte Gruppe und angepinnte Gegenstände werden weiter gezeigt. 0 heißt: jeder Rabatt.",
   ["Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit."] =
     "Gib für einen Kauf nie mehr als so viel Gold aus. Die DEALS-Taste kauft nie darüber hinaus. 0 heißt: kein Limit.",
-  ["Costs more than your Max gold per buy."] =
-    "Kostet mehr als dein Max. Gold pro Kauf.",
-  ["This buy costs %s. Your %s is %s."] =
-    "Dieser Kauf kostet %s. Dein %s ist %s.",
-  ["%d hidden by your %s or %s. Change them in Settings to see them."] =
-    "%d ausgeblendet durch dein %s oder %s. Ändere sie in den Einstellungen, um sie zu sehen.",
   ["%d sold"] = "%d verkauft",
   ["%d unsold"] = "%d unverkauft",
   ["%d up now"] = "%d jetzt eingestellt",
@@ -2847,4 +2760,179 @@ GC.Locales.deDE = {
     "Preis von Ausrüstung senken, die immer wieder zurückkommt",
   ["When gear with a suffix, as in \"of the Bear\", keeps coming back unsold and is priced far over what players paid for it this week, POST lists it for less, never under what it cost you. Needs the GoldCap Companion."] =
     "Wenn Ausrüstung mit einem Zusatz wie „des Bären“ immer wieder unverkauft zurückkommt und weit mehr kosten soll, als Spieler diese Woche dafür gezahlt haben, stellt EINSTELLEN sie günstiger ein, nie unter dem, was sie dich gekostet hat. Benötigt GoldCap Companion.",
+  -- SELL's list, an item in one line or two, and what stands over it (UI/Sell/Look.lua, Toolbar.lua).
+  ["PAID"] = "BEZAHLT",
+  ["TIME LEFT"] = "RESTZEIT",
+  ["CHEAPEST"] = "GÜNSTIGSTER",
+  ["HELD BACK %d"] = "ZURÜCKGEHALTEN %d",
+  ["POST passes these by. Click one to post it yourself."] = "EINSTELLEN überspringt diese. Zum Einstellen selbst anklicken.",
+  ["How often it sells"] = "Wie oft es sich verkauft",
+  ["Of the listings of this item that ended lately, how many sold, from goldcap.gg. A dash means too few have ended to say."] =
+    "Wie viele der zuletzt beendeten Angebote dieses Gegenstands verkauft wurden, von goldcap.gg. Ein Strich heißt: Zu wenige sind beendet, um das zu sagen.",
+  ["Time left"] = "Restzeit",
+  ["How long until the first of your lots of this item runs out. An unsold lot comes back by mail, and its deposit is lost."] =
+    "Wie lange es dauert, bis der erste deiner Posten dieses Gegenstands ausläuft. Ein unverkaufter Posten kommt per Post zurück, und seine Einlage ist verloren.",
+  ["YOU GET less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it."] =
+    "DU ERHÄLTST abzüglich dessen, was du für diese Ware bezahlt hast. Nur sichtbar, solange GoldCap weiß, was du für alles bezahlt hast.",
+  ["%d min"] = "%d Min.",
+  ["YOU GET"] = "DU ERHÄLTST",
+  -- Settings, laid out anew (0.69.0): sections, names, the sentence under each, and the words that name them elsewhere.
+  ["0 shows every deal, however small the discount."] =
+    "Bei 0 erscheint jeder Deal, egal wie klein der Rabatt ist.",
+  ["A whole stack earns at least"] = "Gewinn pro Stapel ab",
+  ["As soon as BUY shows a lightning mark. When off, it opens a window to confirm first."] =
+    "Sobald KAUFEN ein Blitzzeichen trägt. Wenn aus, öffnet es erst ein Fenster zum Bestätigen.",
+  ["At 0 any undercut counts. Lots far below their value are always queued."] =
+    "Bei 0 zählt jedes Unterbieten. Angebote weit unter ihrem Wert kommen immer in die Liste.",
+  ["At a vendor: the items a vendor pays as much for as the auction house would."] =
+    "Beim Händler: die Gegenstände, für die ein Händler so viel zahlt wie das Auktionshaus.",
+  ["Auction"] = "Auktion",
+  ["BUY buys in one click"] = "KAUFEN kauft mit einem Klick",
+  ["Beside the game's own windows"] = "Neben den Fenstern des Spiels",
+  ["Best"] = "Bester",
+  ["Best takes the vendor or the auction house, whichever pays more."] =
+    "Bester nimmt Händler oder Auktionshaus, je nachdem, wer mehr zahlt.",
+  ["By the stats that matter for you on the HERO tab."] = "Nach den Werten, die im HERO-Tab für dich zählen.",
+  ["Cancel when undercut by more than"] = "Abbrechen bei Unterbietung um mehr als",
+  ["Cheaper listings than your price, in hours of normal sales. Past it the deal is refused."] =
+    "Günstigere Angebote als dein Preis, in Stunden normaler Verkäufe. Darüber wird der Deal abgelehnt.",
+  ["Count what you loot at"] = "Beute bewerten nach",
+  ["Deals"] = "Deals",
+  ["Drag it anywhere on the screen."] = "Zieh es an jede Stelle des Bildschirms.",
+  ["Each item takes"] = "Jeder Gegenstand braucht",
+  ["Each material with its price and its chance."] = "Jedes Material mit Preis und Chance.",
+  ["Each turn of the wheel over the buy window presses its main button: Check, Buy or Confirm."] =
+    "Jede Raddrehung über dem Kauffenster drückt dessen Hauptknopf: Prüfen, Kaufen oder Bestätigen.",
+  ["For goods sold in stacks. GoldCap buys fewer when they sell slowly."] =
+    "Für Waren, die im Stapel verkauft werden. GoldCap kauft weniger, wenn sie sich langsam verkaufen.",
+  ["For items that have no time of their own."] = "Für Gegenstände ohne eigene Laufzeit.",
+  ["For one item. Rare and better items always show."] =
+    "Für ein Stück. Gegenstände ab Qualität Rar erscheinen immer.",
+  ["From 90 to 130."] = "Von 90 bis 130.",
+  ["From this price"] = "Ab diesem Preis",
+  ["Gold"] = "Gold",
+  ["GoldCap picks a price that sells. Match takes the cheapest one, Undercut goes just under it."] =
+    "GoldCap wählt einen Preis, der sich verkauft. Angleichen nimmt den günstigsten, Unterbieten geht knapp darunter.",
+  ["Helps Where to farm on goldcap.gg. Your character's name is never sent."] =
+    "Hilft „Wo farmen“ auf goldcap.gg. Der Name deines Charakters wird nie gesendet.",
+  ["Herbs, ore, cloth, potions and other goods."] = "Kräuter, Erz, Stoff, Tränke und andere Waren.",
+  ["Highest price to pay"] = "Höchstpreis",
+  ["Hours a wall may take to sell"] = "Stunden, bis eine Mauer verkauft ist",
+  ["How GoldCap looks"] = "So sieht GoldCap aus",
+  ["How long"] = "Laufzeit",
+  ["How many items in your bags fetch more on the auction house."] =
+    "Wie viele Gegenstände in deinen Taschen im Auktionshaus mehr bringen.",
+  ["In 24 hours. The price to sell at is then lowered."] =
+    "In 24 Stunden. Der Verkaufspreis wird dann gesenkt.",
+  ["In a narrow window it is always two lines."] = "In einem schmalen Fenster sind es immer zwei Zeilen.",
+  ["In gold, after the auction house takes its cut."] = "In Gold, nach der Gebühr des Auktionshauses.",
+  ["In one buy, take at most"] = "Pro Kauf höchstens",
+  ["In the last 24 hours. A falling price may keep falling."] =
+    "In den letzten 24 Stunden. Ein fallender Preis kann weiter fallen.",
+  ["It earns at least"] = "Gewinn ab",
+  ["It is cheaper than usual by"] = "Rabatt zum üblichen Preis ab",
+  ["It pops up with the price and plays your deal sound. Click it to close it."] =
+    "Sie erscheint mit dem Preis und spielt deinen Deal-Ton. Klick sie an, um sie zu schließen.",
+  ["It then follows the game's master volume."] = "Er folgt dann der Gesamtlautstärke des Spiels.",
+  ["Items you chose to keep"] = "Gegenstände, die du behältst",
+  ["Its profit is at least"] = "Rendite ab",
+  ["Its quality is at least"] = "Qualität ab",
+  ["Leave it empty for no limit."] = "Leer bedeutet: kein Limit.",
+  ["Loot and farm"] = "Beute & Farm",
+  ["Match"] = "Angleichen",
+  ["Never under what you paid for it. Needs the GoldCap Companion."] =
+    "Nie unter dem, was du dafür bezahlt hast. Benötigt GoldCap Companion.",
+  ["Nine to choose from. Changes after a reload."] = "Neun zur Auswahl. Wirkt nach dem Neuladen.",
+  ["Of the gold on you."] = "Vom Gold, das du dabeihast.",
+  ["Of the usual price. At 130% a line may cost up to 30% more, and the rest waits."] =
+    "Vom üblichen Preis. Bei 130 % kann eine Zeile bis zu 30 % mehr kosten, der Rest wartet.",
+  ["Of what you pay for it."] = "Von dem, was du dafür zahlst.",
+  ["On average, at today's prices."] = "Im Schnitt, zu heutigen Preisen.",
+  ["On the BUY tab"] = "Im BUY-Tab",
+  ["On the DEALS list"] = "In der DEALS-Liste",
+  ["One item earns at least"] = "Gewinn pro Stück ab",
+  ["One line"] = "Eine Zeile",
+  ["One line shows twice as many items. Two lines put the details under the name."] =
+    "Eine Zeile zeigt doppelt so viele Gegenstände. Zwei Zeilen setzen die Details unter den Namen.",
+  ["One step above the cheapest, when the auction house says it sells just as fast."] =
+    "Eine Stufe über dem Günstigsten, wenn das Auktionshaus sagt, dass es sich genauso schnell verkauft.",
+  ["Open GoldCap too"] = "GoldCap auch öffnen",
+  ["Panel at professions"] = "Panel bei Berufen",
+  ["Part of your gold"] = "Anteil deines Goldes",
+  ["Pick one to hear it."] = "Wähl einen aus, um ihn zu hören.",
+  ["Play a sound"] = "Ton abspielen",
+  ["Play it even when sound effects are off"] = "Auch bei stummen Soundeffekten abspielen",
+  ["Posting"] = "Einstellen",
+  ["Purchases"] = "Käufe",
+  ["Put it back"] = "Zurücksetzen",
+  ["Puts a WHEEL button beside REFRESH. Light it, and each turn of the wheel posts the next item. It is off again at every visit."] =
+    "Setzt einen Knopf MAUSRAD neben AKTUALISIEREN. Schalte ihn ein, und jede Raddrehung stellt den nächsten Gegenstand ein. Bei jedem Besuch ist er wieder aus.",
+  ["Puts a WHEEL button beside SCAN. Light it, and each turn of the wheel buys the next deal. It is off again at every visit."] =
+    "Setzt einen Knopf MAUSRAD neben SCAN. Schalte ihn ein, und jede Raddrehung kauft den nächsten Deal. Bei jedem Besuch ist er wieder aus.",
+  ["Puts it back in the middle, at its first size."] =
+    "Setzt es in die Mitte zurück, in der ursprünglichen Größe.",
+  ["Risk checks"] = "Risikoprüfung",
+  ["Saved as you change them"] = "Änderungen werden sofort gespeichert",
+  ["Sell to vendor card"] = "Karte „An Händler verkaufen“",
+  ["Show a card"] = "Karte zeigen",
+  ["Show a deal only if"] = "Deal nur zeigen bei",
+  ["Show under an item"] = "Unter einem Gegenstand zeigen",
+  ["Size and place of the window"] = "Größe und Position des Fensters",
+  ["Skip it if the price fell by more than"] = "Auslassen bei Preisverfall über",
+  ["Small window with your gold an hour"] = "Kleines Fenster mit deinem Gold pro Stunde",
+  ["So you can look away while AUTO works."] = "So kannst du wegschauen, während AUTO arbeitet.",
+  ["Start and sound"] = "Start und Ton",
+  ["Start looking for deals"] = "Gleich nach Deals suchen",
+  ["Starting price"] = "Startpreis",
+  ["Stop at your own price"] = "Bei deinem eigenen Preis anhalten",
+  ["Text size"] = "Schriftgröße",
+  ["The Sell to vendor card leaves them out."] = "Die Karte „An Händler verkaufen“ lässt sie aus.",
+  ["The list on SELL"] = "Die SELL-Liste",
+  ["The same as the game, or one of your own."] = "Wie im Spiel oder eine eigene.",
+  ["The usual price over 7 days, and how many sell a day. Needs the GoldCap Companion."] =
+    "Der übliche Preis über 7 Tage und wie viele sich pro Tag verkaufen. Benötigt GoldCap Companion.",
+  ["To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "Für eine Taste stattdessen belege „DEALS: nächster Schritt“ unter GoldCap in der Tastaturbelegung.",
+  ["To use a key instead, set “SELL: post next” under GoldCap in Key Bindings."] =
+    "Für eine Taste stattdessen belege „SELL: nächsten einstellen“ unter GoldCap in der Tastaturbelegung.",
+  ["Tooltips"] = "Tooltips",
+  ["Treat a rise as a spike above"] = "Anstieg als Kursspitze werten ab",
+  ["Turns AUTO on for you."] = "Schaltet AUTO für dich ein.",
+  ["Two lines"] = "Zwei Zeilen",
+  ["Undercut"] = "Unterbieten",
+  ["Units"] = "Stück",
+  ["Weapons, armor, rings, recipes and pets. After the auction house takes its cut."] =
+    "Waffen, Rüstungen, Ringe, Rezepte und Haustiere. Nach der Gebühr des Auktionshauses.",
+  ["What disenchanting it gives"] = "Was seine Entzauberung ergibt",
+  ["What disenchanting it is worth"] = "Was seine Entzauberung wert ist",
+  ["What is worth crafting, and your craft queue."] =
+    "Was sich herzustellen lohnt, und deine Herstellungs-Warteschlange.",
+  ["What it sold for this week"] = "Wofür er diese Woche verkauft wurde",
+  ["What sells less than once per post or came back twice, and gear “of the Bear” and the like."] =
+    "Was sich seltener als einmal pro Angebot verkauft oder zweimal zurückkam, und Ausrüstung „des Bären“ und Ähnliches.",
+  ["When a deal is found"] = "Wenn ein Deal gefunden wird",
+  ["When a listing meets a price you set on goldcap.gg, scanning stops and its buy window opens."] =
+    "Erreicht ein Angebot einen Preis, den du auf goldcap.gg festgelegt hast, stoppt der Scan und sein Kauffenster öffnet sich.",
+  ["When off, open it from the GoldCap tab at the bottom of the auction house, or type /gc sniper."] =
+    "Wenn aus, öffne es über den GoldCap-Tab unten im Auktionshaus oder tippe /gc sniper.",
+  ["When you loot something valuable"] = "Wenn du etwas Wertvolles lootest",
+  ["When you open the auction house"] = "Wenn du das Auktionshaus öffnest",
+  ["When you post"] = "Beim Einstellen",
+  ["Whether it is better than what you wear"] = "Ob er besser ist als das, was du trägst",
+  ["Which sound"] = "Welcher Ton",
+  ["While you farm"] = "Beim Farmen",
+  ["Window"] = "Fenster",
+  ["With %s on you, one buy costs up to %s."] = "Mit %s in der Tasche kostet ein Kauf bis zu %s.",
+  ["Worse items still show when a vendor pays more than they cost."] =
+    "Schlechtere Gegenstände erscheinen weiter, wenn ein Händler mehr zahlt, als sie kosten.",
+  ["no limit"] = "kein Limit",
+  ["Set back to %s"] = "Zurück auf %s",
+  ["%d hidden by your Settings: the discount a deal needs, or the gold one buy may take."] =
+    "%d ausgeblendet durch deine Einstellungen: den Rabatt, den ein Deal braucht, oder das Gold, das ein Kauf kosten darf.",
+  ["Only the share of your gold one buy may take stops this buy. Raise the amount to buy past it."] =
+    "Nur der Anteil deines Goldes, den ein Kauf nehmen darf, hält diesen Kauf auf. Erhöhe die Menge, um darüber hinaus zu kaufen.",
+  ["This buy spends %s of your gold. One buy may take %s of it."] =
+    "Dieser Kauf kostet %s deines Goldes. Ein Kauf darf %s davon nehmen.",
+  ["This buy costs %s. One buy may take %s."] = "Dieser Kauf kostet %s. Ein Kauf darf %s kosten.",
+  ["Costs more than the gold one buy may take."] = "Kostet mehr Gold, als ein Kauf nehmen darf.",
 }
