@@ -160,6 +160,8 @@ describe("Sell tab, bags to Post", function()
       positionKey = "commodity:23427", itemName = "Eternium Ore", quantity = 246,
       total = 242457600, acquiredAt = 1, evidenceKey = "buy:money",
       character = "Owner-Dentarg", region = "eu" })
+    GC.SellUI.Look.Wanted = function() return "two" end
+    GC.SellUI.rowWidth = 520 -- no room for the PAID column, which says it otherwise
     compose()
     local row = positionRow()
     assert.equal("COMPLETE", row.position.coverage)
@@ -189,8 +191,8 @@ describe("Sell tab, bags to Post", function()
   it("keeps the deck counts in step with the list it is counting", function()
     compose()
     local container = GC.SellUI.container
-    assert.equal("TO POST 1", helper.plain(container.deckButtons.post.label))
-    assert.equal("MY LOTS 0", helper.plain(container.deckButtons.listed.label))
+    assert.equal("To post 1", helper.deck(container.deckButtons.post))
+    assert.equal("My lots 0", helper.deck(container.deckButtons.listed))
   end)
 
   -- Regression from a live client: `hasNoValue` means the VENDOR will not buy the item, which
@@ -239,7 +241,7 @@ describe("Sell tab, bags to Post", function()
   it("reports the cost as unknown rather than inventing one", function()
     compose()
     local row = positionRow()
-    assert.equal("-", row.cells.cost.text)
+    assert.equal("no cost", row.cells.cost.text)
     assert.equal("Unknown", row.cells.profit.text)
   end)
 

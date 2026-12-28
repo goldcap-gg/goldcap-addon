@@ -35,7 +35,8 @@ describe("Sell tab, the posting queue control", function()
     function v:SetSpacing() end
     function v:SetAutoFocus() end function v:SetScrollChild() end
     function v:CreateTexture() return region("Texture", self) end
-    function v:SetAllPoints() end function v:SetColorTexture() end
+    function v:SetAllPoints(target) self.allPoints = target or true end function v:SetColorTexture() end
+    function v:EnableMouseWheel(on) self.wheel = on end
     function v:SetTexture() end function v:SetTexCoord() end
     function v:SetTextureSliceMargins() end
     function v:SetVertexColor(r, g, b, a) self.vertexColor = { r, g, b, a } end
@@ -162,26 +163,39 @@ describe("Sell tab, the posting queue control", function()
     assert.is_true(container.skipButton.shown)
   end)
 
-  -- The owner, 2026-10-10: the gold spine beside the dock's item stood out of its card. The card's
-  -- own edge is gold instead, and every other card keeps the glass edge.
-  it("lights the dock's item by its card's edge, not a bar beside it", function()
+  -- The owner, 2026-10-10: the gold spine beside the dock's item stood out of its card. The row's own
+  -- edge is gold instead, and of the others every second one stands on a stripe, as on DEALS.
+  it("lights the dock's item by its row's edge, not a bar beside it", function()
     GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
     ready()
     local lit, plain = 0, 0
+    local stripe = GC.Theme.color.zebra
     for _, row in ipairs(GC.SellUI.rows) do
       if row:IsShown() and row.kind == "position" then
         assert.is_false(row.spine.shown)
         if row.position.positionKey == "commodity:23427" then
-          assert.same({ 1, 1, 0, 0.45 }, row.cardRing.vertexColor)
+          assert.is_true(row.cardRing.shown)
+          assert.same({ 1, 1, 0, 0.55 }, row.cardRing.vertexColor)
           lit = lit + 1
         else
-          assert.same({ 1, 1, 1, 0.06 }, row.cardRing.vertexColor)
+          assert.is_false(row.cardRing.shown)
+          assert.equal(row.striped, row.zebra.shown)
+          if row.striped then assert.same({ stripe[1], stripe[2], stripe[3], stripe[4] or 0.035 }, row.zebra.vertexColor) end
           plain = plain + 1
         end
       end
     end
     assert.equal(1, lit)
     assert.is_true(plain > 0)
+  end)
+
+  it("stripes every other item, starting again in each section", function()
+    local function item() return { kind = "position" } end
+    local entries = { item(), item(), item(), { kind = "section" }, item(), item(), { kind = "soldOut" } }
+    GC.SellUI.Look.Stripe(entries)
+    local striped = {}
+    for i, entry in ipairs(entries) do striped[i] = entry.striped == true end
+    assert.same({ true, false, true, false, true, false, true }, striped)
   end)
 
   -- The owner, 2026-10-10: a tier for the item over the controls was crooked and took the list's
@@ -195,19 +209,19 @@ describe("Sell tab, the posting queue control", function()
     assert.equal(container, label.points[2].relative)
     assert.equal("TOPRIGHT", label.points[2].point)
     -- POST, SKIP, the price, MAX and how many, right to left, then the gap.
-    local right = DOCK.PAD + DOCK.POST_W + 8 + DOCK.SKIP_W + 16 + DOCK.PRICE_W
+    local right = DOCK.PAD + DOCK.POST_W + DOCK.BUTTON_GAP + DOCK.SKIP_W + DOCK.GAP + DOCK.PRICE_W
       + 14 + DOCK.MAX_W + 4 + DOCK.QTY_W + DOCK.GAP
-    if container.netValue.shown then right = right + 16 + 4 + DOCK.NET_W end -- and the margin beside it
+    if container.netValue.shown then right = right + DOCK.GAP + 4 + DOCK.NET_W end -- and the margin beside it
     assert.equal(-right, label.points[2].x)
     assert.equal(DOCK.H, GC.SellUI.Dock.Height())
     label.GetStringHeight = function() return 30 end -- two lines of name
     container.dockSub.GetStringHeight = function() return 12 end
     render()
-    local height = 30 + 2 + 12 + 2 * DOCK.PAD
+    local height = 30 + 2 + 12 + 2 * DOCK.PAD_Y
     assert.equal(height, GC.SellUI.Dock.Height())
     assert.equal(math.floor(height / 2 + 22), label.points[1].y) -- the words centred on the row
-    assert.equal(height + 6, container.scroll.points[2].y) -- the list stops at the dock's top edge
-    assert.equal(height + 6, container.inspector.points[2].y)
+    assert.equal(height + 8, container.scroll.points[2].y) -- the list stops at the dock's top edge
+    assert.equal(height + 8, container.inspector.points[2].y)
   end)
 
   -- A refused press is answered beside the button, in the stock line's place, for a few seconds.
@@ -256,7 +270,8 @@ describe("Sell tab, the posting queue control", function()
     assert.is_false(container.priceBoxBg.shown)
     -- Passed over, they are not held back any more: the rows say "skipped".
     assert.equal(0, #GC.SellState.queueSkipped)
-    assert.is_nil(GC.SellUI.Dock.SellingAside():find("held back", 1, true))
+    assert.equal(0, #GC.SellUI.Look.Held())
+    assert.is_false(container.heldButton.shown)
   end)
 
   -- Not one whose last post may still go up: that one waits for its answer.
@@ -286,13 +301,15 @@ describe("Sell tab, the posting queue control", function()
     assert.equal("Widget", container.inspector.name.text)
   end)
 
-  -- The SELLING heading carries the count, and its hover the reasons (Dock.SellingAside,
-  -- Dock.HeldBackHint): the dock is one row on this deck.
+  -- A button over the list carries the count, and its hover the reasons (UI/Sell/Toolbar.lua,
+  -- Dock.HeldBackLines), as the HELD BACK heading's does.
   it("surfaces the held-back count in plain words, not the raw skip token", function()
     GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
     compose()
     assert.equal(1, #GC.SellState.queueSkipped)
-    assert.matches("1 held back", GC.SellUI.Dock.SellingAside(), 1, true)
+    GC.SellUI.List.RenderRows()
+    assert.is_true(container.heldButton.shown)
+    assert.equal("1 held back", container.heldButton.label)
     local hint = GC.SellUI.Dock.HeldBackHint()
     assert.matches("Widget", hint, 1, true)
     assert.is_nil(hint:find("no_fresh_price", 1, true))
@@ -596,6 +613,437 @@ describe("Sell tab, the posting queue control", function()
     assert.equal(1, posts)
   end)
 
+  -- Discord 2026-12-26: "can you mouse wheel bind posting sells too?" A wheel bound to SELL: post next
+  -- never reaches the binding over the window (the dock under it takes the wheel), so the tab takes it
+  -- itself, while its WHEEL button is lit (owner, 2026-12-27: as on DEALS).
+  describe("the mouse wheel, with the WHEEL button", function()
+    local posts, clock
+
+    local function turn()
+      local zone = container.wheelZone
+      if zone and zone.shown and container.shown then zone.scripts.OnMouseWheel(zone, -1) end
+    end
+
+    before_each(function()
+      posts, clock = {}, 100
+      _G.GetTime = function() return clock end
+      _G.C_AuctionHouse.PostCommodity = function(_, _, quantity) posts[#posts + 1] = quantity; return false end
+      GC.db = { settings = { sniper = { wheelPost = true } } }
+      GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
+      GC.SellState.wheelLit = true
+    end)
+
+    after_each(function() _G.GetTime = nil end)
+
+    it("has its button only when Settings says so, dark at first, and takes no wheel until it is pressed", function()
+      GC.db.settings.sniper.wheelPost, GC.SellState.wheelLit = false, nil
+      ready()
+      local button = container.wheelButton
+      assert.is_false(button.shown)
+      assert.is_nil(container.wheelZone)
+      GC.db.settings.sniper.wheelPost = true
+      GC.SellView.paintQueue()
+      assert.is_true(button.shown)
+      assert.equal("ghost", button.variant)
+      assert.is_nil(container.wheelZone)
+      clock = 200
+      button.scripts.OnClick(button)
+      assert.equal("active", button.variant)
+      assert.equal("The wheel posts. Press the button to scroll again", container.dockStatus.text)
+      assert.is_true(container.wheelZone.shown)
+      assert.is_true(container.wheelZone.wheel)
+      assert.equal(container, container.wheelZone.allPoints) -- the whole tab
+      -- The press of the button is no notch: the item has to stand first.
+      turn()
+      assert.same({}, posts)
+      button.scripts.OnClick(button)
+      assert.equal("ghost", button.variant)
+      assert.is_false(container.wheelZone.shown)
+      clock = 210
+      assert.is_nil(GC.SellUI.Dock.WheelPost())
+      -- Taken off in Settings while lit, and put back: dark.
+      button.scripts.OnClick(button)
+      GC.db.settings.sniper.wheelPost = false
+      GC.SellView.paintQueue()
+      assert.is_false(button.shown)
+      assert.is_false(container.wheelZone.shown)
+      GC.db.settings.sniper.wheelPost = true
+      GC.SellView.paintQueue()
+      assert.equal("ghost", button.variant)
+      assert.same({}, posts)
+    end)
+
+    it("is dark again once the auction house has closed", function()
+      ready()
+      assert.is_true(container.wheelZone.shown)
+      GC.Sell.Reset()
+      assert.is_false(container.wheelZone.shown)
+      assert.equal("ghost", container.wheelButton.variant)
+      clock = 200
+      turn()
+      assert.same({}, posts)
+    end)
+
+    it("cannot be lit away from the auction house", function()
+      GC.Sniper = { IsAHOpen = function() return false end }
+      GC.SellState.wheelLit = nil
+      ready()
+      assert.is_true(container.wheelButton.shown)
+      assert.is_false(container.wheelButton.enabled)
+      GC.SellUI.Dock.ToggleWheel()
+      assert.is_nil(GC.SellState.wheelLit)
+      GC.Sniper = nil
+    end)
+
+    it("posts the dock's item once it has been shown for half a second", function()
+      ready()
+      clock = 100.4
+      turn()
+      assert.same({}, posts)
+      clock = 100.5
+      turn()
+      assert.same({ 246 }, posts)
+      -- One flick is many notches: none of them posts again, nor while the post is on its way.
+      turn()
+      clock = 102
+      turn()
+      assert.same({ 246 }, posts)
+    end)
+
+    it("waits again when the dock shows another item, another price, or comes back on screen", function()
+      GC.QuoteCache.Set(quotes(), 99001, 700, 1000)
+      ready()
+      clock = 101
+      container.skipButton.scripts.OnClick(container.skipButton)
+      assert.equal("Widget", container.queueLabel.text)
+      turn()
+      assert.same({}, posts)
+      clock = 101.5
+      GC.SellState.priceOverrides[GC.SellUI.PostPanel.key] = 900
+      GC.SellView.paintQueue()
+      turn()
+      assert.same({}, posts)
+      clock = 103
+      container.wheelZone.scripts.OnShow(container.wheelZone)
+      turn()
+      assert.same({}, posts)
+      clock = 103.5
+      turn()
+      assert.same({ 5 }, posts)
+    end)
+
+    it("posts nothing while Settings lies over the tab", function()
+      local open = true
+      GC.SettingsUI = { IsShown = function() return open end }
+      ready()
+      clock = 110
+      turn()
+      assert.same({}, posts)
+      open = false
+      turn()
+      assert.same({ 246 }, posts)
+    end)
+
+    it("posts nothing while the Set cost dialog is up", function()
+      ready()
+      container.costDialog:Show()
+      clock = 110
+      turn()
+      assert.same({}, posts)
+      container.costDialog:Hide()
+      turn()
+      assert.same({ 246 }, posts)
+    end)
+
+    it("scrolls MY LOTS, where the dock's button cancels, and its button is gone there", function()
+      ready()
+      GC.SellState.filterMode = "listed"
+      GC.SellView.paintQueue()
+      assert.is_false(container.wheelZone.shown)
+      assert.is_false(container.wheelButton.shown)
+      GC.SellState.filterMode = "all"
+      GC.SellView.paintQueue()
+      assert.is_true(container.wheelZone.shown)
+      assert.is_true(container.wheelButton.shown)
+      assert.equal("active", container.wheelButton.variant) -- lit as the player left it
+      assert.is_true(container.wheelButton.enabled)
+    end)
+
+    local function warned()
+      GC.ForeverScan = { Enabled = function() return true end }
+      GC.ForeverValue = { VendorUnit = function(id) return id == 23427 and 10 ^ 9 or nil end }
+      GC.QuoteCache.Set(quotes(), 99001, 700, 1000)
+      ready()
+      for _, row in ipairs(GC.SellUI.rows) do
+        if row:IsShown() and row.kind == "position" and row.position.itemID == 23427 then
+          row.scripts.OnClick(row)
+          break
+        end
+      end
+      assert.equal("Eternium Ore", container.queueLabel.text)
+    end
+
+    it("passes over an item the game asks to confirm, and never confirms it", function()
+      local confirms = 0
+      _G.C_AuctionHouse.PostCommodity = function(_, _, quantity) posts[#posts + 1] = quantity; return quantity == 246 end
+      _G.C_AuctionHouse.ConfirmPostCommodity = function() confirms = confirms + 1 end
+      GC.QuoteCache.Set(quotes(), 99001, 700, 1000)
+      ready()
+      clock = 101
+      turn()
+      assert.equal("CONFIRM", container.queueButton.label)
+      clock = 101.2
+      turn()
+      assert.equal("CONFIRM", container.queueButton.label) -- seen for half a second first
+      clock = 102
+      assert.equal("pass", GC.SellUI.Dock.WheelPost())
+      assert.is_nil(GC.SellState.postingRow)
+      assert.equal("Widget", container.queueLabel.text)
+      assert.equal("Passed over Eternium Ore: the game asks you to confirm it", container.dockStatus.text)
+      clock = 103
+      turn()
+      assert.same({ 246, 5 }, posts)
+      assert.equal(0, confirms)
+    end)
+
+    it("passes over an item the dock warns about, says why, and posts the next", function()
+      warned()
+      clock = 110
+      assert.equal("pass", GC.SellUI.Dock.WheelPost())
+      assert.same({}, posts)
+      assert.equal("Widget", container.queueLabel.text)
+      assert.equal("Passed over Eternium Ore: a vendor pays more: sell it there", container.dockStatus.text)
+      -- The same flick does nothing to the item that came up.
+      turn()
+      assert.same({}, posts)
+      clock = 110.5
+      turn()
+      assert.same({ 5 }, posts)
+    end)
+
+    it("still lets a click post what it would pass over", function()
+      warned()
+      container.queueButton.scripts.OnClick(container.queueButton)
+      assert.equal(1, #posts)
+    end)
+
+    it("passes over an item three presses did not post", function()
+      GC.QuoteCache.Set(quotes(), 99001, 700, 1000)
+      ready()
+      local tried = 0
+      GC.SellUI.Dock.PostNext = function() tried = tried + 1; GC.SellUI.Dock.Answer("No exact bag stack") end
+      for i = 1, 3 do
+        clock = 100 + i
+        assert.equal("post", GC.SellUI.Dock.WheelPost())
+      end
+      assert.equal("Eternium Ore", container.queueLabel.text)
+      clock = 104
+      assert.equal("pass", GC.SellUI.Dock.WheelPost())
+      assert.equal(3, tried)
+      assert.equal("Widget", container.queueLabel.text)
+      assert.equal("Passed over Eternium Ore: No exact bag stack", container.dockStatus.text)
+    end)
+
+    -- It shares its row with the two decks and REFRESH: in a narrow window it is its icon alone.
+    -- The owner, 2026-12-28: as on DEALS, the wheel is for the item the mouse is pointed at.
+    describe("with the cursor on the list", function()
+      local at
+
+      local function rowOf(itemID)
+        for _, row in ipairs(GC.SellUI.rows) do
+          if row:IsShown() and row.kind == "position" and row.position.itemID == itemID then return row end
+        end
+      end
+
+      local function point(row, x, y)
+        at = { x, y }
+        for _, other in ipairs(GC.SellUI.rows) do other.IsMouseOver = function(self) return self == row end end
+        row.scripts.OnEnter(row)
+      end
+
+      local function tick(now)
+        clock = now
+        container.wheelZone.scripts.OnUpdate(container.wheelZone, 0.05)
+      end
+
+      before_each(function()
+        at = { 0, 0 }
+        _G.GetCursorPosition = function() return at[1], at[2] end
+        GC.QuoteCache.Set(quotes(), 99001, 700, 1000)
+        ready()
+        assert.equal("Eternium Ore", container.queueLabel.text)
+      end)
+
+      after_each(function() _G.GetCursorPosition = nil end)
+
+      it("posts the item it rests on, once that has stood half a second", function()
+        point(rowOf(99001), 300, 400)
+        tick(101)
+        assert.equal("Eternium Ore", container.queueLabel.text)
+        tick(101.2)
+        assert.equal("Widget", container.queueLabel.text)
+        clock = 101.4
+        turn()
+        assert.same({}, posts)
+        clock = 101.7
+        turn()
+        assert.same({ 5 }, posts)
+      end)
+
+      it("takes no row it is only swept across, nor any while the wheel scrolls", function()
+        point(rowOf(99001), 300, 400)
+        for i = 1, 10 do
+          at = { 300, 400 - i }
+          tick(101 + i / 20)
+        end
+        assert.equal("Eternium Ore", container.queueLabel.text)
+        GC.SellUI.Dock.ToggleWheel()
+        tick(103)
+        tick(104)
+        assert.equal("Eternium Ore", container.queueLabel.text)
+      end)
+
+      it("lets the dock go on from an item passed over under it", function()
+        point(rowOf(99001), 300, 400)
+        tick(101)
+        tick(101.2)
+        GC.SellUI.PostPanel.Skip()
+        assert.equal("Eternium Ore", container.queueLabel.text)
+        tick(102)
+        tick(103)
+        assert.equal("Eternium Ore", container.queueLabel.text)
+      end)
+
+      -- A post takes its row away and the list moves up: what slides under a cursor at rest may be an
+      -- item the player keeps, and a hand on the wheel moves the mouse a little at every turn.
+      it("does not take what slides under it, until the cursor is moved on purpose", function()
+        point(rowOf(23427), 300, 400)
+        tick(101)
+        tick(101.2)
+        local widget = rowOf(99001)
+        GC.SellUI.Dock.KeyRows = function() return { { position = widget.position } } end
+        point(widget, 300, 400)
+        tick(102)
+        tick(103)
+        at = { 310, 396 }
+        tick(104)
+        tick(105)
+        assert.equal("Eternium Ore", container.queueLabel.text)
+        at = { 330, 396 }
+        tick(106)
+        tick(106.2)
+        assert.equal("Widget", container.queueLabel.text)
+      end)
+
+      it("leaves the item whose price is being typed in the dock", function()
+        container.priceBox.focused = true
+        point(rowOf(99001), 300, 400)
+        tick(101)
+        tick(102)
+        assert.equal("Eternium Ore", container.queueLabel.text)
+        container.priceBox.focused = false
+        tick(103)
+        assert.equal("Widget", container.queueLabel.text)
+      end)
+    end)
+
+    it("stands beside REFRESH, as its icon alone where the row has no room for its word", function()
+      local UI = GC.SellUI
+      local wheel, refresh = container.wheelButton, container.refreshButton
+      local decks = container.deckButtons
+      for _, button in ipairs({ wheel, refresh, decks.post, decks.listed }) do
+        function button:SetWidth(w) self.width = w end
+        function button:GetWidth() return self.width end
+        function button:FitLabels(labels, least)
+          local widest = 0
+          for _, label in ipairs(labels) do widest = math.max(widest, 5 * #label) end
+          self.width = math.max(least, widest + 24)
+        end
+      end
+      ready()
+      -- Measured before these buttons could be.
+      UI.Toolbar.words, decks.post.fitted, decks.listed.fitted = nil, nil, nil
+      UI.Toolbar.PaintDeckSwitch()
+      local function row(width)
+        UI.rowWidth = width
+        UI.Toolbar.LayoutTop()
+        return { refresh.width, wheel.shown and wheel.width, wheel.label }
+      end
+      local words, own = 88, 24 + 5 * #"WHEEL" -- REFRESH is never narrower than 88
+      assert.same({ words, own, "WHEEL" }, row(1100))
+      local full = decks.post.width + decks.listed.width + words + own + 6 + GC.Theme.pad.s
+      assert.same({ words, own, "WHEEL" }, row(full))
+      assert.same({ words, 30, "" }, row(full - 1))
+      GC.db.settings.sniper.wheelPost = false
+      GC.SellView.paintQueue()
+      assert.is_false(row(full - 1)[2])
+    end)
+
+    it("frames its item in full gold, and scrolls the list to it once", function()
+      local scrolled = {}
+      GC.SellUI.Dock.ScrollTo = function(row) scrolled[#scrolled + 1] = row.position.itemID end
+      GC.QuoteCache.Set(quotes(), 99001, 700, 1000)
+      ready()
+      GC.SellView.paintQueue()
+      assert.same({ 23427 }, scrolled)
+      local function ring()
+        for _, row in ipairs(GC.SellUI.rows) do
+          if row:IsShown() and row.position and row.position.itemID == scrolled[#scrolled] then return row.cardRing.vertexColor[4] end
+        end
+      end
+      assert.equal(1, ring())
+      container.skipButton.scripts.OnClick(container.skipButton)
+      assert.same({ 23427, 99001 }, scrolled)
+      GC.SellUI.Dock.ToggleWheel()
+      GC.SellView.paintQueue()
+      assert.equal(0.55, ring())
+      assert.same({ 23427, 99001 }, scrolled)
+    end)
+
+    -- Owner, 2026-12-27: marked gloves at +505% that keep coming back, and the wheel stood still on them.
+    it("posts a marked item that only sells slowly or earns little, but not one that would lose money", function()
+      GC.ForeverDeals = { MinimumProfit = function() return 100 end } -- what low_profit's words name
+      ready()
+      for _, reason in ipairs({ "keeps_returning", "low_profit", "enough_listed" }) do
+        GC.SellState.queueSkipped = { { positionKey = "commodity:23427", itemName = "Eternium Ore", reason = reason } }
+        GC.SellView.paintQueue()
+        assert.is_nil(GC.SellUI.PostPanel.warning, reason)
+      end
+      for _, reason in ipairs({ "below_breakeven", "below_vendor", "below_deposit", "below_rule_floor" }) do
+        GC.SellState.queueSkipped = { { positionKey = "commodity:23427", itemName = "Eternium Ore", reason = reason } }
+        GC.SellView.paintQueue()
+        assert.is_truthy(GC.SellUI.PostPanel.warning, reason)
+      end
+      -- One that keeps coming back and loses money besides says only the first, and is passed over too.
+      GC.SellState.queueSkipped = { { positionKey = "commodity:23427", itemName = "Eternium Ore",
+        reason = "keeps_returning", also = "below_deposit" } }
+      GC.SellView.paintQueue()
+      assert.equal("The deposit outweighs the gain and is lost if unsold", GC.SellUI.PostPanel.warning)
+      GC.SellState.queueSkipped = { { positionKey = "commodity:23427", itemName = "Eternium Ore", reason = "keeps_returning" } }
+      GC.SellView.paintQueue()
+      clock = 120
+      turn()
+      assert.same({ 246 }, posts)
+    end)
+
+    it("asks for a price that is missing, as a click does, and waits quietly while it is out", function()
+      local asked, pricing = 0, false
+      GC.SellWalk.RefreshFor = function() asked = asked + 1 end
+      GC.SellWalk.Pricing = function() return pricing end
+      GC.SellState.quotes[23427] = nil
+      ready()
+      assert.equal("needs a fresh price. Press REFRESH", container.dockSub.text)
+      clock = 110
+      turn()
+      assert.equal(1, asked)
+      pricing = true
+      clock = 120
+      turn()
+      assert.equal(1, asked)
+      assert.same({}, posts)
+    end)
+  end)
+
   it("takes SKIP away while the dock's post is on the wire", function()
     GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
     ready()
@@ -830,9 +1278,12 @@ describe("Sell tab, the posting queue control", function()
 
     -- What the list draws, top to bottom: a heading's words, or a position's key.
     local function drawn()
-      local out = {}
+      -- The first section is named in the headings' row, over the names.
+      local out = { container.header.fold and container.header.fold.title }
       for _, row in ipairs(GC.SellUI.rows) do
-        if row.shown and row.kind == "section" then out[#out + 1] = row.sectionLabel.text
+        if row.shown and row.kind == "section" then
+          local aside = row.sectionHint.shown and row.sectionHint.text or ""
+          out[#out + 1] = row.sectionLabel.text .. (aside ~= "" and "  " .. aside or "")
         elseif row.shown and row.kind == "position" then out[#out + 1] = row.position.positionKey end
       end
       return out
@@ -865,27 +1316,26 @@ describe("Sell tab, the posting queue control", function()
       assert.is_false(container.queueButton.enabled)
     end)
 
-    -- PROCEEDS is what POST lists, so a mark moves it; ore nobody has a receipt for has no PROFIT
-    -- to show. On this deck it is the SELLING heading's: the dock is one row (owner, 2026-10-10).
-    it("adds up only what is marked, in the SELLING heading", function()
+    -- YOU GET is what POST lists, so a mark moves it; ore nobody has a receipt for has no PROFIT to show.
+    it("adds up only what is marked, over the list", function()
       GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
       compose()
       render()
-      assert.is_nil(GC.SellUI.Dock.SellingAside():find("PROCEEDS", 1, true))
+      assert.is_false(container.summary.total.shown)
       local row = rowOf("commodity:23427")
       row.mark.scripts.OnClick(row.mark)
       local entry = GC.SellState.queueEntries[1]
       local amount = GC.Sell._FormatAmount(math.floor(entry.value * 95 / 100))
-      local heading = helper.plain(drawn()[1])
-      assert.matches("^SELLING 1", heading)
-      assert.is_truthy(heading:find("PROCEEDS " .. helper.plain(amount), 1, true))
-      assert.is_nil(heading:find("PROFIT", 1, true))
-      assert.is_false(container.summary.total.shown) -- the dock keeps no ledger on this deck
+      assert.matches("^SELLING 1", helper.plain(drawn()[1]))
+      assert.is_true(container.summary.total.shown)
+      assert.equal(amount, container.summary.total.text)
+      assert.is_false(container.summary.profit.shown)
     end)
 
     it("reads in two sections: what POST lists, then what only its own Post does", function()
       GC.db.sellMarks["commodity:99001"] = true
       GC.QuoteCache.Set(quotes(), 23427, 184719, 1000)
+      GC.QuoteCache.Set(quotes(), 99001, 700, 1000)
       compose()
       render()
       local list = drawn()
@@ -897,6 +1347,84 @@ describe("Sell tab, the posting queue control", function()
       -- The pricing walk reads the books in this drawn order (Walk.Queue), not the settled one.
       local drawnAt = GC.SellState.drawnPlaces
       assert.is_true(drawnAt["commodity:99001"] < drawnAt["commodity:23427"])
+    end)
+
+    -- HELD BACK (owner, 2026-12-27): what POST passes by stands apart, each row saying why, and only the
+    -- rows named there are on screen while the button over the list is lit.
+    describe("with an item held back", function()
+      local function twoMarked(ore, widget)
+        GC.db.sellMarks["commodity:23427"], GC.db.sellMarks["commodity:99001"] = true, true
+        if ore then GC.QuoteCache.Set(quotes(), 23427, ore, 1000) end
+        if widget then GC.QuoteCache.Set(quotes(), 99001, widget, 1000) end
+        compose()
+        render()
+      end
+      local function plain()
+        local out = drawn()
+        for i, text in ipairs(out) do out[i] = helper.plain(text) end
+        return out
+      end
+
+      it("puts it in a section of its own, after what POST lists", function()
+        twoMarked(nil, 700)
+        assert.same({ "SELLING 1", "commodity:99001", "HELD BACK 1  POST passes these by. Click one to post it yourself.", "commodity:23427" }, plain())
+        assert.matches("no live price", rowOf("commodity:23427").itemStock.text, 1, true)
+      end)
+
+      it("shows only what is held back while its button is lit, and all of it again after", function()
+        twoMarked(nil, 700)
+        local button = container.heldButton
+        assert.equal("1 held back", button.label)
+        button.scripts.OnClick(button)
+        assert.same({ "HELD BACK 1", "commodity:23427" }, plain())
+        button.scripts.OnClick(button)
+        assert.equal(4, #drawn())
+        -- Nothing held back any more: the list is whole again by itself.
+        button.scripts.OnClick(button)
+        twoMarked(184719, 700)
+        assert.is_false(button.shown)
+        assert.same({ "SELLING 2", "commodity:99001", "commodity:23427" }, plain()) -- each where it settled
+      end)
+
+      -- A price on its way is not a reason, and a row does not change places while prices come in.
+      it("moves nothing while prices are coming in", function()
+        GC.SellState.refresh.phase = "pricing"
+        twoMarked(nil, 700)
+        assert.same({ "SELLING 2", "commodity:99001", "commodity:23427" }, plain())
+        assert.is_false(container.heldButton.shown)
+        GC.SellState.refresh.phase = "idle"
+        render()
+        assert.equal("HELD BACK 1  POST passes these by. Click one to post it yourself.", plain()[3])
+      end)
+
+      it("moves nothing from under the cursor", function()
+        twoMarked(184719, 700)
+        container.scroll.IsMouseOver = function() return true end
+        GC.SellState.queueSkipped = { { positionKey = "commodity:99001", itemName = "Widget", reason = "below_breakeven" } }
+        render()
+        assert.same({ "SELLING 2", "commodity:23427", "commodity:99001" }, plain())
+        container.scroll.IsMouseOver = function() return false end
+        render()
+        assert.same({ "SELLING 1", "commodity:23427", "HELD BACK 1  POST passes these by. Click one to post it yourself.", "commodity:99001" }, plain())
+      end)
+
+      -- The dock walks the list in order: its item moved down there under the player's hands and the
+      -- dock went on to another, and one whose price came in stayed down there.
+      it("keeps the dock's item among what POST lists, and brings it back up once it can be posted", function()
+        twoMarked(184719, 700)
+        assert.equal("Eternium Ore", container.queueLabel.text)
+        GC.SellState.queueSkipped = { { positionKey = "commodity:23427", itemName = "Eternium Ore", reason = "below_breakeven" } }
+        render()
+        assert.same({ "SELLING 2", "commodity:23427", "commodity:99001" }, plain())
+        assert.equal("Eternium Ore", container.queueLabel.text)
+        GC.QuoteCache.Clear(quotes())
+        GC.SellState.rowPlaces = {}
+        twoMarked()
+        assert.equal("HELD BACK 2", plain()[1])
+        twoMarked(184719, 700)
+        assert.same({ "SELLING 2", "commodity:23427", "commodity:99001" }, plain())
+        assert.equal("Eternium Ore", container.queueLabel.text)
+      end)
     end)
 
     it("counts what Deals bought as marked without a click, and says why", function()
@@ -1106,7 +1634,7 @@ describe("Sell tab, the posting queue control", function()
         ready()
         assert.is_false(container.groupsLabel.shown)
         assert.same({}, chips())
-        assert.equal(34, GC.SellUI.ListTop())
+        assert.equal(79, GC.SellUI.ListTop())
         groups = { [23427] = { "ores", "Ores" } }
         GC.GroupRules = nil -- WoW: Forever, where GroupRules does not load
         render()
@@ -1119,10 +1647,11 @@ describe("Sell tab, the posting queue control", function()
         assert.same({ "ALL 2", "MY GROUPS 1", "ORES 1" }, chips())
         assert.equal("active", chip("ALL 2").variant) -- nothing picked is ALL
         assert.equal("ghost", chip("ORES 1").variant)
-        assert.equal(34 + 20 + 4 + 4, GC.SellUI.ListTop()) -- one line of chips
+        assert.equal(79 + 20 + 4 + 4, GC.SellUI.ListTop()) -- one line of chips
       end)
 
       it("narrows the deck and POST's walk to the picked group, which sells without a mark", function()
+        GC.QuoteCache.Set(quotes(), 99001, 700, 1000)
         ready()
         assert.matches("^SELLING 1", helper.plain(drawn()[1])) -- sanity: Widget is what is marked
         pick("ORES 1")
@@ -1142,6 +1671,7 @@ describe("Sell tab, the posting queue control", function()
       end)
 
       it("says how far POST has got through the group under the posting row", function()
+        GC.QuoteCache.Set(quotes(), 99001, 700, 1000)
         ready()
         assert.is_false(container.groupProgress.shown)
         pick("ORES 1")

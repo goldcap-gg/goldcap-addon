@@ -35,5 +35,6 @@ GC.Kit.Icons = {
     bank = 27,
     send = 28,
     hero = 29,
+    wheel = 30,
   },
 }

@@ -217,15 +217,43 @@ describe("Forever one-click buy from the DEALS list", function()
     assert.equal(0, #bids)
   end)
 
-  it("holds every other search while the pointer rests on such a row", function()
+  -- It was ten seconds a row wherever on it the pointer was: with the mouse moving down the list AUTO never
+  -- had a turn, and no new deal came up (owner, 2026-12-28). `press`: seconds since the DEALS key.
+  for _, case in ipairs({
+    { what = "a moment while the pointer rests on such a row, to reach its BUY", held = 1 },
+    { what = "for as long as the answer stands while the pointer is on its BUY", onBuy = true, held = 10 },
+    { what = "for the time it takes to press again after a press of the DEALS key", press = 0, held = 3 },
+  }) do
+    it("holds every other search " .. case.what, function()
+      local GC = loadSniper(true)
+      local row = checkedRow(GC)
+      row.buy = { IsShown = function() return true end, IsMouseOver = function() return case.onBuy == true end }
+      assert.is_false(GC.Sniper._HoldsLotSearch())
+      setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
+      if case.press then
+        GC.Sniper._keyAim = { key = 10383, at = clock }
+        GC.Sniper._StepTarget = function() return row end
+      end
+      assert.is_true(GC.Sniper._HoldsLotSearch())
+      assert.is_true(GC.Sniper.IsPurchaseQuiet())
+      clock = clock + case.held
+      assert.is_true(GC.Sniper._HoldsLotSearch())
+      clock = clock + 0.1
+      assert.is_false(GC.Sniper._HoldsLotSearch())
+    end)
+  end
+
+  it("says how long the pointer on BUY keeps the searches waiting, and nothing elsewhere on the row", function()
     local GC = loadSniper(true)
-    local row = checkedRow(GC)
-    assert.is_false(GC.Sniper._HoldsLotSearch())
+    local row, onBuy = checkedRow(GC), false
+    row.buy = { IsShown = function() return true end, IsMouseOver = function() return onBuy end }
     setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
-    assert.is_true(GC.Sniper._HoldsLotSearch())
-    assert.is_true(GC.Sniper.IsPurchaseQuiet())
-    clock = clock + 11 -- the answer grows old: the hold goes
-    assert.is_false(GC.Sniper._HoldsLotSearch())
+    assert.is_nil(GC.Sniper._LotHeldFor())
+    onBuy = true
+    clock = clock + 4
+    assert.equal(6, GC.Sniper._LotHeldFor())
+    clock = clock + 7
+    assert.is_nil(GC.Sniper._LotHeldFor())
   end)
 
   it("keeps the hold while the pointer moves on to the row's BUY button, which takes the mouse from the row", function()
@@ -263,6 +291,7 @@ describe("Forever one-click buy from the DEALS list", function()
   local function fakeButton()
     local btn = { shown = true }
     function btn:IsShown() return self.shown end
+    function btn:IsMouseOver() return self.over == true end
     function btn:CreateTexture()
       local tex = { visible = true }
       for _, m in ipairs({ "SetSize", "SetPoint", "SetTexture", "SetTexCoord" }) do
@@ -625,7 +654,7 @@ describe("Forever one-click buy from the DEALS list", function()
     local function pooledRow(i)
       local row = widget()
       for _, name in ipairs({ "buy", "tierChip", "icon", "nameText", "discountText", "unitText", "priceText",
-          "profitText", "trendText", "sellsText", "highlight", "rail", "pinBg" }) do row[name] = widget() end
+          "profitText", "trendText", "sellsText", "highlight", "ring", "rail", "pinBg" }) do row[name] = widget() end
       row.shown, row.entered = false, 0
       function row:IsMouseOver() return self.over == true end
       function row:GetTop() return 500 - 32 * (i - 1) end
@@ -669,7 +698,7 @@ describe("Forever one-click buy from the DEALS list", function()
 
     -- The pointer over a row: on the row itself, or on its BUY button, which takes the mouse from it.
     local function pointAt(row, onBuy)
-      for _, r in ipairs(rows) do r.over = r == row end
+      for _, r in ipairs(rows) do r.over, r.buy.over = r == row, r == row and onBuy or false end
       if not row then
         setUpvalue(GC.Sniper._PointerRow, "hoveredRow", nil)
         return
@@ -1176,6 +1205,38 @@ describe("Forever one-click buy from the DEALS list", function()
       assert.is_false(GC.Sniper.IsPurchaseQuiet())
     end)
 
+    it("lets AUTO search under a pointer resting on a row, and asks for the lot again as it comes onto BUY", function()
+      twoDeals()
+      pointAt(rows[1])
+      tick(1.5)
+      assert.is_false(GC.Sniper._HoldsLotSearch())
+      _G.C_AuctionHouse.SendSearchQuery(key(7777, 45, 0)) -- AUTO's own
+      local sent = #searched
+      tick() tick()
+      assert.equal(sent, #searched)                       -- a row being read is not asked about over and over
+      assert.is_false(lit(rows[1]))
+      pointAt(rows[1], true)
+      tick()
+      assert.equal(sent + 1, #searched)
+      assert.is_true(GC.Sniper._HoldsLotSearch())         -- its search out, and then its answer
+      answers(10383, { { 501, 25900 } })
+      tick()
+      assert.is_true(lit(rows[1]))
+      assert.is_true(GC.Sniper._HoldsLotSearch())
+    end)
+
+    it("asks for a lot whose answer grew old while its row was read, as the pointer comes onto BUY", function()
+      twoDeals()
+      pointAt(rows[1])
+      tick(11)
+      local sent = #searched
+      tick()
+      assert.equal(sent, #searched)
+      pointAt(rows[1], true)
+      tick()
+      assert.equal(sent + 1, #searched)
+    end)
+
     it("asks again under a resting pointer when another search has made the answer old, three times at most", function()
       twoDeals()
       local other = function() _G.C_AuctionHouse.SendSearchQuery(key(7777, 45, 0)) end
@@ -1287,15 +1348,17 @@ describe("Forever one-click buy from the DEALS list", function()
         assert.same({}, opened)
       end)
 
-      it("lets the list go ten seconds after the last press", function()
+      it("lets AUTO search three seconds after the last press, and the list go after ten", function()
         store = { readsBuy(lead(10383, 25900)) }
         refresh()
         GC.Sniper.StepKey()
         answers(10383, { { 501, 25900 } })
         tick()
         assert.is_true(GC.Sniper._HoldsLotSearch())
-        tick(10)
+        tick(3)
         assert.is_false(GC.Sniper._HoldsLotSearch())
+        assert.equal(rows[1], GC.Sniper._AimRow())
+        tick(7)
         assert.is_false(lit(rows[1]))
         assert.is_nil(GC.Sniper._AimRow())
       end)
@@ -1338,6 +1401,341 @@ describe("Forever one-click buy from the DEALS list", function()
         assert.equal("open", GC.Sniper.StepKey())
         assert.equal(2, #opened)
         assert.equal(0, #bids)
+      end)
+    end)
+
+    -- Owner, 2026-12-27: with BUY in the list buying at once the buy window no longer came up, and the
+    -- wheel bought over that window alone. Then: not over one small button either, but anywhere on the tab,
+    -- with a button that says whether the wheel buys or scrolls.
+    describe("by the mouse wheel", function()
+      local scrolled, frame
+      local function turn() return GC.Sniper._BoardWheel(-1) end
+      before_each(function()
+        GC.db.settings.sniper.wheelBuy = true
+        scrolled = 0
+        GC.Sniper._ScrollBoard = function(delta) scrolled = scrolled + delta end
+        setUpvalue(GC.Sniper._WheelOffered, "ahOpen", true)
+        frame = upvalue(GC.Sniper._PaintWheel, "frame")
+        frame.wheelBtn, frame.wheelAim, frame.toolbarDivider = widget(), widget(), widget()
+        frame.wheelBtn.shown, frame.wheelAim.shown = false, false
+        for _, w in ipairs({ frame.wheelBtn, frame.wheelAim, frame.toolbarDivider }) do
+          w.ClearAllPoints = function() end
+          w.SetPoint = function(self, _, to) self.at = to end
+          w.SetVariant = function(self, v) self.variant = v end
+        end
+        frame.EnableMouseWheel = function(self, on) self.takesWheel = on end
+      end)
+
+      -- Its button pressed, as the player presses it.
+      local function light()
+        GC.Sniper._PaintWheel()
+        GC.Sniper._ToggleWheel()
+        assert.is_true(GC.Sniper._WheelBuys())
+      end
+
+      it("scrolls the list until its button is pressed, and again once it is pressed off", function()
+        twoDeals()
+        tick(1)
+        assert.is_true(frame.wheelBtn.shown)
+        assert.equal("scroll", turn())
+        assert.same({ -1, {} }, { scrolled, bids })
+        light()
+        assert.same({ "active", true }, { frame.wheelBtn.variant, frame.takesWheel })
+        GC.Sniper._ToggleWheel()
+        assert.same({ "ghost", false }, { frame.wheelBtn.variant, frame.takesWheel })
+        tick(1)
+        assert.equal("scroll", turn())
+        assert.same({ -2, {}, {} }, { scrolled, bids, opened })
+      end)
+
+      it("has no button, and buys nothing, with its setting or the list's one click turned off", function()
+        twoDeals()
+        light()
+        tick(1)
+        GC.db.settings.sniper.wheelBuy = false
+        assert.equal("scroll", turn())
+        GC.Sniper._PaintWheel()
+        assert.same({ false, false, frame.fullScanBtn }, { frame.wheelBtn.shown, frame.takesWheel, frame.toolbarDivider.at })
+        GC.db.settings.sniper.wheelBuy, GC.db.settings.sniper.oneClickBuy = true, false
+        assert.equal("scroll", turn())
+        GC.db.settings.sniper.oneClickBuy = nil
+        GC.Blackwater = { Active = function() return true end }
+        assert.equal("scroll", turn())
+        assert.same({ {}, {} }, { bids, opened })
+      end)
+
+      -- The button is there for everyone since 0.69.0 (owner, 2026-12-28), so while it is dark a turn over
+      -- the buy window must press nothing: only its light, or the switch from before the button, does.
+      it("presses the buy window's button only while it is lit", function()
+        twoDeals()
+        tick(1)
+        assert.is_false(GC.Sniper.WheelStepOn())
+        light()
+        assert.is_true(GC.Sniper.WheelStepOn())
+        GC.Sniper._ToggleWheel()
+        assert.is_false(GC.Sniper.WheelStepOn())
+        GC.db.settings.sniper.wheelStep = true
+        assert.is_true(GC.Sniper.WheelStepOn())
+        GC.db.settings.sniper.wheelBuy = false
+        assert.is_false(GC.Sniper.WheelStepOn())
+      end)
+
+      it("is dark again at the next visit", function()
+        local file = assert(io.open("GoldCap/UI/SniperFrame.lua", "r"))
+        local body = helper.functionBody(file:read("*a"), "function GC.Sniper.OnAuctionHouseClosed()")
+        file:close()
+        assert.is_truthy(body:find("GC.Sniper._wheelLit, GC.Sniper._wheelPassed = nil, nil", 1, true))
+      end)
+
+      it("buys once the mark has stood half a second, and one flick never takes the next deal", function()
+        twoDeals()
+        light()
+        assert.equal(rows[1], frame.wheelAim.row)        -- framed: the one the next turn is for
+        assert.equal("wait", turn())                     -- lit this moment: nobody has read it yet
+        assert.same({}, bids)
+        tick(0.5)
+        assert.equal("bid", turn())
+        assert.same({ { 501, 25900 } }, bids)
+        assert.is_nil(turn())                            -- the bid is out
+        GC.Sniper.OnPurchaseCompleted(501)
+        assert.equal(9966, item(rows[1]))
+        assert.equal("wait", turn())
+        tick()
+        answers(9966, { { 601, 20000 } })
+        tick()
+        assert.is_true(lit(rows[1]))
+        for _ = 1, 20 do                                 -- the rest of the flick, a notch every 20 ms
+          clock = clock + 0.02
+          assert.equal("wait", turn())
+        end
+        assert.equal(1, #bids)
+        tick(0.2)
+        assert.equal("bid", turn())
+        assert.same({ 601, 20000 }, bids[2])
+        assert.same({ {}, 0 }, { opened, scrolled })
+      end)
+
+      it("buys from the top with the pointer off the list, and the deal under it when it is on one", function()
+        store = { readsBuy(lead(10383, 25900)), readsBuy(lead(9966, 20000)) }
+        refresh()
+        pointAt(nil)
+        light()
+        assert.equal(10383, searched[#searched].itemID)  -- asked for as the button lights, before any turn
+        answers(10383, { { 501, 25900 } })
+        tick()
+        tick(0.5)
+        assert.equal("bid", turn())
+        assert.same({ { 501, 25900 } }, bids)
+        GC.Sniper.OnPurchaseCompleted(501)
+        store = { readsBuy(lead(10383, 25900)), readsBuy(lead(9966, 20000)) }
+        refresh()
+        pointAt(rows[2])
+        answers(9966, { { 601, 20000 } })
+        tick()
+        assert.equal(rows[2], frame.wheelAim.row)
+        tick(0.5)
+        assert.equal("bid", turn())
+        assert.same({ 601, 20000 }, bids[2])
+      end)
+
+      it("has a lot not checked yet looked up in the row, with no window, and buys it", function()
+        store = { lead(10383, 25900) }                   -- its button reads Check
+        refresh()
+        light()
+        assert.equal("wait", turn())
+        assert.equal("...", rows[1].buy.label)
+        answers(10383, { { 501, 25900 } })
+        tick()
+        assert.is_true(lit(rows[1]))
+        assert.equal("wait", turn())                     -- lit this moment: nobody has read it yet
+        tick(0.5)
+        assert.equal("bid", turn())
+        assert.same({ { { 501, 25900 } }, {} }, { bids, opened })
+      end)
+
+      -- Owner, 2026-12-27: a turn over a deal somebody had just bought opened the buy window on "Gone",
+      -- with HIDE ITEM and Close to reach for.
+      it("opens no window on a lot already gone: it leaves, and the next deal is bought in its place", function()
+        store = { readsBuy(lead(10383, 25900)), readsBuy(lead(9966, 20000)) }
+        refresh()
+        light()
+        assert.equal("wait", turn())
+        assert.equal("...", rows[1].buy.label)
+        answers(10383, {})
+        assert.same({ {}, 9966 }, { opened, item(rows[1]) })
+        tick()
+        answers(9966, { { 601, 20000 } })
+        tick()
+        tick(0.5)
+        assert.equal("bid", turn())
+        assert.same({ { { 601, 20000 } }, {}, 0 }, { bids, opened, scrolled })
+      end)
+
+      it("takes a refused deal off the board that a Check of the player's own had kept there", function()
+        store = { readsBuy(lead(10383, 25900)), readsBuy(lead(9966, 20000)) }
+        upvalue(upvalue(GC.Sniper._ReadsBuy, "verdictFor"), "verdicts")[10383].manual = true
+        refresh()
+        pointAt(rows[1], true)
+        light()
+        answers(10383, {})
+        assert.equal(10383, item(rows[1]))
+        assert.equal("gone", turn())
+        assert.same({ {}, 9966 }, { opened, item(rows[1]) })
+      end)
+
+      it("lets go of a gone deal the cursor rests on, and comes onto the one that takes its row", function()
+        store = { readsBuy(lead(10383, 25900)), readsBuy(lead(9966, 20000)) }
+        refresh()
+        pointAt(rows[1])
+        light()
+        answers(10383, {})
+        assert.equal(10383, item(rows[1]))               -- held under the cursor, as every render leaves it
+        assert.equal("gone", turn())
+        assert.same({ 9966, 2 }, { item(rows[1]), rows[1].entered })
+        tick()
+        answers(9966, { { 601, 20000 } })
+        tick()
+        tick(0.5)
+        assert.equal("bid", turn())
+      end)
+
+      it("lets go of a bid refused as already gone, and looks for the item's next lot", function()
+        twoDeals()
+        light()
+        tick(0.5)
+        assert.equal("bid", turn())
+        GC.Sniper._LotDead = function(lot) return lot == 501 end
+        local sent = #searched
+        GC.Sniper.OnAuctionHouseError(0)
+        assert.same({}, opened)
+        assert.is_nil(GC.Sniper._ListBid())
+        assert.is_false(GC.Sniper.BidOut())
+        assert.same({ 10383, "Buy", true }, { item(rows[1]), rows[1].buy.label, rows[1].buy.enabled })
+        assert.is_truthy(status:find("Already gone", 1, true))
+        tick()
+        assert.equal(10383, searched[#searched].itemID)
+        assert.is_true(#searched > sent)
+        answers(10383, {})                               -- no other lot of it
+        assert.equal(9966, item(rows[1]))
+        assert.same({ 1, {} }, { #bids, opened })
+      end)
+
+      it("still opens the window on a bid with no answer, and the next turn closes it", function()
+        twoDeals()
+        light()
+        tick(0.5)
+        turn()
+        clock = clock + 9
+        for _, t in ipairs(timers) do if t.at <= clock then t.fn() end end
+        assert.same({ { 10383, true } }, opened)
+        local closed = 0
+        GC.Sniper._DeadEnd = function() return closed == 0 end
+        GC.Sniper._CancelDialog = function()
+          closed = closed + 1
+          setUpvalue(GC.Sniper._RevealBid, "dialog", nil)
+        end
+        dlg.primarySince = clock
+        assert.is_nil(turn())                            -- nobody has read it yet
+        clock = clock + 0.5
+        assert.equal("close", turn())
+        assert.same({ 1, 1, 0 }, { closed, #bids, scrolled })
+      end)
+
+      it("closes a window with nothing left to press when turned over the window itself", function()
+        twoDeals()
+        light()
+        GC.Sniper._OpenRow(rows[1])
+        local closed = 0
+        GC.Sniper._DeadEnd = function() return closed == 0 end
+        GC.Sniper._CancelDialog = function() closed = closed + 1 end
+        dlg.primarySince = clock
+        assert.is_nil(GC.Sniper.WheelStep())
+        clock = clock + 0.5
+        assert.equal("close", GC.Sniper.WheelStep())
+        assert.equal(1, closed)
+      end)
+
+      it("says why it passes over a deal past the player's limits, and buys the next one", function()
+        store = { readsBuy(lead(10383, 25900)), readsBuy(lead(9966, 20000)) }
+        refresh()
+        limits.budget = 21000
+        light()
+        answers(10383, { { 501, 25900 } })
+        assert.equal("refused", turn())
+        assert.equal(GC.SniperDecision.ReasonText("capital_limit"), status)
+        tick()
+        assert.equal(rows[2], frame.wheelAim.row)
+        answers(9966, { { 601, 20000 } })
+        tick()
+        tick(0.5)
+        assert.equal("bid", turn())
+        assert.same({ { { 601, 20000 } }, {} }, { bids, opened })
+        GC.Sniper.OnPurchaseCompleted(601)
+        assert.is_nil(turn())                            -- nothing in sight it may take: on down the list
+        assert.equal(-1, scrolled)
+        clock = clock + 60                               -- asked about again a minute later
+        assert.equal(rows[1], GC.Sniper._StepTarget())
+      end)
+
+      it("gives up on a search nobody answers in eight seconds, with no window", function()
+        store = { readsBuy(lead(10383, 25900)), readsBuy(lead(9966, 20000)) }
+        refresh()
+        light()
+        turn()
+        assert.equal("...", rows[1].buy.label)
+        tick(7)
+        turn()
+        tick(2)
+        assert.same({ "Buy", {} }, { rows[1].buy.label, opened })
+        assert.equal("no answer from the auction house", status)
+        assert.equal(rows[2], GC.Sniper._StepTarget())
+      end)
+
+      it("a click after a turn has its window, as ever", function()
+        store = { readsBuy(lead(10383, 25900)) }
+        refresh()
+        pointAt(rows[1], true)
+        light()
+        turn()
+        click(rows[1])
+        answers(10383, {})
+        assert.same({ { 10383, false } }, opened)
+      end)
+
+      it("opens the window for a commodity, goes on in it, and does not open it again once it closed it", function()
+        store = { readsBuy(lead(10383, 25900)) }
+        refresh()
+        store[1].isCommodity = true
+        light()
+        assert.equal("open", turn())
+        assert.equal(1, #opened)
+        local pressed = 0
+        GC.Sniper.WheelStep = function() pressed = pressed + 1 return "primary" end
+        assert.equal("primary", turn())                  -- the window has the purchase now
+        assert.equal(1, pressed)
+        GC.Sniper._WheelPass(store[1])
+        setUpvalue(GC.Sniper._RevealBid, "dialog", nil)
+        rows[1].purchaseStage = nil
+        assert.is_nil(turn())
+        assert.equal(1, #opened)
+      end)
+
+      it("opens the window for a commodity only its answer showed to be one", function()
+        store = { readsBuy(lead(10383, 25900)) }
+        refresh()
+        light()
+        store[1].prewarm = { at = clock, seq = GC.Sniper._searchSeq, data = { isCommodity = true,
+          decision = { status = "SAFE", buyable = true, reasons = {} } } }
+        assert.equal("open", turn())
+      end)
+
+      it("presses nothing while Settings lies over the list", function()
+        twoDeals()
+        light()
+        tick(1)
+        GC.SettingsUI = { IsShown = function() return true end }
+        assert.is_nil(turn())
+        assert.same({ {}, {} }, { bids, opened })
       end)
     end)
 

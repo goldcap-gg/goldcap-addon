@@ -37,19 +37,13 @@ describe("Settings wiring", function()
     assert.is_truthy(text:find('"buyCapPct"', 1, true))
   end)
 
-  it("[wiring] the settings panel builds a VENDOR card with one toggle and a forget button on retail only", function()
+  -- Which game builds the rows is the controls spec's (settings_controls_spec.lua: retail has them, WoW:
+  -- Forever none); this is only that the sheet still writes the one switch and has no junk setting.
+  it("[wiring] the settings sheet has the Sell to vendor switch and the forget button, and no junk setting", function()
     local text = sourceOf("GoldCap/UI/SettingsFrame.lua")
-    local at = text:find('GC.L["VENDOR"]', 1, true)
-    assert.is_truthy(at, "no VENDOR card")
     assert.is_nil(text:find('"vendorJunk"', 1, true))
     assert.is_truthy(text:find('"vendorWorth"', 1, true))
     assert.is_truthy(text:find('GC.L["Forget kept items"]', 1, true))
-    -- The card is built inside an `if not isForeverClient() then` block: the last such guard
-    -- before the card's title must not have been closed by an `end` at the same indent.
-    local before = text:sub(1, at)
-    local guard = before:match(".*()\n  if not isForeverClient%(%) then\n")
-    assert.is_truthy(guard, "the VENDOR card is not inside an isForeverClient guard")
-    assert.is_nil(before:sub(guard + 1):find("\n  end\n", 1, true), "the guard closed before the VENDOR card")
   end)
 
   it("defaults: vendorWorth is on, vendorKeep is an empty table, and junk has no setting", function()

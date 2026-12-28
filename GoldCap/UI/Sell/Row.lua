@@ -13,13 +13,14 @@ local exact, effectivePostUnit, postQuantity = GC.SellUtil.exact, GC.SellUtil.ef
 local UI = GC.SellUI
 local Row = UI.Row
 local COLUMNS, ROW = UI.COLUMNS, UI.ROW
-local setColor, formatCell, dimHex, moneyHex = UI.fmt.setColor, UI.fmt.cell, UI.fmt.dimHex, UI.fmt.moneyHex
+local setColor, formatCell, dimHex = UI.fmt.setColor, UI.fmt.cell, UI.fmt.dimHex
 
 -- The one-word state a row wears at the end of its stock line, and only when something is off:
 -- a row that is ready says nothing. It replaces the WHAT TO DO column, which no deck had room
 -- for at any width, so the reason a row was left out of the queue was one hover away on a
 -- counter in the footer and nowhere on the row it was about. Keyed by GC.PostQueue's and
--- GC.CancelQueue's own reason tokens; `alarm` paints red, `wait` the watch blue, the rest dim.
+-- GC.CancelQueue's own reason tokens; `alarm` paints red, `wait` the watch blue, the rest amber in the
+-- HELD BACK section, which is there to be read, and dim anywhere else.
 -- @localised-keys
 local ROW_TAG_TEXT = {
   no_fresh_price = "no live price",
@@ -27,6 +28,7 @@ local ROW_TAG_TEXT = {
   advised_hold = "hold",
   below_vendor = "vendor pays more",
   below_deposit = "deposit outweighs the gain",
+  below_breakeven = "below cost",
   posted_this_visit = "posted",
   skipped_this_visit = "skipped",
   below_rule_floor = "under group floor",
@@ -40,12 +42,11 @@ local ROW_TAG_TEXT = {
 
 local rowTag
 do
--- No tag for below_breakeven: the red margin under YOU GET is that fact, on the same row, and
--- the words were the first thing a narrow list cut to "be...".
 local ROW_TAG_TONE = { no_fresh_price = "wait" }
 
 -- The tag itself, already coloured, or "" for a row with nothing to say. `reason` is the skip
--- token the deck's queue gave this position, if it skipped it. Money leaving silently outranks
+-- token the deck's queue gave this position, if it skipped it, `held` whether the row stands in the
+-- HELD BACK section for it. Money leaving silently outranks
 -- everything: a lot standing far below market is the one thing on the row that has to be read
 -- first, and it used to be written into a column no deck shows.
 --
@@ -53,12 +54,12 @@ local ROW_TAG_TONE = { no_fresh_price = "wait" }
 -- and busted does not: WoW runs Lua 5.1, which caps a function at 60 upvalues, and renderRows
 -- sat close enough to that cap, when it lived in UI/SellFrame.lua, that three more tables put
 -- the whole file out of action.
-rowTag = function(position, reason)
+rowTag = function(position, reason, held)
   local tag, tone
   if position.facts and position.facts.underpriced then
     tag, tone = GC.L["far below market"], "alarm"
   elseif reason then
-    tag, tone = ROW_TAG_TEXT[reason] and GC.L[ROW_TAG_TEXT[reason]] or nil, ROW_TAG_TONE[reason]
+    tag, tone = ROW_TAG_TEXT[reason] and GC.L[ROW_TAG_TEXT[reason]] or nil, ROW_TAG_TONE[reason] or held and "held"
     if tag and reason == "low_profit" then tag = tag:format(formatCell(GC.Sell.MinimumProfit(position.positionKey))) end
   end
   -- Of the units held, in the bags and listed together: the quantity the coverage itself is
@@ -66,11 +67,13 @@ rowTag = function(position, reason)
   -- bags and 5 listed with a cost on 2 read "no cost for 3" (owner's client, 2026-11-10).
   local uncosted = math.max(0, (position.heldQty or position.exposureQty or 0) - (position.knownQty or 0))
   if not tag and position.coverage ~= "COMPLETE" and uncosted > 0 then
-    tag = (GC.L["no cost for %d"]):format(uncosted)
+    -- With no cost on any of it the row's figures say so: PAID, or in two lines the words by YOU GET.
+    if (position.knownQty or 0) > 0 then tag = (GC.L["no cost for %d"]):format(uncosted)
+    elseif ROW.DENSE and not (UI.List.columns or {}).cost then tag = GC.L["no cost"] end
   end
   if not tag then return "" end
   local color = tone == "alarm" and Theme.color.red or tone == "wait" and Theme.color.watch
-    or Theme.color.fgDim
+    or tone == "held" and Theme.color.amber or Theme.color.fgDim
   return "  " .. GC.Sell._InlineColor(color, tag)
 end
 end -- do: keeps the helpers above out of the file's own local count (Lua 5.1 allows 200)
@@ -152,36 +155,35 @@ local function createRow(parent)
   -- Sell rows carried no banding, no hover feedback and no rule between them, so a screenful
   -- of positions read as one undifferentiated block -- and an expanded position's children were
   -- distinguishable only by two leading spaces in their text. Same treatment as the Deals list:
-  -- BACKGROUND zebra, a highlight above it, a hairline at the bottom edge, and an item icon so
+  -- BACKGROUND zebra, a highlight above it, and an item icon so
   -- rows are scannable by shape rather than by reading every name.
-  -- Sliced rounded fills (batch-2 pattern). Insets: half of ROW.GAP top and bottom, so two
-  -- positions' cards stand ROW.GAP apart (margin 12 <= 14, half of the 28px fill of the list's
-  -- shortest row); right inset is 2, NOT Deals' 26 -- this container is already inset by
-  -- CONTENT_RIGHT_GUTTER (see GC.Sell.Attach in UI/Sell/Frame.lua) and the scrollbar hangs outside
-  -- in that gutter. On a position the fill is its glass card (Row.Style), every row alike: the
-  -- cards are what separates one item from the next now, not alternate shading.
-  local inset = ROW.GAP / 2
+  -- Sliced rounded fills over the whole row. On a position the fill is every other row's stripe, and the
+  -- gold of the dock's item and the open one (UI.Look.Ground).
+  -- Classic: the client's auction name frame in the zebra's place, shown with it (Row.Style), its
+  -- plates 2px apart.
+  row.nameFrame = Theme.RowPlate and Theme.RowPlate(row)
+  local inset, side = 0, 0
+  if row.nameFrame then inset, side = 1, 2 end
+  local function over(tx)
+    tx:SetPoint("TOPLEFT", side, -inset); tx:SetPoint("BOTTOMRIGHT", -side, inset)
+  end
   local zc = Theme.color.zebra
   row.zebra = row:CreateTexture(nil, "BACKGROUND")
   Theme.SetShape(row.zebra, "control")
-  row.zebra:SetPoint("TOPLEFT", 2, -inset); row.zebra:SetPoint("BOTTOMRIGHT", -2, inset)
+  over(row.zebra)
   row.zebra:SetVertexColor(zc[1], zc[2], zc[3], 0)
-  -- Classic: the client's auction name frame under the zebra's place, shown with it (Row.Style).
-  row.nameFrame = Theme.RowPlate and Theme.RowPlate(row)
-  if row.nameFrame then
-    row.nameFrame:SetPoint("TOPLEFT", 2, -inset); row.nameFrame:SetPoint("BOTTOMRIGHT", -2, inset)
-  end
-  -- The card's edge: the glass border (Theme.color.border) every panel in the kit wears.
+  if row.nameFrame then over(row.nameFrame) end
+  -- The dock's item's edge in gold (UI.Look.Ground), and the glass border of MY LOTS' banner.
   local gb = Theme.color.border
   row.cardRing = Theme.ShapeTexture(row, "BORDER", "control",
     { gb[1], gb[2], gb[3], gb[4] or 0.075 }, true)
-  row.cardRing:SetPoint("TOPLEFT", 2, -inset); row.cardRing:SetPoint("BOTTOMRIGHT", -2, inset)
+  over(row.cardRing)
   row.cardRing:Hide()
   -- The open position's outline, over the same rect as its fill: gold at the design's 38%.
   -- Built through the kit's own sliced texture so a spec's Theme double serves it too.
   row.selectRing = Theme.ShapeTexture(row, "BORDER", "control",
     { Theme.color.gold[1], Theme.color.gold[2], Theme.color.gold[3], 0.38 }, true)
-  row.selectRing:SetPoint("TOPLEFT", 2, -inset); row.selectRing:SetPoint("BOTTOMRIGHT", -2, inset)
+  over(row.selectRing)
   row.selectRing:Hide()
   if row.nameFrame then
     -- Classic: square rings, so a selected row still reads as selected on the square frame.
@@ -208,18 +210,12 @@ local function createRow(parent)
   -- putLineAway.)
   row.highlight = row:CreateTexture(nil, "BORDER", nil, -1)
   Theme.SetShape(row.highlight, "control")
-  row.highlight:SetPoint("TOPLEFT", 2, -inset); row.highlight:SetPoint("BOTTOMRIGHT", -2, inset)
+  over(row.highlight)
   local hc = Theme.color.gold
   row.highlight:SetVertexColor(hc[1], hc[2], hc[3], 0.07)
   row.highlight:Hide()
-  row.divider = row:CreateTexture(nil, "ARTWORK")
-  row.divider:SetHeight(1)
-  row.divider:SetPoint("BOTTOMLEFT", 0, 0)
-  row.divider:SetPoint("BOTTOMRIGHT", 0, 0)
-  local bc = Theme.color.border
-  row.divider:SetColorTexture(bc[1], bc[2], bc[3], bc[4] or 0.06)
-  -- Child rows (batch/detail/lot) get a gold spine at the left edge instead of a bottom rule,
-  -- so an expanded group reads as one bracketed unit rather than as more top-level rows.
+  -- Child rows (batch/detail/lot) get a gold spine at the left edge, so an expanded group reads as
+  -- one bracketed unit rather than as more top-level rows.
   row.spine = row:CreateTexture(nil, "ARTWORK")
   row.spine:SetWidth(2)
   row.spine:SetPoint("TOPLEFT", 0, 0)
@@ -229,9 +225,10 @@ local function createRow(parent)
   row.spine:Hide()
   row.icon = row:CreateTexture(nil, "ARTWORK")
   row.icon:SetSize(ROW.ICON, ROW.ICON)
-  row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
+  row.icon:SetPoint("LEFT", row, "LEFT", ROW.LEFT, 0)
   row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) -- trim the stock icon border
   row.icon:Hide()
+  UI.Look.EdgeIcon(row, row.icon)
   row.iconFrame = Theme.IconFrame and Theme.IconFrame(row.icon, row) -- Classic: the quickslot frame
   if row.iconFrame then row.iconFrame:Hide() end
   -- The selling mark, before the icon on the posting deck (Row.Style shows it): a gold coin in a
@@ -241,13 +238,14 @@ local function createRow(parent)
   -- so the row's item tooltip stays the row's.
   row.mark = CreateFrame("Button", nil, row)
   row.mark:SetSize(ROW.MARK, ROW.MARK)
-  row.mark:SetPoint("LEFT", row, "LEFT", 4, 0)
+  row.mark:SetPoint("CENTER", row, "LEFT", ROW.LEFT + 7, 0)
+  -- A 14px box with its corners rounded by 4 and an 8px square in it: the art is drawn whole, scaled down.
   row.mark.ring = row.mark:CreateTexture(nil, "ARTWORK")
-  row.mark.ring:SetTexture(Theme.MEDIA .. "badge_ring.png")
-  row.mark.ring:SetSize(12, 12)
+  row.mark.ring:SetTexture(UI.Look.Round("plaque_ring_r10"))
+  row.mark.ring:SetSize(14, 14)
   row.mark.ring:SetPoint("CENTER")
   row.mark.coin = row.mark:CreateTexture(nil, "OVERLAY")
-  row.mark.coin:SetTexture(Theme.MEDIA .. "badge.png")
+  row.mark.coin:SetTexture(UI.Look.Round("plaque_r5"))
   row.mark.coin:SetSize(8, 8)
   row.mark.coin:SetPoint("CENTER")
   local framed = Theme.Plate and Theme.Plate()
@@ -280,14 +278,15 @@ local function createRow(parent)
     -- The tooltip still up is about the row under the pointer, which may be another item now.
     if GameTooltip and GameTooltip:GetOwner() == self then ROW.markTooltip(self, row) end
   end)
-  row.mark:SetScript("OnEnter", function(self) ROW.markTooltip(self, row) end)
-  row.mark:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  row.mark:SetScript("OnEnter", function(self) UI.Dock.Point(row); ROW.markTooltip(self, row) end)
+  row.mark:SetScript("OnLeave", function() UI.Dock.Point(nil); if GameTooltip then GameTooltip:Hide() end end)
   row.mark:Hide()
   row:SetScript("OnEnter", function(self)
     -- The list sliding under a cursor at rest is the keys' doing, not the player pointing
     -- (UI/Sell/Keys.lua's Dock.HoldsCursor); otherwise the cursor takes over from the keys.
     if UI.Dock.HoldsCursor() then return end
     UI.Dock.ClearKeyed()
+    UI.Dock.Point(self)
     self.goldcapVariant = nil
     -- The list's rows are what a hover picks between; a wash over the panel's twelve-slot
     -- head, or over a heading inside it, points at nothing.
@@ -296,8 +295,12 @@ local function createRow(parent)
   end)
   -- Belt and braces: a row hidden under a stationary cursor (Escape, the auction house closing,
   -- a re-render) never gets its OnLeave.
-  row:SetScript("OnHide", function(self) self.goldcapVariant = nil; self.highlight:Hide() end)
+  row:SetScript("OnHide", function(self)
+    self.goldcapVariant = nil; self.highlight:Hide()
+    if UI.Dock.pointed == self then UI.Dock.Point(nil) end
+  end)
   row:SetScript("OnLeave", function(self)
+    UI.Dock.Point(nil)
     if UI.Dock.HoldsCursor() then return end -- the keys' frame and tooltip stay (OnEnter above)
     self.highlight:Hide()
     self.goldcapVariant = nil
@@ -309,10 +312,9 @@ local function createRow(parent)
 
   row.cells = {}
   for _, column in ipairs(COLUMNS) do
-    -- Figures in the mono face, names and prose in the client's own -- the kit's rule (see
-    -- Theme.Label). Every cell here used to be a Label, so the two columns a seller compares
-    -- down the list were set in a face whose digits do not line up.
-    local cell = column.num and Theme.Num(row, 11, column.bold) or Theme.Label(row, column.key == "item" and 12 or 11)
+    -- Figures in the mono face, whose digits line up down the list; names and words in Fira Sans.
+    local cell = UI.Look.Text(row, column.bold and "price" or column.num and "figure"
+      or column.key == "item" and "name" or "words")
     cell:SetJustifyH(column.num and "RIGHT" or "LEFT")
     cell:SetWordWrap(false)
     row.cells[column.key] = cell
@@ -324,9 +326,9 @@ local function createRow(parent)
   -- The stock line ("×246 in bags · ×11 listed") used to ride in cells.item as a second line
   -- behind a "\n", and was never drawn. Its own FontString now, hung under the name, and it wraps
   -- the same way: a held-back tag at its end is the line's most important word.
-  row.itemStock = Theme.Num(row, 10)
+  row.itemStock = UI.Look.Text(row, "words")
   -- Said out loud rather than inherited from the font template: this line is deliberately one
-  -- step back from the item name above it, so that the money coloured into it (moneyHex) is
+  -- step back from the item name above it, so that the money coloured into it (UI.fmt.moneyHex) is
   -- the thing that steps forward. Leaving it on the template's own colour made the whole line
   -- compete with the name and the cost compete with nothing.
   row.itemStock:SetTextColor(Theme.color.fgMuted[1], Theme.color.fgMuted[2], Theme.color.fgMuted[3])
@@ -335,24 +337,14 @@ local function createRow(parent)
   row.itemStock:Hide()
 
   -- The second line of the two figures, the same split the name and its stock line already
-  -- make. Under the price: where that price stands in the live book -- five marks, one per
-  -- price level from the cheapest, the one this price lands on lit -- and the stock queued
-  -- under it in words. Under YOU GET: the margin, which used to be a column of its own a row's
-  -- width away from the figure it qualifies. Both answer before anything is opened.
-  row.priceStand = Theme.Num(row, 10)
+  -- make. By the price: where that price stands in the live book, in words. By YOU GET: the margin,
+  -- which used to be a column of its own a row's width away from the figure it qualifies. Both answer
+  -- before anything is opened. In one line to an item they stand left of their figure.
+  row.priceStand = UI.Look.Text(row, "words")
   row.priceStand:SetJustifyH("RIGHT")
   row.priceStand:SetWordWrap(false)
   row.priceStand:Hide()
-  row.standMarks = {}
-  for i = 1, ROW.MARKS do
-    local mark = row:CreateTexture(nil, "ARTWORK")
-    mark:SetSize(3, 8)
-    mark:Hide()
-    row.standMarks[i] = mark
-  end
-  -- 11, the size of the figure above it: at 9 the one number that says whether the row makes
-  -- or loses money was the smallest thing on it.
-  row.grossNote = Theme.Num(row, 11)
+  row.grossNote = UI.Look.Text(row, "share")
   row.grossNote:SetJustifyH("RIGHT")
   row.grossNote:SetWordWrap(false)
   row.grossNote:Hide()
@@ -365,10 +357,12 @@ local function createRow(parent)
   row.priceHover:SetScript("OnEnter", function(self)
     if UI.Dock.HoldsCursor() then return end
     UI.Dock.ClearKeyed()
+    UI.Dock.Point(row)
     row.highlight:Show()
     ROW.loweredTooltip(self, row)
   end)
   row.priceHover:SetScript("OnLeave", function()
+    UI.Dock.Point(nil)
     if UI.Dock.HoldsCursor() then return end
     row.highlight:Hide()
     if GameTooltip then GameTooltip:Hide() end
@@ -388,15 +382,14 @@ local function createRow(parent)
   row.subItem:SetWordWrap(false)
   row.subItem:Hide()
   -- Group headings (Sold's own pattern, UI/SoldFrame.lua's row.sectionLabel/row.sectionRule):
-  -- a mono micro-label plus a hairline rule running to the row's right edge, instead of a
-  -- gold line sharing the item cell's own font -- gold and uppercase are the group's whole
-  -- visual language, so nothing about the flex column's shared styling has to bend for it.
-  row.sectionLabel = Theme.Num(row, 9, true)
+  -- a small label plus a hairline rule running to the row's right edge.
+  row.sectionLabel = UI.Look.Text(row, "head")
   row.sectionLabel:SetJustifyH("LEFT")
   setColor(row.sectionLabel, Theme.color.gold)
   row.sectionLabel:Hide()
-  -- A heading's aside, at the right end of its row ("oldest units sell first").
-  row.sectionHint = Theme.Num(row, 9)
+  -- A heading's aside: after its title in the list, at the right end of its row in the panel ("oldest
+  -- units sell first").
+  row.sectionHint = UI.Look.Text(row, "words")
   row.sectionHint:SetJustifyH("RIGHT")
   row.sectionHint:SetWordWrap(false)
   setColor(row.sectionHint, Theme.color.fgDim)
@@ -408,7 +401,7 @@ local function createRow(parent)
   row.sectionRule:SetPoint("LEFT", row.sectionLabel, "RIGHT", Theme.pad.s, 0)
   row.sectionRule:SetPoint("RIGHT", row, "RIGHT", -Theme.pad.s, 0)
   row.sectionRule:Hide()
-  row.action = Theme.Button(row, "ghost", "badge")
+  row.action = Theme.Button(row, "ghost", "badge", 11.5)
   -- 86, not 84: "Cancel lot?" is 85.8px at mono-10 and Theme.Scale() 1.3 (JetBrains Mono
   -- ~0.6em/char -> 7.8px/char); 86 is the largest width that still leaves >=2px clearance
   -- from the neighbouring cells inside the 88px `action` column (UI.List.LayoutCells packs cells with
@@ -418,16 +411,28 @@ local function createRow(parent)
   -- the price and the breakeven are written.
   row.action:SetPoint("CENTER", row.cells.action, "CENTER", 0, 0)
   row.action:Hide()
+  -- A position's button is as wide as its column, and wider only while the spinner turns beside its word.
+  local busy = row.action.SetBusy
+  if busy then
+    row.action.SetBusy = function(self, on)
+      busy(self, on)
+      if row.kind == "position" and not row.inPanel then self:SetWidth(UI.List.ActionWidth(on and self.label)) end
+    end
+  end
   -- Wired once on the pooled button; the text is chosen at hover time from the label it
   -- currently carries, so it always describes the action actually on offer.
   if row.action.HookScript then
     row.action:HookScript("OnEnter", function(self)
+      UI.Dock.Point(row)
       ROW.actionTooltip(self, row)
       -- On its way to a press of Post: the row's price is asked for now (GC.SellWalk.Hover).
       if self.helpKey == "Post" and row.kind == "position" then GC.SellWalk.Hover(row.position) end
       if self.helpKey == "Cancel lot" then Post.CancelHover() end -- the slot is kept for the press
     end)
-    row.action:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    row.action:HookScript("OnLeave", function()
+      UI.Dock.Point(nil)
+      if GameTooltip then GameTooltip:Hide() end
+    end)
   end
   local function onClick(self)
     if self.kind == "position" and type(self.position.positionKey) == "string" then
@@ -470,35 +475,23 @@ Row.ShowRowAction = showRowAction
 
 -- A position in the list: its name and stock line, the deck's figures and their second lines, and
 -- the row's own button. `ctx` carries what the render works out once for all rows: `onListed`
--- (the deck on screen is MY LOTS) and `heldBackReason` (why a position is not in the bulk action,
--- by position key).
+-- (the deck on screen is MY LOTS), `heldBackReason` (why a position is not in the bulk action, by
+-- position key) and `heldRows` (which of them stand in the HELD BACK section).
 function Row.PaintPosition(row, entry, ctx)
   local p = entry.position
   local onListed, heldBackReason = ctx.onListed, ctx.heldBackReason
-  -- Second line answers "how many of these do I have, and where are they" -- the question
-  -- a seller actually asks. Where each unit came from stays available on the tooltip.
+  -- The stock line (UI.Look.StockLine) answers "how many of these do I have, and where are they" --
+  -- the question a seller actually asks. Where each unit came from stays available on the tooltip.
   -- The bag count is now measured, not inferred. It used to be tracked
   -- minus listed -- an accounting leftover that announced stock as "in
   -- your bags" whenever GoldCap had not seen one of the player's own
   -- auctions, and that showed nothing at all for anything GoldCap never
   -- bought, which was most of what a seller actually has to sell.
   local listedQty, bagQty = p.listedQty or 0, p.bagQty or 0
-  local stockParts = {}
-  if bagQty > 0 then stockParts[#stockParts + 1] = (GC.L["×%d in bags"]):format(bagQty) end
-  -- On MY LOTS, how much of it has sold: "28 of 48 sold · 20 left" (UI/Sell/Sold.lua).
-  if listedQty > 0 then
-    stockParts[#stockParts + 1] = onListed and UI.Sold.ListedText(p, listedQty) or (GC.L["×%d listed"]):format(listedQty)
-  end
-  -- What one of these cost, on the line under the name. COST / UNIT was its own column
-  -- until this deck's column set replaced it; the fact is too load-bearing to lose with
-  -- the column, and it reads better beside the quantity it applies to anyway.
+  -- What one of these cost: the PAID column where the list is wide enough for it, else on that line.
   local paidUnit = nil
   if p.coverage == "COMPLETE" and exact(p.knownCost) and exact(p.knownQty) and p.knownQty > 0 then
     paidUnit = math.floor(p.knownCost / p.knownQty)
-    -- Escaped around the AMOUNT, not around the whole phrase: a translation is free to
-    -- put the money anywhere in its own sentence, and only the money should light up.
-    stockParts[#stockParts + 1] =
-      (GC.L["paid %s each"]):format(moneyHex() .. formatCell(paidUnit) .. "|r")
   end
   -- The quality pip goes in the label rather than beside it: this row and
   -- the Sniper's deal row anchor their cells completely differently, and an
@@ -514,23 +507,15 @@ function Row.PaintPosition(row, entry, ctx)
   -- has (or none) and stays ranked last -- there is nothing actionable to price a quote
   -- for, and spending one of the walk's throttled requests on it would starve a row a
   -- player can actually act on right now.
-  row.cells.item:SetText(named .. ROW.variantSuffix(p))
-  -- What is off about this row, if anything -- see rowTag.
-  -- How often one listing of it sells follows, when goldcap.gg has a figure; the line wraps to hold it.
-  local chance = GC.Util.SellChanceText(GC.Data and GC.Data.SellChance and GC.Data.SellChance(p.itemID))
-  row.itemStock:SetText((#stockParts > 0 and table.concat(stockParts, " · ")
-    or GC.SellViewModel.SourceText(p))
-    .. (chance and (" · " .. chance) or "")
-    .. rowTag(p, heldBackReason[p.positionKey])
+  row.cells.item:SetText(named)
+  -- How often one listing of it sells, when goldcap.gg has a figure.
+  local chance = GC.Data and GC.Data.SellChance and GC.Data.SellChance(p.itemID)
+  -- What is off about this row, if anything, ends its line -- see rowTag.
+  local line = UI.Look.StockLine(p, onListed, paidUnit, chance)
+    .. rowTag(p, heldBackReason[p.positionKey], ctx.heldRows and ctx.heldRows[p.positionKey])
     .. (ROW.foreverMark and ROW.foreverMark(p) or "") -- then a followed group's name, in gold:
-    .. (p.rule and p.rule.name and ("  " .. GC.Sell._InlineColor(Theme.color.gold, p.rule.name)) or ""))
-  -- Cost per unit, not the position total: it is the number that compares against the
-  -- market price in the very next column. An incomplete basis says so in words below.
-  local unitCost = nil
-  if p.coverage == "COMPLETE" and exact(p.knownCost) and exact(p.knownQty) and p.knownQty > 0 then
-    unitCost = math.floor(p.knownCost / p.knownQty)
-  end
-  row.cells.cost:SetText(unitCost and formatCell(unitCost) or "-")
+    .. (p.rule and p.rule.name and ("  " .. GC.Sell._InlineColor(Theme.color.gold, p.rule.name)) or "")
+  row.itemStock:SetText((line:gsub("^%s+", "")))
   -- What the lots bring in once they sell, after the auction house's 5%, lot by lot as PROCEEDS
   -- under the list adds them up: MY LOTS' YOU GET. What they ask is the price beside it.
   local lots = {}
@@ -538,7 +523,7 @@ function Row.PaintPosition(row, entry, ctx)
     lots[#lots + 1] = { qty = lot.quantity, unit = lot.unitPrice, position = p }
   end
   local proceeds = GC.SellPositions.Proceeds(lots)
-  row.cells.listed:SetText(proceeds and formatCell(proceeds) or "-")
+  row.cells.listed:SetText(proceeds and UI.Look.Tight(formatCell(proceeds)) or "-")
   -- "none" ~= "-": the first is an answer ("the AH has zero listings right now",
   -- remembered in emptyAnswers), the second is the absence of one. Conflating them made
   -- honestly-unlisted items read as the pricing walk being slow or stuck.
@@ -590,6 +575,7 @@ function Row.PaintPosition(row, entry, ctx)
   row.cells.market:SetText(marketText)
   setColor(row.cells.market, (marketFallback or (p.displayMarketUnit and not p.freshMarketUnit))
     and Theme.color.fgDim or Theme.color.fg)
+  UI.Look.PaintFacts(row, p, onListed, paidUnit, chance)
   -- Per unit, to match the two columns it is compared against. The view model reports the
   -- position total; showing that under a "/ UNIT" heading turned a loss of under a gold
   -- per unit into a headline "-128g".
@@ -693,13 +679,13 @@ function Row.PaintPosition(row, entry, ctx)
   local net
   if onListedDeck then net = rowUnit and GC.SellPositions.Net(listedQty, rowUnit) or nil
   else net = ROW.postNet(p) end
-  row.cells.gross:SetText(net and formatCell(net) or "-")
+  row.cells.gross:SetText(net and UI.Look.Tight(formatCell(net)) or "-")
   setColor(row.cells.gross, net and Theme.color.fg or Theme.color.fgDim)
   -- A price SELL lowered by itself (WoW: Forever, Core/ForeverLowered.lua): an arrow before it, both in
   -- a muted amber, and the reason on hover.
   local lowered = not onListedDeck and rowUnit and GC.SellUtil.loweredPrice(p) or nil
   row.cells.price:SetText((lowered and Theme.IconText("arrowDown", 11, Theme.color.lowered) .. " " or "")
-    .. (rowUnit and formatCell(rowUnit) or "-"))
+    .. (rowUnit and UI.Look.Tight(formatCell(rowUnit)) or "-"))
   if lowered then row.priceHover:Show() else row.priceHover:Hide() end
   -- A lot the cancel queue calls urgent is priced far under the market: that figure is
   -- the problem, and it is the one on this row that goes red.
@@ -716,52 +702,28 @@ function Row.PaintPosition(row, entry, ctx)
     -- Some units with a cost and some without says so, with the count: a bare "no cost" there
     -- read as nothing known, on a position whose inspector listed what two of its six had cost
     -- (owner's client, 2026-11-10). The words are the row tag's, which a queue reason displaces.
+    -- In one line to an item there is no room for it: PAID or the stock line says it.
     local uncosted = p.coverage == "PARTIAL" and math.max(0, (p.heldQty or p.exposureQty or 0) - (p.knownQty or 0)) or 0
-    row.grossNote:SetText(rowUnit and not paidUnit
+    row.grossNote:SetText(rowUnit and not paidUnit and not ROW.DENSE
       and (uncosted > 0 and (GC.L["no cost for %d"]):format(uncosted) or GC.L["no cost"]) or "")
     setColor(row.grossNote, Theme.color.fgDim)
   end
-  -- Where rowUnit stands in the live book. The marks count price levels from the
-  -- cheapest; the lit one is where this price lands -- gold for a price about to be
-  -- posted, the watch blue for a lot already standing there, the same two colours the
-  -- book itself uses for the same two facts.
-  -- Units under the price, what THE BOOK's marker says (SellViewModel.UnitsAhead), and the words
-  -- for them, PlaceWords': a lot level with others is "tied with N", a commodity about to be
-  -- posted is first at its price (goldcap-addon#59).
+  -- Where rowUnit stands in the live book: units under the price, what THE BOOK's marker says
+  -- (SellViewModel.UnitsAhead), and the words for them, PlaceWords': a lot level with others is "tied
+  -- with N", a commodity about to be posted is first at its price (goldcap-addon#59).
   local standing = rowUnit and GC.SellViewModel.Standing
     and GC.SellViewModel.Standing(p, rowUnit) or nil
   local standWords, place
   if standing and GC.SellViewModel.PlaceWords then
     standWords, place = GC.SellViewModel.PlaceWords(p, standing, onListedDeck)
   end
-  local lit = onListedDeck and Theme.color.watch or Theme.color.gold
-  -- Past the last mark the last one lights: a lot behind more levels than there are marks read
-  -- as five grey ticks and nothing (owner's MY LOTS, 2026-11-21).
-  local litSlot = standing and math.min(standing.slot, #row.standMarks) or nil
-  for slot, mark in ipairs(row.standMarks) do
-    if not standing then
-      -- No book, no marks: five grey ticks beside nothing read as a broken widget.
-      mark:SetColorTexture(1, 1, 1, 0) -- untinted
-    elseif slot == litSlot then
-      mark:SetColorTexture(lit[1], lit[2], lit[3], 1)
-    else
-      local ink = GC.Kit.Tokens.color.ink
-      mark:SetColorTexture(ink[1], ink[2], ink[3], slot < litSlot and 0.32 or 0.10)
-    end
-  end
-  -- The words under the marks, on both decks, as DEALS has them (owner, 2026-11-21: MY LOTS showed
-  -- only the marks, its count up on the stock line).
-  if not standWords then
-    row.priceStand:SetText("")
-  elseif place == "first" then
-    row.priceStand:SetText(standWords)
-    setColor(row.priceStand, Theme.color.green)
-  else
-    row.priceStand:SetText(standWords)
-    -- Gold where those units are why the lot is worth cancelling; quiet on one being held.
-    setColor(row.priceStand, (queuedLot and not queuedLot.urgent)
-      and (Theme.color.goldHi or Theme.color.gold) or Theme.color.fgDim)
-  end
+  row.priceStand:SetText(standWords or "")
+  if place == "first" then setColor(row.priceStand, Theme.color.green)
+  elseif place == "ahead" and (not onListedDeck or queuedLot and not queuedLot.urgent) then
+    -- Amber where a cheaper one stands in front: on MY LOTS only where that is why the lot is worth
+    -- cancelling, quiet on one being held.
+    setColor(row.priceStand, Theme.color.amber)
+  else setColor(row.priceStand, UI.Look.Quiet()) end
   if onListed and listedQty > 0 and UI.Sold.summary then UI.Sold.PaintLive(row, p) end
   -- Stock in the bags posts from the row's own Post or from the dock's POST, the same click
   -- (UI.Dock.OnPostClick) at the same price and number (owner, 2026-10-10: keep the row's, "it is
@@ -772,6 +734,7 @@ function Row.PaintPosition(row, entry, ctx)
     -- is the decision, and cancels at once (ROW.cancelNow, UI/Sell/Sold.lua). Under NO COST a row
     -- not worth cancelling keeps Set cost, which is what that chip is for.
     showRowAction(row, "Cancel lot", function() ROW.cancelNow(row) end)
+    row.action:SetLabel(GC.L["Cancel"]) -- the row is the lot
   elseif bagQty > 0 and not onListed then
     showRowAction(row, "Post", function() UI.Dock.OnPostClick(row) end)
     -- Its price is being checked: the press would only wait for it (Post.PreparePost).
@@ -786,8 +749,10 @@ end
 -- A heading in the list's own column: a MY LOTS section, the waiting stock.
 function Row.PaintHeading(row, entry)
   if entry.kind == "section" then
-    row.sectionLabel:SetText(ROW.sectionText(entry.section))
-    row.groupHint = entry.section.id == "selling" and UI.Dock.HeldBackHint() or nil -- the hover's facts
+    local title, aside = ROW.sectionText(entry.section)
+    row.sectionLabel:SetText(title)
+    row.sectionHint:SetText(aside or "")
+    row.groupHint = entry.section.id == "held" and UI.Dock.HeldBackHint() or nil -- the hover's facts
     row.action:Hide()
   else
     local title, aside = ROW.waitText(entry)
@@ -797,19 +762,19 @@ function Row.PaintHeading(row, entry)
   end
 end
 
--- How a row looks for its kind this render, after its cells are filled: a position's card, the open
+-- How a row looks for its kind this render, after its cells are filled: a position's ground, the open
 -- position's ring, the surface's fill, what it puts away of the last kind's widgets, which of the
 -- three name widgets shows, the icon, and the layout (the list's columns, or the panel's).
 function Row.Style(row, entry)
   local p = entry.position
-  -- The card, hierarchy and the icon are decided here, after the cells are filled, because
+  -- The ground, hierarchy and the icon are decided here, after the cells are filled, because
   -- only `entry.kind` distinguishes a position from one of its expanded children. Exactly
   -- one of row.cells.item / row.subItem / row.sectionLabel is shown per row -- the other
   -- two are hidden here rather than merely left un-set, since rows are pooled and rebound
   -- to a different kind on every render (a "batch" this pass can be a "position" the next).
   local zc2 = Theme.color.zebra
-  -- An OPEN position and the panel beside it are one block, so its card wears the gold the
-  -- panel's own rail does in place of the glass. Without it the pair read as two unrelated things.
+  -- An OPEN position and the panel beside it are one block, so its row wears the gold the
+  -- panel's own rail does. Without it the pair read as two unrelated things.
   local open = entry.kind == "position" and UI.expanded[p.positionKey]
   -- A render rebinds pooled rows under a cursor that has not moved, and no OnLeave comes: the
   -- hover stayed lit on whatever row the slot now holds, a band over the wrong card after a
@@ -824,7 +789,7 @@ function Row.Style(row, entry)
     row.zebra:SetVertexColor(zc2[1], zc2[2], zc2[3], zc2[4] or 0.035)
     row.selectRing:Hide()
   end
-  if entry.kind == "position" and not open and not entry.panel then row.cardRing:Show() else row.cardRing:Hide() end
+  row.cardRing:Hide()
   -- The drawer is a SURFACE, not a shaded row: at the well's usual half alpha the window
   -- behind it (and, docked, the auction house's own art at the edges) mixed straight
   -- through and left the panel looking washed out rather than the flat panel colour the
@@ -842,13 +807,14 @@ function Row.Style(row, entry)
   if entry.kind ~= "price" and entry.kind ~= "drawer" then
     UI.Inspector.PutAway(row)
     -- Every kind but the head gets the row button back.
-    -- ...at the row's own height for a position, where it is the control the row exists for.
-    row.action:SetSize(86, entry.kind == "position" and ROW.BUTTON_H or 18)
+    -- ...at the row's own height for a position, where it is the control the row exists for, and as wide
+    -- as its column.
+    local card = entry.kind == "position" and not entry.panel
+    row.action:SetSize(card and UI.List.ActionWidth() or 86, card and ROW.BUTTON_H or 18)
     if row.action.SetVariant then row.action:SetVariant("ghost") end
-    -- A position's button and a cancel's: capitals in gold (red for the one that cancels) on the
-    -- ghost's glass, with no outline, the lettering of the dock's SKIP and the deck switch (owner,
-    -- 2026-10-10: the outlined "Post" read as a box of its own beside every price). The fill stays
-    -- the quiet ghost, so a list of ten does not become ten gold bars.
+    -- A position's button and a cancel's: capitals in gold (light for the one that cancels) on the
+    -- ghost's glass, a position's in a hairline edge, as the approved design draws it (owner,
+    -- 2026-12-28). The fill stays the quiet ghost, so a list of ten does not become ten gold bars.
     local cancels = row.action.helpKey == "Cancel lot"
     local lettered = entry.kind == "position" or cancels
     if row.action.SetUppercase then row.action:SetUppercase(lettered) end
@@ -857,7 +823,7 @@ function Row.Style(row, entry)
         or Theme.color.goldHi or Theme.color.gold
       row.action.text:SetTextColor(lettering[1], lettering[2], lettering[3], 1)
     end
-    if row.action.SetRing then row.action:SetRing(nil) end
+    if row.action.SetRing then row.action:SetRing(card and GC.Kit.Tokens.ink(0.08) or nil) end
   end
   if entry.kind ~= "group" and entry.kind ~= "batch" then row.sectionHint:Hide() end
   -- Same rule, and the drawer has the most to put away: five book lines and four headings.
@@ -873,59 +839,64 @@ function Row.Style(row, entry)
     row.mark:Hide()
   end
   -- The second lines belong to a position alone; a pooled row that was one last render
-  -- must not keep its queue marks under a lot or a batch.
+  -- must not keep them under a lot or a batch.
   local twoLine = entry.kind == "position"
   if twoLine then row.priceStand:Show(); row.grossNote:Show()
   else row.priceStand:Hide(); row.grossNote:Hide() end
-  for _, mark in ipairs(row.standMarks) do
-    if twoLine then mark:Show() else mark:Hide() end
-  end
   if entry.kind == "position" then
     row.spine:Hide()
-    row.divider:Hide() -- a card has its own edge
     row.zebra:Show()
+    row.striped = entry.striped
+    UI.Look.Ground(row, false, open) -- the dock's own item is lit after the rows are placed (PostPanel.Paint)
     row.well:Hide()
     row.cells.item:Show()
     row.itemStock:Show()
     row.subItem:Hide()
     row.sectionLabel:Hide()
     row.sectionRule:Hide()
-    local icon = nil
-    if p.itemID and C_Item and C_Item.GetItemIconByID then
-      local ok, texture = pcall(C_Item.GetItemIconByID, p.itemID)
-      icon = ok and texture or nil
-    end
+    local icon = UI.Look.IconOf(p.itemID)
     -- Item 4 (addon polish batch): no icon means nothing to indent past -- the old
     -- unconditional 26 left the name floating in a blank gap for a row with no
     -- resolvable icon.
     -- The selling mark, where the deck has marks: every row's icon and name make room for one,
     -- so the names line up under ITEM whether this row has a mark to draw or not.
-    local markW = entry.markRoom and ROW.MARK_W or entry.ringRoom and UI.Sold.RING_PAD or 0
+    local markW = entry.markRoom and ROW.MARK_W or entry.ringRoom and UI.Sold.RingPad() or 0
     if entry.selling ~= nil then
       ROW.paintMark(row, entry.selling, entry.done)
       row.mark:Show()
     end
     row.icon:ClearAllPoints()
-    row.icon:SetPoint("LEFT", row, "LEFT", 4 + markW, 0)
-    row.itemInset = (icon and (ROW.ICON + 10) or 0) + markW
+    row.icon:SetPoint("LEFT", row, "LEFT", ROW.LEFT + markW + 1, 0)
+    row.itemInset = ROW.LEFT + markW + (icon and ROW.ICON + ROW.NAME_GAP or 0)
     if icon then row.icon:SetTexture(icon); row.icon:Show() else row.icon:Hide() end
+    UI.Look.PaintIcon(row.icon, p.itemID, ROW.ICON)
+    -- Dimmer where POST passes the item by.
+    if row.icon.SetAlpha then row.icon:SetAlpha(entry.selling == false and 0.6 or 1) end
   elseif UI.Sold.KINDS[entry.kind] then
     UI.Sold.Style(row, entry)
   elseif entry.kind == "section" or entry.kind == "waitHead" or entry.kind == "waitItem" then
     -- A heading in the list's own column, not a child of the row above it: no spine, no
     -- well, and the label starts where the item names do.
-    row.itemInset = 2
-    row.icon:Hide(); row.spine:Hide(); row.divider:Hide()
+    row.itemInset = ROW.LEFT
+    row.icon:Hide(); row.spine:Hide()
     row.zebra:Hide(); row.well:Hide()
     row.cells.item:Hide(); row.itemStock:Hide(); row.subItem:Hide()
     row.sectionLabel:Show(); row.sectionRule:Show()
+    local aside = entry.kind == "section" and (row.sectionHint:GetText() or "") ~= ""
+    if aside then
+      row.sectionHint:ClearAllPoints()
+      row.sectionHint:SetWordWrap(false)
+      row.sectionHint:SetPoint("LEFT", row.sectionLabel, "RIGHT", Theme.pad.s, 0)
+      row.sectionHint:Show()
+    end
+    -- Under the whole heading, as the hairline under the column headings.
     row.sectionRule:ClearAllPoints()
-    row.sectionRule:SetPoint("LEFT", row.sectionLabel, "RIGHT", Theme.pad.s, 0)
-    row.sectionRule:SetPoint("RIGHT", row, "RIGHT", -Theme.pad.s, 0)
+    row.sectionRule:SetPoint("BOTTOMLEFT"); row.sectionRule:SetPoint("BOTTOMRIGHT")
     -- A section is a caption and stays quiet.
     local fgc = Theme.color.fgMuted
-    row.sectionRule:SetColorTexture(fgc[1], fgc[2], fgc[3], 0.12)
-    setColor(row.sectionLabel, fgc)
+    local line = GC.Kit.Tokens.ink(0.09)
+    row.sectionRule:SetColorTexture(line[1], line[2], line[3], line[4])
+    setColor(row.sectionLabel, entry.kind == "section" and entry.section.id == "held" and Theme.color.amber or fgc)
     -- An item waiting for its key is a line under that heading, not a heading of its own.
     if entry.kind == "waitItem" then row.sectionRule:Hide() end
     -- The waiting heading's aside, from its title to the list's edge, where the rule would run.
@@ -938,15 +909,13 @@ function Row.Style(row, entry)
       row.sectionHint:SetPoint("RIGHT", row, "RIGHT", -Theme.pad.s, 0)
       row.sectionHint:SetWordWrap(true) -- and no line limit: nothing else on a row sets one on it
       row.sectionHint:Show()
-      row.sectionHint:SetText(row.sectionHint:GetText() or "") -- laid out at this width (Book.Layout)
-      local h = row.sectionHint.GetStringHeight and row.sectionHint:GetStringHeight()
-      if h then row.fitHeight = math.ceil(h + 2 * ROW.PAD) end
+      local h = row.sectionHint.GetStringHeight and UI.PostPanel.Lay(row.sectionHint) -- at this width
+      if h then row.fitHeight = math.ceil(h + 16) end
     end
   else
     row.itemInset = 34
     row.icon:Hide()
     row.spine:Show()
-    row.divider:Hide() -- a group's children are bracketed by the spine, not sliced by rules
     -- The well, not the zebra: a sub-row sits on a nested fill instead of the list's own
     -- banding, so an expanded group reads as one bracketed unit (the spine is the other
     -- half of that cue) rather than as more top-level rows in the same alternating list.
@@ -973,7 +942,9 @@ function Row.Style(row, entry)
     UI.List.LayoutCells(row)
   end
   if row.iconFrame then row.iconFrame:SetShown(row.icon:IsShown()) end
+  if row.icon.edge then UI.Look.Show(row.icon.edge, row.icon:IsShown()) end
   UI.Sold.Sync(row, entry)
+  UI.Look.Sync(row, entry)
   if row.nameFrame then
     -- Classic's rows are the square name frame: the glass wash is not drawn over it.
     row.nameFrame:SetShown(row.zebra:IsShown())

@@ -124,7 +124,16 @@ end
 -- The tooltip's verdict weighs the same deposits (Core/ForeverValue.lua's Verdict).
 GC.PostQueue.UnsoldPerSaleX2 = unsoldPerSaleX2
 
--- Returns reason, unit, value -- unit/value are only meaningful when reason is nil.
+-- `reason`, or keeps_returning with `reason` as what else holds the item: coming back is what the seller
+-- is told, and the mouse wheel, which posts such an item, still has to know that it would lose money
+-- (UI/Sell/Keys.lua's Dock.WHEEL_POSTS).
+local function held(returning, reason)
+  if returning then return "keeps_returning", nil, nil, nil, reason end
+  return reason
+end
+
+-- Returns reason, unit, value, postable, also -- unit/value/postable are only meaningful when reason is
+-- nil; `also` only with keeps_returning, the reason that would have held the item without it.
 local function evaluate(position, opts)
   if position.unresolved or position.protectedAction == false or position.invalid then
     return "unresolved_identity"
@@ -173,10 +182,8 @@ local function evaluate(position, opts)
   -- WoW: Forever only (opts.returnHold, GC.ForeverPace.RETURN_HOLD): the item came back unsold
   -- that many rounds in a row, so another post is held. A followed group's rule decides its own,
   -- and so does a gear flip.
-  if positive(opts and opts.returnHold) and not position.rule and not flip
-      and (position.returnRounds or 0) >= opts.returnHold then
-    return "keeps_returning"
-  end
+  local returning = positive(opts and opts.returnHold) and not position.rule and not flip
+    and (position.returnRounds or 0) >= opts.returnHold
   -- Ranked on what one click actually LISTS, not on what is in the bags. A normal item posts a
   -- single stack (PostItem pins one ItemLocation -- see GC.BagStock.PostableQuantity and
   -- `postableQty` in SellPositions), so five stacks of twenty used to sort this queue as if a
@@ -194,10 +201,10 @@ local function evaluate(position, opts)
   local quantityUnit = opts and opts.unitFor and opts.unitFor(position) or unit
   postable = GC.SellPositions.PostQuantity(position, opts and opts.quantities and opts.quantities[position.positionKey],
     postable, quantityUnit, opts and opts.durationFor and opts.durationFor(position))
-  if postable <= 0 then return "enough_listed" end
+  if postable <= 0 then return held(returning, "enough_listed") end
   local value = mulExact(unit, postable)
   if not value then
-    return "unresolved_identity"
+    return held(returning, "unresolved_identity")
   end
   -- below_deposit (the list above). value - ceil(value / 20) is floor(value * 0.95) without the
   -- product. Seven Stringy Wolf Meat posted at 35c put up a 99c deposit, 40% of the sale
@@ -208,7 +215,7 @@ local function evaluate(position, opts)
     -- Twice the gain against twice the deposits lost before the lot sells (unsoldPerSaleX2).
     if vendorTotal and (value - math.ceil(value / 20) - vendorTotal) * 2
         <= deposit * unsoldPerSaleX2(position.pacePerDay) then
-      return "below_deposit"
+      return held(returning, "below_deposit")
     end
     -- WoW: Forever only (opts.minimumProfit): what is left after the cut, the vendor and the
     -- deposit is under the least the player thinks a post worth. A number, or the position's own
@@ -217,9 +224,10 @@ local function evaluate(position, opts)
     if type(minimum) == "function" then minimum = minimum(position) end
     if positive(minimum) and vendorTotal
         and value - math.ceil(value / 20) - vendorTotal - deposit < minimum then
-      return "low_profit"
+      return held(returning, "low_profit")
     end
   end
+  if returning then return held(returning) end
   return nil, unit, value, postable
 end
 
@@ -296,13 +304,13 @@ function GC.PostQueue.Build(positions, opts)
   for _, position in ipairs(positions or {}) do
     if type(position) == "table" and positive(position.bagQty)
         and not (grouped and not opts.inGroup(position.positionKey)) then
-      local reason, unit, value, postable = evaluate(position, opts)
+      local reason, unit, value, postable, also = evaluate(position, opts)
       if type(marks) == "table" and not GC.PostQueue.Selling(position, marks, grouped) then
         notSelling[#notSelling + 1] = { positionKey = position.positionKey, itemID = position.itemID,
-          itemName = position.itemName, reason = reason }
+          itemName = position.itemName, reason = reason, also = also }
       elseif reason then
         skipped[#skipped + 1] = { positionKey = position.positionKey, itemID = position.itemID,
-          itemName = position.itemName, reason = reason }
+          itemName = position.itemName, reason = reason, also = also }
       else
         -- Both figures travel: `bagQty` is what the player is holding, `postableQty` is what the
         -- next click lists. Conflating them is the defect this carries a second field for.

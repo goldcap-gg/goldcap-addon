@@ -78,7 +78,7 @@ describe("FARM tab", function()
       IsWindowShown = function() return windowShown end,
       Toggle = function() toggled = true; windowShown = true end,
     }
-    GC.SettingsUI = { Toggle = function() settingsOpened = true end, IsShown = function() return false end }
+    GC.SettingsUI = { Open = function(section) settingsOpened = section end }
     -- The farm window over the game (UI/FarmMini_Camelot.lua): its switch.
     miniOn = false
     GC.FarmMini = { IsOn = function() return miniOn end, Toggle = function() miniOn = not miniOn end }
@@ -171,9 +171,9 @@ describe("FARM tab", function()
       assert.is_false(shown(view().list.frame))
       assert.equal("Nothing farmed yet", textOf(e.title))
       assert.equal("A loot card pops up for an item worth 10000c or more, or of rare quality or better.", textOf(e.cardText))
-      assert.equal("Settings > LOOT", textOf(e.settings.text))
+      assert.equal("Settings > Loot and farm", textOf(e.settings.text))
       press(e.settings)
-      assert.is_true(settingsOpened)
+      assert.equal("loot", settingsOpened)
     end)
 
     it("says the loot card is off when the player turned it off", function()

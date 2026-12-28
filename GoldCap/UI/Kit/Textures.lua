@@ -264,6 +264,14 @@ function T.IconText(name, size, color)
     math.floor(color[1] * 255 + 0.5), math.floor(color[2] * 255 + 0.5), math.floor(color[3] * 255 + 0.5))
 end
 
+--- An empty `width` inside a line of text, for a gap narrower than its face's space (the mono one is
+--- 0.6 of the size): the sheet's last cell, which holds no icon.
+function T.GapText(width)
+  local icons = GC.Kit.Icons
+  local n, cell = icons.size, icons.cell
+  return ("|T%s:1:%d:0:0:%d:%d:%d:%d:%d:%d|t"):format(icons.file, width, n, n, n - cell, n, n - cell, n)
+end
+
 --- Draws icon `name` on `texture`, tinted `color` when given.
 function T.SetIcon(texture, name, color)
   texture:SetTexture(GC.Kit.Icons.file)

@@ -68,7 +68,7 @@ describe("skins and colours taken at load", function()
     assert(ok, err)
     local top = Tokens.color.windowTop
     assert.same({ top[1], top[2], top[3] }, { painted[1], painted[2], painted[3] })
-    -- Horde's window top, not goldcap's 151921.
+    -- Horde's window top, not goldcap's 0F131B.
     assert.is_true(math.abs(painted[1] - 0x1F / 255) < 1e-9)
   end)
 end)

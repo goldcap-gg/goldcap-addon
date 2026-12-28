@@ -352,21 +352,26 @@ local function createRow(parent)
   row.plate = Theme.ShapeTexture(row, "BACKGROUND", "control", Theme.color.zebra)
   row.plate:SetPoint("TOPLEFT", 0, -1)
   row.plate:SetPoint("BOTTOMRIGHT", 0, 1)
-  row.highlight = Theme.ShapeTexture(row, "BACKGROUND", "control", Theme.color.hover)
+  -- Under the cursor as every row of the tab is: a gold edge over a faint gold ground.
+  local gold = Theme.color.gold
+  row.highlight = Theme.ShapeTexture(row, "BACKGROUND", "control", { gold[1], gold[2], gold[3], 0.09 })
   row.highlight:SetDrawLayer("BACKGROUND", 1)
   row.highlight:SetAllPoints(row.plate)
   row.highlight:Hide()
+  row.ring = Theme.ShapeTexture(row, "BORDER", "control", { gold[1], gold[2], gold[3], 0.55 }, true)
+  row.ring:SetAllPoints(row.plate)
+  row.ring:Hide()
   row:EnableMouse(true)
   row.goldcapOwnLines = true   -- UI/Tooltip.lua's block stands aside: it names other prices for the item
-  row:SetScript("OnEnter", function(self) self.highlight:Show() showItemTip(self) end)
+  row:SetScript("OnEnter", function(self) self.highlight:Show() self.ring:Show() showItemTip(self) end)
   row:SetScript("OnLeave", function(self)
-    self.highlight:Hide()
+    self.highlight:Hide(); self.ring:Hide()
     if _G.GameTooltip then _G.GameTooltip:Hide() end
   end)
   -- A row hidden from under a resting pointer (a shorter list, another board, the window closing) need not
   -- get its OnLeave.
   row:SetScript("OnHide", function(self)
-    self.highlight:Hide()
+    self.highlight:Hide(); self.ring:Hide()
     local tip = _G.GameTooltip
     if tip and tip:GetOwner() == self then tip:Hide() end
   end)
@@ -890,16 +895,13 @@ S._PaintBoardChips = function(target)
   end
 end
 
--- The session line and the gold line start after the last chip, which is now ours.
+-- The gold line starts after the last chip, which is now ours.
 local layoutRow = S._LayoutBoardRow
 S._LayoutBoardRow = function(target)
   layoutRow(target)
   local owner = target or ui.frame
   local chip = owner and owner.boardChips and owner.boardChips.blackwater
-  if not chip then return end
-  for _, w in ipairs({ owner.sessionText, owner.goldLine }) do
-    if w then w:SetPoint("LEFT", chip, "RIGHT", Theme.pad.m, 0) end
-  end
+  if chip and owner.goldLine then owner.goldLine:SetPoint("LEFT", chip, "RIGHT", Theme.pad.m, 0) end
 end
 
 -- UI/SniperFrame.lua's createFrame, after the other tabs attach: `geo.top` is the headings' row,

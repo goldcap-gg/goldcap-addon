@@ -95,16 +95,15 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
   end
 
   -- The list less its rail and scrollbar gutter (88 + 32): 1100px wide (WIN.RESIZE_MAX_WIDTH),
-  -- the docked auction house's 792px, and 1100px with the check panel open (332 more). createFrame
-  -- widens the verdict column to WIN.FOREVER_TIER_W (112, not 80) on Forever, which these specs do
-  -- not build: the list is that much narrower here.
-  local TIER = 112 - 80
-  local WIDE, DOCKED, OPEN = 1100 - 88 - 32 - TIER, 792 - 88 - 32 - TIER, 1100 - 88 - 32 - 332 - TIER
+  -- the docked auction house's 792px, and 1100px with the check panel open (332 more).
+  local WIDE, DOCKED, OPEN = 1100 - 88 - 32, 792 - 88 - 32, 1100 - 88 - 32 - 332
 
   describe("the columns", function()
     it("draws SELLS where TREND was on Forever, on a wide list and in the docked auction house", function()
       local hidden = loadSniper(true).Sniper._HiddenColumns(WIDE)
       assert.is_true(hidden.trend)
+      -- Nor VERDICT: the row's kind leads the line under its name (GC.Sniper._KindInLine).
+      assert.is_true(hidden.tier)
       assert.is_nil(hidden.sells)
       assert.is_nil(hidden.total)
       hidden = loadSniper(true).Sniper._HiddenColumns(DOCKED)
@@ -115,14 +114,19 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
     it("keeps TREND and draws no SELLS on retail", function()
       local hidden = loadSniper(false).Sniper._HiddenColumns(WIDE)
       assert.is_nil(hidden.trend)
+      assert.is_nil(hidden.tier)
       assert.is_true(hidden.sells)
     end)
 
-    it("leaves SELLS out while the buy window is open, as the other extra columns go", function()
+    it("leaves SELLS out while the buy window leaves the name too little room, as the other extra columns go", function()
       local GC = loadSniper(true)
-      assert.is_true(GC.Sniper._HiddenColumns(OPEN, true).sells)
+      -- The widest window keeps it: the room VERDICT took is the name's.
+      assert.is_nil(GC.Sniper._HiddenColumns(OPEN, true).sells)
       assert.is_nil(GC.Sniper._HiddenColumns(OPEN, true).buy)
-      assert.is_true(GC.Sniper._HiddenColumns(720 - 88 - 32 - TIER).sells) -- the window at its first size
+      assert.is_true(GC.Sniper._HiddenColumns(720 - 88 - 32 - 332, true).sells)
+      -- The window at its first size: PRICE goes, and SELLS stays in the room VERDICT left.
+      assert.is_true(GC.Sniper._HiddenColumns(720 - 88 - 32).total)
+      assert.is_nil(GC.Sniper._HiddenColumns(720 - 88 - 32).sells)
     end)
   end)
 
@@ -219,13 +223,21 @@ describe("Forever Deals: SELLS, the line under the name and NEW", function()
     assert.is_true(bold:width("+9999%", 16) <= 80)
   end)
 
-  it("puts NEW in gold before the name, in both games", function()
+  it("leads the line under the name with the row's kind where no VERDICT column is drawn", function()
+    local GC = loadSniper(true)
+    assert.equal("\nBelow vendor", GC.Sniper._KindInLine("Below vendor", ""))
+    assert.equal("\nBelow vendor · 3 up", helper.plain(GC.Sniper._KindInLine("Below vendor", "\n3 up")))
+    -- No kind to say ("Under market", which DISC says): the line as it was.
+    assert.equal("\n3 up", GC.Sniper._KindInLine(nil, "\n3 up"))
+  end)
+
+  it("puts NEW in gold after the name, in both games", function()
     for _, forever in ipairs({ true, false }) do
       local GC = loadSniper(forever)
       local board = GC.Sniper._Board()
       GC.BoardNew.Note(board, { 101 }, 0)
       GC.BoardNew.Note(board, { 101, 202 }, 1)
-      assert.equal(GC.Util.Colored(GC.Kit.Tokens.color.goldText, "NEW") .. " ", GC.Sniper._NewMark({ itemID = 202 }))
+      assert.equal("  " .. GC.Util.Colored(GC.Kit.Tokens.color.goldText, "NEW"), GC.Sniper._NewMark({ itemID = 202 }))
     end
   end)
 end)

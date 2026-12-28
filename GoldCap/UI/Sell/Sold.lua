@@ -17,14 +17,16 @@ local Sold = {}
 UI.Sold = Sold
 
 -- The list entry kinds this file paints and styles (UI.List.RenderRows, Row.Style), and the ones
--- laid out as a card, a name over its stock line: a position, and a sold-out lot.
+-- laid out as an item, a name and its stock line: a position, and a sold-out lot.
 Sold.KINDS = { soldBanner = true, soldOut = true, soldFoot = true }
 Sold.CARDED = { position = true, soldOut = true }
 
 -- The ring: SEGMENTS short strokes round the icon, lit green clockwise from the top for the share
--- sold and dim for the rest, the track. Plain colour, no art: it is the same in every skin.
+-- sold and dim for the rest, the track. Plain colour, no art: it is the same in every skin. Not drawn in
+-- one line to an item, whose icon is too small for one: its line says how many have sold.
 local SEGMENTS, RING_PAD = 32, 4
-Sold.RING_PAD = RING_PAD
+-- What a MY LOTS row keeps before its icon: the dot's room, which the ring's strokes reach into.
+function Sold.RingPad() return ROW.MARK_W end
 local BANNER_H, FOOT_H = 84, 30
 -- How tall the banner and the line under the list stand, for the list's layout before they are drawn.
 Sold.HEIGHT = { soldBanner = BANNER_H, soldFoot = FOOT_H }
@@ -69,20 +71,17 @@ end
 -- column wide enough for "one sale · 51 min ago" on one line left no room for the item's name.
 local function ensure(row)
   if row.soldNote then return end
-  row.soldNote = Theme.Num(row, 9)
+  row.soldNote = UI.Look.Text(row, "words")
   row.soldNote:SetJustifyH("RIGHT")
   row.soldNote:SetWordWrap(true)
   row.soldNote:Hide()
   row.soldChip = makeChip(row)
   row.soldChip:Hide()
   local ring = { segments = {} }
-  local radius = ROW.ICON / 2 + RING_PAD - 1.5
   for i = 1, SEGMENTS do
-    local angle = (i - 0.5) / SEGMENTS * 2 * math.pi
     local seg = row:CreateTexture(nil, "OVERLAY")
     seg:SetSize(2, 4)
-    seg:SetPoint("CENTER", row.icon, "CENTER", radius * math.sin(angle), radius * math.cos(angle))
-    if seg.SetRotation then seg:SetRotation(-angle) end
+    if seg.SetRotation then seg:SetRotation(-(i - 0.5) / SEGMENTS * 2 * math.pi) end
     seg:Hide()
     ring.segments[i] = seg
   end
@@ -91,8 +90,18 @@ local function ensure(row)
   ring.check:SetPoint("CENTER", row.icon, "BOTTOMRIGHT", -1, 1)
   ring.check:Hide()
   row.soldRing = ring
-  -- The chip stands where SOLD SO FAR's figure would, its line under it (List.lua's SECOND_LINE).
-  row.soldChip:SetPoint("RIGHT", row.cells.sold, "RIGHT", 0, 0)
+end
+
+-- The strokes round the icon at the size the look gives it.
+local function placeRing(row, ring)
+  if ring.around == ROW.ICON then return end
+  ring.around = ROW.ICON
+  local radius = ROW.ICON / 2 + RING_PAD - 1.5
+  for i, seg in ipairs(ring.segments) do
+    local angle = (i - 0.5) / SEGMENTS * 2 * math.pi
+    seg:ClearAllPoints()
+    seg:SetPoint("CENTER", row.icon, "CENTER", radius * math.sin(angle), radius * math.cos(angle))
+  end
 end
 
 -- `share` 0..1 lit, or nil for no ring; `done` puts the check mark on (sold out).
@@ -101,6 +110,7 @@ local function paintRing(row, share, done)
   if not ring then return end
   row.soldShare, row.soldDone = share, done or nil
   if share == nil then return end
+  placeRing(row, ring)
   local lit = math.floor(share * SEGMENTS + 0.5)
   if share > 0 and lit == 0 then lit = 1 end
   local g, track = green(), Theme.color.fgDim
@@ -158,6 +168,14 @@ function Sold.SoldQty(position)
   return (position.soldQty or 0) + (earlier and earlier.soldQty or 0)
 end
 
+--- Whether a lot still up has sold a part of itself (UI/Sell/List.lua's SOLD SO FAR).
+function Sold.InParts()
+  for _, position in ipairs(S.positions) do
+    if (position.listedQty or 0) > 0 and Sold.SoldQty(position) > 0 then return true end
+  end
+  return false
+end
+
 function Sold.ListedText(position, listedQty)
   local sold = Sold.SoldQty(position)
   if sold > 0 then return (GC.L["%d of %d sold · %d left"]):format(sold, listedQty + sold, listedQty) end
@@ -187,7 +205,13 @@ function Sold.PaintLive(row, position)
   local listed, sold = position.listedQty or 0, Sold.SoldQty(position)
   paintRing(row, listed + sold > 0 and sold / (listed + sold) or 0, false)
   row.soldChipShown = net ~= nil
-  if net then setChip(row.soldChip, money(net), green()) end
+  if net then
+    setChip(row.soldChip, money(net), green())
+    -- A list too narrow for SOLD SO FAR says it first on the row's line.
+    if not (UI.List.columns or {}).sold then
+      row.itemStock:SetText(GC.Util.Colored(green(), money(net)) .. " · " .. (row.itemStock:GetText() or ""))
+    end
+  end
   row.soldNote:SetText(salesLine(sales, soldAt))
   setColor(row.soldNote, Theme.color.fgDim)
 end
@@ -195,7 +219,7 @@ end
 local function bannerBits(row)
   if row.soldBanner then return row.soldBanner end
   local bits = { chips = {} }
-  bits.title = Theme.Num(row, 9, true)
+  bits.title = UI.Look.Text(row, "head")
   bits.title:SetJustifyH("LEFT")
   bits.title:SetPoint("TOPLEFT", row, "TOPLEFT", 14, -12)
   bits.big = (Theme.Heading or Theme.Label)(row, 16)
@@ -213,7 +237,7 @@ local function bannerBits(row)
     if i == 2 then chip:SetPoint("LEFT", bits.chips[1], "RIGHT", 6, 0) end
     bits.chips[i] = chip
   end
-  bits.more = Theme.Num(row, 10)
+  bits.more = UI.Look.Text(row, "words")
   bits.more:SetJustifyH("LEFT")
   bits.more:SetPoint("LEFT", bits.chips[2], "RIGHT", 8, 0)
   row.soldBanner = bits
@@ -256,25 +280,28 @@ end
 local function footBits(row)
   if row.soldFoot then return row.soldFoot end
   local bits = {}
-  bits.left = Theme.Num(row, 9)
+  bits.left = UI.Look.Text(row, "words")
   bits.left:SetJustifyH("LEFT")
   bits.left:SetPoint("LEFT", row, "LEFT", 14, 0)
-  bits.right = Theme.Num(row, 9)
+  bits.right = UI.Look.Text(row, "words")
   bits.right:SetJustifyH("RIGHT")
   bits.right:SetPoint("RIGHT", row, "RIGHT", -14, 0)
   row.soldFoot = bits
   return bits
 end
 
--- How wide SOLD SO FAR must be, by `width(size, text)` (UI/Sell/List.lua's FIT.width): for its line
--- to break into no more than two, the sales over the time, and for a chip of up to some 9,999g (its
--- condensed face draws "+9,999g 99s 99c" about as wide as the mono probe draws "+999g 99s 99c").
--- Measured on the fonts, at the default window this leaves the item's name its room once the price
--- column has squeezed to its minimum; a narrower window sheds the column (DECK_SHED).
+-- How wide SOLD SO FAR must be, by `width(role, text)` (UI/Sell/List.lua's FIT.width): for a chip of up
+-- to 999g, and in two lines to an item for the line under it, the sales and the time side by side (in one
+-- line the chip stands alone). A window without the room sheds the column (DECK_SHED).
 function Sold.Need(width)
-  return math.max(width(9, GC.L["nothing yet"]), width(9, GC.L["one sale"] .. " ·"),
-    width(9, (GC.L["%d sales"]):format(99) .. " ·"), width(9, (GC.L["%d min ago"]):format(59)),
-    width(9, (GC.L["%d h ago"]):format(99)), width(9, "+" .. formatCell(9999999)) + 16)
+  local most = math.max(width("words", GC.L["nothing yet"]), width("head", "+" .. formatCell(9999999)) + 16)
+  if ROW.DENSE then return most end
+  for _, sales in ipairs({ GC.L["one sale"], (GC.L["%d sales"]):format(99) }) do
+    for _, ago in ipairs({ (GC.L["%d min ago"]):format(59), (GC.L["%d h ago"]):format(99) }) do
+      most = math.max(most, width("words", sales .. " · " .. ago))
+    end
+  end
+  return most
 end
 
 -- The search box, as it narrows every row: a plain substring of the lower-cased name.
@@ -385,24 +412,23 @@ function Sold.Paint(row, entry)
   end
 end
 
---- The look of this file's kinds (Row.Style's branch for them): a sold-out lot is a card like a
--- position, dimmed, with no button; the banner a green-washed card; the footer bare.
+--- The look of this file's kinds (Row.Style's branch for them): a sold-out lot is a row like a
+-- position's, dimmed, with no button; the banner a green-washed card; the footer bare.
 function Sold.Style(row, entry)
-  row.spine:Hide(); row.divider:Hide(); row.well:Hide()
+  row.spine:Hide(); row.well:Hide()
   row.subItem:Hide(); row.sectionLabel:Hide(); row.sectionRule:Hide()
   row.action:Hide()
   if entry.kind == "soldOut" then
-    row.zebra:Show(); row.cardRing:Show()
+    row.zebra:Show()
+    row.striped = entry.striped
+    UI.Look.Ground(row, false, false)
     row.cells.item:Show(); row.itemStock:Show()
-    local icon
-    if entry.position.itemID and C_Item and C_Item.GetItemIconByID then
-      local ok, texture = pcall(C_Item.GetItemIconByID, entry.position.itemID)
-      icon = ok and texture or nil
-    end
+    local icon = UI.Look.IconOf(entry.position.itemID)
     row.icon:ClearAllPoints()
-    row.icon:SetPoint("LEFT", row, "LEFT", 4 + RING_PAD, 0)
-    row.itemInset = (icon and (ROW.ICON + 10) or 0) + RING_PAD
+    row.icon:SetPoint("LEFT", row, "LEFT", ROW.LEFT + Sold.RingPad() + 1, 0)
+    row.itemInset = ROW.LEFT + Sold.RingPad() + (icon and ROW.ICON + ROW.NAME_GAP or 0)
     if icon then row.icon:SetTexture(icon); row.icon:Show() else row.icon:Hide() end
+    UI.Look.PaintIcon(row.icon, entry.position.itemID, ROW.ICON)
     if row.SetAlpha then row:SetAlpha(0.6) end
     return
   end
@@ -411,6 +437,9 @@ function Sold.Style(row, entry)
   if entry.kind == "soldBanner" then
     local g = green()
     row.zebra:SetVertexColor(g[1], g[2], g[3], 0.08)
+    -- The glass edge again: a pooled row may have been the dock's item, whose edge is gold.
+    local edge = Theme.color.border
+    row.cardRing:SetVertexColor(edge[1], edge[2], edge[3], edge[4] or 0.075)
     row.zebra:Show(); row.cardRing:Show()
     -- Taller by the profit line when it has one (layoutBanner, run as it was painted).
     row.fitHeight = row.soldBanner and row.soldBanner.height or BANNER_H
@@ -418,6 +447,13 @@ function Sold.Style(row, entry)
     row.zebra:Hide(); row.cardRing:Hide()
     row.fitHeight = FOOT_H
   end
+end
+
+--- Whether a row leaves a figure's column out (UI/Sell/List.lua's LayoutCells): a lot sold out has no
+-- price and no time left, and its line takes their room, up to the chip.
+function Sold.Skips(row, key)
+  if row.kind ~= "soldOut" or key == "action" or key == "sold" then return false end
+  return key ~= "listed" or (UI.List.columns or {}).sold == true
 end
 
 local function shown(widget, on)
@@ -435,17 +471,31 @@ function Sold.Sync(row, entry)
   local soldSide = live or kind == "soldOut"
   -- The column a narrow window sheds (UI/Sell/List.lua's DECK_SHED) takes its chip and line with it.
   local column = soldSide and row.cells.sold:IsShown()
-  shown(row.soldNote, column)
-  shown(row.soldChip, column and row.soldChipShown)
+  -- In one line to an item, the chip or, with nothing sold, the line alone.
+  shown(row.soldNote, column and not (ROW.DENSE and row.soldChipShown))
+  -- The chip stands where SOLD SO FAR's figure would, its line under it (List.lua's SECOND_LINE). A lot
+  -- sold out has no price and no button: without the column its chip stands where they would.
+  local at = column and row.cells.sold or kind == "soldOut" and row.cells.listed or nil
+  shown(row.soldChip, at ~= nil and row.soldChipShown)
+  if at and row.soldChip then
+    row.soldChip:ClearAllPoints()
+    row.soldChip:SetPoint("RIGHT", at, "RIGHT", 0, not column and -ROW.LIFT or ROW.DENSE and 0 or 3)
+  end
   if column then
-    -- Hung from the middle of the row down, so a second line grows down the card, clear of the chip.
     row.soldNote:ClearAllPoints()
-    row.soldNote:SetPoint("TOPLEFT", row.cells.sold, "LEFT", 0, -ROW.LIFT - 2)
-    row.soldNote:SetPoint("TOPRIGHT", row.cells.sold, "RIGHT", 0, -ROW.LIFT - 2)
+    if ROW.DENSE then
+      row.soldNote:SetPoint("LEFT", row.cells.sold, "LEFT", 0, 0)
+      row.soldNote:SetPoint("RIGHT", row.cells.sold, "RIGHT", 0, 0)
+    else
+      -- Hung from the middle of the row down, so a second line grows down the row, clear of the chip and
+      -- of the row's hairline.
+      row.soldNote:SetPoint("TOPLEFT", row.cells.sold, "LEFT", 0, 1 - ROW.LIFT)
+      row.soldNote:SetPoint("TOPRIGHT", row.cells.sold, "RIGHT", 0, 1 - ROW.LIFT)
+    end
   end
   local ring = row.soldRing
   if ring then
-    local share = soldSide and row.soldShare or nil
+    local share = soldSide and not ROW.DENSE and row.soldShare or nil
     for _, seg in ipairs(ring.segments) do shown(seg, share ~= nil and row.icon:IsShown()) end
     shown(ring.check, kind == "soldOut" and row.soldDone and row.icon:IsShown() and Theme.SetIcon ~= nil)
   end
@@ -504,10 +554,11 @@ function ROW.cancelNow(row)
   UI.Dock.PaintCancelButton()
 end
 
--- The button's lettering: red where GoldCap says the cancel is worth it, quiet on a HOLDING row,
--- which only allows it.
+-- The button's lettering: light where GoldCap says the cancel is worth it, quiet on a HOLDING row,
+-- which only allows it (owner, 2026-12-28); red on a lot in the item's panel.
 function ROW.cancelInk(position)
-  return position and not ROW.queuedLot(position) and Theme.color.fgMuted or Theme.color.red
+  if not position then return Theme.color.red end
+  return ROW.queuedLot(position) and Theme.color.fg or UI.Look.Quiet()
 end
 
 -- A row's Cancel lot over the cancels on their way: turning while its own is, dim while the client
@@ -522,7 +573,7 @@ function ROW.paintCancel(row)
   if action.SetBusy then action:SetBusy(state == "busy") end
   if state then action:Disable() else action:Enable() end
   if not ours then return end
-  action:SetLabel(state == "busy" and "…" or GC.L["Cancel lot"])
+  action:SetLabel(state == "busy" and "…" or GC.L["Cancel"])
   if not state and action.text and action.text.SetTextColor then
     local ink = ROW.cancelInk(row.position)
     action.text:SetTextColor(ink[1], ink[2], ink[3], 1)

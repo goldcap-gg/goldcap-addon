@@ -81,7 +81,6 @@ GC.Locales.koKR = {
   ["%s -> %s per unit    total %s -> %s"] = "%s -> %s 개당    총 %s -> %s",
   ["%s ahead"] = "앞에 %s",
   ["%s needs a number, for example /gc weights %s 1.5"] = "%s 뒤에 숫자가 필요합니다. 예: /gc weights %s 1.5",
-  ["%s under you"] = "내 가격보다 낮은 매물 %s",
   ["%s units in %d prices"] = "%s개 · 가격대 %d개",
   ["%s · %s under market"] = "%s · 시세보다 %s 저렴",
   ["%s · at market price"] = "%s · 시세와 같음",
@@ -103,7 +102,6 @@ GC.Locales.koKR = {
   ["AUTO"] = "자동",
   ["AUTO · SCANNING"] = "자동 · 검색 중",
   ["AUTO · FULL SCAN"] = "자동 · 전체 검색",
-  ["AUTOMATION & ALERTS"] = "자동화 및 알림",
   ["AVOID"] = "회피",
   ["Above this 24-hour rise the market value is treated as a spike and deflated."] =
     "24시간 동안 이 상승폭을 넘으면 시세를 급등으로 간주해 낮춰서 반영합니다.",
@@ -121,11 +119,9 @@ GC.Locales.koKR = {
   ["The auction house did not answer. GoldCap asks again on its own."] =
     "경매장이 응답하지 않았습니다. GoldCap이 알아서 다시 요청합니다.",
   ["Auction House is not open"] = "경매장이 열려 있지 않습니다",
-  ["Auto-scan on next AH visit"] = "다음 경매장 방문 시 자동 검색",
   ["Auto: keeps Full Scan running continuously, yielding instantly whenever you buy, search the Auction House yourself, or check your mail. Click to toggle."] =
     "자동: 전체 검색을 계속 돌리고, 구매할 때는 즉시 양보합니다. 경매장을 직접 검색하거나 우편함을 확인하세요. 클릭하면 전환됩니다.",
   ["Avoid"] = "회피",
-  ["BOOKS %d/%d"] = "호가창 %d/%d",
   ["BUY %d"] = "%d개 구매",
   ["BUY (unverified)"] = "구매 (미검증)",
   ["Background check"] = "백그라운드 확인",
@@ -148,7 +144,6 @@ GC.Locales.koKR = {
   ["CANCELLING…"] = "취소 중…",
   ["CONFIRM"] = "확인",
   ["COST"] = "원가",
-  ["COST / UNIT"] = "원가 / 개",
   ["Can't price this"] = "가격을 낼 수 없음",
   ["Cancel"] = "취소",
   ["Cancel lot"] = "물량 취소",
@@ -233,7 +228,6 @@ GC.Locales.koKR = {
   ["Play a little longer for an estimate of your pace."] = "속도를 추정하려면 조금 더 플레이하세요.",
   ["RAISE CAP TO %s"] = "상한 올리기: %s",
   ["SET CAP TO %s"] = "상한 설정: %s",
-  ["RISK CHECKS"] = "위험 점검",
   ["ROAD TO 40"] = "40레벨까지",
   ["Raise cap to %s"] = "상한을 %s(으)로 올리기",
   ["Restore %s"] = "%s 복원",
@@ -254,17 +248,12 @@ GC.Locales.koKR = {
     "이 묶음은 '1회 구매 최대 수량'보다 많습니다.",
   ["Could not find the queue's next lot to cancel. Try again"] =
     "취소 대기열의 다음 물량을 찾지 못했습니다. 다시 시도하세요",
-  ["DEFAULTS"] = "기본값",
   ["DISC"] = "할인",
-  ["DISPLAY"] = "표시",
   ["DONE"] = "완료",
-  ["Default listing length for the Sell tab."] = "매도 탭의 기본 등록 기간입니다.",
-  ["Default: %s"] = "기본값: %s",
   ["Deletes a hand-entered cost you typed into Set cost, never a purchase GoldCap itself captured or matched to your mail."] =
     "매입가 입력에 직접 적은 값만 삭제합니다. GoldCap이 스스로 잡았거나 우편과 대조한 구매는 지우지 않습니다.",
   ["Discount"] = "할인",
   ["Discount vs market value from your GoldCap import"] = "GoldCap 가져오기의 시세 대비 할인율",
-  ["Dump-trend cap %"] = "하락 추세 상한 %",
   ["Duration"] = "기간",
   ["Enlarge the window to see details"] = "세부 정보를 보려면 창을 키우세요",
   ["Enter a whole quantity"] = "정수 수량을 입력하세요",
@@ -279,7 +268,6 @@ GC.Locales.koKR = {
     "이 물량의 최신 가격을 가져오는 중. 잠시 후 물량 취소를 다시 누르세요",
   ["Finish the pending post first"] = "진행 중인 등록을 먼저 끝내세요",
   ["Finish the pending post or repost first"] = "진행 중인 등록 또는 재등록을 먼저 끝내세요",
-  ["Font scale"] = "글꼴 크기",
   ["Full pass over them: %.1fs"] = "전체 순회: %.1f초",
   ["Full pass over them: measuring..."] = "전체 순회: 측정 중...",
   ["Gold tied up"] = "묶이는 골드",
@@ -326,7 +314,6 @@ GC.Locales.koKR = {
   ["Language changed. Type /reload to apply it everywhere."] =
     "언어를 바꿨습니다. 모든 곳에 적용하려면 /reload를 입력하세요.",
   ["Skin"] = "스킨",
-  ["Applies after a reload"] = "다시 불러오면 적용됩니다",
   ["Reload now"] = "지금 다시 불러오기",
   ["the chosen skin could not be applied, so this session uses the GoldCap skin"] =
     "선택한 스킨을 적용하지 못해 이번 세션에는 GoldCap 스킨을 사용합니다",
@@ -349,11 +336,6 @@ GC.Locales.koKR = {
   ["MATCH"] = "맞추기",
   ["Market per unit"] = "개당 시세",
   ["Market reference"] = "시세 기준",
-  ["Max units per buy"] = "1회 구매 최대 수량",
-  ["Max wallet per buy %"] = "1회 구매 최대 지갑 비중 %",
-  ["Min profit per buy (gold)"] = "1회 구매 최소 수익 (골드)",
-  ["%s: min profit per buy"] = "%s: 1회 구매 최소 수익",
-  ["%s: min profit per item"] = "%s: 아이템당 최소 수익",
   ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
     "%s에서 경매장 수수료를 뗀 후 구매 전체가 이 금액 이상 남지 않으면 구매를 건너뜁니다. 20c, 5s, 1g처럼 입력하세요. 0은 최소 없음입니다.",
   ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
@@ -371,7 +353,6 @@ GC.Locales.koKR = {
   ["Use the default cap"] = "기본 상한 사용",
   ["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."] =
     "5% 이상일 때 상인 가격보다 싼 매물은 지갑의 절반, 시세보다 싼 매물은 4분의 1까지 쓸 수 있고, 이 비율이 더 크면 이 비율까지 씁니다.",
-  ["Min return per buy %"] = "1회 구매 최소 수익률 %",
   ["Missing cost"] = "매입가 없음",
   ["NO LIVE PRICE YET"] = "아직 실시간 가격 없음",
   ["YOUR LISTS"] = "내 목록",
@@ -425,12 +406,10 @@ GC.Locales.koKR = {
   ["Open the Auction House first."] = "먼저 경매장을 여세요.",
   ["Open the Auction House to begin scanning."] = "검색을 시작하려면 경매장을 여세요.",
   ["Open the deals board. /gc for commands."] = "거래 목록을 엽니다. 명령어는 /gc.",
-  ["POSTING"] = "등록",
   ["POSTING…"] = "등록 중…",
   ["PRICE"] = "가격",
   ["PRICE ROSE %.1fx"] = "가격이 %.1f배 올랐습니다",
   ["PRICED TOO LOW %d"] = "너무 낮은 가격 %d",
-  ["PRICING %d/%d"] = "시세 %d/%d",
   ["PRICING…"] = "시세 확인 중…",
   ["PROFIT"] = "수익",
   ["PROFIT / UNIT"] = "수익 / 개",
@@ -439,15 +418,6 @@ GC.Locales.koKR = {
   ["Paste your realm string from goldcap.gg and press Import."] =
     "goldcap.gg의 서버 문자열을 붙여넣고 Import를 누르세요.",
   ["Per-unit price of this auction"] = "이 경매의 개당 가격",
-  ["Play a sound when a checked deal turns SAFE."] = "검증된 거래가 SAFE가 되면 소리를 재생합니다.",
-  ["Deal sound"] =
-    "거래 알림음",
-  ["The sound a deal makes when it turns SAFE or a new one shows up. Pick one to hear it."] =
-    "거래가 SAFE가 되거나 새 거래가 나타날 때 나는 소리입니다. 하나를 고르면 들어볼 수 있습니다.",
-  ["Even with sound effects off"] =
-    "효과음을 꺼도 재생",
-  ["On: the deal sound plays at the game's master volume, even with sound effects muted. Off: it follows the sound effects volume."] =
-    "켜짐: 효과음을 꺼도 게임의 주 음량으로 알림음을 재생합니다. 꺼짐: 효과음 음량을 따릅니다.",
   ["Coins"] =
     "동전",
   ["Whisper"] =
@@ -490,7 +460,6 @@ GC.Locales.koKR = {
   ["Quantity exceeds missing units"] = "수량이 부족분을 초과합니다",
   ["Quantity is capped by how fast this item actually sells."] = "수량은 이 아이템이 실제로 팔리는 속도에 의해 제한됩니다.",
   ["REFRESH"] = "새로고침",
-  ["RESET WINDOW"] = "창 초기화",
   ["Reason"] = "이유",
   ["Refresh"] = "새로고침",
   ["Refresh waiting for prior result"] = "이전 결과를 기다리는 중입니다",
@@ -512,10 +481,8 @@ GC.Locales.koKR = {
   ["SAFE +%s"] = "안전 +%s",
   ["SAFE = the live check approved this buy, at the profit shown"] =
     "안전 = 실시간 확인이 이 구매를 승인했습니다, 표시된 수익 기준",
-  ["SAVED INSTANTLY · ESC OR DONE TO CLOSE"] = "즉시 저장됨 · ESC 또는 DONE으로 닫기",
   ["SCAN"] = "검색",
   ["SCANNING…"] = "검색 중…",
-  ["SESSION %s%s · BUYS %d"] = "세션 %s%s · 구매 %d건",
   ["Sales are costed from your oldest units first"] = "판매 원가는 가장 오래된 물량부터 차감됩니다",
   ["Search"] = "검색",
   ["Sales evidence"] = "판매 신뢰도",
@@ -536,8 +503,6 @@ GC.Locales.koKR = {
   ["You can wear it in %d levels"] = "%d레벨 후 착용 가능",
   ["You can wear it next level"] = "다음 레벨에 착용 가능",
   ["Not an upgrade for your %s: nothing here you use"] = "%s에게는 업그레이드가 아님: 사용하는 능력치가 없습니다",
-  ["Sell tab posts one rung above the cheapest ask when the book says it sells just as fast."] =
-    "매도 탭은 주문서가 같은 속도로 팔린다고 볼 때 최저가보다 한 단계 위에 등록합니다.",
   ["Sell-through"] = "판매 소진율",
   ["Sellers"] = "판매자",
   ["Sells too rarely: you would be holding it for a long time."] = "너무 드물게 팔립니다. 오래 들고 있게 됩니다.",
@@ -553,28 +518,32 @@ GC.Locales.koKR = {
   ["Sold/day"] = "일일 판매량",
   ["Sort by it to decide what to Check first, not to decide what to buy."] =
     "무엇을 살지가 아니라, 무엇을 먼저 확인할지 정할 때 이 기준으로 정렬하세요.",
-  ["Sound on SAFE deal"] = "SAFE 매물에 소리 알림",
   ["Source"] = "출처",
   ["Source age"] = "자료 경과 시간",
-  ["Spike-trend threshold %"] = "급등 추세 기준 %",
-  ["Start scanning as soon as the auction house opens."] = "경매장을 열자마자 바로 검색을 시작합니다.",
-  ["Open GoldCap with the auction house"] = "경매장을 열 때 GoldCap 열기",
-  ["Show the GoldCap window as soon as the auction house opens."] = "경매장을 열자마자 GoldCap 창을 표시합니다.",
-  ["Off: open it from the GoldCap tab at the bottom of the auction house, or type /gc sniper."] = "끄면 경매장 아래쪽의 GoldCap 탭이나 /gc sniper로 여세요.",
   ["Game language"] = "게임 언어",
   ["Status"] = "상태",
-  ["Stop and open the buy window on your price"] = "내 가격에 도달하면 중지 후 구매 창 열기",
   ["DEALS: next step"] = "DEALS: 다음 단계",
   ["DEALS: next deal"] = "DEALS: 다음 거래",
   ["DEALS: previous deal"] = "DEALS: 이전 거래",
   ["DEALS: hide deal"] = "DEALS: 거래 숨기기",
-  ["Mouse wheel on the buy window"] = "구매 창에서 마우스 휠 사용",
-  ["Buy from the list in one click"] = "목록에서 한 번 클릭으로 구매",
+  ["Buy with the mouse wheel"] = "마우스 휠로 구매",
+  ["To post"] = "등록 대상",
+  ["My lots"] = "내 물량",
+  ["READY"] = "준비됨",
+  ["NO COST"] = "원가 없음",
+  ["WHEEL"] = "휠",
+  ["Lit: each turn of the mouse wheel anywhere on this tab buys the deal framed in gold, once its lightning mark has been up for half a second. Dark: the wheel scrolls the list. It is dark again each time you open the auction house."] =
+    "켜짐: 이 탭 어디서든 마우스 휠을 돌리면 금색 테두리의 거래를 구매합니다. 번개 표시가 0.5초 동안 보인 뒤에 구매됩니다. 꺼짐: 휠로 목록을 스크롤합니다. 경매장을 열 때마다 다시 꺼집니다.",
+  ["The wheel buys. Press the button to scroll again"] = "휠로 구매합니다. 버튼을 누르면 다시 스크롤합니다",
   ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row. If you press sooner, the button reads “...” until the mark comes up: press again to buy. The buy window opens only if something changed. When off, BUY always opens the buy window."] =
     "켜면 DEALS 목록의 구매 버튼에 번개 표시가 있는 동안 바로 구매합니다. 표시는 마우스 포인터를 줄에 올리고 잠시 뒤에 나타납니다. 그 전에 누르면 표시가 나타날 때까지 버튼에 “...”이 보이고, 다시 누르면 구매합니다. 구매 창은 무언가 바뀌었을 때만 열립니다. 끄면 구매 버튼은 항상 구매 창을 엽니다.",
   ["Buying"] = "구매 중",
-  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
-    "구매 창 위에서 마우스 휠을 한 칸 돌릴 때마다 주 버튼을 누릅니다: 확인, 구매 또는 확인, 한 칸에 한 단계. 키를 쓰려면 단축키 설정의 GoldCap에서 “DEALS: 다음 단계”를 지정하세요.",
+  ["Post with the mouse wheel"] = "마우스 휠로 등록",
+  ["Lit: each turn of the mouse wheel anywhere on this tab posts the item framed in gold, once it has been there for half a second. Rest the cursor on another item and the wheel posts that one. An item that would lose you money, or one the game asks you to confirm, is passed over. Dark: the wheel scrolls the list. It is dark again each time you open the auction house."] =
+    "켜짐: 이 탭 어디서든 마우스 휠을 돌리면 금색 테두리의 아이템을 등록합니다. 아이템이 0.5초 동안 보인 뒤에 등록됩니다. 다른 아이템 위에 커서를 올려 두면 휠이 그 아이템을 등록합니다. 팔면 손해를 보는 아이템이나 게임이 확인을 요청하는 아이템은 건너뜁니다. 꺼짐: 휠로 목록을 스크롤합니다. 경매장을 열 때마다 다시 꺼집니다.",
+  ["The wheel posts. Press the button to scroll again"] = "휠로 등록합니다. 버튼을 누르면 다시 스크롤합니다",
+  ["Passed over %s: %s"] = "%s 건너뜀: %s",
+  ["the game asks you to confirm it"] = "게임이 확인을 요청합니다",
   ["Stress exit unit"] = "스트레스 청산 단가",
   ["Stress profit"] = "스트레스 수익",
   ["THE BOOK"] = "호가창",
@@ -644,14 +613,12 @@ GC.Locales.koKR = {
   ["WATCH (computed SAFE)"] = "WATCH (계산상 안전)",
   ["WATCH = the live check refused it. Hover the row for the reason"] =
     "관찰 = 실시간 확인이 거절했습니다. 줄에 마우스를 올리면 이유가 나옵니다",
-  ["WHAT COUNTS AS A DEAL"] = "거래로 인정되는 조건",
   ["WHAT TO DO"] = "할 일",
   ["WHAT YOU PAID"] = "내가 지불한 값",
   ["Waiting for Auction House…"] = "경매장을 기다리는 중…",
   ["Waiting for a live price"] = "실시간 가격을 기다리는 중",
   ["Waiting for the Auction House…"] = "경매장을 기다리는 중…",
   ["Waiting for the purchase to finish…"] = "구매가 끝나기를 기다리는 중…",
-  ["Wall absorb window (hours)"] = "물량 흡수 기간 (시간)",
   ["Watching closely: %d item%s"] = "자세히 주시 중: 아이템 %d개%s",
   ["Watching: pinned, but not a deal right now"] = "주시 중: 고정했지만 지금은 거래가 아닙니다",
   ["What one of these actually cost you, averaged over the purchases still on hand."] =
@@ -659,9 +626,6 @@ GC.Locales.koKR = {
   ["What to do"] = "무엇을 할지",
   ["What you clear on one unit if it sells at the market price: sale price, minus the 5% Auction House cut, minus your cost."] =
     "시세에 팔렸을 때 한 개로 남는 돈: 판매가에서 경매장 수수료 5%와 매입가를 뺀 값.",
-  ["When a listing meets a price you set on the site, stop scanning and open its buy window."] =
-    "매물이 사이트에서 설정한 가격에 도달하면 검색을 멈추고 구매 창을 엽니다.",
-  ["Window position & size"] = "창 위치와 크기",
   ["Won't buy"] = "사지 않음",
   ["Worst case back"] = "최악의 경우 회수",
   ["YOUR LOTS"] = "내 물량",
@@ -689,7 +653,6 @@ GC.Locales.koKR = {
   ["at a vendor"] = "상인 판매",
   ["at a vendor · %s each"] = "상인 판매 · 개당 %s",
   ["bought"] = "구매함",
-  ["bought %d for %s"] = "%d개를 %s에 구매함",
   ["buy %d of %d"] = "%d/%d개 구매",
   ["buy %d of %d, have %d in bags and bank"] = "%d/%d개 구매, 가방과 은행에 %d개",
   ["buying..."] = "구매 중...",
@@ -746,6 +709,7 @@ GC.Locales.koKR = {
   ["auto: paused"] = "자동: 일시중지",
   ["auto: browsing gear"] = "자동: 장비 순회 중",
   ["below the %s breakeven"] = "손익분기점 %s보다 낮음",
+  ["below cost"] = "원가 미만",
   ["below the %s you paid"] = "지불한 %s보다 낮음",
   ["big buy"] = "대량 구매",
   ["bought %d"] = "%d개 구매",
@@ -1060,7 +1024,46 @@ GC.Locales.koKR = {
   ["Sold at the AH value of %s, the %d make %s."] = "경매장 가치 %s에 팔면 %d개로 %s.",
   ["If it must sell now, a copper under the next listing at %s: %s."] = "지금 팔아야 한다면 다음 매물보다 1동 싸게 %s: %s.",
   ["STRESS EXIT"] = "급처분",
-  ["SESSION %s · SAFE %s · BUYS %d"] = "세션 %s · 확정 %s · 구매 %d",
+  ["This visit"] = "이번 방문",
+  ["Bought: %d, spent: %s"] = "구매: %d, 지출: %s",
+  ["What they should make once sold: %s"] = "판매되면 얻을 예상 수익: %s",
+  ["1 buy"] = "1회 구매",
+  ["%d buys"] = "%d회 구매",
+  ["profit once all of it sells"] = "모두 팔리면 얻는 수익",
+  ["deals sniped"] = "구매한 거래",
+  ["spent"] = "지출",
+  ["return"] = "수익률",
+  ["Best finds"] = "최고의 거래",
+  ["bought for %s"] = "%s에 구매",
+  ["bought %d for %s"] = "%d개 구매, %s",
+  ["Click for your best finds."] = "클릭하면 최고의 거래를 봅니다.",
+  ["Not looking for deals"] = "거래를 찾지 않음",
+  ["Press AUTO to start"] = "자동을 눌러 시작",
+  ["Waiting for you to buy, %s s"] = "구매를 기다리는 중, %s초",
+  ["Waiting for you, %s s"] = "기다리는 중, %s초",
+  ["Waiting, %s s"] = "대기 중, %s초",
+  ["Scanning the auction house"] = "경매장 스캔 중",
+  ["Looking for new listings"] = "새 매물 찾는 중",
+  ["Looking through pets"] = "애완동물 살펴보는 중",
+  ["Looking through armor"] = "방어구 살펴보는 중",
+  ["Looking through weapons"] = "무기 살펴보는 중",
+  ["Next check in %s s"] = "%s초 후 다음 확인",
+  ["Checking %s items"] = "아이템 %s개 확인 중",
+  ["Looking through the auction house"] = "경매장 살펴보는 중",
+  ["Looking for deals"] = "거래 찾는 중",
+  ["No deals"] = "거래 없음",
+  ["1 deal"] = "거래 1건",
+  ["%s in the last 5 min"] = "최근 5분 동안 %s",
+  ["%s in 5 min"] = "5분 동안 %s",
+  ["AUTO in the last 5 minutes"] = "최근 5분간 자동",
+  ["Looked cheap"] = "싸 보임",
+  ["Checked at the auctioneer"] = "경매인에게 확인함",
+  ["Worth buying"] = "살 만함",
+  ["A full scan is running."] = "전체 스캔 진행 중입니다.",
+  ["The next full scan is in %s min."] = "다음 전체 스캔은 %s분 후입니다.",
+  ["A full scan can start now."] = "지금 전체 스캔을 시작할 수 있습니다.",
+  ["Searching"] = "찾는 중",
+  ["Scanning"] = "스캔 중",
   ["ALL ON GOLDCAP.GG"] = "전체 기록: GOLDCAP.GG",
   ["buy at %s or less, vendor pays %s"] = "%s 이하에 구매, 상인 매입가 %s",
   ["buy at %s or less, AH value %s"] = "%s 이하에 구매, 경매장 가치 %s",
@@ -1322,7 +1325,7 @@ GC.Locales.koKR = {
   ["SELLING %d"] = "판매 %d",
   ["NOT SELLING %d"] = "판매 안 함 %d",
   ["POST lists these"] = "등록 버튼으로 등록",
-  ["click one to post it"] = "클릭하면 등록할 수 있습니다",
+  ["Tick one to have POST list it."] = "체크하면 등록 버튼으로 등록됩니다.",
   ["Selling"] = "판매",
   ["Not selling"] = "판매 안 함",
   ["POST lists it, and so does the key for posting the next item."] = "등록 버튼과 다음 아이템 등록 단축키로 등록됩니다.",
@@ -1333,10 +1336,8 @@ GC.Locales.koKR = {
   ["POST passes it by until you close the auction house. Click to have POST list it again."] =
     "경매장을 닫을 때까지 등록은 이 아이템을 건너뜁니다. 클릭하면 등록이 다시 이 아이템을 등록합니다.",
   ["Mark what to sell with the circle"] = "판매할 아이템을 동그라미로 표시하세요",
-  ["PROCEEDS"] = "판매 대금",
   ["What everything POST lists brings in if it sells at these prices, after the auction house's 5% cut."] = "등록 버튼으로 등록할 모든 아이템이 이 가격에 팔렸을 때 경매장 수수료 5%를 빼고 받는 금액입니다.",
   ["What your lots bring in if they all sell, after the auction house's 5% cut."] = "내 경매가 모두 팔렸을 때 경매장 수수료 5%를 빼고 받는 금액입니다.",
-  ["PROCEEDS less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it."] = "판매 대금에서 이 아이템들을 사는 데 쓴 금액을 뺀 값입니다. GoldCap이 전부의 구입가를 알 때만 표시됩니다.",
   ["HOW MANY"] = "수량",
   ["MAX"] = "최대",
   ["skipped"] = "건너뜀",
@@ -1508,8 +1509,6 @@ GC.Locales.koKR = {
   ["under group floor"] = "그룹 하한 미만",
   ["the market is under your group's floor. Type a price to post anyway"] = "시세가 그룹 하한보다 낮습니다. 그래도 올리려면 가격을 입력하세요",
   -- Followed groups: cancel by a group's floor, and the cancel threshold.
-  ["Min. undercut to cancel (%)"] = "취소할 최소 가격 차 (%)",
-  ["Cancel only when someone undercuts you by more than this percent. At 0 any undercut counts. Lots far below their value are always queued."] = "누군가 이 비율보다 더 낮게 올렸을 때만 취소합니다. 0이면 조금만 낮아도 해당됩니다. 가치보다 훨씬 싼 매물은 항상 대기열에 들어갑니다.",
   ["small undercut"] = "작은 가격 차",
   ["relisting would go under your group's floor. Hold"] = "재등록하면 그룹 하한보다 낮아집니다. 보류하세요",
   ["undercut by less than your cancel setting. Hold"] = "가격 차가 취소 설정보다 작습니다. 보류하세요",
@@ -1522,8 +1521,6 @@ GC.Locales.koKR = {
   ["Press again to cancel the next lot"] = "다시 누르면 다음 물량을 취소합니다",
   ["Stopped: 20 seconds without a press"] = "중지됨: 20초 동안 누르지 않음",
   ["Stop"] = "중지",
-  ["VENDOR"] = "상인",
-  ["Better at vendor"] = "상인이 더 이득",
   ["Forget kept items"] = "보관 목록 비우기",
   ["Sell to vendor lists unbound items a vendor pays as much for as the auction house would after its cut, judged only by an auction house price from the last 24 hours, never by the prices built into the addon. Grey items are left to the vendor window's own Sell All Junk button."] = "상인에게 판매는 경매장에서 수수료를 뗀 뒤 받을 금액과 상인이 쳐주는 금액이 같거나 더 많은, 귀속되지 않은 아이템을 목록에 올립니다. 최근 24시간 안의 경매장 가격으로만 판단하며, 애드온에 내장된 가격은 쓰지 않습니다. 회색 아이템은 상인 창의 잡템 판매 버튼에 맡깁니다.",
   ["Sell to vendor"] = "상인에게 판매",
@@ -1562,12 +1559,7 @@ GC.Locales.koKR = {
   ["Hide this panel"] = "이 패널 숨기기",
   ["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."] =
     "창 가장자리의 GoldCap 버튼을 누르면 다시 표시됩니다. 설정의 표시에서 둘 다 끌 수 있습니다.",
-  ["Profession window panel"] = "전문 기술 창 패널",
-  ["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."] =
-    "전문 기술 창 옆의 GoldCap: 제작할 만한 것, 제작 대기열, 그리고 이를 다시 여는 버튼. 끄면 GoldCap은 그곳에 아무것도 표시하지 않습니다.",
   ["Note at vendors"] = "상인 창 알림",
-  ["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."] =
-    "상인 창 옆에 표시: 가방 속 아이템 중 경매장에서 더 비싼 것이 몇 개인지, 얼마나 더 비싼지.",
   ["Show the GoldCap panel: Worth crafting and your craft queue."] = "GoldCap 패널 표시: 제작할 만한 것과 제작 대기열.",
   ["1 more recipe makes no profit now."] = "지금 수익이 없는 레시피가 1개 더 있습니다.",
   ["%d more recipes make no profit now."] = "지금 수익이 없는 레시피가 %d개 더 있습니다.",
@@ -1718,7 +1710,6 @@ GC.Locales.koKR = {
   ["Posting %s: %d of %d done"] = "%s 등록 중: %d/%d 완료",
   ["your default from Settings"] = "설정의 기본 가격",
   ["%s never posts under %s"] = "%s은(는) %s 미만으로 등록하지 않습니다",
-  ["Default price"] = "기본 가격",
   ["Every item opens at this price. A group's floor still holds, and a price under what you paid still shows in red."] = "모든 아이템이 이 가격으로 시작합니다. 그룹 하한은 그대로 지켜지고, 산 가격보다 낮은 가격은 계속 빨간색으로 표시됩니다.",
   ["Sells here within a day"] = "이 서버에서 하루 안에 팔림",
   ["Sells here in about 1 day"] = "이 서버에서 약 1일 뒤 팔림",
@@ -1907,12 +1898,12 @@ GC.Locales.koKR = {
   ["Keeps coming back"] = "계속 돌아옴",
   ["Earns under %s"] = "%s 미만 수익",
   ["Raise: next price is %d%% higher"] = "올리기: 다음 가격이 %d%% 높음",
-  ["Your %d already up cover about %d h of sales. Type a number or press MAX to post more."] =
-    "이미 올린 %d개로 약 %d시간 판매량을 채웁니다. 더 올리려면 숫자를 입력하거나 최대를 누르세요.",
+  ["Your %d already up cover about %d h of sales. POST lists %d more."] =
+    "이미 올린 %d개로 약 %d시간 판매량을 채웁니다. 등록을 누르면 %d개를 더 올립니다.",
   ["Enough of these are up already. Press POST again to list yours anyway"] =
     "이미 충분히 올렸습니다. 그래도 올리려면 등록을 다시 누르세요",
   -- SELL: sale pace, duration and returns on WoW: Forever.
-  ["About %d sell in %d h on this auction house."] = "약 %d개가 %d시간 안에 이 경매장에서 팔립니다.",
+  ["About %d sell in %d h on this auction house."] = "여기서 약 %d개가 %d시간 안에 팔립니다.",
   ["Nobody bought this here in the last %d days. Posting 1 to test the price."] =
     "최근 %d일 동안 여기서 아무도 사지 않았습니다. 가격을 시험하려고 1개만 올립니다.",
   ["Nobody bought this here in the last day. Posting 1 to test the price."] =
@@ -1986,17 +1977,7 @@ GC.Locales.koKR = {
   ["Upgrades"] = "업그레이드",
   -- The HERO tab as the character sheet: the doll, the slot panel and the bar.
   ["Choose stats"] = "능력치 선택",
-  ["TOOLTIPS"] = "툴팁",
-  ["Disenchant value"] = "마력 추출 가치",
-  ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "아이템 툴팁의 장비 아래: 스캔 가격 기준으로 마력 추출 한 번의 평균 가치입니다.",
-  ["Disenchant materials"] = "마력 추출 재료",
-  ["Under the disenchant value: each material with how many, its price and its chance."] = "마력 추출 가치 아래: 재료별 개수, 가격, 확률입니다.",
   ["%d-day median price"] = "%d일 중간값",
-  ["Last 7 days' sales"] = "최근 7일 판매",
-  ["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."] =
-    "아이템 툴팁에 표시: 최근 7일 동안 내 경매장에서 팔린 가격의 중간값과 하루 판매량. GoldCap Companion이 필요합니다.",
-  ["Gear upgrades"] = "장비 업그레이드",
-  ["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."] = "아이템 툴팁의 장비 아래: HERO 탭의 능력치 가중치로 착용 중인 장비보다 나은지, 무엇이 바뀌는지 보여 줍니다.",
   ["%d min ago"] = "%d분 전",
   ["%d h ago"] = "%d시간 전",
   ["%d of %d sold · %d left"] = "%d/%d 판매 · %d 남음",
@@ -2020,7 +2001,6 @@ GC.Locales.koKR = {
   ["+%d more"] = "+%d개 더",
   ["STILL ON THE AH %s after the 5%% cut"] = "경매장에 남은 금액 %s (수수료 5%% 제외)",
   ["Sold-out lots leave once you open the mail"] = "매진된 물품은 우편을 열면 사라집니다",
-  ["%d SOLD"] = "%d건 판매",
   ["%s listed"] = "%s개 등록됨",
   ["%s too pricey"] = "%s 비쌈",
   ["%s · CHECKED %s AGO"] = "%s · %s 전 확인",
@@ -2152,7 +2132,6 @@ GC.Locales.koKR = {
     "등록의 %d%%가 판매됨",
   ["%d%% of listings sell"] =
     "등록 %d%% 판매",
-  ["Lowest item quality"] = "최소 아이템 등급",
   ["DEALS leaves out items under this quality when they are only cheap. Under what a vendor pays, your price, a group you follow or a pin still show."] =
     "DEALS는 이 등급보다 낮은 아이템이 단지 싸기만 할 때 제외합니다. 상점 판매가 미만, 내 가격, 팔로우한 그룹, 고정한 아이템은 계속 표시됩니다.",
   ["Poor"] = "하급",
@@ -2162,51 +2141,11 @@ GC.Locales.koKR = {
   ["Epic"] = "영웅",
   ["You already hold %d"] = "이미 %d개 보유",
   -- DEALS' AUTO readout and tooltip (Core/AutoReadout.lua).
-  ["%s checked"] = "확인 %s",
   ["%s deals"] = "거래 %s",
-  ["%s finds"] = "발견 %s",
   ["%s items"] = "아이템 %s",
-  ["%s req/min"] = "분당 요청 %s",
-  ["%s s"] = "%s초",
-  ["%s targets"] = "대상 %s",
-  ["5 min: %s"] = "5분: %s",
-  ["Armor: page %s"] = "방어구: %s쪽",
-  ["Checks waiting: %s"] = "대기 중인 확인: %s",
-  ["Full scan running"] = "전체 검색 중",
-  ["Full scan: %s"] = "전체 검색: %s",
-  ["Gear loop: %s"] = "장비 순회: %s",
-  ["Hot items: %s"] = "주목 아이템: %s",
-  ["Items poll: %s"] = "아이템 조회: %s",
-  ["Items: next round in %s s"] = "아이템: %s초 후 다음 회차",
-  ["Items: round %s"] = "아이템: %s회차",
-  ["Last lap %s s ago"] = "마지막 회차 %s초 전",
-  ["Last lap: %s"] = "마지막 회차: %s",
-  ["Now: %s"] = "현재: %s",
-  ["browse pass, page %s of %s"] = "탐색, %s/%s쪽",
-  ["browse pass, page %s"] = "탐색, %s쪽",
-  ["browse pass, last lap %s s ago"] = "탐색, 마지막 회차 %s초 전",
-  ["gear loop"] = "장비 순회",
-  ["items poll"] = "아이템 조회",
-  ["Pass: page %s"] = "탐색: %s쪽",
-  ["Pass: page %s of %s"] = "탐색: %s/%s쪽",
-  ["Requests: %s per minute"] = "요청: 분당 %s",
-  ["Weapons: page %s"] = "무기: %s쪽",
-  ["Pets: page %s"] = "애완동물: %s쪽",
   ["Your prices: %s"] = "내 가격: %s",
   ["batch %s of %s"] = "묶음 %s/%s",
-  ["full scan in %s min"] = "%s분 후 전체 검색",
-  ["full scan ready"] = "전체 검색 가능",
-  ["in %s min"] = "%s분 후",
-  ["lap %s s"] = "회차 %s초",
-  ["last round %s s"] = "지난 회차 %s초",
   ["next round in %s s"] = "%s초 후 다음 회차",
-  ["none yet"] = "아직 없음",
-  ["oldest %s s"] = "가장 오래된 것 %s초",
-  ["paused"] = "일시 정지",
-  ["ready"] = "가능",
-  ["round %s"] = "%s회차",
-  ["round %s s"] = "회차 %s초",
-  ["waiting"] = "대기 중",
   ["Without a proven price too"] =
     "검증된 가격이 없는 것도",
   ["Estimated from other markets"] =
@@ -2312,9 +2251,6 @@ GC.Locales.koKR = {
   -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
   ["Buy anyway"] = "그래도 구매",
   ["%d past your limit, the dearest at %s."] = "내 한도를 넘는 %d개, 가장 비싼 것은 %s.",
-  ["This buy spends %s of your gold. Your %s is %s."] = "이 구매는 골드의 %s를 씁니다. 내 %s 설정: %s.",
-  ["Only your %s stops this buy. Raise the amount to buy past it."] =
-    "이 구매를 막는 것은 %s 설정뿐입니다. 수량을 올려 한도를 넘겨 구매하세요.",
   ["Past your limit. Click %s to buy."] = "내 한도를 넘었습니다. 구매하려면 %s를 누르세요.",
   ["Set the amount to every unit up to %s: %s."] = "%s 이하 전부로 수량 설정: %s개.",
   ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
@@ -2412,18 +2348,8 @@ GC.Locales.koKR = {
     "수수료 뺀 경매장 가격 아이템",
   ["Gold an hour"] =
     "시간당 골드",
-  ["Card for valuable loot"] =
-    "귀한 전리품 카드",
-  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
-    "경매장 수수료를 뺀 값이 아래 금액 이상인 아이템이나 희귀 이상 품질의 아이템을 획득하면 작은 카드를 띄웁니다. 거래 알림음이 울립니다. 클릭하면 닫힙니다.",
-  ["Card for one item worth"] =
-    "카드를 띄울 개당 가치",
   ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
     "카드를 띄우려면 한 개가 상인이나 수수료 뺀 경매장에서 받아야 할 최소 금액입니다. 50s나 1g처럼 입력하세요.",
-  ["Gold an hour counts items at"] =
-    "시간당 골드의 아이템 계산",
-  ["BEST"] =
-    "최고",
   ["AH"] =
     "경매장",
   ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
@@ -2714,20 +2640,10 @@ GC.Locales.koKR = {
     "이 보드의 최소 수익을 %s(으)로 설정합니다. 설정에서 언제든지 바꿀 수 있습니다.",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "ITEMS 보드에 표시할 것을 고르세요. 스캔 사이에 스나이퍼는 선택한 무기와 방어구만 읽으므로 그 거래가 더 빨리 나타납니다. 제조법, 애완동물, 기타 아이템은 계속 15분마다 전체 스캔에서 옵니다. 선택을 해제하면 숨기기만 합니다. 고정한 아이템은 항상 표시됩니다.",
-  ["Min discount %"] =
-    "최소 할인율 %",
-  ["Max gold per buy"] =
-    "1회 구매 최대 골드",
   ["Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount."] =
     "시세보다 이만큼 이상 싼 거래만 보여 주고 삽니다. 상인 판매가보다 싼 것, 내 가격, 따르는 그룹, 고정한 항목은 계속 보입니다. 0이면 할인율과 상관없이 보입니다.",
   ["Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit."] =
     "한 번의 구매에 이 금액보다 많은 골드를 쓰지 않습니다. DEALS 키는 이 한도를 넘겨 사지 않습니다. 0이면 제한이 없습니다.",
-  ["Costs more than your Max gold per buy."] =
-    "1회 구매 최대 골드보다 비쌉니다.",
-  ["This buy costs %s. Your %s is %s."] =
-    "이 구매 비용은 %s입니다. 내 %s 설정: %s.",
-  ["%d hidden by your %s or %s. Change them in Settings to see them."] =
-    "%d개가 %s 또는 %s 설정으로 숨겨졌습니다. 보려면 설정에서 바꾸세요.",
   ["%d sold"] = "판매 %d",
   ["%d unsold"] = "미판매 %d",
   ["%d up now"] = "현재 등록 %d",
@@ -2764,4 +2680,170 @@ GC.Locales.koKR = {
   ["Lower the price of gear that keeps coming back"] = "자꾸 돌아오는 장비의 가격 낮추기",
   ["When gear with a suffix, as in \"of the Bear\", keeps coming back unsold and is priced far over what players paid for it this week, POST lists it for less, never under what it cost you. Needs the GoldCap Companion."] =
     "“곰의”처럼 접미사가 붙은 장비가 자꾸 팔리지 않고 돌아오고, 가격이 이번 주에 플레이어들이 낸 가격보다 훨씬 높으면 등록이 더 싸게 올립니다. 구입한 가격 아래로는 내려가지 않습니다. GoldCap Companion이 필요합니다.",
+  -- SELL's list, an item in one line or two, and what stands over it (UI/Sell/Look.lua, Toolbar.lua).
+  ["PAID"] = "구입가",
+  ["TIME LEFT"] = "남은 시간",
+  ["CHEAPEST"] = "최저가",
+  ["HELD BACK %d"] = "보류 %d",
+  ["POST passes these by. Click one to post it yourself."] = "등록 버튼은 이것들을 건너뜁니다. 직접 등록하려면 클릭하세요.",
+  ["How often it sells"] = "얼마나 자주 팔리는지",
+  ["Of the listings of this item that ended lately, how many sold, from goldcap.gg. A dash means too few have ended to say."] =
+    "최근 끝난 이 아이템의 등록 중 판매된 비율입니다. goldcap.gg 자료입니다. 줄표는 끝난 등록이 너무 적어 알 수 없다는 뜻입니다.",
+  ["Time left"] = "남은 시간",
+  ["How long until the first of your lots of this item runs out. An unsold lot comes back by mail, and its deposit is lost."] =
+    "이 아이템의 내 경매 중 가장 먼저 끝나는 것까지 남은 시간입니다. 팔리지 않은 경매는 우편으로 돌아오고 보증금은 사라집니다.",
+  ["YOU GET less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it."] =
+    "받을 금액에서 이 아이템들을 사는 데 쓴 금액을 뺀 값입니다. GoldCap이 전부의 구입가를 알 때만 표시됩니다.",
+  ["%d min"] = "%d분",
+  ["YOU GET"] = "받을 금액",
+  -- Settings, laid out anew (0.69.0): sections, names, the sentence under each, and the words that name them elsewhere.
+  ["0 shows every deal, however small the discount."] = "0이면 할인이 아무리 작아도 모든 거래를 보여 줍니다.",
+  ["A whole stack earns at least"] = "묶음 전체 최소 수익",
+  ["As soon as BUY shows a lightning mark. When off, it opens a window to confirm first."] =
+    "구매 버튼에 번개 표시가 뜨면 바로 삽니다. 끄면 먼저 확인 창이 열립니다.",
+  ["At 0 any undercut counts. Lots far below their value are always queued."] =
+    "0이면 조금만 낮아도 해당됩니다. 가치보다 훨씬 싼 매물은 항상 취소 대기열에 들어갑니다.",
+  ["At a vendor: the items a vendor pays as much for as the auction house would."] =
+    "상인 창에서: 상인이 경매장만큼 값을 쳐주는 아이템을 보여 줍니다.",
+  ["Auction"] = "경매장",
+  ["BUY buys in one click"] = "원클릭 구매",
+  ["Beside the game's own windows"] = "게임 기본 창 옆",
+  ["Best"] = "높은 쪽",
+  ["Best takes the vendor or the auction house, whichever pays more."] = "높은 쪽은 상점과 경매장 중 더 많이 주는 값으로 계산합니다.",
+  ["By the stats that matter for you on the HERO tab."] = "HERO 탭에서 정한 내 능력치 기준으로 판단합니다.",
+  ["Cancel when undercut by more than"] = "가격 차가 이보다 크면 취소",
+  ["Cheaper listings than your price, in hours of normal sales. Past it the deal is refused."] =
+    "내 가격보다 싼 매물을 평소 판매량 기준 시간으로 잽니다. 이를 넘으면 거래를 거부합니다.",
+  ["Count what you loot at"] = "전리품 계산 기준",
+  ["Deals"] = "거래",
+  ["Drag it anywhere on the screen."] = "화면 어디로든 끌어 옮길 수 있습니다.",
+  ["Each item takes"] = "아이템당 줄 수",
+  ["Each material with its price and its chance."] = "재료마다 가격과 확률을 보여 줍니다.",
+  ["Each turn of the wheel over the buy window presses its main button: Check, Buy or Confirm."] =
+    "구매 창 위에서 휠을 돌릴 때마다 주 버튼을 누릅니다: 확인, 구매 또는 확인.",
+  ["For goods sold in stacks. GoldCap buys fewer when they sell slowly."] =
+    "묶음으로 파는 물품에 적용됩니다. 느리게 팔리면 GoldCap이 더 적게 삽니다.",
+  ["For items that have no time of their own."] = "따로 정한 기간이 없는 아이템에 적용됩니다.",
+  ["For one item. Rare and better items always show."] = "아이템 1개 기준입니다. 희귀 이상은 항상 표시됩니다.",
+  ["From 90 to 130."] = "90에서 130까지.",
+  ["From this price"] = "최소 가격",
+  ["Gold"] = "골드",
+  ["GoldCap picks a price that sells. Match takes the cheapest one, Undercut goes just under it."] =
+    "GoldCap은 팔리는 가격을 고릅니다. 맞추기는 최저가에 맞추고, 한 단계 밑은 그보다 살짝 낮게 정합니다.",
+  ["Helps Where to farm on goldcap.gg. Your character's name is never sent."] =
+    "goldcap.gg의 파밍 장소에 도움이 됩니다. 캐릭터 이름은 절대 보내지 않습니다.",
+  ["Herbs, ore, cloth, potions and other goods."] = "약초, 광석, 옷감, 물약 같은 물품입니다.",
+  ["Highest price to pay"] = "최대 지불 가격",
+  ["Hours a wall may take to sell"] = "매물벽 최대 소화 시간",
+  ["How GoldCap looks"] = "GoldCap 모습",
+  ["How long"] = "등록 기간",
+  ["How many items in your bags fetch more on the auction house."] = "가방 속 아이템 중 경매장에서 더 비싸게 팔리는 수를 보여 줍니다.",
+  ["In 24 hours. The price to sell at is then lowered."] = "24시간 기준입니다. 넘으면 판매 가격을 낮춰 잡습니다.",
+  ["In a narrow window it is always two lines."] = "창이 좁으면 항상 두 줄입니다.",
+  ["In gold, after the auction house takes its cut."] = "골드 단위, 경매장 수수료를 뗀 뒤 기준입니다.",
+  ["In one buy, take at most"] = "한 번 구매에 최대",
+  ["In the last 24 hours. A falling price may keep falling."] = "최근 24시간 기준입니다. 떨어지는 가격은 계속 떨어질 수 있습니다.",
+  ["It earns at least"] = "최소 수익",
+  ["It is cheaper than usual by"] = "평소보다 싼 비율",
+  ["It pops up with the price and plays your deal sound. Click it to close it."] =
+    "가격과 함께 나타나고 거래 알림음이 울립니다. 클릭하면 닫힙니다.",
+  ["It then follows the game's master volume."] = "이때는 게임의 주 음량을 따릅니다.",
+  ["Items you chose to keep"] = "보관하기로 한 아이템",
+  ["Its profit is at least"] = "최소 수익률",
+  ["Its quality is at least"] = "최소 등급",
+  ["Leave it empty for no limit."] = "비워 두면 제한이 없습니다.",
+  ["Loot and farm"] = "전리품과 파밍",
+  ["Match"] = "맞추기",
+  ["Never under what you paid for it. Needs the GoldCap Companion."] =
+    "산 가격 아래로는 내리지 않습니다. GoldCap Companion이 필요합니다.",
+  ["Nine to choose from. Changes after a reload."] = "9가지 중에서 고릅니다. 다시 불러온 뒤 바뀝니다.",
+  ["Of the gold on you."] = "지금 가진 골드 기준입니다.",
+  ["Of the usual price. At 130% a line may cost up to 30% more, and the rest waits."] =
+    "평소 가격 대비입니다. 130%면 한 줄이 최대 30% 더 비쌀 수 있고, 나머지는 기다립니다.",
+  ["Of what you pay for it."] = "지불하는 금액 대비입니다.",
+  ["On average, at today's prices."] = "오늘 가격 기준 평균입니다.",
+  ["On the BUY tab"] = "BUY 탭",
+  ["On the DEALS list"] = "DEALS 목록",
+  ["One item earns at least"] = "아이템 1개 최소 수익",
+  ["One line"] = "한 줄",
+  ["One line shows twice as many items. Two lines put the details under the name."] =
+    "한 줄은 아이템을 두 배로 보여 줍니다. 두 줄은 이름 아래에 세부 정보를 넣습니다.",
+  ["One step above the cheapest, when the auction house says it sells just as fast."] =
+    "경매장 기준으로 똑같이 빨리 팔릴 때 최저가보다 한 단계 위에 올립니다.",
+  ["Open GoldCap too"] = "GoldCap도 열기",
+  ["Panel at professions"] = "전문 기술 창 패널",
+  ["Part of your gold"] = "소지 골드 비율",
+  ["Pick one to hear it."] = "고르면 들어 볼 수 있습니다.",
+  ["Play a sound"] = "알림음 재생",
+  ["Play it even when sound effects are off"] = "효과음을 꺼도 재생",
+  ["Posting"] = "등록",
+  ["Purchases"] = "구매",
+  ["Put it back"] = "되돌리기",
+  ["Puts a WHEEL button beside REFRESH. Light it, and each turn of the wheel posts the next item. It is off again at every visit."] =
+    "새로고침 옆에 휠 버튼이 생깁니다. 켜면 휠을 돌릴 때마다 다음 아이템을 등록합니다. 경매장을 열 때마다 다시 꺼집니다.",
+  ["Puts a WHEEL button beside SCAN. Light it, and each turn of the wheel buys the next deal. It is off again at every visit."] =
+    "검색 옆에 휠 버튼이 생깁니다. 켜면 휠을 돌릴 때마다 다음 거래를 구매합니다. 경매장을 열 때마다 다시 꺼집니다.",
+  ["Puts it back in the middle, at its first size."] = "화면 가운데에 처음 크기로 되돌립니다.",
+  ["Risk checks"] = "위험 점검",
+  ["Saved as you change them"] = "바꾸는 즉시 저장됩니다",
+  ["Sell to vendor card"] = "상인에게 판매 카드",
+  ["Show a card"] = "카드 표시",
+  ["Show a deal only if"] = "이럴 때만 거래 표시",
+  ["Show under an item"] = "아이템 툴팁에 표시",
+  ["Size and place of the window"] = "창 크기와 위치",
+  ["Skip it if the price fell by more than"] = "하락폭이 이보다 크면 건너뛰기",
+  ["Small window with your gold an hour"] = "시간당 골드 작은 창",
+  ["So you can look away while AUTO works."] = "자동이 도는 동안 다른 곳을 봐도 됩니다.",
+  ["Start and sound"] = "시작과 소리",
+  ["Start looking for deals"] = "바로 거래 찾기",
+  ["Starting price"] = "시작 가격",
+  ["Stop at your own price"] = "내 가격에서 멈추기",
+  ["Text size"] = "글자 크기",
+  ["The Sell to vendor card leaves them out."] = "상인에게 판매 카드에 나오지 않습니다.",
+  ["The list on SELL"] = "SELL 목록",
+  ["The same as the game, or one of your own."] = "게임과 같은 언어 또는 원하는 언어.",
+  ["The usual price over 7 days, and how many sell a day. Needs the GoldCap Companion."] =
+    "7일간의 평소 가격과 하루 판매량. GoldCap Companion이 필요합니다.",
+  ["To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "키를 쓰려면 단축키 설정의 GoldCap에서 “DEALS: 다음 단계”를 지정하세요.",
+  ["To use a key instead, set “SELL: post next” under GoldCap in Key Bindings."] =
+    "키를 쓰려면 단축키 설정의 GoldCap에서 “SELL: 다음 아이템 등록”을 지정하세요.",
+  ["Tooltips"] = "툴팁",
+  ["Treat a rise as a spike above"] = "상승폭이 이보다 크면 급등으로 보기",
+  ["Turns AUTO on for you."] = "자동을 대신 켜 줍니다.",
+  ["Two lines"] = "두 줄",
+  ["Undercut"] = "한 단계 밑",
+  ["Units"] = "수량",
+  ["Weapons, armor, rings, recipes and pets. After the auction house takes its cut."] =
+    "무기, 방어구, 반지, 제조법, 애완동물. 경매장 수수료를 뗀 뒤 기준입니다.",
+  ["What disenchanting it gives"] = "마력 추출 결과물",
+  ["What disenchanting it is worth"] = "마력 추출 가치",
+  ["What is worth crafting, and your craft queue."] = "제작할 만한 것과 제작 대기열.",
+  ["What it sold for this week"] = "이번 주 판매 가격",
+  ["What sells less than once per post or came back twice, and gear “of the Bear” and the like."] =
+    "한 번 등록에 한 번도 안 팔리거나 두 번 돌아온 물건, 그리고 “곰의” 같은 접미사 장비.",
+  ["When a deal is found"] = "거래를 찾으면",
+  ["When a listing meets a price you set on goldcap.gg, scanning stops and its buy window opens."] =
+    "goldcap.gg에서 정한 가격에 맞는 매물이 나오면 검색을 멈추고 구매 창을 엽니다.",
+  ["When off, open it from the GoldCap tab at the bottom of the auction house, or type /gc sniper."] =
+    "끄면 경매장 아래쪽의 GoldCap 탭을 누르거나 /gc sniper를 입력해 여세요.",
+  ["When you loot something valuable"] = "값진 전리품을 얻으면",
+  ["When you open the auction house"] = "경매장을 열 때",
+  ["When you post"] = "등록할 때",
+  ["Whether it is better than what you wear"] = "착용 장비보다 나은지",
+  ["Which sound"] = "알림음 종류",
+  ["While you farm"] = "파밍하는 동안",
+  ["Window"] = "창",
+  ["With %s on you, one buy costs up to %s."] = "소지금 %s 기준, 한 번 구매에 최대 %s까지 씁니다.",
+  ["Worse items still show when a vendor pays more than they cost."] = "등급이 낮아도 상인이 가격보다 더 쳐주면 표시됩니다.",
+  ["no limit"] = "제한 없음",
+  ["Set back to %s"] = "%s(으)로 되돌리기",
+  ["%d hidden by your Settings: the discount a deal needs, or the gold one buy may take."] =
+    "설정 때문에 %d건이 숨겨졌습니다: 거래에 필요한 할인율 또는 한 번 구매에 쓸 수 있는 골드.",
+  ["Only the share of your gold one buy may take stops this buy. Raise the amount to buy past it."] =
+    "이 구매를 막는 것은 한 번 구매에 쓸 수 있는 골드 비율뿐입니다. 수량을 올려 한도를 넘겨 구매하세요.",
+  ["This buy spends %s of your gold. One buy may take %s of it."] =
+    "이 구매는 골드의 %s를 씁니다. 한 번 구매에 쓸 수 있는 비율은 %s입니다.",
+  ["This buy costs %s. One buy may take %s."] = "이 구매는 %s입니다. 한 번 구매에 쓸 수 있는 골드는 %s입니다.",
+  ["Costs more than the gold one buy may take."] = "한 번 구매에 쓸 수 있는 골드보다 비쌉니다.",
 }

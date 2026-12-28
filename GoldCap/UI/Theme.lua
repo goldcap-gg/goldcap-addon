@@ -84,11 +84,13 @@ end
 -- 50x18 ghost tabs were the main menu and read as decoration. Active state
 -- reuses setTabActive's functional contract: the current view's button is
 -- Disable()d (not clickable), visuals ride on top of that.
-local RAIL_BTN_W, RAIL_BTN_H = 60, 54
-local RAIL_FILL = Tokens.alpha("gold", 0.12)
-local RAIL_RING = Tokens.alpha("gold", 0.38)
+local RAIL_BTN_W, RAIL_BTN_H = 60, 52
+local RAIL_FILL = Tokens.alpha("gold", 0.14)
+local RAIL_RING = Tokens.alpha("gold", 0.5)
 local RAIL_GLOW = Tokens.alpha("gold", 0.12)
 local BADGE_TEXT = K.onGold
+local LOGO_TOP = 15
+local GEAR_FOOT = 10 -- SETTINGS' margin from the rail's foot
 
 function T.RailButton(parent, iconName, labelText)
   local b = CreateFrame("Button", nil, parent)
@@ -100,8 +102,8 @@ function T.RailButton(parent, iconName, labelText)
   -- Art is chosen here, as the button is built; the skin is applied before any window exists.
   local skin = GC.Kit.Skins.Current()
   local plate = T.Plate()
-  -- A skin without a glow (Pixel, Parchment, Classic) draws no halo at all.
-  if skin.glow then b.glow = T.Glow(b, RAIL_GLOW, 10) end
+  -- A halo behind a framed plate alone: goldcap's own button is a fill and an edge (owner, 2026-12-28).
+  if skin.glow and plate then b.glow = T.Glow(b, RAIL_GLOW, 10) end
   local washFile, washSlice
   local client = plate and plate.client
   if client then
@@ -152,17 +154,17 @@ function T.RailButton(parent, iconName, labelText)
     b.iconFrame:SetAllPoints(b.icon)
   else
     T.SetIcon(b.icon, iconName)
-    b.icon:SetSize(20, 20)
+    b.icon:SetSize(16, 16)
     b.icon:SetPoint("TOP", 0, -8)
   end
 
-  b.text = T.Heading(b, client and 11 or 9.5)
+  b.text = T.Heading(b, 11)
   if client then
     -- Classic: 2px under the icon, as on the board, so a larger font scale grows the label down
     -- into the gap between buttons, never up into the icon and its glow.
     b.text:SetPoint("TOP", b.icon, "BOTTOM", 0, -2)
   else
-    b.text:SetPoint("BOTTOM", 0, 7)
+    b.text:SetPoint("TOP", b.icon, "BOTTOM", 0, -5)
   end
   b.text:SetText(labelText)
 
@@ -197,7 +199,8 @@ function T.RailButton(parent, iconName, labelText)
   b:SetScript("OnEnable", function() b.highlightTexture:Show() end)
 
   b.badge = CreateFrame("Frame", nil, b)
-  b.badge:SetPoint("TOPRIGHT", -4, -4)
+  -- On the button's corner, clear of the icon.
+  b.badge:SetPoint("TOPRIGHT", 5, 5)
   -- badge.png/T.SLICE.badge, not card.png/T.SLICE.card or plaque.png/T.SLICE.plaque: the badge is
   -- 14px tall and both of those margins exceed half that (see T.SLICE.badge's own comment).
   b.badge.bg = T.ShapeTexture(b.badge, "BACKGROUND", "chip", T.color.gold)
@@ -207,17 +210,20 @@ function T.RailButton(parent, iconName, labelText)
   b.badge.text:SetTextColor(BADGE_TEXT[1], BADGE_TEXT[2], BADGE_TEXT[3])
   b.badge:Hide()
 
+  -- Not on the tab that is open: its own screen says the number.
+  local function showBadge()
+    if b.badgeCount ~= nil and not b.isActive then b.badge:Show() else b.badge:Hide() end
+  end
   function b:SetBadge(count)
+    b.badgeCount = count
     if count then
       b.badge.text:SetText(tostring(count))
       b.badge:SetWidth((14 + 6 * #tostring(count)) * T.Scale())
       -- Item 7 (addon polish batch): height scales the same way -- it used to stay a fixed 14,
       -- distorting the pill's aspect ratio at the font-scale slider's extremes.
       b.badge:SetHeight(14 * T.Scale())
-      b.badge:Show()
-    else
-      b.badge:Hide()
     end
+    showBadge()
   end
 
   function b:SetActive(active)
@@ -252,6 +258,8 @@ function T.RailButton(parent, iconName, labelText)
       if active then b.bar:Show() else b.bar:Hide() end
     end
     if active then b:Disable() else b:Enable() end
+    b.isActive = active
+    showBadge()
   end
   b:SetActive(false)
 
@@ -309,59 +317,71 @@ function T.Rail(parent)
   -- The GoldCap mark itself -- the coin in the crosshair the site, the store pages and the
   -- AddOns list show -- rather than a gold plate with a "G" on it (owner, 2026-10-01). Same
   -- file as the .toc's IconTexture, full colour on transparent, so it is drawn as it is and
-  -- never tinted. 40px, where the plate was 32: the crosshair's arms take the outer ring, and
-  -- at 32 the coin inside was smaller than a rail icon. The gap under it shrinks by the same
-  -- 8px (LOGO_GAP) so the buttons below stay where they were.
+  -- never tinted. 44px, as SELL's design draws it (owner, 2026-12-28).
+  local LOGO = 44
   local logo = CreateFrame("Frame", nil, frame)
-  logo:SetSize(40, 40)
-  logo:SetPoint("TOP", 0, -16)
+  logo:SetSize(LOGO, LOGO)
+  logo:SetPoint("TOP", 0, -LOGO_TOP)
   logo.mark = logo:CreateTexture(nil, "ARTWORK")
   logo.mark:SetTexture(T.MEDIA .. "GoldCap")
   logo.mark:SetAllPoints()
   -- A soft gold glow behind the mark, the window's one warm light; none in a skin without a glow.
   if skin.glow then logo.glow = T.Glow(logo, { K.gold[1], K.gold[2], K.gold[3], 0.22 }, 10) end
-  local LOGO_GAP = 14
+  local LOGO_GAP = 12
 
-  local buttons = {}
-  local prev = logo
-  -- Five tabs or fewer keep their 8px apart; a sixth (WoW: Forever's FARM) closes them to 4, so the
-  -- last still clears the gear in the least window (spec/camelot_toc_spec.lua).
+  local buttons, chain = {}, {}
+  -- Five tabs or fewer keep their 8px apart; a sixth (WoW: Forever's FARM) closes them to 4.
   local gap = #T.RAIL_ORDER > 5 and T.pad.xs or T.pad.s
-  for i, item in ipairs(T.RAIL_ORDER) do
+  for _, item in ipairs(T.RAIL_ORDER) do
     local b = T.RailButton(frame, item.icon, item.label)
-    b:SetPoint("TOP", prev, "BOTTOM", 0, i == 1 and -LOGO_GAP or -gap)
     buttons[item.key] = b
-    prev = b
+    chain[#chain + 1] = b
   end
 
-  -- "badge" rounded (margin 6, no ring -- see ROUNDED_BUTTON's own comment): 28px is the same
-  -- size class as T.RailButton's own badge, and SetVariant("active") below (SettingsFrame.lua)
-  -- needs a rounded fill to switch, not the square T.EdgeBorder look a bare "ghost" button has.
-  local gear = T.Button(frame, "ghost", "badge")
-  gear:SetSize(28, 28)
-  gear:SetPoint("BOTTOM", 0, 14)
-  gear.icon = gear:CreateTexture(nil, "ARTWORK")
-  local framed = T.Plate()
-  if framed and framed.client then
-    gear.icon:SetTexture(T.CLASSIC.icons.gear) -- the client's own icon, in its own colours
-    gear.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    gear.clientIcon = true -- SettingsFrame's tint of the icon leaves it alone
-  else
-    T.SetIcon(gear.icon, "gear", T.color.fgDim)
-  end
-  gear.icon:SetSize(17, 17)
-  gear.icon:SetPoint("CENTER")
+  -- SETTINGS, a tab like those above it, at the rail's foot. It was a small gray gear with no word, and
+  -- players did not notice it (owner, 2026-12-28). UI/SettingsFrame.lua lights it.
+  local gear = T.RailButton(frame, "gear", "SETTINGS")
+  gear:SetPoint("BOTTOM", 0, GEAR_FOOT)
 
-  -- Docked into the Auction House the host's portrait overhangs the rail's top-left corner;
-  -- SetDocked pushes the logo (and the nav chain anchored to it) below it. The gear is
-  -- bottom-anchored and unaffected.
-  local function setTopInset(px)
+  -- The tabs under the logo, SETTINGS at the foot, in the rail's height. Where they do not fit, the
+  -- logo shrinks to 28px, then the gaps between the tabs close, and below 24px the logo goes: docked, the
+  -- Auction House holds the window shorter than the least floating one, and SETTINGS sat over FARM
+  -- (owner, 2026-12-28). Docked, the host's portrait overhangs the rail's top-left corner, and
+  -- `inset` (SetTopInset) moves everything below it.
+  local inset = 0
+  local function fit()
+    local topY = LOGO_TOP + inset
+    local n = #chain
+    local room = (frame:GetHeight() or 0) - topY - n * RAIL_BTN_H - RAIL_BTN_H - GEAR_FOOT - T.pad.xs
+    local between = gap
+    if room <= 0 then room = math.huge end -- no height yet: laid out as drawn
+    if room < 28 + LOGO_GAP + (n - 1) * gap then between = 0 end
+    local size = math.min(LOGO, math.floor(room - LOGO_GAP - (n - 1) * between))
     logo:ClearAllPoints()
-    logo:SetPoint("TOP", 0, -(16 + (px or 0)))
+    logo:SetPoint("TOP", 0, -topY)
+    chain[1]:ClearAllPoints()
+    if size >= 24 then
+      logo:SetSize(size, size)
+      logo:Show()
+      chain[1]:SetPoint("TOP", logo, "BOTTOM", 0, -LOGO_GAP)
+    else
+      logo:Hide()
+      chain[1]:SetPoint("TOP", 0, -topY)
+    end
+    for i = 2, n do
+      chain[i]:ClearAllPoints()
+      chain[i]:SetPoint("TOP", chain[i - 1], "BOTTOM", 0, -between)
+    end
+  end
+  fit()
+  frame:SetScript("OnSizeChanged", fit)
+  local function setTopInset(px)
+    inset = px or 0
+    fit()
   end
 
   return { frame = frame, buttons = buttons, gear = gear, logo = logo, SetTopInset = setTopInset,
-    SetDocked = setDocked }
+    SetDocked = setDocked, Fit = fit }
 end
 
 --- The cross of a window's close button, in `color`. On paper (Parchment) the client's paper is
@@ -399,11 +419,13 @@ function T.TitleBar(frame, titleText)
   bar.title:SetText(titleText or "")
   bar.title:SetTextColor(K.text1[1], K.text1[2], K.text1[3], 1)
 
-  local close = T.Button(bar, "ghost")
-  close:SetSize(20, 20)
-  close:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -T.pad.s, -T.pad.xs)
+  -- A cross with no box round it (owner, 2026-12-28); Classic's stands on the client's own button.
+  local client = T.Plate()
+  local close = T.Button(bar, client and client.client and "ghost" or "segment", "badge")
+  close:SetSize(26, 26)
+  close:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -5, -1)
   close.icon = close:CreateTexture(nil, "ARTWORK")
-  close.icon:SetSize(12, 12)
+  close.icon:SetSize(14, 14)
   close.icon:SetPoint("CENTER")
   T.CloseIcon(close, K.text3)
   close:SetScript("OnClick", function()

@@ -139,6 +139,7 @@ Core/ForeverLowered.lua
 Core/Holdings.lua
 Core/BoardRows.lua
 Core/BoardNew.lua
+Core/BoardHold.lua
 Core/DealCard.lua
 Core/DealWeek.lua
 Core/ForeverWeek.lua
@@ -190,6 +191,7 @@ UI/VendorListDialog.lua
 UI/SniperInspector.lua
 UI/DealSound.lua
 UI/LootCard_Camelot.lua
+UI/SessionStats.lua
 UI/SniperFrame.lua
 UI/SniperFrame_Camelot.lua
 UI/SniperGearLoop_Camelot.lua
@@ -199,6 +201,7 @@ UI/SellViewModel.lua
 UI/Sell/Frame.lua
 UI/Sell/Book.lua
 UI/Sell/Row.lua
+UI/Sell/Look.lua
 UI/Sell/Tooltips.lua
 UI/Sell/Inspector.lua
 UI/Sell/List.lua
@@ -230,6 +233,7 @@ UI/CraftStrip.lua
 UI/CraftPanel.lua
 UI/CraftQueueView.lua
 UI/CraftPanel_Camelot.lua
+UI/SettingsControls.lua
 UI/SettingsFrame.lua
 Services/PublicAPI.lua
 Core/Init.lua

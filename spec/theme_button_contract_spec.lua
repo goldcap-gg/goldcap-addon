@@ -40,6 +40,7 @@ describe("Theme.Button real-widget label contract", function()
     function f:GetFont() return "Fonts\\FRIZQT__.TTF", 12, "" end
     function f:SetColorTexture(...) self.colorTexture = { ... } end
     function f:SetTexture(file) self.file = file end
+    function f:SetTextureSliceMargins() end
     function f:SetVertexColor(...) self.vertex = { ... } end
     function f:SetBlendMode(mode) self.blend = mode end
     function f:SetAllPoints(rel) self.allPoints = rel end

@@ -115,7 +115,6 @@ describe("skin shapes", function()
   -- round at their size whatever the skin (a coin, a dot), and the art GoldCap lays on Blizzard's
   -- own frames, which keeps today's look in every skin.
   local ROUND_OR_BLIZZARD = {
-    ["GoldCap/UI/Sell/Row.lua"] = 2, -- the row's coin mark: a ring and a coin, 12 and 8px
     ["GoldCap/UI/MinimapButton.lua"] = 1, -- on the minimap
     ["GoldCap/UI/DisenchantMarks.lua"] = 1, -- on the bag's own buttons
     ["GoldCap/UI/FarmFrame.lua"] = 1, -- FARM's hollow dot before the next session, 8px

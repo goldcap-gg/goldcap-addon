@@ -24,6 +24,7 @@ describe("widget fields the real client actually has", function()
     "GoldCap/UI/SoldReceipt.lua",
     "GoldCap/UI/SniperFrame.lua",
     "GoldCap/UI/SettingsFrame.lua",
+    "GoldCap/UI/SettingsControls.lua",
     "GoldCap/UI/Theme.lua",
     "GoldCap/UI/ImportDialog.lua",
     "GoldCap/UI/WelcomeFrame.lua",

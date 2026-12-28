@@ -418,15 +418,13 @@ describe("row button labels fit the button", function()
     return lines
   end
 
-  -- Settings, VENDOR (UI/SettingsFrame.lua): a toggle's label has the row left of its pill, and it
-  -- must fit there on one line at the narrowest window and the largest font scale -- the full rule
-  -- is the hover sentence. A Label is Fira Sans 12, not the mono face, and 0.6 em a character is an
-  -- upper bound for it (fontTools on Media/FiraSans-Medium.ttf: 0.44 to 0.55 em on these labels);
-  -- CJK counts double. Every figure is read off the source: the window's RESIZE_MIN_WIDTH less the
-  -- rail is the panel, the cards' scroll frame is that less its left inset and the scroll bar's
-  -- gutter, the left column runs from the frame's left edge to its centre less the gap, and the row
-  -- is that less pad.m, the pill, pad.s and pad.m (640: 256 card, 188 row, 20 characters at 1.3).
-  -- The labels measured are the ones the VENDOR card's toggleRow calls name.
+  -- Settings (UI/SettingsFrame.lua): a row's name and sentence wrap, and on a narrow row its control goes
+  -- under them, so the one thing that cannot give is a row of choices in one track (UI/SettingsControls.lua's
+  -- SC.Choices: each choice its words and 12 either side, 2 inside the track's edge). The widest must fit
+  -- the rows' width at the narrowest window and the largest text size, in every language. A choice's label
+  -- is SC.CHOICE_SIZE, and 0.6 em a character is an upper bound for it; CJK counts double. Every
+  -- figure is read off the source: the window's RESIZE_MIN_WIDTH, less the rail, the sections' narrow
+  -- column, its pad and the scroll gutter (640: 410), and the text size's most, 130.
   do
     local function read(path)
       local f = assert(io.open(path, "r"))
@@ -435,38 +433,56 @@ describe("row button labels fit the button", function()
       return text
     end
     local settings = read("GoldCap/UI/SettingsFrame.lua")
+    local controls = read("GoldCap/UI/SettingsControls.lua")
     local theme = read("GoldCap/UI/Theme.lua")
     local minWidth = tonumber(read("GoldCap/UI/SniperFrame.lua"):match("WIN%.RESIZE_MIN_WIDTH = (%d+)"))
     local rail = tonumber(theme:match("T%.RAIL_W = (%d+)"))
-    local padS, padM = theme:match("T%.pad = { xs = %d+, s = (%d+), m = (%d+)")
-    padS, padM = tonumber(padS), tonumber(padM)
-    local inset = tonumber(settings:match('scroll:SetPoint%("TOPLEFT", panel, "TOPLEFT", (%d+), %-%d+%)'))
-    local gutter = tonumber(settings:match('scroll:SetPoint%("BOTTOMRIGHT", panel, "BOTTOMRIGHT", %-(%d+), 0%)'))
-    local gap = tonumber(settings:match('vendor:SetPoint%("RIGHT", content, "CENTER", %-(%d+), 0%)'))
-    local pill = tonumber(settings:match("local function makeToggle%(parent%).-box:SetSize%((%d+), %d+%)"))
-    local maxScale = tonumber(settings:match("makeSlider%(display, %d+, [%d.]+, ([%d.]+),"))
-    local size = tonumber(settings:match("local function toggleRow%(.-Theme%.Label%(cardFrame, (%d+)%)"))
-    local keys = {}
-    for key in settings:gmatch('toggleRow%(vendor, %d+, GC%.L%["(.-)"%]') do keys[#keys + 1] = key end
+    local nav = tonumber(settings:match("NAV_NARROW = (%d+)"))
+    local pad = tonumber(settings:match("PAD_NARROW = (%d+)"))
+    local gutter = tonumber(settings:match("SCROLL_GUTTER = (%d+)"))
+    local maxScale = tonumber(settings:match("math%.min%((%d+), math%.floor%(v %+ 0%.5%)%)")) / 100
+    local inner = tonumber(controls:match("local w = math%.ceil%(words%) %+ (%d+)"))
+    local edge = tonumber(controls:match("self:SetSize%(x %+ (%d+), SC%.CONTROL_H%)"))
+    local size = tonumber(controls:match("SC%.CHOICE_SIZE = (%d+)"))
+    -- The tracks of choices the sheet builds, each a list of keys (a format with the widest value it takes).
+    local TRACKS = {
+      { { "%d h", 48 }, { "%d h", 48 }, { "%d h", 48 } },
+      { { "GoldCap" }, { "Match" }, { "Undercut" }, { "Market" } },
+      { { "One line" }, { "Two lines" } },
+      { { "Best" }, { "Vendor" }, { "Auction" } },
+    }
 
-    it("reads the VENDOR row's budget off the sources", function()
-      for name, v in pairs({ minWidth = minWidth, rail = rail, padS = padS, padM = padM, inset = inset,
-          gutter = gutter, gap = gap, pill = pill, maxScale = maxScale, size = size }) do
+    it("reads the rows' budget off the sources", function()
+      for name, v in pairs({ minWidth = minWidth, rail = rail, nav = nav, pad = pad, gutter = gutter,
+          maxScale = maxScale, inner = inner, edge = edge, size = size }) do
         assert.is_number(v, name)
       end
-      assert.same({ "Better at vendor" }, keys)
+      assert.equal(1.3, maxScale)
+      for _, track in ipairs(TRACKS) do
+        for _, key in ipairs(track) do
+          if key[1] ~= "GoldCap" then
+            assert.is_truthy(settings:find('GC.L["' .. key[1] .. '"]', 1, true), key[1])
+          end
+        end
+      end
     end)
 
     for _, code in ipairs(helper.localeCodes()) do
-      it(("keeps every %s VENDOR toggle label on one line of its row at the largest scale"):format(code), function()
+      it(("fits every %s row of choices in the narrowest window at the largest text size"):format(code), function()
         local GC = helper.loadModule("Locale/Core.lua")
         helper.loadModule("Locale/" .. code .. ".lua", GC)
-        local card = (minWidth - rail - inset - gutter) / 2 - gap
-        local row = card - padM - pill - padS - padM
-        for _, key in ipairs(keys) do
-          local label = assert(GC.Locales[code][key], code .. " is missing " .. key)
-          assert.is_true(displayWidth(label) <= holds(row, size, maxScale), ("%s: %q is %d wide, over the %d a %dpx row holds at %.1f"):format(
-            code, label, displayWidth(label), holds(row, size, maxScale), row, maxScale))
+        local room = minWidth - rail - nav - pad - gutter
+        for _, track in ipairs(TRACKS) do
+          local width, said = edge, {}
+          for _, key in ipairs(track) do
+            local words = key[1] == "GoldCap" and "GoldCap"
+              or assert(GC.Locales[code][key[1]], code .. " is missing " .. key[1])
+            if key[2] then words = words:format(key[2]) end
+            said[#said + 1] = words
+            width = width + math.ceil(displayWidth(words) * 0.6 * size * maxScale) + inner
+          end
+          assert.is_true(width <= room, ("%s: %s is %d wide, over the %d a row has"):format(
+            code, table.concat(said, " | "), width, room))
         end
       end)
     end

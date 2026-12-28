@@ -5,8 +5,7 @@ local Font = require("spec.support.font_metrics")
 -- readout in what is left, measured in the shipped faces in the longest languages.
 describe("AUTO readout in the tabs' row", function()
   local MEDIA = "GoldCap/Media/"
-  local HEAD, TEXT, MONO = Font.load(MEDIA .. "FiraSansCondensed-Bold.ttf"), Font.load(MEDIA .. "FiraSans-Medium.ttf"),
-    Font.load(MEDIA .. "FiraMono-Medium.ttf")
+  local HEAD, TEXT = Font.load(MEDIA .. "FiraSansCondensed-Bold.ttf"), Font.load(MEDIA .. "FiraSans-Medium.ttf")
   local BOARD_TAB = { H = 36, ICON = 24, PAD = 6, GAP = 8 }
   local GC
 
@@ -57,6 +56,7 @@ describe("AUTO readout in the tabs' row", function()
     function r:SetPoint(...) self.point = { ... } end
     function r:SetWidth(w) self.w = w end
     function r:SetAlpha() end
+    function r:SetTextColor(...) self.color = { ... } end
     return r
   end
 
@@ -100,7 +100,7 @@ describe("AUTO readout in the tabs' row", function()
           assert.is_true(tabs + 12 + width + (layout.lack and lackW + 12 or 0) <= content,
             ("the readout (%d) reaches the tabs (%d)"):format(width, tabs))
           local lines = GC.AutoReadout.Lines(layout.state)
-          local function measure(text) return MONO:width(text, 10 * scale) end
+          local function measure(text) return TEXT:width(text, 12 * scale) end
           local first = GC.AutoReadout.Fit(lines.now, width, measure)
           local second = GC.AutoReadout.Fit(lines.recent, width, measure)
           -- Every rung is a whole line of whole parts; what fits is one of them, or nothing.
@@ -108,7 +108,7 @@ describe("AUTO readout in the tabs' row", function()
             assert.is_falsy(fitted:find("...", 1, true))
             assert.is_falsy(fitted:find("…", 1, true))
           end
-          -- At the default scale both lines always say something, at least the page and the deals.
+          -- At the default scale both lines always say something, at least a word and the deals.
           if scale == 1.0 then
             assert.is_truthy(first, ("%s: no line 1 in %dpx"):format(code, width))
             assert.is_truthy(second, ("%s: no line 2 in %dpx"):format(code, width))
@@ -126,7 +126,7 @@ describe("AUTO readout in the tabs' row", function()
     for _, code in ipairs({ "enUS", "deDE", "ruRU" }) do
       local owner = row(code, { lack = false }, 1.0, 792)
       assert.is_true(owner.boardChips.commodities.sub, code)
-      assert.equal(280, owner._readoutWidth, code)
+      assert.equal(230, owner._readoutWidth, code)
     end
   end)
 
@@ -143,7 +143,7 @@ describe("AUTO readout in the tabs' row", function()
     assert.equal(-32 - owner._readoutWidth - 12, owner.lackToggle.point[4])
   end)
 
-  it("fits the paused lines again when the buy window moves the readout over, never onto a tab", function()
+  it("fits its lines again when the buy window moves the readout over, never onto a tab", function()
     local layout = LAYOUTS[3] -- WoW: Forever's three tabs, the owner's row on 2026-12-01
     local W = 900
     local owner, tabs = row("enUS", layout, 1.0, W)
@@ -151,34 +151,33 @@ describe("AUTO readout in the tabs' row", function()
       local fs = owner[key]
       function fs:SetText(text) self.text = text end
       function fs:GetText() return self.text end
-      function fs:GetUnboundedStringWidth() return MONO:width(self.text or "", 10) end
+      function fs:GetUnboundedStringWidth() return TEXT:width(self.text or "", 12) end
     end
     GC.Sniper._WriteAutoReadout(owner, GC.AutoReadout.Lines(layout.state))
-    local before = owner.readoutTop:GetUnboundedStringWidth()
-    assert.is_true(before > 0)
-    assert.equal(280, owner._readoutWidth)
+    local before = owner.readoutTop:GetText()
+    assert.equal("Looking through the auction house", before)
+    assert.equal(230, owner._readoutWidth)
     -- The buy window opens: AUTO pauses and the row loses the window's width.
     owner.panelInset = 320 + 12
     GC.Sniper._LayoutBoardRow(owner)
     local room = owner._readoutWidth
     assert.equal(-(32 + 332), owner.readoutTop.point[4])
-    assert.is_true(before > room, "the last line no longer fits")
     -- Fitted again with the layout, not a second later on the painter's turn.
     for _, fs in ipairs({ owner.readoutTop, owner.readoutBottom }) do
-      assert.is_true(fs:GetUnboundedStringWidth() <= room, ("%q runs over the tabs"):format(fs:GetText()))
-    end
-    GC.Sniper._WriteAutoReadout(owner, { dim = true })
-    for _, fs in ipairs({ owner.readoutTop, owner.readoutBottom }) do
       local w = fs:GetUnboundedStringWidth()
-      assert.is_true(w <= room, ("%q draws %d in %d"):format(fs:GetText(), w, room))
+      assert.is_true(w <= room, ("%q draws %.0f in %.0f"):format(fs:GetText(), w, room))
       -- From the readout's right edge back: it ends before the tabs do.
       assert.is_true(W - 32 - 332 - w >= 88 + tabs or w == 0)
     end
-    -- The window closes, AUTO is still paused: the same figures, in the whole row again.
+    -- Held, it says so, muted.
+    GC.Sniper._WriteAutoReadout(owner, GC.AutoReadout.Lines({ paused = true, counts = counts }))
+    assert.equal("Paused", owner.readoutTop:GetText())
+    assert.same({ 1, 1, 1, 1 }, owner.readoutTop.color)
+    -- The window closes: the whole row again.
     owner.panelInset = 0
     GC.Sniper._LayoutBoardRow(owner)
-    GC.Sniper._WriteAutoReadout(owner, { dim = true })
-    assert.equal(before, owner.readoutTop:GetUnboundedStringWidth())
+    GC.Sniper._WriteAutoReadout(owner, GC.AutoReadout.Lines(layout.state))
+    assert.equal(before, owner.readoutTop:GetText())
   end)
 
   it("says a plain AUTO while only the buy window holds it, and names any other hold beside it", function()

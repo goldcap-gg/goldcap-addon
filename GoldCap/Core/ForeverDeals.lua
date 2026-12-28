@@ -80,10 +80,10 @@ local C = {
   -- 2026-11-13). A new install, with nothing kept yet, learns a scan's items over a few builds.
   ASKS_PER_BUILD = 1000,
   REQUEST_WAIT_SECONDS = 30,         -- after this, an item still without a vendor price has none
-  -- Decision 5 of plan 3c: retail's 5% per-buy share makes "Below vendor" useless at low level
-  -- (13s in the bags buys 69c), so a vendor row gets half the wallet while the player kept the
-  -- shipped share -- Core/Init.lua's default, Core/SniperDecision.lua's normalizeConfig clamp.
-  RETAIL_DEFAULT_CAPITAL_SHARE = 0.05,
+  -- Decision 5 of plan 3c: a small per-buy share makes "Below vendor" useless at low level (13s in
+  -- the bags buys 69c at 5%), so a vendor row gets half the wallet while the player's share is this
+  -- or more. It was the shipped share, which is 15% since 2026-12-28 (Core/Init.lua).
+  WIDE_FROM_CAPITAL_SHARE = 0.05,
   VENDOR_CAPITAL_SHARE = 0.50,
   -- A market row's resale is a bet, so less than a vendor row's half -- but 5% left a new
   -- character's wallet buying nothing at all ("needs 2g" on a 10s lot; owner, 2026-11-06).
@@ -1906,12 +1906,12 @@ function GC.ForeverDeals.LiveRow(key)
 end
 
 -- Decision 5 of plan 3c (controller ruling 2026-09-26). Wraps GC.SniperDecision.BuyLimits with
--- the Forever-specific carve-out: retail's 5% per-buy share leaves nothing to buy at low level.
--- At that shipped default or above, a "vendor" row (its profit locked in by the vendor price the
+-- the Forever-specific carve-out: a small per-buy share leaves nothing to buy at low level.
+-- At 5% (WIDE_FROM_CAPITAL_SHARE) or above, a "vendor" row (its profit locked in by the vendor price the
 -- live Check re-reads) gets half the wallet, and a "market" row a quarter (owner, 2026-11-06),
--- or the player's own share where that is the larger. Only the default itself used to qualify,
--- so a player who RAISED the share to 10% got 10%, less than the default gives (review,
--- 2026-11-06). A player who lowered it keeps their own value. Max units per buy (maxQuantity) is
+-- or the player's own share where that is the larger. Only 5% itself, then the default, used to
+-- qualify, so a player who RAISED the share to 10% got 10%, less than the default gave (review,
+-- 2026-11-06). A player who went under it keeps their own value. Max units per buy (maxQuantity) is
 -- untouched for both kinds. A "gearflip" row, the same way, may spend the whole wallet. The
 -- player's "Max gold per buy" (`cap`) still holds over the wider share: it is a sum of gold, which
 -- no share of the wallet raises.
@@ -1920,7 +1920,7 @@ function GC.ForeverDeals.BuyLimits(config, walletCopper, kind)
   if not limits then return nil end
   local wide = kind == "vendor" and C.VENDOR_CAPITAL_SHARE or kind == "market" and C.MARKET_CAPITAL_SHARE
     or kind == "gearflip" and C.GEARFLIP_CAPITAL_SHARE or nil
-  if wide and limits.share >= C.RETAIL_DEFAULT_CAPITAL_SHARE and wide > limits.share then
+  if wide and limits.share >= C.WIDE_FROM_CAPITAL_SHARE and wide > limits.share then
     local budget = math.floor(walletCopper * wide)
     local capBinds = limits.cap ~= nil and limits.cap < budget
     return { maxQuantity = limits.maxQuantity, budget = capBinds and limits.cap or budget, share = wide,

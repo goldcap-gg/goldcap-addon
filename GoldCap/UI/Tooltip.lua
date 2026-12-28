@@ -411,7 +411,7 @@ function GC.Tooltip._ForeverDisenchant(item, itemID)
     GC.Tooltip._matsAsked = true
     for _, id in ipairs(D.Materials()) do pcall(C_Item.RequestLoadItemDataByID, id) end
   end
-  -- Settings > TOOLTIP: each on until the player turns it off.
+  -- Settings > Tooltips: each on until the player turns it off.
   local prefs = GC.db and GC.db.settings and GC.db.settings.sniper or {}
   return D.Lines(gear, {
     priceOf = function(id)
@@ -465,7 +465,7 @@ function GC.Tooltip.ItemLines(itemID, now, link)
     forever.usual = type(sales) == "table" and sales.median or nil
     forever.usualAt = type(sales) == "table" and sales.at or nil
     -- ...and, for gear, whether it beats what the character looking wears: on until the player turns
-    -- it off (Settings > TOOLTIPS), and then not worked out at all.
+    -- it off (Settings > Tooltips), and then not worked out at all.
     local prefs = GC.db and GC.db.settings and GC.db.settings.sniper or {}
     local upgrades = prefs.tipUpgrade ~= false and GC.ForeverUpgrades or nil
     -- ...and what it sold for over the week and how many a day, on until the player turns it off too.

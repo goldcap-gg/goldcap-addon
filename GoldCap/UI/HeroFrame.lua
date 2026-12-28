@@ -38,8 +38,9 @@ local HD = {
   WHO_ICON = 38, WHO_GAP = 10, HELP = 18, CARET = 12,
   CHIP_ICON = 30, CHIP_PAD = 4, CHIP_TEXT = 8, CHIP_RIGHT = 9, CHIP_BAR = 4, CHIP_TEXT_MIN = 86,
   SEG_H = 24, SEG_PAD = 2, SEG_GAP = 2, SEG_MIN = 34,
-  -- The plate.
-  PLATE_PX = 14, PLATE_PY = 9, PLATE_GAP = 14, BIG = 24, PRIMARY_H = 30, SECOND_H = 26, BTN_MIN = 120, MID_MIN = 110,
+  -- The plate. Its figure at 18 and its buttons lower: at 24 and 30 it stood over the tab, and in the
+  -- auction house's window left the list four rows (owner, 2026-12-28).
+  PLATE_PX = 14, PLATE_PY = 9, PLATE_GAP = 14, BIG = 18, PRIMARY_H = 26, SECOND_H = 22, BTN_MIN = 120, MID_MIN = 110,
   BAR_H = 6,
   -- What the set changes in all, under the plate's columns: a stat's icon, the room between two
   -- changes and between two lines, and how many lines of them the plate gives.
@@ -1724,13 +1725,16 @@ local function layoutPlate(vm, width, y)
   local midW, midH = 0, 0
   p.rule:SetShown(mid)
   if mid then
-    put(p.count, (pl.count == 1 and GC.L["One upgrade for %s"]:format(GC.Util.Colored(Theme.color.fg, coins(pl.cost)))
-      or GC.L["%d upgrades for %s"]:format(pl.count, GC.Util.Colored(Theme.color.fg, coins(pl.cost)))))
+    -- Without the copper, and what is left in gold alone: to the copper, "193g 41s 16c left of the
+    -- budget" took the column four lines. The list says what each piece costs to the copper.
+    local cost = GC.Util.Colored(Theme.color.fg, coinsShort(pl.cost))
+    put(p.count, (pl.count == 1 and GC.L["One upgrade for %s"]:format(cost)
+      or GC.L["%d upgrades for %s"]:format(pl.count, cost)))
     if pl.left < 0 then
-      put(p.left, GC.L["%s over the budget"]:format(coins(-pl.left)))
+      put(p.left, GC.L["%s over the budget"]:format(coinsShort(-pl.left)))
       setColor(p.left, Theme.color.amber)
     else
-      put(p.left, GC.L["%s left of the budget"]:format(coins(pl.left)))
+      put(p.left, GC.L["%s left of the budget"]:format(coinsShort(pl.left, true)))
       setColor(p.left, Theme.color.fgMuted)
     end
     midW = inner - leftW - btnW - 3 * HD.PLATE_GAP - 1
@@ -1739,7 +1743,7 @@ local function layoutPlate(vm, width, y)
     -- all of them: the line above already says what.
     local held = pl.held or 0
     if held > 0 then
-      local spent = GC.Util.Colored(Theme.color.fg, coins(pl.heldCost or 0))
+      local spent = GC.Util.Colored(Theme.color.fg, coinsShort(pl.heldCost or 0))
       put(p.held, held >= pl.count and GC.L["All of them on your BUY list"]
         or held == 1 and GC.L["One of them on your BUY list for %s"]:format(spent)
         or GC.L["%d of them on your BUY list for %s"]:format(held, spent))

@@ -134,16 +134,15 @@ function BOL.Text(over)
   if over.units > 0 and positive(over.dearest) then
     lines[#lines + 1] = (GC.L["%d past your limit, the dearest at %s."]):format(over.units, money(over.dearest))
   end
-  -- Past the budget, by the share of the wallet, by "Max gold per buy", or by both: each line
-  -- only for the limit the buy goes past.
+  -- Past the budget, by the share of the wallet, by the gold one buy may take, or by both: each line
+  -- only for the limit the buy goes past, in the words Settings uses for it ("In one buy, take at most").
   if over.walletPast and positive(over.gold) and positive(over.share)
       and over.spend > math.floor(over.gold * over.share) then
-    lines[#lines + 1] = (GC.L["This buy spends %s of your gold. Your %s is %s."]):format(
-      percent(over.spend, over.gold, true), GC.L["Max wallet per buy %"], percent(over.share, 1))
+    lines[#lines + 1] = (GC.L["This buy spends %s of your gold. One buy may take %s of it."]):format(
+      percent(over.spend, over.gold, true), percent(over.share, 1))
   end
   if over.walletPast and positive(over.cap) and over.spend > over.cap then
-    lines[#lines + 1] = (GC.L["This buy costs %s. Your %s is %s."]):format(
-      money(over.spend), GC.L["Max gold per buy"], money(over.cap))
+    lines[#lines + 1] = (GC.L["This buy costs %s. One buy may take %s."]):format(money(over.spend), money(over.cap))
   end
   if positive(over.ahValue) and type(over.profit) == "number" then
     lines[#lines + 1] = (GC.L["Sold at the AH value of %s, the %d make %s."]):format(

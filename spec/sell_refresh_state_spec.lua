@@ -649,19 +649,33 @@ describe("Sell refresh state fence", function()
 
     it("counts the deck on screen, not the whole queue", function()
       local labelAt = walking()
-      assert.equal("PRICING 1/2", labelAt(1))
-      assert.equal("PRICING 2/2", labelAt(2))
+      assert.equal("1 / 2", labelAt(1))
+      assert.equal("2 / 2", labelAt(2))
     end)
 
     it("stays at the deck's full count while the walk finishes the other deck", function()
       local labelAt = walking()
-      assert.equal("PRICING 2/2", labelAt(3))
+      assert.equal("2 / 2", labelAt(3))
+    end)
+
+    it("keeps its name while the deck on screen has nothing to count", function()
+      local now, sent, cache = { value = 100 }, { owned = 0, keys = {} }, {}
+      local GC = load(now, sent, cache, function() return { isCommodity = true } end)
+      GC.SellPositions.Build = function() return { { itemID = 42, positionKey = "commodity:42", bagQty = 5 } } end
+      GC.Sell.Refresh(true)
+      local phase = refreshState(GC).phase
+      assert.is_true(phase ~= "idle" and phase ~= "done" and phase ~= "error", phase)
+      local button = { SetLabel = function(self, label) self.label = label end }
+      GC.SellUI.container = { refreshButton = button }
+      GC.SellState.filterMode = "listed"
+      GC.SellUI.Toolbar.PaintRefreshButton()
+      assert.equal("REFRESH", button.label)
     end)
 
     it("follows a deck change made mid-walk", function()
       local labelAt = walking("listed")
-      assert.equal("PRICING…", labelAt(1)) -- nothing of this deck asked about yet
-      assert.equal("PRICING 1/1", labelAt(3))
+      assert.equal("0 / 1", labelAt(1)) -- nothing of this deck asked about yet
+      assert.equal("1 / 1", labelAt(3))
     end)
   end)
 

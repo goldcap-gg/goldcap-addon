@@ -168,15 +168,26 @@ local function controlsWidth(c)
   local function width(button, least) return button.GetWidth and button:GetWidth() or least end
   local w = DOCK.PAD + width(c.queueButton, DOCK.POST_W)
   if c.skipButton:IsShown() then
-    w = w + 8 + width(c.skipButton, DOCK.SKIP_W)
+    w = w + DOCK.BUTTON_GAP + width(c.skipButton, DOCK.SKIP_W)
     if c.netValue:IsShown() then
       local note = c.netNote.GetUnboundedStringWidth and c.netNote:GetUnboundedStringWidth() or 0
-      w = w + 16 + math.ceil(note) + 4 + DOCK.NET_W
+      w = w + DOCK.GAP + math.ceil(note) + 4 + DOCK.NET_W
     end
-    w = w + 16 + DOCK.PRICE_W
+    w = w + DOCK.GAP + DOCK.PRICE_W
     if c.qtyBoxBg:IsShown() then w = w + 14 + DOCK.MAX_W + 4 + DOCK.QTY_W end
   end
   return w + DOCK.GAP
+end
+
+-- How tall `fs` stands at the width its anchors give it now. Cleared first: SetText with the text a
+-- FontString already holds is a no-op in the client, which then answers for the width it was last laid
+-- out at. The dock stood 70 and 75 high by turns over one item, its stock line cut to "...", once the words
+-- were tried at a second width (owner, 2026-12-27).
+function PostPanel.Lay(fs)
+  local text = fs:GetText() or ""
+  fs:SetText("")
+  fs:SetText(text)
+  return fs:GetStringHeight() or 0
 end
 
 -- The item's icon, its name and the line under it -- the stock line, or the player's own post's
@@ -185,43 +196,68 @@ end
 -- it down rather than over it. Run after the controls are shown or hidden: they set the width.
 local function fitItem(c)
   local right = controlsWidth(c)
-  local x = DOCK.PAD + (c.dockIcon:IsShown() and DOCK.ICON + 8 or 0)
+  local x = DOCK.PAD + (c.dockIcon:IsShown() and DOCK.ICON + DOCK.GAP or 0)
   -- WoW: Forever: the item's last 7 days, between its words and the controls, when the words keep
   -- their room beside it (UI/ForeverWeek_Camelot.lua). 0 on retail.
   local chart = PostPanel.Week and PostPanel.Week.Room(c, right, x) or 0
   -- The group's line, when there is one (paintProgress), runs under the posting row, which stands
   -- that much higher.
   local strip = c.groupProgress:IsShown() and DOCK.STRIP_H or 0
-  local function place(top)
+  local function place(top, edge)
     c.queueLabel:ClearAllPoints()
     c.queueLabel:SetPoint("TOPLEFT", c, "BOTTOMLEFT", x, top)
-    c.queueLabel:SetPoint("TOPRIGHT", c, "BOTTOMRIGHT", -(right + chart), top)
+    c.queueLabel:SetPoint("TOPRIGHT", c, "BOTTOMRIGHT", -edge, top)
   end
-  place(DOCK.H + strip)
   for _, line in ipairs({ c.dockSub, c.dockStatus }) do
     line:ClearAllPoints()
     line:SetPoint("TOPLEFT", c.queueLabel, "BOTTOMLEFT", 0, -2)
     line:SetPoint("TOPRIGHT", c.queueLabel, "BOTTOMRIGHT", 0, -2)
   end
   local under = c.dockStatus:IsShown() and c.dockStatus or c.dockSub:IsShown() and c.dockSub or nil
-  local h = 26 -- a name and a line under it, where the face cannot be measured
-  if c.queueLabel.GetStringHeight then
-    c.queueLabel:SetText(c.queueLabel:GetText() or "") -- laid out at this width (Book.Layout)
-    h = c.queueLabel:GetStringHeight() or 0
-    if under then
-      under:SetText(under:GetText() or "")
-      h = h + 2 + (under:GetStringHeight() or 0)
+  -- How tall the words stand when they stop `edge` from the dock's right edge, and the least the dock
+  -- does beside them.
+  local function measure(edge)
+    place(DOCK.H + strip, edge)
+    local h = 26 -- a name and a line under it, where the face cannot be measured
+    if c.queueLabel.GetStringHeight then
+      h = PostPanel.Lay(c.queueLabel)
+      if under then h = h + 2 + PostPanel.Lay(under) end
+    end
+    -- WoW: Forever's pace lines, under the stock line, and its duration buttons over POST.
+    local least = 0
+    if PostPanel.Forever then
+      local lines, buttons = PostPanel.Forever.Height(c)
+      h, least = h + lines, buttons
+    end
+    return math.ceil(h), least
+  end
+  local edge = right + chart
+  local h, least = measure(edge)
+  local height = math.max(DOCK.H, least, h + 2 * DOCK.PAD_Y, chart > 0 and PostPanel.Week.CHART_H + 2 * DOCK.PAD_Y or 0)
+  -- WoW: Forever, a stack in a narrow window: HOW MANY leaves the words 70 to 100 pixels beside it, and
+  -- they stood eleven lines tall. Over the controls they have most of the dock's width: whichever of
+  -- the two stands lower. Not tried where it cannot: over the controls the dock is never under OVER_Y and
+  -- the icon.
+  local over = PostPanel.Forever and chart == 0 and DOCK.OVER_Y + DOCK.ICON + DOCK.PAD_Y < height
+    and PostPanel.Forever.WordsOver(c)
+  local top
+  if over then
+    local overH = math.max(measure(over), DOCK.ICON)
+    if DOCK.OVER_Y + overH + DOCK.PAD_Y < height then
+      edge, h, height = over, overH, DOCK.OVER_Y + overH + DOCK.PAD_Y
+      top = DOCK.OVER_Y + h / 2 + strip
+    else
+      measure(edge)
     end
   end
-  -- WoW: Forever's duration row and pace lines, under the stock line.
-  if PostPanel.Forever then h = h + PostPanel.Forever.Height(c) end
-  h = math.ceil(h)
-  local height = math.max(DOCK.H, h + 2 * DOCK.PAD, chart > 0 and PostPanel.Week.CHART_H + 2 * DOCK.PAD or 0)
-  local mid = height / 2 + strip
-  place(math.floor(mid + h / 2))
+  -- The wheel posts one item after another: the dock grows for one that needs it and stays so while the
+  -- button is lit, or the list over it would jump at every turn.
+  if UI.Dock.WheelPosts() then height = math.max(height, UI.Dock.Height() - strip) end
+  local mid = top or height / 2 + strip
+  place(math.floor(mid + h / 2), edge)
   if chart > 0 then PostPanel.Week.Place(c, right, mid) end
   c.dockIcon:ClearAllPoints()
-  c.dockIcon:SetPoint("LEFT", c, "BOTTOMLEFT", DOCK.PAD, mid)
+  c.dockIcon:SetPoint("LEFT", c, "BOTTOMLEFT", DOCK.PAD + 1, mid)
   c.queueButton:ClearAllPoints()
   c.queueButton:SetPoint("RIGHT", c, "BOTTOMRIGHT", -DOCK.PAD, DOCK.CTRL_Y + strip)
   UI.Dock.SetHeight(height + strip)
@@ -305,10 +341,11 @@ end
 function PostPanel.Build()
   local c = UI.container
 
-  local skip = Theme.Button(c, "ghost", "plaque")
+  local skip = Theme.Button(c, "ghost", "plaque", 12)
   skip:SetSize(DOCK.SKIP_W, DOCK.BUTTON_H)
-  skip:SetPoint("RIGHT", c.queueButton, "LEFT", -8, 0)
+  skip:SetPoint("RIGHT", c.queueButton, "LEFT", -DOCK.BUTTON_GAP, 0)
   skip:SetLabel(GC.L["SKIP"])
+  if skip.SetRing then skip:SetRing(GC.Kit.Tokens.ink(0.12)) end
   local function fitSkip() skip:FitLabels({ GC.L["SKIP"] }, DOCK.SKIP_W) end
   if skip.FitLabels and Theme.OnRescale then fitSkip(); Theme.OnRescale(fitSkip) end
   skip:SetScript("OnClick", function() PostPanel.Skip() end)
@@ -316,22 +353,22 @@ function PostPanel.Build()
 
   -- What this post fetches: the row's YOU GET, for what the dock is about to send, and beside it
   -- what the price makes over what one cost (the 3C design). The margin is as wide as its words.
-  c.netValue = Theme.Num(c, 11, true)
+  c.netValue = UI.Look.Text(c, "price")
   c.netValue:SetWidth(DOCK.NET_W)
   c.netValue:SetJustifyH("RIGHT"); c.netValue:SetWordWrap(false)
-  c.netNote = Theme.Num(c, 10)
+  c.netNote = UI.Look.Text(c, "share")
   c.netNote:SetJustifyH("LEFT"); c.netNote:SetWordWrap(false)
-  c.netHead = Theme.Num(c, 9)
+  c.netHead = UI.Look.Text(c, "head")
   c.netHead:SetJustifyH("RIGHT")
-  c.netHead:SetPoint("BOTTOMRIGHT", c.netValue, "TOPRIGHT", 0, 6)
+  c.netHead:SetPoint("BOTTOMRIGHT", c.netValue, "RIGHT", 0, DOCK.BOX_H / 2 + 4)
   setColor(c.netHead, Theme.color.fgDim)
 
   c.priceBoxBg, c.priceBox = well(c, DOCK.PRICE_W)
   bind(c.priceBox, "priceOverrides", applyPrice, unreadablePrice)
-  c.priceHead = Theme.Num(c, 9)
-  c.priceHead:SetPoint("BOTTOMLEFT", c.priceBoxBg, "TOPLEFT", 0, 3)
+  c.priceHead = UI.Look.Text(c, "head")
+  c.priceHead:SetPoint("BOTTOMLEFT", c.priceBoxBg, "TOPLEFT", 0, 4)
 
-  c.qtyMax = Theme.Button(c, "ghost", "badge")
+  c.qtyMax = Theme.Button(c, "ghost", "badge", 11)
   c.qtyMax:SetSize(DOCK.MAX_W, 22)
   c.qtyMax:SetPoint("RIGHT", c.priceBoxBg, "LEFT", -14, 0)
   c.qtyMax:SetScript("OnClick", function()
@@ -346,23 +383,24 @@ function PostPanel.Build()
   if c.qtyBox.SetMaxLetters then c.qtyBox:SetMaxLetters(6) end
   c.qtyBoxBg:SetPoint("RIGHT", c.qtyMax, "LEFT", -4, 0)
   bind(c.qtyBox, "quantityOverrides", applyQuantity)
-  c.qtyHead = Theme.Num(c, 9)
-  c.qtyHead:SetPoint("BOTTOMLEFT", c.qtyBoxBg, "TOPLEFT", 0, 3)
+  c.qtyHead = UI.Look.Text(c, "head")
+  c.qtyHead:SetPoint("BOTTOMLEFT", c.qtyBoxBg, "TOPLEFT", 0, 4)
 
   -- The item, left of the controls: its icon, its name, and under it how many are in the bags and
   -- what comes after it -- or, when the price is under what it cost, that, in red. Both wrap, and
   -- the dock grows to hold them (fitItem): nothing here ends in "…".
   c.dockIcon = c:CreateTexture(nil, "ARTWORK")
-  c.dockIcon:SetSize(DOCK.ICON, DOCK.ICON)
   c.dockIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93) -- trim the stock icon border
-  c.queueLabel = Theme.Num(c, 11, true)
+  UI.Look.EdgeIcon(c, c.dockIcon)
+  UI.Look.PaintIcon(c.dockIcon, nil, DOCK.ICON)
+  c.queueLabel = UI.Look.Text(c, "item")
   c.queueLabel:SetJustifyH("LEFT"); c.queueLabel:SetWordWrap(true)
-  c.dockSub = Theme.Num(c, 9)
+  c.dockSub = UI.Look.Text(c, "words")
   c.dockSub:SetJustifyH("LEFT"); c.dockSub:SetWordWrap(true)
 
   -- Under the posting row while a group is picked (paintProgress): how far the walk has got, a bar
   -- of it in the tab's gold, and a rule between it and the row.
-  c.groupProgress = Theme.Num(c, 9)
+  c.groupProgress = UI.Look.Text(c, "words")
   c.groupProgress:SetJustifyH("LEFT")
   setColor(c.groupProgress, Theme.color.fgMuted)
   c.groupBar = c:CreateTexture(nil, "ARTWORK")
@@ -389,11 +427,11 @@ function PostPanel.Layout()
   if not (c and c.priceBoxBg) then return end
   PostPanel.wide = (UI.rowWidth or 0) >= DOCK.WIDE
   c.netNote:ClearAllPoints()
-  c.netNote:SetPoint("RIGHT", c.skipButton, "LEFT", -16, 0)
+  c.netNote:SetPoint("RIGHT", c.skipButton, "LEFT", -DOCK.GAP, DOCK.BOX_LIFT)
   c.netValue:ClearAllPoints()
   c.netValue:SetPoint("RIGHT", c.netNote, "LEFT", -4, 0)
   c.priceBoxBg:ClearAllPoints()
-  c.priceBoxBg:SetPoint("RIGHT", PostPanel.wide and c.netValue or c.skipButton, "LEFT", -16, 0)
+  c.priceBoxBg:SetPoint("RIGHT", PostPanel.wide and c.netValue or c.skipButton, "LEFT", -DOCK.GAP, PostPanel.wide and 0 or DOCK.BOX_LIFT)
 end
 
 local ITEM_WIDGETS = { "dockIcon", "dockSub", "qtyHead", "qtyBoxBg", "qtyMax", "priceHead",
@@ -401,6 +439,7 @@ local ITEM_WIDGETS = { "dockIcon", "dockSub", "qtyHead", "qtyBoxBg", "qtyMax", "
 
 local function hideItem(c)
   for _, name in ipairs(ITEM_WIDGETS) do c[name]:Hide() end
+  if c.dockIcon.edge then c.dockIcon.edge:Hide() end
   if PostPanel.Forever then PostPanel.Forever.Hide(c) end
   if PostPanel.Week then PostPanel.Week.Hide(c) end
 end
@@ -436,17 +475,14 @@ function PostPanel.Hide()
 end
 
 --- Paints the posting row for `row`, the dock's item (UI.Dock.Current), with `nextRow` the one
--- after it; `hint` is what to say when there is no item. Also lights the item's card: its edge in
--- gold says this is what POST posts. The card's own edge, not a bar beside it: the spine stood out
--- of the card at its left (owner, 2026-10-10).
+-- after it; `hint` is what to say when there is no item. Also lights the item's row: its edge in gold
+-- says this is what POST posts (UI.Look.Ground).
 function PostPanel.Paint(row, nextRow, hint)
   local c = UI.container
   if not (c and c.dockIcon) then return end
-  local gold, edge = Theme.color.gold, Theme.color.border or GC.Kit.Tokens.ink(0.075)
   for _, r in ipairs(UI.rows or {}) do
-    if r.kind == "position" and r.cardRing then
-      if r == row then r.cardRing:SetVertexColor(gold[1], gold[2], gold[3], 0.45)
-      else r.cardRing:SetVertexColor(edge[1], edge[2], edge[3], edge[4] or 0.075) end
+    if r.kind == "position" and r.cardRing and not r.inPanel then
+      UI.Look.Ground(r, r == row, UI.expanded[r.position.positionKey or false])
     end
   end
   local p = row and row.position or nil
@@ -466,7 +502,9 @@ function PostPanel.Paint(row, nextRow, hint)
 
   local icon = iconOf(p.itemID)
   if icon then c.dockIcon:SetTexture(icon); c.dockIcon:Show() else c.dockIcon:Hide() end
-  c.queueLabel:SetText(p.itemName or GC.L["Item"])
+  UI.Look.PaintIcon(c.dockIcon, p.itemID, DOCK.ICON)
+  local name = p.itemName or GC.L["Item"]
+  c.queueLabel:SetText(Theme.WithQuality and Theme.WithQuality(name, p.itemID) or name)
   setColor(c.queueLabel, Theme.color.fg)
   c.queueLabel:Show()
 
@@ -474,7 +512,7 @@ function PostPanel.Paint(row, nextRow, hint)
   local risk = GC.SellPositions.PriceRisk(p, unit)
   -- The walk and a row click both bring an item the queue held back to the dock (a vendor pays
   -- more, it would sell at a loss): POST will list it, so the dock says why the queue would not.
-  local heldBack = UI.Dock.HeldBackText(p.positionKey)
+  local heldBack, heldReason, heldAlso = UI.Dock.HeldBackText(p.positionKey)
   -- Under what it cost, under GoldCap's floor or held back is what the line says first, in red;
   -- otherwise what is in the bags and what POST goes to after this.
   local loss = UI.fmt.lossNote(risk, unit)
@@ -482,16 +520,21 @@ function PostPanel.Paint(row, nextRow, hint)
   -- stock it is a large share of the sale (99c on seven Stringy Wolf Meat posted at 35c, the
   -- owner's save), and nothing on the tab named it. Retail's line is left as it was.
   local qty, most, typed, why = postQuantity(p)
-  local deposit = GC.Sell.OnForever() and GC.SellBags and GC.SellBags.Deposit(p, qty) or nil
+  local deposit = GC.Sell.OnForever() and GC.SellBags
+    and not (PostPanel.Forever and PostPanel.Forever.NamesDeposit(p, qty)) and GC.SellBags.Deposit(p, qty) or nil
   local depositNote = deposit and (GC.L["deposit %s"]):format(formatCell(deposit)) or nil
-  if loss then
-    c.dockSub:SetText(loss)
-    setColor(c.dockSub, Theme.color.red)
-  elseif risk.belowFloor then
-    c.dockSub:SetText((GC.L["under GoldCap's own floor of %s"]):format(formatCell(risk.floor)))
-    setColor(c.dockSub, Theme.color.red)
-  elseif heldBack then
-    c.dockSub:SetText(depositNote and heldBack .. " · " .. depositNote or heldBack)
+  local warning = loss or risk.belowFloor and (GC.L["under GoldCap's own floor of %s"]):format(formatCell(risk.floor))
+    or heldBack and (depositNote and heldBack .. " · " .. depositNote or heldBack) or nil
+  -- What the mouse wheel passes over (Dock.WheelPost, UI/Sell/Keys.lua): all of these but the
+  -- reasons that lose nobody money (Dock.WHEEL_POSTS), unless one that does stands behind it.
+  local posts = UI.Dock.WHEEL_POSTS
+  if heldAlso and not posts[heldAlso] and not loss and not risk.belowFloor then
+    PostPanel.warning = UI.fmt.skipText({ reason = heldAlso, positionKey = p.positionKey })
+  else
+    PostPanel.warning = (loss or risk.belowFloor or not posts[heldReason]) and warning or nil
+  end
+  if warning then
+    c.dockSub:SetText(warning)
     setColor(c.dockSub, Theme.color.red)
   else
     local line = (GC.L["×%d in bags"]):format(p.bagQty or 0)
@@ -504,7 +547,7 @@ function PostPanel.Paint(row, nextRow, hint)
     local nextItem = nextRow and nextRow.position and nextRow.position.itemName
     if nextItem then line = line .. " · " .. (GC.L["then %s"]):format(nextItem) end
     c.dockSub:SetText(line)
-    setColor(c.dockSub, Theme.color.fgDim)
+    setColor(c.dockSub, UI.Look.Quiet())
   end
   placeNews(c, true)
 
@@ -529,23 +572,22 @@ function PostPanel.Paint(row, nextRow, hint)
     c.qtyHead:Hide(); c.qtyBoxBg:Hide(); c.qtyMax:Hide()
   end
 
-  -- The price: gold once it is the seller's own, red under cost or the floor, quiet while it is
+  -- The price: full gold once it is the seller's own, red under cost or the floor, a dim gold while it is
   -- GoldCap's -- the ring says whose it is before a word is read. Amber while SELL lowered it by itself
   -- (WoW: Forever), with the reason in the lines beside it.
   stamp(c.priceBox, key, unit and priceText(unit) or "")
   c.priceHead:SetText(GC.L["YOUR PRICE"])
   setColor(c.priceHead, chosen and Theme.color.gold or Theme.color.fgDim)
-  local ringEdge = GC.Kit.Tokens.color.windowBorder
   local ring = (risk.belowCost or risk.belowFloor) and Theme.color.red or chosen and Theme.color.gold
     or GC.SellUtil.loweredPrice(p) and Theme.color.lowered or nil
-  if ring then c.priceBoxBg.ring:SetVertexColor(ring[1], ring[2], ring[3], 0.7)
-  else c.priceBoxBg.ring:SetVertexColor(ringEdge[1], ringEdge[2], ringEdge[3], ringEdge[4]) end
+  local edge = ring or Theme.color.gold
+  c.priceBoxBg.ring:SetVertexColor(edge[1], edge[2], edge[3], ring and 0.9 or 0.5)
   c.priceHead:Show(); c.priceBoxBg:Show()
 
   if PostPanel.wide then
     local net = unit and GC.SellPositions.Net(qty, unit) or nil
     c.netHead:SetText(GC.L["YOU GET"])
-    c.netValue:SetText(net and formatCell(net) or "")
+    c.netValue:SetText(net and UI.Look.Tight(formatCell(net)) or "")
     setColor(c.netValue, Theme.color.fg)
     local margin, tone = UI.fmt.margin(unit, risk.paidUnit)
     c.netNote:SetText(margin or "")

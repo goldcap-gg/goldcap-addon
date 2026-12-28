@@ -142,7 +142,7 @@ describe("MY LOTS with a part-sold lot", function()
       end
       assert.equal(10, position.listedQty)
       -- The live lot counts; the sold part is the badge beside it.
-      assert.equal("MY LOTS 1  1 SOLD", helper.plain(GC.SellUI.container.deckButtons.listed.label))
+      assert.equal("My lots 1 · 1 sold", helper.deck(GC.SellUI.container.deckButtons.listed))
       local rowsShown = shownRows("position")
       assert.equal(1, #rowsShown)
       assert.equal(SHELLFISH, rowsShown[1].position.itemID)
@@ -161,7 +161,7 @@ describe("MY LOTS with a part-sold lot", function()
       buyoutAmount = 12, timeLeftSeconds = 40000 }
     readRoster()
     assert.equal(4, #GC.SellState.ownedLots)
-    assert.equal("MY LOTS 4  2 SOLD", helper.plain(GC.SellUI.container.deckButtons.listed.label))
+    assert.equal("My lots 4 · 2 sold", helper.deck(GC.SellUI.container.deckButtons.listed))
     assert.equal(4, #shownRows("position"))
   end)
 
@@ -195,7 +195,7 @@ describe("MY LOTS with a part-sold lot", function()
     OWNED = { partSold()[1] }
     readRoster()
     assert.equal(0, #GC.SellState.ownedLots)
-    assert.equal("MY LOTS 0  1 SOLD", helper.plain(GC.SellUI.container.deckButtons.listed.label))
+    assert.equal("My lots 0 · 1 sold", helper.deck(GC.SellUI.container.deckButtons.listed))
     assert.equal(0, #shownRows("position"))
   end)
 
@@ -210,17 +210,30 @@ describe("MY LOTS with a part-sold lot", function()
     -- How often one listing sells (GC.Data.SellChance), on the card's stock line; 0% too, and
     -- nothing without a figure.
     it("says on the card how often one listing sells, only when there is a figure", function()
+      GC.SellUI.Look.Wanted = function() return "two" end
       readRoster()
       assert.is_nil(rowsOf("position")[1].itemStock.text:find("listings", 1, true))
       for _, pct in ipairs({ 0, 42 }) do
         GC.Data.SellChance = function() return pct end
         readRoster()
-        assert.matches("5 of 15 sold · 10 left · Sells from " .. pct .. "% of listings",
+        assert.matches("5 of 15 sold · 10 left · " .. pct .. "% of listings sell",
           rowsOf("position")[1].itemStock.text, 1, true)
       end
     end)
 
+    -- One line to an item has room for one of the two: what the sales brought, where any did.
+    it("says on a one-line row how much sold and what it brought after the cut", function()
+      readRoster()
+      local row = rowsOf("position")[1]
+      assert.matches("5 of 15 sold · 10 left", row.itemStock.text, 1, true)
+      assert.equal(net(1045), row.soldChip.goldcapText)
+      assert.is_true(row.soldChip.shown)
+      assert.is_false(row.soldNote.shown)
+      assert.is_false(row.soldRing.segments[1].shown)
+    end)
+
     it("says on the live row how much sold, what it brought after the cut, and how many sales", function()
+      GC.SellUI.Look.Wanted = function() return "two" end
       readRoster()
       local row = rowsOf("position")[1]
       assert.matches("5 of 15 sold · 10 left", row.itemStock.text, 1, true)
@@ -237,6 +250,23 @@ describe("MY LOTS with a part-sold lot", function()
       assert.equal(math.floor(#segs / 3 + 0.5), lit)
     end)
 
+    -- A list too narrow for the SOLD SO FAR column still says what the sales brought: on the row's line,
+    -- and on the chip of a lot sold out, which has no price in its way.
+    it("keeps what the sales brought in a list too narrow for its column", function()
+      GC.SellUI.rowWidth = 420
+      OWNED = partSold()
+      OWNED[#OWNED + 1] = { auctionID = 501, itemKey = { itemID = OTHER }, quantity = 10, status = 1, buyoutAmount = 2200 }
+      readRoster()
+      GC.SellUI.List.RenderRows()
+      assert.is_false(GC.SellUI.List.columns.sold == true)
+      local row = rowsOf("position")[1]
+      assert.is_false(row.soldChip.shown)
+      assert.equal(1, helper.plain(row.itemStock.text):find(helper.plain(net(1045)) .. " · 5 of 15 sold", 1, true))
+      local out = rowsOf("soldOut")[1]
+      assert.is_true(out.soldChip.shown)
+      assert.equal(net(2090), out.soldChip.goldcapText)
+    end)
+
     it("says a lot nothing of which sold has sold nothing yet", function()
       OWNED = { partSold()[2] }
       readRoster()
@@ -247,7 +277,7 @@ describe("MY LOTS with a part-sold lot", function()
       -- No sold rows: no banner, no SOLD OUT, no footer, and the deck button as it always was.
       assert.equal(0, #rowsOf("soldBanner"))
       assert.equal(0, #rowsOf("soldFoot"))
-      assert.equal("MY LOTS 1", helper.plain(GC.SellUI.container.deckButtons.listed.label))
+      assert.equal("My lots 1", helper.deck(GC.SellUI.container.deckButtons.listed))
     end)
 
     -- The owner's Shellfish (2026-11-22): earlier posts of it sold out (5, 10, 10) while 106 stood
@@ -273,8 +303,7 @@ describe("MY LOTS with a part-sold lot", function()
       OWNED[#OWNED + 1] = { auctionID = 7002, itemKey = { itemID = OTHER }, quantity = 62, status = 1,
         buyoutAmount = 10000, timeLeftSeconds = 3500 }
       readRoster()
-      assert.equal("MY LOTS 1", helper.plain(GC.SellUI.container.deckButtons.listed.label):match("^MY LOTS %d+"))
-      assert.matches("2 SOLD", helper.plain(GC.SellUI.container.deckButtons.listed.label), 1, true)
+      assert.equal("My lots 1 · 2 sold", helper.deck(GC.SellUI.container.deckButtons.listed))
       local out = rowsOf("soldOut")
       assert.equal(1, #out)
       assert.equal("Wool Cloth", out[1].cells.item.text)
@@ -428,8 +457,8 @@ describe("MY LOTS with a part-sold lot", function()
         assert.is_false(banner().profit.shown)
       end)
 
-      -- The narrowest window sheds SOLD SO FAR (UI/Sell/List.lua's DECK_SHED), and the row's chip with
-      -- it; the banner keeps the profit, on a line from the card's left edge to its right that wraps,
+      -- The narrowest window sheds SOLD SO FAR (UI/Sell/List.lua's DECK_SHED); a sold-out row's chip
+      -- moves to where its price would stand, and the banner keeps the profit, on a line from the card's left edge to its right that wraps,
       -- with the card growing to hold it and the chips moved under it.
       it("keeps the banner's profit whole in the narrow window, the card growing to hold it", function()
         OWNED[#OWNED + 1] = WOOL_OUT
@@ -438,7 +467,8 @@ describe("MY LOTS with a part-sold lot", function()
         readRoster()
         local out = rowsOf("soldOut")[1]
         assert.is_false(out.cells.sold.shown)
-        assert.is_false(out.soldChip.shown)
+        assert.is_true(out.soldChip.shown)
+        assert.equal(signed(3300), out.soldChip.goldcapText)
         assert.equal(line(62, 9500, 6200, "+53%", GC.Theme.color.green), out.itemStock.text)
         local row = rowsOf("soldBanner")[1]
         local bits = row.soldBanner

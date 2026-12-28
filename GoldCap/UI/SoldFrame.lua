@@ -605,7 +605,7 @@ local function layoutCards(m, width, top)
   for i, card in ipairs(shown) do
     local col, line = (i - 1) % perRow, math.floor((i - 1) / perRow)
     card.frame:ClearAllPoints()
-    card.frame:SetPoint("TOPLEFT", view.container, "TOPLEFT", col * (w + SD.GAP), -(top + line * (height + SD.GAP)))
+    card.frame:SetPoint("TOPLEFT", view.content, "TOPLEFT", col * (w + SD.GAP), -(top + line * (height + SD.GAP)))
     card.frame:SetSize(w, height)
     card.frame:Show()
   end
@@ -1084,7 +1084,10 @@ local function openReceipt(row, width)
   return h
 end
 
-local function renderList(m, width, top, bottom)
+-- The cards stand at the head of the list, in its scroll, and go up with it: held over it, they left a
+-- window docked in the Auction House two rows of sales to scroll (owner, 2026-12-28). The header and
+-- the foot stay. `top` is where the scroll starts under the header, `first` where the rows start in it.
+local function renderList(m, width, top, bottom, first)
   local entries = listEntries(m)
   local rows = view.rows
   for i = #rows + 1, #entries do rows[i] = createRow(view.content) end
@@ -1110,7 +1113,7 @@ local function renderList(m, width, top, bottom)
   view.scroll:SetPoint("BOTTOMRIGHT", view.container, "BOTTOMRIGHT", 0, bottom)
   -- The receipt is not hidden ahead of the layout: an open one is moved, never hidden and shown
   -- again, so its cost box keeps the keyboard while the player types (see openReceipt).
-  local y, opened = 0, false
+  local y, opened = first or 0, false
   for i = 1, #entries do
     local row = rows[i]
     local h = layoutRow(row, width, fit)
@@ -1149,9 +1152,9 @@ function render()
   local m = buildModel()
   view.model = m
   local y = layoutHeader(width)
-  y = layoutCards(m, width, y) + SD.GAP
+  local first = layoutCards(m, width, 0) + SD.GAP
   local bottom = layoutFoot(m, width)
-  renderList(m, width, y, bottom)
+  renderList(m, width, y, bottom, first)
 end
 
 --- Opens a sale's receipt, or closes it when it is the one open (a second click). One at a time.
@@ -1453,9 +1456,11 @@ local function build()
   if view.cards then return end
   local container = view.container
   view.head = createHead(container)
-  view.cards = { createCard(container), createCard(container), createCard(container), createCard(container) }
+  -- In the scroll, over the rows (renderList).
+  local content = view.content
+  view.cards = { createCard(content), createCard(content), createCard(content), createCard(content) }
   -- A fifth for WoW: Forever's farm session, only where UI/SoldFarm_Camelot.lua loaded.
-  if Sold.Farm then view.cards[5] = createCard(container) end
+  if Sold.Farm then view.cards[5] = createCard(content) end
   view.foot = createFoot(container)
   view.empty = createEmpty(view.content)
   view.helpers = { put = put, setLabel = setLabel, widthOf = widthOf, heightOf = heightOf, wrapTo = wrapTo,

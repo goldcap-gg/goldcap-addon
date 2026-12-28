@@ -108,7 +108,7 @@ describe("the player's DEALS filters", function()
       assert.is_true(has(result, "buy_cap"))
       assert.is_false(has(result, "capital_limit"))
       assert.is_nil(result.needsGold)
-      assert.equal("Costs more than your Max gold per buy.", S.ReasonText("buy_cap"))
+      assert.equal("Costs more than the gold one buy may take.", S.ReasonText("buy_cap"))
     end)
 
     it("names itself over a wallet too small as well, since no wallet would buy it", function()
@@ -213,10 +213,10 @@ describe("the player's DEALS filters", function()
   end)
 
   describe("the warning on a buy past it", function()
-    it("names Max gold per buy, and not the wallet share the buy is under", function()
+    it("names the gold one buy may take, and not the wallet share the buy is under", function()
       local d = GC.BuyOverLimit.Mark({ entryTotal = 200000 }, { quantity = 1, under = 1, gold = 10000000,
         budget = 100000, share = 0.05, cap = 100000, lot = true })
-      assert.equal("This buy costs " .. GC.Util.FormatMoney(200000) .. ". Your Max gold per buy is "
+      assert.equal("This buy costs " .. GC.Util.FormatMoney(200000) .. ". One buy may take "
         .. GC.Util.FormatMoney(100000) .. ".", GC.BuyOverLimit.Text(d.over))
     end)
 
@@ -224,8 +224,8 @@ describe("the player's DEALS filters", function()
       local d = GC.BuyOverLimit.Mark({ entryTotal = 200000 }, { quantity = 1, under = 1, gold = 1000000,
         budget = 50000, share = 0.05, cap = 100000, lot = true })
       local text = GC.BuyOverLimit.Text(d.over)
-      assert.truthy(text:find("Max wallet per buy %", 1, true))
-      assert.truthy(text:find("Max gold per buy", 1, true))
+      assert.truthy(text:find("of your gold. One buy may take 5% of it.", 1, true))
+      assert.truthy(text:find("This buy costs", 1, true))
     end)
   end)
 end)

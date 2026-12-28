@@ -1220,7 +1220,7 @@ describe("ForeverDeals", function()
       helper.loadModule("Core/SniperDecision.lua", GC)
     end)
 
-    it("gives a vendor row half the wallet when the player kept the shipped 5% share", function()
+    it("gives a vendor row half the wallet at a 5% share", function()
       local limits = D.BuyLimits(config(0.05), 10000, "vendor")
       assert.same({ maxQuantity = 200, budget = 5000, share = 0.50 }, limits)
     end)
@@ -1241,7 +1241,7 @@ describe("ForeverDeals", function()
     -- Owner, WoW: Forever 2026-11-06: at 5% nearly every Under market row read "needs 2g" -- a
     -- new character's whole wallet buys nothing. A quarter while the shipped share stands; a
     -- resale is a bet, so less than a vendor row's half.
-    it("gives a market row a quarter of the wallet when the player kept the shipped 5% share", function()
+    it("gives a market row a quarter of the wallet at a 5% share", function()
       local limits = D.BuyLimits(config(0.05), 10000, "market")
       assert.same({ maxQuantity = 200, budget = 2500, share = 0.25 }, limits)
     end)

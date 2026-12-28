@@ -82,8 +82,8 @@ describe("Forever AUTO finds and checks", function()
     assert.is_false(D.Checked(2592)) -- its second Check is a recheck, not a find's
     assert.is_false(D.Checked(4306)) -- no row of it
     assert.same({ finds = 3, checked = 1, deals = 0 }, counts())
-    assert.equal("5 min: 3 finds · 1 checked · 0 deals · 0 req/min",
-      AR.Lines({ counts = counts(), perMinute = 0 }).recent[1])
+    local tip = AR.Tooltip({ counts = counts() })
+    assert.same({ { "Looked cheap", "3" }, { "Checked at the auctioneer", "1" }, { "Worth buying", "0" } }, { tip[2], tip[3], tip[4] })
   end)
 
   it("the last pass's finds are the rows it put on the board, the gear loop's not among them", function()

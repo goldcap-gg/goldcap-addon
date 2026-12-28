@@ -310,7 +310,7 @@ describe("Sell tab, a Post says what it is doing", function()
       assert.is_nil(oreShown()) -- the bags still count the 246 that went up
       GC.SellUI.Toolbar.PaintDeckSwitch()
       -- ...and the count lets it go
-      assert.matches("^TO POST |c%x%x%x%x%x%x%x%x0|r$", container.deckButtons.post.label)
+      assert.equal("To post 0", helper.deck(container.deckButtons.post))
       bags = { [0] = { { itemID = 23427, stackCount = 30, itemName = "Eternium Ore" } } }
       GC.Sell.OnBagsChanged()
       GC.SellCompose.Positions()
@@ -701,7 +701,7 @@ describe("Sell tab, a Post says what it is doing", function()
       -- The dock does not offer it by itself: held back, with the reason in words.
       assert.is_false(container.queueButton.enabled)
       assert.equal("Nothing queued to post", container.queueLabel.text)
-      assert.matches("1 held back", GC.SellUI.Dock.SellingAside(), 1, true)
+      assert.equal(1, #GC.SellUI.Look.Held())
       root.GoldCapPostNext()
       assert.equal(1, posts)
       -- Put back in the dock by a click on its row, a press is still refused while it may go up.

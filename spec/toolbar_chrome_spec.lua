@@ -148,6 +148,8 @@ describe("Toolbar chrome: shared status channel + honest session block", functio
 
     local sessionText = widget()
     set(refreshSessionText, "frame", { sessionText = sessionText })
+    -- What the block says is spec/session_stats_spec.lua's.
+    GC.SessionStats = { Paint = function() end, Fit = function() end }
 
     -- A session with buys, rendered once mid-visit (the module-local `view` defaults to
     -- "deals", matching the toolbar's own view at that point).
@@ -561,11 +563,29 @@ describe("Auto toggle click: sell pause survives an off->on cycle while Sell is 
     assert.is_nil(frame.boardChips.items.countValue)
   end)
 
-  -- Review 2026-11-06: the session total, right-aligned with only its right edge pinned, grew
-  -- left over the chips once room ran short, and left the gold line beside it a few pixels. Both
-  -- now take the room between the ITEMS chip and the toggle (or the edge) and wrap there; while
-  -- the gold line is up the session total steps aside, since the row has room for two lines only.
-  it("bounds the session total and the gold line between the chips and the toggle", function()
+  -- The visit's result left the tabs' row for the toolbar (owner, 2026-12-28): a first buy no longer takes
+  -- the lines off the tabs of a 1100-wide window.
+  it("keeps the tabs' lines when the first buy comes in", function()
+    local _, GC = buildFrame()
+    local function tab(wide, narrow)
+      local t = { lines = true }
+      function t:ShowSub(on) self.lines = on end
+      function t:Fit() end
+      function t:GetWidth() return self.lines and wide or narrow end
+      return t
+    end
+    local chips = { commodities = tab(126, 107), items = tab(123, 73), blackwater = tab(128, 104) }
+    local shown = { IsShown = function() return true end, ClearAllPoints = function() end, SetPoint = function() end }
+    local owner = { boardChips = chips, boardY = -60, boardRowH = 36, _readoutOn = true, sessionText = shown,
+      readoutTop = shown, readoutBottom = shown, GetWidth = function() return 1100 end }
+    GC.Sniper._LayoutBoardRow(owner)
+    assert.is_true(chips.items.lines)
+    assert.equal(230, owner._readoutWidth)
+  end)
+
+  -- Review 2026-11-06: the gold line takes the room between the ITEMS chip and the toggle (or the edge) and
+  -- wraps there.
+  it("bounds the gold line between the chips and the toggle", function()
     local _, GC = buildFrame()
     local function text(shown)
       local w = { shown = shown, points = {}, alpha = 1 }
@@ -577,20 +597,95 @@ describe("Auto toggle click: sell pause survives an off->on cycle while Sell is 
     end
     local items = text(true)
     local owner = { boardChips = { items = items }, boardY = -60, boardRowH = 24,
-      lackToggle = text(true), sessionText = text(true), goldLine = text(false) }
-    GC.Sniper._LayoutBoardRow(owner)
-    assert.equal(items, owner.sessionText.points.LEFT[1])
-    assert.equal(owner.lackToggle, owner.sessionText.points.RIGHT[1])
-    assert.equal(1, owner.sessionText.alpha)
-    owner.goldLine.shown = true
+      lackToggle = text(true), goldLine = text(true) }
     GC.Sniper._LayoutBoardRow(owner)
     assert.equal(items, owner.goldLine.points.LEFT[1])
     assert.equal(owner.lackToggle, owner.goldLine.points.RIGHT[1])
-    assert.equal(0, owner.sessionText.alpha)
-    owner.goldLine.shown, owner.lackToggle.shown = false, false
+    owner.lackToggle.shown = false
     GC.Sniper._LayoutBoardRow(owner)
-    assert.equal(owner, owner.sessionText.points.RIGHT[1])
-    assert.equal(1, owner.sessionText.alpha)
+    assert.equal(owner, owner.goldLine.points.RIGHT[1])
+  end)
+
+  -- The visit's result stands left of WHEEL (or SCAN) while the status line keeps WIN.STATUS_MIN (190) beside
+  -- AUTO; short of that it drops its word, then goes up to the floating window's title strip, if that is free.
+  describe("the visit's result in the toolbar", function()
+    local GC, owner, box
+
+    local function anchor(w)
+      w.points = {}
+      function w:ClearAllPoints() self.points = {} end
+      function w:SetPoint(point, rel) self.points[point] = rel end
+      return w
+    end
+    local function button(width, shown)
+      local b = anchor({ shown = shown ~= false })
+      function b:GetWidth() return width end
+      function b:IsShown() return self.shown end
+      return b
+    end
+
+    before_each(function()
+      GC = select(2, buildFrame())
+      -- The plaque as UI/SessionStats.lua paints it: a figure 50 wide and a word 50 wide, 150 in all.
+      box = button(0)
+      box.figureWidth, box.wordWidth, box.icon, box.tall = 50, 50, 20, 26
+      box.word = { SetShown = function(self, on) self.on = on end }
+      box.figure = { SetShown = function(self, on) self.on = on end }
+      box.coins = anchor({})
+      function box:SetSize(w, h) self.size = { w, h } end
+      function box:SetAlpha() end
+      owner = { sessionText = box, toolbarDivider = anchor({ SetAlpha = function(self, a) self.alpha = a end }),
+        fullScanBtn = button(32), wheelBtn = button(70), autoBtn = button(132), closeBtn = button(20),
+        staleText = button(0, false), width = 1100 }
+      function owner:GetWidth() return self.width end
+    end)
+
+    local function place(width)
+      owner.width, owner._visitPlace = width, nil
+      GC.Sniper._PlaceVisit(owner)
+      return box.points.RIGHT, box.size, box.word.on
+    end
+
+    it("stands left of WHEEL with its word where the window is wide", function()
+      local beside, size, worded = place(1100)
+      assert.equal(owner.wheelBtn, beside)
+      assert.same({ 150, 26 }, size)
+      assert.is_true(worded)
+      assert.equal(box, owner.toolbarDivider.points.RIGHT)
+      assert.equal(0, owner.toolbarDivider.alpha)
+    end)
+
+    it("stands left of SCAN where WHEEL is not up", function()
+      owner.wheelBtn.shown = false
+      assert.equal(owner.fullScanBtn, (place(1100)))
+    end)
+
+    it("drops its word, then goes up to the title strip as the window narrows", function()
+      local beside, size, worded = place(760)
+      assert.same({ owner.wheelBtn, false }, { beside, worded })
+      assert.equal(92, size[1])
+      beside, size, worded = place(640)
+      assert.same({ owner.closeBtn, { 150, 22 }, true }, { beside, size, worded })
+      assert.equal(owner.wheelBtn, owner.toolbarDivider.points.RIGHT)
+      assert.equal(1, owner.toolbarDivider.alpha)
+    end)
+
+    it("is its coin alone where the title strip is not free: docked, or saying how old the prices are", function()
+      owner.goldcapDockHost = {}
+      local beside, size = place(640)
+      assert.same({ owner.wheelBtn, { 32, 26 }, false }, { beside, size, box.figure.on })
+      owner.goldcapDockHost, owner.staleText.shown = nil, true
+      beside, size = place(640)
+      assert.same({ owner.wheelBtn, { 32, 26 } }, { beside, size })
+    end)
+
+    it("gives the divider back to WHEEL when it goes", function()
+      place(1100)
+      box.shown = false
+      place(1100)
+      assert.equal(owner.wheelBtn, owner.toolbarDivider.points.RIGHT)
+      assert.equal(1, owner.toolbarDivider.alpha)
+    end)
   end)
 
   -- The tabs' lines (what is on each board) go whole when the row is short of room: the gold line

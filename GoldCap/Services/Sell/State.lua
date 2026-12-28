@@ -141,6 +141,8 @@ GC.SellState = {
   -- The item whose last POST was answered "enough are up already", by positionKey, and when
   -- (GC.Sell.PlanPress).
   heldPress = nil, heldPressAt = nil,
+  -- Whether the WHEEL button is lit, so that the mouse wheel posts (UI/Sell/Keys.lua). For the visit.
+  wheelLit = nil,
   -- The followed group the GROUPS row (UI/Sell/Toolbar.lua) narrows the posting deck and POST's
   -- walk to: nil for all of it, "mine" for every followed group's items, else one group's key
   -- (Core/GroupRules.lua's GroupOf), with its name as the chip showed it. Kept until the auction
@@ -302,6 +304,10 @@ local function postQuantity(position)
   local chosen = key and GC.SellState.quantityOverrides[key] or nil
   local qty, why = GC.SellPositions.PostQuantity(position, chosen, most, (effectivePostUnit(position)),
     (GC.Sell.PostDurationFor(position)))
+  -- Held from the queue because enough are up (WoW: Forever), but POST lists all of it when the player
+  -- asks (GC.Sell.PlanPress), and that is the number to show: a ring in the bags stood at HOW MANY 0 and
+  -- YOU GET 0 under a lit POST (owner, 2026-12-27).
+  if why == "enough" then qty = most end
   return qty, most, why == "typed", why
 end
 
@@ -461,16 +467,18 @@ function GC.Sell.LowersReturned()
 end
 
 -- The plan of one press of POST (GC.SellPositions.BuildPostPlan). An item held because enough are up
--- already is answered so once; pressed again while it is still the dock's, it lists all of it, as MAX
--- would, `opts.overrideQuantity` saying so. POST pressed again and again did nothing (owner's recording,
--- 22.12). A second has to pass, as before a cancel's confirm (Cancel.lua's REPOST_ARM_SECONDS): a double
--- click is one press.
+-- already never comes to the dock by itself (UI/Sell/Window.lua's Dock.Queued): in the dock because the
+-- player put it there, where HOW MANY and YOU GET say what goes up, a press lists all of it, as MAX
+-- would, `opts.overrideQuantity` saying so. A row's own POST, with the item not in the dock, is answered
+-- once and brings it there; pressed again it lists it. A second has to pass, as before a cancel's confirm
+-- (Cancel.lua's REPOST_ARM_SECONDS): a double click is one press.
 local PRESS_AGAIN_SECONDS = 1
 function GC.Sell.PlanPress(position, bagState, live, opts, key)
   local S, now = GC.SellState, GetTime and GetTime() or time()
   local plan, reason = GC.SellPositions.BuildPostPlan(position, bagState, live, opts)
-  local again = reason == "enough_listed" and key ~= nil and S.heldPress == key and S.dockKey == key
-  if again and now - S.heldPressAt >= PRESS_AGAIN_SECONDS then
+  local docked = reason == "enough_listed" and key ~= nil and S.dockKey == key
+  local asked = docked and S.heldPress == key
+  if docked and not (asked and now - S.heldPressAt < PRESS_AGAIN_SECONDS) then
     S.quantityOverrides[key], opts.overrideQuantity = GC.SellPositions.ALL, GC.SellPositions.ALL
     plan, reason = GC.SellPositions.BuildPostPlan(position, bagState, live, opts)
   end
@@ -479,18 +487,16 @@ function GC.Sell.PlanPress(position, bagState, live, opts, key)
     return plan, reason
   end
   S.pressNote = "enough" -- onPostClick brings the item to the dock on it (UI/Sell/Dock.lua)
-  if not again then S.heldPress, S.heldPressAt = key, now end
+  if not asked then S.heldPress, S.heldPressAt = key, now end
   return plan, reason
 end
 
 -- What a post held for its sale pace says (GC.SellPositions.PostQuantity's "enough"): the units
--- already up at or under the price (`listed`) and the hours the post would have run. The position
--- is the one the click and the panel hold; nothing here reads it yet.
-function GC.Sell.EnoughListedText(_position, listed, durationIndex)
+-- already up at or under the price (`listed`), the hours the post would run, and how many POST adds.
+function GC.Sell.EnoughListedText(listed, durationIndex, quantity)
   local hours = GC.GroupRules and GC.GroupRules.HoursOf and GC.GroupRules.HoursOf(durationIndex)
   if not (exact(listed) and hours) then return GC.L["Cannot post this position"] end
-  return (GC.L["Your %d already up cover about %d h of sales. Type a number or press MAX to post more."]):format(
-    listed, hours)
+  return (GC.L["Your %d already up cover about %d h of sales. POST lists %d more."]):format(listed, hours, quantity)
 end
 
 -- WoW: Forever, the way this tab has always told it (Core/ForeverScan.lua's Enabled, set at

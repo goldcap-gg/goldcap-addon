@@ -202,6 +202,40 @@ describe("BoardRows", function()
       assert.is_true(GC.BoardRows.Compare(poor, { buyable = false }, false, rich, nil, true))
       assert.is_true(GC.BoardRows.Compare(poor, nil, true, rich, nil, false))
     end)
+    -- A price that moved takes a row's answer off it until the next Check. The row stands where its
+    -- last buy stood; a refusal or the player's own price lends it nothing.
+    it("keeps a row that waits for its next Check at the rank of its last buy", function()
+      local moved, checked, fresh = { estProfit = 200 }, { estProfit = 100 }, { estProfit = 900 }
+      local lot = { unverified = true, forever = "market", perDay = 3 }
+      local function before(last, deal, verdict)
+        return GC.BoardRows.Compare(moved, nil, false, deal, verdict, false, last, nil)
+      end
+      assert.is_true(before(lot, checked, lot))
+      assert.is_true(before({ buyable = true }, checked, lot))
+      assert.is_true(before(lot, fresh, nil))
+      assert.is_false(before(nil, checked, lot))
+      assert.is_false(before({ buyable = false, status = "WATCH" }, checked, lot))
+      assert.is_false(before({ cap = true, buyable = true }, checked, lot))
+      assert.is_true(before({ needsGold = 5 }, fresh, nil))
+    end)
+    -- Discovery put 500 on it and its Check found 90. Dearer now, it stands where the 90 put it until
+    -- its next answer; 20 cheaper, it goes up by those 20, not to the 520 discovery says.
+    it("holds its place when the lot got dearer, and lifts it when the lot got cheaper", function()
+      local last = { buyable = true, quantity = 1, entryTotal = 5, stressProfit = 90, est = 500 }
+      local order = GC.BoardRows.OrderProfit
+      assert.equal(90, order({ estProfit = 300 }, nil, last))
+      assert.equal(110, order({ estProfit = 520 }, nil, last))
+      local function before(profit)
+        return GC.BoardRows.Compare({ estProfit = 300 }, nil, false, { estProfit = 1 },
+          { buyable = true, quantity = 1, entryTotal = 5, stressProfit = profit }, false, last, nil)
+      end
+      assert.is_true(before(89))
+      assert.is_false(before(91))
+      -- With an answer of its own, that one's profit; never checked, the estimate.
+      local own = { buyable = true, quantity = 1, entryTotal = 5, stressProfit = 55 }
+      assert.equal(55, order({ estProfit = 300 }, own, last))
+      assert.equal(300, order({ estProfit = 300 }, nil, nil))
+    end)
     it("orders by estProfit descending within the same bucket", function()
       local a = { estProfit = 100 }
       local b = { estProfit = 200 }

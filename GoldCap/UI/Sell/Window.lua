@@ -9,6 +9,41 @@ local UI = GC.SellUI
 local List = UI.List
 local ROW, INSP = UI.ROW, UI.INSP
 local Dock, Post = UI.Dock, GC.SellPost
+local itemName = GC.SellUtil.itemName
+
+-- The TO POST deck's last section: stock in the bags the tab cannot key yet (the client has
+-- not said whether it is a commodity, or cannot give its ItemKey -- GC.Sell._waitingStock).
+-- It used to be left out without a word. A heading and a line per item; nothing to post from
+-- until the client answers, and then the rescan files it (GC.Sell.OnItemKeyInfo). The search
+-- narrows it like every other row.
+function ROW.pushWaiting(entries)
+  local shown = {}
+  for _, waiting in ipairs(GC.Sell._waitingStock or {}) do
+    local name = type(waiting.itemName) == "string" and waiting.itemName ~= "" and waiting.itemName
+      or itemName(waiting.itemID)
+    -- ...and the group the GROUPS row picked, by the item's own ID: such stock has no key yet.
+    local inGroup = GC.Sell.InPickedGroup("item:" .. tostring(waiting.itemID))
+    if inGroup and (not UI.chips.search or name:lower():find(UI.chips.search, 1, true)) then
+      shown[#shown + 1] = { kind = "waitItem", name = name, quantity = waiting.quantity,
+        position = { itemID = waiting.itemID, itemName = name } }
+    end
+  end
+  if #shown == 0 then return end
+  entries[#entries + 1] = { kind = "waitHead", count = #shown, position = { itemID = 0 } }
+  for _, entry in ipairs(shown) do entries[#entries + 1] = entry end
+end
+
+-- The heading's title, and its aside for the heading's own hint cell (Row.PaintHeading): run on in
+-- the label, the aside went past the list's edge and was cut mid-word (final review M1).
+function ROW.waitText(entry)
+  if entry.kind == "waitHead" then
+    local open = GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()
+    return UI.fmt.count(GC.L["WAITING FOR THE AUCTION HOUSE %d"], entry.count),
+      open and GC.L["the auction house has not sent details for these yet"]
+        or GC.L["open the auction house once so GoldCap can tell how these sell"]
+  end
+  return ("%s ×%d"):format(entry.name, entry.quantity or 0)
+end
 
 -- The list draws the rows on screen and no more. A row of MY LOTS is some fifty textures and
 -- strings, and with hundreds of lots shown at once the client stopped drawing the list at all:
@@ -22,11 +57,11 @@ List.REPLACE = 0.5     -- of a screen scrolled before the rows are bound again
 List.VIEW_FALLBACK = 600 -- px, while the scroll frame cannot say how tall it is
 List.ALL_UP_TO = 40    -- entries: a list no longer is drawn whole, as it always was
 
--- Which entry a measured height belongs to, across renders. By deck too: a position's stock line
--- says other things on MY LOTS than on TO POST, and may wrap on one and not the other.
+-- Which entry a measured height belongs to, across renders. By deck and by look too: a position's stock
+-- line says other things on MY LOTS than on TO POST, and may wrap on one and not the other.
 function List.EntryKey(entry)
   local p = entry.position or {}
-  return table.concat({ List.ctx and List.ctx.onListed and "lots" or "post", entry.kind, tostring(p.positionKey or p.itemID or ""),
+  return table.concat({ List.ctx and List.ctx.onListed and "lots" or "post", ROW.look, entry.kind, tostring(p.positionKey or p.itemID or ""),
     entry.section and entry.section.id or "", entry.lot and entry.lot.auctionID or "",
     entry.sold and entry.sold.positionKey or "" }, ":")
 end
@@ -146,7 +181,7 @@ function List.Bind(row, entry, i, y)
   -- bound some of them (UI.Dock.Current reads this).
   row.entryIndex = i
   -- Slot-based placement: an entry may claim several ROW_HEIGHT slots (entry.slots) so that one
-  -- row can be a PANEL instead of a line. A position in the list is a card at least ROW.H tall.
+  -- row can be a PANEL instead of a line. A position in the list is at least ROW.H tall.
   local card = UI.Sold.CARDED[entry.kind] and not entry.panel
   local base = card and ROW.H or (entry.slots or 1) * UI.rowHeight
   row:Show()
@@ -280,6 +315,7 @@ function List.OnScroll()
   end
   if List.Leaving() then return end
   List.Place(false)
+  List.Settle()
   -- The dock's gold edge and the keys' frame are painted on the rows (UI/Sell/PostPanel.lua).
   UI.Dock.PaintQueueButton()
 end
@@ -293,9 +329,11 @@ function Dock.Queued()
   -- ...and what the queue held back but the player marked: the walk stops at it too, and the dock
   -- says in red why GoldCap would not list it (owner, 2026-10-10: two items held back below what
   -- they cost, and SKIP on the first left the second unoffered). Not one whose last post may
-  -- still go up: that one waits.
+  -- still go up: that one waits. Nor one with enough up already, whatever else holds it (`also`).
   for _, skip in ipairs(S.queueSkipped) do
-    if skip.reason ~= "awaiting_answer" and skip.reason ~= "enough_listed" then queued[skip.positionKey] = true end
+    if skip.reason ~= "awaiting_answer" and skip.reason ~= "enough_listed" and skip.also ~= "enough_listed" then
+      queued[skip.positionKey] = true
+    end
   end
   return queued
 end

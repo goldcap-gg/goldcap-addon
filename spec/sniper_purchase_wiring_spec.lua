@@ -275,11 +275,14 @@ describe("Sniper purchase wiring", function()
           planDialogPrimaryClick = { "local function planDialogPrimaryClick()",
             "GC.PurchaseCall.Click(planDialogPrimaryClick)" },
           -- WoW: Forever's BUY in the DEALS list bidding at once (GC.Sniper._OneClick): the row's
-          -- own button, inside its click, or the DEALS key's press (GC.Sniper.StepKey), and the plan
-          -- it hands GC.PurchaseCall.Click.
+          -- own button, inside its click, a turn of the mouse wheel over the tab (GC.Sniper._BoardWheel), or
+          -- the DEALS key's press (GC.Sniper.StepKey), and the plan it hands GC.PurchaseCall.Click.
           _RowBuyBid = { "function GC.Sniper._RowBuyBid(row)",
             "if not GC.Sniper._RowBuyBid(row) and not GC.Sniper._RowBuyWaits(row) then onBuyClick(row) end",
-            'return GC.Sniper._RowBuyBid(target) and "bid" or nil' },
+            'return GC.Sniper._RowBuyBid(target) and "bid" or nil', 'if not GC.Sniper._RowBuyBid(row) then return nil end' },
+          _BoardWheel = { "function GC.Sniper._BoardWheel(delta)",
+            'scroll:SetScript("OnMouseWheel", function(_, delta) GC.Sniper._BoardWheel(delta) end)',
+            'f:SetScript("OnMouseWheel", function(_, delta) GC.Sniper._BoardWheel(delta) end)' },
           _PlanRowBuy = { "function GC.Sniper._PlanRowBuy(row)", "GC.PurchaseCall.Click(GC.Sniper._PlanRowBuy, row)" },
         },
         buy = {
@@ -336,11 +339,14 @@ describe("Sniper purchase wiring", function()
       local buy = blankComments(read("GoldCap/UI/BuyFrame.lua"))
       assert.equal(3, #namedAt(sniper, "onDialogPrimaryClick"))
       assert.equal(2, #namedAt(sniper, "planDialogPrimaryClick"))
-      assert.equal(3, #namedAt(sniper, "_RowBuyBid"))
-      -- The button's, in its own OnClick, and the key's, in StepKey: nowhere else.
+      assert.equal(4, #namedAt(sniper, "_RowBuyBid"))
+      assert.equal(3, #namedAt(sniper, "_BoardWheel"))
+      -- The button's, in its own OnClick, the wheel's, and the key's, in StepKey: nowhere else.
       assert.is_truthy(sniper:find('btn:SetScript%("OnClick", function%(%)\n      GC%.Sniper%._keyAim = nil%s*\n      if not GC%.Sniper%._RowBuyBid%(row%)'))
       local stepKey = helper.functionBody(sniper, "function GC.Sniper.StepKey()")
       assert.is_truthy(stepKey:find("GC.Sniper._RowBuyBid(target)", 1, true))
+      local boardWheel = helper.functionBody(sniper, "function GC.Sniper._BoardWheel(delta)")
+      assert.is_truthy(boardWheel:find("GC.Sniper._RowBuyBid(row)", 1, true))
       assert.equal(2, #namedAt(sniper, "_PlanRowBuy"))
       assert.equal(2, #clickCalls(sniper))
       assert.equal(3, #namedAt(buy, "planBuyClick"))

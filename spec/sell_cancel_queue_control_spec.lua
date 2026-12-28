@@ -376,7 +376,7 @@ describe("Sell tab, the cancel queue control", function()
       GC.Sell.OnAuctionCanceled(77); GC.Sell.OnOwnedAuctions()
       row = positionRow()
       assert.is_nil(row.cancelState)
-      assert.equal("Cancel lot", row.action.label)
+      assert.equal("Cancel", row.action.label)
       assert.is_true(row.action.enabled)
       press()
       assert.same({ 77, 78 }, cancelled)
@@ -417,7 +417,7 @@ describe("Sell tab, the cancel queue control", function()
       -- Thrown out by somebody else's message: the row is itself again.
       assert.is_true(GC.SellPost.CancelDropped())
       assert.is_nil(rowOf(2592).cancelState)
-      assert.equal("Cancel lot", rowOf(2592).action.label)
+      assert.equal("Cancel", rowOf(2592).action.label)
     end)
 
     it("cancels on a price that ran out, and on none at all", function()
@@ -562,29 +562,36 @@ describe("Sell tab, the cancel queue control", function()
       end
       return out
     end
+    -- The first section is named in the headings' row, over the names (UI.Look.FoldFirst).
+    local function firstSection() return container.header.fold.title end
 
     it("files a lot worth cancelling under UNDERCUT, with its count", function()
       GC.QuoteCache.Set(quotes(), 23427, 19800, 1000)
       compose(); render()
       local rows = shownRows()
-      assert.equal("section", rows[1].kind)
-      assert.matches("UNDERCUT 1", helper.plain(rows[1].sectionLabel.text), 1, true)
-      assert.matches("worth cancelling", rows[1].sectionLabel.text, 1, true)
-      assert.equal("position", rows[2].kind)
-      assert.equal(2, #rows)
+      assert.equal("UNDERCUT 1", helper.plain(firstSection()))
+      assert.equal("position", rows[1].kind)
+      assert.equal(1, #rows)
+    end)
+
+    -- Seen in a drawing of the tab, 2026-12-27: the dock had no button until the next price came in.
+    it("has its CANCEL as soon as the player turns to MY LOTS", function()
+      compose(); render()
+      container.deckButtons.post.scripts.OnClick(container.deckButtons.post)
+      assert.is_false(container.cancelButton.shown)
+      container.deckButtons.listed.scripts.OnClick(container.deckButtons.listed)
+      assert.is_true(container.cancelButton.shown)
     end)
 
     it("files a lot nobody has judged yet under HOLDING", function()
       compose(); render() -- no quote: nothing is queued
-      local rows = shownRows()
-      assert.equal("section", rows[1].kind)
-      assert.matches("HOLDING 1", helper.plain(rows[1].sectionLabel.text), 1, true)
-      assert.equal("position", rows[2].kind)
+      assert.equal("HOLDING 1", helper.plain(firstSection()))
+      assert.equal("position", shownRows()[1].kind)
     end)
 
     it("says how much of the stock is listed, and that none of it has sold yet", function()
       compose(); render()
-      assert.matches("400 listed · none sold yet", shownRows()[2].itemStock.text, 1, true)
+      assert.matches("400 listed · none sold yet", shownRows()[1].itemStock.text, 1, true)
     end)
 
     -- HOLDING too (owner, 2026-12-11): the button was only on the rows worth cancelling, and any other
@@ -592,9 +599,9 @@ describe("Sell tab, the cancel queue control", function()
     it("puts Cancel lot on every row with a lot up, and one press takes it, priced or not", function()
       compose(); render()
       assert.equal(0, #GC.SellState.cancelEntries)
-      local action = shownRows()[2].action
+      local action = shownRows()[1].action
       assert.is_true(action.shown)
-      assert.equal("Cancel lot", action.label)
+      assert.equal("Cancel", action.label)
       assert.equal("Cancel lot", action.helpKey)
       action.scripts.OnClick(action)
       assert.equal(1, cancelCalls)
@@ -610,11 +617,11 @@ describe("Sell tab, the cancel queue control", function()
       assert.is_nil(ROW.cancelLot(position)) -- the cancel would refuse it
       GC.SellUI.CostDialog.CanSetCost = function() return true end
       compose(); render()
-      assert.equal("Cancel lot", shownRows()[2].action.label)
+      assert.equal("Cancel", shownRows()[1].action.label)
       GC.SellUI.chips.nocost = true
       GC.SellViewModel.Deck = function(positions) return positions end
       render()
-      assert.equal("Set cost", shownRows()[2].action.label)
+      assert.equal("Set cost", shownRows()[1].action.label)
       GC.SellUI.chips.nocost = false
     end)
 
@@ -629,7 +636,7 @@ describe("Sell tab, the cancel queue control", function()
     it("opens the panel on the lots themselves: YOUR LOTS first, each with its own Cancel lot", function()
       GC.QuoteCache.Set(quotes(), 23427, 19800, 1000)
       compose(); render()
-      local position = shownRows()[2]
+      local position = shownRows()[1]
       position.scripts.OnClick(position)
       local kinds = {}
       for _, row in ipairs(shownRows()) do if row.inPanel then kinds[#kinds + 1] = row.kind end end

@@ -154,12 +154,15 @@ local function wallWords(book)
   return words
 end
 
---- A click on a level of THE BOOK: the row's price becomes a copper under `unit`, or `unit` itself
--- when the level is the seller's own, written where the price chips write theirs (Inspector.lua).
+--- A click on a level of THE BOOK: the row's price becomes the next price under `unit` the lot can
+-- go up at (GC.Flips.SilverDown: an item's in whole silver), or `unit` itself when the level is the
+-- seller's own, written where the price chips write theirs (Inspector.lua). A copper under it was
+-- rounded up again to post: 14g 99s 99c went up at 15g, over the level clicked (owner, 2026-12-28).
 function Book.PickLevel(row, unit, mine)
   local key = row and row.position and GC.SellUtil.overrideKey(row.position)
   if not key or type(unit) ~= "number" or unit <= 0 then return end
-  local price = mine and unit or math.max(1, unit - 1)
+  local commodity = GC.SellPositions.IsCommodity(row.position)
+  local price = mine and unit or GC.Flips.SilverDown(math.max(0, unit - 1), commodity) or unit
   -- A Confirm armed with the old price is let go: it would send that one.
   if GC.SellState.priceOverrides[key] ~= price then GC.SellPost.WalkAway() end
   GC.SellState.priceOverrides[key] = price

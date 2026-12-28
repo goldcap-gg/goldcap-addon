@@ -213,8 +213,8 @@ describe("Sell tab, every tradeable bag item gets a row", function()
     for _, candidate in ipairs(GC.SellUI.rows) do
       if candidate:IsShown() and candidate.kind == "position" then row = candidate end
     end
-    assert.matches("level 17", row.cells.item.text, 1, true)
-    assert.is_nil(row.cells.item.text:find("level 1|", 1, true))
+    assert.matches("level 17", row.itemStock.text, 1, true)
+    assert.is_nil(row.itemStock.text:find("level 1|", 1, true))
   end)
 
   -- The footer names the pet that went up, as the dock did a second before -- not "Pet Cage",
@@ -768,7 +768,7 @@ describe("Sell tab, every tradeable bag item gets a row", function()
     for _, candidate in ipairs(GC.SellUI.rows) do
       if candidate:IsShown() and candidate.kind == "position" then row = candidate end
     end
-    assert.matches("ilvl 619", row.cells.item.text, 1, true)
+    assert.matches("ilvl 619", row.itemStock.text, 1, true)
     local shown = {}
     _G.GameTooltip = { SetOwner = function() end, Show = function() end, AddLine = function() end,
       SetBagItem = function(_, bag, slot) shown.bag, shown.slot = bag, slot end,
@@ -835,7 +835,7 @@ describe("Sell tab, every tradeable bag item gets a row", function()
     for _, candidate in ipairs(GC.SellUI.rows) do
       if candidate:IsShown() and candidate.kind == "position" then row = candidate end
     end
-    assert.is_nil(row.cells.item.text:find("ilvl", 1, true))
+    assert.is_nil((row.cells.item.text .. row.itemStock.text):find("ilvl", 1, true))
     GC.ForeverScan = nil
   end)
 
@@ -849,7 +849,7 @@ describe("Sell tab, every tradeable bag item gets a row", function()
     for _, candidate in ipairs(GC.SellUI.rows) do
       if candidate:IsShown() and candidate.kind == "position" then row = candidate end
     end
-    assert.matches("ilvl 619", row.cells.item.text, 1, true)
+    assert.matches("ilvl 619", row.itemStock.text, 1, true)
     assert.matches("no market figure for this item level",
       GC.SellViewModel.Expansion(positionOf("item:222:619:0:0")).factsText or "", 1, true)
   end)

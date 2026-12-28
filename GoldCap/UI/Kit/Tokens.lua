@@ -17,15 +17,18 @@ GC.Kit.Tokens = Tokens
 local c = {
   -- Five steps of text: titles, body, secondary, labels, faint.
   text1 = hex("F3F1EC"), text2 = hex("C3C8D0"), text3 = hex("8B93A0"), text4 = hex("6F7885"), text5 = hex("4F5763"),
-  -- The window: a vertical gradient between these two, a faint white edge. 93% opaque, so the
-  -- world shows through a little (the owner's call, 2026-10-09). Over the auction house its own
-  -- rows show faintly too: at 95% they already did (seen in game), and nothing can blur them.
-  windowTop = hex("151921", 0.93), windowBottom = hex("0C0E13", 0.93), windowBorder = { 1, 1, 1, 0.14 },
+  -- The window: a vertical gradient between these two, a faint white edge. Opaque: at 93% the world and
+  -- the auction house behind it lightened the whole window and showed through its rows (owner,
+  -- 2026-12-27: a bit darker, as the design is drawn). The dark fills here, the popup, the raised panel
+  -- and the Sold tiles with them, stand 6 of 255 under the design's (151921 to 0C0E13): the game's own
+  -- Brightness lifts every dark by about that much at 55, and the window read lighter than the design
+  -- it was drawn from (measured on the owner's screen, 2026-12-28).
+  windowTop = hex("0F131B"), windowBottom = hex("06080D"), windowBorder = { 1, 1, 1, 0.14 },
   -- Glass: rows, cards and panels inside the window, white at a few percent over the dark.
   glassTop = { 1, 1, 1, 0.035 }, glassBottom = { 1, 1, 1, 0.02 }, glassBorder = { 1, 1, 1, 0.075 },
   -- A panel over the window (the inspector, menus, dialogs): denser, with a shadow.
-  popup = { 0.086, 0.102, 0.133, 0.98 }, popupBorder = { 1, 1, 1, 0.09 },
-  raised = hex("1B2029"),
+  popup = { 0.062, 0.078, 0.110, 0.98 }, popupBorder = { 1, 1, 1, 0.09 },
+  raised = hex("151A23"),
   hairline = { 1, 1, 1, 0.06 },
   gold = hex("E8B04B"), goldText = hex("F7CF5A"),
   profit = hex("6EE7A0"), loss = hex("FF8A8A"), lossFill = hex("E25A5E"),
@@ -44,8 +47,9 @@ local c = {
   primaryTop = hex("E8B04B"), primaryBottom = hex("E8B04B"), primaryText = hex("160F04"),
   frameTint = { 1, 1, 1, 0.14 },
   -- The rail's own fill, top and bottom (the mock's `--rail`): equal stops are a flat fill. Today's is
-  -- black at 22%; a skin's rail labels (railIdle, railActive) are chosen against its own.
-  railTop = { 0, 0, 0, 0.22 }, railBottom = { 0, 0, 0, 0.22 },
+  -- black at 32%: the design's 22% on a window this dark no longer told the rail from it. A skin's rail
+  -- labels (railIdle, railActive) are chosen against its own.
+  railTop = { 0, 0, 0, 0.32 }, railBottom = { 0, 0, 0, 0.32 },
   -- The fills of a plate (a rail button, a tab, a button in a skin that frames them): top and bottom,
   -- idle and selected. The plain look draws no plate, so nothing reads these there.
   plateTop = hex("1B2029"), plateBottom = hex("12151B"), plateOnTop = hex("2A2F3A"), plateOnBottom = hex("1B2029"),
@@ -67,8 +71,8 @@ local c = {
   -- Lettering on the loss fill (the same red in every skin).
   onLoss = { 0.102, 0.024, 0.024, 1 },
   -- The Sold window's tile fills (a tile, the road, the banner, an empty slot) and its faint text.
-  soldTile = { 0.071, 0.078, 0.098, 1 }, soldRoad = { 0.117, 0.112, 0.105, 1 },
-  soldBanner = { 0.099, 0.138, 0.109, 1 }, soldEmpty = { 0.063, 0.071, 0.090, 1 },
+  soldTile = { 0.047, 0.054, 0.074, 1 }, soldRoad = { 0.093, 0.088, 0.081, 1 },
+  soldBanner = { 0.075, 0.114, 0.085, 1 }, soldEmpty = { 0.039, 0.047, 0.066, 1 },
   soldFaint = { 0.459, 0.451, 0.435, 1 },
   soldGold = hex("E8C15A"), soldSilver = hex("C9CED6"), soldCopper = hex("D08A5A"), soldGreen = hex("5FD38D"), soldDim = hex("9D9D9D"),
   dealMuted = hex("8C8A85"), rowDim = hex("8F8D88"),

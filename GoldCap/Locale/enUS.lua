@@ -83,7 +83,6 @@ GC.Locales.enUS = {
   ["%s listed · %d min ago"] = "%s listed · %d min ago",
   ["%s listed · just now"] = "%s listed · just now",
   ["%s needs a number, for example /gc weights %s 1.5"] = "%s needs a number, for example /gc weights %s 1.5",
-  ["%s under you"] = "%s under you",
   ["%s units in %d prices"] = "%s units in %d prices",
   ["%s · %s under market"] = "%s · %s under market",
   ["%s · at market price"] = "%s · at market price",
@@ -117,7 +116,6 @@ GC.Locales.enUS = {
   ["AUTO · WAITING FOR YOU"] = "AUTO · WAITING FOR YOU",
   ["AUTO · WAITING: YOUR AH SEARCH"] = "AUTO · WAITING: YOUR AH SEARCH",
   ["AUTO · WAITING: ANOTHER ADDON"] = "AUTO · WAITING: ANOTHER ADDON",
-  ["AUTOMATION & ALERTS"] = "AUTOMATION & ALERTS",
   ["AVOID"] = "AVOID",
   ["Above this 24-hour rise the resale exit price is treated as spike-inflated and priced down."] =
     "Above this 24-hour rise the resale exit price is treated as spike-inflated and priced down.",
@@ -133,11 +131,9 @@ GC.Locales.enUS = {
   ["The auction house did not answer. GoldCap asks again on its own."] =
     "The auction house did not answer. GoldCap asks again on its own.",
   ["Auction House is not open"] = "Auction House is not open",
-  ["Auto-scan on next AH visit"] = "Auto-scan on next AH visit",
   ["Auto: keeps Full Scan running continuously, yielding instantly whenever you buy, search the Auction House yourself, or check your mail. Click to toggle."] =
     "Auto: keeps Full Scan running continuously, yielding instantly whenever you buy, search the Auction House yourself, or check your mail. Click to toggle.",
   ["Avoid"] = "Avoid",
-  ["BOOKS %d/%d"] = "BOOKS %d/%d",
   ["BUY %d"] = "BUY %d",
   ["BUY (unverified)"] = "BUY (unverified)",
   ["Background check"] = "Background check",
@@ -154,7 +150,6 @@ GC.Locales.enUS = {
   ["Buy it whole instead"] = "Buy it whole instead",
   ["Buy less"] = "Buy less",
   ["Buy run"] = "Buy run",
-  ["Buy cap (% of usual price)"] = "Buy cap (% of usual price)",
   ["Buy: %s · %d lines · %d to buy · %d at the vendor · spent %s · left ~%s"] = "Buy: %s · %d lines · %d to buy · %d at the vendor · spent %s · left ~%s",
   ["Buy: no run selected."] = "Buy: no run selected.",
   ["CANCEL %d"] = "CANCEL %d",
@@ -200,7 +195,6 @@ GC.Locales.enUS = {
   ["Makes %s"] = "Makes %s",
   ["Market"] = "Market",
   ["Market %s · unverified until a live Check"] = "Market %s · unverified until a live Check",
-  ["Max units per buy"] = "Max units per buy",
   ["Mount cost cleared."] = "Mount cost cleared.",
   ["Mount cost set to %s."] = "Mount cost set to %s.",
   ["Needs gold"] = "Needs gold",
@@ -245,7 +239,6 @@ GC.Locales.enUS = {
   ["Play a little longer for an estimate of your pace."] = "Play a little longer for an estimate of your pace.",
   ["RAISE CAP TO %s"] = "RAISE CAP TO %s",
   ["SET CAP TO %s"] = "SET CAP TO %s",
-  ["RISK CHECKS"] = "RISK CHECKS",
   ["ROAD TO 40"] = "ROAD TO 40",
   ["Raise cap to %s"] = "Raise cap to %s",
   ["Road to 40 with GoldCap: %s of %s for my mount (%d%%)."] =
@@ -336,7 +329,6 @@ GC.Locales.enUS = {
   ["Archived"] = "Archived",
   ["Restore %s"] = "Restore %s",
   ["COST"] = "COST",
-  ["COST / UNIT"] = "COST / UNIT",
   ["Can't price this"] = "Can't price this",
   ["Cancel"] = "Cancel",
   ["Cancel lot?"] = "Cancel lot?",
@@ -385,18 +377,13 @@ GC.Locales.enUS = {
   ["This lot holds more units than your Max units per buy."] =
     "This lot holds more units than your Max units per buy.",
   ["Could not find the queue's next lot to cancel. Try again"] = "Could not find the queue's next lot to cancel. Try again",
-  ["DEFAULTS"] = "DEFAULTS",
   ["DISC"] = "DISC",
-  ["DISPLAY"] = "DISPLAY",
   ["DONE"] = "DONE",
-  ["Default listing length for the Sell tab."] = "Default listing length for the Sell tab.",
-  ["Default: %s"] = "Default: %s",
   ["Deletes a hand-entered cost you typed into Set cost, never a purchase GoldCap itself captured or matched to your mail."] =
     "Deletes a hand-entered cost you typed into Set cost, never a purchase GoldCap itself captured or matched to your mail.",
   ["Discount"] = "Discount",
   ["Discount vs market value from your GoldCap import"] =
     "Discount vs market value from your GoldCap import",
-  ["Dump-trend cap %"] = "Dump-trend cap %",
   ["Duration"] = "Duration",
   ["Enlarge the window to see details"] = "Enlarge the window to see details",
   ["Enter a whole quantity"] = "Enter a whole quantity",
@@ -408,7 +395,6 @@ GC.Locales.enUS = {
   ["Fetching a fresh price for this lot. Press Cancel lot again in a moment"] = "Fetching a fresh price for this lot. Press Cancel lot again in a moment",
   ["Finish the pending post first"] = "Finish the pending post first",
   ["Finish the pending post or repost first"] = "Finish the pending post or repost first",
-  ["Font scale"] = "Font scale",
   ["From goldcap.gg: manage it there"] = "From goldcap.gg: manage it there",
   ["Full pass over them: %.1fs"] = "Full pass over them: %.1fs",
   ["Full pass over them: measuring..."] = "Full pass over them: measuring...",
@@ -467,7 +453,6 @@ GC.Locales.enUS = {
   ["Language"] = "Language",
   ["Language changed. Type /reload to apply it everywhere."] = "Language changed. Type /reload to apply it everywhere.",
   ["Skin"] = "Skin",
-  ["Applies after a reload"] = "Applies after a reload",
   ["Reload now"] = "Reload now",
   ["the chosen skin could not be applied, so this session uses the GoldCap skin"] =
     "the chosen skin could not be applied, so this session uses the GoldCap skin",
@@ -486,13 +471,8 @@ GC.Locales.enUS = {
   ["MARKET"] = "MARKET",
   ["MARKET / UNIT"] = "MARKET / UNIT",
   ["MATCH"] = "MATCH",
-  ["MY LOTS %d"] = "MY LOTS %d",
   ["Market per unit"] = "Market per unit",
   ["Market reference"] = "Market reference",
-  ["Max wallet per buy %"] = "Max wallet per buy %",
-  ["Min profit per buy (gold)"] = "Min profit per buy (gold)",
-  ["%s: min profit per buy"] = "%s: min profit per buy",
-  ["%s: min profit per item"] = "%s: min profit per item",
   ["On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum."] =
     "On %s, skip a buy unless the whole buy clears at least this much after the AH cut. Type it like 20c, 5s or 1g. 0 means no minimum.",
   ["On %s, skip an item unless the one piece clears at least this much after the AH cut. Type it like 45s, 1g or 1g 50s. 0 means no minimum."] =
@@ -503,7 +483,6 @@ GC.Locales.enUS = {
   ["Type it with a unit: 50c, 5s or 1g"] = "Type it with a unit: 50c, 5s or 1g",
   ["At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger."] =
     "At 5% or more, a lead under the vendor price may spend half your wallet, one under the market a quarter, or this share if larger.",
-  ["Min return per buy %"] = "Min return per buy %",
   ["Missing cost"] = "Missing cost",
   ["NO COST"] = "NO COST",
   ["NO LIVE PRICE YET"] = "NO LIVE PRICE YET",
@@ -546,27 +525,15 @@ GC.Locales.enUS = {
   ["Open the Auction House first."] = "Open the Auction House first.",
   ["Open the Auction House to begin scanning."] = "Open the Auction House to begin scanning.",
   ["Open the deals board. /gc for commands."] = "Open the deals board. /gc for commands.",
-  ["POSTING"] = "POSTING",
   ["POSTING…"] = "POSTING…",
   ["PRICE"] = "PRICE",
-  ["PRICE / UNIT"] = "PRICE / UNIT",
   ["PRICE ROSE %.1fx"] = "PRICE ROSE %.1fx",
-  ["PRICING %d/%d"] = "PRICING %d/%d",
   ["PRICING…"] = "PRICING…",
   ["PROFIT"] = "PROFIT",
   ["PROFIT / UNIT"] = "PROFIT / UNIT",
   ["Pair or update the GoldCap Companion to see profit from goldcap.gg"] = "Pair or update the GoldCap Companion to see profit from goldcap.gg",
   ["Paste your realm string from goldcap.gg and press Import."] = "Paste your realm string from goldcap.gg and press Import.",
   ["Per-unit price of this auction"] = "Per-unit price of this auction",
-  ["Play a sound when a checked deal turns SAFE."] = "Play a sound when a checked deal turns SAFE.",
-  ["Deal sound"] =
-    "Deal sound",
-  ["The sound a deal makes when it turns SAFE or a new one shows up. Pick one to hear it."] =
-    "The sound a deal makes when it turns SAFE or a new one shows up. Pick one to hear it.",
-  ["Even with sound effects off"] =
-    "Even with sound effects off",
-  ["On: the deal sound plays at the game's master volume, even with sound effects muted. Off: it follows the sound effects volume."] =
-    "On: the deal sound plays at the game's master volume, even with sound effects muted. Off: it follows the sound effects volume.",
   ["Coins"] =
     "Coins",
   ["Whisper"] =
@@ -612,7 +579,6 @@ GC.Locales.enUS = {
   ["READY"] = "READY",
   ["REFRESH"] = "REFRESH",
   ["REFUSED %d"] = "REFUSED %d",
-  ["RESET WINDOW"] = "RESET WINDOW",
   ["Reason"] = "Reason",
   ["Refresh"] = "Refresh",
   ["Refresh waiting for prior result"] = "Refresh waiting for prior result",
@@ -633,10 +599,8 @@ GC.Locales.enUS = {
   ["SAFE +%s"] = "SAFE +%s",
   ["SAFE = the live check approved this buy, at the profit shown"] =
     "SAFE = the live check approved this buy, at the profit shown",
-  ["SAVED INSTANTLY · ESC OR DONE TO CLOSE"] = "SAVED INSTANTLY · ESC OR DONE TO CLOSE",
   ["SCAN"] = "SCAN",
   ["SCANNING…"] = "SCANNING…",
-  ["SESSION %s%s · BUYS %d"] = "SESSION %s%s · BUYS %d",
   ["Sales are costed from your oldest units first"] = "Sales are costed from your oldest units first",
   ["Sales evidence"] = "Sales evidence",
   ["Sell it on the AH"] = "Sell it on the AH",
@@ -656,8 +620,6 @@ GC.Locales.enUS = {
   ["You can wear it in %d levels"] = "You can wear it in %d levels",
   ["You can wear it next level"] = "You can wear it next level",
   ["Not an upgrade for your %s: nothing here you use"] = "Not an upgrade for your %s: nothing here you use",
-  ["Sell tab posts one rung above the cheapest ask when the book says it sells just as fast."] =
-    "Sell tab posts one rung above the cheapest ask when the book says it sells just as fast.",
   ["Sell-through"] = "Sell-through",
   ["Sellers"] = "Sellers",
   ["Sells too rarely: you would be holding it for a long time."] =
@@ -673,34 +635,34 @@ GC.Locales.enUS = {
   ["Sold in the last 24h"] = "Sold in the last 24h",
   ["Sold/day"] = "Sold/day",
   ["Sort by it to decide what to Check first, not to decide what to buy."] = "Sort by it to decide what to Check first, not to decide what to buy.",
-  ["Sound on SAFE deal"] = "Sound on SAFE deal",
   ["Source"] = "Source",
   ["Source age"] = "Source age",
-  ["Spike-trend threshold %"] = "Spike-trend threshold %",
   ["Split into reagents (craft %d×)"] = "Split into reagents (craft %d×)",
-  ["Start scanning as soon as the auction house opens."] =
-    "Start scanning as soon as the auction house opens.",
-  ["Open GoldCap with the auction house"] = "Open GoldCap with the auction house",
-  ["Show the GoldCap window as soon as the auction house opens."] = "Show the GoldCap window as soon as the auction house opens.",
-  ["Off: open it from the GoldCap tab at the bottom of the auction house, or type /gc sniper."] = "Off: open it from the GoldCap tab at the bottom of the auction house, or type /gc sniper.",
   ["Game language"] = "Game language",
   ["Status"] = "Status",
-  ["Stop and open the buy window on your price"] = "Stop and open the buy window on your price",
   ["DEALS: next step"] = "DEALS: next step",
   ["DEALS: next deal"] = "DEALS: next deal",
   ["DEALS: previous deal"] = "DEALS: previous deal",
   ["DEALS: hide deal"] = "DEALS: hide deal",
-  ["Mouse wheel on the buy window"] = "Mouse wheel on the buy window",
-  ["Buy from the list in one click"] = "Buy from the list in one click",
+  ["Buy with the mouse wheel"] = "Buy with the mouse wheel",
+  ["To post"] = "To post",
+  ["My lots"] = "My lots",
+  ["WHEEL"] = "WHEEL",
+  ["Lit: each turn of the mouse wheel anywhere on this tab buys the deal framed in gold, once its lightning mark has been up for half a second. Dark: the wheel scrolls the list. It is dark again each time you open the auction house."] =
+    "Lit: each turn of the mouse wheel anywhere on this tab buys the deal framed in gold, once its lightning mark has been up for half a second. Dark: the wheel scrolls the list. It is dark again each time you open the auction house.",
+  ["The wheel buys. Press the button to scroll again"] = "The wheel buys. Press the button to scroll again",
   ["On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row. If you press sooner, the button reads “...” until the mark comes up: press again to buy. The buy window opens only if something changed. When off, BUY always opens the buy window."] =
     "On: BUY in the DEALS list buys at once while it shows a lightning mark, a moment after your pointer comes onto the row. If you press sooner, the button reads “...” until the mark comes up: press again to buy. The buy window opens only if something changed. When off, BUY always opens the buy window.",
   ["Buying"] = "Buying",
-  ["Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
-    "Each turn of the mouse wheel over the buy window presses its main button: Check, Buy or Confirm, one step per turn. To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings.",
+  ["Post with the mouse wheel"] = "Post with the mouse wheel",
+  ["Lit: each turn of the mouse wheel anywhere on this tab posts the item framed in gold, once it has been there for half a second. Rest the cursor on another item and the wheel posts that one. An item that would lose you money, or one the game asks you to confirm, is passed over. Dark: the wheel scrolls the list. It is dark again each time you open the auction house."] =
+    "Lit: each turn of the mouse wheel anywhere on this tab posts the item framed in gold, once it has been there for half a second. Rest the cursor on another item and the wheel posts that one. An item that would lose you money, or one the game asks you to confirm, is passed over. Dark: the wheel scrolls the list. It is dark again each time you open the auction house.",
+  ["The wheel posts. Press the button to scroll again"] = "The wheel posts. Press the button to scroll again",
+  ["Passed over %s: %s"] = "Passed over %s: %s",
+  ["the game asks you to confirm it"] = "the game asks you to confirm it",
   ["Stress exit unit"] = "Stress exit unit",
   ["Stress profit"] = "Stress profit",
   ["THE BOOK"] = "THE BOOK",
-  ["TO POST %d"] = "TO POST %d",
   ["TREND"] = "TREND",
   ["Tell GoldCap what you actually paid for these units."] =
     "Tell GoldCap what you actually paid for these units.",
@@ -758,7 +720,6 @@ GC.Locales.enUS = {
   ["Total: %s"] = "Total: %s",
   ["Type a price in gold, or clear the box to use GoldCap's"] =
     "Type a price in gold, or clear the box to use GoldCap's",
-  ["UNDER YOU"] = "UNDER YOU",
   ["UNDERCUT"] = "UNDERCUT",
   ["UNIT"] = "UNIT",
   ["Unit price"] = "Unit price",
@@ -773,14 +734,12 @@ GC.Locales.enUS = {
   ["WATCH (computed SAFE)"] = "WATCH (computed SAFE)",
   ["WATCH = the live check refused it. Hover the row for the reason"] =
     "WATCH = the live check refused it. Hover the row for the reason",
-  ["WHAT COUNTS AS A DEAL"] = "WHAT COUNTS AS A DEAL",
   ["WHAT TO DO"] = "WHAT TO DO",
   ["WHAT YOU PAID"] = "WHAT YOU PAID",
   ["Waiting for Auction House…"] = "Waiting for Auction House…",
   ["Waiting for a live price"] = "Waiting for a live price",
   ["Waiting for the Auction House…"] = "Waiting for the Auction House…",
   ["Waiting for the purchase to finish…"] = "Waiting for the purchase to finish…",
-  ["Wall absorb window (hours)"] = "Wall absorb window (hours)",
   ["Watching closely: %d item%s"] = "Watching closely: %d item%s",
   ["Watching: pinned, but not a deal right now"] = "Watching: pinned, but not a deal right now",
   ["What one of these actually cost you, averaged over the purchases still on hand."] =
@@ -788,9 +747,6 @@ GC.Locales.enUS = {
   ["What to do"] = "What to do",
   ["What you clear on one unit if it sells at the market price: sale price, minus the 5% Auction House cut, minus your cost."] =
     "What you clear on one unit if it sells at the market price: sale price, minus the 5% Auction House cut, minus your cost.",
-  ["When a listing meets a price you set on the site, stop scanning and open its buy window."] =
-    "When a listing meets a price you set on the site, stop scanning and open its buy window.",
-  ["Window position & size"] = "Window position & size",
   ["Won't buy"] = "Won't buy",
   ["Worst case back"] = "Worst case back",
   ["YOU GET"] = "YOU GET",
@@ -834,9 +790,9 @@ GC.Locales.enUS = {
   ["auto: paused"] = "auto: paused",
   ["auto: browsing gear"] = "auto: browsing gear",
   ["below the %s breakeven"] = "below the %s breakeven",
+  ["below cost"] = "below cost",
   ["below the %s you paid"] = "below the %s you paid",
   ["big buy"] = "big buy",
-  ["bought %d for %s"] = "bought %d for %s",
   ["bought %d"] = "bought %d",
   ["bought %d x %s"] = "bought %d x %s",
   ["bought %d after AH close"] = "bought %d after AH close",
@@ -1116,7 +1072,46 @@ GC.Locales.enUS = {
   ["Sold at the AH value of %s, the %d make %s."] = "Sold at the AH value of %s, the %d make %s.",
   ["If it must sell now, a copper under the next listing at %s: %s."] = "If it must sell now, a copper under the next listing at %s: %s.",
   ["STRESS EXIT"] = "STRESS EXIT",
-  ["SESSION %s · SAFE %s · BUYS %d"] = "SESSION %s · SAFE %s · BUYS %d",
+  ["This visit"] = "This visit",
+  ["Bought: %d, spent: %s"] = "Bought: %d, spent: %s",
+  ["What they should make once sold: %s"] = "What they should make once sold: %s",
+  ["1 buy"] = "1 buy",
+  ["%d buys"] = "%d buys",
+  ["profit once all of it sells"] = "profit once all of it sells",
+  ["deals sniped"] = "deals sniped",
+  ["spent"] = "spent",
+  ["return"] = "return",
+  ["Best finds"] = "Best finds",
+  ["bought for %s"] = "bought for %s",
+  ["bought %d for %s"] = "bought %d for %s",
+  ["Click for your best finds."] = "Click for your best finds.",
+  ["Not looking for deals"] = "Not looking for deals",
+  ["Press AUTO to start"] = "Press AUTO to start",
+  ["Waiting for you to buy, %s s"] = "Waiting for you to buy, %s s",
+  ["Waiting for you, %s s"] = "Waiting for you, %s s",
+  ["Waiting, %s s"] = "Waiting, %s s",
+  ["Scanning the auction house"] = "Scanning the auction house",
+  ["Looking for new listings"] = "Looking for new listings",
+  ["Looking through pets"] = "Looking through pets",
+  ["Looking through armor"] = "Looking through armor",
+  ["Looking through weapons"] = "Looking through weapons",
+  ["Next check in %s s"] = "Next check in %s s",
+  ["Checking %s items"] = "Checking %s items",
+  ["Looking through the auction house"] = "Looking through the auction house",
+  ["Looking for deals"] = "Looking for deals",
+  ["No deals"] = "No deals",
+  ["1 deal"] = "1 deal",
+  ["%s in the last 5 min"] = "%s in the last 5 min",
+  ["%s in 5 min"] = "%s in 5 min",
+  ["AUTO in the last 5 minutes"] = "AUTO in the last 5 minutes",
+  ["Looked cheap"] = "Looked cheap",
+  ["Checked at the auctioneer"] = "Checked at the auctioneer",
+  ["Worth buying"] = "Worth buying",
+  ["A full scan is running."] = "A full scan is running.",
+  ["The next full scan is in %s min."] = "The next full scan is in %s min.",
+  ["A full scan can start now."] = "A full scan can start now.",
+  ["Searching"] = "Searching",
+  ["Scanning"] = "Scanning",
   ["ALL ON GOLDCAP.GG"] = "ALL ON GOLDCAP.GG",
   ["buy at %s or less, vendor pays %s"] = "buy at %s or less, vendor pays %s",
   ["buy at %s or less, AH value %s"] = "buy at %s or less, AH value %s",
@@ -1374,7 +1369,7 @@ GC.Locales.enUS = {
   ["SELLING %d"] = "SELLING %d",
   ["NOT SELLING %d"] = "NOT SELLING %d",
   ["POST lists these"] = "POST lists these",
-  ["click one to post it"] = "click one to post it",
+  ["Tick one to have POST list it."] = "Tick one to have POST list it.",
   ["Selling"] = "Selling",
   ["Not selling"] = "Not selling",
   ["POST lists it, and so does the key for posting the next item."] = "POST lists it, and so does the key for posting the next item.",
@@ -1385,10 +1380,8 @@ GC.Locales.enUS = {
   ["POST passes it by until you close the auction house. Click to have POST list it again."] =
     "POST passes it by until you close the auction house. Click to have POST list it again.",
   ["Mark what to sell with the circle"] = "Mark what to sell with the circle",
-  ["PROCEEDS"] = "PROCEEDS",
   ["What everything POST lists brings in if it sells at these prices, after the auction house's 5% cut."] = "What everything POST lists brings in if it sells at these prices, after the auction house's 5% cut.",
   ["What your lots bring in if they all sell, after the auction house's 5% cut."] = "What your lots bring in if they all sell, after the auction house's 5% cut.",
-  ["PROCEEDS less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it."] = "PROCEEDS less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it.",
   ["HOW MANY"] = "HOW MANY",
   ["MAX"] = "MAX",
   ["skipped"] = "skipped",
@@ -1562,8 +1555,6 @@ GC.Locales.enUS = {
   ["under group floor"] = "under group floor",
   ["the market is under your group's floor. Type a price to post anyway"] = "the market is under your group's floor. Type a price to post anyway",
   -- Followed groups: cancel by a group's floor, and the cancel threshold.
-  ["Min. undercut to cancel (%)"] = "Min. undercut to cancel (%)",
-  ["Cancel only when someone undercuts you by more than this percent. At 0 any undercut counts. Lots far below their value are always queued."] = "Cancel only when someone undercuts you by more than this percent. At 0 any undercut counts. Lots far below their value are always queued.",
   ["small undercut"] = "small undercut",
   ["relisting would go under your group's floor. Hold"] = "relisting would go under your group's floor. Hold",
   ["undercut by less than your cancel setting. Hold"] = "undercut by less than your cancel setting. Hold",
@@ -1576,8 +1567,6 @@ GC.Locales.enUS = {
   ["Press again to cancel the next lot"] = "Press again to cancel the next lot",
   ["Stopped: 20 seconds without a press"] = "Stopped: 20 seconds without a press",
   ["Stop"] = "Stop",
-  ["VENDOR"] = "VENDOR",
-  ["Better at vendor"] = "Better at vendor",
   ["Forget kept items"] = "Forget kept items",
   ["Sell to vendor lists unbound items a vendor pays as much for as the auction house would after its cut, judged only by an auction house price from the last 24 hours, never by the prices built into the addon. Grey items are left to the vendor window's own Sell All Junk button."] = "Sell to vendor lists unbound items a vendor pays as much for as the auction house would after its cut, judged only by an auction house price from the last 24 hours, never by the prices built into the addon. Grey items are left to the vendor window's own Sell All Junk button.",
   ["Sell to vendor"] = "Sell to vendor",
@@ -1616,12 +1605,7 @@ GC.Locales.enUS = {
   ["Hide this panel"] = "Hide this panel",
   ["The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off."] =
     "The GoldCap button at the window's edge brings it back. SETTINGS, DISPLAY turns both off.",
-  ["Profession window panel"] = "Profession window panel",
-  ["GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there."] =
-    "GoldCap beside the profession window: what is worth crafting, your craft queue, and the button that brings them back. When off, GoldCap shows nothing there.",
   ["Note at vendors"] = "Note at vendors",
-  ["Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more."] =
-    "Beside a vendor's window: how many items in your bags fetch more on the auction house, and how much more.",
   ["Show the GoldCap panel: Worth crafting and your craft queue."] = "Show the GoldCap panel: Worth crafting and your craft queue.",
   ["1 more recipe makes no profit now."] = "1 more recipe makes no profit now.",
   ["%d more recipes make no profit now."] = "%d more recipes make no profit now.",
@@ -1772,7 +1756,6 @@ GC.Locales.enUS = {
   ["Posting %s: %d of %d done"] = "Posting %s: %d of %d done",
   ["your default from Settings"] = "your default from Settings",
   ["%s never posts under %s"] = "%s never posts under %s",
-  ["Default price"] = "Default price",
   ["Every item opens at this price. A group's floor still holds, and a price under what you paid still shows in red."] = "Every item opens at this price. A group's floor still holds, and a price under what you paid still shows in red.",
   ["Sells here within a day"] = "Sells here within a day",
   ["Sells here in about 1 day"] = "Sells here in about 1 day",
@@ -1968,12 +1951,12 @@ GC.Locales.enUS = {
   ["Keeps coming back"] = "Keeps coming back",
   ["Earns under %s"] = "Earns under %s",
   ["Raise: next price is %d%% higher"] = "Raise: next price is %d%% higher",
-  ["Your %d already up cover about %d h of sales. Type a number or press MAX to post more."] =
-    "What you already have up (%d) covers about %d h of sales. Type a number or press MAX to post more.",
+  ["Your %d already up cover about %d h of sales. POST lists %d more."] =
+    "What you already have up (%d) covers about %d h of sales. POST lists %d more.",
   ["Enough of these are up already. Press POST again to list yours anyway"] =
     "Enough of these are up already. Press POST again to list yours anyway",
   -- SELL: sale pace, duration and returns on WoW: Forever.
-  ["About %d sell in %d h on this auction house."] = "Sells about %d in %d h on this auction house.",
+  ["About %d sell in %d h on this auction house."] = "Sells about %d in %d h here.",
   ["Nobody bought this here in the last %d days. Posting 1 to test the price."] =
     "Nobody bought this here in the last %d days. Posting 1 to test the price.",
   ["Nobody bought this here in the last day. Posting 1 to test the price."] =
@@ -2049,17 +2032,7 @@ GC.Locales.enUS = {
   ["Upgrades"] = "Upgrades",
   -- The HERO tab as the character sheet (Task 8b): the doll, the slot panel and the bar.
   ["Choose stats"] = "Choose stats",
-  ["TOOLTIPS"] = "TOOLTIPS",
-  ["Disenchant value"] = "Disenchant value",
-  ["Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices."] = "Under gear in the item tooltip: what one disenchant is worth on average at your scan's prices.",
-  ["Disenchant materials"] = "Disenchant materials",
-  ["Under the disenchant value: each material with how many, its price and its chance."] = "Under the disenchant value: each material with how many, its price and its chance.",
   ["%d-day median price"] = "%d-day median price",
-  ["Last 7 days' sales"] = "Last 7 days' sales",
-  ["In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion."] =
-    "In an item's tooltip: the median price it sold for on your auction house over the last 7 days, and how many sell a day. Needs the GoldCap Companion.",
-  ["Gear upgrades"] = "Gear upgrades",
-  ["Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes."] = "Under gear in the item tooltip: whether it beats what you wear, by the HERO tab's stat weights, and what it changes.",
   ["%d min ago"] = "%d min ago",
   ["%d h ago"] = "%d h ago",
   ["%d of %d sold · %d left"] = "%d of %d sold · %d left",
@@ -2083,7 +2056,6 @@ GC.Locales.enUS = {
   ["+%d more"] = "+%d more",
   ["STILL ON THE AH %s after the 5%% cut"] = "STILL ON THE AH %s after the 5%% cut",
   ["Sold-out lots leave once you open the mail"] = "Sold-out lots leave once you open the mail",
-  ["%d SOLD"] = "%d SOLD",
   ["%s listed"] = "%s listed",
   ["%s too pricey"] = "%s too pricey",
   ["%s · CHECKED %s AGO"] = "%s · CHECKED %s AGO",
@@ -2215,7 +2187,6 @@ GC.Locales.enUS = {
     "Sells from %d%% of listings",
   ["%d%% of listings sell"] =
     "%d%% of listings sell",
-  ["Lowest item quality"] = "Lowest item quality",
   ["DEALS leaves out items under this quality when they are only cheap. Under what a vendor pays, your price, a group you follow or a pin still show."] =
     "DEALS leaves out items under this quality when they are only cheap. Under what a vendor pays, your price, a group you follow or a pin still show.",
   ["Poor"] = "Poor",
@@ -2225,51 +2196,11 @@ GC.Locales.enUS = {
   ["Epic"] = "Epic",
   ["You already hold %d"] = "You already hold %d",
   -- DEALS' AUTO readout and tooltip (Core/AutoReadout.lua).
-  ["%s checked"] = "%s checked",
   ["%s deals"] = "%s deals",
-  ["%s finds"] = "%s finds",
   ["%s items"] = "%s items",
-  ["%s req/min"] = "%s req/min",
-  ["%s s"] = "%s s",
-  ["%s targets"] = "%s targets",
-  ["5 min: %s"] = "5 min: %s",
-  ["Armor: page %s"] = "Armor: page %s",
-  ["Checks waiting: %s"] = "Checks waiting: %s",
-  ["Full scan running"] = "Full scan running",
-  ["Full scan: %s"] = "Full scan: %s",
-  ["Gear loop: %s"] = "Gear loop: %s",
-  ["Hot items: %s"] = "Hot items: %s",
-  ["Items poll: %s"] = "Items poll: %s",
-  ["Items: next round in %s s"] = "Items: next round in %s s",
-  ["Items: round %s"] = "Items: round %s",
-  ["Last lap %s s ago"] = "Last lap %s s ago",
-  ["Last lap: %s"] = "Last lap: %s",
-  ["Now: %s"] = "Now: %s",
-  ["browse pass, page %s of %s"] = "browse pass, page %s of %s",
-  ["browse pass, page %s"] = "browse pass, page %s",
-  ["browse pass, last lap %s s ago"] = "browse pass, last lap %s s ago",
-  ["gear loop"] = "gear loop",
-  ["items poll"] = "items poll",
-  ["Pass: page %s"] = "Pass: page %s",
-  ["Pass: page %s of %s"] = "Pass: page %s of %s",
-  ["Requests: %s per minute"] = "Requests: %s per minute",
-  ["Weapons: page %s"] = "Weapons: page %s",
-  ["Pets: page %s"] = "Pets: page %s",
   ["Your prices: %s"] = "Your prices: %s",
   ["batch %s of %s"] = "batch %s of %s",
-  ["full scan in %s min"] = "full scan in %s min",
-  ["full scan ready"] = "full scan ready",
-  ["in %s min"] = "in %s min",
-  ["lap %s s"] = "lap %s s",
-  ["last round %s s"] = "last round %s s",
   ["next round in %s s"] = "next round in %s s",
-  ["none yet"] = "none yet",
-  ["oldest %s s"] = "oldest %s s",
-  ["paused"] = "paused",
-  ["ready"] = "ready",
-  ["round %s"] = "round %s",
-  ["round %s s"] = "round %s s",
-  ["waiting"] = "waiting",
   ["Without a proven price too"] =
     "Without a proven price too",
   ["Estimated from other markets"] =
@@ -2376,9 +2307,6 @@ GC.Locales.enUS = {
   -- 0.42.0: DEALS' Buy anyway, past your limit or your wallet share.
   ["Buy anyway"] = "Buy anyway",
   ["%d past your limit, the dearest at %s."] = "%d past your limit, the dearest at %s.",
-  ["This buy spends %s of your gold. Your %s is %s."] = "This buy spends %s of your gold. Your %s is %s.",
-  ["Only your %s stops this buy. Raise the amount to buy past it."] =
-    "Only your %s stops this buy. Raise the amount to buy past it.",
   ["Past your limit. Click %s to buy."] = "Past your limit. Click %s to buy.",
   ["Set the amount to every unit up to %s: %s."] = "Set the amount to every unit up to %s: %s.",
   ["After this buy the next listing is %s. Posted a copper under it, the %d make %s."] =
@@ -2476,18 +2404,8 @@ GC.Locales.enUS = {
     "Items on the AH after its cut",
   ["Gold an hour"] =
     "Gold an hour",
-  ["Card for valuable loot"] =
-    "Card for valuable loot",
-  ["A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it."] =
-    "A small card when you loot an item worth at least the amount below, after the AH cut, or of rare quality or better. It plays your deal sound. Click it to close it.",
-  ["Card for one item worth"] =
-    "Card for one item worth",
   ["The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g."] =
     "The least one unit must fetch, at a vendor or on the AH after its cut, for a card. Type it like 50s or 1g.",
-  ["Gold an hour counts items at"] =
-    "Gold an hour counts items at",
-  ["BEST"] =
-    "BEST",
   ["AH"] =
     "AH",
   ["Each item at the better of a vendor and the AH after its cut, at a vendor, or on the AH after its cut. Coin always counts."] =
@@ -2779,20 +2697,10 @@ GC.Locales.enUS = {
     "Sets this board's minimum profit to %s. You can change it in Settings at any time.",
   ["Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show."] =
     "Pick what the ITEMS board shows. Between scans the sniper reads only the weapons and armor you tick, so their deals turn up sooner. Recipes, pets and other items still come from the full scan every 15 minutes: unticking them only hides them. Pinned items always show.",
-  ["Min discount %"] =
-    "Min discount %",
-  ["Max gold per buy"] =
-    "Max gold per buy",
   ["Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount."] =
     "Show and buy a deal only this far under the market. Under what a vendor pays, your price, a group you follow and a pin still show. 0 means any discount.",
   ["Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit."] =
     "Never spend more than this much gold on one purchase. The DEALS key never buys past it. 0 means no limit.",
-  ["Costs more than your Max gold per buy."] =
-    "Costs more than your Max gold per buy.",
-  ["This buy costs %s. Your %s is %s."] =
-    "This buy costs %s. Your %s is %s.",
-  ["%d hidden by your %s or %s. Change them in Settings to see them."] =
-    "%d hidden by your %s or %s. Change them in Settings to see them.",
   ["%d sold"] = "%d sold",
   ["%d unsold"] = "%d unsold",
   ["%d up now"] = "%d up now",
@@ -2831,4 +2739,174 @@ GC.Locales.enUS = {
   ["Lower the price of gear that keeps coming back"] = "Lower the price of gear that keeps coming back",
   ["When gear with a suffix, as in \"of the Bear\", keeps coming back unsold and is priced far over what players paid for it this week, POST lists it for less, never under what it cost you. Needs the GoldCap Companion."] =
     "When gear with a suffix, as in \"of the Bear\", keeps coming back unsold and is priced far over what players paid for it this week, POST lists it for less, never under what it cost you. Needs the GoldCap Companion.",
+  -- SELL's list, an item in one line or two, and what stands over it (UI/Sell/Look.lua, Toolbar.lua).
+  ["PAID"] = "PAID",
+  ["TIME LEFT"] = "TIME LEFT",
+  ["CHEAPEST"] = "CHEAPEST",
+  ["HELD BACK %d"] = "HELD BACK %d",
+  ["POST passes these by. Click one to post it yourself."] = "POST passes these by. Click one to post it yourself.",
+  ["How often it sells"] = "How often it sells",
+  ["Of the listings of this item that ended lately, how many sold, from goldcap.gg. A dash means too few have ended to say."] =
+    "Of the listings of this item that ended lately, how many sold, from goldcap.gg. A dash means too few have ended to say.",
+  ["Time left"] = "Time left",
+  ["How long until the first of your lots of this item runs out. An unsold lot comes back by mail, and its deposit is lost."] =
+    "How long until the first of your lots of this item runs out. An unsold lot comes back by mail, and its deposit is lost.",
+  ["YOU GET less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it."] =
+    "YOU GET less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it.",
+  ["%d min"] = "%d min",
+  -- Settings, laid out anew (0.69.0): sections, names, the sentence under each, and the words that name them elsewhere.
+  ["0 shows every deal, however small the discount."] = "0 shows every deal, however small the discount.",
+  ["A whole stack earns at least"] = "A whole stack earns at least",
+  ["As soon as BUY shows a lightning mark. When off, it opens a window to confirm first."] =
+    "As soon as BUY shows a lightning mark. When off, it opens a window to confirm first.",
+  ["At 0 any undercut counts. Lots far below their value are always queued."] =
+    "At 0 any undercut counts. Lots far below their value are always queued.",
+  ["At a vendor: the items a vendor pays as much for as the auction house would."] =
+    "At a vendor: the items a vendor pays as much for as the auction house would.",
+  ["Auction"] = "Auction",
+  ["BUY buys in one click"] = "BUY buys in one click",
+  ["Beside the game's own windows"] = "Beside the game's own windows",
+  ["Best"] = "Best",
+  ["Best takes the vendor or the auction house, whichever pays more."] =
+    "Best takes the vendor or the auction house, whichever pays more.",
+  ["By the stats that matter for you on the HERO tab."] = "By the stats that matter for you on the HERO tab.",
+  ["Cancel when undercut by more than"] = "Cancel when undercut by more than",
+  ["Cheaper listings than your price, in hours of normal sales. Past it the deal is refused."] =
+    "Cheaper listings than your price, in hours of normal sales. Past it the deal is refused.",
+  ["Count what you loot at"] = "Count what you loot at",
+  ["Deals"] = "Deals",
+  ["Drag it anywhere on the screen."] = "Drag it anywhere on the screen.",
+  ["Each item takes"] = "Each item takes",
+  ["Each material with its price and its chance."] = "Each material with its price and its chance.",
+  ["Each turn of the wheel over the buy window presses its main button: Check, Buy or Confirm."] =
+    "Each turn of the wheel over the buy window presses its main button: Check, Buy or Confirm.",
+  ["For goods sold in stacks. GoldCap buys fewer when they sell slowly."] =
+    "For goods sold in stacks. GoldCap buys fewer when they sell slowly.",
+  ["For items that have no time of their own."] = "For items that have no time of their own.",
+  ["For one item. Rare and better items always show."] = "For one item. Rare and better items always show.",
+  ["From 90 to 130."] = "From 90 to 130.",
+  ["From this price"] = "From this price",
+  ["Gold"] = "Gold",
+  ["GoldCap picks a price that sells. Match takes the cheapest one, Undercut goes just under it."] =
+    "GoldCap picks a price that sells. Match takes the cheapest one, Undercut goes just under it.",
+  ["Helps Where to farm on goldcap.gg. Your character's name is never sent."] =
+    "Helps Where to farm on goldcap.gg. Your character's name is never sent.",
+  ["Herbs, ore, cloth, potions and other goods."] = "Herbs, ore, cloth, potions and other goods.",
+  ["Highest price to pay"] = "Highest price to pay",
+  ["Hours a wall may take to sell"] = "Hours a wall may take to sell",
+  ["How GoldCap looks"] = "How GoldCap looks",
+  ["How long"] = "How long",
+  ["How many items in your bags fetch more on the auction house."] =
+    "How many items in your bags fetch more on the auction house.",
+  ["In 24 hours. The price to sell at is then lowered."] =
+    "In 24 hours. The price to sell at is then lowered.",
+  ["In a narrow window it is always two lines."] = "In a narrow window it is always two lines.",
+  ["In gold, after the auction house takes its cut."] = "In gold, after the auction house takes its cut.",
+  ["In one buy, take at most"] = "In one buy, take at most",
+  ["In the last 24 hours. A falling price may keep falling."] =
+    "In the last 24 hours. A falling price may keep falling.",
+  ["It earns at least"] = "It earns at least",
+  ["It is cheaper than usual by"] = "It is cheaper than usual by",
+  ["It pops up with the price and plays your deal sound. Click it to close it."] =
+    "It pops up with the price and plays your deal sound. Click it to close it.",
+  ["It then follows the game's master volume."] = "It then follows the game's master volume.",
+  ["Items you chose to keep"] = "Items you chose to keep",
+  ["Its profit is at least"] = "Its profit is at least",
+  ["Its quality is at least"] = "Its quality is at least",
+  ["Leave it empty for no limit."] = "Leave it empty for no limit.",
+  ["Loot and farm"] = "Loot and farm",
+  ["Match"] = "Match",
+  ["Never under what you paid for it. Needs the GoldCap Companion."] =
+    "Never under what you paid for it. Needs the GoldCap Companion.",
+  ["Nine to choose from. Changes after a reload."] = "Nine to choose from. Changes after a reload.",
+  ["Of the gold on you."] = "Of the gold on you.",
+  ["Of the usual price. At 130% a line may cost up to 30% more, and the rest waits."] =
+    "Of the usual price. At 130% a line may cost up to 30% more, and the rest waits.",
+  ["Of what you pay for it."] = "Of what you pay for it.",
+  ["On average, at today's prices."] = "On average, at today's prices.",
+  ["On the BUY tab"] = "On the BUY tab",
+  ["On the DEALS list"] = "On the DEALS list",
+  ["One item earns at least"] = "One item earns at least",
+  ["One line"] = "One line",
+  ["One line shows twice as many items. Two lines put the details under the name."] =
+    "One line shows twice as many items. Two lines put the details under the name.",
+  ["One step above the cheapest, when the auction house says it sells just as fast."] =
+    "One step above the cheapest, when the auction house says it sells just as fast.",
+  ["Open GoldCap too"] = "Open GoldCap too",
+  ["Panel at professions"] = "Panel at professions",
+  ["Part of your gold"] = "Part of your gold",
+  ["Pick one to hear it."] = "Pick one to hear it.",
+  ["Play a sound"] = "Play a sound",
+  ["Play it even when sound effects are off"] = "Play it even when sound effects are off",
+  ["Posting"] = "Posting",
+  ["Purchases"] = "Purchases",
+  ["Put it back"] = "Put it back",
+  ["Puts a WHEEL button beside REFRESH. Light it, and each turn of the wheel posts the next item. It is off again at every visit."] =
+    "Puts a WHEEL button beside REFRESH. Light it, and each turn of the wheel posts the next item. It is off again at every visit.",
+  ["Puts a WHEEL button beside SCAN. Light it, and each turn of the wheel buys the next deal. It is off again at every visit."] =
+    "Puts a WHEEL button beside SCAN. Light it, and each turn of the wheel buys the next deal. It is off again at every visit.",
+  ["Puts it back in the middle, at its first size."] = "Puts it back in the middle, at its first size.",
+  ["Risk checks"] = "Risk checks",
+  ["Saved as you change them"] = "Saved as you change them",
+  ["Sell to vendor card"] = "Sell to vendor card",
+  ["Show a card"] = "Show a card",
+  ["Show a deal only if"] = "Show a deal only if",
+  ["Show under an item"] = "Show under an item",
+  ["Size and place of the window"] = "Size and place of the window",
+  ["Skip it if the price fell by more than"] = "Skip it if the price fell by more than",
+  ["Small window with your gold an hour"] = "Small window with your gold an hour",
+  ["So you can look away while AUTO works."] = "So you can look away while AUTO works.",
+  ["Start and sound"] = "Start and sound",
+  ["Start looking for deals"] = "Start looking for deals",
+  ["Starting price"] = "Starting price",
+  ["Stop at your own price"] = "Stop at your own price",
+  ["Text size"] = "Text size",
+  ["The Sell to vendor card leaves them out."] = "The Sell to vendor card leaves them out.",
+  ["The list on SELL"] = "The list on SELL",
+  ["The same as the game, or one of your own."] = "The same as the game, or one of your own.",
+  ["The usual price over 7 days, and how many sell a day. Needs the GoldCap Companion."] =
+    "The usual price over 7 days, and how many sell a day. Needs the GoldCap Companion.",
+  ["To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings."] =
+    "To use a key instead, set “DEALS: next step” under GoldCap in Key Bindings.",
+  ["To use a key instead, set “SELL: post next” under GoldCap in Key Bindings."] =
+    "To use a key instead, set “SELL: post next” under GoldCap in Key Bindings.",
+  ["Tooltips"] = "Tooltips",
+  ["Treat a rise as a spike above"] = "Treat a rise as a spike above",
+  ["Turns AUTO on for you."] = "Turns AUTO on for you.",
+  ["Two lines"] = "Two lines",
+  ["Undercut"] = "Undercut",
+  ["Units"] = "Units",
+  ["Weapons, armor, rings, recipes and pets. After the auction house takes its cut."] =
+    "Weapons, armor, rings, recipes and pets. After the auction house takes its cut.",
+  ["What disenchanting it gives"] = "What disenchanting it gives",
+  ["What disenchanting it is worth"] = "What disenchanting it is worth",
+  ["What is worth crafting, and your craft queue."] = "What is worth crafting, and your craft queue.",
+  ["What it sold for this week"] = "What it sold for this week",
+  ["What sells less than once per post or came back twice, and gear “of the Bear” and the like."] =
+    "What sells less than once per post or came back twice, and gear “of the Bear” and the like.",
+  ["When a deal is found"] = "When a deal is found",
+  ["When a listing meets a price you set on goldcap.gg, scanning stops and its buy window opens."] =
+    "When a listing meets a price you set on goldcap.gg, scanning stops and its buy window opens.",
+  ["When off, open it from the GoldCap tab at the bottom of the auction house, or type /gc sniper."] =
+    "When off, open it from the GoldCap tab at the bottom of the auction house, or type /gc sniper.",
+  ["When you loot something valuable"] = "When you loot something valuable",
+  ["When you open the auction house"] = "When you open the auction house",
+  ["When you post"] = "When you post",
+  ["Whether it is better than what you wear"] = "Whether it is better than what you wear",
+  ["Which sound"] = "Which sound",
+  ["While you farm"] = "While you farm",
+  ["Window"] = "Window",
+  ["With %s on you, one buy costs up to %s."] = "With %s on you, one buy costs up to %s.",
+  ["Worse items still show when a vendor pays more than they cost."] =
+    "Worse items still show when a vendor pays more than they cost.",
+  ["no limit"] = "no limit",
+  ["Set back to %s"] = "Set back to %s",
+  ["%d hidden by your Settings: the discount a deal needs, or the gold one buy may take."] =
+    "%d hidden by your Settings: the discount a deal needs, or the gold one buy may take.",
+  ["Only the share of your gold one buy may take stops this buy. Raise the amount to buy past it."] =
+    "Only the share of your gold one buy may take stops this buy. Raise the amount to buy past it.",
+  ["This buy spends %s of your gold. One buy may take %s of it."] =
+    "This buy spends %s of your gold. One buy may take %s of it.",
+  ["This buy costs %s. One buy may take %s."] = "This buy costs %s. One buy may take %s.",
+  ["Costs more than the gold one buy may take."] = "Costs more than the gold one buy may take.",
 }

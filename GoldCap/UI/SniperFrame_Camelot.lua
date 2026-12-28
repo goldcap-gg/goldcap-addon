@@ -111,9 +111,11 @@ end
 -- 2026-12-02). Asked here once, as a hover asks (GC.Sniper._HoverPrewarm): for an item the hover has
 -- not asked about, or after a buy from the list (GC.Sniper._RowBuyBid), and only when a fresh answer
 -- is all the click lacks -- never while a purchase or a window is on its way. Then the mark.
--- Asked again, ASK_AGAIN times at most, when another search has made the answer old before anyone could
--- press: the mark went, or never came up, and nothing asked for the row again under a pointer at rest.
--- An answer that has simply grown old is left: the pointer has been there for ten seconds.
+-- Asked again, ASK_AGAIN times at most, when another search has made the answer old while a press still
+-- looks to be coming (GC.Sniper._LotWanted): the mark went, or never came up, and nothing asked for the row
+-- again under a pointer at rest. Not under a pointer resting elsewhere on the row, which would keep AUTO
+-- waiting: that lot is asked for as the pointer comes onto its BUY, an answer grown old meanwhile too. One
+-- that grows old under a pointer on BUY is left: it has been there for ten seconds.
 -- First, a hover still owed (GC.Sniper._HoverPrewarm): what held it back can end with no ready event
 -- to follow. One that comes while a purchase is still on its way is let go by (the quiet zone), so a
 -- player buying one lot after another waited for somebody else's turn on the next one (Discord
@@ -124,20 +126,30 @@ function GC.Sniper._TickOneClick()
   GC.Sniper._ServeRowWait()
   local row = GC.Sniper._AimRow()
   local deal = row and row.deal
+  local onBuy = deal and GC.Sniper._OnBuy(row) and GC.Sniper._RowKey(deal) or nil
+  if onBuy ~= GC.Sniper._onBuy then
+    GC.Sniper._onBuy, GC.Sniper._cameToBuy, GC.Sniper._askedAgain = onBuy, onBuy ~= nil, 0
+  end
   if deal and row.buy and row.buy:IsShown() then
-    local _, why = GC.Sniper._OneClick(row)
-    if GC.Sniper._RowKey(deal) ~= GC.Sniper._warmItem then
+    local data, why = GC.Sniper._OneClick(row)
+    if data then
+      -- An answer in hand, AUTO's own Check of a new deal as good as a hover's: nothing to ask for, now or
+      -- when it has gone by. Asked for again, every new deal kept AUTO waiting twice.
+      GC.Sniper._warmItem, GC.Sniper._cameToBuy = GC.Sniper._RowKey(deal), false
+    elseif GC.Sniper._RowKey(deal) ~= GC.Sniper._warmItem then
       if why == "unchecked" or why == "searched since" then
         GC.Sniper._askedAgain = 0
         GC.Sniper._HoverPrewarm(row)
       end
-    elseif why == "searched since" and not GC.Sniper._Warming(deal) and GC.Sniper._hoverOwed ~= row
+    elseif (why == "searched since" and GC.Sniper._LotWanted(row) or why == "unchecked" and GC.Sniper._cameToBuy)
+        and not GC.Sniper._Warming(deal) and GC.Sniper._hoverOwed ~= row
         and (GC.Sniper._askedAgain or 0) < ASK_AGAIN then
-      GC.Sniper._askedAgain = (GC.Sniper._askedAgain or 0) + 1
+      GC.Sniper._askedAgain, GC.Sniper._cameToBuy = (GC.Sniper._askedAgain or 0) + 1, false
       GC.Sniper._HoverPrewarm(row)
     end
   end
   GC.Sniper._PaintOneClickMark()
+  GC.Sniper._PaintWheel()
 end
 
 -- A press on BUY in the list, or of the DEALS key, that comes before the lot's answer, or while the
@@ -152,10 +164,18 @@ local WAIT_SECONDS = 8
 
 -- Whether the answer the row's press lacks is on its way: its search is out, or owed, or goes now. An
 -- item whose variants are still to be named has a browse to wait for first, and the window does that.
-local function answerDue(row)
+-- The mouse wheel's press waits for that browse in the row (`wait`, its own), asked for once a second.
+local function answerDue(row, wait)
   local deal = row.deal
   if GC.Sniper._Warming(deal) or GC.Sniper._hoverOwed == row then return true end
-  if not GC.Sniper._VersionKeyed(deal) and GC.Sniper._VariantsOwed(deal.itemID) then return false end
+  if not GC.Sniper._VersionKeyed(deal) and GC.Sniper._VariantsOwed(deal.itemID) then
+    if not wait then return false end
+    if GetTime() - (wait.named or 0) >= 1 then
+      wait.named = GetTime()
+      GC.Sniper._HoverPrewarm(row)
+    end
+    return true
+  end
   return GC.Sniper._HoverPrewarm(row) or GC.Sniper._hoverOwed == row
 end
 
@@ -165,7 +185,10 @@ local function endWait()
   GC.Sniper._RepaintRow(row)
 end
 
-function GC.Sniper._RowBuyWaits(row)
+-- `wheel`: the press is a turn of the mouse wheel (GC.Sniper._BoardWheel), which buys one deal after another
+-- and opens no window to ask in: it waits on a button that reads Check too, and has the lot searched
+-- again where the buy window's own click would.
+function GC.Sniper._RowBuyWaits(row, wheel)
   local wait, key = GC.Sniper._rowWait, row.deal and GC.Sniper._RowKey(row.deal)
   local data, why = GC.Sniper._OneClick(row)
   -- The lot can be bought, but its mark is not up yet, or came up under this very press: it comes up
@@ -175,13 +198,21 @@ function GC.Sniper._RowBuyWaits(row)
     GC.Sniper._PaintOneClickMark()
     return GC.Sniper._MarkStands(row, 0)
   end
-  if not WAITS[why] or not GC.Sniper._ReadsBuy(row.deal) then return false end
-  if wait and wait.row == row and wait.key == key then return true end
-  if why ~= "buying" and not answerDue(row) then return false end
+  if wheel and row.deal and row.deal.stale and (why == "stale" or why == "left search") then
+    if why == "left search" then row.lotSearchedAgain = row.deal.prewarm.data.decision.candidate.auctionID end
+    row.deal.prewarm, why = nil, "unchecked"
+  end
+  if not WAITS[why] or not (GC.Sniper._ReadsBuy(row.deal) or wheel and row.deal.stale) then return false end
+  if wait and wait.row == row and wait.key == key then
+    wait.wheel = wheel
+    return true
+  end
+  local new = { row = row, key = key, at = GetTime(), wheel = wheel }
+  if why ~= "buying" and not answerDue(row, wheel and new) then return false end
   if wait then endWait() end
   -- The list scrolled under a pointer resting on the BUY column brings a button with no row entered.
   GC.Sniper._warmRow = row
-  GC.Sniper._rowWait = { row = row, key = key, at = GetTime() }
+  GC.Sniper._rowWait = new
   GC.Sniper._RepaintRow(row)
   return true
 end
@@ -189,7 +220,8 @@ end
 -- The waiting press, looked at on the mark's clock and as an answer lands: over once the player has
 -- gone to another row, or the lot can be bought (the mark says so); one that no answer is coming for,
 -- or whose answer is no plain Buy -- the lot gone, the price up, too little gold -- has the buy window
--- opened on it, which says why. Whether it opened the window.
+-- opened on it, which says why. The wheel's opens none for those (GC.Sniper._WheelAnswered). Whether
+-- the answer has been dealt with: the window opened, or the row taken off the board.
 function GC.Sniper._ServeRowWait()
   local wait = GC.Sniper._rowWait
   if not wait then return false end
@@ -199,9 +231,14 @@ function GC.Sniper._ServeRowWait()
     return false
   end
   local data, why = GC.Sniper._OneClick(row)
-  if WAITS[why] and GetTime() - wait.at < WAIT_SECONDS and (why == "buying" or answerDue(row)) then return false end
+  if WAITS[why] and GetTime() - wait.at < WAIT_SECONDS
+      and (why == "buying" or answerDue(row, wait.wheel and wait)) then return false end
   endWait()
   if data or why == "off" or why == "kind" or why == "stage" or why == "window" or why == "buying" then return false end
+  if wait.wheel then
+    local did = GC.Sniper._WheelAnswered(row, why, true)
+    return did == "gone" or did == "open"
+  end
   GC.Sniper._OpenRow(row)
   return true
 end
@@ -287,7 +324,13 @@ end
 -- Nothing on Forever measures an item's price trend (GCF1 carries no trend; GC.Data.GetItemValue
 -- reads one only from retail's region data), so the board leaves the TREND column out. SELLS takes
 -- its place: units a day and how many lots sell (GC.Sniper._SellsCell).
-GC.Sniper._noColumns = { trend = true }
+-- Nor a VERDICT column: a row's kind ("Under market", "Below vendor") leads the line under its name
+-- (GC.Sniper._KindInLine), where it took 112px from the name and left names three and four lines tall
+-- in the docked window (owner, 2026-12-28). The discount keeps the kind's colour.
+GC.Sniper._noColumns = { trend = true, tier = true }
+-- And PRICE only once the name has 280px: an ITEMS lot is one piece, its price the UNIT beside it, and
+-- the room the VERDICT column left is the name's (UI/SniperFrame.lua's computeHidden).
+GC.Sniper._dropAt = { total = 280 }
 -- The buy window's line under the name in the plain face (UI/SniperInspector.lua's Build): the gear
 -- line "Plate Feet · item level 52 · requires 47" holds one line there, where the caps face ran it
 -- onto a second (owner, 2026-12-01).

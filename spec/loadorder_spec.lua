@@ -28,6 +28,7 @@ describe("TOC load order", function()
         -- a clean run through this stub as proof of correct IsShown()-branching logic -- that
         -- needs an in-game check (see task-10-report.md's checklist) or a stateful IsShown stub.
         IsShown = function() return false end,
+        SetShown = function() end,
         SetText = function() end,
         SetTexture = function() end,
         SetTexCoord = function() end,

@@ -1,6 +1,6 @@
 -- The dock along the bottom of the Sell tab, and every click that posts or cancels. POST and the
 -- item it posts (UI/Sell/PostPanel.lua paints the rest of that tier), CANCEL n and its line, the
--- totals and the status line; and the click handlers. onPostClick and onRepostClick are the only places the tab makes a protected
+-- status line; and the click handlers. onPostClick and onRepostClick are the only places the tab makes a protected
 -- auction-house call, one per click, before anything else the click does (docs/addon/AGENTS.md
 -- "Protected actions"). A row's buttons, the inspector's Cancel lot, the dock and the key binding
 -- all reach them through UI.Dock. Moved from UI/SellFrame.lua as it was.
@@ -130,10 +130,10 @@ end
 -- status line says it too, as it always did. Not over a post still out: the dock keeps saying
 -- what that post is doing, and the answer is the status line's alone (review M3).
 local ANSWER_SECONDS = 6
-function Dock.Answer(text)
+function Dock.Answer(text, tone)
   local note = GC.Sell._postNote
   if note and not note.timed then setStatus(text) return end
-  GC.Sell._NotePost(text, "fg", ANSWER_SECONDS)
+  GC.Sell._NotePost(text, tone or "fg", ANSWER_SECONDS)
 end
 
 -- Why the queue held a position back, in the words of UI.SKIP_TEXT (UI/Sell/Frame.lua); nil when it did not.
@@ -141,11 +141,12 @@ end
 -- its row puts it in the dock as well, and its row already said "deposit outweighs the gain" while the
 -- dock read as a plain post (owner, WoW: Forever 2026-11-06: an unmarked staff, 1s deposit on a 2s
 -- sale). The rows read both lists (UI/Sell/List.lua's heldBackReason); so does the dock.
+-- Answers the reason's name too, and what else holds it (Core/PostQueue.lua's `also`).
 function Dock.HeldBackText(positionKey)
   for _, list in ipairs({ S.queueSkipped or {}, S.notSelling or {} }) do
     for _, skip in ipairs(list) do
       if skip.positionKey == positionKey and skip.reason then
-        return UI.fmt.skipText(skip)
+        return UI.fmt.skipText(skip), skip.reason, skip.also
       end
     end
   end
@@ -164,6 +165,7 @@ paintQueueButton = function()
     UI.PostPanel.Hide()
     Dock.LayoutLedger()
     Dock.ClearKeyed()
+    Dock.PaintWheel(nil)
     return
   end
   button:Show()
@@ -198,6 +200,7 @@ paintQueueButton = function()
   end
   UI.PostPanel.Paint(row, nextRow, hint)
   Dock.LayoutLedger()
+  Dock.PaintWheel(row)
 end
 Dock.PaintQueueButton = paintQueueButton
 
@@ -412,28 +415,6 @@ local function onRepostClick(row, auctionID, now)
 end
 Dock.OnRepostClick = onRepostClick
 
--- The footer ledger's two totals, right to left (owner, 2026-10-10). Its three figures before
--- them were COST, ASKING and AT MARKET over every row on the deck, and read "0", "0" and
--- "Unknown" on a deck whose every price was known: the tab had moved on to a selling list and a
--- price per row, and the totals had not. PROCEEDS is what the deck brings in at the prices on
--- it, after the 5% cut; PROFIT is what that leaves once the stock is paid for, and is not shown
--- at all while the cost of any of it is unknown -- a figure with a hole in it is worse than
--- none. Same label/id split as PRICE_CHIP_LABELS/PRICE_CHIP_IDS in UI/Sell/Inspector.lua.
--- @localised-keys
-local SUMMARY_STAT_LABELS = {
-  "PROCEEDS", "PROFIT",
-}
-local SUMMARY_STAT_IDS = { "total", "profit" }
--- What each total's tooltip says under its name; PROCEEDS's, by deck.
--- @localised-keys
-local SUMMARY_STAT_TIPS = {
-  total = {
-    post = "What everything POST lists brings in if it sells at these prices, after the auction house's 5% cut.",
-    listed = "What your lots bring in if they all sell, after the auction house's 5% cut.",
-  },
-  profit = "PROCEEDS less what you paid for this stock. Shown only while GoldCap knows what you paid for all of it.",
-}
-
 -- The destructive-action rule for the dock's press without a run: nothing here
 -- cancels. It opens the lot's position -- onRepostClick pins to a RENDERED lot row, and a
 -- shut position renders none -- finds that row and hands it the click, so the two-click arm,
@@ -555,49 +536,40 @@ local function proceedsLines(deck)
   return lines
 end
 
+-- The totals over the list (UI/Sell/Toolbar.lua builds and places them), for the deck on screen.
 local function updateSummary(deck)
   local container = UI.container
   local proceeds, profit = GC.SellPositions.Proceeds(proceedsLines(deck))
   container.summaryDeck = deck
   container.summaryShown = { total = proceeds ~= nil, profit = profit ~= nil }
-  container.summary.total:SetText(proceeds and GC.Sell._FormatAmount(proceeds) or "")
-  container.summary.profit:SetText(profit and GC.Sell._FormatAmount(profit) or "")
-  container.summaryTone = { total = Theme.color.gold,
-    profit = profit and profit < 0 and Theme.color.red or Theme.color.green }
-  setColor(container.summary.profit, container.summaryTone.profit)
-  -- What shows changes what the lines beside the bulk action run up to.
-  Dock.LayoutLedger()
+  container.summary.total:SetText(proceeds and UI.Look.Tight(GC.Sell._FormatAmount(proceeds)) or "")
+  setColor(container.summary.total, Theme.color.fg)
+  container.summary.profit:SetText(profit and (profit > 0 and "+" or "") .. UI.Look.Tight(GC.Sell._FormatAmount(profit)) or "")
+  setColor(container.summary.profit, profit and profit < 0 and Theme.color.red or Theme.color.green)
+  UI.Toolbar.LayoutSearch() -- what shows, and how wide it is, moves what stands beside it
 end
 Dock.UpdateSummary = updateSummary
 
--- The posting deck's totals and how many marked items the queue held back, for the SELLING
--- heading (ROW.sectionText, UI/Sell/List.lua): on that deck the dock is one row and keeps no
--- ledger (owner, 2026-10-10). What updateSummary last added up, which the list runs before it
--- paints a heading.
-function Dock.SellingAside()
-  local container = UI.container
-  if not (container and container.summary) then return "" end
-  local shown, tone, parts = container.summaryShown or {}, container.summaryTone or {}, {}
-  for i, id in ipairs(SUMMARY_STAT_IDS) do
-    if shown[id] then
-      parts[#parts + 1] = GC.L[SUMMARY_STAT_LABELS[i]] .. " "
-        .. GC.Sell._InlineColor(tone[id] or Theme.color.fg, container.summary[id]:GetText() or "")
+-- Each item the queue held back, and why, in UI.SKIP_TEXT's words: the hover of the toolbar's "n held
+-- back" and of the HELD BACK heading. The rows say it too, each on its own stock line. MOST is how many a
+-- tooltip can hold.
+local MOST = 14
+function Dock.HeldBackLines()
+  local held, lines = UI.Look.Held(), {}
+  for i, skip in ipairs(held) do
+    if i > MOST then
+      lines[#lines + 1] = (GC.L["+%d more"]):format(#held - MOST)
+      break
     end
+    lines[#lines + 1] = ("%s: %s"):format(skip.itemName or GC.L["Item"], UI.fmt.skipText(skip) or GC.L["not ready to post"])
   end
-  if #S.queueSkipped > 0 then parts[#parts + 1] = (GC.L["%d held back"]):format(#S.queueSkipped) end
-  return table.concat(parts, "  ·  ")
+  return lines
 end
 
--- The SELLING heading's hover: each item the queue held back, and why, in UI.SKIP_TEXT's words. The
--- rows say it too, each on its own stock line; this is all of them in one place.
 function Dock.HeldBackHint()
-  if #S.queueSkipped == 0 then return nil end
-  local facts = { GC.L["Held back from the queue"] }
-  for _, skip in ipairs(S.queueSkipped) do
-    facts[#facts + 1] = ("%s: %s"):format(skip.itemName or GC.L["Item"],
-      UI.fmt.skipText(skip) or GC.L["not ready to post"])
-  end
-  return table.concat(facts, " · ")
+  local lines = Dock.HeldBackLines()
+  if #lines == 0 then return nil end
+  return GC.L["Held back from the queue"] .. " · " .. table.concat(lines, " · ")
 end
 
 -- Dock.Queued and Dock.Current, the item POST posts, live in UI/Sell/Window.lua beside List.Pin,
@@ -656,6 +628,7 @@ local function onQueueClick()
   -- For the journal only, after the press has done all it does: which control it came from.
   GC.SellJournal.Note("press-from", "dock")
 end
+Dock.PostNext = onQueueClick -- the mouse wheel (Dock.WheelPost, UI/Sell/Keys.lua)
 
 -- The cancel control's click. Same discipline as onQueueClick, plus the destructive-action
 -- rule: this function never cancels anything itself -- it finds the head's rendered LOT row
@@ -756,6 +729,11 @@ function Dock.BuildFill()
   dockFill:SetHeight(Dock.Height())
   container.dockFill = dockFill
   container.dockBevel = Theme.PanelBevel and Theme.PanelBevel(container, "dock", dockFill) -- a bevel skin's frame
+  -- In a skin with neither, a hairline round it.
+  local skin = GC.Kit.Skins and GC.Kit.Skins.Current and GC.Kit.Skins.Current()
+  if skin and skin.frame == "hairline" then
+    Theme.ShapeTexture(container, "BORDER", "control", GC.Kit.Tokens.ink(0.075), true):SetAllPoints(dockFill)
+  end
 end
 
 -- How tall the dock stands: one row, taller while the posting deck's item has a name or news that
@@ -774,48 +752,24 @@ function Dock.SetHeight(height)
   if container.scroll and container.header then UI.List.ApplyListGeometry() end
 end
 
--- The totals and the status line, by deck. On MY LOTS: the totals at the right end, and the
--- status line beside CANCEL, under the line naming the lot it cancels next, stopping short of
--- the totals so the two never overlap however long either grows. Under DOCK.NARROW the ledger
--- keeps PROCEEDS alone, and a total with nothing to show is not drawn. On the posting deck the
--- totals are in the SELLING heading (Dock.SellingAside) and the status line is the item's news,
--- under its name (UI/Sell/PostPanel.lua places it). Re-run on every resize and every paint.
+-- The status line, by deck. On MY LOTS it stands beside CANCEL, under the line naming the lot it cancels
+-- next, and runs to the dock's right edge. On the posting deck it is the item's news, under its name
+-- (UI/Sell/PostPanel.lua places it). Re-run on every resize and every paint.
 function Dock.LayoutLedger()
   local container = UI.container
-  -- Painted once before the totals are built (Dock.Build's first paintQueueButton).
-  if not (container and container.summary) then return end
-  local lots = S.filterMode == "listed" or S.filterMode == "cancelqueue"
-  local narrow = (UI.rowWidth or 0) < DOCK.NARROW
-  local shown = container.summaryShown or {}
-  local left
-  for _, id in ipairs(SUMMARY_STAT_IDS) do
-    local value, label = container.summary[id], container.summaryLabels[id]
-    -- The hover frame goes with its figure: left up over a hidden one it took the mouse from
-    -- the line that runs under it (review).
-    local hit = container.summaryHits and container.summaryHits[id]
-    if lots and shown[id] and (id == "total" or not narrow) then
-      value:Show(); label:Show()
-      if hit then hit:Show() end
-      left = label
-    else
-      value:Hide(); label:Hide()
-      if hit then hit:Hide() end
-    end
-  end
-  -- Nothing shown: the lines run to where PROCEEDS would stand.
-  left = left or container.summaryLabels.total
-  container.ledgerLeft = left
-  if lots then
+  -- Painted once before CANCEL is built (Dock.Build's first paintQueueButton).
+  if not (container and container.cancelButton) then return end
+  if S.filterMode == "listed" or S.filterMode == "cancelqueue" then
     local dockStatus, cancel, head = container.dockStatus, container.cancelButton, container.cancelHeldBack
     -- Two lines beside CANCEL when it has a lot to name, one on the dock's middle when not.
-    local lift = (head and head:IsShown()) and 7 or 0
+    local lift = (head and head:IsShown()) and 8 or 0
     if head then
       head:ClearAllPoints()
       head:SetPoint("LEFT", cancel, "RIGHT", 10, (dockStatus:GetText() or "") ~= "" and lift or 0)
     end
     dockStatus:ClearAllPoints()
     dockStatus:SetPoint("LEFT", cancel, "RIGHT", 10, -lift)
-    dockStatus:SetPoint("RIGHT", left, "LEFT", -12, -lift)
+    dockStatus:SetPoint("RIGHT", container, "BOTTOMRIGHT", -DOCK.PAD, DOCK.MID_Y - lift)
   end
   UI.PostPanel.Layout()
 end
@@ -824,9 +778,9 @@ function Dock.Build(f)
   local container = UI.container
   -- POST, beside the item it posts and everything about that post (UI/Sell/PostPanel.lua): a
   -- blind click is not one a seller should be asked to make. What GC.PostQueue.Build held back is
-  -- counted in the SELLING heading (Dock.SellingAside). See paintQueueButton for how POST is
+  -- counted over the list (UI/Sell/Toolbar.lua). See paintQueueButton for how POST is
   -- painted, and onQueueClick for what a click does.
-  local queueButton = Theme.Button(container, "primary", "plaque")
+  local queueButton = Theme.Button(container, "primary", "plaque", 13)
   -- The row's right end; the posting panel (UI/Sell/PostPanel.lua) lines up to its left. As wide
   -- as the widest of its words in the player's language, so the item's name keeps the rest.
   queueButton:SetSize(DOCK.POST_W, DOCK.BUTTON_H)
@@ -835,15 +789,15 @@ function Dock.Build(f)
     queueButton:FitLabels({ GC.L["POST"], GC.L["POSTING…"], GC.L["CONFIRM"], GC.L["PRICING…"] }, DOCK.POST_W, GC.L["POSTING…"])
   end
   if queueButton.FitLabels and Theme.OnRescale then fitPost(); Theme.OnRescale(fitPost) end
-  -- The one glow on the tab (owner, 2026-10-09): POST in gold, CANCEL n in red when it turns to it.
-  if queueButton.SetGlow then queueButton:SetGlow(true) end
+  -- Flat gold, with no halo round it (owner, 2026-12-28).
+  if queueButton.SetGlow then queueButton:SetGlow(false) end
   queueButton:SetPoint("RIGHT", container, "BOTTOMRIGHT", -DOCK.PAD, DOCK.CTRL_Y)
   queueButton:SetScript("OnClick", function() onQueueClick() end)
   container.queueButton = queueButton
 
   -- What is happening: on MY LOTS beside CANCEL, on the posting deck the item's news under its
   -- name (Dock.LayoutLedger, UI/Sell/PostPanel.lua). It wraps rather than ending in "…".
-  local dockStatus = Theme.Num(container, 9)
+  local dockStatus = UI.Look.Text(container, "words")
   dockStatus:SetJustifyH("LEFT")
   dockStatus:SetWordWrap(true)
   setColor(dockStatus, Theme.color.fgMuted)
@@ -857,7 +811,7 @@ function Dock.Build(f)
   -- non-destructive one. Danger when it can burn a deposit, ghost when idle -- still the
   -- quieter look next to POST. See paintCancelButton for the states and onCancelQueueClick
   -- for what a click does (and, more importantly, does not) do.
-  local cancelButton = Theme.Button(container, "ghost", "plaque")
+  local cancelButton = Theme.Button(container, "ghost", "plaque", 12)
   -- 136: "NOTHING TO CANCEL" (132.6px at mono-10 and Theme.Scale() 1.3) must fit inside.
   cancelButton:SetSize(136, DOCK.BUTTON_H)
   -- With the cancel run's words, as wide as the widest of its words in the player's
@@ -875,7 +829,7 @@ function Dock.Build(f)
   cancelButton:SetScript("OnClick", function() onCancelQueueClick() end)
   container.cancelButton = cancelButton
 
-  local cancelHeldBack = Theme.Num(container, 9)
+  local cancelHeldBack = UI.Look.Text(container, "words")
   cancelHeldBack:SetJustifyH("LEFT")
   setColor(cancelHeldBack, Theme.color.fgDim)
   cancelHeldBack:SetPoint("LEFT", cancelButton, "RIGHT", 10, 0) -- and up a line over the status
@@ -919,43 +873,6 @@ function Dock.Build(f)
   f.GoldCapSellPrev = function() return Dock.MoveKey(-1) end
   f.GoldCapSellSkip = function() return Dock.SkipKey() end
 
-  -- The totals: MY LOTS's right end, what the session adds up to -- a thing to glance at
-  -- on the way out, not a thing to read before starting. See SUMMARY_STAT_LABELS above for what
-  -- each one is and why. Inline, label then figure, each as wide as its text.
-  container.summary, container.summaryLabels = {}, {}
-  local ledgerPrevious
-  for i, id in ipairs(SUMMARY_STAT_IDS) do
-    local value = Theme.Num(container, 10, true)
-    value:SetJustifyH("RIGHT"); value:SetWordWrap(false)
-    if ledgerPrevious then value:SetPoint("RIGHT", ledgerPrevious, "LEFT", -16, 0)
-    else value:SetPoint("RIGHT", container, "BOTTOMRIGHT", -DOCK.PAD, DOCK.MID_Y) end
-    local label = Theme.Num(container, 9)
-    label:SetJustifyH("RIGHT"); label:SetWordWrap(false)
-    label:SetPoint("RIGHT", value, "LEFT", -6, 0)
-    label:SetText(GC.L[SUMMARY_STAT_LABELS[i]]); setColor(label, Theme.color.fgDim)
-    if id == "total" then setColor(value, Theme.color.gold) end
-    container.summary[id], container.summaryLabels[id] = value, label
-    -- What the figure is, on hover: a FontString cannot take mouse scripts, so an invisible
-    -- frame over the label and the figure, which read as one control. The deck is read at
-    -- hover time, so the words cannot go stale between renders.
-    local hit = CreateFrame("Frame", nil, container)
-    hit:SetPoint("TOPLEFT", label, "TOPLEFT", 0, 4)
-    hit:SetPoint("BOTTOMRIGHT", value, "BOTTOMRIGHT", 0, -4)
-    hit:EnableMouse(true)
-    hit:SetScript("OnEnter", function(self)
-      if not GameTooltip or not value:IsShown() then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine(GC.Util.ClientText(GC.L[SUMMARY_STAT_LABELS[i]]), GC.Kit.Tokens.blizzard.tipTitle[1], GC.Kit.Tokens.blizzard.tipTitle[2], GC.Kit.Tokens.blizzard.tipTitle[3])
-      local tip = SUMMARY_STAT_TIPS[id]
-      if type(tip) == "table" then tip = tip[container.summaryDeck or "post"] end
-      GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.L[tip])), GC.Kit.Tokens.blizzard.tipBody[1], GC.Kit.Tokens.blizzard.tipBody[2], GC.Kit.Tokens.blizzard.tipBody[3], true)
-      GameTooltip:Show()
-    end)
-    hit:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    container.summaryHits = container.summaryHits or {}
-    container.summaryHits[id] = hit
-    ledgerPrevious = label
-  end
   Dock.LayoutLedger()
 end
 

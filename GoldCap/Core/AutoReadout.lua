@@ -1,30 +1,26 @@
 local _, GC = ...
 
--- What AUTO is doing on DEALS, in words: the two short lines under the toolbar's square buttons
--- and the block under the AUTO button's tooltip (UI/SniperFrame.lua gathers the state and paints).
--- Pure: it reads plain tables and answers text, and keeps one rolling count of what AUTO did in
--- the last five minutes, fed where each thing happens (Note).
+-- What AUTO is doing on DEALS, in plain words: the two short lines under the toolbar's square buttons,
+-- what it does now and how many deals it found in the last five minutes, and the block of the tooltip
+-- over them and over AUTO (UI/SniperFrame.lua gathers the state and paints). The owner asked for words a
+-- player reads at a glance, not the loops' pages and laps (2026-12-28). Pure: it reads plain tables and
+-- answers text, and keeps one rolling count of what AUTO did in the last five minutes, fed where each
+-- thing happens (Note).
 --
 -- The state (every field optional; seconds are plain numbers, already measured by the caller):
---   paused  AUTO is off or held: the chip says why, so no new line (Lines answers { dim = true })
---   pass    the commodity browse pass: { page, pages, items, seconds, lapPages, lastAgo }
---           page: the page being read now (nil between passes); lapPages: the pages of the last
---           complete lap of the same kind; items, seconds: the last complete lap's; lastAgo: how
---           long ago it ended; finds: its finds (the drill queue's hits, or on WoW: Forever the new
---           rows it put on DEALS)
---   items   the Items board's realm poll: { round, batch, batches, targets, nextIn }
---   caps    the caps' poll: { count, batch, batches, nextIn }
+--   off     AUTO is switched off
+--   paused  AUTO is off or held: the chip says why
+--   lot     the pointer on a deal's BUY keeps the searches waiting this many seconds more (WoW: Forever)
+--   pass    the commodity browse pass: { page } while a page is being read
+--   items   the Items board's realm poll (retail): { targets, nextIn }
+--   caps    the caps' poll (retail): { count, batch, batches, nextIn }
 --   full    the full scan (WoW: Forever): { running, dueIn }
---   gear    the gear loop (WoW: Forever's Items board): { armor, pets, page, seconds, last }
---   queue   checks waiting: { depth, oldest }
---   hot     items in the after-deal hot set
+--   gear    the gear loop (WoW: Forever's Items board): { armor, pets, seconds } (seconds: a round is on)
 --   counts  { finds, checked, deals } over the last five minutes (Counts)
---   perMinute  the addon's queries in the last minute (GC.Util.SendsPerMinute)
 local AR = {}
 GC.AutoReadout = AR
 
 AR.WINDOW_SECONDS = 300
-local SEP = " · "
 
 local events = {} -- { at, kind }, oldest first
 
@@ -66,18 +62,6 @@ function AR._Reset() events = {} end
 
 local function n(v) return GC.Util.Grouped(v or 0) end
 local function secs(v) return n(math.floor((v or 0) + 0.5)) end
-local function join(parts) return table.concat(parts, SEP) end
-
--- Each rung a list of parts, the longest first; a rung is the parts joined, and one that says no
--- less than the rung before it is left out.
-local function rungs(list)
-  local out = {}
-  for _, parts in ipairs(list) do
-    local text = join(parts)
-    if text ~= out[#out] then out[#out + 1] = text end
-  end
-  return out
-end
 
 -- Whether two states hold the same figures, so the caller writes nothing when nothing moved.
 function AR.Same(a, b)
@@ -99,151 +83,69 @@ function AR.Fit(list, width, measure)
   return nil
 end
 
-local function gearHead(g)
-  local head = g.pets and GC.L["Pets: page %s"] or g.armor and GC.L["Armor: page %s"] or GC.L["Weapons: page %s"]
-  return head:format(n(math.max(g.page or 0, 1)))
-end
-
-local function itemsRungs(it)
-  local targets = GC.L["%s targets"]:format(n(it.targets))
-  if it.nextIn then
-    return rungs({ { GC.L["Items: next round in %s s"]:format(secs(it.nextIn)), targets },
-      { GC.L["Items: next round in %s s"]:format(secs(it.nextIn)) } })
-  end
-  local head = GC.L["Items: round %s"]:format(n(it.round))
-  local batch = GC.L["batch %s of %s"]:format(n(it.batch), n(it.batches))
-  return rungs({ { head, batch, targets }, { head, batch }, { head } })
-end
-
-local function passRungs(p, full)
-  local items = p.items and GC.L["%s items"]:format(n(p.items))
-  local lap = p.seconds and GC.L["lap %s s"]:format(secs(p.seconds))
-  local due = full and full.dueIn and (full.dueIn > 0 and GC.L["full scan in %s min"]:format(n(math.ceil(full.dueIn / 60)))
-    or GC.L["full scan ready"])
-  local long, short
-  if p.page then
-    short = GC.L["Pass: page %s"]:format(n(p.page))
-    long = (p.lapPages and p.page <= p.lapPages) and GC.L["Pass: page %s of %s"]:format(n(p.page), n(p.lapPages)) or short
-  elseif p.lastAgo then
-    short = GC.L["Last lap %s s ago"]:format(secs(p.lastAgo))
-    long = short
-  else
-    return nil
-  end
-  local function with(head, ...)
-    local parts = { head }
-    for _, part in ipairs({ ... }) do parts[#parts + 1] = part end
-    return parts
-  end
-  -- The least important goes first: the full scan's countdown (the SCAN button carries it too),
-  -- then the "of N", then the lap time, then the items.
-  local list = {}
-  if due then list[#list + 1] = with(long, items, lap, due) end
-  list[#list + 1] = with(long, items, lap)
-  list[#list + 1] = with(short, items, lap)
-  list[#list + 1] = with(short, items)
-  list[#list + 1] = { short }
-  return rungs(list)
-end
-
--- The first line's rungs: what runs now.
+-- The first line: what AUTO does now, then one word for it where the row is short of room.
 local function nowRungs(s)
-  if s.full and s.full.running then return { GC.L["Full scan running"] } end
-  local g = s.gear
+  if s.off then return { GC.L["Not looking for deals"] } end
+  if s.lot then
+    return { GC.L["Waiting for you to buy, %s s"]:format(n(s.lot)), GC.L["Waiting for you, %s s"]:format(n(s.lot)),
+      GC.L["Waiting, %s s"]:format(n(s.lot)) }
+  end
+  if s.paused then return { GC.L["Paused"] } end
+  if s.full and s.full.running then return { GC.L["Scanning the auction house"], GC.L["Scanning"] } end
+  local words
+  local g, it = s.gear, s.items
   if g then
-    if g.seconds then
-      local head = gearHead(g)
-      return rungs({ { head, GC.L["round %s s"]:format(secs(g.seconds)) }, { head } })
-    end
-    if g.last then return { GC.L["Gear loop: %s"]:format(GC.L["last round %s s"]:format(secs(g.last))) } end
-    return nil
+    words = not g.seconds and GC.L["Looking for new listings"] or g.pets and GC.L["Looking through pets"]
+      or g.armor and GC.L["Looking through armor"] or GC.L["Looking through weapons"]
+  elseif it and (it.targets or 0) > 0 then
+    words = it.nextIn and GC.L["Next check in %s s"]:format(secs(it.nextIn)) or GC.L["Checking %s items"]:format(n(it.targets))
+  elseif s.pass and s.pass.page then
+    words = GC.L["Looking through the auction house"]
+  else
+    words = GC.L["Looking for deals"]
   end
-  if s.items and (s.items.targets or 0) > 0 then return itemsRungs(s.items) end
-  if s.pass then return passRungs(s.pass, s.full) end
-  return nil
+  return { words, GC.L["Searching"] }
 end
 
--- The tooltip's "Now:": what runs, in words. Its figures are on the lines under it, the full
--- scan's countdown on its own.
-local function nowWords(s)
-  if s.full and s.full.running then return GC.L["Full scan running"] end
-  local g = s.gear
-  if g then return (g.seconds or g.last) and GC.L["gear loop"] or nil end
-  if s.items and (s.items.targets or 0) > 0 then return GC.L["items poll"] end
-  local p = s.pass
-  if p and p.page then
-    if p.lapPages and p.page <= p.lapPages then
-      return GC.L["browse pass, page %s of %s"]:format(n(p.page), n(p.lapPages))
-    end
-    return GC.L["browse pass, page %s"]:format(n(p.page))
-  end
-  if p and p.lastAgo then return GC.L["browse pass, last lap %s s ago"]:format(secs(p.lastAgo)) end
-  return nil
+-- How many deals, as the line's figure: "32 deals", "1 deal", "No deals".
+local function dealsWord(count)
+  if count == 0 then return GC.L["No deals"] end
+  if count == 1 then return GC.L["1 deal"] end
+  return GC.L["%s deals"]:format(n(count))
 end
 
-local function recentParts(s)
-  local c = s.counts or {}
-  return GC.L["%s finds"]:format(n(c.finds)), GC.L["%s checked"]:format(n(c.checked)),
-    GC.L["%s deals"]:format(n(c.deals))
-end
-
--- The line's two rungs lists: { now = {...} or nil, recent = {...}, dim = false }, or { dim = true }
--- while AUTO is paused (the caller keeps the last figures, dimmed).
-function AR.Lines(s)
+-- The two lines: { now = rungs, recent = rungs, tone = nil | "warn" | "dim" }. `bright` colours the figure
+-- of the second line (UI/SniperFrame.lua passes the text colour; the rest of the line is muted).
+function AR.Lines(s, bright)
   s = s or {}
-  if s.paused then return { dim = true } end
-  local finds, checked, deals = recentParts(s)
-  local req = GC.L["%s req/min"]:format(n(s.perMinute))
-  local recent = {}
-  for _, parts in ipairs({ { finds, checked, deals, req }, { finds, checked, deals }, { finds, deals }, { deals } }) do
-    recent[#recent + 1] = GC.L["5 min: %s"]:format(join(parts))
+  bright = bright or function(text) return text end
+  if s.off then
+    return { now = nowRungs(s), recent = { GC.L["Press AUTO to start"] }, tone = "dim" }
   end
-  return { dim = false, now = nowRungs(s), recent = recent }
+  local figure = bright(dealsWord((s.counts or {}).deals or 0))
+  return { now = nowRungs(s), tone = s.lot and "warn" or s.paused and "dim" or nil,
+    recent = { GC.L["%s in the last 5 min"]:format(figure), GC.L["%s in 5 min"]:format(figure), figure } }
 end
 
--- The tooltip's block, one line each.
+-- The tooltip's block: a heading, the three counts as label and figure, then a sentence or two. Each entry
+-- is { head = text }, { label, figure } or a plain string.
 function AR.Tooltip(s)
   s = s or {}
-  local out = {}
-  local function add(text, value) out[#out + 1] = text:format(value) end
-  local now = not s.paused and nowWords(s)
-  add(GC.L["Now: %s"], now or (s.paused and GC.L["paused"] or GC.L["waiting"]))
-  local p = s.pass
-  if p and p.seconds then
-    add(GC.L["Last lap: %s"], join({ GC.L["%s s"]:format(secs(p.seconds)), GC.L["%s items"]:format(n(p.items)),
-      GC.L["%s finds"]:format(n(p.finds)) }))
-  elseif p then
-    add(GC.L["Last lap: %s"], GC.L["none yet"])
-  end
-  if s.queue then
-    local q = s.queue
-    add(GC.L["Checks waiting: %s"], (q.depth or 0) > 0 and q.oldest
-      and join({ n(q.depth), GC.L["oldest %s s"]:format(secs(q.oldest)) }) or n(q.depth))
-  end
-  local it = s.items
-  if it and (it.targets or 0) > 0 then
-    add(GC.L["Items poll: %s"], join({ GC.L["%s targets"]:format(n(it.targets)), it.nextIn
-      and GC.L["next round in %s s"]:format(secs(it.nextIn))
-      or join({ GC.L["round %s"]:format(n(it.round)), GC.L["batch %s of %s"]:format(n(it.batch), n(it.batches)) }) }))
-  end
-  local c = s.caps
-  if c and (c.count or 0) > 0 then
-    add(GC.L["Your prices: %s"], join({ n(c.count), c.nextIn and GC.L["next round in %s s"]:format(secs(c.nextIn))
-      or GC.L["batch %s of %s"]:format(n(c.batch), n(c.batches)) }))
-  end
-  if s.hot then add(GC.L["Hot items: %s"], n(s.hot)) end
-  add(GC.L["5 min: %s"], join({ recentParts(s) }))
-  add(GC.L["Requests: %s per minute"], n(s.perMinute))
-  -- The full scan's countdown, said once. While it runs, "Now:" says so.
+  local c = s.counts or {}
+  local out = { { head = GC.L["AUTO in the last 5 minutes"] },
+    { GC.L["Looked cheap"], n(c.finds) },
+    { GC.L["Checked at the auctioneer"], n(c.checked) },
+    { GC.L["Worth buying"], n(c.deals) } }
   local f = s.full
-  if f and not f.running then
-    add(GC.L["Full scan: %s"], f.dueIn and f.dueIn > 0 and GC.L["in %s min"]:format(n(math.ceil(f.dueIn / 60)))
-      or GC.L["ready"])
+  if f then
+    out[#out + 1] = f.running and GC.L["A full scan is running."]
+      or (f.dueIn and f.dueIn > 0) and GC.L["The next full scan is in %s min."]:format(n(math.ceil(f.dueIn / 60)))
+      or GC.L["A full scan can start now."]
   end
-  local g = s.gear
-  if g then
-    add(GC.L["Gear loop: %s"], g.seconds and join({ gearHead(g), GC.L["round %s s"]:format(secs(g.seconds)) })
-      or (g.last and GC.L["last round %s s"]:format(secs(g.last))) or GC.L["waiting"])
+  local caps = s.caps
+  if caps and (caps.count or 0) > 0 then
+    out[#out + 1] = GC.L["Your prices: %s"]:format(table.concat({ n(caps.count), caps.nextIn
+      and GC.L["next round in %s s"]:format(secs(caps.nextIn)) or GC.L["batch %s of %s"]:format(n(caps.batch), n(caps.batches)) }, " · "))
   end
   return out
 end

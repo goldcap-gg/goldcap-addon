@@ -115,7 +115,7 @@ describe("Buy past the player's limits", function()
 
     it("says what share of the gold the buy spends against the player's limit", function()
       local d = BOL.Mark({ entryTotal = 2001 }, { quantity = 2, under = 2, gold = 10000, budget = 500, share = 0.05 })
-      assert.equal("This buy spends 21% of your gold. Your Max wallet per buy % is 5%.", BOL.Text(d.over))
+      assert.equal("This buy spends 21% of your gold. One buy may take 5% of it.", BOL.Text(d.over))
     end)
 
     it("is nothing when nothing is past the limits", function()

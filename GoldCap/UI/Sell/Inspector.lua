@@ -704,7 +704,7 @@ function Inspector.Place(dx)
   local x = inspector.dx or 0
   inspector:ClearAllPoints()
   inspector:SetPoint("TOPRIGHT", container, "TOPRIGHT", x, -UI.ListTop())
-  inspector:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", x, UI.Dock.Height() + 6)
+  inspector:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", x, UI.Dock.Height() + 8)
 end
 
 -- The rule under the panel's head and the scrolling body below it, `height` down from the top.
