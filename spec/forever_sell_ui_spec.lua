@@ -793,11 +793,11 @@ describe("SELL's pace view on WoW: Forever", function()
       GC.SellState.dockKey = KEY
       GC.QuoteCache.Set(GC.SellState.quotes, KEY, 12000, time())
       ready(12000)
-      local position = GC.SellUI.PostPanel.position
-      assert.same({ 1, 1, false, "enough" }, { GC.SellUtil.postQuantity(position) })
+      local shown = GC.SellUI.PostPanel.position
+      assert.same({ 1, 1, false, "enough" }, { GC.SellUtil.postQuantity(shown) })
       assert.equal("1", container.qtyBox.text)
-      assert.is_true(GC.SellPositions.Net(1, (GC.SellUtil.effectivePostUnit(position))) > 0)
-      assert.equal(GC.SellPositions.Net(1, (GC.SellUtil.effectivePostUnit(position))), GC.SellUI.ROW.postNet(position))
+      assert.is_true(GC.SellPositions.Net(1, (GC.SellUtil.effectivePostUnit(shown))) > 0)
+      assert.equal(GC.SellPositions.Net(1, (GC.SellUtil.effectivePostUnit(shown))), GC.SellUI.ROW.postNet(shown))
       assert.is_truthy(unlit(container.paceLines.text):find("POST lists 1 more.", 1, true))
       assert.equal(0, #GC.SellState.queueEntries)          -- the queue still leaves it alone
       post()

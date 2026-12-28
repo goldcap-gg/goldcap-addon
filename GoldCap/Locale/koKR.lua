@@ -653,7 +653,6 @@ GC.Locales.koKR = {
   ["at a vendor"] = "상인 판매",
   ["at a vendor · %s each"] = "상인 판매 · 개당 %s",
   ["bought"] = "구매함",
-  ["bought %d for %s"] = "%d개를 %s에 구매함",
   ["buy %d of %d"] = "%d/%d개 구매",
   ["buy %d of %d, have %d in bags and bank"] = "%d/%d개 구매, 가방과 은행에 %d개",
   ["buying..."] = "구매 중...",

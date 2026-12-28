@@ -68,7 +68,7 @@ read_globals = {
   "InCombatLockdown",
   -- The cheap hour is measured in UTC and shown in realm time (UI/BuyFrame.lua): the client's
   -- calendar clock is realm time, `date("!*t", GetServerTime())` the same instant in UTC.
-  "C_DateAndTime", "GetServerTime", "date",
+  "C_DateAndTime", "GetServerTime", "date", "FormatShortDate",
   -- P2 ledger: player identity, gold, and the mailbox invoice API.
   "UnitName", "UnitCastingInfo", "GetMoney",
   "GetInboxNumItems", "GetInboxHeaderInfo", "GetInboxInvoiceInfo", "GetInboxItem", "HasInboxItem",

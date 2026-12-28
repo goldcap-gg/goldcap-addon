@@ -681,7 +681,6 @@ GC.Locales.itIT = {
   ["at a vendor"] = "dal mercante",
   ["at a vendor · %s each"] = "dal mercante · %s l'uno",
   ["bought"] = "comprato",
-  ["bought %d for %s"] = "%d comprati per %s",
   ["buy %d of %d"] = "compra %d di %d",
   ["buy %d of %d, have %d in bags and bank"] = "compra %d di %d, ne hai %d nelle borse e in banca",
   ["buying..."] = "acquisto...",

@@ -793,7 +793,6 @@ GC.Locales.enUS = {
   ["below cost"] = "below cost",
   ["below the %s you paid"] = "below the %s you paid",
   ["big buy"] = "big buy",
-  ["bought %d for %s"] = "bought %d for %s",
   ["bought %d"] = "bought %d",
   ["bought %d x %s"] = "bought %d x %s",
   ["bought %d after AH close"] = "bought %d after AH close",

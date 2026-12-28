@@ -685,7 +685,6 @@ GC.Locales.esMX = {
   ["at a vendor"] = "en vendedor",
   ["at a vendor · %s each"] = "en vendedor · %s c/u",
   ["bought"] = "comprado",
-  ["bought %d for %s"] = "%d comprados por %s",
   ["buy %d of %d"] = "comprar %d de %d",
   ["buy %d of %d, have %d in bags and bank"] = "comprar %d de %d, tienes %d en bolsas y banco",
   ["buying..."] = "comprando...",

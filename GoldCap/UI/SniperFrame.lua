@@ -2833,7 +2833,7 @@ function GC.Sniper._PlaceVisit(target)
   local wheelShown = wheel ~= nil and wheel:IsShown() and true or false
   local beside = wheelShown and wheel or owner.fullScanBtn
   local shown = box:IsShown() and true or false
-  local mode, strip = "full", false
+  local face, strip = "full", false
   if shown then
     local xs, s, m = Theme.pad.xs, Theme.pad.s, Theme.pad.m
     -- SCAN and the check button right of it are the same square.
@@ -2843,16 +2843,16 @@ function GC.Sniper._PlaceVisit(target)
     local full, bare = GC.SessionStats.Widths(box)
     local stale = owner.staleText
     if room - full >= WIN.STATUS_MIN then
-      mode = "full"
+      face = "full"
     elseif room - bare >= WIN.STATUS_MIN then
-      mode = "bare"
+      face = "bare"
     elseif not owner.goldcapDockHost and owner.closeBtn and not (stale and stale.IsShown and stale:IsShown()) then
       strip = true
     else
-      mode = "coin"
+      face = "coin"
     end
   end
-  local key = (shown and "v" or "-") .. (wheelShown and "w" or "-") .. mode .. (strip and "s" or "t")
+  local key = (shown and "v" or "-") .. (wheelShown and "w" or "-") .. face .. (strip and "s" or "t")
     .. box.figureWidth .. ":" .. box.wordWidth
   if owner._visitPlace == key then return end
   owner._visitPlace = key
@@ -2863,7 +2863,7 @@ function GC.Sniper._PlaceVisit(target)
   else
     box:SetPoint("RIGHT", beside, "LEFT", -Theme.pad.m, 0)
   end
-  GC.SessionStats.Fit(box, mode, strip)
+  GC.SessionStats.Fit(box, face, strip)
   -- The divider, and the status line that runs up to it, make room for what stands on its right. Beside the
   -- plaque, which has an edge of its own, it only holds the place.
   local among = shown and not strip

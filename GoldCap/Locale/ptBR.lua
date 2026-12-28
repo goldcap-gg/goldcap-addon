@@ -682,7 +682,6 @@ GC.Locales.ptBR = {
   ["at a vendor"] = "no vendedor",
   ["at a vendor · %s each"] = "no vendedor · %s cada",
   ["bought"] = "comprado",
-  ["bought %d for %s"] = "%d comprados por %s",
   ["buy %d of %d"] = "comprar %d de %d",
   ["buy %d of %d, have %d in bags and bank"] = "comprar %d de %d, você tem %d nas bolsas e no banco",
   ["buying..."] = "comprando...",

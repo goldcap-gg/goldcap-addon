@@ -580,7 +580,7 @@ function Toolbar.LayoutSearch()
   local box = room - (profit and stat("profit", named) or 0)
 
   local at = container
-  for i, id in ipairs(STAT_IDS) do
+  for _, id in ipairs(STAT_IDS) do
     local value, label, hit = container.summary[id], container.summaryLabels[id], container.summaryHits[id]
     local up = shown[id] and (id == "total" or profit)
     local worded = up and (id == "total" or named)

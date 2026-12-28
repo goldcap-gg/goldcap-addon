@@ -682,7 +682,6 @@ GC.Locales.frFR = {
   ["at a vendor"] = "chez un marchand",
   ["at a vendor · %s each"] = "chez un marchand · %s l'unité",
   ["bought"] = "acheté",
-  ["bought %d for %s"] = "%d achetés pour %s",
   ["buy %d of %d"] = "acheter %d sur %d",
   ["buy %d of %d, have %d in bags and bank"] = "acheter %d sur %d, tu en as %d dans tes sacs et ta banque",
   ["buying..."] = "achat...",

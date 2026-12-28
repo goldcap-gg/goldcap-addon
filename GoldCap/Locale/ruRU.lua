@@ -1047,7 +1047,6 @@ GC.Locales.ruRU = {
   ["return"] = "доходность",
   ["Best finds"] = "Лучшие находки",
   ["bought for %s"] = "куплено за %s",
-  ["bought %d for %s"] = "куплено %d за %s",
   ["Click for your best finds."] = "Нажмите, чтобы увидеть лучшие находки.",
   ["Not looking for deals"] = "Не ищет сделки",
   ["Press AUTO to start"] = "Нажмите АВТО, чтобы начать",

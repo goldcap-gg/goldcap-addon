@@ -21,7 +21,6 @@ local AR = {}
 GC.AutoReadout = AR
 
 AR.WINDOW_SECONDS = 300
-local SEP = " · "
 
 local events = {} -- { at, kind }, oldest first
 

@@ -8,11 +8,11 @@ local _, GC = ...
 local Theme = GC.Theme
 local S = GC.SellState
 local Bags, Walk = GC.SellBags, GC.SellWalk
-local exact, itemName = GC.SellUtil.exact, GC.SellUtil.itemName
+local exact = GC.SellUtil.exact
 local UI = GC.SellUI
 local List = UI.List
 local COLUMNS, ROW, DR, INSP = UI.COLUMNS, UI.ROW, UI.DR, UI.INSP
-local setColor, dimHex = UI.fmt.setColor, UI.fmt.dimHex
+local setColor = UI.fmt.setColor
 local renderGeneration = 0
 
 local function currentPosition(positionKey)

@@ -640,7 +640,6 @@ GC.Locales.zhCN = {
   ["at a vendor"] = "商人出售",
   ["at a vendor · %s each"] = "商人出售 · 每个 %s",
   ["bought"] = "已购买",
-  ["bought %d for %s"] = "已购买 %d 个，花费 %s",
   ["buy %d of %d"] = "购买 %d/%d 个",
   ["buy %d of %d, have %d in bags and bank"] = "购买 %d/%d 个，背包和银行里有 %d 个",
   ["buying..."] = "购买中...",

@@ -683,7 +683,6 @@ GC.Locales.deDE = {
   ["at a vendor"] = "beim Händler",
   ["at a vendor · %s each"] = "beim Händler · %s pro Stück",
   ["bought"] = "gekauft",
-  ["bought %d for %s"] = "%d gekauft für %s",
   ["buy %d of %d"] = "%d von %d kaufen",
   ["buy %d of %d, have %d in bags and bank"] = "%d von %d kaufen, %d in Taschen und Bank",
   ["buying..."] = "kaufe...",

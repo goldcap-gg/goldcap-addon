@@ -350,15 +350,15 @@ function T.Rail(parent)
   -- `inset` (SetTopInset) moves everything below it.
   local inset = 0
   local function fit()
-    local top = LOGO_TOP + inset
+    local topY = LOGO_TOP + inset
     local n = #chain
-    local room = (frame:GetHeight() or 0) - top - n * RAIL_BTN_H - RAIL_BTN_H - GEAR_FOOT - T.pad.xs
+    local room = (frame:GetHeight() or 0) - topY - n * RAIL_BTN_H - RAIL_BTN_H - GEAR_FOOT - T.pad.xs
     local between = gap
     if room <= 0 then room = math.huge end -- no height yet: laid out as drawn
     if room < 28 + LOGO_GAP + (n - 1) * gap then between = 0 end
     local size = math.min(LOGO, math.floor(room - LOGO_GAP - (n - 1) * between))
     logo:ClearAllPoints()
-    logo:SetPoint("TOP", 0, -top)
+    logo:SetPoint("TOP", 0, -topY)
     chain[1]:ClearAllPoints()
     if size >= 24 then
       logo:SetSize(size, size)
@@ -366,7 +366,7 @@ function T.Rail(parent)
       chain[1]:SetPoint("TOP", logo, "BOTTOM", 0, -LOGO_GAP)
     else
       logo:Hide()
-      chain[1]:SetPoint("TOP", 0, -top)
+      chain[1]:SetPoint("TOP", 0, -topY)
     end
     for i = 2, n do
       chain[i]:ClearAllPoints()

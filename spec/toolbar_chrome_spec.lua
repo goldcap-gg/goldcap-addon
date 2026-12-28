@@ -625,7 +625,7 @@ describe("Auto toggle click: sell pause survives an off->on cycle while Sell is 
     end
 
     before_each(function()
-      _, GC = buildFrame()
+      GC = select(2, buildFrame())
       -- The plaque as UI/SessionStats.lua paints it: a figure 50 wide and a word 50 wide, 150 in all.
       box = button(0)
       box.figureWidth, box.wordWidth, box.icon, box.tall = 50, 50, 20, 26

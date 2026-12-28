@@ -1057,7 +1057,6 @@ GC.Locales.ukUA = {
   ["return"] = "дохідність",
   ["Best finds"] = "Найкращі знахідки",
   ["bought for %s"] = "куплено за %s",
-  ["bought %d for %s"] = "куплено %d за %s",
   ["Click for your best finds."] = "Натисніть, щоб побачити найкращі знахідки.",
   ["Not looking for deals"] = "Не шукає угод",
   ["Press AUTO to start"] = "Натисніть АВТО, щоб почати",

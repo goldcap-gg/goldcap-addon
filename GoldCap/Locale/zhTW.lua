@@ -641,7 +641,6 @@ GC.Locales.zhTW = {
   ["at a vendor"] = "商人出售",
   ["at a vendor · %s each"] = "商人出售 · 每個 %s",
   ["bought"] = "已購買",
-  ["bought %d for %s"] = "已購買 %d 個，花費 %s",
   ["buy %d of %d"] = "購買 %d/%d 個",
   ["buy %d of %d, have %d in bags and bank"] = "購買 %d/%d 個，背包和銀行裡有 %d 個",
   ["buying..."] = "購買中...",

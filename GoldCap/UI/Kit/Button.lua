@@ -632,7 +632,7 @@ function T.Button(parent, variant, rounded, size)
   -- drawn; SetCount puts a number on the icon, SetBusy a turning ring round it. `.faceFile` is the
   -- icon's file when the client has it (nil while the glyph stands in), for a sentence that shows
   -- the button as it looks.
-  function b:SetIconOnly(file, glyph, size)
+  function b:SetIconOnly(file, glyph, iconSize)
     if not b.faceIcon then
       b.faceIcon = b:CreateTexture(nil, "ARTWORK")
       b.faceIcon:SetPoint("CENTER", b, "CENTER", 0, 0)
@@ -650,7 +650,7 @@ function T.Button(parent, variant, rounded, size)
         end
       end
     end
-    b.faceIcon:SetSize(size, size)
+    b.faceIcon:SetSize(iconSize, iconSize)
     b.faceFile = T.GameIcon(b.faceIcon, file, glyph) and file or nil
     b.text:Hide()
   end
