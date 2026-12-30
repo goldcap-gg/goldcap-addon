@@ -2799,6 +2799,19 @@ GC.Locales.zhTW = {
   ["This buy spends %s of your gold. One buy may take %s of it."] = "這筆購買花掉你 %s 的金幣。單次購買最多可花 %s。",
   ["This buy costs %s. One buy may take %s."] = "這筆購買花費 %s。單次購買最多可花 %s。",
   ["Costs more than the gold one buy may take."] = "超過了單次購買可花的金幣。",
+  ["price went up"] = "價格已上漲",
+  ["bought or repriced"] = "被買走或改價",
+  ["under your minimum profit"] = "低於你的最低利潤",
+  ["you have enough of it"] = "你的存貨已足夠",
+  ["cheaper copies are up"] = "有更便宜的在賣",
+  ["reading its market"] = "正在讀取行情",
+  ["over your gold for one buy"] = "超出單次購買上限",
+  ["You already have as many of these as should sell soon. Sell those first."] = "你手上的數量已夠近期售出。先把這些賣掉。",
+  ["The deals the check refused are on the list too, each with the reason. Click to hide them again."] =
+    "被核對拒絕的交易也在列表中，並註明原因。點擊可再次隱藏。",
+  ["Click to see the deals the check refused, each with the reason."] = "點擊查看被核對拒絕的交易及其原因。",
+  ["Refused deals stay on the list while %s at the top is lit. Click it to hide them."] =
+    "只要上方的%s亮著，被拒絕的交易就會留在列表中。點擊它即可隱藏。",
   ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
     "此角色最近 %s 沒有紀錄：遊戲在儲存前就關閉了，或者你是在另一台電腦上或沒有 GoldCap 的情況下玩的。那段時間買的東西在 SELL 裡沒有成本。遊戲只在登出或輸入 /reload 時儲存，所以買完一輪後請輸入 /reload。",
   ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =

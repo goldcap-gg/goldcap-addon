@@ -969,6 +969,14 @@ local function showRefused()
   return (cfg and cfg.showRefused) and true or false
 end
 
+-- What a click on the toolbar's refused-rows toggle does now, for its tooltip.
+function GC.Sniper._RefusedHint()
+  if showRefused() then
+    return GC.L["The deals the check refused are on the list too, each with the reason. Click to hide them again."]
+  end
+  return GC.L["Click to see the deals the check refused, each with the reason."]
+end
+
 local function isPinned(itemID)
   for _, pin in ipairs(GC.Sniper._WatchPins()) do
     if pin == itemID then return true end
@@ -1523,8 +1531,10 @@ local function setRowDeal(row, deal)
   -- browse left the row saying two ("4s", "3s 95c"; the owner, 2026-12-17).
   if deal.forever and measured and qty == 1 then unit = total end
   -- A market row's cell shows the target, sold at the AH value; the stress exit it is admitted
-  -- and sorted by is on its card and in its panel (Core/DealCard.lua Targets, 2026-11-21).
-  local targets = not deal.pinPlaceholder and GC.DealCard and GC.DealCard.Targets(deal, verdict) or nil
+  -- and sorted by is on its card and in its panel (Core/DealCard.lua Targets, 2026-11-21). One a Check
+  -- refused shows the figure it was refused for: the target stood over the minimum it is said to be under.
+  local DC = not deal.pinPlaceholder and GC.DealCard or nil
+  local targets = DC and not (measured and DC.Refused(verdict)) and DC.Targets(deal, verdict) or nil
   if targets and targets.upside > 0 then profit = targets.upside end
   -- WoW: Forever: BUY in the list has bid on the row's lot, or waits for its answer.
   local busy = GC.Sniper._RowBusy(row, deal)
@@ -1610,10 +1620,11 @@ local function setRowDeal(row, deal)
       -- the pane that says the rest. Not the engine's AVOID, which is the refusal it is not.
       row.buy:SetLabel(GC.L["Check"])
       row.buy:SetVariant("ghost")
-    elseif verdict and not leaving then
+    elseif verdict and not leaving and not verdict.waiting then
       -- Only reachable with the toolbar toggle showing refused rows; the status is the engine's
       -- own word for it, and the row tooltip (createRow's OnEnter) carries the reason. A row on its way
-      -- out (GC.Sniper._Leaving) keeps its Check: the row goes pale, and nothing else on it moves.
+      -- out (GC.Sniper._Leaving) keeps its Check: the row goes pale, and nothing else on it moves. So does
+      -- one that waits for the next read of its market (`waiting`): nothing has refused it.
       row.buy:SetLabel(verdict.status or GC.L["Avoid"])
       row.buy:SetVariant("ghost")
     else
@@ -1673,9 +1684,10 @@ local function setRowDeal(row, deal)
   row.tierChip:SetLabel(chip, verdictColor)
   -- A game that draws no VERDICT column says the chip first in the line under the name instead, all
   -- but "Under market": DISC says how far under the market, in the same gold, and on the ITEMS board
-  -- the words stood on every row (owner, 2026-12-28). "Below vendor", a refusal, Buying are said.
+  -- the words stood on every row (owner, 2026-12-28). "Below vendor", a refusal, Buying are said. A refusal
+  -- by its reason: AVOID is on the button already, and five such rows read as a fault (a player, 29.12).
   local kind = (GC.Sniper._noColumns or {}).tier and chip ~= "" and not underMarket
-    and GC.Util.Colored(verdictColor, chip) or nil
+    and GC.Util.Colored(verdictColor, busy ~= "bid" and GC.BoardRows.Short(verdict) or chip) or nil
 
   -- A pin placeholder is not a deal -- there is nothing to discount against, so this cell says
   -- nothing rather than the "0%" renderList's placeholder table (discount = 0, kept for callers
@@ -3514,7 +3526,7 @@ function GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal, go
   end
   -- What the account holds already fills the units its sales allow (GC.ForeverDeals.CeilingFor).
   if not gold and type(ceiling.maxUnits) == "number" and ceiling.maxUnits <= 0 then
-    return { status = "AVOID", buyable = false, reasons = { "demand_limit" } }
+    return { status = "AVOID", buyable = false, reasons = { "held_enough" } }
   end
   local settings = GC.db.settings.sniper
   -- A row measured against what sold takes no more units than its sales allow
@@ -7863,6 +7875,10 @@ function GC.Sniper._CardModel(deal, verdict, pinned)
   if DC.Refused(verdict) and not big then
     note(GC.BoardRows.Reason(verdict) or GC.L["live verification required"], B.text2)
   end
+  if showRefused() and GC.Sniper._RefusedByCheck(deal) then
+    note((GC.L["Refused deals stay on the list while %s at the top is lit. Click it to hide them."]):format(
+      WIN.InlineIcon(frame and frame.verifyBtn, GC.L["REFUSED %d"]:format(refusedCount))), B.text3)
+  end
   note(GC.Sniper._CapNote(deal), B.profit)
   if deal.forever then
     if not scale and deal.refSource ~= "group" then
@@ -8920,7 +8936,7 @@ stampVerdict = function(deal, data, manual, background)
   local unverified = (decision and decision.candidate and decision.status == "WATCH") and true or nil
   local status, reason, token
   if not data then
-    status, reason = "Gone", GC.L["listing gone: bought out or repriced"]
+    status, reason, token = "Gone", GC.L["listing gone: bought out or repriced"], "gone"
   else
     status = decision and decision.status or "WATCH"
     token = decision and decision.reasons and decision.reasons[1]
@@ -8928,7 +8944,7 @@ stampVerdict = function(deal, data, manual, background)
   end
   verdicts[GC.Sniper._RowKey(deal)] = {
     unitPrice = deal.unitPrice, at = GetTime(), manual = kept,
-    buyable = buyable, unverified = unverified, status = status, reason = reason,
+    buyable = buyable, unverified = unverified, status = status, reason = reason, code = token,
     stressProfit = data and data.decision and data.decision.stressProfit,
     est = deal.estProfit or deal.profit or 0, -- what the row stood at then (GC.BoardRows.OrderProfit)
     -- The rest of the buy the check planned, so the row shows that buy and not discovery's
@@ -15424,26 +15440,32 @@ local function createFrame()
   verifyBtn:SetIconOnly(WIN.ICON_HIDDEN, "filter", CH.SQUARE_ICON)
   verifyBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -WIN.CONTENT_RIGHT_GUTTER, row2Y)
   verifyBtn:SetLabel(GC.L["HIDDEN 0"])
-  verifyBtn:SetScript("OnClick", function()
+  local verifyTip
+  verifyBtn:SetScript("OnClick", function(self)
     local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
     if not cfg then return end
     cfg.showRefused = not showRefused()
     if GC.BoardHold then GC.BoardHold.Clear() end
     refreshRows()
     refreshVerifyButton() -- a render no longer paints the toolbar (see refreshRows)
+    if GameTooltip and GameTooltip:IsOwned(self) then verifyTip(self) end -- it says what the next click does
   end)
   -- A live tooltip rather than setPlainTooltip's fixed text. "It seems to work sometimes" is
   -- not a report anyone can act on, and the walk is invisible by nature -- so it says what it
   -- has actually done: how many of the rows it is responsible for carry a verdict, and how
   -- long ago the last one landed. A stalled walk shows up here as a number that stops moving.
-  verifyBtn:HookScript("OnEnter", function(self)
+  verifyTip = function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(GC.Util.ClientText(self.label or GC.L["HIDDEN %d"]:format(0)), 1, 1, 1)
     GameTooltip:AddLine(GC.Util.ClientText(GC.L["Background check"]), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3])
     local list = renderList()
     local every = list[1] and GC.Sniper._RecheckSeconds(list[1], { status = "BUY" }) or LIM.VERIFY_INTERVAL_SECONDS
-    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText((GC.L["GoldCap re-checks the top %d rows against the live auction house about every %ds. Rows it refuses are hidden. Buying always stays a click you make."])
-      :format(LIM.VERIFY_TOP_ROWS, every))), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3], true)
+    -- Lit, the refused rows are on the list, and this sentence would say they are not.
+    if not showRefused() then
+      GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText((GC.L["GoldCap re-checks the top %d rows against the live auction house about every %ds. Rows it refuses are hidden. Buying always stays a click you make."])
+        :format(LIM.VERIFY_TOP_ROWS, every))), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3], true)
+    end
+    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.Sniper._RefusedHint())), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3], true)
 
     local checked, newest = 0, nil
     for i = 1, math.min(#list, LIM.VERIFY_TOP_ROWS) do
@@ -15468,7 +15490,8 @@ local function createFrame()
         or GC.L["Full pass over them: measuring..."]), GC.Kit.Tokens.blizzard.tipSoft[1], GC.Kit.Tokens.blizzard.tipSoft[2], GC.Kit.Tokens.blizzard.tipSoft[3])
     end
     GameTooltip:Show()
-  end)
+  end
+  verifyBtn:HookScript("OnEnter", verifyTip)
   verifyBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
   f.verifyBtn = verifyBtn
 

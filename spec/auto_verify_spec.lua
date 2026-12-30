@@ -896,6 +896,45 @@ describe("Deals background verification", function()
     assert.is_nil(api.verdicts[1])
   end)
 
+  -- What a row says of a refusal is read off its code (GC.BoardRows.Short), not the sentence.
+  it("keeps the refusal's code beside its sentence", function()
+    local api = loadSniper(avoid)
+    local d, g = deal(1, 100, 2000), deal(2, 200, 1000)
+    board(api, { d, g })
+    local finish = upvalue(api.GC.Sniper.OnItemSearchResults, "finishRequery")
+    local stamp = upvalue(upvalue(finish, "applyRequeryResult"), "stampVerdict")
+    stamp(d, { isCommodity = false, decision = { status = "AVOID", buyable = false, reasons = { "price_rose" } } })
+    stamp(g, nil)
+    assert.equal("price_rose", api.verdicts[1].code)
+    assert.equal("gone", api.verdicts[2].code)
+  end)
+
+  -- Its tooltip read "Rows it refuses are hidden" while it was showing them, and a player asked how to be
+  -- rid of the rows it kept on the board (29.12).
+  it("says what the refused-rows switch does now, and on a refused row how to put it away", function()
+    local api = loadSniper(avoid)
+    helper.loadModule("Core/DealCard.lua", api.GC)
+    local d = deal(1, 100)
+    board(api, { d })
+    tickAt(api, 101)
+    api.GC.Sniper.OnCommoditySearchResults(1)
+    leave(api)
+    local function notes()
+      local out = {}
+      for _, n in ipairs(api.GC.Sniper._CardModel(d, api.verdicts[1], false).notes) do out[#out + 1] = n.text end
+      return table.concat(out, "\n")
+    end
+    local PUT_AWAY = "Refused deals stay on the list while"
+    assert.equal("Click to see the deals the check refused, each with the reason.", api.GC.Sniper._RefusedHint())
+    assert.is_nil(notes():find(PUT_AWAY, 1, true))
+    api.GC.db.settings.sniper.showRefused = true
+    assert.equal("The deals the check refused are on the list too, each with the reason. Click to hide them again.",
+      api.GC.Sniper._RefusedHint())
+    assert.is_truthy(notes():find(PUT_AWAY, 1, true))
+    api.verdicts[1] = nil                                   -- a deal nothing refused says nothing of it
+    assert.is_nil(notes():find(PUT_AWAY, 1, true))
+  end)
+
   -- A SAFE verdict keeps its own two-minute rule, and a realm lot the check found is not a
   -- refusal at all: neither is touched by the half hour.
   it("lapses only refusals, not a realm lot the check found", function()

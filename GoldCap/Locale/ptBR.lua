@@ -2923,6 +2923,21 @@ GC.Locales.ptBR = {
     "Esta compra leva %s do seu ouro. Uma compra pode levar %s.",
   ["This buy costs %s. One buy may take %s."] = "Esta compra custa %s. Uma compra pode custar %s.",
   ["Costs more than the gold one buy may take."] = "Custa mais do que o ouro que uma compra pode levar.",
+  ["price went up"] = "o preço subiu",
+  ["bought or repriced"] = "comprado ou reprecificado",
+  ["under your minimum profit"] = "abaixo do seu lucro mínimo",
+  ["you have enough of it"] = "você já tem o bastante",
+  ["cheaper copies are up"] = "há outros mais baratos",
+  ["reading its market"] = "lendo o mercado dele",
+  ["over your gold for one buy"] = "acima do seu ouro por compra",
+  ["You already have as many of these as should sell soon. Sell those first."] =
+    "Você já tem tantos quantos devem vender em breve. Venda esses primeiro.",
+  ["The deals the check refused are on the list too, each with the reason. Click to hide them again."] =
+    "As ofertas que a verificação recusou também estão na lista, cada uma com o motivo. Clique para ocultá-las de novo.",
+  ["Click to see the deals the check refused, each with the reason."] =
+    "Clique para ver as ofertas que a verificação recusou, cada uma com o motivo.",
+  ["Refused deals stay on the list while %s at the top is lit. Click it to hide them."] =
+    "As ofertas recusadas ficam na lista enquanto %s estiver aceso no topo. Clique nele para ocultá-las.",
   ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
     "Sem registro deste personagem há %s: o jogo fechou antes de salvar, ou você jogou em outro computador ou sem o GoldCap. O que você comprou nesse tempo não tem custo em SELL. O jogo só salva quando você sai ou digita /reload, então digite /reload depois de uma rodada de compras.",
   ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =

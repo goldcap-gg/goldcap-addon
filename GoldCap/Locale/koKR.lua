@@ -2845,6 +2845,19 @@ GC.Locales.koKR = {
     "이 구매는 골드의 %s를 씁니다. 한 번 구매에 쓸 수 있는 비율은 %s입니다.",
   ["This buy costs %s. One buy may take %s."] = "이 구매는 %s입니다. 한 번 구매에 쓸 수 있는 골드는 %s입니다.",
   ["Costs more than the gold one buy may take."] = "한 번 구매에 쓸 수 있는 골드보다 비쌉니다.",
+  ["price went up"] = "가격이 올랐음",
+  ["bought or repriced"] = "팔렸거나 가격이 바뀜",
+  ["under your minimum profit"] = "설정한 최소 수익보다 적음",
+  ["you have enough of it"] = "이미 충분히 보유 중",
+  ["cheaper copies are up"] = "더 싼 매물이 있음",
+  ["reading its market"] = "시세 확인 중",
+  ["over your gold for one buy"] = "한 번 구매 한도 초과",
+  ["You already have as many of these as should sell soon. Sell those first."] = "곧 팔릴 만한 수량을 이미 갖고 있습니다. 가진 것부터 파세요.",
+  ["The deals the check refused are on the list too, each with the reason. Click to hide them again."] =
+    "확인에서 거부된 거래도 이유와 함께 목록에 표시됩니다. 클릭하면 다시 숨깁니다.",
+  ["Click to see the deals the check refused, each with the reason."] = "클릭하면 확인에서 거부된 거래를 이유와 함께 봅니다.",
+  ["Refused deals stay on the list while %s at the top is lit. Click it to hide them."] =
+    "위쪽의 %s 아이콘이 켜져 있는 동안에는 거부된 거래가 목록에 남습니다. 클릭하면 숨깁니다.",
   ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
     "이 캐릭터의 최근 %s 기록이 없습니다. 게임이 저장 전에 종료되었거나, 다른 컴퓨터에서 또는 GoldCap 없이 플레이했기 때문입니다. 그때 산 물건은 SELL에 원가가 없습니다. 게임은 로그아웃하거나 /reload를 입력할 때만 저장하므로, 구매를 마치면 /reload를 입력하세요.",
   ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =

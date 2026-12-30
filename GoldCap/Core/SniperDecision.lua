@@ -319,6 +319,7 @@ local REASON_TEXT = {
   capital_limit = "Costs more than your per-buy wallet limit allows.",
   buy_cap = "Costs more than the gold one buy may take.",
   demand_limit = "Quantity is capped by how fast this item actually sells.",
+  held_enough = "You already have as many of these as should sell soon. Sell those first.",
   stress_exit_missing = "No safe resale price could be worked out.",
   stress_profit_below_buffer = "The profit does not clear your minimum once the 5% cut and deposit are paid.",
   profit_below_minimum = "What this buy would make is under your minimum profit.",
@@ -337,6 +338,26 @@ function GC.SniperDecision.ReasonText(reason)
   return GC.L[REASON_TEXT[reason] or reason]
 end
 
+-- The refusals of a WoW: Forever deal in a few words, for the line under its name on DEALS, which has no
+-- room for the sentence. `gone`: the listing the row was found by is no longer there.
+-- @localised-keys: looked up where the table is read, as REASON_TEXT is.
+local REASON_SHORT = {
+  price_rose = "price went up",
+  no_comparable_lot = "bought or repriced",
+  gone = "bought or repriced",
+  profit_below_minimum = "under your minimum profit",
+  held_enough = "you have enough of it",
+  cheaper_lots_up = "cheaper copies are up",
+  market_unread = "reading its market",
+  buy_cap = "over your gold for one buy",
+}
+
+--- nil for a reason with no short form.
+function GC.SniperDecision.ReasonShort(reason)
+  local text = REASON_SHORT[reason]
+  return text and GC.L[text] or nil
+end
+
 local REASON_ORDER = {
   live_verification_required = 10, realm_item_unverified = 11, bundled_data_unverified = 12,
   source_stale = 13, market_value_estimated = 14, price_history_sparse = 15,
@@ -345,7 +366,7 @@ local REASON_ORDER = {
   sell_through_too_low = 23, liquidity_confidence_low = 24, market_falling = 25,
   book_missing = 30, book_exhausted = 31, competing_ask_missing = 32, deposit_missing = 33,
   no_comparable_lot = 34, price_rose = 35, cheaper_lots_up = 36, market_unread = 37,
-  capital_limit = 40, buy_cap = 40, demand_limit = 41, wall_absorbed = 42,
+  capital_limit = 40, buy_cap = 40, demand_limit = 41, held_enough = 41, wall_absorbed = 42,
   stress_exit_missing = 50, stress_profit_below_buffer = 51, profit_below_minimum = 52,
   invalid_input = 60, requote_broke_safety = 70,
 }
@@ -1302,6 +1323,13 @@ function GC.SniperDecision.EvaluateCeiling(input)
   return out
 end
 
+-- What a refusal for too little profit says of the lot it was about: the row, its card and the buy window
+-- show that, and not the board's figure from before the Check, over the minimum it was refused for.
+local function lotFigures(picked, exitUnit, refUnit, profit, required)
+  return { quantity = picked.quantity, entryTotal = picked.entryTotal, entryUnitDisplay = picked.entryUnitDisplay,
+    unit = picked.unit, exitUnit = exitUnit, refUnit = refUnit, stressProfit = profit, requiredProfit = required }
+end
+
 -- The same question for one auction (gear, most often): the cheapest lot at or under the
 -- ceiling, by unit, from the live per-auction walk. An item auction has no quote step, so the
 -- lot IS the purchase -- its auctionID and exact buyout -- and the shape is the one
@@ -1329,7 +1357,9 @@ function GC.SniperDecision.EvaluateCeilingLot(input)
   local picked = GC.Caps.DecideRealm({ c = input.ceilingUnit, l = 0 }, priced)
   if not picked then return refusal("price_rose") end
   local profit = input.exitUnit * picked.quantity - picked.entryTotal
-  if profit < input.minimumProfit then return refusal("profit_below_minimum") end
+  if profit < input.minimumProfit then
+    return refusal("profit_below_minimum", lotFigures(picked, input.exitUnit, input.exitUnit, profit, input.minimumProfit))
+  end
   return {
     version = GC.SniperDecision.VERSION, status = "WATCH", buyable = false, reasons = {},
     candidate = picked.candidate, quantity = picked.quantity, entryTotal = picked.entryTotal,
@@ -1370,16 +1400,17 @@ function GC.SniperDecision._MarketLot(input)
     end
   end
   if #same == 0 then return refusal(other and "no_comparable_lot" or "price_rose") end
-  if input.room < 1 then return refusal("demand_limit") end
+  if input.room < 1 then return refusal("held_enough") end
   table.sort(same, function(a, b) return a.buyout < b.buyout end)
   local units = {}
   for i, lot in ipairs(same) do units[i] = lot.buyout end
   local plan = IM.Plan({ ref = input.refUnit, ceiling = input.ceilingUnit, version = input.version,
     resale = input.resaleUnit }, units, input.depositUnit, input.room)
-  if not plan then return refusal("price_rose") end
-  if plan.firstProfit < input.minimumProfit then return refusal("profit_below_minimum") end
-  local picked = GC.Caps.DecideRealm({ c = input.ceilingUnit, l = 0 }, { same[1] })
+  local picked = plan and GC.Caps.DecideRealm({ c = input.ceilingUnit, l = 0 }, { same[1] })
   if not picked then return refusal("price_rose") end
+  if plan.firstProfit < input.minimumProfit then
+    return refusal("profit_below_minimum", lotFigures(picked, plan.exit, input.refUnit, plan.firstProfit, input.minimumProfit))
+  end
   return {
     version = GC.SniperDecision.VERSION, status = "WATCH", buyable = false, reasons = {},
     candidate = picked.candidate, quantity = picked.quantity, entryTotal = picked.entryTotal,
@@ -1393,17 +1424,16 @@ end
 -- cheapest lot of any version at or under the buy line (`ceilingUnit`) and at or over the floor, 5%
 -- of the usual price. `flip`, from GC.ForeverDeals.CeilingFor: { floorUnit, postUnit, refUnit (the
 -- usual price), depositUnit (one 24-hour post's), held }. No lot in the window is price_rose and a
--- piece the character holds already is demand_limit.
+-- piece the character holds already is held_enough.
 -- What it is sold at: the day's `postUnit`, or a step under the cheapest other copy of the piece when
 -- one is up for less (ForeverGearFlips.PostUnder), since buyers take that one first. That price is the
 -- answer's `exitUnit` and the candidate's `postUnit`, which the buy is recorded with and SELL first
 -- posts it at.
 -- Posted at `postUnit` the buy has to make the player's minimum after the 5% cut, the lot and the
 -- deposit (profit_below_minimum); under another copy it has to make UNDER_MARGIN of the lot too
--- (cheaper_lots_up). Both refusals carry what the buy would make, so the row and the window show that
--- and not the board's figure from before the Check.
+-- (cheaper_lots_up). Both refusals carry what the buy would make (lotFigures).
 -- `input.ownLots`: the player's own lots the same search answered, which are never bought; one under
--- `postUnit` is a piece held (demand_limit), as the player does not sell against their own. `input.otherKeyUnit`:
+-- `postUnit` is a piece held (held_enough), as the player does not sell against their own. `input.otherKeyUnit`:
 -- the cheapest lot of the item's other keys the gear loop's browse read lately
 -- (GC.Sniper._GearOtherKeyFloor), nil when it read none: the search reads one key, and WoW: Forever
 -- files a random-suffix piece under one key per suffix. It is another copy as well.
@@ -1432,10 +1462,10 @@ function GC.SniperDecision._GearFlipLot(input)
   end
   local picked = GC.Caps.DecideRealm({ c = input.ceilingUnit, l = 0 }, window)
   if not picked then return refusal("price_rose") end
-  if flip.held then return refusal("demand_limit") end
+  if flip.held then return refusal("held_enough") end
   for _, lot in ipairs(type(input.ownLots) == "table" and input.ownLots or {}) do
     if positiveEntry(lot, "auctionID", "buyout") and math.floor(lot.buyout / (lot.quantity or 1)) < flip.postUnit then
-      return refusal("demand_limit")
+      return refusal("held_enough")
     end
   end
   -- The cheapest other copy: any lot but the one bought, of any version, under the floor or the buy
@@ -1455,11 +1485,7 @@ function GC.SniperDecision._GearFlipLot(input)
     local profit = F.Profit(post, picked.unit, flip.depositUnit)
     local required = input.minimumProfit
     if post < flip.postUnit then required = math.max(required, math.ceil(picked.unit * F.UNDER_MARGIN)) end
-    local short = profit < required and {
-      quantity = picked.quantity, entryTotal = picked.entryTotal, entryUnitDisplay = picked.entryUnitDisplay,
-      unit = picked.unit, exitUnit = post, refUnit = flip.refUnit, stressProfit = profit, requiredProfit = required,
-    } or nil
-    return post, profit, short
+    return post, profit, profit < required and lotFigures(picked, post, flip.refUnit, profit, required) or nil
   end
   local post, profit, short = priced(other)
   if short and post < flip.postUnit then return refusal("cheaper_lots_up", short) end

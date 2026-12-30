@@ -495,6 +495,89 @@ describe("WoW: Forever", function()
     assert.equal("Under market", row.tierChip.label)
   end)
 
+  -- Discord, 29.12: "anyone else seeing items ... being stuck as things to avoid for some reason?" The row
+  -- said AVOID under its name and on its button, and why nowhere.
+  it("says why a deal was refused where the board draws no VERDICT column, the word alone where it does", function()
+    local api = loadSniper()
+    helper.loadModule("Core/SniperDecision.lua", api.GC)
+    local setRowDeal = upvalue(api.refreshRows, "setRowDeal")
+    local verdicts = upvalue(upvalue(setRowDeal, "verdictFor"), "verdicts")
+    verdicts[19019] = { unitPrice = 8, at = 100, buyable = false, status = "AVOID", code = "price_rose", reason = "why" }
+    local function drawn(noColumns)
+      api.GC.Sniper._noColumns = noColumns
+      local row = fakeRow()
+      setRowDeal(row, foreverRow(19019, "items", "market"))
+      return row
+    end
+    local retail = drawn({ sells = true })
+    assert.equal("AVOID", retail.tierChip.label)
+    assert.equal("", retail._nameParts[6])
+    local row = drawn({ trend = true, tier = true })
+    for i = 4, 6 do
+      assert.is_truthy(row._nameParts[i]:find("price went up", 1, true), "part " .. i)
+      assert.is_nil(row._nameParts[i]:find("AVOID", 1, true), "part " .. i)
+    end
+    assert.equal("AVOID", row.buy.label)
+    -- A refusal with no short form keeps the word; a deal nothing refused keeps its kind.
+    verdicts[19019].code = "invalid_input"
+    assert.is_truthy(drawn({ tier = true })._nameParts[6]:find("AVOID", 1, true))
+    verdicts[19019] = nil
+    assert.is_truthy(drawn({ tier = true }), "a row nothing checked")
+  end)
+
+  it("never calls a deal that waits for its market one to avoid", function()
+    local api = loadSniper()
+    helper.loadModule("Core/SniperDecision.lua", api.GC)
+    local setRowDeal = upvalue(api.refreshRows, "setRowDeal")
+    local verdicts = upvalue(upvalue(setRowDeal, "verdictFor"), "verdicts")
+    verdicts[19019] = { unitPrice = 8, at = 100, buyable = false, status = "AVOID", code = "market_unread", waiting = true }
+    api.GC.Sniper._noColumns = { tier = true }
+    local row = fakeRow()
+    setRowDeal(row, foreverRow(19019, "items", "gearflip"))
+    assert.equal("Check", row.buy.label)
+    assert.is_truthy(row._nameParts[6]:find("reading its market", 1, true))
+  end)
+
+  -- PROFIT stood at what the deal was found at, over the player's minimum, beside "under your minimum
+  -- profit". A reagent's cell says what it makes sold at the AH value, and that a refusal measured less.
+  it("says what a deal refused for the player's minimum would make, not what it was found at", function()
+    local api = loadSniper()
+    local GC = api.GC
+    for _, m in ipairs({ "DealMath", "Book", "Caps", "SniperDecision", "DealCard" }) do helper.loadModule("Core/" .. m .. ".lua", GC) end
+    GC.SniperDecision.SAFE_PURCHASES_ENABLED = true
+    local setRowDeal = upvalue(api.refreshRows, "setRowDeal")
+    local stamp = upvalue(upvalue(upvalue(GC.Sniper.OnItemSearchResults, "finishRequery"), "applyRequeryResult"), "stampVerdict")
+    local function profit(d)
+      local row, said = fakeRow(), nil
+      function row.profitText:SetText(t) said = t end
+      setRowDeal(row, d)
+      return said
+    end
+    local herb = { itemID = 2589, forever = "market", ceiling = 80, refUnit = 100, unitPrice = 50, qty = 10, avail = 400,
+      capTotal = 500, mv = 100, discount = 0.5, profit = 355, estProfit = 355, depositUnit = 0, exitUnit = 90,
+      targetProfit = 450, tier = "WATCH", status = "WATCH", action = "Check", stale = true, board = "commodities" }
+    assert.equal("+450c", profit(herb))
+    local levels = { { unitPrice = 50, quantity = 10 }, { unitPrice = 56, quantity = 300 }, { unitPrice = 90, quantity = 90 } }
+    local function check(minimum)
+      local d = GC.SniperDecision.EvaluateCeiling({ ceilingUnit = 55, kind = "market", exitUnit = 100, levels = levels,
+        limits = { maxQuantity = 200, budget = 100000 }, depositForQuantity = function() return 0 end, minimumProfit = minimum })
+      stamp(herb, { isCommodity = true, decision = d, levels = levels })
+      return d
+    end
+    assert.equal("profit_below_minimum", check(100).reasons[1])
+    assert.equal("+22c", profit(herb))                       -- ten at 55c each, not at the AH value of 100c
+    assert.is_true(check(20).buyable)
+    assert.equal("+450c", profit(herb))                      -- a buy says the AH value, as before its Check
+
+    local green = { itemID = 19019, forever = "vendor", ceiling = 9999, refUnit = 10000, unitPrice = 4000, qty = 1, avail = 2,
+      capTotal = 4000, mv = 10000, discount = 0.6, profit = 6000, estProfit = 6000, tier = "WATCH", status = "WATCH",
+      action = "Check", stale = true, board = "items" }
+    assert.equal("+6000c", profit(green))
+    stamp(green, { isCommodity = false, decision = GC.SniperDecision.EvaluateCeilingLot({ ceilingUnit = 9999, kind = "vendor",
+      exitUnit = 10000, lots = { { auctionID = 7, buyout = 9700, quantity = 1 } }, minimumProfit = 1000 }) })
+    assert.equal("+300c", profit(green))
+  end)
+
   -- Owner, 2026-12-17: "Aboriginal Sash of the Eagle" read 4s a unit and 3s 95c to pay, the browse's
   -- price and the one its Check had found since. Several units keep the cheapest one's price.
   it("says one price for one lot, the one its Check found", function()

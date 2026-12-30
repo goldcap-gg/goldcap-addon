@@ -8,6 +8,11 @@
 - When the game closes before it saves, GoldCap loses what you bought since the last save, and SELL shows no
   cost for it. GoldCap tells you so at your next login now, and so does the tooltip of an item with no cost.
   The game saves only when you log out or type /reload, so type /reload after a buying run.
+- WoW: Forever: DEALS says under a deal's name why it was passed over, such as "price went up" or "you have
+  enough of it". It used to say only AVOID.
+- DEALS: deals the check refused stay on the list while the rogue button at the top is lit. The button and
+  each of those deals say so now when you point at them. Click the button to hide them.
+- WoW: Forever: a deal passed over for your minimum profit shows in PROFIT what it would really make.
 - WoW: Forever: HERO no longer puts cloth on a character that fights in leather, mail or plate. Healers and
   casters see it as before, and so do you when the stats you chose for your upgrades are a healer's or a
   caster's.

@@ -2928,6 +2928,21 @@ GC.Locales.itIT = {
     "Questo acquisto prende il %s del tuo oro. Un acquisto può prenderne il %s.",
   ["This buy costs %s. One buy may take %s."] = "Questo acquisto costa %s. Un acquisto può costare %s.",
   ["Costs more than the gold one buy may take."] = "Costa più dell'oro che un acquisto può prendere.",
+  ["price went up"] = "il prezzo è salito",
+  ["bought or repriced"] = "comprata o riprezzata",
+  ["under your minimum profit"] = "sotto il tuo profitto minimo",
+  ["you have enough of it"] = "ne hai abbastanza",
+  ["cheaper copies are up"] = "ce ne sono di più economici",
+  ["reading its market"] = "lettura del suo mercato",
+  ["over your gold for one buy"] = "oltre il tuo oro per acquisto",
+  ["You already have as many of these as should sell soon. Sell those first."] =
+    "Ne hai già quanti dovrebbero vendersene a breve. Vendi prima quelli.",
+  ["The deals the check refused are on the list too, each with the reason. Click to hide them again."] =
+    "Nell'elenco ci sono anche le offerte rifiutate dal controllo, ognuna con il motivo. Clicca per nasconderle di nuovo.",
+  ["Click to see the deals the check refused, each with the reason."] =
+    "Clicca per vedere le offerte rifiutate dal controllo, ognuna con il motivo.",
+  ["Refused deals stay on the list while %s at the top is lit. Click it to hide them."] =
+    "Le offerte rifiutate restano nell'elenco finché %s in alto è acceso. Cliccalo per nasconderle.",
   ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
     "Nessuna traccia di questo personaggio da %s: il gioco si è chiuso prima di salvare, oppure hai giocato su un altro computer o senza GoldCap. Quello che hai comprato allora non ha un costo in SELL. Il gioco salva solo quando esci o scrivi /reload: scrivi /reload dopo una serie di acquisti.",
   ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =

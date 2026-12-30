@@ -2908,6 +2908,21 @@ GC.Locales.enUS = {
     "This buy spends %s of your gold. One buy may take %s of it.",
   ["This buy costs %s. One buy may take %s."] = "This buy costs %s. One buy may take %s.",
   ["Costs more than the gold one buy may take."] = "Costs more than the gold one buy may take.",
+  ["price went up"] = "price went up",
+  ["bought or repriced"] = "bought or repriced",
+  ["under your minimum profit"] = "under your minimum profit",
+  ["you have enough of it"] = "you have enough of it",
+  ["cheaper copies are up"] = "cheaper copies are up",
+  ["reading its market"] = "reading its market",
+  ["over your gold for one buy"] = "over your gold for one buy",
+  ["You already have as many of these as should sell soon. Sell those first."] =
+    "You already have as many of these as should sell soon. Sell those first.",
+  ["The deals the check refused are on the list too, each with the reason. Click to hide them again."] =
+    "The deals the check refused are on the list too, each with the reason. Click to hide them again.",
+  ["Click to see the deals the check refused, each with the reason."] =
+    "Click to see the deals the check refused, each with the reason.",
+  ["Refused deals stay on the list while %s at the top is lit. Click it to hide them."] =
+    "Refused deals stay on the list while %s at the top is lit. Click it to hide them.",
   ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
     "No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run.",
   ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
