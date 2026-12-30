@@ -213,6 +213,50 @@ describe("HeroModels", function()
       assert.same({}, w.from)
     end)
 
+    -- The role says which armour the character is offered (Wants). A paladin that fights by its talents and
+    -- heals in dungeons types a healer's numbers, and its cloth comes back with them. One number changed among
+    -- a fighter's does not make it a healer: an enhancement shaman's hold spell power as GoldCap has them.
+    it("has no fighter's role for the player's own weights that are a healer's or a caster's", function()
+      local TREE = { enhancement = 373, retribution = 184, protection = 267, feral = 134 }
+      local function role(class, tree, typed, table_)
+        local spec = S.Resolve(class, { { line = TREE[tree], spent = 20 } }, nil)
+        assert.equal(tree, spec.spec)
+        spec.char = "Ana Lane-6949"
+        local prefs, ctx = { weightsV = 4 }, U.WeightsCtx(spec)
+        local own = table_ or U.Weigh(prefs, class, driver(class), { spec = spec }).weights
+        U.SetWeights(prefs, class, ctx, assert(U.ApplyWeights(own, typed)))
+        return U.Weigh(prefs, class, driver(class), { spec = spec }).role
+      end
+      for _, case in ipairs({ { "SHAMAN", "enhancement", "melee" }, { "PALADIN", "retribution", "melee" },
+          { "PALADIN", "protection", "tank" }, { "DRUID", "feral", "melee" } }) do
+        local class, tree, fights = case[1], case[2], case[3]
+        for _, typed in ipairs({ "STA 1", "STR 3", "INT 2 SPI 2", "SP 0.3", "SP 0.7" }) do
+          assert.equal(fights, role(class, tree, typed), class .. " " .. typed)
+        end
+        assert.equal(fights, role(class, tree, "STA 1", U.DEFAULT_WEIGHTS[class]), class .. "'s numbers from before the roles")
+        assert.is_nil(role(class, tree, "HEAL 2"), class)
+        assert.is_nil(role(class, tree, "HEAL 2 STA 1 SPI 1", {}), class)
+        local healer = U.Weigh(nil, class, driver(class), { spec = { spec = "restoration", role = "healer" } }).weights
+        assert.is_nil(role(class, tree, "STA 0.6", healer), class .. " by a healer's numbers")
+      end
+    end)
+
+    it("goes by what the picked stats are for: a spell stat over any a fighter wants, or none of those", function()
+      local spec = S.Resolve("SHAMAN", { { line = 373, spent = 20 } }, nil)
+      spec.char = "Ana Lane-6949"
+      local prefs, ctx = { weightsV = 4 }, U.WeightsCtx(spec)
+      local function role() return U.Weigh(prefs, "SHAMAN", driver("SHAMAN"), { spec = spec }).role end
+      U.PickStat(prefs, ctx, "STA")
+      U.PickStat(prefs, ctx, "SPI")
+      assert.equal("melee", role())
+      U.PickStat(prefs, ctx, "SP", 0.5)                      -- under what GoldCap's own numbers hold of it
+      assert.is_nil(role())
+      U.PickStat(prefs, ctx, "STR")
+      assert.equal("melee", role())
+      U.PickStat(prefs, ctx, "SP", 2)
+      assert.is_nil(role())
+    end)
+
     it("rounds what a model sets to the two decimals the window shows, and leaves the defaults", function()
       local m = U.Weigh(nil, "MAGE", driver("MAGE"), {}).model
       local edit = U.EditWeights(nil, "MAGE", m)

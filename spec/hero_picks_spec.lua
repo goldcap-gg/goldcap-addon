@@ -282,6 +282,26 @@ describe("HERO's picked stats", function()
       assert.equal(305, rowAt(view(prefs), 16).offer.itemID)
     end)
 
+    -- "Stamina and spirit", and mostly cloth offered to a shaman in leather (a player, 23.12). A healer's
+    -- picks ask for a healer's gear, whatever the talents say.
+    it("offers no cloth to a character that fights in leather, unless the picks are for spells", function()
+      lots.items = {}
+      lot(501, { "INVTYPE_ROBE", 4, 1 }, stats(9, 9), 100)
+      lot(502, CHEST, stats(5, 5), 200)
+      local function chest(prefs, role)
+        local w = U.Weigh(prefs, "SHAMAN", driver, { spec = { spec = CTX.spec, char = CTX.char, role = role } })
+        local e = H.New(driver)
+        e:Sync(lots, w.weights, false, { role = w.role })
+        while not e:Advance(nil) do end
+        for _, s in ipairs(e:Result().slots) do if s.group == "CHEST" then return s.best.itemID end end
+      end
+      local prefs = pickBoth()
+      assert.equal(502, chest(prefs, "melee"))
+      assert.equal(501, chest(prefs, "healer"))
+      U.PickStat(prefs, CTX, "HEAL")
+      assert.equal(501, chest(prefs, "melee"))
+    end)
+
     it("weighs again when the same numbers become picks", function()
       lot(301, AXE, stats(9, 9, nil, 5), 100)
       local prefs, m = pickBoth(), model()

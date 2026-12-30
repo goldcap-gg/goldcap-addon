@@ -5,6 +5,9 @@
 - WoW: Forever: buying from the DEALS list is as quick as it was before 0.69.0. BUY stays ready while you read
   the deal under your mouse, and when somebody else has already bought it, the next deal takes its place at
   once. New deals keep coming in while your mouse moves down the list, on a slow connection too.
+- WoW: Forever: HERO no longer puts cloth on a character that fights in leather, mail or plate. Healers and
+  casters see it as before, and so do you when the stats you chose for your upgrades are a healer's or a
+  caster's.
 - The chat no longer says "scanned 8 listings over 10 passes" when you leave the auction house. It counted
   only a few items GoldCap watches one by one, not what AUTO had looked through.
 
