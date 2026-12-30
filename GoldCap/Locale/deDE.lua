@@ -907,7 +907,6 @@ GC.Locales.deDE = {
     "Käufe entfernt, die ein Fehler beim Postscan dem falschen Gegenstand zugeordnet hatte",
   ["sale name ambiguous"] = "Verkaufsname mehrdeutig",
   ["sale proceeds pending"] = "Verkaufserlös ausstehend",
-  ["scanned %d listings over %d passes"] = "%d Angebote in %d Durchläufen gescannt",
   ["scanning auction house..."] = "Auktionshaus wird gescannt...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] =
     "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",

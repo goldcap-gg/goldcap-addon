@@ -905,7 +905,6 @@ GC.Locales.itIT = {
     "rimossi gli acquisti che un errore nella lettura della posta aveva assegnato all'oggetto sbagliato",
   ["sale name ambiguous"] = "nome della vendita ambiguo",
   ["sale proceeds pending"] = "ricavo della vendita in attesa",
-  ["scanned %d listings over %d passes"] = "scansionate %d vendite in %d passaggi",
   ["scanning auction house..."] = "scansione della casa d'aste...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] =
     "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",

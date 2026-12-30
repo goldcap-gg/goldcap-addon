@@ -16408,12 +16408,6 @@ function GC.Sniper.OnAuctionHouseClosed()
   GC.Sniper._PaintAutoReadout()
   GC.Sniper._AutoTipOff()
 
-  local scanner = GC.Sniper.scanner
-  if scanner and scanner.scanned > 0 then
-    GC.Print((GC.L["scanned %d listings over %d passes"]):format(scanner.scanned, scanner.cycles))
-    scanner.scanned = 0
-  end
-
   resetAllPurchases()
   -- Clears the live/watchlist `deals` map ONLY. A completed full scan's `scanDeals` array is
   -- deliberately left intact and re-renders on the next AH visit -- see OnAuctionHouseShow's

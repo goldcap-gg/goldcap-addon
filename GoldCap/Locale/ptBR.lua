@@ -905,7 +905,6 @@ GC.Locales.ptBR = {
     "removidas as compras que uma falha na leitura do correio registrou no item errado",
   ["sale name ambiguous"] = "nome da venda ambíguo",
   ["sale proceeds pending"] = "receita da venda pendente",
-  ["scanned %d listings over %d passes"] = "varridos %d anúncios em %d passagens",
   ["scanning auction house..."] = "varrendo a casa de leilões...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] =
     "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",

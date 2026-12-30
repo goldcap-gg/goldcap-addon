@@ -846,7 +846,6 @@ GC.Locales.zhTW = {
     "已移除信件掃描錯誤記到錯誤物品下的購買紀錄",
   ["sale name ambiguous"] = "銷售名稱有歧義",
   ["sale proceeds pending"] = "販售款項待入帳",
-  ["scanned %d listings over %d passes"] = "掃描了 %d 筆上架，共 %d 輪",
   ["scanning auction house..."] = "正在掃描拍賣場...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] =
     "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",

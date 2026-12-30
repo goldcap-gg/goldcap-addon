@@ -845,7 +845,6 @@ GC.Locales.zhCN = {
     "已移除邮件扫描错误记到错误物品下的购买记录",
   ["sale name ambiguous"] = "销售名称有歧义",
   ["sale proceeds pending"] = "销售款项待入账",
-  ["scanned %d listings over %d passes"] = "扫描了 %d 条挂单，共 %d 轮",
   ["scanning auction house..."] = "正在扫描拍卖行...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] =
     "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",

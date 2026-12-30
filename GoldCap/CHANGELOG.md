@@ -5,6 +5,8 @@
 - WoW: Forever: buying from the DEALS list is as quick as it was before 0.69.0. BUY stays ready while you read
   the deal under your mouse, and when somebody else has already bought it, the next deal takes its place at
   once. New deals keep coming in while your mouse moves down the list, on a slow connection too.
+- The chat no longer says "scanned 8 listings over 10 passes" when you leave the auction house. It counted
+  only a few items GoldCap watches one by one, not what AUTO had looked through.
 
 ## 0.69.0 (2026-12-28)
 

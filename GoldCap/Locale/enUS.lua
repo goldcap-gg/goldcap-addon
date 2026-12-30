@@ -942,7 +942,6 @@ GC.Locales.enUS = {
   ["run imported: %s (%d lines)"] = "run imported: %s (%d lines)",
   ["sale name ambiguous"] = "sale name ambiguous",
   ["sale proceeds pending"] = "sale proceeds pending",
-  ["scanned %d listings over %d passes"] = "scanned %d listings over %d passes",
   ["scanning auction house..."] = "scanning auction house...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] = "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",
   ["sells %s/day"] = "sells %s/day",

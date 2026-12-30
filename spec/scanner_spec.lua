@@ -108,7 +108,7 @@ describe("Scanner", function()
     assert.equal(1, #log.deals)
     assert.equal("WATCH", log.deals[1].tier) -- 45g profit < 100g GOOD bar
     assert.equal(99, log.deals[1].auctionID)
-    assert.equal(2, s.scanned)
+    assert.same({ 1, 1, 1 }, log.searches)
   end)
 
   it("re-alerts a commodity only when its price drops further", function()
@@ -181,7 +181,7 @@ describe("Scanner", function()
     s:Start({ 1 })
     s:OnItemResults(999)
     assert.same({ 1 }, log.searches)
-    assert.equal(0, s.scanned)
+    assert.same({}, log.deals)
   end)
 
   it("re-alerts a still-live deal after a fresh Start (dedupe resets per scan session)", function()

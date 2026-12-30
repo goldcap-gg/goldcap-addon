@@ -5,10 +5,7 @@ GC.Scanner = {}
 local STALE_SECONDS = 10
 
 function GC.Scanner.New(driver, dealCfg)
-  local obj = {
-    scanned = 0,
-    cycles = 0,
-  }
+  local obj = {}
   local list, index = {}, 0
   local running = false
   local pending, pendingSince = nil, 0
@@ -34,7 +31,6 @@ function GC.Scanner.New(driver, dealCfg)
     if n == 0 then return false end
     for _ = 1, n do
       index = index % n + 1
-      if index == 1 then obj.cycles = obj.cycles + 1 end
       local id = list[index]
       if not waitingKey[id] then
         local info = driver.getKeyInfo(id)
@@ -56,7 +52,6 @@ function GC.Scanner.New(driver, dealCfg)
     index, pending = 0, nil
     waitingKey = {}
     alertedAuctions, alertedCommodity = {}, {}
-    self.scanned, self.cycles = 0, 0
     running = true
     if #list == 0 then
       driver.onStatus("empty watchlist")
@@ -127,7 +122,6 @@ function GC.Scanner.New(driver, dealCfg)
     local res = driver.itemResult(itemID)
     local deal
     if res then
-      self.scanned = self.scanned + 1
       deal = GC.DealMath.Evaluate(
         { itemID = itemID, isCommodity = false, auctionID = res.auctionID,
           unitPrice = res.unitPrice, qty = res.qty },
@@ -157,7 +151,6 @@ function GC.Scanner.New(driver, dealCfg)
       if value and value.mv and res.unitPrice >= value.mv then
         alertedCommodity[itemID] = nil
       end
-      self.scanned = self.scanned + 1
       deal = GC.DealMath.Evaluate(
         { itemID = itemID, isCommodity = true,
           unitPrice = res.unitPrice, qty = res.qty, avail = res.avail },
