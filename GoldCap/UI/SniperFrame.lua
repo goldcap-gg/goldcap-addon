@@ -201,11 +201,19 @@ LIM.STRANDED_RELEASE_SECONDS = 35
 LIM.PREWARM_TTL_SECONDS = 10
 -- WoW: Forever: how long the lot the next press is for keeps every other search of ours waiting
 -- (GC.Sniper._LotWanted). With the pointer on its BUY button, for as long as its answer stands
--- (LIM.PREWARM_TTL_SECONDS). With the pointer elsewhere on its row, the moment it takes to get to the
--- button. For the mouse wheel and the DEALS key, which point at nothing, the time to see the deal and turn.
--- All of them were ten seconds, begun again on every row: with the mouse moving down the list AUTO never
--- got a turn, and not one of five new deals came up in 45 s (owner, 2026-12-28, "it freezes").
-LIM.ROW_HOLD_SECONDS = 1
+-- (LIM.PREWARM_TTL_SECONDS). With the pointer elsewhere on the rows, ROW_HOLD_SECONDS on end, on one deal or
+-- on several: the time to read one and get to its button. Then AUTO has AUTO_TURN_SECONDS, unless the player
+-- buys, which starts the rows' time anew (GC.Sniper._RowsMayHold). For the mouse wheel and the DEALS key, which
+-- point at nothing, the time to see the deal and turn.
+-- Ten seconds, begun again on every row, left AUTO no turn at all with the mouse moving down the list: not one
+-- of five new deals came up in 45 s (owner, 2026-12-28, "it freezes"). In 0.69.0 it was one second from the
+-- lot's answer, gone by the time of the press, and the lot was searched again at most of them, 0.5 to 1.5 s
+-- ("only few deals in 5 minutes", a player, 2026-12-30). On a simulated auction house answering in 0.45 and
+-- 1 s a player who buys each deal they read, for up to 3.5 s, bought a quarter less by that. Now they buy as
+-- many as before 0.69.0, and about nine new deals in ten come up while the mouse goes down the list. A turn
+-- much shorter is spent on a Check of an old deal where the answers are slow, and AUTO finds nothing new.
+LIM.ROW_HOLD_SECONDS = 4.5
+LIM.AUTO_TURN_SECONDS = 3
 LIM.PRESS_HOLD_SECONDS = 3
 -- An item's variant keys learnt from a browse by its name (GC.Sniper._SendNaming): how long they
 -- stand for the searches that follow, and how long such a browse may go unanswered before an answer
@@ -8836,6 +8844,11 @@ function GC.Sniper._HoverPrewarm(row)
     GC.Sniper._warmItem = row.deal and GC.Sniper._RowKey(row.deal) -- GC.Sniper._TickOneClick
   end
   if not row.deal then return false end
+  -- AUTO's turn: GC.Sniper._TickOneClick asks again once it is over, or the pointer is on BUY.
+  if GC.Sniper._bidNeedsItsSearch and not GC.Sniper._PressDue(row) and not GC.Sniper._RowsMayHold() then
+    GC.Sniper._warmItem = nil
+    return false
+  end
   if maybeStartPrewarm(row.deal) then
     GC.Sniper._hoverOwed = nil
     return true
@@ -9116,7 +9129,12 @@ local function resolvePrewarm(itemID, data)
   -- at the browse floor -- so stamping it again would overwrite the row's verdict with one
   -- filed under a price nothing on the board is asking. The pre-warm cache above is still set:
   -- that is keyed by the attempt, not by price.
-  if not opened and not (data and data.decision and data.decision.cap) then stampVerdict(deal, data, nil, true) end
+  -- The row the player is pointing at is asked about for them: refused, it leaves at once, and the next deal
+  -- comes up under the pointer. Kept in its place with the rest, it stood there pale, and the click already on
+  -- its way opened the buy window on a lot that was gone (0.69.0).
+  local aim = GC.Sniper._oneClickRows and GC.Sniper._AimRow() or nil
+  local theirs = aim and aim.deal and GC.Sniper._RowKey(aim.deal) == GC.Sniper._RowKey(deal) or false
+  if not opened and not (data and data.decision and data.decision.cap) then stampVerdict(deal, data, nil, not theirs) end
   -- The render above leaves the row under the cursor as it was, and BUY in the list, or the DEALS key,
   -- would buy at a price the row does not show.
   local under = GC.Sniper._oneClickRows and hoveredRow or nil
@@ -10531,9 +10549,17 @@ function GC.Sniper._HoldsLotSearch()
   -- And while that lot's search is still out: one sent behind it makes its answer old before it lands.
   -- And while it waits for its turn to be sent (GC.Sniper._AimOwed).
   local aim = GC.Sniper._AimRow()
-  if not aim or not aim.deal then return false end
+  if not aim or not aim.deal then
+    GC.Sniper._rowHold.key = nil
+    return false
+  end
   if GC.Sniper._OneClick(aim) then return GC.Sniper._LotWanted(aim) end
-  return GC.Sniper._OneClickOn() and (GC.Sniper._Warming(aim.deal) or GC.Sniper._AimOwed()) or false
+  if not GC.Sniper._OneClickOn() then return false end
+  if GC.Sniper._Warming(aim.deal) then
+    if not GC.Sniper._PressDue(aim) then GC.Sniper._rowHold.last = GetTime() end
+    return true
+  end
+  return GC.Sniper._AimOwed() and (GC.Sniper._PressDue(aim) or GC.Sniper._RowsMayHold())
 end
 
 -- Whether the pointer is on the row's BUY button.
@@ -10542,17 +10568,49 @@ function GC.Sniper._OnBuy(row)
   return btn ~= nil and btn.IsMouseOver ~= nil and btn:IsShown() and btn:IsMouseOver() or false
 end
 
--- Whether a press on the checked lot of `row` looks to be coming: the pointer is on its BUY, a press
--- already waits on it, or its answer has only just landed, or the key or the wheel been turned
--- (LIM.ROW_HOLD_SECONDS, LIM.PRESS_HOLD_SECONDS). After that the searches go on, and the lot is searched
+-- Whether a press on `row` is all but made: the pointer is on its BUY, a press already waits on it, or the key
+-- or the wheel is buying.
+function GC.Sniper._PressDue(row)
+  local aim = GC.Sniper._keyAim
+  return GC.Sniper._OnBuy(row) or (GC.Sniper._rowWait ~= nil and GC.Sniper._rowWait.row == row)
+    or GC.Sniper._WheelBuys() or (aim ~= nil and GetTime() - aim.at <= LIM.PREWARM_TTL_SECONDS)
+end
+
+-- The rows a pointer goes over and AUTO share one search slot. `since` and `last`: when the rows began to keep
+-- it from AUTO, and when they last did. `turn`: until when it is AUTO's. `key` and `from`: the deal under the
+-- pointer, and since when its lot has been ready there: a pointer at rest has one wait, not one after another.
+GC.Sniper._rowHold = { since = 0, last = 0, turn = 0 }
+
+-- Whether a row under the pointer, with no press due (GC.Sniper._PressDue), may have the slot now. Its own
+-- search takes one from AUTO as the wait for a press does, so both ask here. The rows' time begins after each
+-- turn of AUTO's, and once they have left the slot alone for as long as one.
+function GC.Sniper._RowsMayHold()
+  local hold, now = GC.Sniper._rowHold, GetTime()
+  if now < hold.turn then return false end
+  if hold.turn > hold.since or now - hold.last >= LIM.AUTO_TURN_SECONDS then hold.since = now end
+  if now - hold.since >= LIM.ROW_HOLD_SECONDS and autoScan:State() ~= "OFF" then
+    hold.turn = now + LIM.AUTO_TURN_SECONDS
+    return false
+  end
+  hold.last = now
+  return true
+end
+
+-- Whether a press on the checked lot of `row` looks to be coming: one is due (GC.Sniper._PressDue), of the key or
+-- the wheel for LIM.PRESS_HOLD_SECONDS from its last turn or the lot's answer, or the pointer came onto the row
+-- within LIM.ROW_HOLD_SECONDS and the rows' time is not up. After that the searches go on, and the lot is searched
 -- again as the pointer comes onto BUY (GC.Sniper._TickOneClick) or with the next press.
 function GC.Sniper._LotWanted(row)
   if GC.Sniper._OnBuy(row) or (GC.Sniper._rowWait and GC.Sniper._rowWait.row == row) then return true end
   local now, warm = GetTime(), row.deal and row.deal.prewarm
   if not warm then return false end
-  local pressed = GC.Sniper._keyAim and GC.Sniper._keyAim.at or 0
-  local keyed = GC.Sniper._WheelBuys() or now - pressed <= LIM.PREWARM_TTL_SECONDS
-  return now - math.max(warm.at, pressed) <= (keyed and LIM.PRESS_HOLD_SECONDS or LIM.ROW_HOLD_SECONDS)
+  if GC.Sniper._PressDue(row) then
+    local pressed = GC.Sniper._keyAim and GC.Sniper._keyAim.at or 0
+    return now - math.max(warm.at, pressed) <= LIM.PRESS_HOLD_SECONDS
+  end
+  local hold, key = GC.Sniper._rowHold, GC.Sniper._RowKey(row.deal)
+  if hold.key ~= key then hold.key, hold.from = key, now end
+  return now - hold.from <= LIM.ROW_HOLD_SECONDS and GC.Sniper._RowsMayHold()
 end
 
 -- How many seconds more the pointer on BUY keeps AUTO's searches waiting, or nil: DEALS' readout says it.
@@ -13533,8 +13591,11 @@ function GC.Sniper._RowBuyBid(row)
   local bid = GC.Sniper._rowBid == row
   GC.Sniper._rowBid = nil
   -- The lot that comes under the pointer next is asked for (GC.Sniper._TickOneClick), the same
-  -- item's next lot included.
-  if bid then GC.Sniper._warmItem = nil end
+  -- item's next lot included, and at once: a player who is buying has the rows' time anew
+  -- (GC.Sniper._RowsMayHold).
+  if bid then
+    GC.Sniper._warmItem, GC.Sniper._rowHold.last, GC.Sniper._rowHold.turn = nil, 0, 0
+  end
   return bid
 end
 

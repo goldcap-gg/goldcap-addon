@@ -77,7 +77,8 @@ describe("Forever one-click buy from the DEALS list", function()
       goodProfit = 100000, hotMinSold = 3, goodMinSold = 1, dumpTrendPct = 10, watchPins = {} } } } }
     for _, m in ipairs({ "Core/Book.lua", "Core/SniperDecision.lua", "Core/DealMath.lua", "Core/Trigger.lua",
       "Core/FullScan.lua", "Core/BookPass.lua", "Core/DrillQueue.lua", "Core/KeyPoll.lua", "Core/WatchSet.lua",
-      "Core/AutoScan.lua", "Core/BoardRows.lua", "Core/Caps.lua", "Core/PurchaseCall.lua" }) do
+      "Core/AutoScan.lua", "Core/BoardRows.lua", "Core/BoardHold.lua", "Core/Caps.lua",
+      "Core/PurchaseCall.lua" }) do
       helper.loadModule(m, GC)
     end
     GC.Theme = { ROW_H = 20, RAIL_W = 76, pad = { m = 8, s = 4, xs = 2 },
@@ -218,9 +219,12 @@ describe("Forever one-click buy from the DEALS list", function()
   end)
 
   -- It was ten seconds a row wherever on it the pointer was: with the mouse moving down the list AUTO never
-  -- had a turn, and no new deal came up (owner, 2026-12-28). `press`: seconds since the DEALS key.
+  -- had a turn, and no new deal came up (owner, 2026-12-28). Then it was one second from the answer, over
+  -- before the pointer reached a row AUTO had checked, and every press waited for a new search (0.69.0).
+  -- `age`: the answer's as the pointer comes; `press`: seconds since the DEALS key.
   for _, case in ipairs({
-    { what = "a moment while the pointer rests on such a row, to reach its BUY", held = 1 },
+    { what = "while the player reads the row under the pointer and moves to its BUY", held = 4.5 },
+    { what = "from when the pointer came onto it, on a row AUTO checked some seconds ago", age = 5, held = 4.5 },
     { what = "for as long as the answer stands while the pointer is on its BUY", onBuy = true, held = 10 },
     { what = "for the time it takes to press again after a press of the DEALS key", press = 0, held = 3 },
   }) do
@@ -228,6 +232,7 @@ describe("Forever one-click buy from the DEALS list", function()
       local GC = loadSniper(true)
       local row = checkedRow(GC)
       row.buy = { IsShown = function() return true end, IsMouseOver = function() return case.onBuy == true end }
+      clock = clock + (case.age or 0)
       assert.is_false(GC.Sniper._HoldsLotSearch())
       setUpvalue(GC.Sniper._PointerRow, "hoveredRow", row)
       if case.press then
@@ -657,6 +662,7 @@ describe("Forever one-click buy from the DEALS list", function()
           "profitText", "trendText", "sellsText", "highlight", "ring", "rail", "pinBg" }) do row[name] = widget() end
       row.shown, row.entered = false, 0
       function row:IsMouseOver() return self.over == true end
+      function row.buy:IsMouseOver() return self.over == true end
       function row:GetTop() return 500 - 32 * (i - 1) end
       function row:GetBottom() return 500 - 32 * i end
       -- What createRow's OnEnter does that matters here: the row is held, and its lot asked for.
@@ -1208,7 +1214,8 @@ describe("Forever one-click buy from the DEALS list", function()
     it("lets AUTO search under a pointer resting on a row, and asks for the lot again as it comes onto BUY", function()
       twoDeals()
       pointAt(rows[1])
-      tick(1.5)
+      assert.is_true(GC.Sniper._HoldsLotSearch())
+      tick(4.6)
       assert.is_false(GC.Sniper._HoldsLotSearch())
       _G.C_AuctionHouse.SendSearchQuery(key(7777, 45, 0)) -- AUTO's own
       local sent = #searched
@@ -1223,6 +1230,148 @@ describe("Forever one-click buy from the DEALS list", function()
       tick()
       assert.is_true(lit(rows[1]))
       assert.is_true(GC.Sniper._HoldsLotSearch())
+    end)
+
+    -- The pointer goes from row to row and nothing is bought. Each row had a wait of its own, and its own search
+    -- besides, sent as AUTO's turn came: a pointer quicker than the answers left AUTO next to nothing.
+    describe("with the pointer going from row to row", function()
+      local LOTS = { [10383] = { 501, 25900 }, [9966] = { 601, 20000 } }
+      local auto, out, seen
+      before_each(function()
+        auto = "WAITING"
+        upvalue(GC.Sniper._RowsMayHold, "autoScan").State = function() return auto end
+        twoDeals()
+        tick(11)                                          -- neither is checked any more
+        out, seen = {}, #searched
+      end)
+      -- A tenth of a second, and the answers to the searches of half a second before.
+      local function pass()
+        for i = seen + 1, #searched do out[#out + 1] = { itemID = searched[i].itemID, at = clock } end
+        seen = #searched
+        tick()
+        while out[1] and clock - out[1].at >= 0.49 do
+          local itemID = table.remove(out, 1).itemID
+          if LOTS[itemID] then answers(itemID, { LOTS[itemID] }) end
+        end
+      end
+      -- To the other row every `each` seconds, until the rows let go of the slot: after how long, and on which.
+      local function readOn(each)
+        local began, at = clock, 1
+        while clock - began < 10 do
+          at = 3 - at
+          pointAt(rows[at])
+          local came = clock
+          while clock - came < each - 0.01 do
+            if not GC.Sniper._HoldsLotSearch() then return clock - began, rows[at] end
+            pass()
+          end
+        end
+      end
+
+      for what, each in pairs({ ["reading each"] = 2, ["quicker than the answers"] = 0.4 }) do
+        it("gives AUTO a turn after four and a half seconds of it, " .. what, function()
+          local kept = readOn(each)
+          -- An answer already on its way is waited for.
+          assert.is_true(kept >= 4.4 and kept <= 5.1, tostring(kept))
+          -- Three seconds of its own, whatever row the pointer comes to: no search of the row's takes them.
+          _G.C_AuctionHouse.SendSearchQuery(key(7777, 45, 0)) -- AUTO's own
+          local sent = #searched
+          for i = 1, 7 do
+            pointAt(rows[i % 2 + 1])
+            for _ = 1, 4 do
+              assert.is_false(GC.Sniper._HoldsLotSearch() and #out == 0)
+              pass()
+            end
+          end
+          assert.equal(sent, #searched)
+          -- Then the lot of the row under the pointer is asked for, and the rows' time begins again.
+          for _ = 1, 3 do pass() end
+          assert.same({ sent + 1, item(rows[2]) }, { #searched, searched[#searched].itemID })
+          assert.is_true(GC.Sniper._HoldsLotSearch())
+        end)
+      end
+
+      it("gives no turn with AUTO off, there being nobody to take it", function()
+        auto = "OFF"
+        assert.is_nil(readOn(2))
+      end)
+
+      it("asks at once, AUTO's turn or not, as the pointer comes onto a BUY", function()
+        local _, row = readOn(2)
+        local sent = #searched
+        tick()
+        assert.equal(sent, #searched)
+        _G.C_AuctionHouse.SendSearchQuery(key(7777, 45, 0)) -- AUTO's own
+        pointAt(row, true)
+        tick()
+        assert.same({ sent + 2, item(row) }, { #searched, searched[#searched].itemID })
+        assert.is_true(GC.Sniper._HoldsLotSearch())
+      end)
+
+      it("asks for the next deal's lot at once after a buy, AUTO's turn or not", function()
+        local _, row = readOn(2)                          -- AUTO's turn, and the answer in hand still good
+        local bought = item(row)
+        pointAt(row, true)
+        tick()
+        assert.is_true(lit(row))
+        click(row)
+        assert.same({ LOTS[bought] }, bids)
+        GC.Sniper.OnPurchaseCompleted(LOTS[bought][1])
+        local nextRow = item(rows[1]) == bought and rows[2] or rows[1]
+        pointAt(nextRow)
+        tick()
+        assert.equal(item(nextRow), searched[#searched].itemID)
+        assert.is_true(GC.Sniper._HoldsLotSearch())
+      end)
+    end)
+
+    it("waits at once on the row the pointer comes to from a BUY, with the next deal to buy", function()
+      twoDeals()
+      tick(2)
+      assert.is_true(GC.Sniper._HoldsLotSearch())
+      pointAt(rows[2])
+      answers(9966, { { 601, 20000 } })
+      assert.is_true(GC.Sniper._HoldsLotSearch())
+    end)
+
+    it("waits anew for a pointer that has left the list and come back to the same row", function()
+      twoDeals()
+      pointAt(rows[1])
+      assert.is_true(GC.Sniper._HoldsLotSearch())
+      tick(4.6)
+      assert.is_false(GC.Sniper._HoldsLotSearch())
+      pointAt(nil)
+      tick(3)
+      assert.is_false(GC.Sniper._HoldsLotSearch())
+      pointAt(rows[1])
+      assert.is_true(GC.Sniper._HoldsLotSearch())
+    end)
+
+    -- 0.69.0 kept every refused row in its place, pale, for 5 to 30 s, the one under the pointer too: the click
+    -- already on its way opened the buy window on a lot that was gone.
+    it("has the next deal under the click when the one being read is found gone", function()
+      twoDeals()
+      tick(11)                                            -- the answer is old: the pointer asks again
+      pointAt(rows[1])
+      answers(10383, {})
+      assert.equal(10383, item(rows[1]))                  -- the row under the pointer never changes by itself
+      pointAt(rows[1], true)
+      assert.equal(9966, item(rows[1]))
+      click(rows[1])
+      assert.same({ {}, {} }, { bids, opened })           -- and that click buys nothing the player has not seen
+    end)
+
+    it("keeps a deal AUTO finds gone elsewhere on the list in its place", function()
+      twoDeals()
+      tick(11)
+      pointAt(rows[2])
+      answers(9966, { { 601, 20000 } })
+      assert.is_false(GC.Sniper._CheckNow(rows[1].deal))  -- AUTO's own Check waits, and then goes
+      tick(4.6)
+      assert.is_true(GC.Sniper._CheckNow(rows[1].deal))
+      answers(10383, {})
+      assert.same({ 10383, 9966 }, { item(rows[1]), item(rows[2]) })
+      assert.is_truthy(GC.Sniper._Leaving(rows[1].deal))
     end)
 
     it("asks for a lot whose answer grew old while its row was read, as the pointer comes onto BUY", function()
@@ -1261,6 +1410,21 @@ describe("Forever one-click buy from the DEALS list", function()
       tick(11)
       tick()
       assert.equal(sent, #searched)
+    end)
+
+    it("counts those three for each row on its own", function()
+      twoDeals()
+      for _, case in ipairs({ { rows[1], 10383, { 501, 25900 } }, { rows[2], 9966, { 601, 20000 } } }) do
+        pointAt(case[1])
+        answers(case[2], { case[3] })
+        for _ = 1, 3 do
+          _G.C_AuctionHouse.SendSearchQuery(key(7777, 45, 0)) -- AUTO's own
+          local sent = #searched
+          tick()
+          assert.same({ sent + 1, case[2] }, { #searched, searched[#searched].itemID })
+          answers(case[2], { case[3] })
+        end
+      end
     end)
 
     it("a click on an answer AUTO has brought shows the mark first, and the next one buys", function()

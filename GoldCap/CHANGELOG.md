@@ -1,5 +1,11 @@
 # GoldCap
 
+## 0.70.0 (unreleased)
+
+- WoW: Forever: buying from the DEALS list is as quick as it was before 0.69.0. BUY stays ready while you read
+  the deal under your mouse, and when somebody else has already bought it, the next deal takes its place at
+  once. New deals keep coming in while your mouse moves down the list, on a slow connection too.
+
 ## 0.69.0 (2026-12-28)
 
 - SELL: the list shows an item in one line, so about twice as many fit on the screen. In a wide window what

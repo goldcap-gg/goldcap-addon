@@ -111,11 +111,11 @@ end
 -- 2026-12-02). Asked here once, as a hover asks (GC.Sniper._HoverPrewarm): for an item the hover has
 -- not asked about, or after a buy from the list (GC.Sniper._RowBuyBid), and only when a fresh answer
 -- is all the click lacks -- never while a purchase or a window is on its way. Then the mark.
--- Asked again, ASK_AGAIN times at most, when another search has made the answer old while a press still
+-- Asked again, ASK_AGAIN times a row at most, when another search has made the answer old while a press still
 -- looks to be coming (GC.Sniper._LotWanted): the mark went, or never came up, and nothing asked for the row
--- again under a pointer at rest. Not under a pointer resting elsewhere on the row, which would keep AUTO
--- waiting: that lot is asked for as the pointer comes onto its BUY, an answer grown old meanwhile too. One
--- that grows old under a pointer on BUY is left: it has been there for ten seconds.
+-- again under a pointer at rest. Not once a pointer elsewhere on the row has been there longer than that,
+-- nor in AUTO's turn (GC.Sniper._RowsMayHold): that lot is asked for as the pointer comes onto its BUY, an answer
+-- grown old meanwhile too. One that grows old under a pointer on BUY is left: it has been there for ten seconds.
 -- First, a hover still owed (GC.Sniper._HoverPrewarm): what held it back can end with no ready event
 -- to follow. One that comes while a purchase is still on its way is let go by (the quiet zone), so a
 -- player buying one lot after another waited for somebody else's turn on the next one (Discord
@@ -126,17 +126,21 @@ function GC.Sniper._TickOneClick()
   GC.Sniper._ServeRowWait()
   local row = GC.Sniper._AimRow()
   local deal = row and row.deal
-  local onBuy = deal and GC.Sniper._OnBuy(row) and GC.Sniper._RowKey(deal) or nil
+  local key = deal and GC.Sniper._RowKey(deal) or nil
+  local onBuy = key and GC.Sniper._OnBuy(row) and key or nil
   if onBuy ~= GC.Sniper._onBuy then
     GC.Sniper._onBuy, GC.Sniper._cameToBuy, GC.Sniper._askedAgain = onBuy, onBuy ~= nil, 0
+  elseif key ~= GC.Sniper._askedFor then
+    GC.Sniper._askedAgain = 0
   end
+  GC.Sniper._askedFor = key
   if deal and row.buy and row.buy:IsShown() then
     local data, why = GC.Sniper._OneClick(row)
     if data then
       -- An answer in hand, AUTO's own Check of a new deal as good as a hover's: nothing to ask for, now or
       -- when it has gone by. Asked for again, every new deal kept AUTO waiting twice.
-      GC.Sniper._warmItem, GC.Sniper._cameToBuy = GC.Sniper._RowKey(deal), false
-    elseif GC.Sniper._RowKey(deal) ~= GC.Sniper._warmItem then
+      GC.Sniper._warmItem, GC.Sniper._cameToBuy = key, false
+    elseif key ~= GC.Sniper._warmItem then
       if why == "unchecked" or why == "searched since" then
         GC.Sniper._askedAgain = 0
         GC.Sniper._HoverPrewarm(row)
