@@ -2798,4 +2798,8 @@ GC.Locales.zhCN = {
   ["This buy spends %s of your gold. One buy may take %s of it."] = "这笔购买花掉你 %s 的金币。单次购买最多可花 %s。",
   ["This buy costs %s. One buy may take %s."] = "这笔购买花费 %s。单次购买最多可花 %s。",
   ["Costs more than the gold one buy may take."] = "超过了单次购买可花的金币。",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "此角色最近 %s 没有记录：游戏在保存前就关闭了，或者你是在另一台电脑上或没有 GoldCap 的情况下玩的。那段时间买的东西在 SELL 里没有成本。游戏只在登出或输入 /reload 时保存，所以买完一轮后请输入 /reload。",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "GoldCap 没有此角色最近某次游戏的记录。如果是那时买的，它不知道你花了多少。点击该物品，再点“%s”。",
 }

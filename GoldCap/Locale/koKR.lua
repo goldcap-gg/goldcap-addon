@@ -2845,4 +2845,8 @@ GC.Locales.koKR = {
     "이 구매는 골드의 %s를 씁니다. 한 번 구매에 쓸 수 있는 비율은 %s입니다.",
   ["This buy costs %s. One buy may take %s."] = "이 구매는 %s입니다. 한 번 구매에 쓸 수 있는 골드는 %s입니다.",
   ["Costs more than the gold one buy may take."] = "한 번 구매에 쓸 수 있는 골드보다 비쌉니다.",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "이 캐릭터의 최근 %s 기록이 없습니다. 게임이 저장 전에 종료되었거나, 다른 컴퓨터에서 또는 GoldCap 없이 플레이했기 때문입니다. 그때 산 물건은 SELL에 원가가 없습니다. 게임은 로그아웃하거나 /reload를 입력할 때만 저장하므로, 구매를 마치면 /reload를 입력하세요.",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "이 캐릭터의 최근 세션 하나가 GoldCap에 기록되지 않았습니다. 그때 산 물건이라면 얼마에 샀는지 알 수 없습니다. 아이템을 클릭한 다음 %s 버튼을 누르세요.",
 }

@@ -5,6 +5,9 @@
 - WoW: Forever: buying from the DEALS list is as quick as it was before 0.69.0. BUY stays ready while you read
   the deal under your mouse, and when somebody else has already bought it, the next deal takes its place at
   once. New deals keep coming in while your mouse moves down the list, on a slow connection too.
+- When the game closes before it saves, GoldCap loses what you bought since the last save, and SELL shows no
+  cost for it. GoldCap tells you so at your next login now, and so does the tooltip of an item with no cost.
+  The game saves only when you log out or type /reload, so type /reload after a buying run.
 - WoW: Forever: HERO no longer puts cloth on a character that fights in leather, mail or plate. Healers and
   casters see it as before, and so do you when the stats you chose for your upgrades are a healer's or a
   caster's.

@@ -2933,4 +2933,8 @@ GC.Locales.deDE = {
     "Dieser Kauf kostet %s deines Goldes. Ein Kauf darf %s davon nehmen.",
   ["This buy costs %s. One buy may take %s."] = "Dieser Kauf kostet %s. Ein Kauf darf %s kosten.",
   ["Costs more than the gold one buy may take."] = "Kostet mehr Gold, als ein Kauf nehmen darf.",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "Für diesen Charakter fehlen die letzten %s: Das Spiel wurde geschlossen, bevor es gespeichert hat, oder du hast auf einem anderen Computer oder ohne GoldCap gespielt. Was du da gekauft hast, hat in SELL keinen Einstand. Das Spiel speichert nur beim Ausloggen oder bei /reload. Gib darum nach einer Einkaufsrunde /reload ein.",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "GoldCap fehlt eine der letzten Sitzungen dieses Charakters. Hast du den Gegenstand da gekauft, weiß es nicht, was du bezahlt hast. Klicke ihn an und dann auf %s.",
 }

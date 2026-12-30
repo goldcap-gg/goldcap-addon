@@ -2908,4 +2908,8 @@ GC.Locales.enUS = {
     "This buy spends %s of your gold. One buy may take %s of it.",
   ["This buy costs %s. One buy may take %s."] = "This buy costs %s. One buy may take %s.",
   ["Costs more than the gold one buy may take."] = "Costs more than the gold one buy may take.",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run.",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s.",
 }

@@ -2988,4 +2988,8 @@ GC.Locales.ukUA = {
     "Ця покупка бере %s вашого золота. Одна покупка може взяти %s.",
   ["This buy costs %s. One buy may take %s."] = "Ця покупка коштує %s. Одна покупка може коштувати %s.",
   ["Costs more than the gold one buy may take."] = "Коштує більше золота, ніж може взяти одна покупка.",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "Немає записів про цього персонажа за останні %s: гра закрилася, не встигнувши зберегтися, або ви грали на іншому комп'ютері чи без GoldCap. Куплене тоді не має закупу в SELL. Гра зберігає дані лише під час виходу з гри та після /reload, тож вводьте /reload після закупівлі.",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "GoldCap не має запису про одну з останніх сесій цього персонажа. Якщо ви купили предмет тоді, він не знає, скільки ви заплатили. Клацніть на предмет, потім на кнопку «%s».",
 }

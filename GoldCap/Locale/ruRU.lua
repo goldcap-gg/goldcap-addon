@@ -2983,4 +2983,8 @@ GC.Locales.ruRU = {
     "Эта покупка берёт %s вашего золота. Одна покупка может взять %s.",
   ["This buy costs %s. One buy may take %s."] = "Эта покупка стоит %s. Одна покупка может стоить %s.",
   ["Costs more than the gold one buy may take."] = "Стоит больше золота, чем может взять одна покупка.",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "Нет записей об этом персонаже за последние %s: игра закрылась, не успев сохраниться, или вы играли на другом компьютере либо без GoldCap. У купленного тогда нет закупа в SELL. Игра сохраняет данные только при выходе из игры и после /reload, поэтому вводите /reload после закупки.",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "У GoldCap нет записи об одной из последних сессий этого персонажа. Если вы купили предмет тогда, он не знает, сколько вы заплатили. Нажмите на предмет, затем на кнопку «%s».",
 }

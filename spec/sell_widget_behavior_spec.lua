@@ -332,6 +332,31 @@ describe("Sell widget geometry and manual cost", function()
     _G.GameTooltip = nil
   end)
 
+  -- A player's night of buying read "no cost" on every row after a session the client never saved (30.12).
+  it("says why an item may have no cost while a session was lost lately, and only on such an item", function()
+    local GC = load(620, { calls = {} })
+    local lately = true
+    GC.Ledger.MissedLately = function(context) return lately and context.char == "A-R" end
+    local function item(known)
+      return { itemID = 42, itemName = "Ore", positionKey = "commodity:42", coverage = known and "COMPLETE" or "UNKNOWN",
+        exposureQty = 1, knownQty = known and 1 or 0, trackedQty = known and 1 or 0, knownCost = known and 100 or 0,
+        listedValue = 0, bagQty = 1, listedQty = 0, sources = {}, status = "UNLISTED" }
+    end
+    local function hovered(position)
+      local lines = {}
+      _G.GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end,
+        AddLine = function(_, text) lines[#lines + 1] = text end }
+      local rows = topRows(GC, { position })
+      rows[1].scripts.OnEnter(rows[1])
+      _G.GameTooltip = nil
+      return (table.concat(lines, " "):gsub("%s+", " "))
+    end
+    assert.matches("it does not know what you paid", hovered(item(false)), 1, true)
+    assert.is_nil(hovered(item(true)):find("it does not know what you paid", 1, true))
+    lately = false
+    assert.is_nil(hovered(item(false)):find("it does not know what you paid", 1, true))
+  end)
+
   -- An AH answer of "nothing listed" still outranks the imported value: the addon already asked
   -- and got a real answer, so falling back to a guess from the last import would contradict it.
   it("keeps 'none' rather than the market-value fallback when the AH already answered empty", function()
