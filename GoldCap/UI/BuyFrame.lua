@@ -3484,6 +3484,10 @@ local function openCapEditor(anchor, line)
       local now = lineFor(id)
       local seen = now and GC.Buy._SeenUnit(now)
       if seen and copper and copper < seen and formatAmount(copper) == formatAmount(seen) then copper = seen end
+      -- The vendor's price is what a line a vendor sells is held to with no cap of its own, and what
+      -- the box opened on: set as it stands, it would shut out a vendor asking a copper more.
+      local vendorUnit = now and now.vendorUnit
+      if vendorUnit and copper and formatAmount(copper) == formatAmount(vendorUnit) then copper = nil end
       setLineCap(code, id, copper)
       -- A read judged against the old cap (a gear line's "set a cap first" included) is asked
       -- again on the next tick; a fresh one is judged again on this repaint (rejudgeQuote). At a

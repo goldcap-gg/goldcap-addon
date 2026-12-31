@@ -2252,6 +2252,25 @@ describe("BuyFrame", function()
       assert.is_true(rowWithText("Alpha Herb").cells.price:IsShown())
     end)
 
+    -- The box opens on the vendor's price: set as it stands, or typed back, it is no cap of the
+    -- player's own, which would shut out the next vendor that asks a copper more.
+    it("takes the vendor's own price in the cap box for no cap of the player's", function()
+      open({ { i = 101, q = 10 } }, { [101] = 400 })
+      local opened
+      GC.BuyCapEditor = { Open = function(_, opts) opened = opts end }
+      entryNamed(rowMenu(rowWithText("Alpha Herb")), "Change the cap…").fn()
+      assert.equal(400, opened.current)
+      opened.onCommit(400)
+      assert.is_nil(((GC.db.runLineCaps or {})["run-m"] or {})[101])
+      opened.onCommit(1200)
+      assert.equal(1200, GC.db.runLineCaps["run-m"][101])
+      opened.onCommit(400)
+      assert.is_nil(GC.db.runLineCaps["run-m"][101])
+      assert.is_nil(GC.Buy.VendorLines().lines[1].cap)
+      opened.onCommit(350)
+      assert.equal(350, GC.db.runLineCaps["run-m"][101])
+    end)
+
     it("is offered by any vendor that sells it, whatever that one asks", function()
       open({ { i = 101, q = 10 } }, { [101] = 400 })
       assert.is_nil(GC.Buy.VendorLines().lines[1].cap)
