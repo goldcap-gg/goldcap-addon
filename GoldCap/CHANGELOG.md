@@ -1,6 +1,6 @@
 # GoldCap
 
-## 0.70.0 (unreleased)
+## 0.70.0 (2026-12-31)
 
 - WoW: Forever: buying from the DEALS list is as quick as it was before 0.69.0. BUY stays ready while you read
   the deal under your mouse, and when somebody else has already bought it, the next deal takes its place at
