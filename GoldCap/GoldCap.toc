@@ -99,6 +99,8 @@ Core/BuyDock.lua
 Core/BuyLots.lua
 Core/BuyVendor.lua
 Core/VendorBuys.lua
+Core/VendorPrices.lua
+Data/VendorGoods.lua
 Core/VendorSelect.lua
 Data/NoDisenchant.lua
 Core/Disenchant.lua
@@ -143,6 +145,7 @@ Services/Sell/Post.lua
 Services/Sell/Cancel.lua
 Services/Sell/Session.lua
 Services/VendorBags.lua
+Services/MerchantPrices.lua
 Services/CraftClient.lua
 Services/TsmMove.lua
 Data/MarketData.lua

@@ -5,13 +5,12 @@ local _, GC = ...
 -- own Forever files replace methods of a shared file ([Game]\Blizzard_ProfessionsCrafting.lua
 -- [AllowLoadGameType camelot] in Blizzard_Professions.toc). Retail never loads it.
 --
--- - A reagent a vendor sells: the price the player saw at a merchant (Core/ForeverVendorPrices.lua)
+-- - A reagent a vendor sells: the price the player saw at a merchant (Core/VendorPrices.lua)
 --   comes first, then a BUY list's vendor price as on retail, then the auction house. Forever's
 --   scans rarely see thread, vials or flux on the auction house, and when they do it is a resale
 --   above what the vendor asks. A reagent no merchant was seen selling and no scan priced stays
 --   without a price: its recipe is counted as having none, never priced at zero or at a guess.
---   Every merchant the player opens is read for that (MERCHANT_SHOW and MERCHANT_UPDATE, this
---   file's own event frame, each registered under pcall: Core/Init.lua is not touched).
+--   Every merchant the player opens is read for that (Services/MerchantPrices.lua, both games).
 -- - No sales a day: Forever's prices are scans of what is listed (Core/Data.lua's ForeverValueFor)
 --   and say nothing of what sells, so the Worth crafting list shows no pace and no "Slow seller".
 -- - A reagent from a scan of a thin book has no price: under the 20 units listed the Deals board
@@ -38,7 +37,16 @@ end
 --- the player holds says (nil: neither).
 function CC.VendorOf(itemID)
   if type(itemID) ~= "number" then return nil end
-  return GC.ForeverVendorPrices.UnitFor(root(), itemID) or retail.VendorOf(itemID)
+  return GC.VendorPrices.UnitFor(root(), itemID) or retail.VendorOf(itemID)
+end
+
+--- The same for a line of the queue's BUY list. A merchant seen with a counted few is a cost (VendorOf)
+--- and no place to send anyone, nor is that price once a list carries it.
+function CC.VendorStopOf(itemID)
+  if type(itemID) ~= "number" then return nil end
+  local unit = GC.VendorPrices.BuyUnit(root(), itemID)
+  if unit or GC.VendorPrices.UnitFor(root(), itemID) then return unit end
+  return retail.VendorOf(itemID)
 end
 
 -- The scan's price for one, and whether the book it came from was too thin to give one.
@@ -168,41 +176,4 @@ function CC.ProfitOf(recipe, open)
     end
   end
   return result
-end
-
---- Reads the merchant window the player has open and keeps what it asks for each crafting reagent
---- (Core/ForeverVendorPrices.lua). Answers how many items it kept.
-function CC.ReadMerchant(now)
-  local where = root()
-  local count = _G.GetMerchantNumItems
-  if not where or type(count) ~= "function" then return 0 end
-  local okN, n = pcall(count)
-  if not okN or type(n) ~= "number" then return 0 end
-  local rows = {}
-  for index = 1, n do
-    local row = GC.VendorBuys.MerchantRow(index)
-    if row and type(row.itemID) == "number" then rows[#rows + 1] = row end
-  end
-  return GC.ForeverVendorPrices.Record(where, GC.BuyVendor.Offers(rows), GC.VendorBuys.IsReagent, now or time())
-end
-
--- MERCHANT_UPDATE comes again and again while the window is open (stock, item data arriving): one
--- read on the next frame for all of them.
-local pending = false
-local function readSoon()
-  if pending then return end
-  pending = true
-  local timer = _G.C_Timer
-  local function read()
-    pending = false
-    pcall(CC.ReadMerchant)
-  end
-  if type(timer) == "table" and type(timer.After) == "function" then timer.After(0, read) else read() end
-end
-
-if type(CreateFrame) == "function" then
-  local events = CreateFrame("Frame")
-  for _, event in ipairs({ "MERCHANT_SHOW", "MERCHANT_UPDATE" }) do pcall(events.RegisterEvent, events, event) end
-  events:SetScript("OnEvent", readSoon)
-  CC._merchantEvents = events
 end

@@ -157,8 +157,7 @@ end
 
 --- Whether an item is a crafting reagent: Blizzard's own flag first (C_Item.GetItemInfo's
 --- isCraftingReagent, its 17th return), then the item class (GetItemInfoInstant's classID, always
---- known: 7 is Tradeskill). The rule a merchant purchase is booked by, and WoW: Forever's merchant
---- prices are kept by (Core/ForeverVendorPrices.lua).
+--- known: 7 is Tradeskill). The rule a merchant purchase is booked by.
 function V.IsReagent(itemID)
   if not C_Item then return false end
   if C_Item.GetItemInfo then

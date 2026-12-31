@@ -112,6 +112,7 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
   -- The Hoard: the followed groups at a bank are retail only, and so is the bank route they move
   -- through.
   RETAIL_ONLY["Core/BankGroups.lua"] = true
+  RETAIL_ONLY["Data/VendorGoods.lua"] = true
   RETAIL_ONLY["Core/Alts.lua"] = true
   RETAIL_ONLY["Core/MailGroups.lua"] = true
   RETAIL_ONLY["Core/MailPress.lua"] = true
@@ -139,7 +140,8 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     ["Data/ForeverNoVendor.lua"] = "Core/ForeverValue.lua",
     -- Whether a merchant buys an item, as the client's own tooltip says: beside that list.
     ["Core/ForeverNoVendorClient.lua"] = "Data/ForeverNoVendor.lua",
-    ["Core/ForeverVendorPrices.lua"] = "Core/CraftQueue.lua",
+    -- What everyday vendor goods cost, beside the merchant prices that read it: each game has its own.
+    ["Data/ForeverVendorGoods.lua"] = "Core/VendorPrices.lua",
     ["Services/CraftClient_Camelot.lua"] = "Services/CraftClient.lua",
     ["UI/CraftPanel_Camelot.lua"] = "UI/CraftQueueView.lua",
     ["UI/BuyFrame_Camelot.lua"] = "UI/BuyFrame.lua",
@@ -164,7 +166,7 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
     ["UI/HeroFrame.lua"] = "UI/BuyFrame_Camelot.lua",
     -- What trainers teach and merchants sell: the store beside the merchant prices, and the file
     -- that reads both windows beside the other one that reads every merchant.
-    ["Core/ForeverSources.lua"] = "Core/ForeverVendorPrices.lua",
+    ["Core/ForeverSources.lua"] = "Core/CraftQueue.lua",
     ["Services/SourcesClient_Camelot.lua"] = "Services/CraftClient_Camelot.lua",
     -- The browse of all gear between scans: its rules beside the board it feeds, and the file that
     -- asks the auction house after the Deals Check it hands its finds to.

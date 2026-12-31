@@ -18,6 +18,13 @@
   caster's.
 - The chat no longer says "scanned 8 listings over 10 passes" when you leave the auction house. It counted
   only a few items GoldCap watches one by one, not what AUTO had looked through.
+- BUY: an item a vendor sells is bought wherever it is cheaper, and you no longer mark anything. While the
+  auction house asks more than the vendor, the item stands under AT A VENDOR with the vendor's price; when it
+  asks the same or less, it stands under TO BUY, and BUY never pays more there than the vendor asks. Works in
+  your own lists and in the ones from goldcap.gg. Want it from the auction house anyway? Right-click the item
+  and set your own cap.
+- GoldCap remembers what each vendor you open charges, in retail WoW too. The everyday crafting goods, such as
+  thread, vials, spices and dyes, it knows before your first visit.
 
 ## 0.69.0 (2026-12-28)
 
