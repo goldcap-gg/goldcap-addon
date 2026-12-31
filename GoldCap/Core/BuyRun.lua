@@ -63,6 +63,37 @@ local function capFor(src, usual, capPct, own)
   return nil, nil
 end
 
+-- Where a line a vendor is known to sell is bought: at the vendor while the auction house asks more
+-- or has none, on the auction house while it asks the vendor's price or less -- so nobody marks a
+-- line by hand, and a line goldcap.gg marked (`v`) follows the same rule. The vendor's price is what
+-- the driver knows (`driver.vendorUnit`, handed the price the list carries), and the auction house's
+-- the cheapest unit the last look found (`entry.ah`, false for none up), else the market price.
+--
+-- The player's own cap goes first: up to it the auction house may be paid even above the vendor,
+-- and a vendor asking more than it is no answer. Every other cap comes down to the vendor's price.
+-- Only the auction house has what a line pinned to a version, a level or one exact variant asks for,
+-- or an alert group found, and a line whose purchase is in the client's hands (`driver.held`) stays
+-- where it is. `merchantCap` is the ceiling a merchant's own offer is held to
+-- (UI/BuyVendorPanel.lua): the player's cap, and none on a line sent there.
+local function placeLine(entry, driver, alert)
+  entry.merchantCap = entry.cap
+  if alert or entry.kind == "craft" or entry.version or entry.minIlvl or entry.exactKey then return end
+  local unit = entry.vendorUnit
+  if driver.vendorUnit then unit = driver.vendorUnit(entry.itemID, unit) end
+  if not (type(unit) == "number" and unit > 0) then return end
+  entry.vendorUnit = unit
+  local own = (entry.capFrom == "yours" or entry.capFrom == "target") and entry.cap or nil
+  local ah = entry.ah
+  if ah == nil then ah = entry.usual end
+  local dearer = not ah or ah > math.max(unit, own or 0)
+  local held = driver.held ~= nil and driver.held(entry.id) or false
+  entry.vendor = dearer and not held and (own == nil or unit <= own)
+  if not own then
+    if entry.vendor then entry.merchantCap = nil end
+    if entry.cap == nil or entry.cap > unit then entry.cap, entry.capFrom = unit, "vendor" end
+  end
+end
+
 function GC.BuyRun.New(run, driver)
   local obj = {}
   local lines = {}    -- rebuilt by Refresh(), in display order
@@ -144,7 +175,7 @@ function GC.BuyRun.New(run, driver)
         -- describes what the item is; it is not an offer to make one, and splitting it would
         -- replace a copper purchase from a vendor with reagents bought at the auction house.
         craft = (src.v ~= true) and craftOf(src.cr) or nil,
-        floor = state.floor, floorAt = state.floorAt,
+        floor = state.floor, floorAt = state.floorAt, ah = state.ah,
         -- The route the list was saved from crafts this item itself (Core/AppRuns.lua's `mk`): a
         -- craft line from the start, never a purchase, and never split -- the route's reagents
         -- are lines of the list already.
@@ -199,7 +230,7 @@ function GC.BuyRun.New(run, driver)
                 parent = parent.id, vendor = reagent.vendor,
                 lineUsual = reagent.usual, vendorUnit = reagent.vendorUnit,
                 have = driver.haveOf(reagent.itemID), bought = state.bought, spent = state.spent,
-                floor = state.floor, floorAt = state.floorAt,
+                floor = state.floor, floorAt = state.floorAt, ah = state.ah,
               }
               table.insert(entries, at, child)
               byItem[child.itemID] = child
@@ -237,9 +268,11 @@ function GC.BuyRun.New(run, driver)
       -- or an alert group's own target price -- numbers the player chose, which a percentage of
       -- the site's reference price has nothing to say about: it would either buy above them or
       -- refuse the very lots they let through. Everything else is capped as it always was.
-      -- `capFrom` says whose ceiling it is ("yours" / "target" / "default" / "seen"), for the words.
+      -- `capFrom` says whose ceiling it is ("yours" / "target" / "default" / "seen", or "vendor" for
+      -- the price a vendor asks, placeLine), for the words.
       entry.cap, entry.capFrom = capFor({ cc = entry.capCopper, sp = entry.seenUnit }, entry.usual,
         capPct, lineCaps and lineCaps[entry.id])
+      placeLine(entry, driver, run.k == "alert")
       -- A line pinned to versions says what those go for. The cap above stays off the item's own price.
       if entry.version and driver.versionUnit then
         local unit = driver.versionUnit(entry.itemID, entry.version, entry.usual)
@@ -324,6 +357,9 @@ function GC.BuyRun.New(run, driver)
   -- this item, which Totals() prefers over the usual price the moment it exists.
   function obj:SetFloor(id, unitCopper, at)
     local state = stateFor(id)
+    -- A sweep that says what the last one said is no news over a book read since: its price can be
+    -- the player's own lot, or one already sold, and the line would go back and forth.
+    if state.ah == nil or unitCopper ~= state.floor then state.ah = unitCopper end
     state.floor = unitCopper
     state.floorAt = at
     local line = findLine(id)
@@ -331,6 +367,12 @@ function GC.BuyRun.New(run, driver)
       line.floor = unitCopper
       line.floorAt = at
     end
+  end
+
+  -- What a look at the line's own book found: the cheapest unit up, or false for none. It says where
+  -- a line a vendor sells is bought (placeLine) from the next Refresh on; `floor` stays what a sweep saw.
+  function obj:SeeAuction(id, unitCopper)
+    stateFor(id).ah = unitCopper
   end
 
   -- Walks a commodity price ladder (cheapest level first), taking units until the line's

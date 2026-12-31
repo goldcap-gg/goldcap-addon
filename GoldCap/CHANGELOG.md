@@ -1,5 +1,15 @@
 # GoldCap
 
+## 0.70.0 (unreleased)
+
+- BUY: an item a vendor sells is bought wherever it is cheaper, and you no longer mark anything. While the
+  auction house asks more than the vendor, the item stands under AT A VENDOR with the vendor's price; when it
+  asks the same or less, it stands under TO BUY, and BUY never pays more there than the vendor asks. Works in
+  your own lists and in the ones from goldcap.gg. Want it from the auction house anyway? Right-click the item
+  and set your own cap.
+- GoldCap remembers what each vendor you open charges, in retail WoW too. The everyday crafting goods, such as
+  thread, vials, spices and dyes, it knows before your first visit.
+
 ## 0.69.0 (2026-12-28)
 
 - SELL: the list shows an item in one line, so about twice as many fit on the screen. In a wide window what

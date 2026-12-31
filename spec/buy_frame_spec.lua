@@ -1865,7 +1865,8 @@ describe("BuyFrame", function()
   it("copies the run's vendor stops out as a list with a total", function()
     GC.AppRuns._set({ run({ code = "run-v", updatedAt = 900, lines = {
       { i = 101, q = 10 }, { i = 104, q = 5, v = true, vu = 25 },
-      { i = 103, q = 2, v = true, vu = 10000 } } }) })
+      -- The auction house asks 30s for it: a vendor's 20s is the cheaper one.
+      { i = 103, q = 2, v = true, vu = 2000 } } }) })
     GC.db.settings.sniper.buyRun = "run-v"
     GC.Buy.Show()
 
@@ -1874,8 +1875,8 @@ describe("BuyFrame", function()
     -- Plain money, never GetCoinTextureString: the icon escapes copy out of the box as
     -- |TInterface\...|t, which is not something a player can read at a vendor.
     assert.equal("5× Delta Vial · 25c each · 1s25c\n"
-      .. "2× Charlie Dust · 1g each · 2g\n"
-      .. "Total: 2g1s25c", copied)
+      .. "2× Charlie Dust · 20s each · 40s\n"
+      .. "Total: 41s25c", copied)
   end)
 
   it("names a vendor line with no price without inventing one", function()
@@ -2202,9 +2203,9 @@ describe("BuyFrame", function()
     assert.is_nil(rowWithText("craft 4×"))
   end)
 
-  it("offers a vendor line neither the comparison, the split nor a cap", function()
+  it("offers a vendor line no price to weigh neither the comparison, the split nor a cap", function()
     GC.AppRuns._set({ { code = "run-vs", name = "Vendor run", updatedAt = 900, origin = "app",
-      lines = { { i = 104, q = 20, v = true, vu = 5, u = 5800,
+      lines = { { i = 104, q = 20, v = true, u = 5800,
         cr = { r = 900, n = 5, c = 2300, i = { { i = 102, q = 5, n = "Bravo Ore", u = 300 } } } } },
     } })
     GC.db.runSplits = {}
@@ -2216,6 +2217,45 @@ describe("BuyFrame", function()
       assert.is_nil(text:find("right-click", 1, true))
     end
     assert.same({ "Delta Vial", "Skip for now" }, menuTextsOf(rowMenu(vendorRow)))
+  end)
+
+  -- Nobody marks a line: a vendor known to sell it for less than the auction house takes it, in a
+  -- list made in the game as in one of goldcap.gg's.
+  describe("a line a vendor sells", function()
+    local function open(lines, vendor)
+      GC.MerchantPrices = { BuyUnit = function(id, listed) return vendor[id] or listed end }
+      GC.AppRuns._set({ { code = "run-m", name = "Mine", updatedAt = 900, origin = "game", lines = lines } })
+      GC.db.settings.sniper.buyRun = "run-m"
+      GC.Buy.Show()
+    end
+
+    it("stands at a vendor with its price while the auction house asks more", function()
+      open({ { i = 101, q = 10 }, { i = 103, q = 2 } }, { [101] = 400 })
+      assert.equal("at a vendor · 400c each", plain(rowWithText("Alpha Herb").status:GetText()))
+      assert.is_true(rowWithText("Charlie Dust").cells.price:IsShown())
+    end)
+
+    it("stands to buy, capped at the vendor's price, while the auction house asks less", function()
+      open({ { i = 101, q = 10 } }, { [101] = 1100 }) -- the market asks 10s, its percent cap is 13s
+      local row = rowWithText("Alpha Herb")
+      assert.is_true(row.cells.price:IsShown())
+      assert.is_truthy(plain(row.sub:GetText()):find("cap 1100c", 1, true))
+      assert.is_truthy(table.concat(texts(tooltipOn(row)), "\n"):find("a vendor sells it for 1100c each", 1, true))
+    end)
+
+    it("is still bought on the auction house when the player's own cap says so", function()
+      open({ { i = 101, q = 10 } }, { [101] = 400 })
+      local menu = rowMenu(rowWithText("Alpha Herb"))
+      assert.same({ "Alpha Herb", "Remove from the list", "Skip for now", "Change the cap…" }, menuTextsOf(menu))
+      GC.db.runLineCaps = { ["run-m"] = { [101] = 1200 } }
+      GC.Buy.RefreshIfShown()
+      assert.is_true(rowWithText("Alpha Herb").cells.price:IsShown())
+    end)
+
+    it("is offered by any vendor that sells it, whatever that one asks", function()
+      open({ { i = 101, q = 10 } }, { [101] = 400 })
+      assert.is_nil(GC.Buy.VendorLines().lines[1].cap)
+    end)
   end)
 
   it("opens no menu on a left click", function()

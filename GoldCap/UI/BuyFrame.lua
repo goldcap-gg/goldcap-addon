@@ -607,6 +607,16 @@ local DRIVER = {
   splits = function(code) return splitsFor(code) end,
   -- The player's own price per line (BUY 2.0's cap box, the dock's RAISE CAP), same reasoning.
   lineCaps = function(code) return lineCapsFor(code) end,
+  -- What a vendor asks for one of an item (Services/MerchantPrices.lua), and whether the line's
+  -- purchase is in the client's hands: where a line is bought is not moved under it.
+  vendorUnit = function(itemID, listed)
+    if not GC.MerchantPrices then return listed end
+    return GC.MerchantPrices.BuyUnit(itemID, listed)
+  end,
+  held = function(id)
+    local attempt = GC.Buy._attempt
+    return inFlight(attempt) and attempt.id == id
+  end,
   -- The run's score, per character and per run code, in SavedVariables: GC.db.buyProgress
   -- ["Name-Realm"][code][itemID] = { bought, spent, boughtAt }. The spec's rule is "the addon
   -- keeps HAVE/spent per character"; without this a /reload read as a run nobody had bought
@@ -836,6 +846,8 @@ function GC.Buy._OpenSearchRun(run)
   current = GC.BuyRun.New(run, setmetatable({
     haveOf = function() return 0 end,
     progress = function() return GC.BuySearch.Progress() end,
+    -- The player searched the auction house for it: bought there, whatever a vendor asks.
+    vendorUnit = function() return nil end,
   }, { __index = DRIVER }))
   current:Refresh()
   GC.Buy._focus = run.lines[1] and (run.lines[1].id or run.lines[1].i) or nil
@@ -1785,11 +1797,13 @@ local function nextOpenAfter(id)
   return empty
 end
 
--- A read of the dock's line found nothing on offer: the dock goes on to the next line that may have
--- something, as it does after a purchase. Not off a line the player picked: that one says so.
+-- A read of the dock's line found nothing on offer, or nothing as cheap as a vendor: the dock goes on
+-- to the next line that may have something, as it does after a purchase. Not off a line the player
+-- picked: that one says so.
 function GC.Buy._CarryOn(attempt)
   local line = lineFor(attempt.id)
-  if GC.Buy._attempt ~= attempt or attempt.stage ~= "quoted" or not line or not GC.Buy._NoneUp(line)
+  if GC.Buy._attempt ~= attempt or attempt.stage ~= "quoted" or not line
+      or not (line.vendor or GC.Buy._NoneUp(line))
       or GC.Buy._focus ~= line.id or GC.Buy._picked == line.id then
     return
   end
@@ -1820,9 +1834,9 @@ local function settlePurchase(itemID, qty, total, runCode, itemKey, id)
   -- opened -- since the gold moved either way.
   if qty > 0 and total > 0 then
     local at = time()
-    -- Read before RecordPurchase re-counts the line. A vendor line is never bought here (buyable),
-    -- and would carry no market price if it were: a merchant's price is not the auction house's.
-    local mv = (line and not line.vendor and type(line.usual) == "number" and line.usual > 0)
+    -- Read before RecordPurchase re-counts the line. `usual` is the auction house's price on a line a
+    -- vendor sells too, never the merchant's.
+    local mv = (line and type(line.usual) == "number" and line.usual > 0)
       and math.floor(line.usual) or nil
     if current and runCode == current:Code() then current:RecordPurchase(id, qty, total, at) end
     -- A purchase from the BUY search is booked like any other, against no list.
@@ -1973,6 +1987,7 @@ local function noteLots(line, attempt, lot)
       and GC.BuyLots.Cost(attempt.lotList, offered(line), line.minIlvl, line.version) or 0,
     at = time(), capped = attempt.lotWhy == "over", ladder = ladder,
     lots = attempt.lotList, named = attempt.named }
+  if ladder ~= nil then current:SeeAuction(line.id, ladder and ladder[1].unit) end
 end
 
 -- ITEM_SEARCH_RESULTS_UPDATED, routed by Core/Init.lua: the answer to a gear line's read, or the
@@ -2393,6 +2408,7 @@ function GC.Buy.OnCommodityResults(itemID)
       local qty, total, capped = current:PurchaseQuantity(itemID, ladder or {})
       quotes[itemID] = { qty = qty, total = total, at = time(), capped = capped, ladder = ladder or false }
       if ladder and ladder[1] then current:SetFloor(itemID, ladder[1].unit, time()) end
+      current:SeeAuction(itemID, ladder and ladder[1].unit or false)
     end
     GC.Buy.RefreshIfShown()
     if GC.Buy._refreshTooltip then GC.Buy._refreshTooltip(itemID) end
@@ -2420,6 +2436,8 @@ function GC.Buy.OnCommodityResults(itemID)
   -- The ladder rides along for drawing (the tooltip, PRICE EACH, the dock's raise): `false` is a
   -- book that came back empty, which is news too.
   quotes[itemID] = { qty = qty, total = total, at = time(), capped = capped, ladder = ladder or false }
+  -- A line a vendor sells goes to the vendor when this found nothing as cheap (Core/BuyRun.lua).
+  current:SeeAuction(itemID, ladder and ladder[1].unit or false)
   -- Computed whenever the cap stopped the ladder, not only when it stopped it before a single
   -- unit: a partial fill needs the same number -- what the REST would have cost -- or the line
   -- silently buys six of ten and says nothing about why the other four stayed behind.
@@ -3510,8 +3528,9 @@ local function openRowMenu(owner, line)
   if not (menu and menu.CreateContextMenu) then return false end
   local code, id = current:Code(), line.id
   local skipped, alert = isSkipped(line), alertRun()
-  -- An alert group's cap is its target, set on goldcap.gg; a vendor or craft line has none here.
-  local canCap = not alert and not line.vendor and line.kind ~= "craft"
+  -- An alert group's cap is its target, set on goldcap.gg; a craft line has none here, nor has a
+  -- vendor line with no price to weigh. On one with a price, a cap over it buys on the auction house.
+  local canCap = not alert and not (line.vendor and not line.vendorUnit) and line.kind ~= "craft"
   local raiseTo = canCap and line.cap and raiseOffered(line) or nil
   local split = line.kind == "craft"
   -- A line the list's route crafts itself (`make`) has no split: its reagents are lines already.
@@ -3625,7 +3644,7 @@ local function showLineTooltip(row)
     GameTooltip:AddLine(GC.Util.WrapText(tip((GC.L["bought %d for %s"]):format(line.bought, formatAmount(line.spent or 0)))),
       dim[1], dim[2], dim[3], true)
   end
-  if line.vendor then
+  if line.vendor or (line.vendorUnit and not line.done) then
     local muted = GC.Kit.Tokens.blizzard.text2
     GameTooltip:AddLine(GC.Util.WrapText(tip(line.vendorUnit and (GC.L["a vendor sells it for %s each"]):format(formatAmount(line.vendorUnit))
       or GC.L["a vendor sells it"])), muted[1], muted[2], muted[3], true)
@@ -3724,7 +3743,7 @@ local function showLineTooltip(row)
     end
   end
   -- What the row's right-click offers, on a line whose cap it can change (Task 11's menu).
-  if not line.done and not line.vendor and line.kind ~= "craft" and not alert then
+  if not line.done and not (line.vendor and not line.vendorUnit) and line.kind ~= "craft" and not alert then
     GameTooltip:AddLine(GC.Util.WrapText(tip(GC.L["right-click to skip or change the cap"])), dim[1], dim[2], dim[3], true)
   end
   GameTooltip:Show()
@@ -5200,16 +5219,21 @@ askableItem = function(itemID)
   return info.isCommodity == true
 end
 
--- The ids this run still has a reason to price: open (something left to buy), not a vendor line
--- (the auction house has no answer about it and the row is greyed out anyway). Deduplicated --
+-- Whether a line has a reason to be priced: open (something left to buy), and not a vendor line with
+-- no price to weigh against the auction house's. One with a price is asked about like any other: the
+-- answer is what brings it back when the auction house is cheaper.
+local function priceable(line)
+  return line.kind ~= "craft" and not line.done and (not line.vendor or line.vendorUnit ~= nil)
+end
+
+-- The ids this run still has a reason to price. Deduplicated --
 -- a run may name the same reagent twice -- because a duplicate key spends a slot in a batch
 -- that is capped.
 local function refreshTargets()
   if not current then return nil end
   local ids, seen = {}, {}
   for _, line in ipairs(current:Lines()) do
-    if not line.vendor and line.kind ~= "craft" and not line.done
-        and not seen[line.itemID] and askableItem(line.itemID) then
+    if priceable(line) and not seen[line.itemID] and askableItem(line.itemID) then
       seen[line.itemID] = true
       ids[#ids + 1] = line.itemID
       if #ids >= BD.MAX_KEYS then break end
@@ -5228,9 +5252,7 @@ end
 local function hasPendingLine()
   if not current then return false end
   for _, line in ipairs(current:Lines()) do
-    if not line.vendor and line.kind ~= "craft" and not line.done then
-      return true
-    end
+    if priceable(line) then return true end
   end
   return false
 end
@@ -5598,7 +5620,8 @@ end
 -- what each still needs and its cap, done ones included so a line bought at this merchant can say
 -- so. Fresh bag counts: the panel can open while this tab has never been shown this session. A
 -- line skipped for the session is left out, as everywhere else. Which of them this merchant sells,
--- at or under its cap, is Core/BuyVendor.lua's Plan.
+-- at or under its cap, is Core/BuyVendor.lua's Plan; a line already sent to a vendor has only the
+-- player's own cap there (Core/BuyRun.lua's merchantCap).
 function GC.Buy.VendorLines()
   if not current then ensureRun() end
   if not current then return nil end
@@ -5609,7 +5632,7 @@ function GC.Buy.VendorLines()
     -- A merchant has one version of an item: the list's own line of it, not the ones beside it.
     if line.kind ~= "craft" and not line.make and not isSkipped(line) and line.id == line.itemID then
       lines[#lines + 1] = { itemID = line.itemID, buy = line.done and 0 or (line.buy or 0),
-        need = line.need, cap = line.cap, name = lineName(line) }
+        need = line.need, cap = line.merchantCap, name = lineName(line) }
     end
   end
   return { runName = runLabel(current), code = current:Code(), lines = lines }

@@ -277,6 +277,23 @@ describe("BUY floor refresh", function()
     assert.equal(0, claims)
   end)
 
+  -- The answer is what brings such a line back once the auction house is the cheaper one.
+  it("asks about a line waiting for a vendor whose price is known, and moves it on the answer", function()
+    load()
+    GC.MerchantPrices = { BuyUnit = function(id, listed) return id == 101 and 500 or listed end }
+    GC.Buy.Show()
+    local function at(itemID)
+      for _, l in ipairs(GC.Buy.CurrentRun():Lines()) do if l.itemID == itemID then return l.vendor end end
+    end
+    assert.is_true(at(101)) -- the market asks 1000
+    table.sort(sent[1])
+    assert.same({ { 101, 103 } }, sent)
+    browseRows = { { itemKey = { itemID = 101 }, minPrice = 450, totalQuantity = 40 } }
+    GC.Sniper.OnBrowseResults()
+    assert.is_false(at(101))
+    assert.equal("450c", rowWithText("Alpha Herb").cells.price:GetText())
+  end)
+
   it("leaves out an item the auction house says is not a commodity", function()
     load({ gear = 103 })
     GC.Buy.Show()

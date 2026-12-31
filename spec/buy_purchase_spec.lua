@@ -1938,6 +1938,47 @@ describe("BUY purchase", function()
     assert.equal("nothing on offer", buttonFor(rowWithText("Echo Salt")).label)
   end)
 
+  -- A vendor asks 11s for Alpha Herb (market 10s): the auction house may sell it for that or less.
+  describe("a line a vendor sells too", function()
+    local function bookOf(id, levels)
+      setBook(id, levels)
+      GC.Buy.OnCommodityResults(id)
+    end
+    before_each(function()
+      GC.MerchantPrices = { BuyUnit = function(id, listed) return id == 101 and 1100 or listed end }
+      GC.Buy.Hide()
+      GC.Buy.Show()
+      assert.equal(101, GC.Buy._focus)
+    end)
+
+    it("goes to the vendor when its book has nothing as cheap, and the dock goes on", function()
+      bookOf(101, { { unitPrice = 1200, quantity = 50 } }) -- under the 13s its percent cap allows
+      assert.is_true(runLine(101).vendor)
+      assert.equal("at a vendor · 1100c each", plain(rowWithText("Alpha Herb").status:GetText()))
+      assert.equal(103, GC.Buy._focus)
+      press()
+      assert.same({}, started)
+    end)
+
+    it("buys the cheap ones first and leaves the rest to the vendor", function()
+      bookOf(101, { { unitPrice = 900, quantity = 4 }, { unitPrice = 1200, quantity = 50 } })
+      press()
+      assert.same({ { itemID = 101, quantity = 4 } }, started)
+      -- A sweep answered meanwhile: the line stays the auction house's until its purchase is over.
+      GC.Buy.CurrentRun():SetFloor(101, 1200, now)
+      GC.Buy.OnCommodityPriceUpdated(900, 3600)
+      assert.is_false(runLine(101).vendor)
+      assert.equal("confirm", GC.Buy._attempt.stage)
+      press()
+      assert.equal(1, #confirmed)
+      GC.Buy.OnCommodityPurchaseSucceeded()
+      GC.Buy.RefreshIfShown()
+      assert.equal(4, runLine(101).bought)
+      assert.equal(6, runLine(101).buy)
+      assert.is_true(runLine(101).vendor)
+    end)
+  end)
+
   -- The owner's recording of 22.12: Pale Leggings, "nothing on offer" half a minute before, took the
   -- dock after every purchase, and Feral Leggings under it had to be picked by hand each time.
   describe("a line with nothing on offer", function()

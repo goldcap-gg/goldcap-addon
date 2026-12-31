@@ -7,7 +7,7 @@ local Merchant = require("spec.support.merchant")
 -- the Hoard's files) with Forever's two files after the ones they change
 -- (Services/CraftClient_Camelot.lua, UI/CraftPanel_Camelot.lua). Prices are Forever's scans
 -- (GC.Data.GetItemValue answers source "scan"), a vendor's reagent is priced at what a merchant asked
--- the player (Core/ForeverVendorPrices.lua), a book under 20 units prices nothing, and nothing says
+-- the player (Core/VendorPrices.lua), a book under 20 units prices nothing, and nothing says
 -- how many sell a day.
 describe("Forever craft panel", function()
   local GC, P, CC, restore, restoreMerchant, VALUES, ROOT, FOLD, PAYLOAD, BUY_LIST
@@ -89,7 +89,7 @@ describe("Forever craft panel", function()
   it("draws without any of the Hoard's files, which Forever does not load", function()
     load()
     prices()
-    ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+    ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
     local f = show()
     assert.is_nil(GC.HoardFrame)
     assert.is_true(f:IsShown())
@@ -132,7 +132,7 @@ describe("Forever craft panel", function()
     for _, case in ipairs(ORDER) do
       it("costs " .. case.name, function()
         load()
-        if case.merchant then ROOT.foreverVendor = { v = 1, items = { [2320] = { u = case.merchant, at = 1 } } } end
+        if case.merchant then ROOT.vendorPrices = { v = 1, items = { [2320] = { u = case.merchant, at = 1 } } } end
         BUY_LIST[2320] = case.list
         VALUES[2320] = case.ah and scan(case.ah, { currentQty = case.qty }) or nil
         assert.equal(case.unit, CC.UnitOf(2320))
@@ -143,38 +143,37 @@ describe("Forever craft panel", function()
     it("prices the recipe's reagents with it: three cloth at 50c and the thread at 10c", function()
       load()
       prices()
-      ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+      ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
       show()
       local row = P._rows[1]
       assert.same({ 160, 1900, 1740 }, { row.result.cost, row.result.sells, row.result.profit })
       assert.equal(GC.L["Costs %s, sells for %s"]:format(GC.Util.Money(160), GC.Util.Money(1900)), row.widget.math:GetText())
     end)
 
-    it("is kept when the player opens a merchant that sells it, and nothing else that merchant sells", function()
+    it("is kept when the player opens a merchant that sells it for gold", function()
       load()
       restoreMerchant = Merchant.install({
         { itemID = 2320, price = 10, stackCount = 1 },
         { itemID = 159, price = 25, stackCount = 1 },
         { itemID = 2324, price = 25, stackCount = 1, hasExtendedCost = true },
       })
-      local ev = CC._merchantEvents
+      local ev = GC.MerchantPrices._events
       ev:GetScript("OnEvent")(ev, "MERCHANT_SHOW")
       ev:GetScript("OnEvent")(ev, "MERCHANT_UPDATE")
-      assert.is_nil(ROOT.foreverVendor) -- read a frame later, once for both
+      assert.is_nil(ROOT.vendorPrices) -- read a frame later, once for both
       TS.runTimers()
       assert.equal(10, CC.VendorOf(2320))
-      assert.is_nil(CC.VendorOf(159))
-      assert.is_nil(CC.VendorOf(2324))
-      assert.same({ [2320] = true }, (function()
+      assert.is_nil(CC.VendorOf(2324)) -- not for gold
+      assert.same({ [2320] = true, [159] = true }, (function()
         local out = {}
-        for id in pairs(ROOT.foreverVendor.items) do out[id] = true end
+        for id in pairs(ROOT.vendorPrices.items) do out[id] = true end
         return out
       end)())
     end)
 
     it("registers the merchant's events through pcall, as the panel's own", function()
       load()
-      local state = W.state(CC._merchantEvents)
+      local state = W.state(GC.MerchantPrices._events)
       assert.is_true(state.events.MERCHANT_SHOW)
       assert.is_true(state.events.MERCHANT_UPDATE)
     end)
@@ -196,7 +195,7 @@ describe("Forever craft panel", function()
       load({ open = { recipeID = 1, allocations = {} } })
       prices()
       VALUES[901] = nil
-      ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+      ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
       local card = show().card
       -- The scan never saw the bag: the card says so (owner, 2026-11-24).
       assert.equal(GC.L["No GoldCap price for %s"]:format("Linen Bag") .. " "
@@ -285,7 +284,7 @@ describe("Forever craft panel", function()
     it("carries the output's basis on the recipe's result, priced or not", function()
       load()
       prices()
-      ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+      ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
       GC.Data.ForeverSales = function() return sold(1, { median = 3000 }) end
       GC.Data.ForeverPoolMin = function() return 5 end
       local entry = { from = "f", own = 1, sib = 6, rest = 0, median = 2800, sales = {} }
@@ -306,13 +305,13 @@ describe("Forever craft panel", function()
       load()
       prices()
       VALUES[901] = scan(2600, { min = 29230, currentQty = 3 })
-      ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+      ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
       local result = CC.ProfitOf(CC.Snapshot(1))
       assert.same({ unit = 29230, profit = math.floor(29230 * 0.95) - 160 }, result.scan)
       assert.is_table(result.missing) -- 3 listed price nothing without sales
       VALUES[901] = scan(2600, { currentQty = 3 })
       assert.is_nil(CC.ProfitOf(CC.Snapshot(1)).scan)
-      ROOT.foreverVendor = nil -- a reagent without a price: no cost to measure against
+      ROOT.vendorPrices = nil -- a reagent without a price: no cost to measure against
       VALUES[901] = scan(2600, { min = 29230 })
       assert.is_nil(CC.ProfitOf(CC.Snapshot(1)).scan)
     end)
@@ -323,7 +322,7 @@ describe("Forever craft panel", function()
     -- what it changes, and whether the result names a merchant visit and a thin book.
     local CASES = {
       { name = "names a merchant for a trade good the recipe uses that no merchant was seen selling",
-        set = function() ROOT.foreverVendor = nil end, vendorHint = true },
+        set = function() ROOT.vendorPrices = nil end, vendorHint = true },
       { name = "names no merchant when only what it makes is missing, a trade good itself",
         classes = { [901] = 7 }, set = function() VALUES[901] = nil end },
       { name = "names no merchant for a missing reagent that is no crafting reagent",
@@ -345,7 +344,7 @@ describe("Forever craft panel", function()
         load({ classes = classes,
           recipes = case.slots and { [1] = recipe(1, "Linen Bag", case.slots) } or nil })
         prices()
-        ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+        ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
         if case.set then case.set() end
         local result = CC.ProfitOf(CC.Snapshot(1), case.open)
         assert.is_table(result.missing)
@@ -358,7 +357,7 @@ describe("Forever craft panel", function()
       load({ open = { recipeID = 1, allocations = {} } })
       prices()
       VALUES[901].currentQty = 5
-      ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+      ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
       local card = show().card
       assert.equal(GC.L["No GoldCap price for %s"]:format("Linen Bag") .. " "
         .. GC.L["An auction house price needs at least %d listed."]:format(20) .. " "
@@ -369,7 +368,7 @@ describe("Forever craft panel", function()
   it("says the break-even price under its cells", function()
     load({ open = { recipeID = 1, allocations = {} } })
     prices()
-    ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+    ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
     local card = show().card
     -- Linen Bag costs 3 x 50 + 10 = 160c.
     local want = GC.L["Sell for at least %s each to break even."]:format(GC.Util.Money(GC.CraftMath.Breakeven(160, 1)))
@@ -382,7 +381,7 @@ describe("Forever craft panel", function()
     load({ open = { recipeID = 1, allocations = {} } })
     prices()
     VALUES[901] = nil
-    ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+    ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
     local sentence = GC.L["Sell for at least %s each to break even."]:format(GC.Util.Money(GC.CraftMath.Breakeven(160, 1)))
       .. " " .. GC.L["Not seen on your auction house"]
     local text = GC.CraftStrip.Lines(CC.ProfitOf(CC.Snapshot(1)))[1].text
@@ -397,7 +396,7 @@ describe("Forever craft panel", function()
     load()
     prices()
     VALUES[901] = scan(2000, { sold = 12 })
-    ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+    ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
     show()
     assert.is_false(P._rows[1].widget.pace:IsShown())
     assert.is_nil(P._rows[1].sold)
@@ -458,7 +457,7 @@ describe("Forever craft panel", function()
     helper.loadModule("Core/ImportString.lua", GC)
     helper.loadModule("Core/Data.lua", GC)
     GC.Data.Init({ settings = {} })
-    ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+    ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
     assert.is_table(GC.Data.AdoptForeverPayload("GCF1;s;90;R;Horde;1790000000;"
       .. "I:901=2000=2100=2100=2200=3=1=0,2589=50=50=50=50=40=1=0;H:168;S:901=1=1=3500=3500;E:5,901=f=1=6=0=3000==",
       { region = 90, realm = "R", faction = "Horde" }))
@@ -620,7 +619,7 @@ describe("Forever craft panel", function()
     load()
     prices()
     VALUES[901] = scan(2000)
-    ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+    ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
     GC.ForeverValue = { CommodityDepositUnit = function(id) return id == 901 and 100 or nil end }
     show()
     local lines = P.RowTip(P._rows[1])
@@ -630,7 +629,7 @@ describe("Forever craft panel", function()
   it("never builds the strip under the reagents: This recipe carries its three figures", function()
     load({ open = { recipeID = 1, allocations = {} } })
     prices()
-    ROOT.foreverVendor = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
+    ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
     local ev = GC.CraftStrip._events
     ev:GetScript("OnEvent")(ev, "TRADE_SKILL_SHOW")
     local f = show()

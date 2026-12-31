@@ -1953,7 +1953,7 @@ GC.Locales.esMX = {
   ["This item posts at whole silver only. Set a price without copper"] =
     "Este objeto solo se publica en plata entera. Pon un precio sin cobre",
   -- WoW: Forever's crafting panel (UI/CraftPanel_Camelot.lua): where its prices come from, and a
-  -- vendor's reagent priced at the merchant (Core/ForeverVendorPrices.lua), 2026-11-07
+  -- vendor's reagent priced at the merchant (Core/VendorPrices.lua), 2026-11-07
   ["Prices from your scan %s ago and the Companion %s ago"] =
     "Precios de tu escaneo de hace %s y de Companion de hace %s",
   ["Prices from your scan %s ago"] = "Precios de tu escaneo de hace %s",
