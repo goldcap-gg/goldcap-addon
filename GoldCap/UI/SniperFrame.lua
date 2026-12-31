@@ -201,11 +201,19 @@ LIM.STRANDED_RELEASE_SECONDS = 35
 LIM.PREWARM_TTL_SECONDS = 10
 -- WoW: Forever: how long the lot the next press is for keeps every other search of ours waiting
 -- (GC.Sniper._LotWanted). With the pointer on its BUY button, for as long as its answer stands
--- (LIM.PREWARM_TTL_SECONDS). With the pointer elsewhere on its row, the moment it takes to get to the
--- button. For the mouse wheel and the DEALS key, which point at nothing, the time to see the deal and turn.
--- All of them were ten seconds, begun again on every row: with the mouse moving down the list AUTO never
--- got a turn, and not one of five new deals came up in 45 s (owner, 2026-12-28, "it freezes").
-LIM.ROW_HOLD_SECONDS = 1
+-- (LIM.PREWARM_TTL_SECONDS). With the pointer elsewhere on the rows, ROW_HOLD_SECONDS on end, on one deal or
+-- on several: the time to read one and get to its button. Then AUTO has AUTO_TURN_SECONDS, unless the player
+-- buys, which starts the rows' time anew (GC.Sniper._RowsMayHold). For the mouse wheel and the DEALS key, which
+-- point at nothing, the time to see the deal and turn.
+-- Ten seconds, begun again on every row, left AUTO no turn at all with the mouse moving down the list: not one
+-- of five new deals came up in 45 s (owner, 2026-12-28, "it freezes"). In 0.69.0 it was one second from the
+-- lot's answer, gone by the time of the press, and the lot was searched again at most of them, 0.5 to 1.5 s
+-- ("only few deals in 5 minutes", a player, 2026-12-30). On a simulated auction house answering in 0.45 and
+-- 1 s a player who buys each deal they read, for up to 3.5 s, bought a quarter less by that. Now they buy as
+-- many as before 0.69.0, and about nine new deals in ten come up while the mouse goes down the list. A turn
+-- much shorter is spent on a Check of an old deal where the answers are slow, and AUTO finds nothing new.
+LIM.ROW_HOLD_SECONDS = 4.5
+LIM.AUTO_TURN_SECONDS = 3
 LIM.PRESS_HOLD_SECONDS = 3
 -- An item's variant keys learnt from a browse by its name (GC.Sniper._SendNaming): how long they
 -- stand for the searches that follow, and how long such a browse may go unanswered before an answer
@@ -961,6 +969,14 @@ local function showRefused()
   return (cfg and cfg.showRefused) and true or false
 end
 
+-- What a click on the toolbar's refused-rows toggle does now, for its tooltip.
+function GC.Sniper._RefusedHint()
+  if showRefused() then
+    return GC.L["The deals the check refused are on the list too, each with the reason. Click to hide them again."]
+  end
+  return GC.L["Click to see the deals the check refused, each with the reason."]
+end
+
 local function isPinned(itemID)
   for _, pin in ipairs(GC.Sniper._WatchPins()) do
     if pin == itemID then return true end
@@ -1515,8 +1531,10 @@ local function setRowDeal(row, deal)
   -- browse left the row saying two ("4s", "3s 95c"; the owner, 2026-12-17).
   if deal.forever and measured and qty == 1 then unit = total end
   -- A market row's cell shows the target, sold at the AH value; the stress exit it is admitted
-  -- and sorted by is on its card and in its panel (Core/DealCard.lua Targets, 2026-11-21).
-  local targets = not deal.pinPlaceholder and GC.DealCard and GC.DealCard.Targets(deal, verdict) or nil
+  -- and sorted by is on its card and in its panel (Core/DealCard.lua Targets, 2026-11-21). One a Check
+  -- refused shows the figure it was refused for: the target stood over the minimum it is said to be under.
+  local DC = not deal.pinPlaceholder and GC.DealCard or nil
+  local targets = DC and not (measured and DC.Refused(verdict)) and DC.Targets(deal, verdict) or nil
   if targets and targets.upside > 0 then profit = targets.upside end
   -- WoW: Forever: BUY in the list has bid on the row's lot, or waits for its answer.
   local busy = GC.Sniper._RowBusy(row, deal)
@@ -1602,10 +1620,11 @@ local function setRowDeal(row, deal)
       -- the pane that says the rest. Not the engine's AVOID, which is the refusal it is not.
       row.buy:SetLabel(GC.L["Check"])
       row.buy:SetVariant("ghost")
-    elseif verdict and not leaving then
+    elseif verdict and not leaving and not verdict.waiting then
       -- Only reachable with the toolbar toggle showing refused rows; the status is the engine's
       -- own word for it, and the row tooltip (createRow's OnEnter) carries the reason. A row on its way
-      -- out (GC.Sniper._Leaving) keeps its Check: the row goes pale, and nothing else on it moves.
+      -- out (GC.Sniper._Leaving) keeps its Check: the row goes pale, and nothing else on it moves. So does
+      -- one that waits for the next read of its market (`waiting`): nothing has refused it.
       row.buy:SetLabel(verdict.status or GC.L["Avoid"])
       row.buy:SetVariant("ghost")
     else
@@ -1665,9 +1684,10 @@ local function setRowDeal(row, deal)
   row.tierChip:SetLabel(chip, verdictColor)
   -- A game that draws no VERDICT column says the chip first in the line under the name instead, all
   -- but "Under market": DISC says how far under the market, in the same gold, and on the ITEMS board
-  -- the words stood on every row (owner, 2026-12-28). "Below vendor", a refusal, Buying are said.
+  -- the words stood on every row (owner, 2026-12-28). "Below vendor", a refusal, Buying are said. A refusal
+  -- by its reason: AVOID is on the button already, and five such rows read as a fault (a player, 29.12).
   local kind = (GC.Sniper._noColumns or {}).tier and chip ~= "" and not underMarket
-    and GC.Util.Colored(verdictColor, chip) or nil
+    and GC.Util.Colored(verdictColor, busy ~= "bid" and GC.BoardRows.Short(verdict) or chip) or nil
 
   -- A pin placeholder is not a deal -- there is nothing to discount against, so this cell says
   -- nothing rather than the "0%" renderList's placeholder table (discount = 0, kept for callers
@@ -3506,7 +3526,7 @@ function GC.Sniper._DecideCeiling(itemID, levels, fixedQuantity, quotedTotal, go
   end
   -- What the account holds already fills the units its sales allow (GC.ForeverDeals.CeilingFor).
   if not gold and type(ceiling.maxUnits) == "number" and ceiling.maxUnits <= 0 then
-    return { status = "AVOID", buyable = false, reasons = { "demand_limit" } }
+    return { status = "AVOID", buyable = false, reasons = { "held_enough" } }
   end
   local settings = GC.db.settings.sniper
   -- A row measured against what sold takes no more units than its sales allow
@@ -7855,6 +7875,10 @@ function GC.Sniper._CardModel(deal, verdict, pinned)
   if DC.Refused(verdict) and not big then
     note(GC.BoardRows.Reason(verdict) or GC.L["live verification required"], B.text2)
   end
+  if showRefused() and GC.Sniper._RefusedByCheck(deal) then
+    note((GC.L["Refused deals stay on the list while %s at the top is lit. Click it to hide them."]):format(
+      WIN.InlineIcon(frame and frame.verifyBtn, GC.L["REFUSED %d"]:format(refusedCount))), B.text3)
+  end
   note(GC.Sniper._CapNote(deal), B.profit)
   if deal.forever then
     if not scale and deal.refSource ~= "group" then
@@ -8836,6 +8860,11 @@ function GC.Sniper._HoverPrewarm(row)
     GC.Sniper._warmItem = row.deal and GC.Sniper._RowKey(row.deal) -- GC.Sniper._TickOneClick
   end
   if not row.deal then return false end
+  -- AUTO's turn: GC.Sniper._TickOneClick asks again once it is over, or the pointer is on BUY.
+  if GC.Sniper._bidNeedsItsSearch and not GC.Sniper._PressDue(row) and not GC.Sniper._RowsMayHold() then
+    GC.Sniper._warmItem = nil
+    return false
+  end
   if maybeStartPrewarm(row.deal) then
     GC.Sniper._hoverOwed = nil
     return true
@@ -8907,7 +8936,7 @@ stampVerdict = function(deal, data, manual, background)
   local unverified = (decision and decision.candidate and decision.status == "WATCH") and true or nil
   local status, reason, token
   if not data then
-    status, reason = "Gone", GC.L["listing gone: bought out or repriced"]
+    status, reason, token = "Gone", GC.L["listing gone: bought out or repriced"], "gone"
   else
     status = decision and decision.status or "WATCH"
     token = decision and decision.reasons and decision.reasons[1]
@@ -8915,7 +8944,7 @@ stampVerdict = function(deal, data, manual, background)
   end
   verdicts[GC.Sniper._RowKey(deal)] = {
     unitPrice = deal.unitPrice, at = GetTime(), manual = kept,
-    buyable = buyable, unverified = unverified, status = status, reason = reason,
+    buyable = buyable, unverified = unverified, status = status, reason = reason, code = token,
     stressProfit = data and data.decision and data.decision.stressProfit,
     est = deal.estProfit or deal.profit or 0, -- what the row stood at then (GC.BoardRows.OrderProfit)
     -- The rest of the buy the check planned, so the row shows that buy and not discovery's
@@ -9116,7 +9145,12 @@ local function resolvePrewarm(itemID, data)
   -- at the browse floor -- so stamping it again would overwrite the row's verdict with one
   -- filed under a price nothing on the board is asking. The pre-warm cache above is still set:
   -- that is keyed by the attempt, not by price.
-  if not opened and not (data and data.decision and data.decision.cap) then stampVerdict(deal, data, nil, true) end
+  -- The row the player is pointing at is asked about for them: refused, it leaves at once, and the next deal
+  -- comes up under the pointer. Kept in its place with the rest, it stood there pale, and the click already on
+  -- its way opened the buy window on a lot that was gone (0.69.0).
+  local aim = GC.Sniper._oneClickRows and GC.Sniper._AimRow() or nil
+  local theirs = aim and aim.deal and GC.Sniper._RowKey(aim.deal) == GC.Sniper._RowKey(deal) or false
+  if not opened and not (data and data.decision and data.decision.cap) then stampVerdict(deal, data, nil, not theirs) end
   -- The render above leaves the row under the cursor as it was, and BUY in the list, or the DEALS key,
   -- would buy at a price the row does not show.
   local under = GC.Sniper._oneClickRows and hoveredRow or nil
@@ -10531,9 +10565,17 @@ function GC.Sniper._HoldsLotSearch()
   -- And while that lot's search is still out: one sent behind it makes its answer old before it lands.
   -- And while it waits for its turn to be sent (GC.Sniper._AimOwed).
   local aim = GC.Sniper._AimRow()
-  if not aim or not aim.deal then return false end
+  if not aim or not aim.deal then
+    GC.Sniper._rowHold.key = nil
+    return false
+  end
   if GC.Sniper._OneClick(aim) then return GC.Sniper._LotWanted(aim) end
-  return GC.Sniper._OneClickOn() and (GC.Sniper._Warming(aim.deal) or GC.Sniper._AimOwed()) or false
+  if not GC.Sniper._OneClickOn() then return false end
+  if GC.Sniper._Warming(aim.deal) then
+    if not GC.Sniper._PressDue(aim) then GC.Sniper._rowHold.last = GetTime() end
+    return true
+  end
+  return GC.Sniper._AimOwed() and (GC.Sniper._PressDue(aim) or GC.Sniper._RowsMayHold())
 end
 
 -- Whether the pointer is on the row's BUY button.
@@ -10542,17 +10584,49 @@ function GC.Sniper._OnBuy(row)
   return btn ~= nil and btn.IsMouseOver ~= nil and btn:IsShown() and btn:IsMouseOver() or false
 end
 
--- Whether a press on the checked lot of `row` looks to be coming: the pointer is on its BUY, a press
--- already waits on it, or its answer has only just landed, or the key or the wheel been turned
--- (LIM.ROW_HOLD_SECONDS, LIM.PRESS_HOLD_SECONDS). After that the searches go on, and the lot is searched
+-- Whether a press on `row` is all but made: the pointer is on its BUY, a press already waits on it, or the key
+-- or the wheel is buying.
+function GC.Sniper._PressDue(row)
+  local aim = GC.Sniper._keyAim
+  return GC.Sniper._OnBuy(row) or (GC.Sniper._rowWait ~= nil and GC.Sniper._rowWait.row == row)
+    or GC.Sniper._WheelBuys() or (aim ~= nil and GetTime() - aim.at <= LIM.PREWARM_TTL_SECONDS)
+end
+
+-- The rows a pointer goes over and AUTO share one search slot. `since` and `last`: when the rows began to keep
+-- it from AUTO, and when they last did. `turn`: until when it is AUTO's. `key` and `from`: the deal under the
+-- pointer, and since when its lot has been ready there: a pointer at rest has one wait, not one after another.
+GC.Sniper._rowHold = { since = 0, last = 0, turn = 0 }
+
+-- Whether a row under the pointer, with no press due (GC.Sniper._PressDue), may have the slot now. Its own
+-- search takes one from AUTO as the wait for a press does, so both ask here. The rows' time begins after each
+-- turn of AUTO's, and once they have left the slot alone for as long as one.
+function GC.Sniper._RowsMayHold()
+  local hold, now = GC.Sniper._rowHold, GetTime()
+  if now < hold.turn then return false end
+  if hold.turn > hold.since or now - hold.last >= LIM.AUTO_TURN_SECONDS then hold.since = now end
+  if now - hold.since >= LIM.ROW_HOLD_SECONDS and autoScan:State() ~= "OFF" then
+    hold.turn = now + LIM.AUTO_TURN_SECONDS
+    return false
+  end
+  hold.last = now
+  return true
+end
+
+-- Whether a press on the checked lot of `row` looks to be coming: one is due (GC.Sniper._PressDue), of the key or
+-- the wheel for LIM.PRESS_HOLD_SECONDS from its last turn or the lot's answer, or the pointer came onto the row
+-- within LIM.ROW_HOLD_SECONDS and the rows' time is not up. After that the searches go on, and the lot is searched
 -- again as the pointer comes onto BUY (GC.Sniper._TickOneClick) or with the next press.
 function GC.Sniper._LotWanted(row)
   if GC.Sniper._OnBuy(row) or (GC.Sniper._rowWait and GC.Sniper._rowWait.row == row) then return true end
   local now, warm = GetTime(), row.deal and row.deal.prewarm
   if not warm then return false end
-  local pressed = GC.Sniper._keyAim and GC.Sniper._keyAim.at or 0
-  local keyed = GC.Sniper._WheelBuys() or now - pressed <= LIM.PREWARM_TTL_SECONDS
-  return now - math.max(warm.at, pressed) <= (keyed and LIM.PRESS_HOLD_SECONDS or LIM.ROW_HOLD_SECONDS)
+  if GC.Sniper._PressDue(row) then
+    local pressed = GC.Sniper._keyAim and GC.Sniper._keyAim.at or 0
+    return now - math.max(warm.at, pressed) <= LIM.PRESS_HOLD_SECONDS
+  end
+  local hold, key = GC.Sniper._rowHold, GC.Sniper._RowKey(row.deal)
+  if hold.key ~= key then hold.key, hold.from = key, now end
+  return now - hold.from <= LIM.ROW_HOLD_SECONDS and GC.Sniper._RowsMayHold()
 end
 
 -- How many seconds more the pointer on BUY keeps AUTO's searches waiting, or nil: DEALS' readout says it.
@@ -13533,8 +13607,11 @@ function GC.Sniper._RowBuyBid(row)
   local bid = GC.Sniper._rowBid == row
   GC.Sniper._rowBid = nil
   -- The lot that comes under the pointer next is asked for (GC.Sniper._TickOneClick), the same
-  -- item's next lot included.
-  if bid then GC.Sniper._warmItem = nil end
+  -- item's next lot included, and at once: a player who is buying has the rows' time anew
+  -- (GC.Sniper._RowsMayHold).
+  if bid then
+    GC.Sniper._warmItem, GC.Sniper._rowHold.last, GC.Sniper._rowHold.turn = nil, 0, 0
+  end
   return bid
 end
 
@@ -15363,26 +15440,32 @@ local function createFrame()
   verifyBtn:SetIconOnly(WIN.ICON_HIDDEN, "filter", CH.SQUARE_ICON)
   verifyBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -WIN.CONTENT_RIGHT_GUTTER, row2Y)
   verifyBtn:SetLabel(GC.L["HIDDEN 0"])
-  verifyBtn:SetScript("OnClick", function()
+  local verifyTip
+  verifyBtn:SetScript("OnClick", function(self)
     local cfg = GC.db and GC.db.settings and GC.db.settings.sniper
     if not cfg then return end
     cfg.showRefused = not showRefused()
     if GC.BoardHold then GC.BoardHold.Clear() end
     refreshRows()
     refreshVerifyButton() -- a render no longer paints the toolbar (see refreshRows)
+    if GameTooltip and GameTooltip:IsOwned(self) then verifyTip(self) end -- it says what the next click does
   end)
   -- A live tooltip rather than setPlainTooltip's fixed text. "It seems to work sometimes" is
   -- not a report anyone can act on, and the walk is invisible by nature -- so it says what it
   -- has actually done: how many of the rows it is responsible for carry a verdict, and how
   -- long ago the last one landed. A stalled walk shows up here as a number that stops moving.
-  verifyBtn:HookScript("OnEnter", function(self)
+  verifyTip = function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(GC.Util.ClientText(self.label or GC.L["HIDDEN %d"]:format(0)), 1, 1, 1)
     GameTooltip:AddLine(GC.Util.ClientText(GC.L["Background check"]), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3])
     local list = renderList()
     local every = list[1] and GC.Sniper._RecheckSeconds(list[1], { status = "BUY" }) or LIM.VERIFY_INTERVAL_SECONDS
-    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText((GC.L["GoldCap re-checks the top %d rows against the live auction house about every %ds. Rows it refuses are hidden. Buying always stays a click you make."])
-      :format(LIM.VERIFY_TOP_ROWS, every))), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3], true)
+    -- Lit, the refused rows are on the list, and this sentence would say they are not.
+    if not showRefused() then
+      GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText((GC.L["GoldCap re-checks the top %d rows against the live auction house about every %ds. Rows it refuses are hidden. Buying always stays a click you make."])
+        :format(LIM.VERIFY_TOP_ROWS, every))), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3], true)
+    end
+    GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText(GC.Sniper._RefusedHint())), GC.Kit.Tokens.blizzard.tipWhite[1], GC.Kit.Tokens.blizzard.tipWhite[2], GC.Kit.Tokens.blizzard.tipWhite[3], true)
 
     local checked, newest = 0, nil
     for i = 1, math.min(#list, LIM.VERIFY_TOP_ROWS) do
@@ -15407,7 +15490,8 @@ local function createFrame()
         or GC.L["Full pass over them: measuring..."]), GC.Kit.Tokens.blizzard.tipSoft[1], GC.Kit.Tokens.blizzard.tipSoft[2], GC.Kit.Tokens.blizzard.tipSoft[3])
     end
     GameTooltip:Show()
-  end)
+  end
+  verifyBtn:HookScript("OnEnter", verifyTip)
   verifyBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
   f.verifyBtn = verifyBtn
 
@@ -16346,12 +16430,6 @@ function GC.Sniper.OnAuctionHouseClosed()
   GC.Sniper._lastPassAt, GC.Sniper._lapPages = nil, nil
   GC.Sniper._PaintAutoReadout()
   GC.Sniper._AutoTipOff()
-
-  local scanner = GC.Sniper.scanner
-  if scanner and scanner.scanned > 0 then
-    GC.Print((GC.L["scanned %d listings over %d passes"]):format(scanner.scanned, scanner.cycles))
-    scanner.scanned = 0
-  end
 
   resetAllPurchases()
   -- Clears the live/watchlist `deals` map ONLY. A completed full scan's `scanDeals` array is

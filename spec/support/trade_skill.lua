@@ -408,15 +408,15 @@ end
 
 --- GoldCap as WoW: Forever's TOC loads it for crafting (GoldCap_Camelot.toc): the same modules in the
 --- same order but none of the Hoard's files, which Forever never loads, and Forever's own beside
---- them: the merchant prices (Core/ForeverVendorPrices.lua, with the merchant reads of
+--- them: the merchant prices (Core/VendorPrices.lua and Services/MerchantPrices.lua, with
 --- Core/BuyVendor.lua and Core/VendorBuys.lua) and Services/CraftClient_Camelot.lua right after
 --- Services/CraftClient.lua. A spec loads the panel's files after it, then UI/CraftPanel_Camelot.lua.
 function TS.craftGCForever()
   local helper = require("spec.spec_helper")
   local GC = helper.loadModule("Core/Util.lua")
   for _, path in ipairs({ "Core/Trigger.lua", "Core/CraftCapture.lua", "Core/BuyVendor.lua", "Core/VendorBuys.lua",
-    "Core/CraftMath.lua", "Core/CraftVersion.lua", "Core/CraftQueue.lua", "Core/ForeverVendorPrices.lua",
-    "Core/ForeverDeals.lua",
+    "Core/CraftMath.lua", "Core/CraftVersion.lua", "Core/CraftQueue.lua", "Core/VendorPrices.lua",
+    "Core/ForeverDeals.lua", "Services/MerchantPrices.lua",
     "Services/CraftClient.lua",
     "Services/CraftClient_Camelot.lua", "UI/Theme.lua", "UI/Kit/Bar.lua", "UI/Tooltip.lua", "UI/CraftStrip.lua" }) do
     helper.loadModule(path, GC)

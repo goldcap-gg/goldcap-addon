@@ -1,5 +1,31 @@
 # GoldCap
 
+## 0.70.0 (2026-12-31)
+
+- WoW: Forever: buying from the DEALS list is as quick as it was before 0.69.0. BUY stays ready while you read
+  the deal under your mouse, and when somebody else has already bought it, the next deal takes its place at
+  once. New deals keep coming in while your mouse moves down the list, on a slow connection too.
+- When the game closes before it saves, GoldCap loses what you bought since the last save, and SELL shows no
+  cost for it. GoldCap tells you so at your next login now, and so does the tooltip of an item with no cost.
+  The game saves only when you log out or type /reload, so type /reload after a buying run.
+- WoW: Forever: DEALS says under a deal's name why it was passed over, such as "price went up" or "you have
+  enough of it". It used to say only AVOID.
+- DEALS: deals the check refused stay on the list while the rogue button at the top is lit. The button and
+  each of those deals say so now when you point at them. Click the button to hide them.
+- WoW: Forever: a deal passed over for your minimum profit shows in PROFIT what it would really make.
+- WoW: Forever: HERO no longer puts cloth on a character that fights in leather, mail or plate. Healers and
+  casters see it as before, and so do you when the stats you chose for your upgrades are a healer's or a
+  caster's.
+- The chat no longer says "scanned 8 listings over 10 passes" when you leave the auction house. It counted
+  only a few items GoldCap watches one by one, not what AUTO had looked through.
+- BUY: an item a vendor sells is bought wherever it is cheaper, and you no longer mark anything. While the
+  auction house asks more than the vendor, the item stands under AT A VENDOR with the vendor's price; when it
+  asks the same or less, it stands under TO BUY, and BUY never pays more there than the vendor asks. Works in
+  your own lists and in the ones from goldcap.gg. Want it from the auction house anyway? Right-click the item
+  and set your own cap.
+- GoldCap remembers what each vendor you open charges, in retail WoW too. The everyday crafting goods, such as
+  thread, vials, spices and dyes, it knows before your first visit.
+
 ## 0.69.0 (2026-12-28)
 
 - SELL: the list shows an item in one line, so about twice as many fit on the screen. In a wide window what

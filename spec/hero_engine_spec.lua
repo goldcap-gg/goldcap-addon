@@ -324,6 +324,20 @@ describe("HeroEngine", function()
     assert.equal(102, r.slots[1].best.itemID)
   end)
 
+  it("weighs everything again when the role moves, though no weight did", function()
+    local w = warrior()
+    w.class = "SHAMAN"
+    w.items[205].sub, w.items[205].minLevel = 1, nil                  -- the strongest chest piece, in cloth
+    local e = H.New(driverOf(w))
+    local function chest(role)
+      e:Sync(w.gear, W, false, { role = role })
+      for _, s in ipairs(settle(e).slots) do if s.group == "CHEST" then return s.best.itemID end end
+    end
+    assert.equal(205, chest("healer"))
+    assert.is_true(chest("melee") ~= 205)
+    assert.equal(205, chest("healer"))
+  end)
+
   it("weighs nothing again for a change of gold, and only the unit of a piece put on", function()
     local w = warrior()
     local d = driverOf(w)

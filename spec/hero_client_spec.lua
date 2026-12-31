@@ -589,6 +589,38 @@ describe("HERO's live service", function()
     assert.equal("flbis", U.Current().source)
   end)
 
+  -- The role the pieces are for: the character's own spec, or the one Forever Leveling BiS scores for.
+  it("offers an enhancement shaman no cloth, and a restoration one its robes", function()
+    for _, f in ipairs({ "HeroSpec", "HeroModels" }) do helper.loadModule("Core/" .. f .. ".lua", GC) end
+    GC.Game.CharacterKey = function() return "Ana Lane-6949" end
+    _G.UnitClass = function() return "Shaman", "SHAMAN", 7 end
+    INFO[2500] = { loc = "INVTYPE_ROBE", class = 4, sub = 1,
+      stats = { ITEM_MOD_STRENGTH_SHORT = 500, ITEM_MOD_INTELLECT_SHORT = 500 } }
+    db.foreverScan.gear.items = { [2005] = "100:0:0:0", [2500] = "100:0:0:0" }
+    local prefs = GC.ForeverScan.Prefs()
+    local function chest() return bestOf(GC.ForeverUpgrades.Current()).CHEST end
+    assert.equal(2005, chest())                              -- no point spent: a shaman levels as enhancement
+    assert.is_nil(HC.TooltipVerdict("item:2500"))
+    GC.ForeverUpgrades.HeroChar(prefs, "Ana Lane-6949", true).spec = "restoration"
+    HC.Request("weights")
+    assert.equal(2500, chest())
+    assert.is_table(HC.TooltipVerdict("item:2500"))
+    -- Forever Leveling BiS weighs: its spec says it, and one GoldCap does not know leaves the character's.
+    local spec = "enhancement"
+    _G.ForeverLevelingBiS_API = { version = 4, GetSpec = function() return spec, "any", "SHAMAN" end,
+      ScoreItem = function(link) return idOf(link) end }
+    HC.OnFlbChanged()
+    assert.equal("flbis", GC.ForeverUpgrades.Current().source)
+    assert.equal(2005, chest())
+    spec = "elemental"
+    HC.OnFlbChanged()
+    assert.equal(2500, chest())
+    spec = "spellhance"
+    HC.OnFlbChanged()
+    assert.equal(2500, chest())
+    INFO[2500] = nil
+  end)
+
   describe("the tooltip's verdict", function()
     local RING = "|cff1eff00|Hitem:3002|h[Band]|h|r"
     local worn

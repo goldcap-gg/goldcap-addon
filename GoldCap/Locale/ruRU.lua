@@ -874,7 +874,6 @@ GC.Locales.ruRU = {
     "убраны покупки, которые ошибка сканирования почты записала не на тот предмет",
   ["sale name ambiguous"] = "имя в продаже неоднозначно",
   ["sale proceeds pending"] = "выручка ожидается",
-  ["scanned %d listings over %d passes"] = "просканировано %d лотов за %d проходов",
   ["scanning auction house..."] = "сканируем аукцион...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] =
     "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",
@@ -2009,7 +2008,7 @@ GC.Locales.ruRU = {
   ["This item posts at whole silver only. Set a price without copper"] =
     "Этот предмет выставляется только по целому серебру. Укажите цену без меди",
   -- WoW: Forever's crafting panel (UI/CraftPanel_Camelot.lua): where its prices come from, and a
-  -- vendor's reagent priced at the merchant (Core/ForeverVendorPrices.lua), 2026-11-07
+  -- vendor's reagent priced at the merchant (Core/VendorPrices.lua), 2026-11-07
   ["Prices from your scan %s ago and the Companion %s ago"] =
     "Цены из твоего сканирования %s назад и от Companion %s назад",
   ["Prices from your scan %s ago"] = "Цены из твоего сканирования, %s назад",
@@ -2984,4 +2983,23 @@ GC.Locales.ruRU = {
     "Эта покупка берёт %s вашего золота. Одна покупка может взять %s.",
   ["This buy costs %s. One buy may take %s."] = "Эта покупка стоит %s. Одна покупка может стоить %s.",
   ["Costs more than the gold one buy may take."] = "Стоит больше золота, чем может взять одна покупка.",
+  ["price went up"] = "цена выросла",
+  ["bought or repriced"] = "выкуплен или переставлен",
+  ["under your minimum profit"] = "меньше вашей минимальной прибыли",
+  ["you have enough of it"] = "у вас их достаточно",
+  ["cheaper copies are up"] = "такие же есть дешевле",
+  ["reading its market"] = "читаем его рынок",
+  ["over your gold for one buy"] = "больше вашего золота на одну покупку",
+  ["You already have as many of these as should sell soon. Sell those first."] =
+    "У вас уже столько таких, сколько должно скоро продаться. Сначала продайте их.",
+  ["The deals the check refused are on the list too, each with the reason. Click to hide them again."] =
+    "Сделки, которые проверка отклонила, тоже в списке, у каждой указана причина. Нажмите, чтобы снова их скрыть.",
+  ["Click to see the deals the check refused, each with the reason."] =
+    "Нажмите, чтобы увидеть сделки, которые проверка отклонила, с причиной у каждой.",
+  ["Refused deals stay on the list while %s at the top is lit. Click it to hide them."] =
+    "Отклонённые сделки остаются в списке, пока вверху горит %s. Нажмите на него, чтобы их скрыть.",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "Нет записей об этом персонаже за последние %s: игра закрылась, не успев сохраниться, или вы играли на другом компьютере либо без GoldCap. У купленного тогда нет закупа в SELL. Игра сохраняет данные только при выходе из игры и после /reload, поэтому вводите /reload после закупки.",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "У GoldCap нет записи об одной из последних сессий этого персонажа. Если вы купили предмет тогда, он не знает, сколько вы заплатили. Нажмите на предмет, затем на кнопку «%s».",
 }

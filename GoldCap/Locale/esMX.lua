@@ -910,7 +910,6 @@ GC.Locales.esMX = {
     "quitadas las compras que un fallo al leer el correo había anotado al objeto equivocado",
   ["sale name ambiguous"] = "nombre de la venta ambiguo",
   ["sale proceeds pending"] = "ingresos de la venta pendientes",
-  ["scanned %d listings over %d passes"] = "escaneadas %d publicaciones en %d pasadas",
   ["scanning auction house..."] = "escaneando la casa de subastas...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] =
     "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",
@@ -1953,7 +1952,7 @@ GC.Locales.esMX = {
   ["This item posts at whole silver only. Set a price without copper"] =
     "Este objeto solo se publica en plata entera. Pon un precio sin cobre",
   -- WoW: Forever's crafting panel (UI/CraftPanel_Camelot.lua): where its prices come from, and a
-  -- vendor's reagent priced at the merchant (Core/ForeverVendorPrices.lua), 2026-11-07
+  -- vendor's reagent priced at the merchant (Core/VendorPrices.lua), 2026-11-07
   ["Prices from your scan %s ago and the Companion %s ago"] =
     "Precios de tu escaneo de hace %s y de Companion de hace %s",
   ["Prices from your scan %s ago"] = "Precios de tu escaneo de hace %s",
@@ -2936,4 +2935,23 @@ GC.Locales.esMX = {
     "Esta compra se lleva el %s de tu oro. Una compra puede llevarse el %s.",
   ["This buy costs %s. One buy may take %s."] = "Esta compra cuesta %s. Una compra puede costar %s.",
   ["Costs more than the gold one buy may take."] = "Cuesta más del oro que puede llevarse una compra.",
+  ["price went up"] = "el precio subió",
+  ["bought or repriced"] = "comprada o con otro precio",
+  ["under your minimum profit"] = "por debajo de tu ganancia mínima",
+  ["you have enough of it"] = "ya tienes suficientes",
+  ["cheaper copies are up"] = "hay otros más baratos",
+  ["reading its market"] = "leyendo su mercado",
+  ["over your gold for one buy"] = "supera tu oro por compra",
+  ["You already have as many of these as should sell soon. Sell those first."] =
+    "Ya tienes tantos como deberían venderse pronto. Vende esos primero.",
+  ["The deals the check refused are on the list too, each with the reason. Click to hide them again."] =
+    "Las ofertas que rechazó la comprobación también están en la lista, cada una con su motivo. Haz clic para volver a ocultarlas.",
+  ["Click to see the deals the check refused, each with the reason."] =
+    "Haz clic para ver las ofertas que rechazó la comprobación, cada una con su motivo.",
+  ["Refused deals stay on the list while %s at the top is lit. Click it to hide them."] =
+    "Las ofertas rechazadas siguen en la lista mientras %s esté encendido arriba. Haz clic en él para ocultarlas.",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "No hay registro de este personaje desde hace %s: el juego se cerró antes de guardar, o jugaste en otra computadora o sin GoldCap. Lo que compraste entonces no tiene costo en SELL. El juego solo guarda al cerrar sesión o al escribir /reload, así que escribe /reload después de comprar.",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "GoldCap no tiene registro de una de las últimas sesiones de este personaje. Si lo compraste entonces, no sabe cuánto pagaste. Haz clic en el objeto y luego en %s.",
 }

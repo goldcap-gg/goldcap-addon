@@ -155,7 +155,7 @@ end
 -- nil when nothing may be written.
 local function writeList(char, needs)
   local CC, Q = GC.CraftClient, GC.CraftQueue
-  local lines = Q.BuyLines(needs, CC.UnitOf, counter(char), CC.VendorOf)
+  local lines = Q.BuyLines(needs, CC.UnitOf, counter(char), CC.VendorStopOf)
   local run = listOf(char)
   if run then return GC.AppRuns.SetLines(run.code, lines) end
   if not (char and Q.Writable()) then return nil end

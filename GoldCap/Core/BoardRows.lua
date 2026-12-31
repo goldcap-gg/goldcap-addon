@@ -137,6 +137,13 @@ function GC.BoardRows.Reason(verdict)
   return verdict.reason
 end
 
+-- The refusal in a few words ("price went up"), for the line under the name where the board draws no
+-- VERDICT column. nil for a reason with no short form, and for any answer but a refusal.
+function GC.BoardRows.Short(verdict)
+  if not verdict or GC.BoardRows.Bucket(verdict) ~= "WATCH" or verdict.unverified or not verdict.code then return nil end
+  return GC.SniperDecision.ReasonShort(verdict.code)
+end
+
 local function isCount(v)
   return type(v) == "number" and v == math.floor(v) and v > 0
 end

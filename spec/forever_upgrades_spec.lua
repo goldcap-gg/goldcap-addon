@@ -1105,6 +1105,37 @@ describe("ForeverUpgrades", function()
       U.Wants("ROGUE", "INVTYPE_CHEST", 4, 2), U.Wants("SHAMAN", "INVTYPE_CHEST", 4, 1) }, { false, true, true, true })
   end)
 
+  -- An enhancement shaman in leather was offered mostly cloth (a player, 23.12): the class alone kept it
+  -- out, so a shaman, a paladin and a druid got it whatever they fight as. Their role says it now.
+  it("never offers cloth to a shaman, a paladin or a druid that fights in its armour, a cloak aside", function()
+    local ROBE, LEATHER, CLOAK = 4001, 4002, 4003
+    items[ROBE] = { loc = "INVTYPE_ROBE", class = 4, sub = 1 }
+    items[LEATHER] = { loc = "INVTYPE_CHEST", class = 4, sub = 2 }
+    items[CLOAK] = { loc = "INVTYPE_CLOAK", class = 4, sub = 1 }
+    statsOf["item:4001"], statsOf["item:4002"], statsOf["item:4003"] = STR(9), STR(5), STR(3)
+    local lots = gear({ [ROBE] = "100:0:0", [LEATHER] = "200:0:0", [CLOAK] = "50:0:0" })
+    local function best(class, role)
+      local d = drv({ classFile = function() return class end })
+      local r = U.Build(lots, d, W, nil, { role = role })
+      return bestIn(r, "CHEST").itemID, bestIn(r, "BACK").itemID, U.TooltipVerdict("item:4001", d, W, { role = role })
+    end
+    for _, case in ipairs({ { "SHAMAN", "melee" }, { "PALADIN", "melee" }, { "PALADIN", "tank" },
+        { "DRUID", "melee" }, { "DRUID", "tank" } }) do
+      local chest, back, tip = best(case[1], case[2])
+      local who = case[1] .. " " .. case[2]
+      assert.equal(LEATHER, chest, who)
+      assert.equal(CLOAK, back, who)
+      assert.is_nil(tip, who)                                       -- nor does the item's tooltip call it an upgrade
+    end
+    -- Casting or healing, they wear it; with no role said, as before.
+    for _, case in ipairs({ { "SHAMAN", "caster" }, { "SHAMAN", "healer" }, { "PALADIN", "healer" },
+        { "DRUID", "caster" }, { "DRUID", "healer" }, { "SHAMAN" }, { "MAGE", "caster" } }) do
+      local chest, _, tip = best(case[1], case[2])
+      assert.equal(ROBE, chest, case[1] .. " " .. tostring(case[2]))
+      assert.is_table(tip, case[1] .. " " .. tostring(case[2]))
+    end
+  end)
+
   it("keeps out what the class cannot use: its armour rules, and a red line on the tooltip", function()
     items[400] = { loc = "INVTYPE_CHEST", class = 4, sub = 4 }        -- plate at 20: not before 40
     items[401] = { loc = "INVTYPE_2HWEAPON", class = 2, sub = 8 }     -- two-handed sword

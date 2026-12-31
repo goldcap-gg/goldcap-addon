@@ -907,7 +907,6 @@ GC.Locales.deDE = {
     "Käufe entfernt, die ein Fehler beim Postscan dem falschen Gegenstand zugeordnet hatte",
   ["sale name ambiguous"] = "Verkaufsname mehrdeutig",
   ["sale proceeds pending"] = "Verkaufserlös ausstehend",
-  ["scanned %d listings over %d passes"] = "%d Angebote in %d Durchläufen gescannt",
   ["scanning auction house..."] = "Auktionshaus wird gescannt...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] =
     "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",
@@ -1948,7 +1947,7 @@ GC.Locales.deDE = {
   ["This item posts at whole silver only. Set a price without copper"] =
     "Dieser Gegenstand wird nur in ganzem Silber eingestellt. Gib einen Preis ohne Kupfer ein",
   -- WoW: Forever's crafting panel (UI/CraftPanel_Camelot.lua): where its prices come from, and a
-  -- vendor's reagent priced at the merchant (Core/ForeverVendorPrices.lua), 2026-11-07
+  -- vendor's reagent priced at the merchant (Core/VendorPrices.lua), 2026-11-07
   ["Prices from your scan %s ago and the Companion %s ago"] =
     "Preise aus deinem Scan vor %s und vom Companion vor %s",
   ["Prices from your scan %s ago"] = "Preise aus deinem Scan vor %s",
@@ -2934,4 +2933,23 @@ GC.Locales.deDE = {
     "Dieser Kauf kostet %s deines Goldes. Ein Kauf darf %s davon nehmen.",
   ["This buy costs %s. One buy may take %s."] = "Dieser Kauf kostet %s. Ein Kauf darf %s kosten.",
   ["Costs more than the gold one buy may take."] = "Kostet mehr Gold, als ein Kauf nehmen darf.",
+  ["price went up"] = "Preis gestiegen",
+  ["bought or repriced"] = "gekauft oder neu bepreist",
+  ["under your minimum profit"] = "unter deinem Mindestgewinn",
+  ["you have enough of it"] = "davon hast du genug",
+  ["cheaper copies are up"] = "es gibt günstigere",
+  ["reading its market"] = "Markt wird gelesen",
+  ["over your gold for one buy"] = "über deinem Gold pro Kauf",
+  ["You already have as many of these as should sell soon. Sell those first."] =
+    "Du hast schon so viele davon, wie sich bald verkaufen dürften. Verkaufe erst diese.",
+  ["The deals the check refused are on the list too, each with the reason. Click to hide them again."] =
+    "Auch die von der Prüfung abgelehnten Deals stehen in der Liste, jeweils mit Grund. Klicken, um sie wieder auszublenden.",
+  ["Click to see the deals the check refused, each with the reason."] =
+    "Klicken, um die von der Prüfung abgelehnten Deals mit Grund zu sehen.",
+  ["Refused deals stay on the list while %s at the top is lit. Click it to hide them."] =
+    "Abgelehnte Deals bleiben in der Liste, solange %s oben leuchtet. Klicke darauf, um sie auszublenden.",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "Für diesen Charakter fehlen die letzten %s: Das Spiel wurde geschlossen, bevor es gespeichert hat, oder du hast auf einem anderen Computer oder ohne GoldCap gespielt. Was du da gekauft hast, hat in SELL keinen Einstand. Das Spiel speichert nur beim Ausloggen oder bei /reload. Gib darum nach einer Einkaufsrunde /reload ein.",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "GoldCap fehlt eine der letzten Sitzungen dieses Charakters. Hast du den Gegenstand da gekauft, weiß es nicht, was du bezahlt hast. Klicke ihn an und dann auf %s.",
 }

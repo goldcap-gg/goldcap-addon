@@ -122,6 +122,8 @@ Core/BuyLots.lua
 Core/BuyVendor.lua
 Core/VendorBuys.lua
 Core/VendorSales.lua
+Core/VendorPrices.lua
+Data/ForeverVendorGoods.lua
 Core/BuyRecents.lua
 Core/BuyWaitDiag.lua
 Core/BuySearchModel.lua
@@ -149,7 +151,6 @@ Core/AutoScan.lua
 Core/CraftMath.lua
 Core/CraftVersion.lua
 Core/CraftQueue.lua
-Core/ForeverVendorPrices.lua
 Core/ForeverSources.lua
 Core/HoldingsRecord.lua
 Core/GoneStock.lua
@@ -162,6 +163,7 @@ Services/Sell/Walk.lua
 Services/Sell/Post.lua
 Services/Sell/Cancel.lua
 Services/Sell/Session.lua
+Services/MerchantPrices.lua
 Services/CraftClient.lua
 Services/CraftClient_Camelot.lua
 Services/SourcesClient_Camelot.lua

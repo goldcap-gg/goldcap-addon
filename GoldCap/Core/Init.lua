@@ -608,10 +608,40 @@ local function parkSent(sent)
     forever = FOREVER, attachments = sent.attachments })
 end
 
+-- Whether the character's key is whole: the realm on retail, the surname on WoW: Forever, which can
+-- arrive after ADDON_LOADED.
+local function wholeKey(context)
+  local name = type(context.char) == "string" and context.char:match("^([^%-]+)%-.+$") or nil
+  return name ~= nil and not (FOREVER and not name:find(GC.Game.SURNAME_SEPARATOR, 1, true))
+end
+
+-- A session the client never saved (GC.Ledger.MissedSession), said once: the gold the character came into
+-- the world with, held against what the save left it with. From then on the gold is kept as it moves.
+local cameWith, reloaded
+local missedAsked = false
+local function watchMoney(entering, isReload)
+  local copper = GC.Util.Ask(_G.GetMoney)
+  if not (GC.Ledger and GC.db) or type(copper) ~= "number" then return end
+  if entering and not cameWith then cameWith, reloaded = copper, isReload == true end
+  local context = GC.Ledger.Context()
+  if not cameWith or not wholeKey(context) then return end
+  local now = time()
+  if not missedAsked then
+    missedAsked = true
+    local since = GC.Ledger.MissedSession(cameWith, context, now, reloaded)
+    if since and C_Timer and C_Timer.After then
+      C_Timer.After(LOGIN_LINE_DELAY, function()
+        GC.Print(GC.L["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."]
+          :format(GC.Util.FormatElapsedWords(math.max(0, now - since))))
+      end)
+    end
+  end
+  GC.Ledger.KeepMoney(copper, context, now)
+end
+
 -- Claim: once a session, the lots mailed to this character, from this save and from the player's
 -- other WoW accounts, which the Companion carries in GoldCap_AppData.transfers (read, never written).
--- It waits for the whole key: the realm on retail, the surname on WoW: Forever, which can arrive
--- after ADDON_LOADED; no mail reaches a key without it. It runs at the top of every event, after
+-- It waits for the whole key: no mail reaches one without it. It runs at the top of every event, after
 -- moveCharacter, so the first event after ADDON_LOADED (PLAYER_ENTERING_WORLD at the latest) claims,
 -- before SELL can compose a row.
 local claimedThisSession = false
@@ -620,10 +650,7 @@ local function claimMailed()
     return
   end
   local context = GC.Ledger.Context()
-  local name = type(context.char) == "string" and context.char:match("^([^%-]+)%-.+$") or nil
-  if not name or not context.region or (FOREVER and not name:find(GC.Game.SURNAME_SEPARATOR, 1, true)) then
-    return
-  end
+  if not context.region or not wholeKey(context) then return end
   claimedThisSession = true
   local appData = _G.GoldCap_AppData
   local shared = type(appData) == "table" and type(appData.transfers) == "table" and appData.transfers or nil
@@ -1335,6 +1362,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if GC.HoldingsRecord then pcall(GC.HoldingsRecord.SendDropped) end
   elseif event == "PLAYER_MONEY" then
     if GC.Ledger then GC.Ledger.RecordGold(GetMoney(), GC.Ledger.Context()) end
+    watchMoney(false)
     -- The Deals board's "not enough gold" line reads the wallet (UI/SniperFrame.lua).
     if GC.Sniper and GC.Sniper.OnPlayerMoney then GC.Sniper.OnPlayerMoney() end
     -- WoW: Forever's Road to 40 (a no-op anywhere else).
@@ -1444,6 +1472,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         end
       end
     end
+    watchMoney(true, (select(2, ...)))
     -- Item data is not reliably queryable at ADDON_LOADED; the wanted list is walked from
     -- here. Fires again on every loading screen, which Pending() makes harmless.
     if GC.ItemNames and GC.db then GC.ItemNames.OnEnteringWorld(GC.db, GC.db.imported) end
@@ -1495,6 +1524,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if GC.CraftCapture then GC.CraftCapture.OnCraftResult(result, time()) end
   elseif event == "PLAYER_LOGOUT" then
     if GC.Ledger then GC.Ledger.RecordGold(GetMoney(), GC.Ledger.Context(), nil, true) end
+    watchMoney(false)
     if GC.ForeverRoad then GC.ForeverRoad.OnLogout() end
     -- A Forever scan still saving, a slice a frame, is finished before the save is written.
     if GC.ForeverScan and GC.ForeverScan.OnLogout then GC.ForeverScan.OnLogout() end

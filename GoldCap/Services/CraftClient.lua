@@ -291,6 +291,9 @@ function CC.VendorOf(itemID)
   return type(vendor) == "number" and vendor or nil
 end
 
+--- The vendor's price the queue's BUY list sends an item to a vendor for (nil: none does).
+function CC.VendorStopOf(itemID) return CC.VendorOf(itemID) end
+
 --- What one of a reagent costs: the vendor price a BUY list carries for it, else what GoldCap
 --- trusts for a cost (GC.Data.CraftUnit: an item sold per piece at its cheapest proven version), the
 --- order Core/Init.lua's craft capture prices a reagent in.

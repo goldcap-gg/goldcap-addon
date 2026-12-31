@@ -942,7 +942,6 @@ GC.Locales.enUS = {
   ["run imported: %s (%d lines)"] = "run imported: %s (%d lines)",
   ["sale name ambiguous"] = "sale name ambiguous",
   ["sale proceeds pending"] = "sale proceeds pending",
-  ["scanned %d listings over %d passes"] = "scanned %d listings over %d passes",
   ["scanning auction house..."] = "scanning auction house...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] = "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",
   ["sells %s/day"] = "sells %s/day",
@@ -1935,7 +1934,7 @@ GC.Locales.enUS = {
   ["This item posts at whole silver only. Set a price without copper"] =
     "This item posts at whole silver only. Set a price without copper",
   -- WoW: Forever's crafting panel (UI/CraftPanel_Camelot.lua): where its prices come from, and a
-  -- vendor's reagent priced at the merchant (Core/ForeverVendorPrices.lua), 2026-11-07
+  -- vendor's reagent priced at the merchant (Core/VendorPrices.lua), 2026-11-07
   ["Prices from your scan %s ago and the Companion %s ago"] =
     "Prices from your scan %s ago and the Companion %s ago",
   ["Prices from your scan %s ago"] = "Prices from your scan %s ago",
@@ -2909,4 +2908,23 @@ GC.Locales.enUS = {
     "This buy spends %s of your gold. One buy may take %s of it.",
   ["This buy costs %s. One buy may take %s."] = "This buy costs %s. One buy may take %s.",
   ["Costs more than the gold one buy may take."] = "Costs more than the gold one buy may take.",
+  ["price went up"] = "price went up",
+  ["bought or repriced"] = "bought or repriced",
+  ["under your minimum profit"] = "under your minimum profit",
+  ["you have enough of it"] = "you have enough of it",
+  ["cheaper copies are up"] = "cheaper copies are up",
+  ["reading its market"] = "reading its market",
+  ["over your gold for one buy"] = "over your gold for one buy",
+  ["You already have as many of these as should sell soon. Sell those first."] =
+    "You already have as many of these as should sell soon. Sell those first.",
+  ["The deals the check refused are on the list too, each with the reason. Click to hide them again."] =
+    "The deals the check refused are on the list too, each with the reason. Click to hide them again.",
+  ["Click to see the deals the check refused, each with the reason."] =
+    "Click to see the deals the check refused, each with the reason.",
+  ["Refused deals stay on the list while %s at the top is lit. Click it to hide them."] =
+    "Refused deals stay on the list while %s at the top is lit. Click it to hide them.",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run.",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s.",
 }

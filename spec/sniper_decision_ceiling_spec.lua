@@ -349,6 +349,8 @@ describe("SniperDecision ceiling mode (WoW: Forever)", function()
       local d = S.EvaluateCeilingLot({ ceilingUnit = 99, kind = "vendor", exitUnit = 100, lots = LOTS,
         minimumProfit = 50 })
       assert.same({ "profit_below_minimum" }, d.reasons)
+      assert.same({ 1, 60, 60, 100, 100, 40, 50 },             -- and says what it would make
+        { d.quantity, d.entryTotal, d.unit, d.exitUnit, d.refUnit, d.stressProfit, d.requiredProfit })
       assert.is_nil(d.candidate)
     end)
 
@@ -392,8 +394,19 @@ describe("SniperDecision ceiling mode (WoW: Forever)", function()
         assert.same({ "profit_below_minimum" }, S.EvaluateCeilingLot(market({ lots = lots, room = 1, minimumProfit = 10 })).reasons)
       end)
 
+      -- The row went on showing discovery's profit, over the player's minimum, beside the refusal for being
+      -- under it (a player, 29.12).
+      it("says what the buy would make when that is under the minimum", function()
+        local d = S.EvaluateCeilingLot(market({ minimumProfit = 500 }))
+        assert.same({ "AVOID", false, { "profit_below_minimum" } }, { d.status, d.buyable, d.reasons })
+        assert.same({ 1, 400, 400, 400, 900, 1000, 900 - 45 - 20 - 400, 500 },
+          { d.quantity, d.entryTotal, d.entryUnitDisplay, d.unit, d.exitUnit, d.refUnit, d.stressProfit, d.requiredProfit })
+        assert.is_nil(d.candidate)
+      end)
+
       it("refuses once the player holds half a day of its sales", function()
-        assert.same({ "demand_limit" }, S.EvaluateCeilingLot(market({ room = 0 })).reasons)
+        assert.same({ "held_enough" }, S.EvaluateCeilingLot(market({ room = 0 })).reasons)
+        assert.equal("You already have as many of these as should sell soon. Sell those first.", S.ReasonText("held_enough"))
       end)
 
       it("weighs only lots of the version it was priced for", function()
