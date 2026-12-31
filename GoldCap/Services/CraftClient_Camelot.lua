@@ -40,6 +40,15 @@ function CC.VendorOf(itemID)
   return GC.VendorPrices.UnitFor(root(), itemID) or retail.VendorOf(itemID)
 end
 
+--- The same for a line of the queue's BUY list. A merchant seen with a counted few is a cost (VendorOf)
+--- and no place to send anyone, nor is that price once a list carries it.
+function CC.VendorStopOf(itemID)
+  if type(itemID) ~= "number" then return nil end
+  local unit = GC.VendorPrices.BuyUnit(root(), itemID)
+  if unit or GC.VendorPrices.UnitFor(root(), itemID) then return unit end
+  return retail.VendorOf(itemID)
+end
+
 -- The scan's price for one, and whether the book it came from was too thin to give one.
 local function scanned(itemID)
   local v = GC.Data and GC.Data.GetItemValue and GC.Data.GetItemValue(itemID) or nil

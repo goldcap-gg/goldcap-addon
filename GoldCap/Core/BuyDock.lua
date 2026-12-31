@@ -35,7 +35,8 @@ function GC.BuyDock.View(d)
       sub = attempt.secondsLeft and { key = "blizzard_left", args = { total, attempt.secondsLeft } }
         or { key = "blizzard", args = { total } } }
   end
-  if ANSWERED[stage] then
+  -- Not on a line that has gone to a vendor since: its button would buy nothing.
+  if ANSWERED[stage] and d.status ~= "vendor" then
     -- A refused bid says why in the auction house's own words (UI/BuyFrame.lua's OnAuctionHouseError).
     if attempt.errorText then
       return { mode = "buy", primary = "purchase", sub = { key = "error", args = { attempt.errorText } } }

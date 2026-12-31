@@ -1960,6 +1960,63 @@ describe("BUY purchase", function()
       assert.same({}, started)
     end)
 
+    local function sweep(id, unit)
+      GC.Buy.FoldRefresh({ { itemKey = { itemID = id }, minPrice = unit, totalQuantity = 40 } })
+    end
+
+    it("gives the dock to the next line when a sweep sends it to the vendor", function()
+      sweep(101, 1200)
+      assert.is_true(runLine(101).vendor)
+      assert.equal(103, GC.Buy._focus)
+      assert.equal(103, searches[#searches])
+    end)
+
+    it("keeps the dock when the player picked it", function()
+      pick(rowWithText("Alpha Herb"))
+      sweep(101, 1200)
+      assert.equal(101, GC.Buy._focus)
+    end)
+
+    it("stays where its purchase got no answer, with the warning on it", function()
+      bookOf(101, { { unitPrice = 900, quantity = 50 } })
+      press()
+      GC.Buy.OnCommodityPriceUpdated(900, 9000)
+      press()
+      timers[#timers].fn()
+      sweep(101, 1200)
+      assert.is_false(runLine(101).vendor)
+      assert.is_truthy(table.concat({ plain(dock().sub:GetText() or ""), dock().buy.label or "" }, " ")
+        :find("no answer. Check your mail", 1, true))
+      deliver(101, 10) -- the units came after all
+      GC.Buy.OnBagsChanged()
+      assert.is_true(runLine(101).done)
+    end)
+
+    it("comes back at the price it left at, after a sweep without it", function()
+      sweep(101, 900)
+      bookOf(101, {})
+      assert.is_true(runLine(101).vendor)
+      sweep(101, 900) -- the sweep's price the book did not bear out
+      assert.is_true(runLine(101).vendor)
+      sweep(103, 400)
+      sweep(101, 900)
+      assert.is_false(runLine(101).vendor)
+    end)
+
+    -- Market 10s, the vendor 9s, the player's own cap 5s, the cheapest 8s.
+    it("raises the cap no higher than the vendor's price", function()
+      GC.MerchantPrices.BuyUnit = function(id, listed) return id == 101 and 900 or listed end
+      GC.Buy._SetLineCap("run-1", 101, 500)
+      GC.Buy.RefreshIfShown()
+      pick(rowWithText("Alpha Herb"))
+      bookOf(101, { { unitPrice = 800, quantity = 4 }, { unitPrice = 950, quantity = 50 } })
+      press() -- RAISE CAP
+      assert.same({}, started)
+      assert.equal(900, runLine(101).cap)
+      press()
+      assert.same({ { itemID = 101, quantity = 4 } }, started)
+    end)
+
     it("buys the cheap ones first and leaves the rest to the vendor", function()
       bookOf(101, { { unitPrice = 900, quantity = 4 }, { unitPrice = 1200, quantity = 50 } })
       press()
@@ -2147,6 +2204,46 @@ describe("BUY purchase", function()
     end)
 
     after_each(function() _G.GetMoney = nil end)
+
+    describe("a vendor sells for 9s 50c", function()
+      before_each(function()
+        GC.MerchantPrices = { BuyUnit = function(id, listed) return id == 201 and 950 or listed end }
+        gearRun({ i = 201, q = 2, u = 1500 })
+      end)
+
+      it("is read before it is sent there: one lot may be cheaper than the market says", function()
+        assert.is_false(runLine(201).vendor)
+        LOTS = { lot(13, 1900, 1) }
+        GC.Buy._AskFocus()
+        GC.Buy.OnItemResults(BARE)
+        assert.is_true(runLine(201).vendor)
+        assert.equal(101, GC.Buy._focus)
+      end)
+
+      it("is read again in the next auction house session", function()
+        LOTS = { lot(13, 1900, 1) }
+        readBoots()
+        assert.is_true(runLine(201).vendor)
+        GC.Buy.OnAuctionHouseShow()
+        GC.Buy.RefreshIfShown()
+        assert.is_false(runLine(201).vendor)
+      end)
+
+      it("gives the dock to the next line once its last cheap lot is bought", function()
+        LOTS = { lot(11, 900, 1), lot(12, 1000, 2) }
+        readBoots()
+        press()
+        assert.equal(11, placed[1].auctionID)
+        LOTS = { lot(12, 1000, 2) }
+        rowsFor[keyOf(AT20)] = LOTS
+        GC.Buy.OnPurchaseCompleted(11)
+        GC.Buy.OnItemResults(AT20)
+        assert.is_true(runLine(201).vendor)
+        assert.equal(101, GC.Buy._focus)
+        GC.Buy.Tick()
+        assert.equal(101, searches[#searches])
+      end)
+    end)
 
     it("reads every variant's lots with one sell search on the bare key, the player's own apart", function()
       pick(rowWithText("Dark Leather Boots"))

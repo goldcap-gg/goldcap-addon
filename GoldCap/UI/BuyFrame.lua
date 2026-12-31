@@ -607,16 +607,19 @@ local DRIVER = {
   splits = function(code) return splitsFor(code) end,
   -- The player's own price per line (BUY 2.0's cap box, the dock's RAISE CAP), same reasoning.
   lineCaps = function(code) return lineCapsFor(code) end,
-  -- What a vendor asks for one of an item (Services/MerchantPrices.lua), and whether the line's
-  -- purchase is in the client's hands: where a line is bought is not moved under it.
+  -- What a vendor asks for one of an item (Services/MerchantPrices.lua); whether a purchase of the
+  -- line is in the client's hands or got no answer: where a line is bought is not moved under it; and
+  -- whether only a read of its lots, not made yet in this auction house session, can say what it goes
+  -- for there.
   vendorUnit = function(itemID, listed)
     if not GC.MerchantPrices then return listed end
     return GC.MerchantPrices.BuyUnit(itemID, listed)
   end,
-  held = function(id)
+  held = function(line)
     local attempt = GC.Buy._attempt
-    return inFlight(attempt) and attempt.id == id
+    return (inFlight(attempt) and attempt.id == line.id) or GC.Buy._Unanswered(line)
   end,
+  unread = function(line) return GC.Buy._LotsUnread(line) end,
   -- The run's score, per character and per run code, in SavedVariables: GC.db.buyProgress
   -- ["Name-Realm"][code][itemID] = { bought, spent, boughtAt }. The spec's rule is "the addon
   -- keeps HAVE/spent per character"; without this a /reload read as a run nobody had bought
@@ -1113,6 +1116,9 @@ local function strandedFor(line)
   if record.have ~= nil and carriedOf(line.itemID) ~= record.have then return nil end
   return record
 end
+
+-- Whether a purchase of this line, or one bid of several, is still owed its answer.
+function GC.Buy._Unanswered(line) return (strandedBids(line) or strandedFor(line)) ~= nil end
 
 -- Whether a click on this line would do anything at all -- what the Enter key has to know before
 -- it decides to swallow the keystroke rather than hand it back to the game. A line waiting for
@@ -1802,6 +1808,11 @@ end
 -- picked: that one says so.
 function GC.Buy._CarryOn(attempt)
   local line = lineFor(attempt.id)
+  -- Gone to a vendor, the repaint took the dock on already (renderRows): its new line is asked for.
+  if line and line.vendor and GC.Buy._focus ~= line.id then
+    GC.Buy._AskFocus()
+    return
+  end
   if GC.Buy._attempt ~= attempt or attempt.stage ~= "quoted" or not line
       or not (line.vendor or GC.Buy._NoneUp(line))
       or GC.Buy._focus ~= line.id or GC.Buy._picked == line.id then
@@ -1986,7 +1997,7 @@ local function noteLots(line, attempt, lot)
   quotes[line.id] = { qty = lot and offered(line) or 0, total = lot
       and GC.BuyLots.Cost(attempt.lotList, offered(line), line.minIlvl, line.version) or 0,
     at = time(), capped = attempt.lotWhy == "over", ladder = ladder,
-    lots = attempt.lotList, named = attempt.named }
+    lots = attempt.lotList, named = attempt.named, session = sessionToken }
   if ladder ~= nil then current:SeeAuction(line.id, ladder and ladder[1].unit) end
 end
 
@@ -2828,7 +2839,27 @@ local function raiseOffered(line)
   end
   if status ~= "over" then return nil end
   local ladder = (read and read.ladder) or (line.floor and { { unit = line.floor, qty = 1 } }) or nil
-  return GC.BuyView.RaiseTo(ladder, line.cap, line.usual)
+  local to, vendorUnit = GC.BuyView.RaiseTo(ladder, line.cap, line.usual), line.vendorUnit
+  -- Never past what a vendor asks: raised to that, the line is bought wherever it is cheaper.
+  if to and vendorUnit and to > vendorUnit then return vendorUnit > line.cap and vendorUnit or nil end
+  return to
+end
+
+-- Stores `copper` as the line's own cap (nil clears it). The vendor's price is what a line a vendor
+-- sells is held to with no cap of its own, and what the cap box opens on: stored, it would shut out the
+-- next vendor asking a copper more. So it is stored only where the default cap is lower, and there in
+-- full, whatever copper the figure on screen left out.
+function GC.Buy._StoreCap(code, id, copper)
+  local line = lineFor(id)
+  local vendorUnit = line and line.vendorUnit
+  if vendorUnit and copper and formatAmount(copper) == formatAmount(vendorUnit) then
+    copper = vendorUnit
+    setLineCap(code, id, nil)
+    current:Refresh()
+    line = lineFor(id)
+    if line and line.cap == vendorUnit then return end
+  end
+  setLineCap(code, id, copper)
 end
 
 -- Raises the line's own cap to what the dock offered and re-reads the quote already in hand
@@ -2837,7 +2868,7 @@ end
 local function raiseCap(line)
   local to = raiseOffered(line)
   if not (to and current) then return end
-  setLineCap(current:Code(), line.id, to)
+  GC.Buy._StoreCap(current:Code(), line.id, to)
   current:Refresh()
   line = lineFor(line.id)
   if not line then return end
@@ -3484,11 +3515,7 @@ local function openCapEditor(anchor, line)
       local now = lineFor(id)
       local seen = now and GC.Buy._SeenUnit(now)
       if seen and copper and copper < seen and formatAmount(copper) == formatAmount(seen) then copper = seen end
-      -- The vendor's price is what a line a vendor sells is held to with no cap of its own, and what
-      -- the box opened on: set as it stands, it would shut out a vendor asking a copper more.
-      local vendorUnit = now and now.vendorUnit
-      if vendorUnit and copper and formatAmount(copper) == formatAmount(vendorUnit) then copper = nil end
-      setLineCap(code, id, copper)
+      GC.Buy._StoreCap(code, id, copper)
       -- A read judged against the old cap (a gear line's "set a cap first" included) is asked
       -- again on the next tick; a fresh one is judged again on this repaint (rejudgeQuote). At a
       -- merchant, the vendor panel holds the line to the new cap too.
@@ -5013,8 +5040,15 @@ local function renderRows()
   -- moves it on by itself, settlePurchase), or -- when nothing is picked, or the picked line has
   -- gone from the run -- the first still worth buying. Never moved while a purchase is in the
   -- client's hands: CONFIRM belongs to that line.
-  if current and not inFlight(GC.Buy._attempt) and not lineFor(GC.Buy._focus) then
-    GC.Buy._focus = nextOpenAfter(nil)
+  if current and not inFlight(GC.Buy._attempt) then
+    local at = lineFor(GC.Buy._focus)
+    if not at then
+      GC.Buy._focus = nextOpenAfter(nil)
+    elseif at.vendor and GC.Buy._picked ~= at.id then
+      -- Sent to a vendor under the dock, by whatever said so: on to a line that may have something.
+      local onward = lineFor(nextOpenAfter(at.id))
+      if onward and not GC.Buy._NoneUp(onward) then GC.Buy._focus = onward.id end
+    end
   end
   local entries = GC.Buy._searching and {} or buildEntries()
   -- A filter or search that hides the dock's line moves the dock to the first visible line it can
@@ -5221,6 +5255,14 @@ askableItem = function(itemID)
   end)
   if not ok or type(info) ~= "table" or info.isCommodity == nil then return true end
   return info.isCommodity == true
+end
+
+-- Whether the auction house is open and the line is an item sold one by one whose lots this session has
+-- not read: a sweep never prices one, so where it is cheaper is not known yet.
+function GC.Buy._LotsUnread(line)
+  if askableItem(line.itemID) or not (GC.Sniper and GC.Sniper.IsAHOpen and GC.Sniper.IsAHOpen()) then return false end
+  local seen = quotes[line.id]
+  return not (seen and seen.session == sessionToken)
 end
 
 -- Whether a line has a reason to be priced: open (something left to buy), and not a vendor line with
@@ -5522,19 +5564,28 @@ end
 -- which is exactly what NOW claims to be. An item the answer does not mention keeps the floor
 -- it had -- unlike the Items board, silence here is not news (a run line the auction house has
 -- nothing for is simply unbuyable right now), and blanking it would throw away the only price
--- the player had for a line they are still shopping.
+-- the player had for a line they are still shopping. It does make the item's next price news
+-- (Core/BuyRun.lua's NoneSwept).
 function GC.Buy.FoldRefresh(browsed)
   local now = time()
   lastRefreshAt = now
   if not current then return end
+  local answered = {}
   for i = 1, #(browsed or {}) do
     local row = browsed[i]
     local itemKey = type(row) == "table" and row.itemKey or nil
     local itemID = type(itemKey) == "table" and itemKey.itemID or nil
     local floor = type(row) == "table" and row.minPrice or nil
-    if itemID and floor and floor > 0 then current:SetFloor(itemID, floor, now) end
+    if itemID and floor and floor > 0 then
+      answered[itemID] = true
+      current:SetFloor(itemID, floor, now)
+    end
+  end
+  for _, line in ipairs(current:Lines()) do
+    if not answered[line.itemID] then current:NoneSwept(line.itemID) end
   end
   GC.Buy.RefreshIfShown()
+  GC.Buy._AskFocus()
 end
 
 -- BAG_UPDATE_DELAYED (Core/Init.lua). Fires on every loot, craft, mail and vendor trip for the

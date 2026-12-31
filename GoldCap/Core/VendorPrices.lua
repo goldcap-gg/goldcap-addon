@@ -20,7 +20,8 @@ local _, GC = ...
 -- said is never under the cost paid. `l`: the merchant held a counted few, which another player can
 -- buy out first. The store is the account's (GoldCapDB), not one character's: the newest visit wins,
 -- whichever character made it, at the price that character was asked (reputation can lower it).
--- WoW: Forever kept it as `foreverVendor` up to 0.69, crafting reagents alone: taken over as it is.
+-- WoW: Forever kept it as `foreverVendor` up to 0.69, crafting reagents alone and without `l`: taken
+-- over with `o` on each entry, stock never noted, until the next visit that sees the item says.
 GC.VendorPrices = GC.VendorPrices or {}
 local V = GC.VendorPrices
 
@@ -43,6 +44,10 @@ function V.Store(root, create)
   if type(root) ~= "table" then return nil end
   if root.vendorPrices == nil and root.foreverVendor ~= nil then
     root.vendorPrices, root.foreverVendor = root.foreverVendor, nil
+    local old = root.vendorPrices
+    for _, e in pairs(type(old) == "table" and old.v == V.VERSION and type(old.items) == "table" and old.items or {}) do
+      if type(e) == "table" then e.o = true end
+    end
   end
   local s = root.vendorPrices
   if s == nil and create then
@@ -55,25 +60,27 @@ end
 
 --- Keeps what one merchant asks for each item among `offers` (GC.BuyVendor.Offers' answer, by item
 --- id) at `now`. A counted few never replace the price of a merchant who always has the item.
---- Answers how many items it wrote.
+--- Answers how many items it wrote, and for how many of them the price or the stock is news.
 function V.Record(root, offers, now)
-  if type(offers) ~= "table" or type(now) ~= "number" then return 0 end
+  if type(offers) ~= "table" or type(now) ~= "number" then return 0, 0 end
   local s
-  local n = 0
+  local n, news = 0, 0
   for itemID, offer in pairs(offers) do
     local unit = type(itemID) == "number" and type(offer) == "table" and wholeUnit(offer) or nil
     if unit then
       s = s or V.Store(root, true)
-      if not s then return n end
+      if not s then return n, news end
       local limited = offer.available ~= nil or nil
       local kept = s.items[itemID]
-      if not (limited and type(kept) == "table" and wholeCopper(kept.u) and not kept.l) then
+      local known = type(kept) == "table" and wholeCopper(kept.u) or nil
+      if not (limited and known and not kept.l and not kept.o) then
         s.items[itemID] = { u = unit, at = now, l = limited }
         n = n + 1
+        if known ~= unit or kept.l ~= limited then news = news + 1 end
       end
     end
   end
-  return n
+  return n, news
 end
 
 local function keptFor(root, itemID)

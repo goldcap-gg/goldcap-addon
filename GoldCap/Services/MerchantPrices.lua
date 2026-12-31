@@ -14,7 +14,9 @@ function M.Root()
   return F and F.Root and F.Root() or GC.db
 end
 
---- Reads the merchant window the player has open. Answers how many items it kept.
+--- Reads the merchant window the player has open. Answers how many items it kept. A price that is
+--- news moves lines of the list on screen, so the vendor panel and the BUY tab, both drawn before it
+--- was read, are drawn again.
 function M.Read(now)
   local root = M.Root()
   local count = _G.GetMerchantNumItems
@@ -26,7 +28,12 @@ function M.Read(now)
     local row = GC.VendorBuys.MerchantRow(index)
     if row and type(row.itemID) == "number" then rows[#rows + 1] = row end
   end
-  return GC.VendorPrices.Record(root, GC.BuyVendor.Offers(rows), now or time())
+  local kept, news = GC.VendorPrices.Record(root, GC.BuyVendor.Offers(rows), now or time())
+  if news > 0 then
+    if GC.BuyVendorPanel and GC.BuyVendorPanel.OnListChanged then GC.BuyVendorPanel.OnListChanged() end
+    if GC.Buy and GC.Buy.RefreshIfShown then GC.Buy.RefreshIfShown() end
+  end
+  return kept
 end
 
 --- What a vendor asks for one of an item (GC.VendorPrices.BuyUnit), for the BUY tab.

@@ -2271,6 +2271,20 @@ describe("BuyFrame", function()
       assert.equal(350, GC.db.runLineCaps["run-m"][101])
     end)
 
+    -- The market asks 10s, so the percent cap is 13s, under this vendor: the vendor's price is the
+    -- player's own word then.
+    it("keeps the vendor's price as the player's cap where the default cap is lower", function()
+      open({ { i = 101, q = 10 } }, { [101] = 2000 })
+      GC.Buy.CurrentRun():SetFloor(101, 1500, 1)
+      GC.Buy.RefreshIfShown()
+      local opened
+      GC.BuyCapEditor = { Open = function(_, opts) opened = opts end }
+      entryNamed(rowMenu(rowWithText("Alpha Herb")), "Change the cap…").fn()
+      opened.onCommit(2000)
+      assert.equal(2000, GC.db.runLineCaps["run-m"][101])
+      assert.equal(2000, lineOfRow(rowWithText("Alpha Herb")).cap)
+    end)
+
     it("is offered by any vendor that sells it, whatever that one asks", function()
       open({ { i = 101, q = 10 } }, { [101] = 400 })
       assert.is_nil(GC.Buy.VendorLines().lines[1].cap)

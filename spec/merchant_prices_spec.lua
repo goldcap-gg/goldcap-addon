@@ -40,6 +40,18 @@ describe("Reading a merchant's prices", function()
     end)
   end
 
+  -- The vendor panel and the BUY tab were drawn before the price was read.
+  it("has the vendor panel and the BUY tab read again when a price is news, and only then", function()
+    load(false)
+    local panel, tab = 0, 0
+    GC.BuyVendorPanel = { OnListChanged = function() panel = panel + 1 end }
+    GC.Buy = { RefreshIfShown = function() tab = tab + 1 end }
+    GC.MerchantPrices.Read(100)
+    assert.same({ 1, 1 }, { panel, tab })
+    GC.MerchantPrices.Read(200)
+    assert.same({ 1, 1 }, { panel, tab })
+  end)
+
   it("knows an everyday good before any merchant was opened, and what the list carries", function()
     load(false)
     assert.equal(1000, GC.MerchantPrices.BuyUnit(242647)) -- Tavern Fixings

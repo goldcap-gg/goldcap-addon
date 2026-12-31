@@ -4,11 +4,11 @@ local helper = require("spec.spec_helper")
 -- marked by hand: at a vendor while the auction house asks more or has none, on the auction house
 -- while it asks the vendor's price or less, and never above it there.
 describe("BuyRun: a vendor or the auction house", function()
-  local GC, known, usual, caps, held, pct
+  local GC, known, usual, caps, held, pct, unread, asked
 
   before_each(function()
     GC = helper.loadModule("Core/BuyRun.lua", {})
-    known, usual, caps, held, pct = {}, {}, {}, nil, 130
+    known, usual, caps, held, pct, unread, asked = {}, {}, {}, nil, 130, nil, nil
   end)
 
   local function newRun(line, runFields)
@@ -21,7 +21,11 @@ describe("BuyRun: a vendor or the auction house", function()
       capPct = function() return pct end,
       lineCaps = function() return caps end,
       vendorUnit = function(id, listed) return known[id] or listed end,
-      held = function(id) return held == id end,
+      held = function(entry)
+        asked = { entry.itemID, entry.buy }
+        return held == entry.id
+      end,
+      unread = function(entry) return unread == entry.id end,
     })
     run:Refresh()
     return run
@@ -95,6 +99,42 @@ describe("BuyRun: a vendor or the auction house", function()
     run:SetFloor(2320, 7, 1040)
     run:Refresh()
     assert.is_false(only(run).vendor)
+  end)
+
+  -- The cheap lot went, the item was off the auction house for a while, and somebody listed it at the
+  -- very price the last sweep had said.
+  it("comes back at the price it left at, once a sweep has found none up", function()
+    known[2320], usual[2320] = 10, 9
+    local run = newRun({ i = 2320, q = 20 })
+    run:SetFloor(2320, 8, 1000)
+    run:SeeAuction(2320, false)
+    run:SetFloor(2320, 8, 1001)
+    run:Refresh()
+    assert.is_true(only(run).vendor)
+    run:NoneSwept(2320)
+    run:Refresh()
+    assert.is_true(only(run).vendor)
+    assert.equal(8, only(run).floor) -- the last price seen stays the last price seen
+    run:SetFloor(2320, 8, 1040)
+    run:Refresh()
+    assert.is_false(only(run).vendor)
+  end)
+
+  -- A sweep never prices an item sold one by one: only its lots say whether one is cheaper.
+  it("keeps an item sold one by one to buy until its lots were read", function()
+    known[2320], usual[2320], unread = 10, 25, 2320
+    local run = newRun({ i = 2320, q = 1 })
+    assert.is_false(only(run).vendor)
+    assert.equal(10, only(run).cap)
+    unread = nil
+    run:Refresh()
+    assert.is_true(only(run).vendor)
+  end)
+
+  it("asks about a purchase of the line with what is left to buy known", function()
+    known[2320] = 10
+    newRun({ i = 2320, q = 20 })
+    assert.same({ 2320, 20 }, asked)
   end)
 
   it("treats a line goldcap.gg marked the same way", function()

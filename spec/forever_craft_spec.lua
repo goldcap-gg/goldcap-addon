@@ -140,6 +140,17 @@ describe("Forever craft panel", function()
       end)
     end
 
+    -- A counted few cannot fill a queue: they cost a craft what they cost, and send no BUY line there.
+    it("is no vendor stop for the queue's BUY list when the merchant had a counted few", function()
+      load()
+      ROOT.vendorPrices = { v = 1, items = { [2320] = { u = 10, at = 1, l = true }, [2321] = { u = 90, at = 1 } } }
+      assert.equal(10, CC.VendorOf(2320))
+      assert.is_nil(CC.VendorStopOf(2320))
+      assert.equal(90, CC.VendorStopOf(2321))
+      BUY_LIST[2324] = 25
+      assert.equal(25, CC.VendorStopOf(2324))
+    end)
+
     it("prices the recipe's reagents with it: three cloth at 50c and the thread at 10c", function()
       load()
       prices()

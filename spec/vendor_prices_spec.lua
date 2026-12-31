@@ -52,6 +52,26 @@ describe("Merchant prices", function()
     assert.same({ u = 900, at = 300 }, root.vendorPrices.items[6261])
   end)
 
+  it("says how many prices are news", function()
+    local root = {}
+    local function news(offers, now) return (select(2, V.Record(root, offers, now))) end
+    assert.equal(1, news({ [2320] = { price = 10, stack = 1 } }, 100))
+    assert.equal(0, news({ [2320] = { price = 10, stack = 1 } }, 200))
+    assert.equal(1, news({ [2320] = { price = 9, stack = 1 } }, 300))
+    assert.equal(0, news({ [2320] = { price = 7, stack = 1, available = 2 } }, 400))
+  end)
+
+  -- The old store never said that a merchant held a counted few.
+  it("lets any new visit say how much of a price taken over there is", function()
+    local root = { foreverVendor = { v = 1, items = { [6261] = { u = 1000, at = 1 }, [2320] = { u = 10, at = 1 } } } }
+    assert.equal(1000, V.BuyUnit(root, 6261))
+    V.Record(root, { [6261] = { price = 1000, stack = 1, available = 2 } }, 200)
+    assert.is_nil(V.BuyUnit(root, 6261))
+    V.Record(root, { [2320] = { price = 10, stack = 1 } }, 200)
+    V.Record(root, { [2320] = { price = 7, stack = 1, available = 2 } }, 300)
+    assert.equal(10, V.BuyUnit(root, 2320))
+  end)
+
   it("takes over the prices WoW: Forever kept before both games had them", function()
     local old = { v = 1, items = { [2320] = { u = 10, at = 1 } } }
     local root = { foreverVendor = old }

@@ -72,8 +72,9 @@ end
 -- The player's own cap goes first: up to it the auction house may be paid even above the vendor,
 -- and a vendor asking more than it is no answer. Every other cap comes down to the vendor's price.
 -- Only the auction house has what a line pinned to a version, a level or one exact variant asks for,
--- or an alert group found, and a line whose purchase is in the client's hands (`driver.held`) stays
--- where it is. `merchantCap` is the ceiling a merchant's own offer is held to
+-- or an alert group found, and a line whose purchase is in the client's hands or got no answer
+-- (`driver.held`) stays where it is, as does one only a read of its lots can price, until that read
+-- (`driver.unread`). `merchantCap` is the ceiling a merchant's own offer is held to
 -- (UI/BuyVendorPanel.lua): the player's cap, and none on a line sent there.
 local function placeLine(entry, driver, alert)
   entry.merchantCap = entry.cap
@@ -86,8 +87,8 @@ local function placeLine(entry, driver, alert)
   local ah = entry.ah
   if ah == nil then ah = entry.usual end
   local dearer = not ah or ah > math.max(unit, own or 0)
-  local held = driver.held ~= nil and driver.held(entry.id) or false
-  entry.vendor = dearer and not held and (own == nil or unit <= own)
+  local stays = (driver.held ~= nil and driver.held(entry)) or (driver.unread ~= nil and driver.unread(entry)) or false
+  entry.vendor = dearer and not stays and (own == nil or unit <= own)
   if not own then
     if entry.vendor then entry.merchantCap = nil end
     if entry.cap == nil or entry.cap > unit then entry.cap, entry.capFrom = unit, "vendor" end
@@ -272,7 +273,6 @@ function GC.BuyRun.New(run, driver)
       -- the price a vendor asks, placeLine), for the words.
       entry.cap, entry.capFrom = capFor({ cc = entry.capCopper, sp = entry.seenUnit }, entry.usual,
         capPct, lineCaps and lineCaps[entry.id])
-      placeLine(entry, driver, run.k == "alert")
       -- A line pinned to versions says what those go for. The cap above stays off the item's own price.
       if entry.version and driver.versionUnit then
         local unit = driver.versionUnit(entry.itemID, entry.version, entry.usual)
@@ -287,6 +287,7 @@ function GC.BuyRun.New(run, driver)
       local buy = entry.need - math.max(entry.have, entry.bought)
       entry.buy = buy > 0 and buy or 0
       entry.done = entry.buy == 0
+      placeLine(entry, driver, run.k == "alert")
       -- A line the route crafts says how many crafts that is, when its recipe says how many one
       -- makes -- the same rounding a split line's count takes (applySplits).
       if entry.make and entry.craft then
@@ -359,7 +360,8 @@ function GC.BuyRun.New(run, driver)
     local state = stateFor(id)
     -- A sweep that says what the last one said is no news over a book read since: its price can be
     -- the player's own lot, or one already sold, and the line would go back and forth.
-    if state.ah == nil or unitCopper ~= state.floor then state.ah = unitCopper end
+    if state.ah == nil or unitCopper ~= state.swept then state.ah = unitCopper end
+    state.swept = unitCopper
     state.floor = unitCopper
     state.floorAt = at
     local line = findLine(id)
@@ -368,6 +370,10 @@ function GC.BuyRun.New(run, driver)
       line.floorAt = at
     end
   end
+
+  -- A sweep that asked for the item came back without it: whatever the next one says is news, the price
+  -- it said last included. `floor` stays the last price seen.
+  function obj:NoneSwept(id) stateFor(id).swept = nil end
 
   -- What a look at the line's own book found: the cheapest unit up, or false for none. It says where
   -- a line a vendor sells is bought (placeLine) from the next Refresh on; `floor` stays what a sweep saw.
