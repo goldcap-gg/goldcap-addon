@@ -272,8 +272,10 @@ function P.OnListChanged()
   if P._open and not P._refreshing then P.Refresh() end
 end
 
+-- MERCHANT_UPDATE: the goods can arrive after the window opened, so an open merchant is read again
+-- whether or not the panel is up yet.
 function P.OnMerchantUpdate()
-  if frame and frame:IsShown() then P.Refresh() end
+  if P._open then P.Refresh() end
 end
 
 function P.OnMerchantClosed()

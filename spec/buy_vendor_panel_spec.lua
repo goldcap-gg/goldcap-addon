@@ -125,6 +125,25 @@ describe("BUY vendor panel", function()
     assert.is_false(panel()._frame ~= nil and panel()._frame:IsShown())
   end)
 
+  -- The client can open the window before the merchant's goods are there: they come with
+  -- MERCHANT_UPDATE, and the button with them.
+  it("shows the button when the merchant's goods arrive after the window opened", function()
+    _G.GetMerchantNumItems = function() return 0 end
+    panel().OnMerchantShow()
+    assert.is_false(panel()._frame ~= nil and panel()._frame:IsShown())
+    _G.GetMerchantNumItems = function() return 1 end
+    panel().OnMerchantUpdate()
+    assert.is_true(panel()._frame ~= nil and panel()._frame:IsShown())
+    assert.equal("BUY 20 · 200c", row().button.label)
+  end)
+
+  it("stays closed on an update that comes after the window closed", function()
+    panel().OnMerchantShow()
+    panel().OnMerchantClosed()
+    panel().OnMerchantUpdate()
+    assert.is_false(panel()._frame:IsShown())
+  end)
+
   it("makes one call per press, and disables the button only after it", function()
     panel().OnMerchantShow()
     local b = row().button
