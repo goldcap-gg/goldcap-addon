@@ -882,7 +882,6 @@ GC.Locales.ukUA = {
     "прибрано покупки, які помилка сканування пошти записала не на той предмет",
   ["sale name ambiguous"] = "назва в продажу неоднозначна",
   ["sale proceeds pending"] = "виторг очікується",
-  ["scanned %d listings over %d passes"] = "проскановано %d лотів за %d проходів",
   ["scanning auction house..."] = "скануємо аукціон...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] =
     "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",
@@ -2989,4 +2988,23 @@ GC.Locales.ukUA = {
     "Ця покупка бере %s вашого золота. Одна покупка може взяти %s.",
   ["This buy costs %s. One buy may take %s."] = "Ця покупка коштує %s. Одна покупка може коштувати %s.",
   ["Costs more than the gold one buy may take."] = "Коштує більше золота, ніж може взяти одна покупка.",
+  ["price went up"] = "ціна зросла",
+  ["bought or repriced"] = "викуплений або переставлений",
+  ["under your minimum profit"] = "менше за ваш мінімальний прибуток",
+  ["you have enough of it"] = "у вас їх достатньо",
+  ["cheaper copies are up"] = "такі самі є дешевше",
+  ["reading its market"] = "читаємо його ринок",
+  ["over your gold for one buy"] = "більше за ваше золото на одну купівлю",
+  ["You already have as many of these as should sell soon. Sell those first."] =
+    "У вас уже стільки таких, скільки має скоро продатися. Спершу продайте їх.",
+  ["The deals the check refused are on the list too, each with the reason. Click to hide them again."] =
+    "Угоди, які перевірка відхилила, теж у списку, кожна з причиною. Натисніть, щоб знову їх приховати.",
+  ["Click to see the deals the check refused, each with the reason."] =
+    "Натисніть, щоб побачити угоди, які перевірка відхилила, кожну з причиною.",
+  ["Refused deals stay on the list while %s at the top is lit. Click it to hide them."] =
+    "Відхилені угоди лишаються в списку, поки вгорі світиться %s. Натисніть на нього, щоб їх приховати.",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "Немає записів про цього персонажа за останні %s: гра закрилася, не встигнувши зберегтися, або ви грали на іншому комп'ютері чи без GoldCap. Куплене тоді не має закупу в SELL. Гра зберігає дані лише під час виходу з гри та після /reload, тож вводьте /reload після закупівлі.",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "GoldCap не має запису про одну з останніх сесій цього персонажа. Якщо ви купили предмет тоді, він не знає, скільки ви заплатили. Клацніть на предмет, потім на кнопку «%s».",
 }

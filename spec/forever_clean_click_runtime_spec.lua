@@ -1292,7 +1292,7 @@ describe("Clean click ordering, driven end to end", function()
       assert.same({ 5, {} }, { live.decision.candidate and live.decision.candidate.auctionID, live.decision.reasons })
       live = checkRows(GC, { { auctionID = 5, buyoutAmount = 1300000, quantity = 1 },
         { auctionID = 6, buyoutAmount = 1700000, quantity = 1, containsOwnerItem = true } })
-      assert.same({ "demand_limit" }, live.decision.reasons)
+      assert.same({ "held_enough" }, live.decision.reasons)
       live = checkRows(GC, { { auctionID = 5, buyoutAmount = 1300000, quantity = 2 } })
       assert.same({ "cheaper_lots_up" }, live.decision.reasons)
     end)

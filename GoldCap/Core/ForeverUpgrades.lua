@@ -284,14 +284,19 @@ function GC.ForeverUpgrades.ClassAllows(classFile, classID, subclassID, level)
   return false
 end
 
--- Whether the class wants a kind of piece it can wear (ClassAllows says whether it can). A rogue, a
+-- Whether a character wants a kind of piece it can wear (ClassAllows says whether it can). A rogue, a
 -- warrior or a hunter fights in leather or mail, and cloth (armour subclass 1) is never one of its
 -- choices: the owner's rogue was offered cloth robes "of the Tiger", one as GoldCap's pick, over his
--- leather tunic (14.11). A cloak is cloth for every class and stays. Paladins, shamans and druids
--- keep cloth for their caster trees, and the casters wear it.
+-- leather tunic (14.11). A cloak is cloth for every class and stays. A paladin, a shaman or a druid
+-- goes by `role`, what its gear is weighed for (Core/HeroSpec.lua): fighting, it wants none either (a
+-- player's enhancement shaman was offered mostly cloth, 23.12); casting, healing or with no role said it
+-- keeps cloth, and the casters wear it.
 local NO_CLOTH = { ROGUE = true, WARRIOR = true, HUNTER = true }
-function GC.ForeverUpgrades.Wants(classFile, equipLoc, classID, subclassID)
-  if classID == 4 and subclassID == 1 and equipLoc ~= "INVTYPE_CLOAK" and NO_CLOTH[classFile] then return false end
+local FIGHTS = { melee = true, ranged = true, tank = true }
+function GC.ForeverUpgrades.Wants(classFile, equipLoc, classID, subclassID, role)
+  if classID == 4 and subclassID == 1 and equipLoc ~= "INVTYPE_CLOAK" and (NO_CLOTH[classFile] or FIGHTS[role]) then
+    return false
+  end
   return true
 end
 
@@ -723,6 +728,9 @@ function GC.ForeverUpgrades.Derived(weights) return DERIVED[weights] ~= nil end
 -- then says a gain in those stats, and keeps the weapon the class fights with (newBench).
 local PICKED = setmetatable({}, { __mode = "k" })
 function GC.ForeverUpgrades.Picked(weights) return weights ~= nil and PICKED[weights] ~= nil end
+-- The stats that do something for a spell alone.
+local SPELLS = { SP = true, HEAL = true, SPELLCRIT = true, SPELLHIT = true, MP5 = true, HOLY = true, FIRE = true,
+  NATURE = true, FROST = true, SHADOW = true, ARCANE = true }
 
 -- Forever Leveling BiS, an addon of its own (README of its API, version 4): its weights for the
 -- spec the player picked there (/bis) and the character's level, read only through its public
@@ -782,8 +790,9 @@ end
 -- loaded, builds by its scores and by GoldCap's took turns, the list and its count jumping (owner's
 -- rogue, 2026-12-01). The caller weighs again by GoldCap's weights (bench.flbGaveUp) only when not
 -- one answer was a score and none still loads: it cannot score at all.
+-- role: what the gear is weighed for (Weigh), nil when nobody said: which armour the character wants (Wants).
 local DPS_ALONE = { DPS = 1 }
-local function newBench(driver, weights, class, level, style, wornSpeed, loading, model, flb)
+local function newBench(driver, weights, class, level, style, wornSpeed, loading, model, flb, role)
   local Score, DpsFactor = GC.ForeverUpgrades.Score, GC.ForeverUpgrades.DpsFactor
   local bench = {}
   local topPrimary = 0
@@ -911,7 +920,7 @@ local function newBench(driver, weights, class, level, style, wornSpeed, loading
   -- wants (Wants), and in the off hand and a Backstab rogue's main hand one that hand takes. Only
   -- for a candidate: what is worn is weighed against whatever it is.
   local function wanted(group, equipLoc, classID, subclassID)
-    if not GC.ForeverUpgrades.Wants(class, equipLoc, classID, subclassID) then return false end
+    if not GC.ForeverUpgrades.Wants(class, equipLoc, classID, subclassID, role) then return false end
     if group == "OFFHAND" then
       -- Under a two-hander there is no off hand to fill. I1 (final review): an off-hand WEAPON (not
       -- a shield or a held item) needs dual-wield, which is not a red tooltip line -- ClassAllows
@@ -1161,6 +1170,7 @@ end
 -- a tooltip read too: every weapon there swings at the worn main hand's speed, or REF_SPEED.
 --
 -- opts.style: StyleFor's answer. "backstab" keeps the main hand to daggers; nil filters nothing.
+-- opts.role: what the gear is weighed for (Weigh's role); fighting, no cloth is offered (Wants).
 -- opts.share: the percent of the gold carried the set may spend (Share; nil: all of it). A piece over
 -- it is still a choice, and overGold still reads the whole purse.
 --
@@ -1352,8 +1362,6 @@ end
 local PICK_FIRST = { STR = true, AGI = true, STA = true, INT = true, SPI = true, ARMOR = true }
 local ONLY_FOR = { FERALAP = "DRUID", RAP = "HUNTER" }
 local NO_MANA = { WARRIOR = true, ROGUE = true }
-local SPELLS = { SP = true, HEAL = true, SPELLCRIT = true, SPELLHIT = true, MP5 = true, HOLY = true, FIRE = true,
-  NATURE = true, FROST = true, SHADOW = true, ARCANE = true }
 function GC.ForeverUpgrades.PickTokens(classFile, picked, all)
   local out, defaults = {}, GC.ForeverUpgrades.DEFAULT_WEIGHTS[classFile] or {}
   for _, token in ipairs(GC.ForeverUpgrades.TOKEN_ORDER) do
@@ -1384,6 +1392,26 @@ local function ownWeights(prefs, classFile, ctx)
   end
   local own = type(prefs.weights) == "table" and prefs.weights[classFile] or nil
   return type(own) == "table" and own or nil
+end
+
+-- Whether `own`, the weights of a player whose spec fights, are for spells after all: a spell stat in them
+-- counts for more than anything a fighter wants, each by what a point of it is worth (PICK_WEIGHTS). Among
+-- typed ones, one no higher than GoldCap has it for the class says nothing: an enhancement shaman's numbers
+-- hold spell power before any is typed.
+local ANYBODYS = { STA = true, INT = true, SPI = true }
+local function forSpells(own, classFile)
+  local defaults = GC.ForeverUpgrades.DEFAULT_WEIGHTS[classFile] or {}
+  local spells, fights = 0, 0
+  for token, w in pairs(own) do
+    w = tonumber(w) or 0
+    local worth = w / (GC.ForeverUpgrades.PICK_WEIGHTS[token] or 1)
+    if SPELLS[token] then
+      if PICKED[own] or w > (defaults[token] or 0) then spells = math.max(spells, worth) end
+    elseif not ANYBODYS[token] then
+      fights = math.max(fights, worth)
+    end
+  end
+  return spells > fights
 end
 
 -- Where a character's weights are kept, from its spec (Core/HeroSpec.lua's Resolve answer, with
@@ -1529,7 +1557,8 @@ end
 -- Answers { role, weights, derived, model (the role's: the DPS model or a role model, for the
 -- window), dps (the DPS model the engine weighs by, or nil), from = { token = "measured" |
 -- "default" } for the stats set from the character or its role's defaults, ctx (WeightsCtx: where
--- the player's own weights for it are kept) }. The player's own weights win, per character and spec.
+-- the player's own weights for it are kept) }. The player's own weights win, per character and spec, and
+-- role is nil where they are for spells and the spec fights (forSpells): it says which armour is offered.
 function GC.ForeverUpgrades.Weigh(prefs, classFile, driver, o)
   o = type(o) == "table" and o or {}
   local spec = o.spec
@@ -1581,6 +1610,8 @@ function GC.ForeverUpgrades.Weigh(prefs, classFile, driver, o)
   out.ctx = GC.ForeverUpgrades.WeightsCtx(spec)
   out.weights, out.derived = GC.ForeverUpgrades.WeightsFor(prefs, classFile, out.model, out.ctx)
   if not out.derived then out.from = {} end
+  local own = FIGHTS[role] and ownWeights(prefs, classFile, out.ctx) or nil
+  if own and forSpells(own, classFile) then out.role = nil end
   return out
 end
 
@@ -1730,7 +1761,8 @@ function GC.ForeverUpgrades.TooltipVerdict(link, driver, weights, opts)
   local Score = GC.ForeverUpgrades.Score
   local style = type(opts) == "table" and opts.style or nil
   local model = not flb and type(opts) == "table" and opts.model or nil
-  local bench = newBench(driver, weights, class, level, style, function() return theirs end, {}, model, flb)
+  local bench = newBench(driver, weights, class, level, style, function() return theirs end, {}, model, flb,
+    type(opts) == "table" and opts.role or nil)
   local best, goes = nil, false
   for _, g in ipairs(groups) do
     if bench.wanted(g, equipLoc, classID, subclassID) then

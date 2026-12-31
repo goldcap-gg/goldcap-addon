@@ -108,6 +108,12 @@ function ROW.itemTooltip(row)
     end
     UI.fmt.ruleTooltip(row.position)
     if UI.fmt.paceTooltip then UI.fmt.paceTooltip(row.position) end
+    -- Why there is no cost, where a session the save does not hold may be the answer (Core/Ledger.lua).
+    if GC.Ledger and GC.Ledger.MissedLately and UI.CostDialog.CanSetCost(row.position)
+        and GC.Ledger.MissedLately(GC.Ledger.Context(), time()) then
+      GameTooltip:AddLine(GC.Util.WrapText(GC.Util.ClientText((GC.L["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."])
+        :format(GC.L["Set cost"]))), B.tipBody[1], B.tipBody[2], B.tipBody[3], true)
+    end
     GameTooltip:Show()
   elseif GameTooltip and (row.kind == "group" or row.kind == "batch" or row.kind == "section")
       and row.groupHint and row.groupHint ~= "" then

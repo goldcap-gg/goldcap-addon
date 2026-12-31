@@ -905,7 +905,6 @@ GC.Locales.frFR = {
     "achats retirés qu'un bug d'analyse du courrier avait attribués au mauvais objet",
   ["sale name ambiguous"] = "nom de la vente ambigu",
   ["sale proceeds pending"] = "recettes de vente en attente",
-  ["scanned %d listings over %d passes"] = "%d ventes scannées en %d passages",
   ["scanning auction house..."] = "scan de l'hôtel des ventes...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] =
     "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",
@@ -2936,4 +2935,23 @@ GC.Locales.frFR = {
     "Cet achat prend %s de votre or. Un achat peut en prendre %s.",
   ["This buy costs %s. One buy may take %s."] = "Cet achat coûte %s. Un achat peut coûter %s.",
   ["Costs more than the gold one buy may take."] = "Coûte plus que l'or qu'un achat peut prendre.",
+  ["price went up"] = "le prix a monté",
+  ["bought or repriced"] = "achetée ou repositionnée",
+  ["under your minimum profit"] = "sous votre profit minimum",
+  ["you have enough of it"] = "vous en avez assez",
+  ["cheaper copies are up"] = "il y en a de moins chers",
+  ["reading its market"] = "lecture de son marché",
+  ["over your gold for one buy"] = "au-delà de votre or par achat",
+  ["You already have as many of these as should sell soon. Sell those first."] =
+    "Vous en avez déjà autant qu'il devrait s'en vendre bientôt. Vendez d'abord ceux-là.",
+  ["The deals the check refused are on the list too, each with the reason. Click to hide them again."] =
+    "Les affaires refusées par la vérification sont aussi dans la liste, chacune avec la raison. Cliquez pour les masquer à nouveau.",
+  ["Click to see the deals the check refused, each with the reason."] =
+    "Cliquez pour voir les affaires refusées par la vérification, chacune avec la raison.",
+  ["Refused deals stay on the list while %s at the top is lit. Click it to hide them."] =
+    "Les affaires refusées restent dans la liste tant que %s est allumé en haut. Cliquez dessus pour les masquer.",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "Aucune trace de ce personnage depuis %s : le jeu s'est fermé avant de sauvegarder, ou tu as joué sur un autre ordinateur ou sans GoldCap. Ce que tu as acheté alors n'a pas de coût dans SELL. Le jeu ne sauvegarde qu'à la déconnexion ou avec /reload : tape /reload après une série d'achats.",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "GoldCap n'a aucune trace d'une des dernières sessions de ce personnage. Si tu l'as acheté à ce moment-là, il ne sait pas ce que tu as payé. Clique sur l'objet, puis sur %s.",
 }

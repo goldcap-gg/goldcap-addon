@@ -845,7 +845,6 @@ GC.Locales.zhCN = {
     "已移除邮件扫描错误记到错误物品下的购买记录",
   ["sale name ambiguous"] = "销售名称有歧义",
   ["sale proceeds pending"] = "销售款项待入账",
-  ["scanned %d listings over %d passes"] = "扫描了 %d 条挂单，共 %d 轮",
   ["scanning auction house..."] = "正在扫描拍卖行...",
   ["sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s"] =
     "sell walk: phase=%s queue=%d index=%d skipped=%d progress %ds ago%s",
@@ -2799,4 +2798,21 @@ GC.Locales.zhCN = {
   ["This buy spends %s of your gold. One buy may take %s of it."] = "这笔购买花掉你 %s 的金币。单次购买最多可花 %s。",
   ["This buy costs %s. One buy may take %s."] = "这笔购买花费 %s。单次购买最多可花 %s。",
   ["Costs more than the gold one buy may take."] = "超过了单次购买可花的金币。",
+  ["price went up"] = "价格已上涨",
+  ["bought or repriced"] = "被买走或改价",
+  ["under your minimum profit"] = "低于你的最低利润",
+  ["you have enough of it"] = "你的存货已足够",
+  ["cheaper copies are up"] = "有更便宜的在卖",
+  ["reading its market"] = "正在读取行情",
+  ["over your gold for one buy"] = "超出单次购买上限",
+  ["You already have as many of these as should sell soon. Sell those first."] = "你手上的数量已够近期售出。先把这些卖掉。",
+  ["The deals the check refused are on the list too, each with the reason. Click to hide them again."] =
+    "被核对拒绝的交易也在列表中，并注明原因。点击可再次隐藏。",
+  ["Click to see the deals the check refused, each with the reason."] = "点击查看被核对拒绝的交易及其原因。",
+  ["Refused deals stay on the list while %s at the top is lit. Click it to hide them."] =
+    "只要上方的%s亮着，被拒绝的交易就会留在列表中。点击它即可隐藏。",
+  ["No record of the last %s on this character: the game closed before it saved, or you played on another computer or without GoldCap. What you bought then has no cost in SELL. The game saves only when you log out or type /reload, so type /reload after a buying run."] =
+    "此角色最近 %s 没有记录：游戏在保存前就关闭了，或者你是在另一台电脑上或没有 GoldCap 的情况下玩的。那段时间买的东西在 SELL 里没有成本。游戏只在登出或输入 /reload 时保存，所以买完一轮后请输入 /reload。",
+  ["GoldCap has no record of one of this character's last sessions. If you bought it then, it does not know what you paid. Click the item, then %s."] =
+    "GoldCap 没有此角色最近某次游戏的记录。如果是那时买的，它不知道你花了多少。点击该物品，再点“%s”。",
 }

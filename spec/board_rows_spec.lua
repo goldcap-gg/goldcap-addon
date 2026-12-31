@@ -188,6 +188,33 @@ describe("BoardRows", function()
     end)
   end)
 
+  -- The line under a row's name where the board draws no VERDICT column. Five refused rows said AVOID there
+  -- and on their button, and a player asked whether it was a bug (29.12).
+  describe("Short", function()
+    local function said(code, over)
+      local v = { buyable = false, status = "AVOID", code = code }
+      for k, x in pairs(over or {}) do v[k] = x end
+      return GC.BoardRows.Short(v)
+    end
+
+    it("says in a few words why a deal was refused", function()
+      assert.same({ "price went up", "bought or repriced", "bought or repriced", "under your minimum profit",
+          "you have enough of it", "cheaper copies are up", "reading its market", "over your gold for one buy" },
+        { said("price_rose"), said("no_comparable_lot"), said("gone", { status = "Gone" }), said("profit_below_minimum"),
+          said("held_enough"), said("cheaper_lots_up"), said("market_unread", { waiting = true }), said("buy_cap") })
+    end)
+
+    it("is nil for a refusal with no short form, and for any other answer", function()
+      assert.is_nil(said("invalid_input"))
+      assert.is_nil(said(nil))
+      assert.is_nil(GC.BoardRows.Short(nil))
+      assert.is_nil(said("price_rose", { buyable = true, status = "SAFE" }))
+      assert.is_nil(said("capital_limit", { needsGold = 500 }))
+      assert.is_nil(said("price_rose", { unverified = true, forever = "market", perDay = 2 }))
+      assert.is_nil(said("price_rose", { cap = true }))
+    end)
+  end)
+
   describe("Compare", function()
     it("ranks CAP over SAFE, regardless of profit", function()
       local rich = { estProfit = 999999 }

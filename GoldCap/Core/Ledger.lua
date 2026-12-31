@@ -34,6 +34,7 @@ function GC.Ledger.Init(database)
   db = database
   db.ledger = db.ledger or {}
   db.gold = db.gold or {}
+  db.purse = type(db.purse) == "table" and db.purse or {}
   db.mailOccurrences = type(db.mailOccurrences) == "table" and db.mailOccurrences or {}
   db.mailOccurrenceSeq = type(db.mailOccurrenceSeq) == "number"
     and db.mailOccurrenceSeq == math.floor(db.mailOccurrenceSeq)
@@ -1149,4 +1150,41 @@ end
 
 function GC.Ledger.GetGold()
   return (db and db.gold) or {}
+end
+
+-- The character's gold as last seen, to the copper: db.purse[char] = { copper, at, missedAt }. The client
+-- writes the save at a logout and a /reload, never when it crashes or is closed by force, and then all since
+-- the save before is lost, what each purchase cost with it: a player's 35 pieces of one night, "no cost" on
+-- every one (30.12). Nothing in a save says what it lacks. The gold does: it is not the sum it holds.
+local MISSED_FOR = 7 * 86400
+local RELOAD_WITHIN = 300
+
+--- As the character comes into the world, at every change of its gold and at the logout. A 0 moves the time
+-- alone: the client answers it before it has the money and once it has torn it down (RecordGold, above).
+function GC.Ledger.KeepMoney(copper, context, now)
+  local char = context and context.char or nil
+  if not db or not char or type(copper) ~= "number" then return end
+  if copper > 0 then
+    if type(db.purse[char]) ~= "table" then db.purse[char] = {} end
+    db.purse[char].copper = copper
+  end
+  if type(db.purse[char]) == "table" then db.purse[char].at = now or time() end
+end
+
+--- When the save last saw the character, if its gold has moved since with GoldCap not there to see it;
+-- nil otherwise, and at 0. A /reload writes the save, and gold still comes in while the interface loads (a
+-- kill's share): with a save that fresh nothing is lost. An old one there means GoldCap was off until now.
+function GC.Ledger.MissedSession(copper, context, now, reloaded)
+  local p = db and context and context.char and db.purse[context.char] or nil
+  if type(p) ~= "table" or type(copper) ~= "number" or copper == 0 or p.copper == copper then return nil end
+  now = now or time()
+  if reloaded and now - (p.at or 0) <= RELOAD_WITHIN then return nil end
+  p.missedAt = now
+  return p.at
+end
+
+--- Whether the character missed one in the last week.
+function GC.Ledger.MissedLately(context, now)
+  local p = db and context and context.char and db.purse[context.char] or nil
+  return type(p) == "table" and type(p.missedAt) == "number" and (now or time()) - p.missedAt <= MISSED_FOR
 end

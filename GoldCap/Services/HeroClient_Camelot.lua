@@ -722,6 +722,14 @@ local function weighBy(prefs, class, driver, spec, read)
   return GC.ForeverUpgrades.Weigh(prefs, class, driver, { read = read, spec = spec, sheet = sheet })
 end
 
+-- The role a character's gear is for while Forever Leveling BiS weighs it: of the spec it scores for,
+-- `flb`, where GoldCap knows that tree, else of the character's own (HC.Spec's answer).
+local function flbRole(class, flb, spec)
+  local S = GC.HeroSpec
+  local tree = S and S.TreeOf(class, flb) or spec
+  return tree and tree.role or nil
+end
+
 -- Where Forever Leveling BiS last scored no piece at all (the engine's flbFailed): its key, the
 -- scan and the level. Until one of them moves, HERO weighs by GoldCap's weights at once instead of
 -- weighing every piece twice on each change of gold or gear.
@@ -749,7 +757,8 @@ local function plan(skipUsable, noFlb)
     else
       -- GoldCap's defaults name the stats each choice lists, never the player's own weights.
       p.weights, p.style = U.WeightsFor(nil, class), wornStyle(driver, prefs, class)
-      p.opts = { style = p.style, share = U.Share(prefs), flb = true, flbKey = flbKey() }
+      p.opts = { style = p.style, role = flbRole(class, spec, heroSpec), share = U.Share(prefs), flb = true,
+        flbKey = flbKey() }
       p.gear, p.at, p.flb, p.flbAt = gear, fold.at, true, at
       return p
     end
@@ -764,7 +773,7 @@ local function plan(skipUsable, noFlb)
     p.weights, p.style, p.model = w.weights, wornStyle(driver, prefs, class), w.model
     p.weightsFrom, p.role, p.weightsCtx = w.from, w.role, w.ctx
     -- The engine weighs by the DPS model alone; a role model's weights are its whole answer.
-    p.opts = { style = p.style, model = w.dps, share = U.Share(prefs) }
+    p.opts = { style = p.style, role = w.role, model = w.dps, share = U.Share(prefs) }
     p.gear, p.at = gear, fold.at
   end
   return p
@@ -1094,13 +1103,15 @@ end
 local function verdict(link, d)
   local U = GC.ForeverUpgrades
   local class, prefs = classFile(), GC.ForeverScan.Prefs()
-  local style = wornStyle(d, prefs, class)
-  if U.WeightSource(prefs, U.WeightsCtx(HC.Spec())) == "flbis" then
-    local lines, failed = U.TooltipVerdict(link, d, U.WeightsFor(nil, class), { style = style, flb = true })
+  local style, heroSpec = wornStyle(d, prefs, class), HC.Spec()
+  local source, spec = U.WeightSource(prefs, U.WeightsCtx(heroSpec))
+  if source == "flbis" then
+    local lines, failed = U.TooltipVerdict(link, d, U.WeightsFor(nil, class),
+      { style = style, role = flbRole(class, spec, heroSpec), flb = true })
     if not failed then return lines end
   end
-  local w = weighBy(prefs, class, d, HC.Spec(), false)
-  return (U.TooltipVerdict(link, d, w.weights, { style = style, model = w.dps }))
+  local w = weighBy(prefs, class, d, heroSpec, false)
+  return (U.TooltipVerdict(link, d, w.weights, { style = style, role = w.role, model = w.dps }))
 end
 
 -- GC.ForeverUpgrades.TooltipVerdict on the client's own reads and the character's own weights:

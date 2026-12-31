@@ -165,7 +165,7 @@ function Engine:Sync(gear, weights, skipUsable, opts)
     ctx.noScan = true
   else
     local C = GC.ForeverUpgrades.C
-    ctx.style, ctx.share = o.style, o.share
+    ctx.style, ctx.role, ctx.share = o.style, o.role, o.share
     -- opts.flb: weighed by Forever Leveling BiS's scores (newBench), never with the DPS model.
     ctx.flb = o.flb == true and type(d.score) == "function"
     ctx.model = not ctx.flb and o.model or nil
@@ -186,7 +186,7 @@ function Engine:Sync(gear, weights, skipUsable, opts)
     ctx.flbKey = ctx.flb and o.flbKey or nil
     ctx.key = table.concat({ fp(weights), tostring(GC.ForeverUpgrades.Derived(weights)),
       tostring(GC.ForeverUpgrades.Picked(weights)), tostring(ctx.skipUsable),
-      tostring(ctx.style), tostring(ctx.flb), tostring(ctx.flbKey), fp(ctx.model), ctx.level, tostring(ctx.class),
+      tostring(ctx.style), tostring(ctx.role), tostring(ctx.flb), tostring(ctx.flbKey), fp(ctx.model), ctx.level, tostring(ctx.class),
       dual }, "|")
     ctx.worn = {}
     for slot in pairs(GC.ForeverUpgrades.GROUP_AT) do
@@ -298,7 +298,7 @@ function Engine:benchOf()
   if not self.bench then
     local ctx = self.ctx
     self.bench = GC.ForeverUpgrades.Bench(self.driver, ctx.weights, ctx.class, ctx.level, ctx.style,
-      function(id) return self:speedOf(id, true) end, self.sink, ctx.model, ctx.flb)
+      function(id) return self:speedOf(id, true) end, self.sink, ctx.model, ctx.flb, ctx.role)
   end
   return self.bench
 end
