@@ -354,6 +354,113 @@ describe("adopting the crowd payload", function()
     assert.is_not_nil(GC.Data.ForeverPayload())
   end)
 
+  -- majos3, 27.12.2026: Horde on one realm, Alliance on another, and the Companion's file held the
+  -- prices of the last one scanned alone: after every change of side DEALS had none until a scan and
+  -- two /reloads. The Companion writes the others beside it now (foreverOthers).
+  describe("with the prices of the player's other auction houses beside them", function()
+    local ALLIANCE = { "Other Realm 7", "Alliance" }
+
+    it("takes its own house's, whichever place they are in, and drops every string", function()
+      for _, others in ipairs({ { body(ALLIANCE[1], ALLIANCE[2]) }, { body("Third Realm"), body(ALLIANCE[1], ALLIANCE[2]) } }) do
+        load(16001, ALLIANCE[1], ALLIANCE[2])
+        _G.GoldCap_AppData = { foreverString = body(), foreverOthers = others, writtenAt = NOW }
+        GC.Data.AdoptAppData()
+        assert.equal("Alliance", GC.Data.ForeverPayload().faction)
+        assert.equal("crowd", GC.Data.ForeverValueFor(2589).kind)
+        assert.is_nil(GC.Data.ForeverPayloadElsewhere())
+        assert.is_nil(_G.GoldCap_AppData.foreverString)
+        assert.is_nil(_G.GoldCap_AppData.foreverOthers)
+      end
+    end)
+
+    it("reads only its own house's through: the others are known by their header", function()
+      load(16001, ALLIANCE[1], ALLIANCE[2])
+      local read, parse = {}, GC.ImportString.ParseForever
+      GC.ImportString.ParseForever = function(str) read[#read + 1] = str; return parse(str) end
+      _G.GoldCap_AppData = { foreverString = body(), foreverOthers = { body("Third Realm"), body(ALLIANCE[1], ALLIANCE[2]) } }
+      GC.Data.AdoptAppData()
+      assert.same({ body(ALLIANCE[1], ALLIANCE[2]) }, read)
+    end)
+
+    it("goes on past one it cannot read, and past what is no string", function()
+      load(16001)
+      _G.GoldCap_AppData = { foreverString = "GCF1;s;90;Classic Beta PvE 2;Horde;" .. TS .. ";I:", foreverOthers = { 7, body() } }
+      GC.Data.AdoptAppData()
+      assert.equal(1, GC.Data.ForeverPayload().count)
+      load(16001)
+      _G.GoldCap_AppData = { foreverOthers = { body() } } -- the last one scanned had no prices to write
+      GC.Data.AdoptAppData()
+      assert.is_not_nil(GC.Data.ForeverPayload())
+      load(16001)
+      _G.GoldCap_AppData = { foreverString = body(), foreverOthers = "x" }
+      GC.Data.AdoptAppData()
+      assert.is_not_nil(GC.Data.ForeverPayload())
+    end)
+
+    it("waits with them for the client to name the character, and takes the right one then", function()
+      load(16001)
+      local named = {}
+      GC.ForeverScan.Init(db, { passport = function()
+        return { interface = 16001, region = 90, realm = named.realm, faction = named.faction }
+      end })
+      _G.GoldCap_AppData = { foreverString = body(), foreverOthers = { body(nil, "Alliance"), body(ALLIANCE[1], ALLIANCE[2]) } }
+      GC.Data.AdoptAppData()
+      assert.equal("Horde", GC.Data.ForeverPayload().faction) -- nothing named yet: the last one scanned
+      named.faction = "Alliance"
+      assert.equal("Classic Beta PvE 2", GC.Data.ForeverPayload().realm)
+      named.realm = ALLIANCE[1]
+      assert.equal(ALLIANCE[1], GC.Data.ForeverPayload().realm)
+      assert.equal("Alliance", GC.Data.ForeverPayload().faction)
+      assert.is_nil(GC.Data.ForeverPayloadElsewhere())
+    end)
+  end)
+
+  it("says whose prices it was given when none are this house's", function()
+    load(16001, "Classic Beta PvE 2", "Alliance")
+    _G.GoldCap_AppData = { foreverString = body() }
+    GC.Data.AdoptAppData()
+    assert.is_nil(GC.Data.ForeverPayload())
+    assert.same({ realm = "Classic Beta PvE 2", faction = "Horde" }, GC.Data.ForeverPayloadElsewhere())
+
+    local named = unnamedAtLoad() -- found out only once the client names the character
+    assert.is_nil(GC.Data.ForeverPayloadElsewhere())
+    named.realm, named.faction = "Classic Beta PvE 2", "Alliance"
+    assert.same({ realm = "Classic Beta PvE 2", faction = "Horde" }, GC.Data.ForeverPayloadElsewhere())
+
+    for _, str in ipairs({ body(nil, nil, 1), "x" }) do -- another region's client, and no payload at all
+      load(16001)
+      _G.GoldCap_AppData = { foreverString = str }
+      GC.Data.AdoptAppData()
+      assert.is_nil(GC.Data.ForeverPayloadElsewhere())
+    end
+    load(16001)
+    _G.GoldCap_AppData = { writtenAt = NOW }
+    GC.Data.AdoptAppData()
+    assert.is_nil(GC.Data.ForeverPayloadElsewhere())
+  end)
+
+  -- The code review, 02.01.2027: advice to scan that no scan could ever satisfy.
+  it("does not say so where its own prices came and were refused, or the site has none", function()
+    local ahead = (body():gsub(tostring(TS), tostring(NOW + 7200))) -- this computer's clock is behind
+    load(16001)
+    _G.GoldCap_AppData = { foreverString = ahead, foreverOthers = { body(nil, "Alliance") } }
+    GC.Data.AdoptAppData()
+    assert.is_nil(GC.Data.ForeverPayload())
+    assert.is_nil(GC.Data.ForeverPayloadElsewhere())
+
+    local function asked(none)
+      load(16001, nil, "Alliance")
+      _G.GoldCap_AppData = { foreverOthers = { body() }, foreverNone = none }
+      GC.Data.AdoptAppData()
+      assert.is_nil(_G.GoldCap_AppData.foreverNone)
+      return GC.Data.ForeverPayloadElsewhere()
+    end
+    assert.is_nil(asked({ realm = "Classic Beta PvE 2", faction = "Alliance" }))
+    assert.is_not_nil(asked({ realm = "Third Realm", faction = "Alliance" }))
+    assert.is_not_nil(asked("x"))
+    assert.is_not_nil(asked(nil))
+  end)
+
   it("refuses a payload dated more than an hour ahead of this clock", function()
     load(16001)
     local p, why = GC.Data.AdoptForeverPayload(body():gsub(tostring(TS), tostring(NOW + 7200)),

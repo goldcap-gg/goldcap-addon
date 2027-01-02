@@ -84,6 +84,10 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
   it("says which form of the Companion's prices it reads, on Forever only", function()
     assert.equal("2", foreverD["X-GoldCap-Data"])
     assert.is_nil(retailD["X-GoldCap-Data"])
+    -- The Companion writes the prices of the player's other auction houses (foreverOthers) only for
+    -- an addon that says it looks through them.
+    assert.equal("1", foreverD["X-GoldCap-Markets"])
+    assert.is_nil(retailD["X-GoldCap-Markets"])
   end)
 
   it("carries every other directive of the retail TOC unchanged", function()
@@ -91,7 +95,7 @@ describe("GoldCap_Camelot.toc (WoW: Forever)", function()
       if key ~= "Interface" and key ~= "OptionalDeps" then assert.equal(value, foreverD[key], key) end
     end
     for key in pairs(foreverD) do
-      if key ~= "X-GoldCap-Data" then assert.is_not_nil(retailD[key], "extra directive " .. key) end
+      if key ~= "X-GoldCap-Data" and key ~= "X-GoldCap-Markets" then assert.is_not_nil(retailD[key], "extra directive " .. key) end
     end
   end)
 

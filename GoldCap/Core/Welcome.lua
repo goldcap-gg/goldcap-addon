@@ -40,7 +40,8 @@ end
 --           appError ({ reason }, GC.Data.AppDataError)
 --   forever: crowdTs (the Companion's payload for this auction house), companion (true when the
 --            Companion has written GoldCap_AppData on this computer), writtenAt (the Companion's
---            own stamp on that file, GoldCap_AppData.writtenAt)
+--            own stamp on that file, GoldCap_AppData.writtenAt), elsewhere (true when the prices in
+--            it are all another auction house's, GC.Data.ForeverPayloadElsewhere)
 -- Returns { kind, tone = "bad" | "warn" | "good", age = seconds | nil, cta = "install" | "run" |
 -- "update" | nil, reason = parser code | nil }. `cta` is what the window asks of the player:
 -- install the Companion, start it again, or update both; nil when there is nothing to ask.
@@ -57,6 +58,7 @@ function Welcome.Prices(input)
     -- stamp: it rewrites the file every 30 minutes, prices or none.
     local wrote = age(now, input.writtenAt)
     if wrote and wrote < C.STALE_SECONDS then
+      if input.elsewhere then return { kind = "crowd_other", tone = "warn" } end
       return { kind = "crowd_quiet", tone = "warn", age = crowd }
     elseif wrote or crowd then
       return { kind = "crowd_stale", tone = "warn", age = wrote or crowd, cta = "run" }
@@ -138,8 +140,15 @@ end
 --- words it by the status's kind): only while the window would ask something of the player (the
 --- status's cta: install the Companion, start it, update it) and they have not asked it to stop
 --- reminding them. TSM says its own at every login (owner, 2026-10-25: so more players get the
---- Companion).
-function Welcome.SayAtLogin(w, status)
-  if type(status) ~= "table" or not status.cta then return false end
-  return not (type(w) == "table" and w.quiet)
+--- Companion). And while the prices on this computer are another auction house's, once for each
+--- auction house (`house`, kept in the record): a character that only fetches the mail there is not
+--- told to scan at every login, and DEALS goes on saying it.
+function Welcome.SayAtLogin(w, status, house)
+  if type(status) ~= "table" or type(w) == "table" and w.quiet then return false end
+  if status.kind ~= "crowd_other" then return status.cta ~= nil end
+  if type(w) ~= "table" or house == nil then return true end
+  if type(w.toldOther) ~= "table" then w.toldOther = {} end
+  if w.toldOther[house] then return false end
+  w.toldOther[house] = true
+  return true
 end

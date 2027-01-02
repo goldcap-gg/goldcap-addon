@@ -74,6 +74,18 @@ describe("Welcome", function()
         forever({ companion = true, writtenAt = NOW - 5 * 60 }))
     end)
 
+    -- majos3, 27.12.2026: "No prices from other players for this auction house yet" stood over an
+    -- auction house with fresh prices: the file on the computer was the other character's.
+    it("says so when the Companion's prices are another auction house's, not that there are none", function()
+      assert.same({ kind = "crowd_other", tone = "warn" },
+        forever({ companion = true, elsewhere = true, writtenAt = NOW - 5 * 60 }))
+      assert.same({ kind = "crowd", tone = "good", age = 60 },
+        forever({ companion = true, elsewhere = true, crowdTs = NOW - 60, writtenAt = NOW - 5 * 60 }))
+      -- A Companion that stopped writing has to be started first.
+      assert.same({ kind = "crowd_stale", tone = "warn", age = 2 * DAY, cta = "run" },
+        forever({ companion = true, elsewhere = true, writtenAt = NOW - 2 * DAY }))
+    end)
+
     it("asks to start the Companion once its own stamp is a day old, aged from that stamp", function()
       assert.same({ kind = "crowd_stale", tone = "warn", age = 2 * DAY, cta = "run" },
         forever({ crowdTs = NOW - 3 * DAY, companion = true, writtenAt = NOW - 2 * DAY }))
@@ -163,10 +175,20 @@ describe("Welcome", function()
       assert.is_true(W.SayAtLogin(nil, { tone = "bad", cta = "update" }))
     end)
 
+    it("says at login that the prices are another auction house's, and opens no window for it", function()
+      local w, other = {}, { kind = "crowd_other", tone = "warn" }
+      assert.is_true(W.SayAtLogin(w, other, "R/Alliance"))
+      assert.is_false(W.SayAtLogin(w, other, "R/Alliance")) -- once for each auction house
+      assert.is_true(W.SayAtLogin(w, other, "S/Horde"))
+      assert.is_true(W.SayAtLogin({}, other))               -- not named yet: said, and not counted
+      assert.is_nil(W.Decide({ seen = true, nextAt = 0 }, { kind = "crowd_other", tone = "warn" }, NOW))
+    end)
+
     it("stays quiet with nothing to ask, and after Don't remind me", function()
       assert.is_false(W.SayAtLogin({}, { kind = "app", tone = "good" }))
       assert.is_false(W.SayAtLogin({}, { kind = "crowd_quiet", tone = "warn" }))
       assert.is_false(W.SayAtLogin({ quiet = true }, { tone = "bad", cta = "install" }))
+      assert.is_false(W.SayAtLogin({ quiet = true }, { kind = "crowd_other", tone = "warn" }))
       assert.is_false(W.SayAtLogin({}, nil))
     end)
   end)

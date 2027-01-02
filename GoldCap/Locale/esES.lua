@@ -1470,6 +1470,10 @@ GC.Locales.esES = {
   ["You pasted these prices %s ago"] = "Pegaste estos precios hace %s",
   ["The Companion's prices could not be read"] = "No se pudieron leer los precios de Companion",
   ["Everyone's prices are in, from %s ago"] = "Ya están los precios de todos, de hace %s",
+  ["The GoldCap Companion brought another auction house's prices."] =
+    "GoldCap Companion ha traído los precios de otra casa de subastas.",
+  ["To get this one's, let a scan here finish, type /reload, wait about ten seconds and type /reload again."] =
+    "Para tener los de esta, deja que termine un escaneo aquí, escribe /reload, espera unos diez segundos y vuelve a escribir /reload.",
   ["No prices from other players for this auction house yet"] =
     "Aún no hay precios de otros jugadores para esta casa de subastas",
   ["No fresh prices for your realm, so DEALS finds no deals. GoldCap Companion brings them and keeps them fresh: %s"] =

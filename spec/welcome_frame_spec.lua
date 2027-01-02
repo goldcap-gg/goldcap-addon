@@ -20,6 +20,7 @@ describe("welcome window", function()
       BundledTs = function() return opts.bundledTs end,
       AppDataError = function() return opts.appError end,
       ForeverPayload = function() return opts.crowdTs and { ts = opts.crowdTs } or nil end,
+      ForeverPayloadElsewhere = function() return opts.elsewhere end,
       DescribeImportError = function(reason) return "reason " .. tostring(reason) end,
     }
     GC.db = { welcome = opts.welcome or {}, imported = opts.importedTs and { ts = opts.importedTs } or nil }
@@ -338,6 +339,19 @@ describe("welcome window", function()
       "GoldCap Companion has not sent prices for 2d. Check that it is running, its icon sits next to the clock: " .. LINK,
       "GoldCap Companion adds every GoldCap player's scans of this auction house to yours, for more items with a price and newer prices: " .. LINK,
     }, said)
+  end)
+
+  it("says once at login, and whenever asked, that the prices are another auction house's", function()
+    client({ forever = true, elsewhere = { realm = "R", faction = "Horde" }, appData = { writtenAt = NOW - 60 } })
+    GC.ForeverScan = { House = function() return "R", "Alliance" end }
+    GC.WelcomeUI.SayAtLogin()
+    GC.WelcomeUI.SayAtLogin()
+    local status = "The GoldCap Companion brought another auction house's prices."
+    local how = "To get this one's, let a scan here finish, type /reload, wait about ten seconds and type /reload again."
+    assert.same({ status .. " " .. how }, said)
+    GC.CompanionUI.Show()
+    assert.equal(status, text(window().card.status))
+    assert.equal(how, text(window().card.body))
   end)
 
   it("says nothing at login with fresh prices or after Don't remind me, and ignores other addons' links", function()

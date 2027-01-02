@@ -1,5 +1,13 @@
 # GoldCap
 
+## 0.71.0 (unreleased)
+
+- WoW: Forever: play on more than one auction house, Horde and Alliance for example, and each character now
+  has its own prices as you log in. After a change of side you used to have none until a scan and two /reloads,
+  and DEALS found next to nothing. It needs Companion 1.37.0 or newer and a scan there in the last two weeks.
+- WoW: Forever: when the prices on your computer are another auction house's, DEALS, the chat at login and
+  /gc companion say so, and how to get the right ones. They used to say that nobody had shared any.
+
 ## 0.70.0 (2026-12-31)
 
 - WoW: Forever: buying from the DEALS list is as quick as it was before 0.69.0. BUY stays ready while you read

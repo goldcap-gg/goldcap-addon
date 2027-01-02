@@ -3311,6 +3311,14 @@ function GC.Sniper._FilteredLine()
   return (GC.L["%d hidden by your Settings: the discount a deal needs, or the gold one buy may take."]):format(n)
 end
 
+-- WoW: Forever: the prices on this computer are another of the player's auction houses', so the
+-- board has little to go by until this one's come, and how to get them; nil otherwise.
+function GC.Sniper._ElsewhereLine()
+  if not (GC.Data.ForeverPayloadElsewhere and GC.Data.ForeverPayloadElsewhere()) then return nil end
+  return GC.L["The GoldCap Companion brought another auction house's prices."] .. "\n"
+    .. GC.L["To get this one's, let a scan here finish, type /reload, wait about ten seconds and type /reload again."]
+end
+
 function GC.Sniper._UpdateEmptyState(shownCount)
   local label = frame and frame.emptyText
   if not label then return end
@@ -3355,6 +3363,8 @@ function GC.Sniper._UpdateEmptyState(shownCount)
       -- 40s saw "Full scan…" over an empty ITEMS all day and took the addon for broken (2026-12-16).
       local filtered = GC.Sniper._FilteredLine()
       if filtered then text = text .. "\n" .. filtered end
+      local elsewhere = GC.Sniper._ElsewhereLine()
+      if elsewhere then text = text .. "\n\n" .. elsewhere end
       if GC.Sniper._LowerMinimum() then
         text = text .. "\n\n" .. GC.Sniper._UnderMinimum(GC.L["%d found under your %s minimum profit."])
       end
@@ -3387,7 +3397,8 @@ function GC.Sniper._UpdateEmptyState(shownCount)
       text = GC.L["No scan of this auction house yet."] .. "\n"
         .. GC.L["GoldCap scans when you open the auction house; SCAN on this board scans again."]
     end
-    local filtered = GC.Sniper._FilteredLine()
+    local filtered, elsewhere = GC.Sniper._FilteredLine(), GC.Sniper._ElsewhereLine()
+    if elsewhere then text = elsewhere .. "\n\n" .. text end
     label:SetText(filtered and (text .. "\n" .. filtered) or text)
     label:Show()
     return

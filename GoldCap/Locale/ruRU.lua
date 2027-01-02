@@ -1528,6 +1528,10 @@ GC.Locales.ruRU = {
   ["You pasted these prices %s ago"] = "Вы вставили эти цены %s назад",
   ["The Companion's prices could not be read"] = "Не удалось прочитать цены от Companion",
   ["Everyone's prices are in, from %s ago"] = "Цены других игроков получены %s назад",
+  ["The GoldCap Companion brought another auction house's prices."] =
+    "GoldCap Companion принёс цены другого аукциона.",
+  ["To get this one's, let a scan here finish, type /reload, wait about ten seconds and type /reload again."] =
+    "Чтобы получить цены этого, дождитесь конца сканирования здесь, введите /reload, подождите секунд десять и введите /reload ещё раз.",
   ["No prices from other players for this auction house yet"] =
     "Цен от других игроков для этого аукциона пока нет",
   ["No fresh prices for your realm, so DEALS finds no deals. GoldCap Companion brings them and keeps them fresh: %s"] =

@@ -94,6 +94,7 @@ local function readStatus(now)
   if input.forever then
     local payload = Data and Data.ForeverPayload and Data.ForeverPayload() or nil
     input.crowdTs = payload and payload.ts or nil
+    input.elsewhere = Data and Data.ForeverPayloadElsewhere and Data.ForeverPayloadElsewhere() ~= nil or nil
     local app = _G.GoldCap_AppData
     input.companion = type(app) == "table"
     input.writtenAt = input.companion and type(app.writtenAt) == "number" and app.writtenAt or nil
@@ -135,6 +136,8 @@ local function statusText(s)
     return GC.L["Everyone's prices are in, from %s ago"]:format(ago(s.age))
   elseif k == "crowd_quiet" and s.age then
     return GC.L["Nobody has shared a scan of this auction house for %s"]:format(ago(s.age))
+  elseif k == "crowd_other" then
+    return GC.L["The GoldCap Companion brought another auction house's prices."]
   elseif k == "crowd_missing" or k == "crowd_quiet" then
     return GC.L["No prices from other players for this auction house yet"]
   end
@@ -164,6 +167,8 @@ local function bodyText(s)
     return GC.L["Your own scans still work. Check that GoldCap Companion is running (its icon sits next to the clock), then type /reload."]
   elseif k == "crowd_missing" then
     return GC.L["Your own scans work meanwhile. If GoldCap Companion is not running, start it and type /reload."]
+  elseif k == "crowd_other" then
+    return GC.L["To get this one's, let a scan here finish, type /reload, wait about ten seconds and type /reload again."]
   elseif k == "crowd_quiet" then
     return GC.L["GoldCap Companion is running and brings every scan of this auction house that GoldCap players share, but none has come in lately. Your own scans still work."]
   end
@@ -532,6 +537,8 @@ local function loginText(s)
     return GC.L["Your pasted prices are %s old. GoldCap Companion fetches fresh ones every 30 minutes and brings your groups from goldcap.gg: %s"]:format(ago(s.age), LINK)
   elseif (k == "app_stale" or k == "crowd_stale") and s.age then
     return GC.L["GoldCap Companion has not sent prices for %s. Check that it is running, its icon sits next to the clock: %s"]:format(ago(s.age), LINK)
+  elseif k == "crowd_other" then
+    return statusText(s) .. " " .. bodyText(s)
   elseif k == "error" then
     return GC.L["Could not read what the Companion wrote. Update GoldCap and GoldCap Companion: %s"]:format(LINK)
   elseif k == "own" then
@@ -544,7 +551,12 @@ end
 --- something of the player (Core/Welcome.lua's SayAtLogin), its link opening the window.
 function GC.WelcomeUI.SayAtLogin()
   local status = readStatus(time())
-  if not GC.Welcome.SayAtLogin(GC.db and GC.db.welcome, status) then return end
+  local house
+  if status.kind == "crowd_other" and GC.ForeverScan and GC.ForeverScan.House then
+    local realm, faction = GC.ForeverScan.House()
+    house = tostring(realm) .. "/" .. tostring(faction)
+  end
+  if not GC.Welcome.SayAtLogin(GC.db and GC.db.welcome, status, house) then return end
   GC.Print(loginText(status))
 end
 

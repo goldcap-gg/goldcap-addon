@@ -246,6 +246,26 @@ describe("WoW: Forever", function()
     assert.is_truthy(api.GC.Sniper._ForeverReadout():find("deals |cfff7cf5a1|r · items 6900", 1, true))
   end)
 
+  -- majos3, 27.12.2026: an empty ITEMS over "89 found under your 20c minimum profit", and nothing that
+  -- said the prices on this computer were his other character's.
+  it("says the prices are another auction house's, during a scan and after it", function()
+    local api = loadSniper()
+    local busy, elsewhere = true, { realm = "R", faction = "Horde" }
+    forever(api, {}, { at = 1, itemCount = 6900, items = {} })
+    api.GC.ForeverScan.IsBusy = function() return busy end
+    api.GC.Game = { IsForever = function() return true end, Passport = function() return {} end }
+    api.GC.Data.ForeverPayloadElsewhere = function() return elsewhere end
+    for _ = 1, 2 do
+      api.GC.Sniper._UpdateEmptyState(0)
+      assert.is_truthy(api.emptyText:find("The GoldCap Companion brought another auction house's prices.", 1, true))
+      assert.is_truthy(api.emptyText:find("type /reload again", 1, true))
+      busy = false
+    end
+    elsewhere = nil
+    api.GC.Sniper._UpdateEmptyState(0)
+    assert.is_nil(api.emptyText:find("another auction house's prices", 1, true))
+  end)
+
   -- ClickUp 1an60e0029v (2026-12-01): 40s for gear left COMMODITIES empty with not a word why. The
   -- board says how many items its own minimum keeps off, and what that minimum is.
   describe("the items under the board's minimum profit", function()

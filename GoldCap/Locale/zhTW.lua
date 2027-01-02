@@ -1381,6 +1381,10 @@ GC.Locales.zhTW = {
   ["You pasted these prices %s ago"] = "你在 %s前貼上了這些價格",
   ["The Companion's prices could not be read"] = "無法讀取 Companion 的價格",
   ["Everyone's prices are in, from %s ago"] = "所有人的價格已到，來自 %s前",
+  ["The GoldCap Companion brought another auction house's prices."] =
+    "GoldCap Companion 帶來的是另一個拍賣場的價格。",
+  ["To get this one's, let a scan here finish, type /reload, wait about ten seconds and type /reload again."] =
+    "要得到這裡的價格：先讓這裡的掃描完成，輸入 /reload，等大約十秒，再輸入一次 /reload。",
   ["No prices from other players for this auction house yet"] = "這個拍賣場還沒有其他玩家的價格",
   ["No fresh prices for your realm, so DEALS finds no deals. GoldCap Companion brings them and keeps them fresh: %s"] =
     "沒有你所在伺服器的最新價格，所以 DEALS 找不到撿漏。GoldCap Companion 會帶來價格並自動保持最新：%s",
