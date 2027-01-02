@@ -551,7 +551,12 @@ end
 --- something of the player (Core/Welcome.lua's SayAtLogin), its link opening the window.
 function GC.WelcomeUI.SayAtLogin()
   local status = readStatus(time())
-  if not GC.Welcome.SayAtLogin(GC.db and GC.db.welcome, status) then return end
+  local house
+  if status.kind == "crowd_other" and GC.ForeverScan and GC.ForeverScan.House then
+    local realm, faction = GC.ForeverScan.House()
+    house = tostring(realm) .. "/" .. tostring(faction)
+  end
+  if not GC.Welcome.SayAtLogin(GC.db and GC.db.welcome, status, house) then return end
   GC.Print(loginText(status))
 end
 

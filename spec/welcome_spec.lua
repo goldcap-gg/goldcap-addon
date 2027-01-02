@@ -176,7 +176,11 @@ describe("Welcome", function()
     end)
 
     it("says at login that the prices are another auction house's, and opens no window for it", function()
-      assert.is_true(W.SayAtLogin({}, { kind = "crowd_other", tone = "warn" }))
+      local w, other = {}, { kind = "crowd_other", tone = "warn" }
+      assert.is_true(W.SayAtLogin(w, other, "R/Alliance"))
+      assert.is_false(W.SayAtLogin(w, other, "R/Alliance")) -- once for each auction house
+      assert.is_true(W.SayAtLogin(w, other, "S/Horde"))
+      assert.is_true(W.SayAtLogin({}, other))               -- not named yet: said, and not counted
       assert.is_nil(W.Decide({ seen = true, nextAt = 0 }, { kind = "crowd_other", tone = "warn" }, NOW))
     end)
 

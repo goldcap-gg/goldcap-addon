@@ -529,6 +529,9 @@ local payloadUnsettled = false
 local payloadsLeft
 -- { realm, faction } of the first string that was another auction house's, while none was this one's.
 local payloadElsewhere
+-- { realm, faction } of the auction house the Companion asked goldcap.gg about and got no prices for
+-- (GoldCap_AppData.foreverNone): nobody shares scans there, and another scan brings none.
+local payloadNone
 
 function GC.Data.AdoptForeverPayload(str, here)
   foreverPayload, payloadUnsettled, payloadsLeft, payloadElsewhere = nil, false, nil, nil
@@ -546,10 +549,10 @@ end
 
 -- The first of the Companion's strings that is this house's: it writes one for each auction house
 -- the player scanned lately, the last one first. Told apart by their headers, so only the one taken
--- is read through.
-local function adoptFirstForeverPayload(strings, here)
+-- is read through. `elsewhere`: another house's already found among them (adoptedPayload).
+local function adoptFirstForeverPayload(strings, here, elsewhere)
   foreverPayload, payloadUnsettled, payloadsLeft, payloadElsewhere = nil, false, nil, nil
-  local elsewhere
+  local refused = false
   for i, str in ipairs(strings) do
     local head = GC.ImportString.ForeverHeader(str)
     if head and head.regionId == here.region then
@@ -563,10 +566,12 @@ local function adoptFirstForeverPayload(strings, here)
           end
         end
         return
+      else
+        refused = true -- this house's own, unreadable or dated ahead of this clock: they did come
       end
     end
   end
-  payloadElsewhere = elsewhere
+  payloadElsewhere = not refused and elsewhere or nil
 end
 
 -- The adopted payload, once more checked against the house while the client has not named it all:
@@ -579,8 +584,8 @@ local function adoptedPayload()
   local realm, faction = F.House()
   if otherHouse(foreverPayload, realm, faction) then
     local dropped = { realm = foreverPayload.realm, faction = foreverPayload.faction }
-    adoptFirstForeverPayload(payloadsLeft or {}, { region = foreverPayload.regionId, realm = realm, faction = faction })
-    if not foreverPayload then payloadElsewhere = dropped end
+    adoptFirstForeverPayload(payloadsLeft or {}, { region = foreverPayload.regionId, realm = realm, faction = faction },
+      dropped)
     return foreverPayload
   end
   if type(realm) == "string" and type(faction) == "string" then payloadUnsettled, payloadsLeft = false, nil end
@@ -592,9 +597,11 @@ function GC.Data.ForeverPayload()
 end
 
 -- { realm, faction } of the auction house the Companion's prices are for, when it brought some and
--- none are this character's: the prices here are not missing, they have not come yet. nil otherwise.
+-- none are this character's: the prices here are not missing, they have not come yet. nil otherwise,
+-- and where the Companion asked for this house's and goldcap.gg has none.
 function GC.Data.ForeverPayloadElsewhere()
-  if adoptedPayload() then return nil end
+  if adoptedPayload() or not payloadElsewhere then return nil end
+  if payloadNone and not otherHouse(payloadNone, GC.ForeverScan.House()) then return nil end
   return payloadElsewhere
 end
 
@@ -629,7 +636,9 @@ function GC.Data.AdoptAppData()
       adoptFirstForeverPayload(strings, {
         region = GC.ForeverScan._region, realm = GC.ForeverScan._realm, faction = GC.ForeverScan._faction,
       })
-      forever.foreverString, forever.foreverOthers = nil, nil
+      local none = forever.foreverNone
+      payloadNone = type(none) == "table" and type(none.realm) == "string" and none or nil
+      forever.foreverString, forever.foreverOthers, forever.foreverNone = nil, nil, nil
     end
     -- What the last scan changed on the market (Companion 1.16.0+; no key from an older one):
     -- kept in memory for the once-per-scan chat line, and dropped from the global like the string.

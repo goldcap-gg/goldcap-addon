@@ -439,6 +439,28 @@ describe("adopting the crowd payload", function()
     assert.is_nil(GC.Data.ForeverPayloadElsewhere())
   end)
 
+  -- The code review, 02.01.2027: advice to scan that no scan could ever satisfy.
+  it("does not say so where its own prices came and were refused, or the site has none", function()
+    local ahead = (body():gsub(tostring(TS), tostring(NOW + 7200))) -- this computer's clock is behind
+    load(16001)
+    _G.GoldCap_AppData = { foreverString = ahead, foreverOthers = { body(nil, "Alliance") } }
+    GC.Data.AdoptAppData()
+    assert.is_nil(GC.Data.ForeverPayload())
+    assert.is_nil(GC.Data.ForeverPayloadElsewhere())
+
+    local function asked(none)
+      load(16001, nil, "Alliance")
+      _G.GoldCap_AppData = { foreverOthers = { body() }, foreverNone = none }
+      GC.Data.AdoptAppData()
+      assert.is_nil(_G.GoldCap_AppData.foreverNone)
+      return GC.Data.ForeverPayloadElsewhere()
+    end
+    assert.is_nil(asked({ realm = "Classic Beta PvE 2", faction = "Alliance" }))
+    assert.is_not_nil(asked({ realm = "Third Realm", faction = "Alliance" }))
+    assert.is_not_nil(asked("x"))
+    assert.is_not_nil(asked(nil))
+  end)
+
   it("refuses a payload dated more than an hour ahead of this clock", function()
     load(16001)
     local p, why = GC.Data.AdoptForeverPayload(body():gsub(tostring(TS), tostring(NOW + 7200)),
