@@ -138,11 +138,13 @@ function GC.ForeverCheck.Report(env)
     for _, line in ipairs(GC.ForeverLoot.Summary()) do lines[#lines + 1] = line end
   end
   local crowd = GC.Data and GC.Data.ForeverPayload and GC.Data.ForeverPayload() or nil
+  local elsewhere = GC.Data and GC.Data.ForeverPayloadElsewhere and GC.Data.ForeverPayloadElsewhere() or nil
   local sharing = GC.Data and GC.Data.CompanionShares and GC.Data.CompanionShares() and "on" or "off"
   lines[#lines + 1] = crowd
     and ("crowd prices: %d items, market %s, newest scan %ds old, sharing %s"):format(
       crowd.count, crowd.slug, (env.now and env.now() or time()) - crowd.ts, sharing)
-    or ("crowd prices: none, sharing %s"):format(sharing)
+    or ("crowd prices: none%s, sharing %s"):format(elsewhere
+      and (" (the Companion's are for %s, %s)"):format(tostring(elsewhere.realm), tostring(elsewhere.faction)) or "", sharing)
   return lines
 end
 

@@ -1529,6 +1529,10 @@ GC.Locales.ukUA = {
   ["You pasted these prices %s ago"] = "Ви вставили ці ціни %s тому",
   ["The Companion's prices could not be read"] = "Не вдалося прочитати ціни від Companion",
   ["Everyone's prices are in, from %s ago"] = "Ціни інших гравців отримано %s тому",
+  ["The GoldCap Companion brought another auction house's prices."] =
+    "GoldCap Companion приніс ціни іншого аукціону.",
+  ["To get this one's, let a scan here finish, type /reload, wait about ten seconds and type /reload again."] =
+    "Щоб отримати ціни цього, дочекайтеся кінця сканування тут, введіть /reload, зачекайте секунд десять і введіть /reload ще раз.",
   ["No prices from other players for this auction house yet"] =
     "Цін від інших гравців для цього аукціону поки немає",
   ["No fresh prices for your realm, so DEALS finds no deals. GoldCap Companion brings them and keeps them fresh: %s"] =

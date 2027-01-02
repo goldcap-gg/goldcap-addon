@@ -1455,6 +1455,10 @@ GC.Locales.enUS = {
   ["You pasted these prices %s ago"] = "You pasted these prices %s ago",
   ["The Companion's prices could not be read"] = "The Companion's prices could not be read",
   ["Everyone's prices are in, from %s ago"] = "Everyone's prices are in, from %s ago",
+  ["The GoldCap Companion brought another auction house's prices."] =
+    "The GoldCap Companion brought another auction house's prices.",
+  ["To get this one's, let a scan here finish, type /reload, wait about ten seconds and type /reload again."] =
+    "To get this one's, let a scan here finish, type /reload, wait about ten seconds and type /reload again.",
   ["No prices from other players for this auction house yet"] =
     "No prices from other players for this auction house yet",
   ["No fresh prices for your realm, so DEALS finds no deals. GoldCap Companion brings them and keeps them fresh: %s"] =

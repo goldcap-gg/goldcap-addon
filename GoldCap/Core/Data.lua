@@ -525,9 +525,13 @@ end
 -- Adopted before the client named this character's realm or faction (ADDON_LOADED can come first,
 -- night review 10.10): the check waits for them, and runs again on every read until both are named.
 local payloadUnsettled = false
+-- Until then, the Companion's strings not taken: one of them may turn out to be this house's.
+local payloadsLeft
+-- { realm, faction } of the first string that was another auction house's, while none was this one's.
+local payloadElsewhere
 
 function GC.Data.AdoptForeverPayload(str, here)
-  foreverPayload, payloadUnsettled = nil, false
+  foreverPayload, payloadUnsettled, payloadsLeft, payloadElsewhere = nil, false, nil, nil
   local parsed, reason = GC.ImportString.ParseForever(str)
   if not parsed then return nil, reason end
   if parsed.ts > time() + PAYLOAD_FUTURE_SLACK_SECONDS then return nil, "future" end
@@ -540,23 +544,58 @@ function GC.Data.AdoptForeverPayload(str, here)
   return parsed
 end
 
+-- The first of the Companion's strings that is this house's: it writes one for each auction house
+-- the player scanned lately, the last one first. Told apart by their headers, so only the one taken
+-- is read through.
+local function adoptFirstForeverPayload(strings, here)
+  foreverPayload, payloadUnsettled, payloadsLeft, payloadElsewhere = nil, false, nil, nil
+  local elsewhere
+  for i, str in ipairs(strings) do
+    local head = GC.ImportString.ForeverHeader(str)
+    if head and head.regionId == here.region then
+      if otherHouse(head, here.realm, here.faction) then
+        elsewhere = elsewhere or { realm = head.realm, faction = head.faction }
+      elseif GC.Data.AdoptForeverPayload(str, here) then
+        if payloadUnsettled then
+          payloadsLeft = {}
+          for j, other in ipairs(strings) do
+            if j ~= i then payloadsLeft[#payloadsLeft + 1] = other end
+          end
+        end
+        return
+      end
+    end
+  end
+  payloadElsewhere = elsewhere
+end
+
 -- The adopted payload, once more checked against the house while the client has not named it all:
--- one that turns out to be another realm's or faction's is dropped for the session.
+-- one that turns out to be another realm's or faction's is dropped for the session, and this
+-- house's own taken in its place when the Companion wrote it too.
 local function adoptedPayload()
   if not (foreverPayload and payloadUnsettled) then return foreverPayload end
   local F = GC.ForeverScan
   if not (F and F.House) then return foreverPayload end
   local realm, faction = F.House()
   if otherHouse(foreverPayload, realm, faction) then
-    foreverPayload, payloadUnsettled = nil, false
-    return nil
+    local dropped = { realm = foreverPayload.realm, faction = foreverPayload.faction }
+    adoptFirstForeverPayload(payloadsLeft or {}, { region = foreverPayload.regionId, realm = realm, faction = faction })
+    if not foreverPayload then payloadElsewhere = dropped end
+    return foreverPayload
   end
-  if type(realm) == "string" and type(faction) == "string" then payloadUnsettled = false end
+  if type(realm) == "string" and type(faction) == "string" then payloadUnsettled, payloadsLeft = false, nil end
   return foreverPayload
 end
 
 function GC.Data.ForeverPayload()
   return adoptedPayload()
+end
+
+-- { realm, faction } of the auction house the Companion's prices are for, when it brought some and
+-- none are this character's: the prices here are not missing, they have not come yet. nil otherwise.
+function GC.Data.ForeverPayloadElsewhere()
+  if adoptedPayload() then return nil end
+  return payloadElsewhere
 end
 
 -- A Companion paired with goldcap.gg writes this install's GoldCap_AppData and uploads its saved
@@ -577,11 +616,20 @@ function GC.Data.AdoptAppData()
   -- regionString; foreverUpload stays (GC.Data.CompanionShares reads it).
   if GC.Game and GC.Game.IsForever and GC.Game.IsForever(GC.Game.Passport and GC.Game.Passport()) then
     local forever = _G.GoldCap_AppData
-    if type(forever) == "table" and type(forever.foreverString) == "string" and GC.ForeverScan then
-      GC.Data.AdoptForeverPayload(forever.foreverString, {
+    if type(forever) == "table" and GC.ForeverScan then
+      -- The last auction house scanned, then the player's others (foreverOthers, from a Companion
+      -- that keeps several): a character of another realm or faction finds its own among them.
+      local strings = {}
+      if type(forever.foreverString) == "string" then strings[1] = forever.foreverString end
+      if type(forever.foreverOthers) == "table" then
+        for _, str in ipairs(forever.foreverOthers) do
+          if type(str) == "string" then strings[#strings + 1] = str end
+        end
+      end
+      adoptFirstForeverPayload(strings, {
         region = GC.ForeverScan._region, realm = GC.ForeverScan._realm, faction = GC.ForeverScan._faction,
       })
-      forever.foreverString = nil
+      forever.foreverString, forever.foreverOthers = nil, nil
     end
     -- What the last scan changed on the market (Companion 1.16.0+; no key from an older one):
     -- kept in memory for the once-per-scan chat line, and dropped from the global like the string.

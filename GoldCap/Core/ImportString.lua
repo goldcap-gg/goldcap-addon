@@ -531,13 +531,24 @@ local function poolToken(token)
     median = tonumber(median), sales = sales, xregion = xregion }
 end
 
+-- Whose prices a GCF1 string holds, { slug, regionId, realm, faction, ts }, and where its sections
+-- begin; nil for anything else. Reads the header alone: the string is over a megabyte, and the
+-- Companion writes one for each of the player's auction houses (Core/Data.lua).
+function GC.ImportString.ForeverHeader(str)
+  if type(str) ~= "string" then return nil end
+  local slug, regionId, realm, faction, ts, sections = str:match("^GCF1;([%l%d%-]+);(%d+);([^;]*);([^;]*);(%d+);()")
+  if not slug then return nil end
+  return { slug = slug, regionId = tonumber(regionId), realm = unescapeField(realm),
+    faction = faction ~= "-" and faction ~= "" and faction or nil, ts = tonumber(ts) }, sections
+end
+
 function GC.ImportString.ParseForever(str)
   if type(str) ~= "string" then return nil, "empty" end
   if #str > GC.ImportString.FOREVER_MAX_LEN then return nil, "too_long" end
-  local slug, regionId, realm, faction, ts, rest = str:match("^GCF1;([%l%d%-]+);(%d+);([^;]*);([^;]*);(%d+);(.*)$")
-  if not slug then return nil, "bad_header" end
-  local result = { slug = slug, regionId = tonumber(regionId), realm = unescapeField(realm),
-    faction = faction ~= "-" and faction ~= "" and faction or nil, ts = tonumber(ts), items = {}, count = 0 }
+  local result, sections = GC.ImportString.ForeverHeader(str)
+  if not result then return nil, "bad_header" end
+  result.items, result.count = {}, 0
+  local rest = str:sub(sections)
   for section in rest:gmatch("[^;]+") do
     local kind, body = section:match("^(%u):(.*)$")
     if kind == "I" then

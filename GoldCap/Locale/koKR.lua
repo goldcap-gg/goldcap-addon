@@ -1411,6 +1411,10 @@ GC.Locales.koKR = {
   ["You pasted these prices %s ago"] = "이 가격을 붙여넣은 때: %s 전",
   ["The Companion's prices could not be read"] = "Companion의 가격을 읽을 수 없습니다",
   ["Everyone's prices are in, from %s ago"] = "모두의 가격이 반영됨, %s 전 기준",
+  ["The GoldCap Companion brought another auction house's prices."] =
+    "GoldCap Companion이 다른 경매장의 가격을 가져왔습니다.",
+  ["To get this one's, let a scan here finish, type /reload, wait about ten seconds and type /reload again."] =
+    "이 경매장의 가격을 받으려면 여기서 스캔이 끝날 때까지 기다린 뒤 /reload를 입력하고, 10초쯤 기다렸다가 /reload를 다시 입력하세요.",
   ["No prices from other players for this auction house yet"] = "이 경매장에는 아직 다른 플레이어의 가격이 없습니다",
   ["No fresh prices for your realm, so DEALS finds no deals. GoldCap Companion brings them and keeps them fresh: %s"] =
     "이 서버의 최신 가격이 없어 DEALS가 특가를 찾지 못합니다. GoldCap Companion이 가격을 가져와 늘 최신으로 유지합니다: %s",
